@@ -485,3 +485,73 @@ describe("PluginsCategoriesPage — Skills segment: chip-first rows", () => {
     );
   });
 });
+
+/* ── S6b: curated store skill packs on the Skills / All segments ── */
+const SKILL_PACK = {
+  id: "skillpack.superpowers-essentials",
+  title: "Superpowers Essentials",
+  blurb: "Five methodology skills.",
+  source: { provider: "github", repo: "obra/superpowers", sha: "a".repeat(40), license: "MIT" },
+  manifest: [
+    { path: "skills/brainstorming/SKILL.md", sha256: "a".repeat(64) },
+    { path: "skills/writing-plans/SKILL.md", sha256: "b".repeat(64) },
+  ],
+  review: { recordId: "S5-superpowers", reviewedAt: "2026-07-18" },
+  installable: true,
+};
+
+describe("PluginsCategoriesPage — skill packs (S6b)", () => {
+  test("renders a curated skill-pack row with command count + repo and a GET pill", async () => {
+    await renderPage({
+      skillPacks: [SKILL_PACK],
+      installedSkillPackIds: new Set(),
+    });
+    const row = screen.getByTestId("category-row-skillpack.superpowers-essentials");
+    expect(within(row).getByText("Superpowers Essentials")).toBeInTheDocument();
+    expect(row.textContent).toContain("obra/superpowers");
+    expect(within(row).getByText("GET")).toBeInTheDocument();
+  });
+
+  test("clicking GET fires onInstallSkillPack with the pack", async () => {
+    const onInstallSkillPack = jest.fn();
+    await renderPage({
+      skillPacks: [SKILL_PACK],
+      installedSkillPackIds: new Set(),
+      onInstallSkillPack,
+    });
+    const row = screen.getByTestId("category-row-skillpack.superpowers-essentials");
+    fireEvent.click(within(row).getByText("GET"));
+    expect(onInstallSkillPack).toHaveBeenCalledWith(SKILL_PACK);
+  });
+
+  test("an installed skill pack shows OPEN instead of GET", async () => {
+    await renderPage({
+      skillPacks: [SKILL_PACK],
+      installedSkillPackIds: new Set([SKILL_PACK.id]),
+    });
+    const row = screen.getByTestId("category-row-skillpack.superpowers-essentials");
+    expect(within(row).getByText("OPEN")).toBeInTheDocument();
+  });
+
+  test("a pack without review credentials renders the row but NO install button", async () => {
+    const noCreds = { ...SKILL_PACK, id: "skillpack.nocreds", review: undefined, installable: false };
+    await renderPage({
+      skillPacks: [noCreds],
+      installedSkillPackIds: new Set(),
+    });
+    const row = screen.getByTestId("category-row-skillpack.nocreds");
+    expect(within(row).queryByText("GET")).toBeNull();
+    expect(within(row).queryByText("OPEN")).toBeNull();
+  });
+
+  test("skill packs disappear from the MCP segment", async () => {
+    await renderPage({
+      skillPacks: [SKILL_PACK],
+      installedSkillPackIds: new Set(),
+    });
+    clickSegment("MCP");
+    expect(
+      screen.queryByTestId("category-row-skillpack.superpowers-essentials"),
+    ).toBeNull();
+  });
+});

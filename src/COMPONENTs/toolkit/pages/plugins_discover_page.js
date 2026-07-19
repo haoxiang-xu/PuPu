@@ -10,6 +10,8 @@ import { ToolkitIconFrame } from "../components/toolkit_icon";
 import AuroraFeatureCard from "../components/aurora_feature_card";
 import BrandOrbCard from "../components/brand_orb_card";
 import PluginInstallPill from "../components/plugin_install_pill";
+import SkillPackInstallPill from "../components/skill_pack_install_pill";
+import { toSkillPackPresentation } from "../utils/skill_pack_presentation";
 
 /* Resolves a curated pluginId against the two sources of truth a plugin can
    live in: the connected-runtime catalog (built-in/local plugins — e.g. the
@@ -150,9 +152,13 @@ const PluginsDiscoverPage = ({
   onCancelOAuth,
   installingIds,
   installError,
+  skillPacks = [],
+  installedSkillPackIds,
+  onInstallSkillPack,
+  onOpenSkillPackDetail,
 }) => {
   const { theme } = useContext(ConfigContext) || {};
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const fontFamily = theme?.font?.fontFamily || "Jost, sans-serif";
 
   const curation = useMemo(() => loadStoreCuration(), []);
@@ -337,6 +343,37 @@ const PluginsDiscoverPage = ({
     );
   };
 
+  /* ── Curated skill packs (S6b) — a dedicated Discover section, same
+       brand-orb card as Essentials, with the three-state skill-pack pill. ── */
+  const skillPackCards = (skillPacks || []).map((pack) => ({
+    pack,
+    presentation: toSkillPackPresentation(pack, { locale }),
+  }));
+
+  const renderSkillPackCard = ({ pack, presentation }) => (
+    <BrandOrbCard
+      key={pack.id}
+      testId={`discover-skillpack-${pack.id}`}
+      isDark={isDark}
+      icon={pack.toolkitIcon}
+      source="skillpack"
+      name={presentation.name}
+      description={presentation.blurb}
+      command={presentation.commands?.[0]?.name}
+      onClick={() => onOpenSkillPackDetail?.(pack)}
+    >
+      <SkillPackInstallPill
+        isDark={isDark}
+        installable={presentation.installable !== false}
+        installed={installedSkillPackIds?.has(pack.id) || false}
+        installing={installingIds?.has(pack.id) || false}
+        onInstall={() => onInstallSkillPack?.(pack)}
+        onOpenDetail={() => onOpenSkillPackDetail?.(pack)}
+        t={t}
+      />
+    </BrandOrbCard>
+  );
+
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* ── Fixed header — 22px/500 title, no search (Discover is
@@ -384,6 +421,18 @@ const PluginsDiscoverPage = ({
               style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 8, marginBottom: 12 }}
             >
               {essentials.map(renderEssentialCard)}
+            </div>
+          </>
+        )}
+
+        {skillPackCards.length > 0 && (
+          <>
+            {sectionHeader(t("toolkit.skillpack_section"))}
+            <div
+              data-testid="skillpacks-grid"
+              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 8, marginBottom: 12 }}
+            >
+              {skillPackCards.map(renderSkillPackCard)}
             </div>
           </>
         )}

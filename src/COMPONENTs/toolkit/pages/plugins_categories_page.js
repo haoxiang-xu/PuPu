@@ -18,8 +18,10 @@ import useAsyncAction from "../../../BUILTIN_COMPONENTs/mini_react/use_async_act
 import PlaceholderBlock from "../components/placeholder_block";
 import PluginListRow from "../components/plugin_list_row";
 import PluginInstallPill from "../components/plugin_install_pill";
+import SkillPackInstallPill from "../components/skill_pack_install_pill";
 import CategoryChip from "../components/category_chip";
 import SegmentedControl from "../components/segmented_control";
+import { toSkillPackPresentation } from "../utils/skill_pack_presentation";
 
 const isMcpSourced = (source) => String(source || "").startsWith("mcp");
 
@@ -102,9 +104,13 @@ const PluginsCategoriesPage = ({
   onOpenCustomMcp,
   search: controlledSearch,
   onSearchChange,
+  skillPacks = [],
+  installedSkillPackIds,
+  onInstallSkillPack,
+  onOpenSkillPackDetail,
 }) => {
   const context = useContext(ConfigContext) || {};
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const fontFamily = context.theme?.font?.fontFamily || "Jost, sans-serif";
   /* The search box is controlled by the shell when it's reached via the
      sidebar search input (review I7) — that keeps the sidebar box and this
@@ -184,9 +190,51 @@ const PluginsCategoriesPage = ({
     () => new Set(registryEntries.map((entry) => entry.toolkitId)),
     [registryEntries],
   );
+
+  /* ── Curated skill packs (S6b) — a third source on the Skills (and All)
+       segments. A pack's curated id equals its installed skillpack.* toolkitId,
+       so its catalog-only row (once installed) is deduped away in favour of the
+       curated row (which flips to OPEN when installed) — the same registry-wins
+       treatment MCP entries get. Dedupe uses ALL curated ids (not just the
+       search-visible ones) so a search-hidden pack never re-appears as a
+       catalog row. ── */
+  const curatedSkillPackIds = useMemo(
+    () => new Set((skillPacks || []).map((pack) => pack.id)),
+    [skillPacks],
+  );
+  const skillPackItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (skillPacks || [])
+      .map((pack) => ({
+        kind: "skillpack",
+        key: pack.id,
+        pack,
+        presentation: toSkillPackPresentation(pack, { locale }),
+      }))
+      .filter((item) => {
+        if (typeFilter === "mcp" || typeFilter === "toolkit") return false;
+        if (!q) return true;
+        const p = item.presentation;
+        const haystack = [
+          p.name,
+          p.blurb,
+          p.repo,
+          p.commands.map((c) => c.name).join(" "),
+        ]
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(q);
+      });
+  }, [skillPacks, search, typeFilter, locale]);
+
   const catalogOnly = useMemo(
-    () => catalogToolkits.filter((tk) => !registryToolkitIds.has(tk.toolkitId)),
-    [catalogToolkits, registryToolkitIds],
+    () =>
+      catalogToolkits.filter(
+        (tk) =>
+          !registryToolkitIds.has(tk.toolkitId) &&
+          !curatedSkillPackIds.has(tk.toolkitId),
+      ),
+    [catalogToolkits, registryToolkitIds, curatedSkillPackIds],
   );
 
   /* Text search on the catalog half mirrors plugins_installed_page.js's own
@@ -226,7 +274,7 @@ const PluginsCategoriesPage = ({
     [catalogSearchFiltered, typeFilter],
   );
 
-  const rows = [...registryItems, ...catalogItems];
+  const rows = [...skillPackItems, ...registryItems, ...catalogItems];
 
   /* Skills segment: the command chip renders BEFORE the name (mockup screen
      ②) and the row description prefers the skill's own description over
@@ -366,7 +414,37 @@ const PluginsCategoriesPage = ({
       <div className="scrollable" style={{ flex: 1, overflowY: "auto", padding: "10px 26px 26px" }}>
         {rows.length > 0 ? (
           rows.map((item) =>
-            item.kind === "registry" ? (
+            item.kind === "skillpack" ? (
+              <PluginListRow
+                key={item.key}
+                icon={item.pack.toolkitIcon}
+                isDark={isDark}
+                name={item.presentation.name}
+                command={item.presentation.commands?.[0]?.name}
+                commandFirst={commandFirst}
+                description={[
+                  t("toolkit.skillpack_command_count", {
+                    count: item.presentation.commandCount,
+                  }),
+                  item.presentation.repo,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                fallbackColor={item.presentation.gradient?.[0]}
+                onOpenDetail={() => onOpenSkillPackDetail?.(item.pack)}
+                testId={`category-row-${item.pack.id}`}
+              >
+                <SkillPackInstallPill
+                  isDark={isDark}
+                  installable={item.presentation.installable !== false}
+                  installed={installedSkillPackIds?.has(item.pack.id) || false}
+                  installing={installingIds?.has(item.pack.id) || false}
+                  onInstall={() => onInstallSkillPack?.(item.pack)}
+                  onOpenDetail={() => onOpenSkillPackDetail?.(item.pack)}
+                  t={t}
+                />
+              </PluginListRow>
+            ) : item.kind === "registry" ? (
               <PluginListRow
                 key={item.key}
                 icon={resolveMcpIcon(item.entry)}

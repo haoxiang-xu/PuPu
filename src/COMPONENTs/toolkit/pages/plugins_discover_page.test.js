@@ -428,3 +428,53 @@ describe("PluginsDiscoverPage — install error strip", () => {
     expect(screen.getByText("Install failed: network error")).toBeInTheDocument();
   });
 });
+
+/* ── S6b: curated skill packs get their own Discover section ── */
+const DISCOVER_SKILL_PACK = {
+  id: "skillpack.superpowers-essentials",
+  title: "Superpowers Essentials",
+  blurb: "Five methodology skills.",
+  source: { provider: "github", repo: "obra/superpowers", sha: "a".repeat(40), license: "MIT" },
+  manifest: [{ path: "skills/brainstorming/SKILL.md", sha256: "a".repeat(64) }],
+  review: { recordId: "S5-superpowers" },
+  installable: true,
+};
+
+describe("PluginsDiscoverPage — skill packs (S6b)", () => {
+  beforeEach(() => {
+    api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [] });
+    listMcpStoreEntries.mockReturnValue([]);
+    loadStoreCuration.mockReturnValue({ featured: null, essentials: [], collections: [] });
+  });
+
+  test("renders a Skill Packs card and fires onInstallSkillPack on GET", async () => {
+    const onInstallSkillPack = jest.fn();
+    await renderPage({
+      skillPacks: [DISCOVER_SKILL_PACK],
+      installedSkillPackIds: new Set(),
+      onInstallSkillPack,
+    });
+    const card = screen.getByTestId("discover-skillpack-skillpack.superpowers-essentials");
+    expect(within(card).getByText("Superpowers Essentials")).toBeInTheDocument();
+    fireEvent.click(within(card).getByText("GET"));
+    expect(onInstallSkillPack).toHaveBeenCalledWith(DISCOVER_SKILL_PACK);
+  });
+
+  test("opens detail when the card is clicked", async () => {
+    const onOpenSkillPackDetail = jest.fn();
+    await renderPage({
+      skillPacks: [DISCOVER_SKILL_PACK],
+      installedSkillPackIds: new Set(),
+      onOpenSkillPackDetail,
+    });
+    fireEvent.click(
+      screen.getByTestId("discover-skillpack-skillpack.superpowers-essentials"),
+    );
+    expect(onOpenSkillPackDetail).toHaveBeenCalledWith(DISCOVER_SKILL_PACK);
+  });
+
+  test("no Skill Packs section when there are none", async () => {
+    await renderPage({ skillPacks: [] });
+    expect(screen.queryByTestId("skillpacks-grid")).toBeNull();
+  });
+});

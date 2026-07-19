@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PluginsDiscoverPage from "./pages/plugins_discover_page";
@@ -8,8 +8,18 @@ import PluginDetailPage from "./pages/plugin_detail_page";
 import CustomMcpPage from "./pages/custom_mcp_page";
 import ImportSkillsPage from "./pages/import_skills_page";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
+import SkillPackDetailPage from "./pages/skill_pack_detail_page";
 import { isBuiltinToolkit } from "./utils/toolkit_helpers";
 import { deletePluginToolkit } from "./utils/plugin_actions";
+import {
+  loadStoreSkillPacks,
+  toSkillPackPresentation,
+} from "./utils/skill_pack_presentation";
+import {
+  installStoreSkillPack,
+  getInstalledSkillPackIds,
+  skillPackErrorKey,
+} from "./utils/skill_pack_store_install";
 import api from "../../SERVICEs/api";
 import { toPluginPresentation } from "../../SERVICEs/plugin_presentation";
 import {
@@ -83,7 +93,11 @@ export const PluginsShell = ({
 }) => {
   const { onThemeMode, theme } = useContext(ConfigContext);
   const isDark = onThemeMode === "dark_mode";
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+
+  /* Curated store skill packs (S6b) — a static bundle read (schema frozen),
+     shared by Discover and the Store's Skills segment. */
+  const skillPacks = useMemo(() => loadStoreSkillPacks(), []);
 
   /* ── Handlers from PluginsInstalledPage ── */
   const installedHandlersRef = useRef(null);
@@ -229,6 +243,61 @@ export const PluginsShell = ({
   useEffect(() => {
     loadInstalledMcpIds();
   }, [loadInstalledMcpIds]);
+
+  /* ── Installed skill-pack set (S6b) — the skillpack.* toolkitIds present in
+     the catalog. Separate from installedMcpIds (mcp.* only): a curated skill
+     pack renders OPEN once its id lands here after install. ── */
+  const [installedSkillPackIds, setInstalledSkillPackIds] = useState(() => new Set());
+  const loadInstalledSkillPackIds = useCallback(async () => {
+    try {
+      setInstalledSkillPackIds(await getInstalledSkillPackIds());
+    } catch {
+      /* ignore — keep previous set */
+    }
+  }, []);
+
+  useEffect(() => {
+    loadInstalledSkillPackIds();
+  }, [loadInstalledSkillPackIds]);
+
+  /* One-click store skill-pack install: download (S6a) -> S3 chain -> catalog
+     refresh -> temp cleanup, all in installStoreSkillPack. On failure the
+     structured code maps to its i18n string through the shared install-error
+     strip (same surface MCP installs use). */
+  const handleInstallSkillPack = useCallback(
+    async (pack) => {
+      if (!pack?.id) return;
+      addInstalling(pack.id);
+      setInstallError(null);
+      try {
+        const result = await installStoreSkillPack(pack);
+        if (result.ok) {
+          await loadInstalledSkillPackIds();
+          installedHandlersRef.current?.reload?.();
+          toast.success(
+            t("toolkit.skillpack_install_success", { name: pack.title || pack.id }),
+          );
+        } else {
+          setInstallError({
+            entryId: pack.id,
+            code: result.code,
+            message: t(skillPackErrorKey(result.code)),
+          });
+        }
+      } finally {
+        removeInstalling(pack.id);
+      }
+    },
+    [addInstalling, removeInstalling, loadInstalledSkillPackIds, t],
+  );
+
+  const handleOpenSkillPackDetail = useCallback(
+    (pack) => {
+      if (!pack?.id) return;
+      openDetail({ kind: "skillpack", pack });
+    },
+    [openDetail],
+  );
 
   /* ── Delete / auto-enable — shell-owned direct service calls (review C1).
      These used to delegate to installedHandlersRef, which is only populated
@@ -507,6 +576,10 @@ export const PluginsShell = ({
           onOpenCustomMcp={handleOpenCustomMcp}
           search={sidebarSearch}
           onSearchChange={setSidebarSearch}
+          skillPacks={skillPacks}
+          installedSkillPackIds={installedSkillPackIds}
+          onInstallSkillPack={handleInstallSkillPack}
+          onOpenSkillPackDetail={handleOpenSkillPackDetail}
         />
       );
     }
@@ -521,6 +594,10 @@ export const PluginsShell = ({
         onCancelOAuth={handleCancelOAuth}
         installingIds={installingIds}
         installError={installError}
+        skillPacks={skillPacks}
+        installedSkillPackIds={installedSkillPackIds}
+        onInstallSkillPack={handleInstallSkillPack}
+        onOpenSkillPackDetail={handleOpenSkillPackDetail}
       />
     );
   };
@@ -633,7 +710,21 @@ export const PluginsShell = ({
               overflow: "hidden",
             }}
           >
-            {selectedToolkit.kind === "store" ? (
+            {selectedToolkit.kind === "skillpack" ? (
+              <SkillPackDetailPage
+                presentation={toSkillPackPresentation(selectedToolkit.pack, { locale })}
+                pack={selectedToolkit.pack}
+                isDark={isDark}
+                installed={installedSkillPackIds.has(selectedToolkit.pack?.id)}
+                installing={installingIds.has(selectedToolkit.pack?.id)}
+                installError={
+                  installError?.entryId === selectedToolkit.pack?.id ? installError : null
+                }
+                onInstall={handleInstallSkillPack}
+                onBack={closeDetail}
+                onCloseModal={onCloseModal}
+              />
+            ) : selectedToolkit.kind === "store" ? (
               (() => {
                 const entry = selectedToolkit.entry;
                 /* Store registry entries carry a singular `category` string,
