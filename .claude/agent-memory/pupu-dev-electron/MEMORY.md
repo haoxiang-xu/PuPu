@@ -2,3 +2,5 @@
 - [MCP IPC Channel Inventory](mcp-ipc-channel-inventory.md) — exact 24 MCP IPC channels for U3 freeze; 9 missing from test-only parity manifests (the gap to close)
 - [Security Attack Surface](security-attack-surface.md) — SEC-001 自查: IPC 任意文件读写、token 漏进 avatar URL、SSE relay 不设防、dev-gate 用 NODE_ENV 而非 app.isPackaged
 - [Electron Test Twin Mechanics](electron-test-twin-mechanics.md) — .cjs 存全部测试体, .js 是 require 壳; test:electron 只跑 .cjs, test:frontend 跑 .js; 频道 parity 守卫在 ipc_channels.test.cjs
+- [Provider Secret Existence Signal](provider-secret-existence-signal.md) — N+1 删明文后 renderer 读不到 key 值; 判"是否已配置"必须用 existence 信号, 禁值真值测试
+- [Worktree Write Pinning](worktree-write-pinning.md) — EnterWorktree 只移 Bash cwd, Edit/Write 仍钉在启动 worktree; 用 Bash 打补丁, 别切启动 worktree 的分支
