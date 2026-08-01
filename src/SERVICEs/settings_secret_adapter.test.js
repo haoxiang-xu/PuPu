@@ -212,3 +212,203 @@ describe("field validation", () => {
     );
   });
 });
+
+/* ── N+1 retirement: no new plaintext, gated deletion ──────────────────── */
+
+// The retirement gate is mocked here so this suite tests the ADAPTER's
+// behaviour under each gate answer; the gate's own four-clause logic has its
+// own suite (provider_secret_retirement.test.js).
+jest.mock("./provider_secret_retirement", () => {
+  const actual = jest.requireActual("./provider_secret_retirement");
+  return {
+    ...actual,
+    legacyProviderSecretFieldRetired: jest.fn(() => false),
+    retiredCustomProviderSlugs: jest.fn(() => new Set()),
+  };
+});
+
+const retirement = require("./provider_secret_retirement");
+const { clearRetiredLegacyProviderSecrets } = require("./settings_secret_adapter");
+
+const retireFields = (...fields) => {
+  retirement.legacyProviderSecretFieldRetired.mockImplementation((field) =>
+    fields.includes(field),
+  );
+};
+const retireSlugs = (...slugs) => {
+  retirement.retiredCustomProviderSlugs.mockImplementation(
+    (candidates) =>
+      new Set((candidates || []).filter((slug) => slugs.includes(slug))),
+  );
+};
+
+beforeEach(() => {
+  // CRA's jest preset resets mock implementations before each test; restore the
+  // "nothing is retired" default so the suites above stay legacy-exact.
+  retirement.legacyProviderSecretFieldRetired.mockImplementation(() => false);
+  retirement.retiredCustomProviderSlugs.mockImplementation(() => new Set());
+});
+
+describe("write path stops producing plaintext once retired", () => {
+  test("retired official field: write stores NO value and reports success", () => {
+    retireFields("openai_api_key");
+    expect(writeProviderSecret("openai_api_key", "sk-NEVER-STORED")).toBe(true);
+    expect(window.localStorage.getItem(SETTINGS_KEY) || "").not.toContain(
+      "sk-NEVER-STORED",
+    );
+    expect(readProviderSecret("openai_api_key")).toBe("");
+  });
+
+  test("retired official field: an existing residue is stripped by the write", () => {
+    seedRoot({
+      appearance: { theme_mode: "dark_mode" },
+      model_providers: {
+        openai_api_key: "sk-RESIDUE",
+        anthropic_api_key: "sk-ant-keep",
+        custom_providers: [{ id: "acme" }],
+      },
+    });
+    retireFields("openai_api_key");
+    expect(writeProviderSecret("openai_api_key", "sk-NEW")).toBe(true);
+    const root = parseRoot();
+    expect(root.model_providers).not.toHaveProperty("openai_api_key");
+    // Everything else is untouched — only the retired field is stripped.
+    expect(root.model_providers.anthropic_api_key).toBe("sk-ant-keep");
+    expect(root.model_providers.custom_providers).toEqual([{ id: "acme" }]);
+    expect(root.appearance).toEqual({ theme_mode: "dark_mode" });
+  });
+
+  test("non-retired field keeps the exact legacy write behaviour", () => {
+    expect(writeProviderSecret("anthropic_api_key", "sk-ant")).toBe(true);
+    expect(readProviderSecret("anthropic_api_key")).toBe("sk-ant");
+  });
+
+  test("retired custom slug is filtered out of a whole-map write", () => {
+    retireSlugs("acme");
+    expect(
+      writeCustomProviderSecrets({ acme: "sk-NEVER", beta: "sk-beta" }),
+    ).toBe(true);
+    expect(readCustomProviderSecrets()).toEqual({ beta: "sk-beta" });
+    expect(window.localStorage.getItem(SETTINGS_KEY) || "").not.toContain(
+      "sk-NEVER",
+    );
+  });
+
+  test("all slugs retired → the field is removed rather than left as {}", () => {
+    seedRoot({ model_providers: { custom_providers: [] } });
+    retireSlugs("acme");
+    expect(writeCustomProviderSecrets({ acme: "sk-NEVER" })).toBe(true);
+    const root = parseRoot();
+    expect(root.model_providers).not.toHaveProperty("custom_provider_secrets");
+    expect(root.model_providers.custom_providers).toEqual([]);
+  });
+
+  test("a genuine clear-all with nothing retired still writes the legacy {}", () => {
+    expect(writeCustomProviderSecrets({})).toBe(true);
+    expect(parseRoot().model_providers.custom_provider_secrets).toEqual({});
+  });
+});
+
+describe("clearRetiredLegacyProviderSecrets", () => {
+  test("no-op when nothing is retired", () => {
+    seedRoot({ model_providers: { openai_api_key: "sk-keep" } });
+    expect(clearRetiredLegacyProviderSecrets()).toEqual({
+      ok: true,
+      changed: false,
+      cleared: [],
+    });
+    expect(readProviderSecret("openai_api_key")).toBe("sk-keep");
+  });
+
+  test("deletes ONLY the retired credentials and reports identities", () => {
+    seedRoot({
+      app: { setup_completed: true },
+      model_providers: {
+        openai_api_key: "sk-openai",
+        anthropic_api_key: "sk-anthropic",
+        custom_provider_secrets: { acme: "sk-acme", beta: "sk-beta" },
+        custom_providers: [{ id: "acme" }],
+      },
+    });
+    retireFields("openai_api_key");
+    retireSlugs("acme");
+
+    const result = clearRetiredLegacyProviderSecrets();
+    expect(result.ok).toBe(true);
+    expect(result.changed).toBe(true);
+    expect(result.cleared.sort()).toEqual(["custom.acme", "openai"]);
+
+    const root = parseRoot();
+    expect(root.model_providers).not.toHaveProperty("openai_api_key");
+    expect(root.model_providers.anthropic_api_key).toBe("sk-anthropic");
+    expect(root.model_providers.custom_provider_secrets).toEqual({
+      beta: "sk-beta",
+    });
+    expect(root.model_providers.custom_providers).toEqual([{ id: "acme" }]);
+    expect(root.app).toEqual({ setup_completed: true });
+
+    const raw = window.localStorage.getItem(SETTINGS_KEY) || "";
+    expect(raw).not.toContain("sk-openai");
+    expect(raw).not.toContain("sk-acme");
+  });
+
+  test("removes an emptied custom_provider_secrets field entirely", () => {
+    seedRoot({
+      model_providers: { custom_provider_secrets: { acme: "sk-acme" } },
+    });
+    retireSlugs("acme");
+    expect(clearRetiredLegacyProviderSecrets().cleared).toEqual([
+      "custom.acme",
+    ]);
+    expect(parseRoot().model_providers).not.toHaveProperty(
+      "custom_provider_secrets",
+    );
+  });
+
+  test("refuses on a corrupt root and never clobbers it", () => {
+    window.localStorage.setItem(SETTINGS_KEY, "{not json");
+    retireFields("openai_api_key", "anthropic_api_key");
+    const result = clearRetiredLegacyProviderSecrets();
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe("legacy-root-unreadable");
+    expect(window.localStorage.getItem(SETTINGS_KEY)).toBe("{not json");
+  });
+
+  test("reports a failed localStorage write and leaves the plaintext for a retry", () => {
+    seedRoot({ model_providers: { openai_api_key: "sk-openai" } });
+    retireFields("openai_api_key");
+    const setItem = jest
+      .spyOn(window.localStorage.__proto__, "setItem")
+      .mockImplementation(() => {
+        throw new Error("QuotaExceededError");
+      });
+    try {
+      const result = clearRetiredLegacyProviderSecrets();
+      expect(result.ok).toBe(false);
+      expect(result.reason).toBe("legacy-write-failed");
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(readProviderSecret("openai_api_key")).toBe("sk-openai");
+  });
+
+  test("is idempotent — a second sweep changes nothing", () => {
+    seedRoot({ model_providers: { openai_api_key: "sk-openai" } });
+    retireFields("openai_api_key");
+    expect(clearRetiredLegacyProviderSecrets().changed).toBe(true);
+    expect(clearRetiredLegacyProviderSecrets()).toEqual({
+      ok: true,
+      changed: false,
+      cleared: [],
+    });
+  });
+
+  test("empty storage is a clean no-op", () => {
+    retireFields("openai_api_key");
+    expect(clearRetiredLegacyProviderSecrets()).toEqual({
+      ok: true,
+      changed: false,
+      cleared: [],
+    });
+  });
+});

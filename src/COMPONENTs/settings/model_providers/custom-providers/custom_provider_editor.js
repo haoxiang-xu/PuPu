@@ -14,6 +14,7 @@ import {
   normalizeCustomProvider,
   setCustomProviderSecret,
   getCustomProviderSecret,
+  hasCustomProviderSecret,
   setCustomProviderEnabled,
 } from "../../../../SERVICEs/custom_provider_store";
 
@@ -289,9 +290,23 @@ const CustomProviderEditor = ({
   const [secret, setSecret] = useState(() =>
     slug ? getCustomProviderSecret(slug) : "",
   );
+  // A credential can be CONFIGURED while its value is unreadable here: N+1
+  // deletes the legacy plaintext once the encrypted SQL row is authoritative,
+  // and the renderer never gets the ciphertext back. The field then starts
+  // blank, so blank must mean "keep the stored key", never "delete it" — that
+  // would silently destroy the credential on an unrelated edit (renaming the
+  // provider, adding a model) and disable the provider.
+  const [secretWriteOnly, setSecretWriteOnly] = useState(() =>
+    slug ? hasCustomProviderSecret(slug) && !getCustomProviderSecret(slug) : false,
+  );
   const [secretSeedKey, setSecretSeedKey] = useState(`${open}:${slug || ""}`);
   if (open && currentSeedKey !== secretSeedKey) {
     setSecret(slug ? getCustomProviderSecret(slug) : "");
+    setSecretWriteOnly(
+      slug
+        ? hasCustomProviderSecret(slug) && !getCustomProviderSecret(slug)
+        : false,
+    );
     setSecretSeedKey(currentSeedKey);
   }
 
@@ -489,8 +504,16 @@ const CustomProviderEditor = ({
     hasAtLeastOneModel &&
     !invalidPayload;
 
+  // Blank + write-only stored key = "leave the stored credential alone".
+  const keepStoredSecret =
+    requiresKey && secretWriteOnly && (secret || "").trim().length === 0;
+
+  // Connectivity test posts the key it is given, so it cannot run against a
+  // credential the renderer cannot read. Re-entering the key enables it again.
   const canTest =
-    canSave && typeof api?.unchain?.testCustomProvider === "function";
+    canSave &&
+    !keepStoredSecret &&
+    typeof api?.unchain?.testCustomProvider === "function";
 
   const errorDiagnostics = diagnostics.filter((d) => d.severity !== "warning");
   const warningDiagnostics = diagnostics.filter(
@@ -556,11 +579,16 @@ const CustomProviderEditor = ({
 
       // auth:none performs an explicit delete so a re-created slug cannot
       // inherit a credential left by an older build.
+      //
+      // keepStoredSecret is the ONE case that skips the credential write
+      // entirely: the provider has a configured key whose value this renderer
+      // cannot read (encrypted in SQL, legacy plaintext retired by N+1) and the
+      // user left the field blank. Writing "" there would delete the credential
+      // and disable the provider as a side effect of an unrelated edit.
       const trimmed = requiresKey ? (secret || "").trim() : "";
-      const credentialResult = await setCustomProviderSecret(
-        savedSlug,
-        trimmed,
-      );
+      const credentialResult = keepStoredSecret
+        ? { ok: true, status: "unchanged" }
+        : await setCustomProviderSecret(savedSlug, trimmed);
       if (!credentialResult || credentialResult.ok !== true) {
         setDiagnostics([
           {
@@ -579,7 +607,7 @@ const CustomProviderEditor = ({
 
       // Required-key providers with an empty key must be disabled. A valid key
       // (or auth:none) enables only after credential persistence succeeded.
-      const autoEnabled = !requiresKey || !!trimmed;
+      const autoEnabled = !requiresKey || !!trimmed || keepStoredSecret;
       const enabledResult = setCustomProviderEnabled(savedSlug, autoEnabled);
       await awaitDefinitionPersistence(enabledResult);
 
@@ -994,6 +1022,21 @@ const CustomProviderEditor = ({
           <div style={{ marginTop: 12 }}>
             <label style={fieldLabelStyle}>
               {form.auth_key_label || t("model_providers.custom.field_api_key")}
+              {secretWriteOnly && (
+                <span
+                  style={{
+                    marginLeft: 8,
+                    fontSize: 10.5,
+                    fontFamily,
+                    color: isDark
+                      ? "rgba(76,175,80,0.85)"
+                      : "rgba(56,142,60,0.9)",
+                    fontWeight: 500,
+                  }}
+                >
+                  {`✓ ${t("model_providers.saved")}`}
+                </span>
+              )}
             </label>
             <Input
               input_ref={setKeyInputRef}

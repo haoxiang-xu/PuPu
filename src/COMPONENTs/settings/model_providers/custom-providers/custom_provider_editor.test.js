@@ -15,6 +15,7 @@ import {
   normalizeCustomProvider,
   setCustomProviderSecret,
   getCustomProviderSecret,
+  hasCustomProviderSecret,
   setCustomProviderEnabled,
 } from "../../../../SERVICEs/custom_provider_store";
 import { api } from "../../../../SERVICEs/api";
@@ -30,6 +31,9 @@ jest.mock("../../../../SERVICEs/custom_provider_store", () => ({
     Promise.resolve({ ok: true, status: "stored" }),
   ),
   getCustomProviderSecret: jest.fn(() => ""),
+  // Existence signal, independent of readability: a credential can be
+  // configured while its value is unreadable in the renderer (N+1).
+  hasCustomProviderSecret: jest.fn(() => false),
   setCustomProviderEnabled: jest.fn(),
 }));
 
@@ -574,5 +578,78 @@ describe("CustomProviderEditor autoFocusKey (C12)", () => {
     renderEditor({ slug: "sap-hyperspace" });
     const keyInput = screen.getByPlaceholderText("Enter your API key");
     expect(keyInput).not.toHaveFocus();
+  });
+});
+
+/* ── N+1: a configured-but-unreadable key must survive an unrelated edit ── */
+
+describe("CustomProviderEditor write-only stored key", () => {
+  const KEYED_PROVIDER = {
+    id: "existing",
+    display_name: "Existing",
+    protocol: "anthropic",
+    base_url: "http://localhost:6655/anthropic",
+    auth: { mode: "x-api-key" },
+    models: [{ id: "m1" }],
+  };
+
+  const seedKeyedProvider = () => {
+    findCustomProvider.mockReturnValue(KEYED_PROVIDER);
+    normalizeCustomProvider.mockReturnValue({
+      ok: true,
+      diagnostics: [],
+      provider: KEYED_PROVIDER,
+    });
+  };
+
+  test("blank + configured-but-unreadable key → the credential is NOT rewritten", async () => {
+    seedKeyedProvider();
+    // The N+1 state: SQL owns the credential, the legacy plaintext is gone, so
+    // the renderer cannot read a value for a provider that IS configured.
+    hasCustomProviderSecret.mockReturnValue(true);
+    getCustomProviderSecret.mockReturnValue("");
+
+    renderEditor({ slug: "existing" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(setCustomProviderEnabled).toHaveBeenCalledWith("existing", true),
+    );
+    // Writing "" here would DELETE the credential and disable the provider.
+    expect(setCustomProviderSecret).not.toHaveBeenCalled();
+  });
+
+  test("typing a new key replaces the stored credential as usual", async () => {
+    seedKeyedProvider();
+    hasCustomProviderSecret.mockReturnValue(true);
+    getCustomProviderSecret.mockReturnValue("");
+
+    renderEditor({ slug: "existing" });
+    fireEvent.change(
+      screen.getByPlaceholderText("Enter your API key"),
+      { target: { value: "sk-new" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(setCustomProviderSecret).toHaveBeenCalledWith(
+        "existing",
+        "sk-new",
+      ),
+    );
+  });
+
+  test("blank with NO configured credential still clears (unchanged behaviour)", async () => {
+    seedKeyedProvider();
+    hasCustomProviderSecret.mockReturnValue(false);
+    getCustomProviderSecret.mockReturnValue("");
+
+    renderEditor({ slug: "existing" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(setCustomProviderSecret).toHaveBeenCalledWith("existing", ""),
+    );
+    expect(setCustomProviderEnabled).toHaveBeenCalledWith("existing", false);
   });
 });

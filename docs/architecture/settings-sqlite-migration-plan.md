@@ -1552,3 +1552,110 @@ storage-model.md 的 chat 存储章节（chat 迁移不在本范围）。
 7. 再进入 Phase 1B。
 
 不要从批量替换 `localStorage` 开始；先把数据库服务、迁移协议和 repository 契约建立完整。
+
+## 11H. N+1 实施记录与裁决（2026-08-01，删除 legacy 明文 secret）
+
+状态：**已实施**。§11E.5 / §11G 列为 future 的两项中的第一项完成：
+(a) 硬前置 `configuredCredentials` live-refresh，(b) 删除 localStorage 里的三个明文
+provider secret 字段。单元测试全绿（数字见 §11H.6），**真机三态冒烟未做**（清单见 §11H.7）。
+
+### 11H.1 为什么 live-refresh 是硬前置
+
+Phase 4 的 `configuredCredentials` / `secretStorageStatus` 只从 **会话唯一一次**的
+bootstrap 快照读，所以"本会话完成的迁移"要等下次启动才可见。dual-keep 时代这没问题
+（legacy 一直兜着注入）；一旦删掉 legacy 就变成事故：本会话迁移完成 → legacy 被删 →
+快照仍是旧的 → `providerSecretConfigured()` 两边都 false → **有 key 发不出**。
+
+69bc9e8 已经为**写路径**建好了一半（`setRuntimeProviderCredentialPresence` 身份覆盖层，
+credential 写成功后即时生效）。本轮补齐另一半：
+
+- 新增 `markProviderCredentialsMigrationComplete()` / `isProviderCredentialsMigrationComplete()`
+  会话级闩锁（bridge），语义对齐已有的 `markSecretStorageUnavailableForSession()`。
+  持久权威仍是 bootstrap `storeMigrations.providerCredentials`，闩锁只解决"快照早于迁移"。
+- `provider_secret_migration.js` 在 migrate 落地后按结果应用信号：`complete` →
+  逐个 `setRuntimeProviderCredentialPresence(id, true)`，且 `failedCount === 0` 才闩
+  store-complete；`already-complete` → 只闩 store-complete；
+  **`in-progress` / `refused-stale-digest` / `skipped-unavailable` / reject → 两个信号都不动**。
+
+### 11H.2 删除的 gate（四条，全 AND，任一缺失即"不删"）
+
+单一权威 = 新模块 `src/SERVICEs/provider_secret_retirement.js`，
+只依赖 bridge（因此可被 `settings_secret_adapter.js` 引用而不成环）：
+
+| # | 条款 | 挡住的机器 |
+|---|---|---|
+| 1 | `isProviderCredentialsWriteBridgeAvailable()` | 老 preload/main：SQL 根本写不进去，legacy 是唯一可写的家 |
+| 2 | `getBootstrapSecretStorageStatus() === "available"` | safeStorage 不可用（Linux 非白名单 keyring / Keychain 缺失 / 24h 退避），含会话内 live 降级 |
+| 3 | `isProviderCredentialsMigrationComplete()` | 迁移 not_started / in_progress / refused：legacy 里可能有 main 从没吃进去的凭据 |
+| 4 | `getBootstrapConfiguredCredentials().includes(id)` | **逐凭据**证据：这一条身份确实有密文行。前三条全成立也不能删一条没进 SQL 的 |
+
+条款 4 使 retirement **严格窄于** `secretInjectionAuthoritative(id)`，
+即"删了 legacy 的凭据，descriptor 注入路一定是活的"，不会出现删掉了发送路还需要的明文。
+
+### 11H.3 稳态：写路径不再产生新明文
+
+`settings_secret_adapter.js` 的写侧变成 retirement-aware（读侧刻意不变，仍是过渡窗与降级
+机器的来源）：
+
+- 已 retire 的 official 字段：`writeProviderSecret` **不写值**，顺手剥掉残留，返回 `true`
+  （凭据确实在被持久化，只是走加密 SQL 通道；durability 由 SQL ack 判定）。
+- `writeCustomProviderSecrets`：整图替换前先滤掉已 retire 的 slug；滤空了就整字段删除
+  （只在 retirement 真的删掉了东西时才这样，用户主动清空全部仍写 legacy `{}`，行为不变）。
+- **新键的过渡明文**：一个全新 key 在写入时还不在身份表里（条款 4 不成立），所以 legacy
+  照写 —— 这是有意的，绝不抑制一份尚未被证明在 SQL 里的孤本。SQL ack 后覆盖层置 true，
+  紧接着 `clearRetiredLegacyProviderSecrets()` 把这份过渡明文扫掉。
+
+`clearRetiredLegacyProviderSecrets()` 只剥 retire 的那几个字段/slug，其余 namespace、
+其余 `model_providers` 字段逐字节保留；损坏 root 拒绝并保留（不 clobber），
+写失败留着下轮重试。返回值只含身份 id（可安全打日志）。
+
+### 11H.4 裁决
+
+1. **`legacy-only` 响应对 retired 凭据 fail-closed**（`provider_credential_persistence.js`）。
+   main 在写时发现 safeStorage 不可用会删行并返回 `legacy-only`，指望 renderer 的 legacy
+   副本兜底；对 retired 身份那份副本是刻意不写的，凭据会**哪儿都不在**。裁决：先
+   `markSecretStorageUnavailableForSession()`（重开 legacy 路），再返回
+   `ok:false / secret_storage_unavailable` —— 把静默丢失换成一次明确的"请重试"，重试即真写 legacy。
+2. **不动 rollback restorer 注册逻辑**：retired 机器上 `previous` 读出来本来就是空
+   （已被扫过），restorer 落到 retirement-aware 的写路上也只会剥不会写，无明文复活。
+3. **消费方去"值化"（cross-surface，见 11H.5）**：五处 renderer 用
+   `!!readModelProviders().openai_api_key` 判断"是否已配置"。删了明文这些全会误判成"未配置"
+   （模型选择器会直接隐藏 OpenAI/Anthropic 分组）。全部改问 existence 信号
+   `providerSecretConfigured(id)` / 新增的 `providerSecretConfiguredForField(field)`。
+4. **custom provider editor 的"空 = 删除"是数据丢失口子**：retire 之后密钥框预填为空，
+   用户改个显示名保存就会把凭据删掉并禁用 provider。裁决：新增 write-only 态
+   （`hasCustomProviderSecret(slug) && !getCustomProviderSecret(slug)`），此态下**空 = 保留原 key**，
+   跳过 credential 写；输入新值仍照常替换。连通性测试按钮在此态禁用（它必须把 key 发出去，
+   而 renderer 读不到），重新输入 key 即恢复。
+5. **`OFFICIAL_FIELD_IDS` 用 null-prototype**：普通对象字面量对 `["__proto__"]` 会返回
+   `Object.prototype`（truthy），会把非字符串"身份"喂进 gate。与 §11.1 对 namespace 的
+   `__proto__` 禁令同源，测试已覆盖。
+
+### 11H.5 影响面（需 CTO 同步会：cross-surface + 单向门）
+
+删除用户明文是**单向门**。且本轮触碰了三个 owner 的面：
+
+- pupu-dev-electron（本轮 owner）：`SERVICEs` 的 secret 管线 + bridge 信号。**electron/ 零改动**。
+- pupu-dev-settings：`api_key_input.js`、`configure_providers.js`、`custom_provider_editor.js`。
+- pupu-dev-chat-core：`PAGEs/chat/chat.js`、`chat-input/hooks/use_chat_input_models.js`。
+
+`readModelProviders()` 的返回值**契约变化**：在 SQL 权威的机器上它不再包含
+`openai_api_key` / `anthropic_api_key` / `custom_provider_secrets`。任何新代码都不得再用它
+判断"是否配置了 key"。
+
+### 11H.6 测试
+
+- 新增 `provider_secret_retirement.test.js`（17）、`provider_credential_persistence.test.js`（8）。
+- 扩充 `settings_secret_adapter.test.js`（14 → 28）、`provider_secret_migration.test.js`、
+  `settings_storage_bridge.test.js`、`custom_provider_editor.test.js`。
+- Electron `.cjs` 30 suites / 514 tests 全绿；`.js`/`.cjs` 孪生未被本轮触碰。
+
+### 11H.7 剩余（真机冒烟必须由 CEO 或 controller 在真 Keychain 上跑）
+
+见交付报告的手工步骤清单。核心三态：SQL 权威（应删）/ safeStorage 不可用（绝不删）/
+迁移未完成（绝不删）。
+
+### 11H.8 未做（仍是 future）
+
+- MCP/OAuth `~/.pupu/*.json` 明文 0600（owner pupu-dev-backend）。
+- storage-model.md 的 chat 存储章节（chat 迁移不在本范围）。

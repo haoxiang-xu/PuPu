@@ -13,6 +13,7 @@ import {
   readModelProviders,
   writeModelProviders,
 } from "../../settings/model_providers/storage";
+import { providerSecretConfiguredForField } from "../../../SERVICEs/provider_secret_status";
 import { ollamaBridge } from "../../../SERVICEs/bridges/ollama_bridge";
 
 /* ── shared sub-components ──────────────────────────────────────────────────── */
@@ -70,8 +71,11 @@ const ApiKeySubStep = ({ providerKey, label, placeholder, isDark }) => {
   const [value, setValue] = useState(
     () => readModelProviders()[storageKey] || "",
   );
+  // Existence signal, not the value: N+1 removes the legacy plaintext once the
+  // encrypted SQL credential is authoritative, so a value test would show a
+  // configured provider as "idle" on a returning user's setup re-run.
   const [status, setStatus] = useState(() =>
-    readModelProviders()[storageKey] ? "ok" : "idle",
+    providerSecretConfiguredForField(storageKey) ? "ok" : "idle",
   );
   const [saving, setSaving] = useState(false);
   const statusLabel =

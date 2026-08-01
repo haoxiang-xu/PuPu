@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import api from "../../../SERVICEs/api";
 import { build_model_options } from "../utils/build_model_options";
 import { MODEL_GROUPS, resolveModelGroupKey } from "../constants";
-import { readModelProviders } from "../../settings/model_providers/storage";
+import { providerSecretConfigured } from "../../../SERVICEs/provider_secret_status";
 import {
   customProviderKey,
   getCustomProviderSecret,
@@ -69,14 +69,14 @@ const make_initial_collapsed = (selectedModelId, customGroups) => {
   return collapsed;
 };
 
-const read_configured_providers = () => {
-  const stored = readModelProviders() || {};
-  return {
-    hasOpenAI: !!stored.openai_api_key,
-    hasAnthropic: !!stored.anthropic_api_key,
-    customGroups: read_custom_provider_groups(),
-  };
-};
+// Existence signals (encrypted SQL identity list OR legacy mirror), never
+// secret values — after N+1 the legacy plaintext is gone on a machine whose
+// credentials SQL owns, and a value test would empty the model selector.
+const read_configured_providers = () => ({
+  hasOpenAI: providerSecretConfigured("openai"),
+  hasAnthropic: providerSecretConfigured("anthropic"),
+  customGroups: read_custom_provider_groups(),
+});
 
 export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
   const [liveOllamaModels, setLiveOllamaModels] = useState([]);

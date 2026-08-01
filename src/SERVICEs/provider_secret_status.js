@@ -35,6 +35,7 @@ import {
   readProviderSecret,
   readCustomProviderSecrets,
 } from "./settings_secret_adapter";
+import { providerSecretIdForField } from "./provider_secret_retirement";
 
 const CUSTOM_ID_PREFIX = "custom.";
 
@@ -82,4 +83,20 @@ export const secretInjectionAuthoritative = (id) => {
   if (typeof id !== "string" || id.length === 0) return false;
   if (getBootstrapSecretStorageStatus() !== "available") return false;
   return getBootstrapConfiguredCredentials().includes(id);
+};
+
+/**
+ * providerSecretConfigured() addressed by LEGACY FIELD NAME
+ * ("openai_api_key" | "anthropic_api_key") — the shape the settings and
+ * init-setup surfaces are keyed by.
+ *
+ * These surfaces used to answer "is a key configured?" by truth-testing the
+ * VALUE returned from readModelProviders(). Once N+1 deletes the legacy
+ * plaintext that value is gone while the credential is very much configured
+ * (it lives encrypted in SQL), so every such gate must ask the existence
+ * signal instead. Booleans only — never a secret value.
+ */
+export const providerSecretConfiguredForField = (field) => {
+  const id = providerSecretIdForField(field);
+  return id ? providerSecretConfigured(id) : false;
 };

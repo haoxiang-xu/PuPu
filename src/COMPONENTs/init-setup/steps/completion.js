@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
 import { themeHighlightColor } from "../../../CONTAINERs/config/theme_highlight";
-import { readModelProviders } from "../../settings/model_providers/storage";
+import { providerSecretConfiguredForField } from "../../../SERVICEs/provider_secret_status";
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
 import Icon from "../../../BUILTIN_COMPONENTs/icon/icon";
 
@@ -27,7 +27,6 @@ const CompletionStep = ({ selectedProviders, onFinish }) => {
   const cardBg = "transparent";
   const cardBorder = "rgba(var(--pupu-text-rgb),0.08)";
 
-  const providers = readModelProviders();
 
   return (
     <div
@@ -82,7 +81,11 @@ const CompletionStep = ({ selectedProviders, onFinish }) => {
           }}
         >
           {selectedProviders.map((pk) => {
-            const hasKey = pk === "ollama" || !!providers[`${pk}_api_key`];
+            // Existence signal, never the value — the legacy plaintext is gone
+            // once the encrypted SQL credential is authoritative (N+1).
+            const hasKey =
+              pk === "ollama" ||
+              providerSecretConfiguredForField(`${pk}_api_key`);
             return (
               <div
                 key={pk}

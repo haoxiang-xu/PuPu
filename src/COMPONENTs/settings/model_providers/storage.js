@@ -1,11 +1,16 @@
 // model_providers storage — Phase 1B T5 split (settings-sqlite-migration-plan
 // §3.7/§6-1B): non-sensitive fields live in the settings repository namespace
 // "model_providers"; the three secret fields (openai_api_key,
-// anthropic_api_key, custom_provider_secrets) retain a legacy dual-keep copy in
-// localStorage["settings"] behind settings_secret_adapter. Steady-state writes
-// are also sent through the write-only safeStorage/SQL credential channel.
+// anthropic_api_key, custom_provider_secrets) are owned by
+// settings_secret_adapter, which after N+1 keeps a legacy localStorage copy
+// ONLY on machines where SQL is not yet the proven authority. Steady-state
+// writes go through the write-only safeStorage/SQL credential channel.
 // Callers keep seeing ONE merged object on read, and the repository never
 // receives a secret field.
+//
+// N+1 CAVEAT FOR CALLERS: on a machine whose credentials SQL owns, the merged
+// object no longer carries the secret VALUES. Never use readModelProviders() to
+// decide "is a key configured?" — ask providerSecretConfiguredForField().
 
 import {
   readNamespace,

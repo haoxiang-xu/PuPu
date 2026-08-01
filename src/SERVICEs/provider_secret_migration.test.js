@@ -7,9 +7,12 @@ import {
   isProviderCredentialsMigrationBridgeAvailable,
   getBootstrapSecretStorageStatus,
   getSqlStoreMigrationMeta,
+  markProviderCredentialsMigrationComplete,
   parseSettingsStorageErrorCode,
+  setRuntimeProviderCredentialPresence,
 } from "./bridges/settings_storage_bridge";
 import {
+  clearRetiredLegacyProviderSecrets,
   readProviderSecret,
   readCustomProviderSecrets,
 } from "./settings_secret_adapter";
@@ -19,11 +22,14 @@ jest.mock("./bridges/settings_storage_bridge", () => ({
   isProviderCredentialsMigrationBridgeAvailable: jest.fn(),
   getBootstrapSecretStorageStatus: jest.fn(),
   getSqlStoreMigrationMeta: jest.fn(),
+  markProviderCredentialsMigrationComplete: jest.fn(),
   parseSettingsStorageErrorCode: jest.fn(),
   resetSessionBootstrapSnapshotForTests: jest.fn(),
+  setRuntimeProviderCredentialPresence: jest.fn(),
 }));
 
 jest.mock("./settings_secret_adapter", () => ({
+  clearRetiredLegacyProviderSecrets: jest.fn(),
   readProviderSecret: jest.fn(),
   readCustomProviderSecrets: jest.fn(),
 }));
@@ -39,10 +45,17 @@ beforeEach(() => {
   readProviderSecret.mockReturnValue("");
   readCustomProviderSecrets.mockReturnValue({});
   parseSettingsStorageErrorCode.mockReturnValue(null);
+  clearRetiredLegacyProviderSecrets.mockReturnValue({
+    ok: true,
+    changed: false,
+    cleared: [],
+  });
   settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
     status: "complete",
     migratedCount: 1,
     failedCount: 0,
+    migrated: ["openai"],
+    failed: [],
   });
 });
 
@@ -215,5 +228,182 @@ describe("maybeMigrateProviderSecrets — session guard + failure handling", () 
     setLegacy({ openai: "sk-SENTINEL" });
     const result = await maybeMigrateProviderSecrets();
     expect(result).toBeUndefined();
+  });
+});
+
+/* ── N+1: live configuredCredentials refresh + gated legacy sweep ───────── */
+
+describe("live refresh of the session credential signals", () => {
+  test("complete → each migrated identity becomes present in-session", async () => {
+    setLegacy({ openai: "sk-a", anthropic: "sk-b" });
+    settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
+      status: "complete",
+      migratedCount: 2,
+      failedCount: 0,
+      migrated: ["openai", "anthropic"],
+      failed: [],
+    });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(setRuntimeProviderCredentialPresence).toHaveBeenCalledWith(
+      "openai",
+      true,
+    );
+    expect(setRuntimeProviderCredentialPresence).toHaveBeenCalledWith(
+      "anthropic",
+      true,
+    );
+    expect(markProviderCredentialsMigrationComplete).toHaveBeenCalled();
+  });
+
+  test("partial run: presence is refreshed for the verified rows but the store is NOT marked complete", async () => {
+    setLegacy({ openai: "sk-a", anthropic: "sk-b" });
+    settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
+      status: "complete",
+      migratedCount: 1,
+      failedCount: 1,
+      migrated: ["openai"],
+      failed: ["anthropic"],
+    });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(setRuntimeProviderCredentialPresence).toHaveBeenCalledWith(
+      "openai",
+      true,
+    );
+    // Store-complete gates the sweep; a credential still on legacy must keep it.
+    expect(markProviderCredentialsMigrationComplete).not.toHaveBeenCalled();
+  });
+
+  test("in-progress leaves BOTH signals untouched", async () => {
+    setLegacy({ openai: "sk-a" });
+    settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
+      status: "in-progress",
+      migratedCount: 0,
+      failedCount: 1,
+      migrated: [],
+      failed: ["openai"],
+    });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(setRuntimeProviderCredentialPresence).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).not.toHaveBeenCalled();
+  });
+
+  test("refused-stale-digest leaves BOTH signals untouched", async () => {
+    setLegacy({ openai: "sk-a" });
+    settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
+      status: "refused-stale-digest",
+      alreadyComplete: true,
+      digestMatched: false,
+    });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(setRuntimeProviderCredentialPresence).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).not.toHaveBeenCalled();
+  });
+
+  test("already-complete marks the store complete", async () => {
+    setLegacy({ openai: "sk-a" });
+    settingsStorageBridge.migrateProviderCredentials.mockResolvedValue({
+      status: "already-complete",
+      alreadyComplete: true,
+      digestMatched: true,
+    });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(markProviderCredentialsMigrationComplete).toHaveBeenCalled();
+  });
+
+  test("a rejected migrate latches nothing and never sweeps", async () => {
+    setLegacy({ openai: "sk-a" });
+    settingsStorageBridge.migrateProviderCredentials.mockRejectedValue(
+      new Error("[digest_mismatch] nope"),
+    );
+
+    await maybeMigrateProviderSecrets();
+
+    expect(setRuntimeProviderCredentialPresence).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).not.toHaveBeenCalled();
+    expect(clearRetiredLegacyProviderSecrets).not.toHaveBeenCalled();
+  });
+});
+
+describe("gated legacy sweep", () => {
+  test("runs after a successful migration", async () => {
+    setLegacy({ openai: "sk-a" });
+    await maybeMigrateProviderSecrets();
+    expect(clearRetiredLegacyProviderSecrets).toHaveBeenCalledTimes(1);
+  });
+
+  test("steady state (meta already complete) sweeps every boot", async () => {
+    getSqlStoreMigrationMeta.mockReturnValue({
+      state: "complete",
+      version: 1,
+      digest: "abc",
+    });
+    setLegacy({ openai: "sk-residue" });
+
+    await maybeMigrateProviderSecrets();
+
+    expect(
+      settingsStorageBridge.migrateProviderCredentials,
+    ).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).toHaveBeenCalled();
+    expect(clearRetiredLegacyProviderSecrets).toHaveBeenCalledTimes(1);
+  });
+
+  test("no bridge → never sweeps (legacy is that session's live path)", async () => {
+    isProviderCredentialsMigrationBridgeAvailable.mockReturnValue(false);
+    setLegacy({ openai: "sk-a" });
+    await maybeMigrateProviderSecrets();
+    expect(clearRetiredLegacyProviderSecrets).not.toHaveBeenCalled();
+  });
+
+  test("safeStorage unavailable → never sweeps", async () => {
+    getBootstrapSecretStorageStatus.mockReturnValue("unavailable");
+    setLegacy({ openai: "sk-a" });
+    await maybeMigrateProviderSecrets();
+    expect(clearRetiredLegacyProviderSecrets).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).not.toHaveBeenCalled();
+  });
+
+  test("nothing to migrate marks the store complete so a first key can retire later", async () => {
+    await maybeMigrateProviderSecrets();
+    expect(
+      settingsStorageBridge.migrateProviderCredentials,
+    ).not.toHaveBeenCalled();
+    expect(markProviderCredentialsMigrationComplete).toHaveBeenCalled();
+  });
+
+  test("a refused sweep is logged by reason only and never throws", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+    clearRetiredLegacyProviderSecrets.mockReturnValue({
+      ok: false,
+      changed: false,
+      cleared: [],
+      reason: "legacy-root-unreadable",
+    });
+    setLegacy({ openai: "sk-a" });
+
+    await expect(maybeMigrateProviderSecrets()).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalledWith(
+      "[provider-secret-migration] legacy secret sweep refused:",
+      "legacy-root-unreadable",
+    );
+    warn.mockRestore();
+  });
+
+  test("a throwing sweep never breaks the boot path", async () => {
+    clearRetiredLegacyProviderSecrets.mockImplementation(() => {
+      throw new Error("boom");
+    });
+    setLegacy({ openai: "sk-a" });
+    await expect(maybeMigrateProviderSecrets()).resolves.toBeUndefined();
   });
 });

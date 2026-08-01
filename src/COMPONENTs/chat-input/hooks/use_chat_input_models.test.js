@@ -14,11 +14,10 @@ jest.mock("../../../SERVICEs/api", () => ({
   },
 }));
 
-jest.mock("../../settings/model_providers/storage", () => ({
-  readModelProviders: jest.fn(() => ({
-    openai_api_key: "sk-test",
-    anthropic_api_key: "sk-ant-test",
-  })),
+// The hook asks the credential EXISTENCE signal, never the secret value: after
+// N+1 the legacy plaintext is gone on a machine whose credentials SQL owns.
+jest.mock("../../../SERVICEs/provider_secret_status", () => ({
+  providerSecretConfigured: jest.fn(() => true),
 }));
 
 jest.mock("../../../SERVICEs/model_catalog_refresh", () => ({
@@ -44,11 +43,12 @@ describe("useChatInputModels", () => {
   beforeEach(() => {
     api.ollama.listChatModels.mockReset();
     api.ollama.listModels.mockReset();
-    const { readModelProviders } = require("../../settings/model_providers/storage");
-    readModelProviders.mockReturnValue({
-      openai_api_key: "sk-test",
-      anthropic_api_key: "sk-ant-test",
-    });
+    const {
+      providerSecretConfigured,
+    } = require("../../../SERVICEs/provider_secret_status");
+    providerSecretConfigured.mockImplementation(
+      (id) => id === "openai" || id === "anthropic",
+    );
   });
 
   test("uses chat-only live Ollama models for selector options", async () => {
@@ -114,8 +114,10 @@ describe("useChatInputModels", () => {
   });
 
   test("hides OpenAI and Anthropic groups when no API keys are configured", async () => {
-    const { readModelProviders } = require("../../settings/model_providers/storage");
-    readModelProviders.mockReturnValue({});
+    const {
+      providerSecretConfigured,
+    } = require("../../../SERVICEs/provider_secret_status");
+    providerSecretConfigured.mockReturnValue(false);
     api.ollama.listChatModels.mockResolvedValue([]);
 
     render(
@@ -137,8 +139,10 @@ describe("useChatInputModels", () => {
   });
 
   test("shows only OpenAI group when only OpenAI key is configured", async () => {
-    const { readModelProviders } = require("../../settings/model_providers/storage");
-    readModelProviders.mockReturnValue({ openai_api_key: "sk-test" });
+    const {
+      providerSecretConfigured,
+    } = require("../../../SERVICEs/provider_secret_status");
+    providerSecretConfigured.mockImplementation((id) => id === "openai");
     api.ollama.listChatModels.mockResolvedValue([]);
 
     render(

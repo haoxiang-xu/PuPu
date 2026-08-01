@@ -12,7 +12,9 @@
 > - 每请求的 key 注入**从 renderer 移到主进程**：renderer 只发 secret 描述符
 >   `{ kind: "custom_provider", id, channel }`，主进程解密后注入并剥除描述符（原
 >   `options.custom_provider_api_key` 专名字段仍是主进程注入到出站 payload 的落点）。
-> - 删除 legacy 明文 localStorage secret 是独立的 N+1 变更，本阶段**未做**（dual-keep 只读保留）。
+> - legacy 明文 localStorage secret **已删除**（N+1，2026-08-01）：逐凭据在
+>   "safeStorage 可用 + 迁移 complete + 该身份有密文行"三条同时成立时剥离，写路径同步停止产生新明文；
+>   任一条不成立的机器（无可用 keyring 等）保留 legacy，那仍是它们的现役路径。
 >
 > 其余架构（协议孪生映射、白名单导出、catalog 前端合并、`model_io_factory` 闭包）不变。
 > 动机场景：SAP Hyperspace LLM proxy —— 本地 `hai proxy start` 在 `http://localhost:6655/anthropic` 暴露 Anthropic 兼容 Messages API，`x-api-key` 认证，模型 ID 形如 `anthropic--claude-4.5-haiku`。
@@ -505,7 +507,7 @@ provider 行 [导出] → `buildProviderExportPayload(slug)` → Electron `showS
 6. **服务端重校验**：前端校验只做门控，adapter 全量重验，不信任 renderer。
 7. **已实施更新**（原"已知限制"）：secret 已随 App Settings→SQLite 迁移，改存
    `settings.db` `provider_credentials` 表、经 `safeStorage` 加密（与 openai/anthropic key 同级），
-   不再是 localStorage 明文。legacy 明文 localStorage 副本 dual-keep 只读保留，删除是独立 N+1 变更（见顶部勘误）。
+   不再是 localStorage 明文。legacy 明文副本已在 N+1 逐凭据删除（见顶部勘误）。
 
 ---
 

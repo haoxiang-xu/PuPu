@@ -80,6 +80,11 @@ const PROVIDER_CREDENTIALS_WRITE_METHODS = Object.freeze([
   "deleteProviderCredential",
 ]);
 
+// bootstrap storeMigrations key for the provider_credentials store. Must match
+// the key the main process writes in getBootstrapSnapshot().storeMigrations
+// (and the one provider_secret_migration.js sends against).
+const PROVIDER_CREDENTIALS_STORE_MIGRATION_KEY = "providerCredentials";
+
 // Phase 5 reset-settings + read-only db-stats surface (plan §6-Phase5). Probed
 // separately from REQUIRED_METHODS for the same old-preload reason: a
 // pre-Phase-5 preload keeps every other store fully available while the reset
@@ -152,6 +157,16 @@ export const parseSettingsStorageErrorCode = (error) => {
 let sessionBootstrapSnapshot;
 const runtimeProviderCredentialPresenceOverrides = new Map();
 let runtimeSecretStorageUnavailable = false;
+// Session-level "the provider_credentials store migration finished" signal.
+// The persisted authority is the bootstrap storeMigrations meta, but that
+// snapshot is taken ONCE per session (before the boot migration runs), so a
+// migration that completes THIS session would otherwise stay invisible until
+// the next launch. N+1 legacy-secret removal cannot wait for a restart: it
+// must know, in the same session, that SQL has taken over. This flag is the
+// live-refresh half of that signal (the per-credential half is the presence
+// override map above). It only ever moves false -> true, and it carries no
+// value, ciphertext, or owner id.
+let runtimeProviderCredentialsMigrationComplete = false;
 
 export const getSessionBootstrapSnapshot = () => {
   if (sessionBootstrapSnapshot === undefined) {
@@ -165,6 +180,7 @@ export const resetSessionBootstrapSnapshotForTests = () => {
   sessionBootstrapSnapshot = undefined;
   runtimeProviderCredentialPresenceOverrides.clear();
   runtimeSecretStorageUnavailable = false;
+  runtimeProviderCredentialsMigrationComplete = false;
 };
 
 /**
@@ -228,6 +244,28 @@ export const getBootstrapConfiguredCredentials = () => {
 export const setRuntimeProviderCredentialPresence = (id, present) => {
   if (typeof id !== "string" || id.length === 0) return;
   runtimeProviderCredentialPresenceOverrides.set(id, present === true);
+};
+
+/**
+ * True when the provider_credentials store migration is known COMPLETE for
+ * this machine — i.e. SQL is the authority for every credential that was
+ * present in legacy localStorage. Reads the persisted bootstrap meta first and
+ * falls back to the session flag set by a migration that completed after the
+ * snapshot was taken. Identity/state only; never a value.
+ */
+export const isProviderCredentialsMigrationComplete = () => {
+  if (runtimeProviderCredentialsMigrationComplete) return true;
+  const meta = getSqlStoreMigrationMeta(PROVIDER_CREDENTIALS_STORE_MIGRATION_KEY);
+  return meta !== null && meta.state === "complete";
+};
+
+/**
+ * Latch the session-level migration-complete signal. Called by the boot
+ * migration trigger once main has confirmed the store is complete (or that
+ * there was nothing to migrate). Non-sensitive: takes no argument at all.
+ */
+export const markProviderCredentialsMigrationComplete = () => {
+  runtimeProviderCredentialsMigrationComplete = true;
 };
 
 // safeStorage availability from S1's gate-3 probe. Anything other than the

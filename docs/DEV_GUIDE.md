@@ -192,7 +192,7 @@ npm run build:electron:linux       # Linux
 3. **Custom router** - `BUILTIN_COMPONENTs/mini_react/mini_router.js`, not react-router-dom
 4. **Function components only** - no class components
 5. **Bridge-isolated IPC** - React never touches `ipcRenderer`; all access through `window.*API`
-6. **Layered persistence** - chat storage with size management; App Settings are authoritative in `userData/settings.db` (SQLite, main process) accessed via a renderer settings repository, with `localStorage` as a browser/degraded fallback and read-only dual-keep of legacy keys. Provider secrets are `safeStorage`-encrypted in `settings.db` and injected in the main process
+6. **Layered persistence** - chat storage with size management; App Settings are authoritative in `userData/settings.db` (SQLite, main process) accessed via a renderer settings repository, with `localStorage` as a browser/degraded fallback and read-only dual-keep of legacy keys. Provider secrets are `safeStorage`-encrypted in `settings.db` and injected in the main process; their legacy plaintext copies are deleted per credential once SQL is provably authoritative
 7. **SSE streaming** - Flask sidecar streams V2 frames or V3 runtime events via SSE, relayed through Electron IPC
 8. **Unchain SDK** - agent orchestration via Unchain framework with modular prompt composition
 

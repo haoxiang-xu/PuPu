@@ -35,7 +35,7 @@ import {
   start as progressStart,
   stop as progressStop,
 } from "../../SERVICEs/progress_bus";
-import { readModelProviders } from "../../COMPONENTs/settings/model_providers/storage";
+import { providerSecretConfigured } from "../../SERVICEs/provider_secret_status";
 import { resolveCustomModelCapabilities } from "../../SERVICEs/custom_provider_store";
 import { LogoSVGs, UISVGs } from "../../BUILTIN_COMPONENTs/icon/icon_manifest.js";
 import { useChatAttachments } from "./hooks/use_chat_attachments";
@@ -246,10 +246,13 @@ const ChatInterface = () => {
   });
   const [modelCatalog, setModelCatalog] = useState(() => EMPTY_MODEL_CATALOG);
   const [recipeOptions, setRecipeOptions] = useState([]);
-  const [configuredProviders, setConfiguredProviders] = useState(() => {
-    const stored = readModelProviders();
-    return { hasOpenAI: !!stored.openai_api_key, hasAnthropic: !!stored.anthropic_api_key };
-  });
+  // Existence signals (encrypted SQL identity list OR legacy mirror), never
+  // secret values: N+1 removes the legacy plaintext once SQL is authoritative,
+  // so a value test here would hide every cloud model on a configured machine.
+  const [configuredProviders, setConfiguredProviders] = useState(() => ({
+    hasOpenAI: providerSecretConfigured("openai"),
+    hasAnthropic: providerSecretConfigured("anthropic"),
+  }));
 
   const activeStreamsRef = useRef(new Map());
   const messagePersistTimerRef = useRef(null);
@@ -703,8 +706,10 @@ const ChatInterface = () => {
 
     const unsubscribeModelCatalogRefresh = subscribeModelCatalogRefresh(() => {
       refreshModelCatalog();
-      const stored = readModelProviders();
-      setConfiguredProviders({ hasOpenAI: !!stored.openai_api_key, hasAnthropic: !!stored.anthropic_api_key });
+      setConfiguredProviders({
+        hasOpenAI: providerSecretConfigured("openai"),
+        hasAnthropic: providerSecretConfigured("anthropic"),
+      });
     });
 
     return () => {

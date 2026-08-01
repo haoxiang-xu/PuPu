@@ -226,7 +226,13 @@ Rules:
   (which would also destroy the boot palette, crash-recovery outboxes, and
   legacy secrets).
 - After a successful migration, legacy `localStorage` keys are **dual-keep
-  read-only**, not double-written; SQL migration state is authoritative.
+  read-only**, not double-written; SQL migration state is authoritative. The
+  three provider-secret fields are the exception: they are deleted (and no
+  longer written) per credential once SQL is provably authoritative for it.
+- **Never decide "is an API key configured?" by truth-testing a value.** Ask the
+  existence signal (`providerSecretConfigured` /
+  `providerSecretConfiguredForField`) — on a migrated machine the renderer
+  cannot read the value at all.
 
 Structured stores (token usage, toolkit prefs, computer-use prefs, MCP icons)
 follow the same pattern but persist to their own `settings.db` tables via

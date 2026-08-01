@@ -233,9 +233,10 @@ serialized write queue:
   `localStorage` — existing store helpers keep their `localStorage` fallback
   paths **intentionally** (do not remove them).
 - After a successful migration the legacy `localStorage` keys are **kept
-  read-only (dual-keep)**, not double-written. Deleting migrated non-secret keys
-  is a separate N+1 change and is **not** done in this phase. SQL migration state
-  (not the local marker) is authoritative when deciding cleanup.
+  read-only (dual-keep)**, not double-written. SQL migration state (not the local
+  marker) is authoritative when deciding cleanup. Deleting migrated **non-secret**
+  keys is still a separate future change; the three **secret** fields are already
+  deleted once SQL is provably authoritative (see Secrets below).
 - "Reset settings" runs a SQL transaction — it must **never** call
   `localStorage.clear()` (that would nuke boot palette, crash-recovery outboxes,
   and legacy secrets).
@@ -247,9 +248,13 @@ Provider API keys (`openai` / `anthropic` / custom-provider secrets) live as
 encryption is machine-bound (`safeStorage.isEncryptionAvailable()` gated,
 fail-closed when unavailable). The ordinary `settings` snapshot and bootstrap
 IPC are stripped of raw secrets — only non-sensitive provider definitions plus a
-"configured" boolean travel to the renderer. Legacy plaintext `localStorage`
-secrets are dual-keep read-only for cross-version rollback; their deletion is a
-separate N+1 change. See
+"configured" boolean travel to the renderer. The legacy plaintext `localStorage`
+secret fields are **deleted per credential** once SQL is provably authoritative
+for it (`safeStorage` available AND the store migration complete AND that exact
+identity present in `provider_credentials`); the write path stops producing new
+plaintext at the same moment. Every machine that fails any of those clauses —
+notably one without a usable keyring — keeps its legacy plaintext, which is
+still its live path. See
 [Request Flow & Streaming](request-flow-and-streaming.md) for how secrets are
 injected in the main process.
 

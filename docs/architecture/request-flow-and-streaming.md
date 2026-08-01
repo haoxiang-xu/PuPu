@@ -112,9 +112,11 @@ pre-migration behavior.
 Supported remote providers: `openai`, `anthropic`, plus custom providers
 (descriptor `kind: "custom_provider"`).
 
-> Legacy plaintext `localStorage` secrets are kept read-only (dual-keep) for
-> cross-version rollback; deleting them is a separate N+1 change and is **not**
-> done in this phase.
+> The legacy plaintext `localStorage` secret is deleted per credential once SQL
+> is provably authoritative for it, and the write path stops producing new
+> plaintext at the same moment. The legacy fallback above therefore only ever
+> fires on a machine that never retired that credential (no usable `safeStorage`,
+> an incomplete store migration, or an identity with no ciphertext row).
 
 ---
 

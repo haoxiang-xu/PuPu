@@ -15,27 +15,40 @@
 // SECURITY / CONTRACT NOTES
 //   * inbound-only: the payload carries plaintext to main; the resolved status
 //     object carries no secret back. No read-direction secret channel exists.
-//   * dual-keep: this NEVER deletes the legacy localStorage secret — deletion
-//     is a separate N+1 change (descriptor contract §8). Legacy stays as the
-//     read-only rollback mirror and keeps this session's sends working.
+//   * N+1 retirement: dual-keep is over. After a credential is provably in SQL
+//     this module runs the gated sweep that deletes its legacy plaintext. The
+//     gate (provider_secret_retirement.js) refuses on every machine where
+//     legacy is still the live path, so an unavailable-safeStorage machine and
+//     an incomplete migration both keep their legacy copy untouched.
 //   * fail-safe: every guard degrades to a silent no-op (browser/Jest, degraded
 //     safeStorage, already-migrated, nothing to migrate). A failed migrate is
 //     caught and logged by code only — it never throws into the boot path and
 //     is simply retried on the next launch.
-//   * steady-state deferral: a credential migrated THIS session only shows up
-//     in configuredCredentials on the NEXT boot (the descriptor path activates
-//     after a restart), so there is no need to refresh anything mid-session —
-//     the legacy dual-keep path keeps injecting for the rest of this session.
+//   * N+1 LIVE REFRESH (replaces the former steady-state deferral): a
+//     credential migrated THIS session is applied to the session's
+//     configuredCredentials overlay as soon as main acknowledges it, and the
+//     store-complete signal is latched the same way. Under dual-keep the
+//     deferral was harmless (legacy kept injecting until the next boot); once
+//     N+1 deletes the legacy copy it is not — a key would be configured
+//     nowhere the renderer could see for the rest of the session. This is the
+//     architect's hard prerequisite for deleting legacy (plan §11E.5).
+//   * DELETION follows the refresh: once the identity list and the
+//     store-complete signal are live, the retirement gate can hold in-session,
+//     so the sweep is run right after. The sweep is itself fully gated and is
+//     a no-op whenever SQL is not provably authoritative.
 
 import {
   settingsStorageBridge,
   isProviderCredentialsMigrationBridgeAvailable,
   getBootstrapSecretStorageStatus,
   getSqlStoreMigrationMeta,
+  markProviderCredentialsMigrationComplete,
   parseSettingsStorageErrorCode,
   resetSessionBootstrapSnapshotForTests,
+  setRuntimeProviderCredentialPresence,
 } from "./bridges/settings_storage_bridge";
 import {
+  clearRetiredLegacyProviderSecrets,
   readProviderSecret,
   readCustomProviderSecrets,
 } from "./settings_secret_adapter";
@@ -84,9 +97,57 @@ const buildLegacyCredentials = () => {
   return Object.keys(credentials).length > 0 ? credentials : null;
 };
 
+// Run the gated N+1 sweep and log an identity-only diagnostic. Never throws:
+// the sweep is best-effort and a refusal simply leaves legacy in place for the
+// next attempt. Values never appear here — `cleared` holds credential ids.
+const sweepRetiredLegacySecrets = () => {
+  let result;
+  try {
+    result = clearRetiredLegacyProviderSecrets();
+  } catch (_error) {
+    return;
+  }
+  if (result && result.ok === false && result.reason) {
+    console.warn(
+      "[provider-secret-migration] legacy secret sweep refused:",
+      result.reason,
+    );
+  }
+};
+
+// Apply a settled migrate result to this session's live signals. Identity and
+// state only — the result object carries no secret by contract.
+//
+//   "complete"          every present legacy secret is now a verified SQL row.
+//                       Mark each migrated identity present, and latch the
+//                       store-complete signal when nothing was left behind.
+//   "already-complete"  SQL was already authoritative for this identity set.
+//   anything else       ("in-progress" / "refused-stale-digest" /
+//                       "skipped-unavailable") leaves BOTH signals untouched,
+//                       so the retirement gate stays shut and legacy survives.
+const applyMigrationResult = (result) => {
+  const status = result && typeof result === "object" ? result.status : null;
+  if (status === "complete") {
+    const migrated = Array.isArray(result.migrated) ? result.migrated : [];
+    for (const id of migrated) {
+      if (typeof id === "string" && id.length > 0) {
+        setRuntimeProviderCredentialPresence(id, true);
+      }
+    }
+    if (!(result.failedCount > 0)) {
+      markProviderCredentialsMigrationComplete();
+    }
+    return;
+  }
+  if (status === "already-complete") {
+    markProviderCredentialsMigrationComplete();
+  }
+};
+
 /**
  * Migrate the renderer's legacy provider secrets into the encrypted SQL store
- * exactly once per session, if and only if it is both possible and needed.
+ * exactly once per session, if and only if it is both possible and needed, then
+ * run the gated N+1 sweep that removes the legacy plaintext SQL has taken over.
  *
  * Returns a Promise that resolves when the migrate IPC settles (or immediately
  * for any no-op branch). Fire-and-forget by design: callers do not await it and
@@ -97,29 +158,38 @@ export const maybeMigrateProviderSecrets = () => {
   triggeredThisSession = true;
 
   // (1) No bridge (browser dev / Jest / pre-Phase-4 preload) → no-op. The
-  //     renderer stays on the legacy localStorage secret path.
+  //     renderer stays on the legacy localStorage secret path, and the
+  //     retirement gate refuses for the same reason, so nothing is deleted.
   if (!isProviderCredentialsMigrationBridgeAvailable()) {
     return Promise.resolve();
   }
 
   // (2) safeStorage not available (degraded / Linux fail-closed) → no-op. Main
   //     would refuse anyway (skipped-unavailable); do not even ship the secret.
+  //     Legacy is this machine's live path and is never swept.
   if (getBootstrapSecretStorageStatus() !== "available") {
     return Promise.resolve();
   }
 
-  // (3) Already migrated (SQL meta complete) → no-op. This is the across-boot
-  //     idempotency guard: legacy is kept under dual-keep so branch (4) never
-  //     short-circuits for a configured user, making THIS the guard that stops
-  //     the trigger re-firing every launch.
+  // (3) Already migrated (SQL meta complete) → nothing to send. This is the
+  //     across-boot idempotency guard AND the steady-state sweep entry point:
+  //     a machine that migrated on an earlier launch arrives here every boot,
+  //     which is exactly where its legacy residue gets removed.
   const meta = getSqlStoreMigrationMeta(PROVIDER_CREDENTIALS_STORE_KEY);
   if (meta !== null && meta.state === "complete") {
+    markProviderCredentialsMigrationComplete();
+    sweepRetiredLegacySecrets();
     return Promise.resolve();
   }
 
-  // (4) Nothing to migrate (no legacy secret present) → no-op.
+  // (4) Nothing to migrate (no legacy secret present) → no IPC needed. An empty
+  //     legacy set is trivially migrated, so latch the store-complete signal:
+  //     it lets a credential added LATER in this session (fresh install, first
+  //     key) retire its transient legacy copy instead of waiting a restart.
+  //     Guards (1) and (2) already proved the SQL path is usable.
   const credentials = buildLegacyCredentials();
   if (credentials === null) {
+    markProviderCredentialsMigrationComplete();
     return Promise.resolve();
   }
 
@@ -128,12 +198,16 @@ export const maybeMigrateProviderSecrets = () => {
     credentials,
   };
 
-  // Fire-and-forget. The resolved status object holds no secret; we do not act
-  // on it (configuredCredentials only turns over on the next boot). A rejection
-  // is logged by CODE only — never the payload — and retried next launch.
+  // Fire-and-forget. The resolved status object holds identity + state only.
+  // Its signals are applied live (N+1 prerequisite) and the sweep runs after.
+  // A rejection is logged by CODE only — never the payload — and retried next
+  // launch; no signal is latched, so nothing is deleted.
   return settingsStorageBridge
     .migrateProviderCredentials(payload)
-    .then(() => {})
+    .then((result) => {
+      applyMigrationResult(result);
+      sweepRetiredLegacySecrets();
+    })
     .catch((error) => {
       const code =
         parseSettingsStorageErrorCode(error) || "settings_storage_error";

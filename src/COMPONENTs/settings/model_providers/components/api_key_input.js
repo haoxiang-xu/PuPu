@@ -5,6 +5,7 @@ import Button from "../../../../BUILTIN_COMPONENTs/input/button";
 import { useTranslation } from "../../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import ConfirmDeleteApiKeyModal from "./confirm_delete_api_key_modal";
 import { readModelProviders, writeModelProviders } from "../storage";
+import { providerSecretConfiguredForField } from "../../../../SERVICEs/provider_secret_status";
 import { emitModelCatalogRefresh } from "../../../../SERVICEs/model_catalog_refresh";
 import { toast } from "../../../../SERVICEs/toast";
 
@@ -17,7 +18,13 @@ const APIKeyInput = ({ storage_key, label, placeholder }) => {
     () => readModelProviders()[storage_key] || "",
   );
   const [visible, setVisible] = useState(false);
-  const [saved, setSaved] = useState(() => !!readModelProviders()[storage_key]);
+  // "Is a key configured?" is an EXISTENCE question, answered by the SQL
+  // identity list OR the legacy mirror. Truth-testing the stored VALUE would
+  // report "not configured" on a machine whose legacy plaintext N+1 removed,
+  // even though the encrypted credential is right there.
+  const [saved, setSaved] = useState(() =>
+    providerSecretConfiguredForField(storage_key),
+  );
   const [justSaved, setJustSaved] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -35,7 +42,7 @@ const APIKeyInput = ({ storage_key, label, placeholder }) => {
     if (!durable) {
       const restored = readModelProviders()[storage_key] || "";
       setValue(restored);
-      setSaved(!!restored);
+      setSaved(providerSecretConfiguredForField(storage_key));
       setJustSaved(false);
       toast.error(`${label} could not be saved securely. Please try again.`, {
         dedupeKey: `api_key_save_failed_${storage_key}`,
@@ -69,7 +76,7 @@ const APIKeyInput = ({ storage_key, label, placeholder }) => {
     if (!durable) {
       const restored = readModelProviders()[storage_key] || "";
       setValue(restored);
-      setSaved(!!restored);
+      setSaved(providerSecretConfiguredForField(storage_key));
       toast.error(`${label} could not be cleared securely. Please try again.`, {
         dedupeKey: `api_key_clear_failed_${storage_key}`,
       });

@@ -6,7 +6,9 @@
  *
  * Two physically separate stores under settings.model_providers:
  *   - custom_providers[]        — definitions (NEVER contain a key value)
- *   - custom_provider_secrets{} — slug -> API key value (the ONLY place a key lives)
+ *   - custom_provider_secrets{} — slug -> API key value (legacy mirror; after
+ *     N+1 the encrypted provider_credentials row is the authority and this map
+ *     survives only on machines that never retired the credential)
  *
  * This module lives in SERVICEs (not COMPONENTs) because api.unchain.js — a
  * SERVICEs-layer module — also consumes it. Putting it in COMPONENTs would
@@ -27,6 +29,8 @@ import {
   flushProviderCredentialWrites,
   persistCustomProviderSecret,
 } from "./provider_credential_persistence";
+import { providerSecretConfigured } from "./provider_secret_status";
+import { customProviderSecretId } from "./provider_secret_retirement";
 
 const MODEL_PROVIDERS_NAMESPACE = "model_providers";
 const pendingCustomProviderMutations = new Set();
@@ -141,8 +145,8 @@ const storeError = (code, message) => {
 /* ------------------------------------------------------------------ */
 /* Provider DEFINITIONS (custom_providers[]) live in the settings
  * repository namespace "model_providers". Provider SECRETS
- * (custom_provider_secrets{}) stay in localStorage["settings"] behind
- * settings_secret_adapter until Phase 4 — they never enter the repository
+ * (custom_provider_secrets{}) are owned by settings_secret_adapter and, after
+ * N+1, live encrypted in SQL — they never enter the repository
  * snapshot, SQL, or IPC. */
 
 const readModelProvidersBranch = () => {
@@ -566,10 +570,10 @@ export const removeCustomProvider = (slug) => {
   });
   const removedHighVersion = !!highVersionEntry;
 
-  const hadSecret = Object.prototype.hasOwnProperty.call(
-    readCustomProviderSecrets(),
-    cleaned,
-  );
+  // Existence signal, not the legacy map: after N+1 the plaintext is gone for a
+  // credential SQL owns, and this flag only decides whether the catalog needs a
+  // refresh — a value test would skip it for exactly the migrated providers.
+  const hadSecret = hasCustomProviderSecret(cleaned);
 
   const definitionToDisable = existing || highVersionEntry;
   const disabledList = definitionToDisable
@@ -707,9 +711,18 @@ export const removeCustomProviderSecret = (slug) => {
   return setCustomProviderSecret(slug, "");
 };
 
-/** UI-only boolean: does this slug currently have a stored secret? */
-export const hasCustomProviderSecret = (slug) =>
-  getCustomProviderSecret(slug).length > 0;
+/**
+ * UI-only boolean: does this slug currently have a stored secret?
+ *
+ * Asks the EXISTENCE signal (encrypted SQL identity list OR legacy
+ * localStorage), not the value: after N+1 retires a slug's legacy plaintext the
+ * value is unreadable in the renderer while the credential is still configured.
+ */
+export const hasCustomProviderSecret = (slug) => {
+  const cleaned = typeof slug === "string" ? slug.trim() : "";
+  if (!cleaned) return false;
+  return providerSecretConfigured(customProviderSecretId(cleaned));
+};
 
 /* ------------------------------------------------------------------ */
 /* normalizeCustomProvider — 宽进严出 + full semantic validation       */

@@ -11,10 +11,13 @@
 import {
   getBootstrapConfiguredCredentials,
   isProviderCredentialsWriteBridgeAvailable,
+  markSecretStorageUnavailableForSession,
   parseSettingsStorageErrorCode,
   setRuntimeProviderCredentialPresence,
   settingsStorageBridge,
 } from "./bridges/settings_storage_bridge";
+import { clearRetiredLegacyProviderSecrets } from "./settings_secret_adapter";
+import { legacyProviderSecretRetired } from "./provider_secret_retirement";
 
 const OFFICIAL_TARGETS = Object.freeze({
   openai_api_key: Object.freeze({
@@ -88,8 +91,17 @@ const enqueueCredentialMutation = (
     );
   }
 
+  // N+1: is SQL already the proven authority for this identity? Evaluated
+  // BEFORE the pending-write overlay below flips presence to false, so it
+  // reflects the state the legacy writer is about to act under. When true the
+  // adapter suppresses the plaintext mirror, so this mutation must not fall
+  // back to "the legacy copy carries it" on any degraded branch.
+  const legacyRetired = legacyProviderSecretRetired(target.id);
+
   // Intentionally synchronous: once admission is open, the legacy mutation
-  // completes before another renderer task can start a quit drain.
+  // completes before another renderer task can start a quit drain. On a retired
+  // identity the writer is a no-op strip that reports success — durability is
+  // judged entirely on the SQL ack below.
   const legacyWriteSucceeded = runLegacyWrite(legacyWrite);
   if (!legacyWriteSucceeded) {
     return Promise.resolve(
@@ -204,11 +216,34 @@ const enqueueCredentialMutation = (
       } else {
         confirmedSqlPresence.set(target.id, false);
       }
+      // N+1 fail-closed: main answered "legacy-only" — safeStorage went
+      // unavailable between bootstrap and this write, it deleted the row and
+      // expects the renderer's legacy mirror to carry the credential. For a
+      // RETIRED identity that mirror was deliberately not written, so the
+      // credential now lives nowhere. Downgrade the session first (which
+      // reopens the legacy path for everything that follows) and report a
+      // failure instead of a silent loss: the caller surfaces "could not be
+      // saved securely, please try again" and the retry writes legacy for real.
+      if (response.status === "legacy-only" && legacyRetired) {
+        markSecretStorageUnavailableForSession();
+        return finishFailure("secret_storage_unavailable");
+      }
       if (writeGenerations.get(target.id) === generation) {
         setRuntimeProviderCredentialPresence(
           target.id,
           confirmedSqlPresence.get(target.id) === true,
         );
+      }
+      // Durable in SQL: sweep away any transient legacy plaintext this write
+      // produced. A brand-new credential is not retired at write time (it is
+      // not in the identity list yet), so its mirror IS written; the presence
+      // overlay above makes the gate hold and this is where that copy goes.
+      if (response.status === "stored") {
+        try {
+          clearRetiredLegacyProviderSecrets();
+        } catch (_error) {
+          // Best effort: a refused sweep retries on the next boot or write.
+        }
       }
       return finishSuccess({
         status: response.status,

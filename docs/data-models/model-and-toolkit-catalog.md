@@ -68,8 +68,9 @@ decrypts and injects the value before the POST (see
 
 Supported remote providers: `openai`, `anthropic`.
 
-> Legacy plaintext `localStorage` secrets are dual-keep read-only for rollback;
-> deleting them is a separate N+1 change, not done in this phase.
+> Legacy plaintext `localStorage` secrets are deleted per credential once SQL is
+> provably authoritative for it; they survive only on machines that never
+> retired them (no usable `safeStorage` / incomplete migration).
 
 ## Custom Provider Storage
 

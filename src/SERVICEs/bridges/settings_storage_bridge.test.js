@@ -958,3 +958,76 @@ describe("provider secret bootstrap signals (S3)", () => {
     expect(getBootstrapConfiguredCredentials()).toEqual(["custom.new"]);
   });
 });
+
+describe("provider credentials migration-complete signal (N+1)", () => {
+  const {
+    isProviderCredentialsMigrationComplete,
+    markProviderCredentialsMigrationComplete,
+  } = require("./settings_storage_bridge");
+
+  const installWithStoreMigrations = (storeMigrations) =>
+    installMockApi({
+      bootstrap: jest.fn(() => ({
+        available: true,
+        degraded: false,
+        schemaVersion: 2,
+        migration: { state: "complete" },
+        namespaces: {},
+        revisions: {},
+        storeMigrations,
+      })),
+    });
+
+  beforeEach(() => {
+    resetSessionBootstrapSnapshotForTests();
+  });
+
+  afterEach(() => {
+    resetSessionBootstrapSnapshotForTests();
+  });
+
+  test("reads the persisted bootstrap meta", () => {
+    installWithStoreMigrations({
+      providerCredentials: { state: "complete", version: 1, digest: "abc" },
+    });
+    expect(isProviderCredentialsMigrationComplete()).toBe(true);
+  });
+
+  test("an incomplete persisted state reads false", () => {
+    installWithStoreMigrations({
+      providerCredentials: { state: "in_progress" },
+    });
+    expect(isProviderCredentialsMigrationComplete()).toBe(false);
+  });
+
+  test("a missing meta (older main) reads false — fail-safe", () => {
+    installWithStoreMigrations({});
+    expect(isProviderCredentialsMigrationComplete()).toBe(false);
+  });
+
+  test("no bridge at all reads false", () => {
+    delete window.settingsStorageAPI;
+    expect(isProviderCredentialsMigrationComplete()).toBe(false);
+  });
+
+  test("the session latch wins over a stale snapshot taken before the migration", () => {
+    installWithStoreMigrations({
+      providerCredentials: { state: "not_started" },
+    });
+    expect(isProviderCredentialsMigrationComplete()).toBe(false);
+    markProviderCredentialsMigrationComplete();
+    expect(isProviderCredentialsMigrationComplete()).toBe(true);
+  });
+
+  test("the latch is cleared by the test reset helper", () => {
+    installWithStoreMigrations({
+      providerCredentials: { state: "not_started" },
+    });
+    markProviderCredentialsMigrationComplete();
+    resetSessionBootstrapSnapshotForTests();
+    installWithStoreMigrations({
+      providerCredentials: { state: "not_started" },
+    });
+    expect(isProviderCredentialsMigrationComplete()).toBe(false);
+  });
+});
