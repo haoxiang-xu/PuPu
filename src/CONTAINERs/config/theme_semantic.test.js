@@ -112,21 +112,31 @@ describe("applySemanticPaletteToTheme modal border uses BORDER_TIER_ALPHA.strong
 });
 
 describe("DETAIL_DEFAULTS", () => {
-  test("holds the fallback details values (chipBorder transparent + tier alphas)", () => {
-    expect(DETAIL_DEFAULTS).toEqual({
+  test("holds the fallback details values (chipBorder transparent + tier alphas), per mode", () => {
+    const published = {
       chipBorder: "transparent",
       menuBorder: "transparent",
       cardBorder: "transparent",
       borderAlphaStrong: BORDER_TIER_ALPHA.strong,
       borderAlphaMid: BORDER_TIER_ALPHA.mid,
       borderAlphaSubtle: BORDER_TIER_ALPHA.subtle,
-    });
+    };
+    // Bucketed by mode (spec §5). The six published keys carry the same value
+    // in both buckets — the split exists for the strength-step alphas, which
+    // do differ light vs dark.
+    expect(DETAIL_DEFAULTS.light_mode).toMatchObject(published);
+    expect(DETAIL_DEFAULTS.dark_mode).toMatchObject(published);
   });
 });
 
 describe("resolveThemeDetails", () => {
   test("returns defaults when no preset/details given", () => {
-    expect(resolveThemeDetails("light_mode", {})).toEqual(DETAIL_DEFAULTS);
+    expect(resolveThemeDetails("light_mode", {})).toEqual(DETAIL_DEFAULTS.light_mode);
+    expect(resolveThemeDetails("dark_mode", {})).toEqual(DETAIL_DEFAULTS.dark_mode);
+  });
+
+  test("an unknown mode falls back to the light bucket rather than emptying details", () => {
+    expect(resolveThemeDetails("solar_mode", {})).toEqual(DETAIL_DEFAULTS.light_mode);
   });
 
   test("preset details override defaults (high_contrast chipBorder)", () => {

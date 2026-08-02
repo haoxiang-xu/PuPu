@@ -35,8 +35,14 @@ export const BORDER_TIER_ALPHA = { strong: 0.9, mid: 0.55, subtle: 0.3 };
 
 /* JSON details channel (CEO-approved): fine-grained knobs the theme editor UI
    does not render, carried only through JSON import/export + presets.
-   Precedence per mode-key: user details > preset details > this default. */
-export const DETAIL_DEFAULTS = {
+   Precedence per mode-key: user details > preset details > this default.
+
+   Bucketed by mode (spec §5): strength-step alphas differ between light and
+   dark, and resolveThemeDetails already resolves per mode — so the bucketing
+   carries the light/dark split down the channel that exists, without adding a
+   mode parameter to semanticCssVars. The six published keys hold the same
+   value in both buckets, so this is a pure mechanism change. */
+const SHARED_DETAIL_DEFAULTS = {
   chipBorder: "transparent",
   menuBorder: "transparent",
   cardBorder: "transparent",
@@ -45,8 +51,14 @@ export const DETAIL_DEFAULTS = {
   borderAlphaSubtle: BORDER_TIER_ALPHA.subtle,
 };
 
+export const DETAIL_DEFAULTS = {
+  light_mode: { ...SHARED_DETAIL_DEFAULTS },
+  dark_mode: { ...SHARED_DETAIL_DEFAULTS },
+};
+
 export const resolveThemeDetails = (mode, options = {}) => {
   const { preset, details } = options;
+  const base = DETAIL_DEFAULTS[mode] || DETAIL_DEFAULTS.light_mode;
   const presetDetails =
     (preset &&
       SEMANTIC_PRESETS[preset] &&
@@ -54,7 +66,7 @@ export const resolveThemeDetails = (mode, options = {}) => {
       SEMANTIC_PRESETS[preset].details[mode]) ||
     {};
   const userDetails = (details && details[mode]) || {};
-  return { ...DETAIL_DEFAULTS, ...presetDetails, ...userDetails };
+  return { ...base, ...presetDetails, ...userDetails };
 };
 
 const VAR_NAME = {
