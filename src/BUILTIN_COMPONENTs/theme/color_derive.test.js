@@ -153,6 +153,47 @@ describe("ensureContrast", () => {
     expect(hexToHsl(out).s).toBeCloseTo(hexToHsl("#7aa2c8").s, 1);
   });
 
+
+  test("reaches the target over a mid-tone background, where the naive direction rule fails", () => {
+    // #939393 has luminance .29 — under the "is the background light" rule it
+    // reads as dark and the foreground gets pushed toward white, which tops
+    // out at 3.07:1. Black reaches 6.84:1. The scan must find that side.
+    const out = ensureContrast("#939393", "#939393", 4.5);
+    expect(contrastRatio(out, "#939393")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("returns the NEAREST legible lightness, not an extreme", () => {
+    const out = ensureContrast("#8c8c8c", "#ffffff", 4.5);
+    // 4.5:1 on white is reached around #767676; a lazy implementation that
+    // jumps to the extreme would return black.
+    expect(hexToHsl(out).l).toBeGreaterThan(0.3);
+    expect(contrastRatio(out, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("crosses the background when the near side cannot reach the target", () => {
+    // Foreground slightly lighter than a mid-tone background. The light side
+    // tops out at 3.07:1 (pure white), so 6:1 only exists past the background
+    // on the dark side — a monotonic search from one end never finds it.
+    const out = ensureContrast("#a0a0a0", "#939393", 6);
+    expect(contrastRatio(out, "#939393")).toBeGreaterThanOrEqual(6);
+    expect(hexToHsl(out).l).toBeLessThan(hexToHsl("#939393").l);
+  });
+
+  test("an unreachable-by-a-hair target settles on the most legible extreme", () => {
+    // 7:1 does not exist against #939393 at any lightness — black is 6.84.
+    const out = ensureContrast("#a0a0a0", "#939393", 7);
+    expect(out).toBe("#000000");
+  });
+
+  test("a missing or nonsensical target leaves the color alone", () => {
+    // Guards a family declaring contrastAgainst without contrastTarget: the
+    // comparison would be false everywhere and the scan would run to an
+    // extreme, silently painting text black.
+    expect(ensureContrast("#8c8c8c", "#ffffff", undefined)).toBe("#8c8c8c");
+    expect(ensureContrast("#8c8c8c", "#ffffff", 1)).toBe("#8c8c8c");
+    expect(ensureContrast("#8c8c8c", "#ffffff", 0)).toBe("#8c8c8c");
+  });
+
   test("an unreachable target returns a valid hex at the extreme instead of throwing", () => {
     const out = ensureContrast("#ffffff", "#ffffff", 21);
     expect(out).toMatch(/^#[0-9a-f]{6}$/);

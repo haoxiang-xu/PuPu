@@ -131,6 +131,45 @@ describe("DETAIL_DEFAULTS", () => {
     expect(DETAIL_DEFAULTS.light_mode).toMatchObject(published);
     expect(DETAIL_DEFAULTS.dark_mode).toMatchObject(published);
   });
+
+  /* Exhaustive, not a subset check. Every key here is a permanent contract:
+     it ships in exported theme JSON, so a file written today must keep
+     resolving tomorrow. A key added by accident is as much a problem as one
+     removed, and only an exact-shape assertion catches the first kind. */
+  test("both buckets hold exactly the published key set, with the right values", () => {
+    expect(DETAIL_DEFAULTS.light_mode).toEqual({
+      chipBorder: "transparent",
+      menuBorder: "transparent",
+      cardBorder: "transparent",
+      borderAlphaStrong: 0.9,
+      borderAlphaMid: 0.55,
+      borderAlphaSubtle: 0.3,
+      textStrongAlpha: 0.88,
+      textSecondaryAlpha: 0.68,
+      textFaintAlpha: 0.35,
+      textDisabledAlpha: 0.2,
+      overlayHoverAlpha: 0.07,
+      overlayActiveAlpha: 0.1,
+      overlaySelectedAlpha: 0.06,
+      overlayGhostAlpha: 0.04,
+    });
+    expect(DETAIL_DEFAULTS.dark_mode).toEqual({
+      chipBorder: "transparent",
+      menuBorder: "transparent",
+      cardBorder: "transparent",
+      borderAlphaStrong: 0.9,
+      borderAlphaMid: 0.55,
+      borderAlphaSubtle: 0.3,
+      textStrongAlpha: 0.92,
+      textSecondaryAlpha: 0.72,
+      textFaintAlpha: 0.38,
+      textDisabledAlpha: 0.22,
+      overlayHoverAlpha: 0.08,
+      overlayActiveAlpha: 0.12,
+      overlaySelectedAlpha: 0.1,
+      overlayGhostAlpha: 0.05,
+    });
+  });
 });
 
 describe("resolveThemeDetails", () => {
@@ -395,6 +434,18 @@ describe("resolveSemanticPalette auto-derivation", () => {
     }
   });
 
+
+  test("a root stored as an empty string does not count as customized", () => {
+    // The value resolution uses `||`, so "" falls through to the preset. The
+    // gate has to agree, or tiers derive from a color nobody is looking at.
+    const p = resolveSemanticPalette("dark_mode", {
+      preset: "default",
+      custom: { dark_mode: { background: "" } },
+    });
+    expect(p.sidebar).toBe(SEMANTIC_DEFAULTS.dark_mode.sidebar);
+    expect(p.surface).toBe(SEMANTIC_DEFAULTS.dark_mode.surface);
+  });
+
   test("customizing a non-family token derives nothing", () => {
     const palette = resolveSemanticPalette("dark_mode", {
       custom: { dark_mode: { text: "#aabbcc" } },
@@ -571,6 +622,26 @@ describe("LADDER strength steps (P1)", () => {
     expect(dark["--pupu-text-strong"]).toContain("0.92");
     expect(light["--pupu-overlay-selected"]).toContain("0.06");
     expect(dark["--pupu-overlay-selected"]).toContain("0.1");
+  });
+
+
+  test("every step emits the exact alpha its table row declares, in both modes", () => {
+    // The whitelist lock guards variable NAMES. This guards their VALUES —
+    // without it a wrong alpha ships silently inside a contract that is
+    // append-only once published.
+    const palette = { text: "#ffffff", border: "#2e2e2e" };
+    for (const mode of ["light_mode", "dark_mode"]) {
+      const vars = semanticCssVars(palette, resolveThemeDetails(mode, {}));
+      const key = mode === "dark_mode" ? "dark" : "light";
+      for (const family of Object.values(LADDER)) {
+        const rgb = family.source === "border" ? "46,46,46" : "255,255,255";
+        for (const step of Object.values(family.steps)) {
+          expect(vars[`--pupu-${step.cssVar}`]).toBe(
+            `rgba(${rgb}, ${step[key]})`,
+          );
+        }
+      }
+    }
   });
 
   test("a details override wins over the table default", () => {

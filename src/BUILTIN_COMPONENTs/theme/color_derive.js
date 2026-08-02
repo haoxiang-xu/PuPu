@@ -90,33 +90,47 @@ export const contrastRatio = (aHex, bHex) => {
 
    Only auto-DERIVED values get clamped by this. A color the user picked by
    hand is warned about, never silently changed. */
-const CONTRAST_ITERATIONS = 24;
+const CONTRAST_STEP = 1 / 255; // one 8-bit level; finer than the output can express
 
 export const ensureContrast = (fgHex, bgHex, target) => {
+  /* No meaningful requirement (missing or nonsensical target) means no
+     adjustment. Without this, an undefined target makes every comparison
+     false and the search runs to an extreme — a config typo would silently
+     paint text black. */
+  if (!(target > 1)) return fgHex;
   if (contrastRatio(fgHex, bgHex) >= target) return fgHex;
+
   const fg = hexToHsl(fgHex);
-  /* Move away from the background: darken on a light backdrop, lighten on a
-     dark one. Picking the direction from the backdrop rather than from the
-     foreground keeps mid-tone foregrounds from being pushed the wrong way. */
-  const bgIsLight = relativeLuminance(bgHex) > 0.5;
-  const extreme = bgIsLight ? 0 : 1;
-  if (contrastRatio(hslToHex(fg.h, fg.s, extreme), bgHex) < target) {
-    return hslToHex(fg.h, fg.s, extreme);
+  /* Walk outward from the author's lightness in both directions at once and
+     take the first level that clears — the nearest legible color to what they
+     asked for.
+
+     Deliberately not a binary search toward one chosen extreme. Contrast is
+     not monotonic along lightness: it falls to 1 at the background's own
+     level and rises on either side, so a search that assumes monotonicity
+     breaks whenever the foreground starts on the far side of the background.
+     Nor can the direction be read off "is the background light": the point
+     where black and white give equal contrast sits at luminance ≈0.179, not
+     0.5, so every mid-tone backdrop in between would be sent the wrong way —
+     toward an extreme that cannot reach the target even though the other one
+     can. Scanning both sides sidesteps the question entirely, and 255 steps
+     is nothing for an operation that runs on a theme edit. */
+  for (let delta = CONTRAST_STEP; delta <= 1; delta += CONTRAST_STEP) {
+    for (const direction of [-1, 1]) {
+      const l = fg.l + direction * delta;
+      if (l < 0 || l > 1) continue;
+      const candidate = hslToHex(fg.h, fg.s, l);
+      if (contrastRatio(candidate, bgHex) >= target) return candidate;
+    }
   }
-  /* Binary search the closest lightness that clears the target, so the result
-     stays as near the author's intent as the requirement allows. */
-  let lo = fg.l;
-  let hi = extreme;
-  for (let i = 0; i < CONTRAST_ITERATIONS; i += 1) {
-    const mid = (lo + hi) / 2;
-    if (contrastRatio(hslToHex(fg.h, fg.s, mid), bgHex) >= target) hi = mid;
-    else lo = mid;
-  }
-  const out = hslToHex(fg.h, fg.s, hi);
-  /* 8-bit quantization can land just under the target; nudge once if so. */
-  return contrastRatio(out, bgHex) >= target
-    ? out
-    : hslToHex(fg.h, fg.s, clamp(hi + (extreme > fg.l ? 0.004 : -0.004), 0, 1));
+  /* Unreachable at any lightness for this hue and saturation — settle on
+     whichever extreme is most legible rather than throwing. A theme with no
+     legal answer still has to render. */
+  const black = hslToHex(fg.h, fg.s, 0);
+  const white = hslToHex(fg.h, fg.s, 1);
+  return contrastRatio(black, bgHex) >= contrastRatio(white, bgHex)
+    ? black
+    : white;
 };
 
 /* Saturation-matching constants (spec §2.1, frozen values). A ref pair whose

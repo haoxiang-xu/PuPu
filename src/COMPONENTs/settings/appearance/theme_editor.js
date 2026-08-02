@@ -11,6 +11,7 @@ import {
   SEMANTIC_TOKEN_KEYS,
   SEMANTIC_PRESETS,
   SEMANTIC_FAMILIES,
+  CONTRAST_CHECKS,
 } from "../../../BUILTIN_COMPONENTs/theme/semantic_tokens";
 import {
   resolveSemanticPalette,
@@ -50,20 +51,6 @@ const TOKEN_LABELS = {
   success: "Success",
   danger: "Danger",
 };
-
-/* Contrast checks the editor warns about. Deliberately NOT including
-   accent/background: the factory floor there is 2.18 (default light's
-   #65c466 on white), so a 3:1 rule would have the default theme warning
-   about itself the moment the editor opens. Whether to repaint the brand
-   accent is a product question, not something a guardrail gets to force.
-   Thresholds are pinned under the measured factory floors by
-   contrast_guard.test.js. */
-const CONTRAST_CHECKS = [
-  { fg: "text", bg: "background", min: 4.5 },
-  { fg: "text", bg: "surface", min: 4.5 },
-  { fg: "text", bg: "sidebar", min: 4.5 },
-  { fg: "textMuted", bg: "background", min: 3.0 },
-];
 
 const contrastIssues = (pal) =>
   CONTRAST_CHECKS.filter(
@@ -170,8 +157,16 @@ const ThemeEditor = () => {
   /* Issues surface on commit, never on preview — warning at someone while
      they are still dragging a picker around is noise, not help. Dismissals
      are keyed by check id and last for the session: the user has been told,
-     and being told again on every subsequent commit is nagging. */
+     and being told again on every subsequent commit is nagging.
+
+     Cleared when the edited mode or the preset changes, because the same
+     check id then refers to a different pair of colors. "I know, leave my
+     light theme alone" must not silence the identical warning about a dark
+     theme the user has not looked at yet. */
   const [dismissedIssues, setDismissedIssues] = useState([]);
+  useEffect(() => {
+    setDismissedIssues([]);
+  }, [editMode, settings.preset]);
 
   const commitThemeColor = (key, value) => {
     setDraftColor(null);

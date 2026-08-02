@@ -108,8 +108,12 @@ export const resolveSemanticPalette = (mode, options = {}) => {
   }
   for (const [root, family] of Object.entries(SEMANTIC_FAMILIES)) {
     /* Only derive a family's tiers when its own root was explicitly
-       customized (per-family gate — no cross-family bleed). */
-    if (customPalette[root] == null) continue;
+       customized (per-family gate — no cross-family bleed). Truthiness, not
+       a null check, so it agrees with how the value above was resolved: a
+       root stored as "" falls back to the preset there, and must not count
+       as customized here — otherwise the tiers would derive from a color the
+       user is not actually using. */
+    if (!customPalette[root]) continue;
     const refRoot = presetPalette[root] || base[root];
     for (const tier of family.children) {
       if (!customPalette[tier]) {

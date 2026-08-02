@@ -261,6 +261,78 @@ describe("one-time pin migration for newly-derived tiers", () => {
     expect(readThemeSettings().custom.light_mode.textMuted).toBeUndefined();
   });
 
+
+
+  /* The stripper's guard is not scoped to the newly-derived tier — it applies
+     to the background family too, and that IS a rendering change on upgrade
+     for one reachable state. Keeping it is deliberate: reaching that state
+     requires the user to have explicitly picked a Surface/Sidebar color while
+     the Background was already customized, and the old behavior threw that
+     pick away on the next read (it applied in-session, then reverted on
+     restart, with an "Auto" badge the user never asked for). Perpetuating a
+     silent data-loss bug to keep a "nothing changed" label is the wrong
+     trade. Pinned here so the change is a decision on the record, not a
+     side effect nobody noticed. */
+  test("an explicit tier pick survives once its family root is customized", () => {
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { background: "#f0e8e0", surface: "#ffffff" } },
+      dark_mode: {},
+    });
+    // #ffffff happens to equal what the preset ships for light surface, which
+    // is exactly the shape the stripper used to erase.
+    expect(readThemeSettings().custom.light_mode.surface).toBe("#ffffff");
+  });
+
+  test("but a tier equal to the preset is still stripped when the root is untouched", () => {
+    // With no custom background, auto lands on the preset value anyway, so
+    // storing it is noise and normalizing it away keeps the editor honest
+    // about which tiers are auto.
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { surface: "#ffffff" }, dark_mode: {} },
+    });
+    expect(readThemeSettings().custom.light_mode.surface).toBeUndefined();
+  });
+
+  test("does not destroy the details bag while pinning", () => {
+    // The migration writes the theme mid-build. Anything attached to the
+    // result after that write — details is — would be dropped from storage,
+    // silently and permanently, for exactly the users the migration exists
+    // to protect.
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+      details: {
+        light_mode: { chipBorder: "rgba(107,107,107,0.25)", borderAlphaMid: 0.4 },
+        dark_mode: {},
+      },
+    });
+    readThemeSettings();
+    const after = readThemeSettings();
+    expect(after.details.light_mode.chipBorder).toBe("rgba(107,107,107,0.25)");
+    expect(after.details.light_mode.borderAlphaMid).toBe(0.4);
+    expect(after.custom.light_mode.textMuted).toBe("#8c8c8c");
+  });
+
+  test("a failing write does not throw out of a read", () => {
+    // readThemeSettings runs during React render (container.js, theme_editor).
+    // A read that can throw on a full disk takes the app down on boot.
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+    });
+    const setItem = window.localStorage.setItem;
+    window.localStorage.setItem = () => {
+      throw new Error("QuotaExceededError");
+    };
+    try {
+      expect(() => readThemeSettings()).not.toThrow();
+    } finally {
+      window.localStorage.setItem = setItem;
+    }
+  });
+
   test("leaves preset, other keys and the exported shape untouched", () => {
     seedTheme({
       preset: "ocean",

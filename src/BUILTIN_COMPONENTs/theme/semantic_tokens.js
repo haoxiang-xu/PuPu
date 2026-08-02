@@ -33,6 +33,26 @@ export const SEMANTIC_FAMILIES = {
   },
 };
 
+/* Legibility pairs the editor warns about, and that contrast_guard.test.js
+   holds the presets to. One table, because a warning threshold that has
+   drifted from the gate protecting it is worse than no gate: the app would
+   warn about palettes the suite calls fine, or stay silent about ones it
+   would reject.
+
+   accent/background is deliberately absent. Its factory floor is 2.18
+   (default light's #65c466 on white), so a 3:1 rule would have the default
+   theme warning about itself the moment the editor opens. Whether to repaint
+   the brand accent is a product decision, not one a guardrail gets to force;
+   contrast_guard.test.js pins the reason so the exclusion is revisited if the
+   default ever changes. Thresholds must stay at or under the measured floors
+   — that gate is the whole point. */
+export const CONTRAST_CHECKS = [
+  { fg: "text", bg: "background", min: 4.5 },
+  { fg: "text", bg: "surface", min: 4.5 },
+  { fg: "text", bg: "sidebar", min: 4.5 },
+  { fg: "textMuted", bg: "background", min: 3.0 },
+];
+
 /* Strength steps (spec §2.0 "强度档"): same color, different alpha. Unlike a
    family tier these are NOT separate tokens — they are deterministic
    derivations, so they never enter SEMANTIC_FAMILIES, never reach the color

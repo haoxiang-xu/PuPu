@@ -14,19 +14,29 @@
 // So every threshold below carries its measured floor, and the meta-test
 // fails loudly (printing the real floor and its worst sample) if anyone
 // raises a threshold past what the presets can deliver.
-import { SEMANTIC_PRESETS } from "./semantic_tokens";
+import { SEMANTIC_PRESETS, CONTRAST_CHECKS } from "./semantic_tokens";
 import { contrastRatio } from "./color_derive";
 
 const MODES = ["light_mode", "dark_mode"];
 const PRESETS = Object.keys(SEMANTIC_PRESETS);
 
-// [foreground, background, threshold, measured floor as of 2026-08-01]
-const CHECKS = [
-  ["text", "background", 4.5, 10.84],
-  ["text", "surface", 4.5, 7.49],
-  ["text", "sidebar", 4.5, 8.73],
-  ["textMuted", "background", 3.0, 3.36],
-];
+// Measured factory floors as of 2026-08-01, keyed by the pair the shipped
+// CONTRAST_CHECKS table declares. The thresholds themselves are NOT restated
+// here — they come from the same table the editor warns with, so the gate
+// cannot drift away from the thing it guards.
+const MEASURED_FLOORS = {
+  "text/background": 10.84,
+  "text/surface": 7.49,
+  "text/sidebar": 8.73,
+  "textMuted/background": 3.36,
+};
+
+const CHECKS = CONTRAST_CHECKS.map((c) => [
+  c.fg,
+  c.bg,
+  c.min,
+  MEASURED_FLOORS[`${c.fg}/${c.bg}`],
+]);
 
 const measure = (fg, bg) => {
   let floor = Infinity;
@@ -45,6 +55,13 @@ const measure = (fg, bg) => {
 };
 
 describe("factory contrast floors", () => {
+  test("every shipped check has a recorded factory floor", () => {
+    // A new pair added to CONTRAST_CHECKS without measuring it would otherwise
+    // slip through with an undefined floor and assert nothing.
+    expect(CHECKS.every((c) => typeof c[3] === "number")).toBe(true);
+    expect(CHECKS).toHaveLength(Object.keys(MEASURED_FLOORS).length);
+  });
+
   test.each(CHECKS)(
     "%s over %s clears %s:1 in every preset and mode",
     (fg, bg, threshold) => {

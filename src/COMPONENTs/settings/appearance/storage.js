@@ -107,14 +107,6 @@ export const readThemeSettings = () => {
       dark_mode: isObject(custom.dark_mode) ? { ...custom.dark_mode } : {},
     },
   });
-  /* Runs at most once per install, on the first read after the tier started
-     deriving. Marked as done even when it pins nothing, so that a user who
-     customizes the root LATER gets derivation — by then it is a choice they
-     are making, not a change happening to them. */
-  if (!pinMigrationDone()) {
-    const pinned = applyLegacyPins(result);
-    persistWithPinMarker(pinned.length ? result : null);
-  }
   if (isObject(theme.details)) {
     result.details = {
       light_mode: isObject(theme.details.light_mode)
@@ -124,6 +116,18 @@ export const readThemeSettings = () => {
         ? { ...theme.details.dark_mode }
         : {},
     };
+  }
+  /* Runs at most once per install, on the first read after the tier started
+     deriving. Marked as done even when it pins nothing, so that a user who
+     customizes the root LATER gets derivation — by then it is a choice they
+     are making, not a change happening to them.
+
+     Must stay BELOW the details block: the namespace write replaces
+     `theme` wholesale, so persisting a half-built result would drop every key
+     attached after it — details among them. */
+  if (!pinMigrationDone()) {
+    const pinned = applyLegacyPins(result);
+    persistWithPinMarker(pinned.length ? result : null);
   }
   return result;
 };
@@ -147,20 +151,27 @@ const persist = (theme) => {
 };
 
 /* One write for both the marker and (when there is one) the pinned theme, so
-   a crash between them cannot leave the marker set on an unpinned theme. */
+   a crash between them cannot leave the marker set on an unpinned theme.
+
+   No throwSyncWriteErrors here, unlike the ordinary persist path: this write
+   is a side effect of a READ, and readThemeSettings runs inside React render
+   (the config container, the editor's initial state). A full disk must not
+   take the app down on boot. Losing the write is survivable — the marker
+   stays unset and the migration simply runs again next launch, pinning the
+   same values. */
 const persistWithPinMarker = (themeOrNull) => {
-  updateNamespace(
-    APPEARANCE_NAMESPACE,
-    (current) => {
+  try {
+    updateNamespace(APPEARANCE_NAMESPACE, (current) => {
       const appearance = isObject(current) ? current : {};
       return {
         ...appearance,
         [PIN_MIGRATION_KEY]: true,
         ...(themeOrNull ? { theme: themeOrNull } : {}),
       };
-    },
-    { throwSyncWriteErrors: true },
-  ).catch(() => {});
+    }).catch(() => {});
+  } catch (_e) {
+    // See above: a migration that could not persist retries on next boot.
+  }
 };
 
 export const writeThemePreset = (preset) => {
