@@ -187,3 +187,98 @@ describe("write failures (legacy bare-setItem contract)", () => {
     expect(readThemeSettings().preset).toBe("default");
   });
 });
+
+/* When Muted text became an auto-derived tier of Text, anyone who had already
+   customized Text — the only people who had bothered to theme the app at all —
+   would have opened PuPu one day to find their secondary text a different
+   color, with nobody having asked them. The migration pins the value they can
+   currently see, so nothing moves; the editor then shows that tier as an
+   override with an "Auto" button, turning a silent change into an offer. */
+describe("one-time pin migration for newly-derived tiers", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  const seedTheme = (theme) =>
+    window.localStorage.setItem(
+      "settings",
+      JSON.stringify({ appearance: { theme } }),
+    );
+
+  test("pins muted for a user who had customized text but never muted", () => {
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+    });
+    // default/light ships #8c8c8c — that is what this user sees today
+    expect(readThemeSettings().custom.light_mode.textMuted).toBe("#8c8c8c");
+  });
+
+  test("the pinned value survives the auto-tier stripper", () => {
+    // The pin equals the preset default, which is exactly the shape
+    // stripAutoTiers removes. It must not remove it here: with the root
+    // customized, "same as the preset" is a deliberate choice, not the
+    // auto outcome.
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+    });
+    readThemeSettings();
+    expect(readThemeSettings().custom.light_mode.textMuted).toBe("#8c8c8c");
+  });
+
+  test("writes nothing for a user who never customized text", () => {
+    seedTheme({ preset: "default", custom: { light_mode: {}, dark_mode: {} } });
+    expect(readThemeSettings().custom.light_mode.textMuted).toBeUndefined();
+    expect(readThemeSettings().custom.dark_mode.textMuted).toBeUndefined();
+  });
+
+  test("never overwrites a muted the user had already chosen", () => {
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111", textMuted: "#abcdef" }, dark_mode: {} },
+    });
+    expect(readThemeSettings().custom.light_mode.textMuted).toBe("#abcdef");
+  });
+
+  test("is idempotent — repeated reads converge on the same bag", () => {
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+    });
+    const first = readThemeSettings();
+    const second = readThemeSettings();
+    const third = readThemeSettings();
+    expect(second).toEqual(first);
+    expect(third).toEqual(first);
+  });
+
+  test("does not fire for someone who customizes text AFTER the migration ran", () => {
+    // This is the whole reason the migration records that it happened: a user
+    // who picks a new text color today is opting into derivation, and pinning
+    // them would silently opt them back out.
+    seedTheme({ preset: "default", custom: { light_mode: {}, dark_mode: {} } });
+    readThemeSettings(); // migration runs, finds nothing to do, records itself
+    writeThemeCustomColor("light_mode", "text", "#111111");
+    expect(readThemeSettings().custom.light_mode.textMuted).toBeUndefined();
+  });
+
+  test("leaves preset, other keys and the exported shape untouched", () => {
+    seedTheme({
+      preset: "ocean",
+      custom: { light_mode: { text: "#111111", accent: "#222222" }, dark_mode: {} },
+    });
+    const t = readThemeSettings();
+    expect(t.preset).toBe("ocean");
+    expect(t.custom.light_mode.accent).toBe("#222222");
+    expect(Object.keys(t).sort()).toEqual(["custom", "preset"]);
+  });
+
+  test("pins per mode independently", () => {
+    seedTheme({
+      preset: "default",
+      custom: { light_mode: { text: "#111111" }, dark_mode: {} },
+    });
+    const t = readThemeSettings();
+    expect(t.custom.light_mode.textMuted).toBe("#8c8c8c");
+    expect(t.custom.dark_mode.textMuted).toBeUndefined();
+  });
+});
