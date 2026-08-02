@@ -11,8 +11,10 @@ import {
   BOOT_PALETTE_STORAGE_KEY,
 } from "./theme_semantic";
 import {
+  SEMANTIC_TOKEN_KEYS,
   SEMANTIC_DEFAULTS,
   SEMANTIC_FAMILIES,
+  LADDER,
 } from "../../BUILTIN_COMPONENTs/theme/semantic_tokens";
 
 describe("hexToRgbTriplet", () => {
@@ -214,6 +216,16 @@ describe("semanticCssVars with details (chipBorder + border tier alpha overrides
     "--pupu-border-strong",
     "--pupu-border-mid",
     "--pupu-border-subtle",
+    // text strength steps (P1)
+    "--pupu-text-strong",
+    "--pupu-text-secondary",
+    "--pupu-text-faint",
+    "--pupu-text-disabled",
+    // neutral overlay steps, cut from text ink (P1)
+    "--pupu-overlay-hover",
+    "--pupu-overlay-active",
+    "--pupu-overlay-selected",
+    "--pupu-overlay-ghost",
     "--pupu-success",
     "--pupu-success-rgb",
     "--pupu-danger",
@@ -502,5 +514,76 @@ describe("persistBootPalette", () => {
     const parsed = JSON.parse(window.localStorage.getItem(BOOT_PALETTE_STORAGE_KEY));
     expect(parsed.accent).toBe(palette.accent);
     expect(parsed.background).toBe(palette.background);
+  });
+});
+
+describe("LADDER strength steps (P1)", () => {
+  test("the table's details keys and css vars are each unique, and sources are real tokens", () => {
+    const keys = [];
+    const vars = [];
+    for (const [name, family] of Object.entries(LADDER)) {
+      expect(SEMANTIC_TOKEN_KEYS).toContain(family.source);
+      for (const step of Object.values(family.steps)) {
+        keys.push(step.detailsKey);
+        vars.push(step.cssVar);
+        expect(step.light).toBeGreaterThan(0);
+        expect(step.light).toBeLessThanOrEqual(1);
+        expect(step.dark).toBeGreaterThan(0);
+        expect(step.dark).toBeLessThanOrEqual(1);
+      }
+      expect(name.length).toBeGreaterThan(0);
+    }
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(new Set(vars).size).toBe(vars.length);
+  });
+
+  test("the three border steps keep their published details key names (one-way door)", () => {
+    expect(LADDER.border.steps.strong.detailsKey).toBe("borderAlphaStrong");
+    expect(LADDER.border.steps.mid.detailsKey).toBe("borderAlphaMid");
+    expect(LADDER.border.steps.subtle.detailsKey).toBe("borderAlphaSubtle");
+    // and the same alpha in both modes, which is why folding them in changed nothing
+    for (const step of Object.values(LADDER.border.steps)) {
+      expect(step.light).toBe(step.dark);
+    }
+  });
+
+  test("text steps are cut from the text token's ink", () => {
+    const vars = semanticCssVars({ text: "#ffffff" });
+    expect(vars["--pupu-text-strong"]).toBe("rgba(255,255,255, 0.88)");
+    expect(vars["--pupu-text-faint"]).toBe("rgba(255,255,255, 0.35)");
+  });
+
+  test("overlay steps have no root of their own and are cut from text ink too", () => {
+    const vars = semanticCssVars({ text: "#222222" });
+    expect(vars["--pupu-overlay-hover"]).toBe("rgba(34,34,34, 0.07)");
+    expect(vars["--pupu-overlay-selected"]).toBe("rgba(34,34,34, 0.06)");
+    // no --pupu-overlay token color exists; overlay is steps-only
+    expect(vars["--pupu-overlay"]).toBeUndefined();
+  });
+
+  test("dark mode gets the dark alphas through the resolved details bag", () => {
+    const palette = resolveSemanticPalette("dark_mode", {});
+    const light = semanticCssVars(palette, resolveThemeDetails("light_mode", {}));
+    const dark = semanticCssVars(palette, resolveThemeDetails("dark_mode", {}));
+    expect(light["--pupu-text-strong"]).toContain("0.88");
+    expect(dark["--pupu-text-strong"]).toContain("0.92");
+    expect(light["--pupu-overlay-selected"]).toContain("0.06");
+    expect(dark["--pupu-overlay-selected"]).toContain("0.1");
+  });
+
+  test("a details override wins over the table default", () => {
+    const palette = resolveSemanticPalette("dark_mode", {});
+    const vars = semanticCssVars(palette, {
+      ...resolveThemeDetails("dark_mode", {}),
+      textFaintAlpha: 0.5,
+    });
+    expect(vars["--pupu-text-faint"]).toContain("0.5");
+  });
+
+  test("steps are skipped when their source token is absent from the palette", () => {
+    const vars = semanticCssVars({ border: "#2e2e2e" });
+    expect(vars["--pupu-border-strong"]).toBeDefined();
+    expect(vars["--pupu-text-strong"]).toBeUndefined();
+    expect(vars["--pupu-overlay-hover"]).toBeUndefined();
   });
 });

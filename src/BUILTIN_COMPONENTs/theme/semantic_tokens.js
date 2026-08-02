@@ -19,6 +19,51 @@ export const SEMANTIC_FAMILIES = {
   background: { children: ["sidebar", "surface"] },
 };
 
+/* Strength steps (spec §2.0 "强度档"): same color, different alpha. Unlike a
+   family tier these are NOT separate tokens — they are deterministic
+   derivations, so they never enter SEMANTIC_FAMILIES, never reach the color
+   picker, and never take a slot in the custom bag. A user tunes them, if at
+   all, through the JSON details channel.
+
+   `source` names the palette token whose ink they are cut from. `overlay` has
+   no root of its own: neutral ink overlays are what the app already does
+   everywhere, and giving them a root would cost a tenth token plus a concept
+   almost nobody needs. If tinted hover is ever wanted, adding an `overlay`
+   root that falls back to text stays purely additive.
+
+   `detailsKey` names are a published contract — append only, never rename.
+   The three border keys predate this table and are carried verbatim. */
+export const LADDER = {
+  text: {
+    source: "text",
+    steps: {
+      strong: { cssVar: "text-strong", detailsKey: "textStrongAlpha", light: 0.88, dark: 0.92 },
+      secondary: { cssVar: "text-secondary", detailsKey: "textSecondaryAlpha", light: 0.68, dark: 0.72 },
+      faint: { cssVar: "text-faint", detailsKey: "textFaintAlpha", light: 0.35, dark: 0.38 },
+      disabled: { cssVar: "text-disabled", detailsKey: "textDisabledAlpha", light: 0.2, dark: 0.22 },
+    },
+  },
+  overlay: {
+    source: "text",
+    steps: {
+      hover: { cssVar: "overlay-hover", detailsKey: "overlayHoverAlpha", light: 0.07, dark: 0.08 },
+      active: { cssVar: "overlay-active", detailsKey: "overlayActiveAlpha", light: 0.1, dark: 0.12 },
+      selected: { cssVar: "overlay-selected", detailsKey: "overlaySelectedAlpha", light: 0.06, dark: 0.1 },
+      ghost: { cssVar: "overlay-ghost", detailsKey: "overlayGhostAlpha", light: 0.04, dark: 0.05 },
+    },
+  },
+  /* Shipped before this table existed; same alpha in both modes, so folding it
+     in here is a mechanism change with no value change. */
+  border: {
+    source: "border",
+    steps: {
+      strong: { cssVar: "border-strong", detailsKey: "borderAlphaStrong", light: 0.9, dark: 0.9 },
+      mid: { cssVar: "border-mid", detailsKey: "borderAlphaMid", light: 0.55, dark: 0.55 },
+      subtle: { cssVar: "border-subtle", detailsKey: "borderAlphaSubtle", light: 0.3, dark: 0.3 },
+    },
+  },
+};
+
 export const SEMANTIC_DEFAULTS = {
   light_mode: {
     accent: "#65c466",

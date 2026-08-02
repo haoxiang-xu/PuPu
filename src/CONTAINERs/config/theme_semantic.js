@@ -4,6 +4,7 @@ import {
   SEMANTIC_DEFAULTS,
   SEMANTIC_PRESETS,
   SEMANTIC_FAMILIES,
+  LADDER,
 } from "../../BUILTIN_COMPONENTs/theme/semantic_tokens";
 
 export const hexToRgbTriplet = (color) => {
@@ -30,8 +31,25 @@ export const hexToRgbTriplet = (color) => {
 
 /* three-tier border strength (CEO design ruling, follow-up to phases 3/4):
    single `border` semantic token stays — these are derived strength vars
-   layered on top for different sink families. */
-export const BORDER_TIER_ALPHA = { strong: 0.9, mid: 0.55, subtle: 0.3 };
+   layered on top for different sink families. Now the first three rows of the
+   LADDER table; kept as a named export because callers and tests reference the
+   tier alphas by name. */
+export const BORDER_TIER_ALPHA = {
+  strong: LADDER.border.steps.strong.light,
+  mid: LADDER.border.steps.mid.light,
+  subtle: LADDER.border.steps.subtle.light,
+};
+
+const ladderAlphaDefaults = (mode) => {
+  const key = mode === "dark_mode" ? "dark" : "light";
+  const out = {};
+  for (const family of Object.values(LADDER)) {
+    for (const step of Object.values(family.steps)) {
+      out[step.detailsKey] = step[key];
+    }
+  }
+  return out;
+};
 
 /* JSON details channel (CEO-approved): fine-grained knobs the theme editor UI
    does not render, carried only through JSON import/export + presets.
@@ -42,18 +60,15 @@ export const BORDER_TIER_ALPHA = { strong: 0.9, mid: 0.55, subtle: 0.3 };
    carries the light/dark split down the channel that exists, without adding a
    mode parameter to semanticCssVars. The six published keys hold the same
    value in both buckets, so this is a pure mechanism change. */
-const SHARED_DETAIL_DEFAULTS = {
+const LITERAL_DETAIL_DEFAULTS = {
   chipBorder: "transparent",
   menuBorder: "transparent",
   cardBorder: "transparent",
-  borderAlphaStrong: BORDER_TIER_ALPHA.strong,
-  borderAlphaMid: BORDER_TIER_ALPHA.mid,
-  borderAlphaSubtle: BORDER_TIER_ALPHA.subtle,
 };
 
 export const DETAIL_DEFAULTS = {
-  light_mode: { ...SHARED_DETAIL_DEFAULTS },
-  dark_mode: { ...SHARED_DETAIL_DEFAULTS },
+  light_mode: { ...LITERAL_DETAIL_DEFAULTS, ...ladderAlphaDefaults("light_mode") },
+  dark_mode: { ...LITERAL_DETAIL_DEFAULTS, ...ladderAlphaDefaults("dark_mode") },
 };
 
 export const resolveThemeDetails = (mode, options = {}) => {
@@ -116,26 +131,37 @@ export const semanticCssVars = (palette, detailsResolved) => {
     const rgb = hexToRgbTriplet(value);
     if (rgb) {
       vars[`--pupu-${name}-rgb`] = rgb;
-      if (key === "border") {
-        const strongAlpha = detailsResolved
-          ? (detailsResolved.borderAlphaStrong ?? BORDER_TIER_ALPHA.strong)
-          : BORDER_TIER_ALPHA.strong;
-        const midAlpha = detailsResolved
-          ? (detailsResolved.borderAlphaMid ?? BORDER_TIER_ALPHA.mid)
-          : BORDER_TIER_ALPHA.mid;
-        const subtleAlpha = detailsResolved
-          ? (detailsResolved.borderAlphaSubtle ?? BORDER_TIER_ALPHA.subtle)
-          : BORDER_TIER_ALPHA.subtle;
-        vars["--pupu-border-strong"] = `rgba(${rgb}, ${strongAlpha})`;
-        vars["--pupu-border-mid"] = `rgba(${rgb}, ${midAlpha})`;
-        vars["--pupu-border-subtle"] = `rgba(${rgb}, ${subtleAlpha})`;
-      }
     }
   }
+
+  /* Strength steps: one alpha cut of a source token per step (spec §2.0).
+     Without a resolved details bag the light-mode defaults apply — that keeps
+     the pre-LADDER behavior of the three border tiers byte-identical, since
+     their two buckets hold the same value. The rgba string format is load
+     bearing: existing consumers compare against "rgba(r,g,b, a)" with that
+     exact spacing. */
+  for (const family of Object.values(LADDER)) {
+    const source = palette && palette[family.source];
+    const rgb = source ? hexToRgbTriplet(source) : null;
+    if (!rgb) continue;
+    for (const step of Object.values(family.steps)) {
+      const alpha = detailsResolved
+        ? (detailsResolved[step.detailsKey] ?? step.light)
+        : step.light;
+      vars[`--pupu-${step.cssVar}`] = `rgba(${rgb}, ${alpha})`;
+    }
+  }
+
   if (detailsResolved) {
-    vars["--pupu-chip-border"] = detailsResolved.chipBorder ?? DETAIL_DEFAULTS.chipBorder;
-    vars["--pupu-menu-border"] = detailsResolved.menuBorder ?? DETAIL_DEFAULTS.menuBorder;
-    vars["--pupu-card-border"] = detailsResolved.cardBorder ?? DETAIL_DEFAULTS.cardBorder;
+    /* Fall back to the literal table, not to DETAIL_DEFAULTS — that one is
+       bucketed by mode now, so DETAIL_DEFAULTS.chipBorder would be undefined
+       and a hand-built details bag missing the key would emit "undefined". */
+    vars["--pupu-chip-border"] =
+      detailsResolved.chipBorder ?? LITERAL_DETAIL_DEFAULTS.chipBorder;
+    vars["--pupu-menu-border"] =
+      detailsResolved.menuBorder ?? LITERAL_DETAIL_DEFAULTS.menuBorder;
+    vars["--pupu-card-border"] =
+      detailsResolved.cardBorder ?? LITERAL_DETAIL_DEFAULTS.cardBorder;
   }
   return vars;
 };
