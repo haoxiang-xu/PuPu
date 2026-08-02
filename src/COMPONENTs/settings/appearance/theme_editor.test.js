@@ -37,38 +37,40 @@ describe("ThemeEditor", () => {
     document.documentElement.removeAttribute("style");
   });
 
-  test("renders the 7 main semantic swatches; sidebar/surface live under the Background expander", () => {
+  test("renders the 6 top-level swatches; each family's tiers live under its expander", () => {
     renderWithCtx();
-    // "Background color" (Background's own ColorPicker trigger) disambiguates
-    // from the Explorer row's plain "Background" label text.
+    // A family root's picker is labelled "<Token> color" so it can be told
+    // apart from the Explorer row's plain "<Token>" label text. Text became a
+    // family root when Muted text was made an auto-derived tier of it, so it
+    // now carries the same "… color" suffix Background always had.
     for (const label of [
       "Accent",
       "Background color",
-      "Text",
-      "Muted text",
+      "Text color",
       "Border",
       "Success",
       "Danger",
     ]) {
       expect(screen.getByRole("button", { name: label })).toBeInTheDocument();
     }
-    // The two background-family tiers are hidden until the Background row expands.
-    expect(
-      screen.queryByRole("button", { name: "Surface" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Sidebar" }),
-    ).not.toBeInTheDocument();
+    // Every family's tiers stay hidden until its own row expands.
+    for (const tier of ["Surface", "Sidebar", "Muted text"]) {
+      expect(screen.queryByRole("button", { name: tier })).not.toBeInTheDocument();
+    }
 
     // The Explorer row itself (not a role="button" element) is the expand
     // toggle — click its label text, same as the explorer test suite does.
     fireEvent.click(screen.getByText("Background"));
+    expect(screen.getByRole("button", { name: "Sidebar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Surface" })).toBeInTheDocument();
+    // Expanding Background must not reveal another family's tier.
+    expect(
+      screen.queryByRole("button", { name: "Muted text" }),
+    ).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByText("Text"));
     expect(
-      screen.getByRole("button", { name: "Sidebar" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Surface" }),
+      screen.getByRole("button", { name: "Muted text" }),
     ).toBeInTheDocument();
   });
 
@@ -385,20 +387,25 @@ describe("ThemeEditor", () => {
     expect(readThemeSettings().details.dark_mode.chipBorder).toBe("#ff0000");
   });
 
-  test("Background expander shows an auto ×N badge that drops as tiers are customized", () => {
+  test("each family's auto ×N badge counts only its own tiers", () => {
     renderWithCtx();
     fireEvent.click(screen.getByText("Background"));
     // Both background-family tiers (sidebar, surface) start auto-derived.
     expect(screen.getByText("auto ×2")).toBeInTheDocument();
+    // The text family's single tier is counted separately, not folded in —
+    // a global count would have shown ×3 here.
+    expect(screen.getByText("auto ×1")).toBeInTheDocument();
 
-    // Commit a custom Surface color — one tier is no longer auto.
+    // Commit a custom Surface color — one background tier is no longer auto.
     fireEvent.click(screen.getByRole("button", { name: "Surface" }));
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "#112233" },
     });
     fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
 
-    expect(screen.getByText("auto ×1")).toBeInTheDocument();
+    // Background drops to ×1; Text is untouched and still shows its own ×1.
+    expect(screen.queryByText("auto ×2")).not.toBeInTheDocument();
+    expect(screen.getAllByText("auto ×1")).toHaveLength(2);
   });
 });
 

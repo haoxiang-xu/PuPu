@@ -17,6 +17,20 @@ export const SEMANTIC_TOKEN_KEYS = [
    is meaningful (it is the editor's row order). */
 export const SEMANTIC_FAMILIES = {
   background: { children: ["sidebar", "surface"] },
+  /* Muted text follows the text color. `matchSaturation` matters here in a way
+     it does not for backgrounds: every chromatic preset ships a muted that is
+     markedly LESS saturated than its text (ratios .33–.58), so a
+     lightness-only derivation would hand back a vivid tint as secondary text.
+     `contrastAgainst`/`contrastTarget` clamp the derived value so a custom
+     text color cannot quietly push muted text below legibility — the target
+     is 3.0 because the shipped default measures 3.36, and a guardrail that
+     rewrites the factory palette is a guardrail set wrong. */
+  text: {
+    children: ["textMuted"],
+    matchSaturation: true,
+    contrastAgainst: "background",
+    contrastTarget: 3.0,
+  },
 };
 
 /* Strength steps (spec §2.0 "强度档"): same color, different alpha. Unlike a

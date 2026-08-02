@@ -1,4 +1,4 @@
-import { deriveTier } from "../../BUILTIN_COMPONENTs/theme/color_derive";
+import { deriveTier, ensureContrast } from "../../BUILTIN_COMPONENTs/theme/color_derive";
 import {
   SEMANTIC_TOKEN_KEYS,
   SEMANTIC_DEFAULTS,
@@ -114,7 +114,20 @@ export const resolveSemanticPalette = (mode, options = {}) => {
     for (const tier of family.children) {
       if (!customPalette[tier]) {
         const refTier = presetPalette[tier] || base[tier];
-        result[tier] = deriveTier(result[root], refRoot, refTier);
+        let value = deriveTier(result[root], refRoot, refTier, {
+          matchSaturation: !!family.matchSaturation,
+        });
+        /* A derived value is our decision, so we own its legibility and clamp
+           it. A value the user typed in is their decision — the editor warns
+           about it but never rewrites it (spec §4). */
+        if (family.contrastAgainst && result[family.contrastAgainst]) {
+          value = ensureContrast(
+            value,
+            result[family.contrastAgainst],
+            family.contrastTarget,
+          );
+        }
+        result[tier] = value;
       }
     }
   }

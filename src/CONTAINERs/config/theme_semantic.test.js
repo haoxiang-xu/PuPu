@@ -14,8 +14,10 @@ import {
   SEMANTIC_TOKEN_KEYS,
   SEMANTIC_DEFAULTS,
   SEMANTIC_FAMILIES,
+  SEMANTIC_PRESETS,
   LADDER,
 } from "../../BUILTIN_COMPONENTs/theme/semantic_tokens";
+import { contrastRatio, hexToHsl } from "../../BUILTIN_COMPONENTs/theme/color_derive";
 
 describe("hexToRgbTriplet", () => {
   test("converts 6-digit hex to 'r,g,b'", () => {
@@ -585,5 +587,80 @@ describe("LADDER strength steps (P1)", () => {
     expect(vars["--pupu-border-strong"]).toBeDefined();
     expect(vars["--pupu-text-strong"]).toBeUndefined();
     expect(vars["--pupu-overlay-hover"]).toBeUndefined();
+  });
+});
+
+describe("textMuted as an auto tier of text (P1)", () => {
+  const PRESETS = Object.keys(SEMANTIC_PRESETS);
+  const MODES = ["light_mode", "dark_mode"];
+
+  test("with text untouched, every preset's muted is byte-identical to what it shipped", () => {
+    // The zero-visual-change promise for this phase, asserted over the whole
+    // factory matrix rather than a sample: derivation must not fire at all
+    // until the user customizes the root.
+    const drifted = [];
+    for (const preset of PRESETS) {
+      for (const mode of MODES) {
+        const shipped = SEMANTIC_PRESETS[preset][mode].textMuted;
+        const resolved = resolveSemanticPalette(mode, { preset, custom: {} }).textMuted;
+        if (resolved !== shipped) {
+          drifted.push(`${preset}/${mode}: ${shipped} -> ${resolved}`);
+        }
+      }
+    }
+    expect(drifted).toEqual([]);
+  });
+
+  test("customizing text derives muted, and the derived value stays legible", () => {
+    const p = resolveSemanticPalette("dark_mode", {
+      preset: "default",
+      custom: { dark_mode: { text: "#38bdf8" } },
+    });
+    expect(p.textMuted).not.toBe(SEMANTIC_DEFAULTS.dark_mode.textMuted);
+    expect(contrastRatio(p.textMuted, p.background)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test("the derived muted is desaturated relative to a vivid custom text", () => {
+    // Without matchSaturation this would hand back a vivid tint as secondary
+    // text; the achromatic default ref pair caps it at S_NEUTRAL_CAP.
+    const p = resolveSemanticPalette("dark_mode", {
+      preset: "default",
+      custom: { dark_mode: { text: "#38bdf8" } },
+    });
+    expect(hexToHsl(p.textMuted).s).toBeLessThan(hexToHsl("#38bdf8").s);
+  });
+
+  test("a clamp only fires when the derived value would be illegible", () => {
+    // Custom text very close to the background: the raw derivation would sit
+    // under 3:1, so the clamp pushes it back over.
+    const p = resolveSemanticPalette("light_mode", {
+      preset: "default",
+      custom: { light_mode: { text: "#eeeeee" } },
+    });
+    expect(contrastRatio(p.textMuted, p.background)).toBeGreaterThanOrEqual(3.0);
+  });
+
+  test("an explicit muted override still wins over derivation and is never clamped", () => {
+    // The user's own pick is warned about in the editor, never rewritten.
+    const p = resolveSemanticPalette("light_mode", {
+      preset: "default",
+      custom: { light_mode: { text: "#111111", textMuted: "#fafafa" } },
+    });
+    expect(p.textMuted).toBe("#fafafa");
+  });
+
+  test("customizing background does not disturb muted, and vice versa", () => {
+    const bg = resolveSemanticPalette("dark_mode", {
+      preset: "default",
+      custom: { dark_mode: { background: "#202028" } },
+    });
+    expect(bg.textMuted).toBe(SEMANTIC_DEFAULTS.dark_mode.textMuted);
+
+    const txt = resolveSemanticPalette("dark_mode", {
+      preset: "default",
+      custom: { dark_mode: { text: "#eeeeee" } },
+    });
+    expect(txt.sidebar).toBe(SEMANTIC_DEFAULTS.dark_mode.sidebar);
+    expect(txt.surface).toBe(SEMANTIC_DEFAULTS.dark_mode.surface);
   });
 });
