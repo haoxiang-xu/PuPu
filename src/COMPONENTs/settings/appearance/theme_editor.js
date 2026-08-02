@@ -29,6 +29,7 @@ import {
   clearThemeCustomColor,
 } from "./storage";
 import { ADVANCED_TIERS, advancedTokenState } from "./advanced_state";
+import { contrastRatio } from "../../../BUILTIN_COMPONENTs/theme/color_derive";
 
 /* Explorer folder nodes with derived-tier children — read from the
    SEMANTIC_FAMILIES single-source table (spec §3, P0). A future family added
@@ -49,6 +50,29 @@ const TOKEN_LABELS = {
   success: "Success",
   danger: "Danger",
 };
+
+/* Contrast checks the editor warns about. Deliberately NOT including
+   accent/background: the factory floor there is 2.18 (default light's
+   #65c466 on white), so a 3:1 rule would have the default theme warning
+   about itself the moment the editor opens. Whether to repaint the brand
+   accent is a product question, not something a guardrail gets to force.
+   Thresholds are pinned under the measured factory floors by
+   contrast_guard.test.js. */
+const CONTRAST_CHECKS = [
+  { fg: "text", bg: "background", min: 4.5 },
+  { fg: "text", bg: "surface", min: 4.5 },
+  { fg: "text", bg: "sidebar", min: 4.5 },
+  { fg: "textMuted", bg: "background", min: 3.0 },
+];
+
+const contrastIssues = (pal) =>
+  CONTRAST_CHECKS.filter(
+    (c) => pal[c.fg] && pal[c.bg] && contrastRatio(pal[c.fg], pal[c.bg]) < c.min,
+  ).map((c) => ({
+    ...c,
+    id: `${c.fg}/${c.bg}`,
+    ratio: contrastRatio(pal[c.fg], pal[c.bg]),
+  }));
 
 const PresetDots = ({ palette }) => (
   <span style={{ display: "inline-flex", gap: 3, alignItems: "center" }}>
@@ -143,6 +167,12 @@ const ThemeEditor = () => {
     }
   };
 
+  /* Issues surface on commit, never on preview — warning at someone while
+     they are still dragging a picker around is noise, not help. Dismissals
+     are keyed by check id and last for the session: the user has been told,
+     and being told again on every subsequent commit is nagging. */
+  const [dismissedIssues, setDismissedIssues] = useState([]);
+
   const commitThemeColor = (key, value) => {
     setDraftColor(null);
     const next = writeThemeCustomColor(editMode, key, value);
@@ -160,6 +190,12 @@ const ThemeEditor = () => {
   };
 
   const advState = advancedTokenState(settings, editMode, palette);
+
+  /* Measured against the committed palette, not the draft one, so dragging a
+     picker through an illegible midpoint does not flash a warning. */
+  const visibleIssues = contrastIssues(palette).filter(
+    (issue) => !dismissedIssues.includes(issue.id),
+  );
 
   const onResetTier = (key) => {
     setDraftColor(null);
@@ -344,6 +380,7 @@ const ThemeEditor = () => {
        as children. The count is per-family — a second family must not
        report this one's auto tiers. */
     const familyAutoCount = childKeys.filter((k) => advState[k].isAuto).length;
+    const rootIsPinned = (settings.custom?.[editMode] || {})[key] != null;
 
     explorerData[key] = {
       label: TOKEN_LABELS[key],
@@ -352,6 +389,19 @@ const ThemeEditor = () => {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           {familyAutoCount > 0 && (
             <span style={autoBadgeStyle}>auto ×{familyAutoCount}</span>
+          )}
+          {/* A pinned family root had no way back short of the global Reset,
+              which also throws away the preset choice and every other color.
+              It matters more now that Text is a root: pinning a root to the
+              value it already had still switches its whole family over to
+              derivation, and the user needs a way to undo just that. */}
+          {rootIsPinned && (
+            <Button
+              label="Reset"
+              ariaLabel={`Reset ${TOKEN_LABELS[key]} to preset`}
+              onClick={() => onResetTier(key)}
+              style={smallBtnStyle}
+            />
           )}
           <ColorPicker
             label={`${TOKEN_LABELS[key]} color`}
@@ -464,6 +514,62 @@ const ThemeEditor = () => {
       </div>
 
       <Explorer data={explorerData} root={explorerRoot} row_height={40} row_radius={9} style={{ width: "100%" }} />
+
+      {/* Non-blocking: the user's own color choices are never rewritten, only
+          flagged. (Auto-DERIVED values are a different matter — those we clamp
+          in the resolver, because those are our decision, not theirs.)
+
+          Neutral ink rather than an amber warning palette on purpose: a
+          `warning` root color is still an open product decision, and inventing
+          the tenth semantic token inside a guardrail would be deciding it by
+          the back door. Recolor this when that call is made. */}
+      {visibleIssues.length > 0 && (
+        <div
+          data-testid="contrast-warning-bar"
+          style={{
+            marginTop: 12,
+            padding: "10px 12px",
+            borderRadius: 9,
+            border: "1px solid var(--pupu-border-mid)",
+            backgroundColor: "rgba(var(--pupu-text-rgb), 0.06)",
+            color: "var(--pupu-text)",
+            fontSize: 12,
+            display: "flex",
+            flexDirection: "column",
+            gap: 8,
+          }}
+        >
+          {visibleIssues.map((issue) => (
+            <div
+              key={issue.id}
+              style={{ display: "flex", alignItems: "center", gap: 8 }}
+            >
+              <span aria-hidden="true">⚠</span>
+              <span style={{ flex: 1 }}>
+                {TOKEN_LABELS[issue.fg]} on {TOKEN_LABELS[issue.bg]} is{" "}
+                {issue.ratio.toFixed(2)}:1, below {issue.min}:1 — small text may
+                be hard to read.
+              </span>
+              {!advState[issue.fg]?.isAuto && advState[issue.fg] && (
+                <Button
+                  label="Reset to Auto"
+                  ariaLabel={`Reset ${TOKEN_LABELS[issue.fg]} to Auto`}
+                  onClick={() => onResetTier(issue.fg)}
+                  style={smallBtnStyle}
+                />
+              )}
+              <Button
+                label="Dismiss"
+                ariaLabel={`Dismiss ${issue.id} warning`}
+                onClick={() =>
+                  setDismissedIssues((prev) => [...prev, issue.id])
+                }
+                style={smallBtnStyle}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       <input
         ref={importInputRef}

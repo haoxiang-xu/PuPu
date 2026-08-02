@@ -156,6 +156,9 @@ describe("SEMANTIC_FAMILIES", () => {
   });
 
   test("background family matches the shipped derived tiers", () => {
-    expect(SEMANTIC_FAMILIES.background.children).toEqual(["sidebar", "surface"]);
+    expect(SEMANTIC_FAMILIES.background.children).toEqual([
+      "sidebar",
+      "surface",
+    ]);
   });
 });

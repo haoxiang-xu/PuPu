@@ -387,6 +387,79 @@ describe("ThemeEditor", () => {
     expect(readThemeSettings().details.dark_mode.chipBorder).toBe("#ff0000");
   });
 
+
+  test("no contrast warning for a factory palette", () => {
+    renderWithCtx();
+    expect(screen.queryByTestId("contrast-warning-bar")).not.toBeInTheDocument();
+  });
+
+  test("warns when a hand-picked color falls below its threshold, and never rewrites it", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Text"));
+    // Commit a muted so pale it cannot be read on the light background.
+    fireEvent.click(screen.getByRole("button", { name: "Muted text" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "#fafafa" },
+    });
+    fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
+
+    const bar = screen.getByTestId("contrast-warning-bar");
+    expect(bar).toHaveTextContent(/Muted text on Background/);
+    expect(bar).toHaveTextContent(/below 3:1/);
+    // The user's pick stands — the guardrail informs, it does not correct.
+    expect(readThemeSettings().custom.light_mode.textMuted).toBe("#fafafa");
+  });
+
+  test("Dismiss silences that warning without touching the color", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Text"));
+    fireEvent.click(screen.getByRole("button", { name: "Muted text" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "#fafafa" },
+    });
+    fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Dismiss textMuted/background warning" }),
+    );
+    expect(screen.queryByTestId("contrast-warning-bar")).not.toBeInTheDocument();
+    expect(readThemeSettings().custom.light_mode.textMuted).toBe("#fafafa");
+  });
+
+  test("Reset to Auto in the warning clears the offending override", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Text"));
+    fireEvent.click(screen.getByRole("button", { name: "Muted text" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "#fafafa" },
+    });
+    fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Reset Muted text to Auto" }),
+    );
+    expect(readThemeSettings().custom.light_mode.textMuted).toBeUndefined();
+    expect(screen.queryByTestId("contrast-warning-bar")).not.toBeInTheDocument();
+  });
+
+  test("a pinned family root gets its own Reset, and it clears only that key", () => {
+    renderWithCtx();
+    // No pin yet: no Reset on the root.
+    expect(
+      screen.queryByRole("button", { name: "Reset Text to preset" }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Text color" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "#333333" },
+    });
+    fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
+    expect(readThemeSettings().custom.light_mode.text).toBe("#333333");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset Text to preset" }));
+    expect(readThemeSettings().custom.light_mode.text).toBeUndefined();
+  });
+
   test("each family's auto ×N badge counts only its own tiers", () => {
     renderWithCtx();
     fireEvent.click(screen.getByText("Background"));
