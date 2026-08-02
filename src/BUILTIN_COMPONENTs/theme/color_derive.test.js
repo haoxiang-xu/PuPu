@@ -1,4 +1,4 @@
-import { hexToHsl, hslToHex, deriveTier } from "./color_derive";
+import { hexToHsl, hslToHex, deriveTier, ensureContrast, contrastRatio } from "./color_derive";
 
 describe("color_derive", () => {
   test("hex<->hsl round trips opaque grays", () => {
@@ -108,5 +108,58 @@ describe("deriveTier matchSaturation (spec §2.1)", () => {
       }),
     );
     expect(Math.abs(lo.s - 0.4 * 0.25)).toBeLessThan(0.02);
+  });
+});
+
+describe("contrastRatio", () => {
+  test("white on black is the 21:1 maximum, and the ratio is symmetric", () => {
+    expect(contrastRatio("#ffffff", "#000000")).toBeCloseTo(21, 1);
+    expect(contrastRatio("#000000", "#ffffff")).toBeCloseTo(21, 1);
+  });
+
+  test("a color against itself is 1:1", () => {
+    expect(contrastRatio("#65c466", "#65c466")).toBeCloseTo(1, 4);
+  });
+
+  test("matches the shipped factory measurement for default light muted text", () => {
+    // #8c8c8c on #ffffff — the factory floor this phase's 3:1 threshold is set under
+    expect(contrastRatio("#8c8c8c", "#ffffff")).toBeCloseTo(3.36, 1);
+  });
+});
+
+describe("ensureContrast", () => {
+  test("identity: a color already meeting the target comes back untouched", () => {
+    // The whole point of setting the muted threshold at 3.0 rather than 4.5 —
+    // the factory value must survive its own guardrail byte-for-byte.
+    expect(ensureContrast("#8c8c8c", "#ffffff", 3.0)).toBe("#8c8c8c");
+  });
+
+  test("on a light background it darkens until the target is met", () => {
+    const out = ensureContrast("#8c8c8c", "#ffffff", 4.5);
+    expect(out).not.toBe("#8c8c8c");
+    expect(hexToHsl(out).l).toBeLessThan(hexToHsl("#8c8c8c").l);
+    expect(contrastRatio(out, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("on a dark background it lightens until the target is met", () => {
+    const out = ensureContrast("#555555", "#000000", 4.5);
+    expect(hexToHsl(out).l).toBeGreaterThan(hexToHsl("#555555").l);
+    expect(contrastRatio(out, "#000000")).toBeGreaterThanOrEqual(4.5);
+  });
+
+  test("preserves hue and does not invent saturation", () => {
+    const out = ensureContrast("#7aa2c8", "#ffffff", 4.5);
+    expect(Math.abs(hexToHsl(out).h - hexToHsl("#7aa2c8").h)).toBeLessThan(2);
+    expect(hexToHsl(out).s).toBeCloseTo(hexToHsl("#7aa2c8").s, 1);
+  });
+
+  test("an unreachable target returns a valid hex at the extreme instead of throwing", () => {
+    const out = ensureContrast("#ffffff", "#ffffff", 21);
+    expect(out).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  test("stops at the extreme rather than wrapping past it", () => {
+    // black text on white already exceeds any reachable target; must stay put
+    expect(ensureContrast("#000000", "#ffffff", 21)).toBe("#000000");
   });
 });

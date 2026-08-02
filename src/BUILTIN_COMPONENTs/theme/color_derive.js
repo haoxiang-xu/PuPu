@@ -64,6 +64,61 @@ export const hslToHex = (h, s, l) => {
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
 };
 
+/* WCAG 2.1 relative luminance + contrast ratio. The theme editor's guardrail
+   and the factory-floor machine gate both measure with this, so there is one
+   definition rather than a copy per call site. */
+const relativeLuminance = (hex) => {
+  const [r, g, b] = parseHex(hex).map((c) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+export const contrastRatio = (aHex, bHex) => {
+  const la = relativeLuminance(aHex);
+  const lb = relativeLuminance(bHex);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+};
+
+/* Push a foreground color along lightness — away from the background — until
+   it clears `target`, keeping hue and saturation. Returns the INPUT UNCHANGED
+   when it already clears, which is load-bearing: the guardrail must never
+   rewrite a factory value (spec §4, and the reason the muted threshold is 3.0
+   rather than 4.5). An unreachable target settles at the extreme instead of
+   throwing — a theme with no legal answer still has to render.
+
+   Only auto-DERIVED values get clamped by this. A color the user picked by
+   hand is warned about, never silently changed. */
+const CONTRAST_ITERATIONS = 24;
+
+export const ensureContrast = (fgHex, bgHex, target) => {
+  if (contrastRatio(fgHex, bgHex) >= target) return fgHex;
+  const fg = hexToHsl(fgHex);
+  /* Move away from the background: darken on a light backdrop, lighten on a
+     dark one. Picking the direction from the backdrop rather than from the
+     foreground keeps mid-tone foregrounds from being pushed the wrong way. */
+  const bgIsLight = relativeLuminance(bgHex) > 0.5;
+  const extreme = bgIsLight ? 0 : 1;
+  if (contrastRatio(hslToHex(fg.h, fg.s, extreme), bgHex) < target) {
+    return hslToHex(fg.h, fg.s, extreme);
+  }
+  /* Binary search the closest lightness that clears the target, so the result
+     stays as near the author's intent as the requirement allows. */
+  let lo = fg.l;
+  let hi = extreme;
+  for (let i = 0; i < CONTRAST_ITERATIONS; i += 1) {
+    const mid = (lo + hi) / 2;
+    if (contrastRatio(hslToHex(fg.h, fg.s, mid), bgHex) >= target) hi = mid;
+    else lo = mid;
+  }
+  const out = hslToHex(fg.h, fg.s, hi);
+  /* 8-bit quantization can land just under the target; nudge once if so. */
+  return contrastRatio(out, bgHex) >= target
+    ? out
+    : hslToHex(fg.h, fg.s, clamp(hi + (extreme > fg.l ? 0.004 : -0.004), 0, 1));
+};
+
 /* Saturation-matching constants (spec §2.1, frozen values). A ref pair whose
    base saturation is below S_ACHROMATIC cannot express a meaningful S ratio
    (0/0) — fall back to capping the output at S_NEUTRAL_CAP, the centroid of
