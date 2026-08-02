@@ -172,7 +172,7 @@ describe("resolveThemeDetails", () => {
 });
 
 describe("semanticCssVars with details (chipBorder + border tier alpha overrides)", () => {
-  test("without a details arg, output is byte-identical to the legacy call (regression lock)", () => {
+  test("without a details arg, the border tier strings are unchanged (value lock)", () => {
     const legacy = semanticCssVars({ border: "#2e2e2e", accent: "#65c466" });
     expect(legacy["--pupu-chip-border"]).toBeUndefined();
     expect(legacy["--pupu-border-strong"]).toBe(
@@ -186,10 +186,63 @@ describe("semanticCssVars with details (chipBorder + border tier alpha overrides
     );
   });
 
+  /* Every CSS variable this function can emit, listed once. Adding a variable
+     is a permanent public contract (themes exported today must keep rendering
+     tomorrow), so it may not happen as a silent side effect of an unrelated
+     edit — it has to show up as a line in this list, in the diff, on purpose.
+
+     This replaces an older "output is byte-identical to the legacy call" lock.
+     That one asserted the RIGHT thing for a phase that added nothing, but it
+     could only ever be satisfied by never emitting another variable; a phase
+     whose whole job is birthing variables would have had to delete it. The
+     whitelist keeps the protection and survives growth. */
+  const EXPECTED_VARS = [
+    "--pupu-accent",
+    "--pupu-accent-rgb",
+    "--pupu-background",
+    "--pupu-background-rgb",
+    "--pupu-sidebar",
+    "--pupu-sidebar-rgb",
+    "--pupu-surface",
+    "--pupu-surface-rgb",
+    "--pupu-text",
+    "--pupu-text-rgb",
+    "--pupu-text-muted",
+    "--pupu-text-muted-rgb",
+    "--pupu-border",
+    "--pupu-border-rgb",
+    "--pupu-border-strong",
+    "--pupu-border-mid",
+    "--pupu-border-subtle",
+    "--pupu-success",
+    "--pupu-success-rgb",
+    "--pupu-danger",
+    "--pupu-danger-rgb",
+  ];
+  const DETAIL_ONLY_VARS = [
+    "--pupu-chip-border",
+    "--pupu-menu-border",
+    "--pupu-card-border",
+  ];
+
+  test("emits exactly the whitelisted variables for a full palette", () => {
+    const full = resolveSemanticPalette("dark_mode", {});
+    const emitted = Object.keys(semanticCssVars(full)).sort();
+    expect(emitted).toEqual([...EXPECTED_VARS].sort());
+  });
+
+  test("with details, emits exactly the whitelist plus the detail-only vars", () => {
+    const full = resolveSemanticPalette("dark_mode", {});
+    const emitted = Object.keys(
+      semanticCssVars(full, resolveThemeDetails("dark_mode", {})),
+    ).sort();
+    expect(emitted).toEqual([...EXPECTED_VARS, ...DETAIL_ONLY_VARS].sort());
+  });
+
   test("with a details arg, emits --pupu-chip-border", () => {
     const vars = semanticCssVars(
       { border: "#2e2e2e" },
-      { ...DETAIL_DEFAULTS, chipBorder: "#ff0000" },
+      { ...DETAIL_DEFAULTS.light_mode, chipBorder: "#ff0000" },
     );
     expect(vars["--pupu-chip-border"]).toBe("#ff0000");
   });
@@ -197,7 +250,7 @@ describe("semanticCssVars with details (chipBorder + border tier alpha overrides
   test("with a details arg, emits --pupu-card-border", () => {
     const vars = semanticCssVars(
       { border: "#2e2e2e" },
-      { ...DETAIL_DEFAULTS, cardBorder: "#00ffee" },
+      { ...DETAIL_DEFAULTS.light_mode, cardBorder: "#00ffee" },
     );
     expect(vars["--pupu-card-border"]).toBe("#00ffee");
   });
@@ -206,7 +259,7 @@ describe("semanticCssVars with details (chipBorder + border tier alpha overrides
     const vars = semanticCssVars(
       { border: "#2e2e2e" },
       {
-        ...DETAIL_DEFAULTS,
+        ...DETAIL_DEFAULTS.light_mode,
         borderAlphaStrong: 0.99,
         borderAlphaMid: 0.5,
         borderAlphaSubtle: 0.1,
@@ -231,7 +284,7 @@ describe("applySemanticCssVars", () => {
     applySemanticCssVars(
       { border: "#2e2e2e" },
       el,
-      { ...DETAIL_DEFAULTS, chipBorder: "#00ff00" },
+      { ...DETAIL_DEFAULTS.light_mode, chipBorder: "#00ff00" },
     );
     expect(el.style.getPropertyValue("--pupu-chip-border")).toBe("#00ff00");
   });
