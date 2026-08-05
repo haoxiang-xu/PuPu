@@ -65,9 +65,12 @@ const statusTintNodes = () => {
         rung: step.rung,
         alpha: { dark: step.alpha, light: step.alpha },
         detailsKey: step.detailsKey,
-        /* shared: this step's alpha is one knob for all five hues. The
-           editor must therefore NOT offer a per-node Linked/Pinned switch
-           on it — pinning one would silently pin five. */
+        /* shared: this step's alpha is ONE knob for all five hues, because
+           the value of a single status ladder is that the hues stay
+           comparable. The editor still renders and edits these rows, and
+           still offers the Linked/Pinned switch — it just labels them
+           "shared" so the coupling is visible: moving accent-tint moves
+           danger-tint too, by design rather than by accident. */
         shared: true,
       };
     }

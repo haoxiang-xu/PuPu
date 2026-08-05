@@ -8,6 +8,12 @@ import {
   within,
 } from "@testing-library/react";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
+import { resolveSemanticPalette } from "../../../CONTAINERs/config/theme_semantic";
+import {
+  roleWindow,
+  bandsContain,
+  relativeLuminance,
+} from "../../../BUILTIN_COMPONENTs/theme/contrast_window";
 import ThemeEditor from "./theme_editor";
 import {
   readThemeSettings,
@@ -605,5 +611,97 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
        shape, the four-key boot cache and the export contract untouched */
     expect(theme.custom.light_mode.textStrong).toBeUndefined();
     expect(theme.details.light_mode.textStrongAlpha).toBe(0.5);
+  });
+});
+
+describe("ThemeEditor — import clamping (composed machine gate)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("style");
+    jest.clearAllMocks();
+  });
+
+  const importFile = async (payload) => {
+    const input = document.querySelector('input[type="file"]');
+    const file = new File([JSON.stringify(payload)], "theme.json", {
+      type: "application/json",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByTestId("theme-preview-card");
+  };
+
+  /* A hand-edited file is the only entry point that can carry an illegal
+     palette — the picker cannot produce one. This gate exists so that
+     deleting the clamp call, or quietly dropping the disclosure, turns the
+     suite red instead of shipping a theme that can blind the user. */
+  test("an illegal imported palette is clamped token by token, and the count is disclosed", async () => {
+    const { toast } = require("../../../SERVICEs/toast");
+    renderWithCtx();
+
+    await importFile({
+      preset: "default",
+      custom: {
+        /* a light shell in the dark theme, plus an accent that vanishes
+           into it; and the mirror-image violation in light mode */
+        dark_mode: { background: "#ffffff", accent: "#fbfbfb" },
+        light_mode: { background: "#000000" },
+      },
+    });
+
+    const stored = readThemeSettings();
+    for (const mode of ["light_mode", "dark_mode"]) {
+      const palette = resolveSemanticPalette(mode, {
+        preset: stored.preset,
+        custom: stored.custom,
+      });
+      for (const key of Object.keys(stored.custom[mode])) {
+        const bands = roleWindow(key, mode, palette);
+        expect(bands.length).toBeGreaterThan(0);
+        expect(
+          bandsContain(bands, relativeLuminance(stored.custom[mode][key])),
+        ).toBe(true);
+      }
+    }
+
+    /* nothing survived unchanged */
+    expect(stored.custom.dark_mode.background).not.toBe("#ffffff");
+    expect(stored.custom.light_mode.background).not.toBe("#000000");
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Theme imported · 3 colors adjusted for readability",
+      ),
+    );
+  });
+
+  test("the disclosure is singular for a single adjustment", async () => {
+    const { toast } = require("../../../SERVICEs/toast");
+    renderWithCtx();
+
+    await importFile({
+      preset: "default",
+      custom: { dark_mode: { background: "#ffffff" }, light_mode: {} },
+    });
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Theme imported · 1 color adjusted for readability",
+      ),
+    );
+  });
+
+  test("a legal palette imports untouched and says nothing about adjustments", async () => {
+    const { toast } = require("../../../SERVICEs/toast");
+    renderWithCtx();
+
+    await importFile({
+      preset: "default",
+      custom: { dark_mode: { background: "#0d0d0d" }, light_mode: {} },
+    });
+
+    expect(readThemeSettings().custom.dark_mode.background).toBe("#0d0d0d");
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Theme imported"),
+    );
   });
 });
