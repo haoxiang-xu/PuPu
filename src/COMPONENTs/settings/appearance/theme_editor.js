@@ -12,7 +12,6 @@ import {
   SEMANTIC_TOKEN_KEYS,
   SEMANTIC_PRESETS,
   SEMANTIC_FAMILIES,
-  SEMANTIC_TOKEN_TREE,
   ALPHA_STEPS,
 } from "../../../BUILTIN_COMPONENTs/theme/semantic_tokens";
 import {
