@@ -1,70 +1,41 @@
 import {
-  SEMANTIC_DEFAULTS,
-  SEMANTIC_PRESETS,
-  SEMANTIC_FAMILIES,
-} from "../../../BUILTIN_COMPONENTs/theme/semantic_tokens";
-import {
   readNamespace,
   updateNamespace,
 } from "../../../SERVICEs/settings_repository";
-import {
-  DETAIL_DEFAULTS,
-  DETAIL_LITERAL_KEYS,
-  resolveThemeDetails,
-} from "../../../CONTAINERs/config/theme_semantic";
 
 const APPEARANCE_NAMESPACE = "appearance";
 
-const DERIVED_TIERS = Object.values(SEMANTIC_FAMILIES).flatMap(
-  (f) => f.children,
-);
-
 const isObject = (v) => v != null && typeof v === "object" && !Array.isArray(v);
 
-const presetTierDefault = (preset, mode, tier) => {
-  const p = (SEMANTIC_PRESETS[preset] && SEMANTIC_PRESETS[preset][mode]) || {};
-  const d = SEMANTIC_DEFAULTS[mode] || {};
-  return p[tier] || d[tier];
-};
+/* ── Why there is no longer a "redundant key" normaliser ────────────────
+   readThemeSettings used to delete any child key whose value equalled the
+   preset default, on the theory that such a key carried no information.
 
-/* Normalise "pinned to exactly the value it would have anyway" back to
-   linked, so storage stays minimal and the exported JSON never carries
-   redundant keys.
+   Under the storage law this whole feature rests on — ABSENCE MEANS
+   LINKED, PRESENCE MEANS PINNED — that theory is false. The key carries
+   the entire distinction between "track the parent" and "stay here even
+   when the parent moves". Those two states are observationally identical
+   right up until the parent changes, which is exactly when the user finds
+   out their pin was thrown away.
 
-   Known edge, accepted and documented so nobody files it as a bug: a user
-   who deliberately pins a child to a value that happens to equal the
-   default gets silently re-linked. That behaviour already existed for
-   sidebar/surface; the alternative is storing redundant keys forever. */
-const stripAutoTiers = (theme) => {
-  for (const mode of ["light_mode", "dark_mode"]) {
-    const bag = theme.custom[mode];
-    for (const tier of DERIVED_TIERS) {
-      if (bag[tier] && bag[tier] === presetTierDefault(theme.preset, mode, tier)) {
-        delete bag[tier];
-      }
-    }
-  }
-  return theme;
-};
+   And no value comparison can fix it, because the pin action freezes the
+   value currently on screen, which IS the resolved value by construction.
+   Measured on the default preset:
 
-/* Same normalisation for the alpha channel. The three published literal
-   keys (chipBorder/menuBorder/cardBorder) are NOT strength steps and must
-   never be stripped — they are per-sink literals whose whole point is to
-   be carried verbatim. */
-const stripDefaultDetails = (theme) => {
-  if (!isObject(theme.details)) return theme;
-  for (const mode of ["light_mode", "dark_mode"]) {
-    const bag = theme.details[mode];
-    if (!isObject(bag)) continue;
-    const withoutUser = resolveThemeDetails(mode, { preset: theme.preset });
-    for (const key of Object.keys(bag)) {
-      if (DETAIL_LITERAL_KEYS.includes(key)) continue;
-      if (!(key in (DETAIL_DEFAULTS[mode] || {}))) continue;
-      if (bag[key] === withoutUser[key]) delete bag[key];
-    }
-  }
-  return theme;
-};
+     parent untouched   pin writes #151515, preset #151515, derived #151515
+     parent customised  pin writes #0e0e0e, preset #151515, derived #0e0e0e
+
+   Comparing against the preset value loses the pin in the first row.
+   Comparing against the derived value loses it in BOTH — it would make the
+   toggle a universal no-op. The information simply is not recoverable from
+   the value, so the only fix that keeps the storage shape is to stop
+   discarding keys.
+
+   Keys are now removed only by an explicit user action:
+   clearThemeCustomColor, clearThemeDetailValue, resetThemeSettings.
+
+   Cost: an exported theme may list a child whose value equals the default.
+   That is not noise — it is the user having said "hold this one". */
 
 const readAppearance = () => {
   const appearance = readNamespace(APPEARANCE_NAMESPACE, {});
@@ -80,13 +51,13 @@ export const readThemeSettings = () => {
   const appearance = readAppearance();
   const theme = isObject(appearance.theme) ? appearance.theme : {};
   const custom = isObject(theme.custom) ? theme.custom : {};
-  const result = stripAutoTiers({
+  const result = {
     preset: typeof theme.preset === "string" ? theme.preset : "default",
     custom: {
       light_mode: isObject(custom.light_mode) ? { ...custom.light_mode } : {},
       dark_mode: isObject(custom.dark_mode) ? { ...custom.dark_mode } : {},
     },
-  });
+  };
   if (isObject(theme.details)) {
     result.details = {
       light_mode: isObject(theme.details.light_mode)
@@ -96,7 +67,6 @@ export const readThemeSettings = () => {
         ? { ...theme.details.dark_mode }
         : {},
     };
-    stripDefaultDetails(result);
   }
   return result;
 };

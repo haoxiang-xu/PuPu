@@ -516,20 +516,11 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
     expect(readThemeSettings().custom.light_mode.sidebar).toBeUndefined();
   });
 
-  /* KNOWN DEFECT, pinned here so it is visible rather than mysterious.
-
-     stripAutoTiers normalises away any child key whose value equals the
-     preset default, on the theory that such a key is redundant. Under the
-     absence-means-linked law it is NOT redundant: it is the difference
-     between "follow the parent" and "stay here even if the parent moves".
-
-     So pinning a child BEFORE touching its parent currently does not
-     stick. Once the parent has been customised the derived value differs
-     from the preset value and pinning works normally, which is why the
-     tests above set a background first. Escalated rather than fixed here:
-     the fix is a storage-law decision (compare against the DERIVED value,
-     or carry an explicit pin marker), not an editor tweak. */
-  test("KNOWN DEFECT: pinning a tier that still equals its preset value is a no-op", () => {
+  /* The case that used to be a no-op: pinning before the parent has been
+     touched, when the child still equals its preset value. This is the
+     most natural moment to reach for Pin ("keep this one where it is
+     while I go change the background"), so it has to work. */
+  test("pinning a tier that still equals its preset value sticks", () => {
     renderWithCtx();
     fireEvent.click(screen.getByText("Background"));
     fireEvent.click(
@@ -537,7 +528,68 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
         name: "Sidebar: following Background, click to pin",
       }),
     );
+    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#f5f5f5");
+  });
+
+  test("a pin taken before the parent moves actually holds the tier still", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Background"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: following Background, click to pin",
+      }),
+    );
+    /* now move the parent — a pinned child must NOT follow */
+    act(() => {
+      writeThemeCustomColor("light_mode", "background", "#c8c8c8");
+    });
+    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#f5f5f5");
+  });
+
+  test("a pin at the preset value is visible in the exported theme, and reset undoes it", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Background"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: following Background, click to pin",
+      }),
+    );
+
+    /* export serialises exactly what readThemeSettings returns */
+    const exported = JSON.parse(JSON.stringify(readThemeSettings()));
+    expect(exported.custom.light_mode.sidebar).toBe("#f5f5f5");
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
     expect(readThemeSettings().custom.light_mode.sidebar).toBeUndefined();
+  });
+
+  /* Symmetry with the hex tiers: pinning an alpha step at exactly its
+     ladder default must stick too, and it must land in the details bucket
+     rather than the custom bag. */
+  test("pinning an alpha step at its ladder default sticks, via the details channel", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByRole("button", { name: "Show all tiers" }));
+    fireEvent.click(screen.getByText("Text"));
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Strong: following Text, click to pin",
+      }),
+    );
+
+    const pinned = readThemeSettings();
+    expect(pinned.custom.light_mode.textStrong).toBeUndefined();
+    expect(pinned.details.light_mode.textStrongAlpha).toBe(0.88);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Strong: pinned, click to follow Text",
+      }),
+    );
+    expect(
+      readThemeSettings().details.light_mode.textStrongAlpha,
+    ).toBeUndefined();
   });
 
   test("an alpha step is edited through the details channel, never the custom bag", () => {
