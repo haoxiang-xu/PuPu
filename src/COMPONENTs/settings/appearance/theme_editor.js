@@ -13,7 +13,12 @@ import {
   SEMANTIC_FAMILIES,
 } from "../../../BUILTIN_COMPONENTs/theme/semantic_tokens";
 import {
+  roleWindow,
+  SHELL_ROLES,
+} from "../../../BUILTIN_COMPONENTs/theme/contrast_window";
+import {
   resolveSemanticPalette,
+  clampImportedCustom,
   applySemanticCssVars,
   applySemanticPaletteToTheme,
   resolveThemeDetails,
@@ -38,6 +43,33 @@ const DERIVED_CHILDREN = Object.fromEntries(
   Object.entries(SEMANTIC_FAMILIES).map(([root, fam]) => [root, fam.children]),
 );
 
+/* One short sentence per role, in the picker's own mono voice. The rule is
+   stated up front rather than after a rejection — the point of a hard
+   limit is that you never hit it by surprise. */
+const LIMIT_HINTS = {
+  shellDark: "Dark shell — light colors blocked",
+  shellLight: "Light shell — dark colors blocked",
+  text: "Body text — needs 4.5:1 on every surface",
+  textMuted: "Muted text — needs 3:1 on every surface",
+  hue: "Needs 1.9:1 against Background",
+};
+
+/* The editor owns the semantics and hands the picker plain luminance
+   bands, so the primitive never learns what a token is. */
+const constraintFor = (key, mode, palette) => {
+  const bands = roleWindow(key, mode, palette);
+  if (!bands.length) return undefined;
+  let hint;
+  if (SHELL_ROLES.includes(key)) {
+    hint = mode === "dark_mode" ? LIMIT_HINTS.shellDark : LIMIT_HINTS.shellLight;
+  } else if (key === "text" || key === "textMuted") {
+    hint = LIMIT_HINTS[key];
+  } else {
+    hint = LIMIT_HINTS.hue;
+  }
+  return { bands, hint };
+};
+
 const TOKEN_LABELS = {
   accent: "Accent",
   background: "Background",
@@ -47,7 +79,9 @@ const TOKEN_LABELS = {
   textMuted: "Muted text",
   border: "Border",
   success: "Success",
+  warning: "Warning",
   danger: "Danger",
+  info: "Info",
 };
 
 const PresetDots = ({ palette }) => (
@@ -228,12 +262,27 @@ const ThemeEditor = () => {
           return;
         }
         if (hasPreset) writeThemePreset(parsed.preset);
-        if (hasCustom) writeThemeCustom(parsed.custom);
+        let adjusted = 0;
+        if (hasCustom) {
+          /* A hand-edited file is the only way an illegal palette can get
+             in. Rejecting the whole theme over one bad swatch is worse
+             than fixing the swatch — but the fix has to be announced. */
+          const clamped = clampImportedCustom(
+            hasPreset ? parsed.preset : settings.preset,
+            parsed.custom,
+          );
+          adjusted = clamped.adjusted;
+          writeThemeCustom(clamped.custom);
+        }
         if (hasDetails) writeThemeDetails(parsed.details);
         const next = readThemeSettings();
         setSettings(next);
         syncCommittedSettings(next);
-        toast.success("Theme imported");
+        toast.success(
+          adjusted
+            ? `Theme imported · ${adjusted} color${adjusted === 1 ? "" : "s"} adjusted for readability`
+            : "Theme imported",
+        );
       } catch (_err) {
         toast.error("Theme file not recognized");
       }
@@ -331,6 +380,7 @@ const ThemeEditor = () => {
             value={palette[key]}
             panel="rectangular"
             show_alpha={false}
+            constraint={constraintFor(key, editMode, palette)}
             onPreview={(v) => previewThemeColor(editMode, key, v)}
             onCommit={(v) => commitThemeColor(key, v)}
           />
@@ -358,6 +408,7 @@ const ThemeEditor = () => {
             value={palette[key]}
             panel="rectangular"
             show_alpha={false}
+            constraint={constraintFor(key, editMode, palette)}
             onPreview={(v) => previewThemeColor(editMode, key, v)}
             onCommit={(v) => commitThemeColor(key, v)}
           />
@@ -392,6 +443,7 @@ const ThemeEditor = () => {
               value={advState[childKey].value}
               panel="rectangular"
               show_alpha={false}
+              constraint={constraintFor(childKey, editMode, palette)}
               onPreview={(v) => previewThemeColor(editMode, childKey, v)}
               onCommit={(v) => commitThemeColor(childKey, v)}
             />

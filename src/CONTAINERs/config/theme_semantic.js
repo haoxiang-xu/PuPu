@@ -1,5 +1,9 @@
 import { deriveTier } from "../../BUILTIN_COMPONENTs/theme/color_derive";
 import {
+  roleWindow,
+  clampToWindow,
+} from "../../BUILTIN_COMPONENTs/theme/contrast_window";
+import {
   SEMANTIC_TOKEN_KEYS,
   SEMANTIC_DEFAULTS,
   SEMANTIC_PRESETS,
@@ -108,7 +112,48 @@ export const resolveSemanticPalette = (mode, options = {}) => {
       }
     }
   }
-  return result;
+  return clampDerivedTiers(mode, result, customPalette);
+};
+
+/* Derived tiers are OUR decision, so we are responsible for them: a tier
+   the resolver computed must be dragged back inside its readability window
+   rather than shipped unreadable. Colours the user picked by hand are
+   already constrained at the picker, so this is a no-op for them. */
+const clampDerivedTiers = (mode, palette, customPalette) => {
+  for (const [root, family] of Object.entries(SEMANTIC_FAMILIES)) {
+    if (customPalette[root] == null) continue;
+    for (const tier of family.children) {
+      if (customPalette[tier]) continue;
+      palette[tier] = clampToWindow(
+        palette[tier],
+        roleWindow(tier, mode, palette),
+      );
+    }
+  }
+  return palette;
+};
+
+/* Imported JSON is the one entry point that can carry an illegal palette
+   (hand-edited files). Clamping beats rejecting: throwing away someone's
+   whole theme because one swatch is off is worse than fixing the swatch
+   and saying so. Returns the count so the caller can disclose it. */
+export const clampImportedCustom = (preset, custom) => {
+  let adjusted = 0;
+  const out = {};
+  for (const mode of ["light_mode", "dark_mode"]) {
+    const bag = { ...((custom && custom[mode]) || {}) };
+    const palette = resolveSemanticPalette(mode, { preset, custom });
+    for (const key of Object.keys(bag)) {
+      if (!SEMANTIC_TOKEN_KEYS.includes(key)) continue;
+      const legal = clampToWindow(bag[key], roleWindow(key, mode, palette));
+      if (legal !== bag[key]) {
+        bag[key] = legal;
+        adjusted += 1;
+      }
+    }
+    out[mode] = bag;
+  }
+  return { custom: out, adjusted };
 };
 
 export const semanticCssVars = (palette, detailsResolved) => {
