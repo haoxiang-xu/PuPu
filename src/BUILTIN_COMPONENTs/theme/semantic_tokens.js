@@ -164,19 +164,19 @@ export const SEMANTIC_TOKEN_TREE = {
      for a future coloured hover: add an `overlay` root key; a missing key
      keeps falling back to text. */
   overlayHover: {
-    parent: "text", kind: "alpha", varName: "overlay-hover", label: "Hover fill", phase: "P1",
+    parent: "text", kind: "alpha", varName: "overlay-hover", group: "overlay", label: "Hover fill", phase: "P1",
     rung: "A2", alpha: { dark: 0.08, light: 0.07 }, detailsKey: "overlayHoverAlpha",
   },
   overlayActive: {
-    parent: "text", kind: "alpha", varName: "overlay-active", label: "Active fill", phase: "P1",
+    parent: "text", kind: "alpha", varName: "overlay-active", group: "overlay", label: "Active fill", phase: "P1",
     rung: "A3", alpha: { dark: 0.12, light: 0.1 }, detailsKey: "overlayActiveAlpha",
   },
   overlaySelected: {
-    parent: "text", kind: "alpha", varName: "overlay-selected", label: "Selected fill", phase: "P1",
+    parent: "text", kind: "alpha", varName: "overlay-selected", group: "overlay", label: "Selected fill", phase: "P1",
     rung: "A3", alpha: { dark: 0.1, light: 0.06 }, detailsKey: "overlaySelectedAlpha",
   },
   overlayGhost: {
-    parent: "text", kind: "alpha", varName: "overlay-ghost", label: "Ghost fill", phase: "P1",
+    parent: "text", kind: "alpha", varName: "overlay-ghost", group: "overlay", label: "Ghost fill", phase: "P1",
     rung: "A1", alpha: { dark: 0.05, light: 0.04 }, detailsKey: "overlayGhostAlpha",
   },
 

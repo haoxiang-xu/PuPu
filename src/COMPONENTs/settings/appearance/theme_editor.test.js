@@ -9,7 +9,11 @@ import {
 } from "@testing-library/react";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
 import ThemeEditor from "./theme_editor";
-import { readThemeSettings, writeThemeDetails } from "./storage";
+import {
+  readThemeSettings,
+  writeThemeDetails,
+  writeThemeCustomColor,
+} from "./storage";
 
 jest.mock("../../../SERVICEs/toast", () => ({
   toast: { success: jest.fn(), error: jest.fn(), info: jest.fn() },
@@ -385,11 +389,11 @@ describe("ThemeEditor", () => {
     expect(readThemeSettings().details.dark_mode.chipBorder).toBe("#ff0000");
   });
 
-  test("Background expander shows an auto ×N badge that drops as tiers are customized", () => {
+  test("Background expander shows a linked ×N badge that drops as tiers are customized", () => {
     renderWithCtx();
     fireEvent.click(screen.getByText("Background"));
     // Both background-family tiers (sidebar, surface) start auto-derived.
-    expect(screen.getByText("auto ×2")).toBeInTheDocument();
+    expect(screen.getByText("linked ×2")).toBeInTheDocument();
 
     // Commit a custom Surface color — one tier is no longer auto.
     fireEvent.click(screen.getByRole("button", { name: "Surface" }));
@@ -398,7 +402,7 @@ describe("ThemeEditor", () => {
     });
     fireEvent.click(screen.getByTestId("color-picker-event-blocker"));
 
-    expect(screen.getByText("auto ×1")).toBeInTheDocument();
+    expect(screen.getByText("linked ×1")).toBeInTheDocument();
   });
 });
 
@@ -430,3 +434,124 @@ describe("theme_editor.js armed reset carries a --pupu-danger affordance", () =>
 // row's expanded-folder region tint now comes from the BUILTIN Explorer
 // itself (src/BUILTIN_COMPONENTs/explorer/explorer.js's BackgroundIndicator /
 // ExplorerRow hoverBg), which carries its own coverage in explorer.test.js.
+
+describe("ThemeEditor — taxonomy v2 editor", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("style");
+  });
+
+  test("the two new roots get their own rows", () => {
+    renderWithCtx();
+    expect(screen.getByRole("button", { name: "Warning" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Info" })).toBeInTheDocument();
+  });
+
+  test("strength steps are hidden until Show all tiers is on", () => {
+    renderWithCtx();
+    expect(screen.queryByText("Overlay")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show all tiers" }));
+
+    /* Overlay is a reference row, not a root: it has no picker of its own
+       and says where it derives from. */
+    expect(screen.getByText("Overlay")).toBeInTheDocument();
+    expect(screen.getByText("follows Text")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Overlay" })).toBeNull();
+  });
+
+  test("the tiers toggle survives a remount (it is a stored preference)", () => {
+    const { unmount } = renderWithCtx();
+    fireEvent.click(screen.getByRole("button", { name: "Show all tiers" }));
+    unmount();
+
+    renderWithCtx();
+    expect(screen.getByRole("button", { name: "Hide tiers" })).toBeInTheDocument();
+  });
+
+  test("the tiers toggle never leaks into the exported theme shape", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByRole("button", { name: "Show all tiers" }));
+    const theme = readThemeSettings();
+    expect(theme.theme_editor_show_tiers).toBeUndefined();
+    expect(Object.keys(theme).sort()).toEqual(["custom", "preset"]);
+  });
+
+  test("pinning a linked tier freezes the value it currently shows", () => {
+    /* customise the root BEFORE mounting, so the derived tier differs from
+       the preset value — see the documented no-op case below for why that
+       distinction currently matters */
+    writeThemeCustomColor("light_mode", "background", "#e8e8e8");
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Background"));
+
+    const shown = readThemeSettings();
+    expect(shown.custom.light_mode.sidebar).toBeUndefined();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: following Background, click to pin",
+      }),
+    );
+
+    const after = readThemeSettings();
+    expect(after.custom.light_mode.sidebar).toBeDefined();
+    expect(after.custom.light_mode.sidebar).not.toBe("#f5f5f5");
+  });
+
+  test("unpinning drops the key and returns the tier to following", () => {
+    writeThemeCustomColor("light_mode", "background", "#e8e8e8");
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Background"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: following Background, click to pin",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: pinned, click to follow Background",
+      }),
+    );
+    expect(readThemeSettings().custom.light_mode.sidebar).toBeUndefined();
+  });
+
+  /* KNOWN DEFECT, pinned here so it is visible rather than mysterious.
+
+     stripAutoTiers normalises away any child key whose value equals the
+     preset default, on the theory that such a key is redundant. Under the
+     absence-means-linked law it is NOT redundant: it is the difference
+     between "follow the parent" and "stay here even if the parent moves".
+
+     So pinning a child BEFORE touching its parent currently does not
+     stick. Once the parent has been customised the derived value differs
+     from the preset value and pinning works normally, which is why the
+     tests above set a background first. Escalated rather than fixed here:
+     the fix is a storage-law decision (compare against the DERIVED value,
+     or carry an explicit pin marker), not an editor tweak. */
+  test("KNOWN DEFECT: pinning a tier that still equals its preset value is a no-op", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByText("Background"));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Sidebar: following Background, click to pin",
+      }),
+    );
+    expect(readThemeSettings().custom.light_mode.sidebar).toBeUndefined();
+  });
+
+  test("an alpha step is edited through the details channel, never the custom bag", () => {
+    renderWithCtx();
+    fireEvent.click(screen.getByRole("button", { name: "Show all tiers" }));
+    fireEvent.click(screen.getByText("Text"));
+
+    act(() => {
+      writeThemeDetails({ light_mode: { textStrongAlpha: 0.5 }, dark_mode: {} });
+    });
+    const theme = readThemeSettings();
+    /* strength steps never enter custom — that is what keeps the palette
+       shape, the four-key boot cache and the export contract untouched */
+    expect(theme.custom.light_mode.textStrong).toBeUndefined();
+    expect(theme.details.light_mode.textStrongAlpha).toBe(0.5);
+  });
+});
