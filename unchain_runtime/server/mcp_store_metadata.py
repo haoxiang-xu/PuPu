@@ -211,6 +211,7 @@ def _entry_from_id(
             if entry:
                 return entry
         except Exception:
+            # External registries are optional; report not-found below.
             pass
         raise McpStoreMetadataError(
             "mcp_metadata_not_found",
@@ -226,6 +227,7 @@ def _all_registry_entries(data_dir: str | Path | None = None) -> List[Dict[str, 
 
         entries.extend(external_registry_entries(data_dir=data_dir))
     except Exception:
+        # External registries are optional; keep the built-in entries.
         pass
     return entries
 

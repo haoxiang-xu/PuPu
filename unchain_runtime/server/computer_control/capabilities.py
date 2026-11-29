@@ -68,6 +68,7 @@ def _probe_screen_recording() -> str:
         if callable(preflight):
             return PERM_GRANTED if preflight() else PERM_DENIED
     except Exception:
+        # Quartz is unavailable or the probe failed: report unknown below.
         pass
     return PERM_UNKNOWN
 

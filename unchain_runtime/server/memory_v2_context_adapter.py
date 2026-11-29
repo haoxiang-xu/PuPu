@@ -684,6 +684,8 @@ def bind_pupu_context_module(
                     }
                 )
             except Exception:
+                # Diagnostics are advisory; the partial-attempt sink below still
+                # records the degraded boundary.
                 pass
         partial_attempt_sink(boundary, source, error)
 

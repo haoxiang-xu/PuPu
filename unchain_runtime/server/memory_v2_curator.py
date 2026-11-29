@@ -685,6 +685,8 @@ class MemoryV2Curator:
             try:
                 self.event_callback(copy.deepcopy(event))
             except Exception:
+                # Observer callbacks must not break curation; the event is
+                # already recorded in ``events``.
                 pass
 
     def _current_job(self, job: Mapping[str, Any]) -> dict[str, Any]:

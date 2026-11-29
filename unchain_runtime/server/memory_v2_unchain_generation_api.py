@@ -583,6 +583,7 @@ class MemoryV2UnchainGenerationAPI:
                 try:
                     actual_revision = self._current_head().revision
                 except MemoryV2UnchainGenerationAPIError:
+                    # The current revision is optional detail for the conflict log.
                     pass
             _LOGGER.info(
                 "generation rebase failure classified",

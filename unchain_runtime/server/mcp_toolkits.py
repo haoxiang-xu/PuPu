@@ -139,6 +139,7 @@ def _write_store(store: Dict[str, Any], data_dir: str | Path | None = None) -> N
         try:
             temp_path.unlink(missing_ok=True)
         except OSError:
+            # Best-effort cleanup; the temp file is normally already replaced.
             pass
 
 
@@ -175,6 +176,8 @@ def _registry_entry(
         except McpToolkitError:
             raise
         except Exception:
+            # Any other lookup failure falls through to the unsupported-entry
+            # error below, so the entry still fails closed.
             pass
         raise McpToolkitError(
             "unsupported_mcp_entry",
@@ -1552,6 +1555,8 @@ def build_mcp_runtime_toolkit(
         if vault_worker_mode:
             toolkit._pupu_vault_redaction_values = vault_redaction_values
     except (AttributeError, TypeError):
+        # Slotted or non-PuPu toolkit: it stays ineligible for Vault
+        # routing and fails closed (see above).
         pass
     connected = toolkit.connect()
     try:
@@ -1563,6 +1568,8 @@ def build_mcp_runtime_toolkit(
         if vault_worker_mode:
             connected._pupu_vault_redaction_values = vault_redaction_values
     except (AttributeError, TypeError):
+        # Slotted or non-PuPu toolkit: it stays ineligible for Vault
+        # routing and fails closed (see above).
         pass
     _attach_record_skills(connected, record)
     return connected

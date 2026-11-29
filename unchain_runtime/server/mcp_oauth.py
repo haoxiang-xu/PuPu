@@ -117,6 +117,8 @@ def _entry_from_any_id(
         except McpOAuthError:
             raise
         except Exception:
+            # Any other lookup failure falls through to the unsupported-entry
+            # error below, so the entry still fails closed.
             pass
         raise McpOAuthError(
             "unsupported_mcp_entry",
@@ -1193,6 +1195,8 @@ def handle_mcp_oauth_callback(
                     data_dir=data_dir,
                 )
             except Exception:
+                # Restoring the previous token is best-effort; the original
+                # failure is reported below.
                 pass
             message = "OAuth connected, but MCP installation or tool discovery failed"
             _finish_mcp_oauth_attempt(

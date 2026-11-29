@@ -280,8 +280,10 @@ def main(argv: list[str] | None = None) -> int:
                     shutdown_event.set()
                     break
                 except PermissionError:
+                    # The parent exists but is not signallable by us; keep watching.
                     pass
                 except Exception:
+                    # Transient probe failure; retry on the next tick.
                     pass
 
                 time.sleep(1.0)

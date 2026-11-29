@@ -107,6 +107,8 @@ def _write_approval_store(store: Dict[str, Any], data_dir: str | Path | None = N
     try:
         path.chmod(0o600)
     except OSError:
+        # Some filesystems (e.g. Windows) do not support POSIX modes; the
+        # store is still written.
         pass
 
 
