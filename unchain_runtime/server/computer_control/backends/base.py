@@ -159,6 +159,7 @@ class InjectionBackend(ABC):
                 try:
                     self._release_key(token)
                 except Exception:
+                    # Keep releasing the remaining keys if one release fails.
                     pass
 
     # --- dispatch ----------------------------------------------------------
@@ -268,6 +269,7 @@ class InjectionBackend(ABC):
                     try:
                         self._release_key(token)
                     except Exception:
+                        # Keep releasing the remaining keys if one release fails.
                         pass
             return self._envelope(action)
 

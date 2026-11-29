@@ -17,6 +17,8 @@ from unittest import mock
 
 import pytest
 
+from secret_redaction import REDACTION_MARKER
+
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 WORKER_PATH = (
@@ -99,7 +101,7 @@ def test_redactor_covers_strings_bytes_nested_values_and_exceptions():
 
     redacted = redactor.redact_value(value)
 
-    assert worker.REDACTION_MARKER in str(redacted)
+    assert REDACTION_MARKER in str(redacted)
     for variant in variants:
         assert variant not in str(redacted)
 
@@ -107,18 +109,18 @@ def test_redactor_covers_strings_bytes_nested_values_and_exceptions():
         "%E2%9C%93",
         "%e2%9c%93",
     )
-    assert redactor.redact_text(mixed_percent_case) == worker.REDACTION_MARKER
+    assert redactor.redact_text(mixed_percent_case) == REDACTION_MARKER
     assert redactor.redact_bytes(
         mixed_percent_case.encode("ascii")
-    ) == worker.REDACTION_MARKER.encode("ascii")
+    ) == REDACTION_MARKER.encode("ascii")
     fully_percent_encoded = "".join(
         f"%{byte:02x}" if index % 2 else f"%{byte:02X}"
         for index, byte in enumerate(SECRET.encode("utf-8"))
     )
-    assert redactor.redact_text(fully_percent_encoded) == worker.REDACTION_MARKER
+    assert redactor.redact_text(fully_percent_encoded) == REDACTION_MARKER
     assert redactor.redact_bytes(
         fully_percent_encoded.encode("ascii")
-    ) == worker.REDACTION_MARKER.encode("ascii")
+    ) == REDACTION_MARKER.encode("ascii")
 
 
 def test_windows_direct_main_refuses_before_protocol_read(monkeypatch):
@@ -214,7 +216,7 @@ def test_windows_attested_shell_executes_env_and_stdin_without_plaintext_output(
     )
     assert env_result["ok"] is True
     assert env_result["result"]["exit_category"] == "success"
-    assert worker.REDACTION_MARKER in env_result["result"]["stdout"]
+    assert REDACTION_MARKER in env_result["result"]["stdout"]
     _assert_no_secret(env_result, windows_secret)
 
     stdin_result = worker.execute_intent(
@@ -238,7 +240,7 @@ def test_windows_attested_shell_executes_env_and_stdin_without_plaintext_output(
     )
     assert stdin_result["ok"] is True
     assert stdin_result["result"]["exit_category"] == "success"
-    assert worker.REDACTION_MARKER in stdin_result["result"]["stdout"]
+    assert REDACTION_MARKER in stdin_result["result"]["stdout"]
     _assert_no_secret(stdin_result, windows_secret)
 
 
@@ -291,8 +293,8 @@ def test_shell_env_executes_foreground_and_redacts_all_encodings():
 
     assert result["ok"] is True
     assert result["result"]["exit_category"] == "success"
-    assert worker.REDACTION_MARKER in result["result"]["stdout"]
-    assert worker.REDACTION_MARKER in result["result"]["stderr"]
+    assert REDACTION_MARKER in result["result"]["stdout"]
+    assert REDACTION_MARKER in result["result"]["stderr"]
     _assert_no_secret(result)
     assert dict(os.environ) == before
 
@@ -347,7 +349,7 @@ def test_shell_redaction_keeps_overlap_before_truncating_long_secret():
         )
     )
 
-    assert result["result"]["stdout"] == worker.REDACTION_MARKER
+    assert result["result"]["stdout"] == REDACTION_MARKER
     assert result["result"]["stdout_truncated"] is True
     assert "Z" not in result["result"]["stdout"]
 
@@ -847,7 +849,7 @@ def test_worker_protocol_executes_one_valid_intent_without_plaintext_output():
     response = json.loads(process.stdout[4:].decode("utf-8"))
     assert response["ok"] is True
     assert response["version"] == worker.PROTOCOL_VERSION
-    assert response["result"]["stdout"].strip() == worker.REDACTION_MARKER
+    assert response["result"]["stdout"].strip() == REDACTION_MARKER
     _assert_no_secret(response)
 
 

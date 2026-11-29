@@ -198,6 +198,7 @@ def _process_group_alive(pgid: int) -> bool:
             if not unknown:
                 return False
         except OSError:
+            # /proc is unreadable; fall through to the killpg probe.
             pass
     else:
         try:
@@ -207,6 +208,7 @@ def _process_group_alive(pgid: int) -> bool:
                            for line in result.stdout.splitlines()
                            if len(parts := line.split()) >= 2)
         except (OSError, subprocess.SubprocessError, ValueError):
+            # ps is unavailable or unparsable; fall through to the killpg probe.
             pass
     try:
         os.killpg(pgid, 0)
@@ -239,6 +241,7 @@ def _terminate_owned_process_group(
             try:
                 proc.wait(timeout=min(0.05, max(0.0, deadline - time.monotonic())))
             except subprocess.TimeoutExpired:
+                # Still running; the loop re-checks until the grace deadline.
                 pass
         else:
             # The leader may exit before a TERM-ignoring descendant.
@@ -250,6 +253,7 @@ def _terminate_owned_process_group(
     try:
         os.killpg(proc.pid, signal.SIGKILL)
     except ProcessLookupError:
+        # The group exited between the liveness check and the kill.
         pass
     if proc.poll() is None:
         proc.wait()
@@ -385,6 +389,7 @@ def main(argv: list[str]) -> int:
                         eof = True
                         selector.unregister(read_fd)
                 except BlockingIOError:
+                    # The non-blocking read raced with select; retry on the next tick.
                     pass
     finally:
         if proc.poll() is None:

@@ -767,6 +767,8 @@ class VaultSinkRuntimePlugin:
                 try:
                     self.client.cancel_intent(cancel_payload)
                 except VaultSinkClientError:
+                    # The broker may already have dropped the intent; the denial
+                    # outcome below is returned either way.
                     pass
                 return ToolRuntimeOutcome(
                     handled=True,

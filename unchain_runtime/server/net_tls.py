@@ -187,6 +187,7 @@ def _build_from_system() -> Tuple[ssl.SSLContext, Dict[str, Any]]:
         info["capath"] = paths.capath or ""
         info["openssl_cafile"] = paths.openssl_cafile or ""
     except Exception:
+        # The verify paths are diagnostic only; omit them when unavailable.
         pass
     info["trust_store_empty"] = _system_trust_looks_empty(context)
     return context, info
@@ -349,6 +350,7 @@ def describe_trust_source_for_log() -> str:
         try:
             fields.append(f"anchors={len(get_outbound_ssl_context().get_ca_certs())}")
         except Exception:
+            # The anchor count is diagnostic only; omit it when unavailable.
             pass
 
     return " ".join(fields)

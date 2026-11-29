@@ -111,6 +111,7 @@ def _read_key_from_fd(fd: int) -> str:
         try:
             os.close(fd)
         except OSError:
+            # Best-effort close of the one-shot descriptor.
             pass
     raw = b"".join(chunks)
     if b"\n" in raw:
@@ -288,6 +289,7 @@ class VaultSinkClient:
             if isinstance(code, str) and re.fullmatch(r"vault_[a-z0-9_]{1,80}", code):
                 return code
         except Exception:
+            # Unreadable or malformed error body: report the generic code below.
             pass
         return "vault_broker_failed"
 
