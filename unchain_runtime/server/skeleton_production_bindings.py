@@ -388,12 +388,12 @@ class SkeletonProductionBindings:
     def modules_for_node(self, context, *, allowed_tools=None, disabled_tools=()):
         sections, skills = self._metadata_by_scope[self._scope(context)]
         can_read_skill = (allowed_tools is None or "skill" in allowed_tools) and "skill" not in disabled_tools
-        metadata = _ToolkitMetadataModule(sections=sections, skills=skills if can_read_skill else ())
-        if not can_read_skill:
-            return (metadata,)
-        config = build_skills_config(workspace_root=self.workspace_root,
-                                    include_user_dirs=self._include_user_dirs, extra_skills=self._pack_skills)
-        return metadata, SkillsModule(config)
+        modules = [_ToolkitMetadataModule(sections=sections, skills=skills if can_read_skill else ())]
+        if can_read_skill:
+            config = build_skills_config(workspace_root=self.workspace_root,
+                                        include_user_dirs=self._include_user_dirs, extra_skills=self._pack_skills)
+            modules.append(SkillsModule(config))
+        return tuple(modules)
 
     def _reachable_documents(self, roots):
         """Every document a run can enter from roots through fixed Workflow references."""

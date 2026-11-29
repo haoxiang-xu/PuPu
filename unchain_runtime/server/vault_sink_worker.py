@@ -24,10 +24,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, BinaryIO, Callable
 
-from secret_redaction import (
-    REDACTION_MARKER,  # read through this module by tests
-    Redactor as _Redactor,
-)
+from secret_redaction import Redactor as _Redactor
 
 
 PROTOCOL_VERSION = 1
@@ -278,6 +275,7 @@ class _PipeWriter(threading.Thread):
             try:
                 self._stream.close()
             except BaseException:
+                # Best-effort close; the writer thread must never raise.
                 pass
 
 
@@ -332,6 +330,7 @@ def _terminate_process(process: subprocess.Popen[Any]) -> None:
         try:
             process.kill()
         except BaseException:
+            # Last-resort kill; the process may already be gone.
             pass
 
 
@@ -487,6 +486,7 @@ def _execute_shell(
             try:
                 stream.close()
             except BaseException:
+                # Best-effort close of an already drained pipe.
                 pass
 
     stdout_text = redactor.redact_text(
@@ -660,6 +660,8 @@ def _ax_copied_attribute(api: Any, element: int, attribute: int) -> int:
             try:
                 api.release(value)
             except BaseException:
+                # Releasing the stray value is best-effort; the fail-closed error
+                # below is raised regardless.
                 pass
         raise VaultSinkWorkerError("vault_secure_field_required")
     return value
@@ -709,12 +711,14 @@ def _write_macos_secure_field(
                 if api is not None:
                     api.release(value)
             except BaseException:
+                # Keep releasing the remaining owned values if one release fails.
                 pass
         try:
             close = getattr(api, "close", None)
             if callable(close):
                 close()
         except BaseException:
+            # Best-effort close; it must not replace the fail-closed result.
             pass
 
 

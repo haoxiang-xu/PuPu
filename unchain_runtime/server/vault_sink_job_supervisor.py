@@ -883,6 +883,7 @@ class _Win32Api:
 
                 self._get_osfhandle = msvcrt.get_osfhandle
             except ImportError:
+                # msvcrt exists only on Windows; leave the handle lookup unset.
                 pass
         if self._get_last_error is None:
             self._get_last_error = getattr(ctypes, "get_last_error", None)
@@ -1850,6 +1851,8 @@ def run_supervisor(
             try:
                 resource.close()
             except Exception:
+                # Best-effort teardown: one failing close must not skip the rest
+                # or replace the lifecycle result.
                 pass
 
 

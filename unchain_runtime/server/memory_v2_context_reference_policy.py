@@ -449,6 +449,8 @@ class PupuContextReferencePolicy:
         try:
             self._partial_attempt_sink("context_reference", event, error)
         except Exception:
+            # The partial-attempt sink is diagnostic; a failing sink must not
+            # fail the read.
             pass
 
     def authorize_append(self, request: JournalAppendRequest) -> None:

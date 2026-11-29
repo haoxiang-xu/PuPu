@@ -94,6 +94,7 @@ def _write_manifest(root: Path, manifest: Dict[str, Any]) -> None:
         try:
             Path(tmp_name).unlink(missing_ok=True)
         except Exception:
+            # Best-effort cleanup; the temp file is normally already replaced.
             pass
 
 
