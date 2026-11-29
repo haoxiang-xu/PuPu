@@ -1046,6 +1046,8 @@ class SessionExecutionGuardRegistry:
             try:
                 temporary.unlink(missing_ok=True)
             except OSError:
+                # Best-effort removal of the temporary record; the commit outcome
+                # is already decided.
                 pass
 
     @staticmethod
@@ -1144,6 +1146,8 @@ def _process_identity(process_id: int) -> tuple[str, str]:
         except ProcessLookupError:
             return "dead", ""
         except OSError:
+            # The PID exists but cannot be signalled (e.g. EPERM); the
+            # identity stays unknown.
             pass
         return "unknown", ""
     return "alive", _digest(f"ps:{process_id}:{started}")
