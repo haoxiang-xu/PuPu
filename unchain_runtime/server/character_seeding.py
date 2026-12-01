@@ -4,6 +4,8 @@ import copy
 import os
 from typing import Any
 
+import character_defaults
+
 
 def _root():
     import character_store as root_module
@@ -36,7 +38,7 @@ def _seed_builtin_character_profiles_if_missing(
     character_id: str,
 ) -> None:
     root = _root()
-    seed_profiles = root.character_defaults.get_builtin_character_profile_seeds(character_id)
+    seed_profiles = character_defaults.get_builtin_character_profile_seeds(character_id)
     if not isinstance(seed_profiles, dict):
         return
 
@@ -102,7 +104,7 @@ def _seed_builtin_character_record(
 
             if not isinstance(existing_record.get("avatar"), dict):
                 seed_avatar_path = os.path.join(
-                    root.character_defaults._SEEDS_DIR,
+                    character_defaults._SEEDS_DIR,
                     character_spec.id,
                     "avatar.png",
                 )
@@ -128,7 +130,7 @@ def _seed_builtin_character_record(
     self_namespace = root._character_api()["make_character_self_namespace"](character_spec.id)
     seed_avatar = None
     seed_avatar_path = os.path.join(
-        root.character_defaults._SEEDS_DIR,
+        character_defaults._SEEDS_DIR,
         character_spec.id,
         "avatar.png",
     )
@@ -157,9 +159,9 @@ def _seed_builtin_character_record(
 def _ensure_default_characters(data_dir: str, registry: dict[str, Any]) -> dict[str, Any]:
     root = _root()
     current_seed_version = int(registry.get("seed_version") or 0)
-    target_seed_version = root.character_defaults.DEFAULT_CHARACTER_SEED_VERSION
+    target_seed_version = character_defaults.DEFAULT_CHARACTER_SEED_VERSION
 
-    builtin_payloads = root.character_defaults.list_builtin_characters()
+    builtin_payloads = character_defaults.list_builtin_characters()
     if current_seed_version >= target_seed_version:
         changed = False
         for payload in builtin_payloads:

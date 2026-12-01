@@ -3,7 +3,6 @@ from __future__ import annotations
 import re
 import time
 
-import character_defaults
 import memory_factory
 
 _REGISTRY_VERSION = 1
