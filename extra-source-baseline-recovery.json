@@ -1,0 +1,490 @@
+{
+  "schema": "pupu.adjacent-source-explicit-gap-and-baseline.v1",
+  "original_reference_gaps": [
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+      "recorded_original_bytes": 1783679,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/lena/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/lena/avatar.png"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+      "recorded_original_bytes": 1268060,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/nico/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/nico/avatar.png"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+      "recorded_original_bytes": 1783679,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/lena/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/lena/avatar.png"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+      "recorded_original_bytes": 1268060,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/nico/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/nico/avatar.png"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul",
+          "git_blob_sha1": "52a8f9417a5e195c9237b9b1c6e94f1ceb74a9af",
+          "sha256": "da8455e9857561d138a7ef185c064a1f01b0d2f54af480b8dcd3a38bc2e3af90",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-a.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul",
+          "git_blob_sha1": "6689d0bb5b4886dc3cbbbd9797d63c131879fb9b",
+          "sha256": "1e9a97643905aeec75e15ea37872142ccf98e6f8550c23e201e9e68845d15683",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app",
+      "relative_path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+      "recorded_original_bytes": 211,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul",
+          "git_blob_sha1": "1c177e3ade8c695de6dbdfab60f32a279b0ef735",
+          "sha256": "028f8b99417d7a6561e70b6f93335b7eb0778a4a8ba79fed83312e6383048289",
+          "bytes": 211,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-c.soul"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+      "recorded_original_bytes": 1783679,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/lena/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/lena/avatar.png",
+          "git_blob_sha1": "3790393122e4b4241431469dedebc04a08f56382",
+          "sha256": "b8d567e403459366ca9e4f37849550f653b6fa158cc93039667f8e04a2f3c120",
+          "bytes": 1783679,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/lena/avatar.png"
+        }
+      ]
+    },
+    {
+      "app_root": "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app",
+      "relative_path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+      "recorded_original_bytes": 1268060,
+      "recorded_original_mode": 420,
+      "original_content_sha256": null,
+      "original_git_blob_sha1": null,
+      "scope": "BASELINE_ONLY_ORIGINAL_VARIANT_UNVERIFIED",
+      "reason": "Original file was excluded by extension/asset-root selection and had no pre-deletion content hash. App copy was removed after prior frozen receipt; source identity cannot now be reconstructed as a fact.",
+      "available_public_baselines": [
+        {
+          "public_commit": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf",
+          "public_ref": "refs/heads/dev",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf/unchain_runtime/server/character_seeds/nico/avatar.png"
+        },
+        {
+          "public_commit": "42325c7a758ff6cf53b640ada455cb4bfd9aa396",
+          "public_ref": "refs/heads/main",
+          "path": "unchain_runtime/server/character_seeds/nico/avatar.png",
+          "git_blob_sha1": "1b7995c643b334c79a5c6666f40995ee02e2efc8",
+          "sha256": "ae7698989a3bb84f48d4da1b388aee5ffdb07c4fb39774dabadd5563ca4e673d",
+          "bytes": 1268060,
+          "recorded_original_size_equals_baseline": true,
+          "url": "https://github.com/haoxiang-xu/PuPu/blob/42325c7a758ff6cf53b640ada455cb4bfd9aa396/unchain_runtime/server/character_seeds/nico/avatar.png"
+        }
+      ]
+    }
+  ],
+  "count": 15,
+  "original_bytes_recovered_or_proven": false,
+  "known_public_baselines_available": true,
+  "frozen_source_receipt_unchanged": true,
+  "no_new_original_file_read_or_mutation": true
+}
