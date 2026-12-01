@@ -561,12 +561,13 @@ describe("AttachPanel toolkit selector refresh", () => {
       />,
     );
 
-    expect(screen.queryByTestId("select-Select model...")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("select-Search models…")).not.toBeInTheDocument();
     expect(screen.queryByTestId("select-Search plugins...")).not.toBeInTheDocument();
     expect(screen.queryByTestId("select-Search workspaces...")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("attach-agent-row")).not.toBeInTheDocument();
   });
 
-  test("hides agent recipe options when the agents feature flag is disabled", () => {
+  test("offers agent recipe options without an Agents opt-in", () => {
     useChatInputToolkits.mockReturnValue({
       toolkitOptions: [],
       toolkitLoading: false,
@@ -595,10 +596,11 @@ describe("AttachPanel toolkit selector refresh", () => {
 
     expect(screen.getByText("GPT-5.5")).toBeInTheDocument();
     expect(screen.queryByText("Agents")).not.toBeInTheDocument();
-    expect(screen.queryByText("Research Agent")).not.toBeInTheDocument();
+    expect(screen.getByTestId("attach-agent-row")).toBeInTheDocument();
+    expect(screen.getByTestId("option-legacy:Research Agent")).toBeInTheDocument();
   });
 
-  test("resets active agent recipe state when the agents feature flag is disabled", async () => {
+  test("preserves the active legacy recipe without an Agents opt-in", () => {
     const onSelectRecipe = jest.fn();
     useChatInputToolkits.mockReturnValue({
       toolkitOptions: [],
@@ -629,11 +631,12 @@ describe("AttachPanel toolkit selector refresh", () => {
     );
 
     expect(screen.getByText("GPT-5.5")).toBeInTheDocument();
+    expect(screen.getByTestId("select-Search models…")).toBeInTheDocument();
     expect(screen.queryByText("Agents")).not.toBeInTheDocument();
-    expect(screen.getByTestId("select-Search plugins...")).toBeInTheDocument();
-    await waitFor(() => {
-      expect(onSelectRecipe).toHaveBeenCalledWith("Default");
-    });
+    expect(screen.queryByTestId("select-Search plugins...")).not.toBeInTheDocument();
+    expect(screen.getByTestId("attach-agent-row")).toBeInTheDocument();
+    expect(screen.getByTestId("option-legacy:Research Agent")).toBeInTheDocument();
+    expect(onSelectRecipe).not.toHaveBeenCalled();
   });
 
   test("the Agent row says which definition runs, and when it cannot", () => {
@@ -804,7 +807,7 @@ describe("AttachPanel toolkit selector refresh", () => {
     unsubscribe();
   });
 
-  test("with the Agents feature off the row is gone and the selection is cleared", () => {
+  test("a retired false Agents override preserves the row and selected Agent", () => {
     writeFeatureFlags({ enable_user_access_to_agents: false });
     useChatInputToolkits.mockReturnValue({
       toolkitOptions: [],
@@ -830,10 +833,9 @@ describe("AttachPanel toolkit selector refresh", () => {
         onSelectSkeletonAgent={onSelectSkeletonAgent}
       />,
     );
-    expect(screen.queryByTestId("attach-agent-row")).toBeNull();
-    /* Cleared rather than ignored: a selection nobody can see would keep
-       deciding what every message runs. */
-    expect(onSelectSkeletonAgent).toHaveBeenCalledWith("");
+    expect(screen.getByTestId("attach-agent-row")).toBeInTheDocument();
+    expect(screen.getByTestId("option-skeleton:a1")).toBeInTheDocument();
+    expect(onSelectSkeletonAgent).not.toHaveBeenCalled();
   });
 
   test("never shows agent recipe options in the model selector", () => {
@@ -1736,9 +1738,9 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
   const menuIds = () =>
     Array.from(menu().querySelectorAll("[data-widget]")).map((el) => el.getAttribute("data-widget"));
 
-  test("a first launch shows plugins and workspace on the row (and the ring when the chat has one) and tucks attach, screenshot and link", () => {
+  test("a first launch shows Agent, plugins and workspace on the row (and the ring when the chat has one) and tucks attach, screenshot and link", () => {
     render(<AttachPanel {...baseProps()} />);
-    expect(rowIds()).toEqual(["tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "tools", "workspace"]);
     expect(more()).toBeInTheDocument();
     fireEvent.click(more());
     expect(menuIds()).toEqual(["attach", "screenshot", "link"]);
@@ -1751,23 +1753,23 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
     const { rerender } = render(
       <AttachPanel {...baseProps()} attachmentsEnabled={false} attachmentsDisabledReason="This model cannot read images." />,
     );
-    expect(rowIds()).toEqual(["tools", "workspace", "link"]);
+    expect(rowIds()).toEqual(["agent", "tools", "workspace", "link"]);
     expect(more()).toBeNull();
     /* on the row too */
     act(() => {
       writeAttachPanelLayout({ version: 1, order: MOVABLE_ATTACH_WIDGETS, hidden: ["link"] });
     });
-    expect(rowIds()).toEqual(["tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "tools", "workspace"]);
     expect(more()).toBeInTheDocument();
     /* the model changes to one that can: they come back where the record says */
     rerender(<AttachPanel {...baseProps()} attachmentsEnabled={true} />);
-    expect(rowIds()).toEqual(["attach", "screenshot", "tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "attach", "screenshot", "tools", "workspace"]);
   });
 
   test("a record that tucks nothing renders today's order and no ⋯ button", () => {
     writeAttachPanelLayout({ version: 1, order: MOVABLE_ATTACH_WIDGETS, hidden: [] });
     render(<AttachPanel {...baseProps()} />);
-    expect(rowIds()).toEqual(["attach", "screenshot", "tools", "workspace", "link"]);
+    expect(rowIds()).toEqual(["agent", "attach", "screenshot", "tools", "workspace", "link"]);
     expect(more()).toBeNull();
   });
 
@@ -1779,7 +1781,7 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
     });
     const ref = React.createRef();
     render(<AttachPanel ref={ref} {...baseProps()} />);
-    expect(rowIds()).toEqual(["link", "tools", "screenshot", "attach", "workspace"]);
+    expect(rowIds()).toEqual(["link", "tools", "screenshot", "attach", "workspace", "agent"]);
 
     act(() => {
       ref.current.enterKeyboard();
@@ -1804,7 +1806,7 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
     });
     const props = baseProps();
     render(<AttachPanel {...props} />);
-    expect(rowIds()).toEqual(["attach", "tools", "workspace"]);
+    expect(rowIds()).toEqual(["attach", "tools", "workspace", "agent"]);
     expect(more()).toBeInTheDocument();
 
     fireEvent.click(more());
@@ -1823,8 +1825,8 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
       ref.current.enterKeyboard();
     });
     const row = screen.getByTestId("attach-row");
-    // model, attach, screenshot, tools, workspace, then ⋯
-    for (let i = 0; i < 5; i += 1) {
+    // model, Agent, attach, screenshot, tools, workspace, then ⋯
+    for (let i = 0; i < 6; i += 1) {
       act(() => {
         ref.current.handleKeyboardKey("ArrowRight");
       });
@@ -1850,7 +1852,7 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
     const props = baseProps();
     delete props.onAttachScreenshot;
     render(<AttachPanel {...props} />);
-    expect(rowIds()).toEqual(["attach", "tools", "workspace", "link"]);
+    expect(rowIds()).toEqual(["agent", "attach", "tools", "workspace", "link"]);
     // the only tucked widget is unavailable, so there is nothing to show
     expect(more()).toBeNull();
   });
@@ -1858,11 +1860,11 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
   test("a layout written while the panel is open is picked up without a remount", () => {
     writeAttachPanelLayout({ version: 1, order: MOVABLE_ATTACH_WIDGETS, hidden: [] });
     render(<AttachPanel {...baseProps()} />);
-    expect(rowIds()).toEqual(["attach", "screenshot", "tools", "workspace", "link"]);
+    expect(rowIds()).toEqual(["agent", "attach", "screenshot", "tools", "workspace", "link"]);
     act(() => {
       writeAttachPanelLayout({ version: 1, order: MOVABLE_ATTACH_WIDGETS, hidden: ["attach"] });
     });
-    expect(rowIds()).toEqual(["screenshot", "tools", "workspace", "link"]);
+    expect(rowIds()).toEqual(["agent", "screenshot", "tools", "workspace", "link"]);
     expect(more()).toBeInTheDocument();
   });
 });
@@ -1936,11 +1938,11 @@ describe("AttachPanel ⋯ menu geometry (#217)", () => {
 
 /* Shared layout mock for the arrange-mode suites. jsdom has no layout: row
    slots sit 32px apart from x=0 (context_composition is unavailable in these
-   chats), the "…" button at x 168..200 on the row's line (y 170..202), the
-   menu a column above it at x 200..400, y 0..160, its rows 30px apart from
+   chats), Agent first and the "…" button at x 200..232 on the row's line
+   (y 170..202), the menu a column above it at x 200..400, y 0..160, its rows 30px apart from
    y=40. Resolved by attribute so it holds for
    elements created later. */
-const ARRANGE_ORDER = ["context_composition", "attach", "screenshot", "tools", "workspace", "link"];
+const ARRANGE_ORDER = ["agent", "attach", "screenshot", "tools", "workspace", "link"];
 const mockArrangeLayout = () =>
   jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
     const testId = this.getAttribute && this.getAttribute("data-testid");
@@ -1949,7 +1951,7 @@ const mockArrangeLayout = () =>
     }
     if (testId === "attach-more") {
       /* the row (and so the button) sits under the menu, 10px below it */
-      return { left: 168, right: 200, width: 32, top: 170, bottom: 202, height: 32 };
+      return { left: 200, right: 232, width: 32, top: 170, bottom: 202, height: 32 };
     }
     const id = this.getAttribute && this.getAttribute("data-widget");
     if (!id || this.getAttribute("data-ghost") === "true") {
@@ -1961,7 +1963,7 @@ const mockArrangeLayout = () =>
       const y = MENU_Y[id] ?? 220;
       return { left: 208, right: 392, width: 184, top: y, bottom: y + 28, height: 28 };
     }
-    const i = ARRANGE_ORDER.indexOf(id) - 1;
+    const i = ARRANGE_ORDER.indexOf(id);
     return { left: i * 32, right: i * 32 + 32, width: 32, top: 0, bottom: 32, height: 32 };
   });
 const arrangeProps = () => ({
@@ -2020,10 +2022,10 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     render(<AttachPanel {...arrangeProps()} />);
     enterArrange();
     mockArrangeLayout();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
     expect(menu()).toBeNull();
     // over the ⋯ button
-    pointerEv(window, "pointermove", { clientX: 184, clientY: 186, buttons: 1 });
+    pointerEv(window, "pointermove", { clientX: 216, clientY: 186, buttons: 1 });
     expect(menu()).toBeInTheDocument();
     expect(menu().getAttribute("data-arranging")).toBe("true");
     expect(menuIds()).toEqual(["screenshot", "link"]);
@@ -2033,12 +2035,12 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     pointerEv(window, "pointermove", { clientX: 300, clientY: 70, buttons: 1 });
     expect(Array.from(menu().querySelectorAll("[data-menu-gap]")).map((g) => g.getAttribute("data-menu-gap"))).toEqual(["closed", "open", "closed"]);
     // the origin slot in the row stays open meanwhile
-    expect(Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]')).map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["open", "closed", "closed"]);
+    expect(Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]')).map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "open", "closed", "closed"]);
     // away from both: the menu closes, the row gap follows the pointer
-    pointerEv(window, "pointermove", { clientX: 90, clientY: 16, buttons: 1 });
+    pointerEv(window, "pointermove", { clientX: 122, clientY: 16, buttons: 1 });
     expect(menu()).toBeNull();
-    pointerEv(window, "pointerup", { clientX: 90, clientY: 16, buttons: 0 });
-    expect(rowIds()).toEqual(["tools", "attach", "workspace"]);
+    pointerEv(window, "pointerup", { clientX: 122, clientY: 16, buttons: 0 });
+    expect(rowIds()).toEqual(["agent", "tools", "attach", "workspace"]);
   });
 
   test("dropping inside the menu tucks the widget at that position and closes the menu", () => {
@@ -2046,14 +2048,14 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     render(<AttachPanel {...arrangeProps()} />);
     enterArrange();
     mockArrangeLayout();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
-    pointerEv(window, "pointermove", { clientX: 184, clientY: 186, buttons: 1 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(window, "pointermove", { clientX: 216, clientY: 186, buttons: 1 });
     pointerEv(window, "pointermove", { clientX: 300, clientY: 70, buttons: 1 });
     expect(ghost()).toBeInTheDocument();
     pointerEv(window, "pointerup", { clientX: 300, clientY: 70, buttons: 0 });
     expect(ghost()).toBeNull();
     expect(menu()).toBeNull();
-    expect(rowIds()).toEqual(["tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "tools", "workspace"]);
     expect(readAttachPanelLayout()).toEqual({
       version: 1,
       order: ["agent", "context_composition", "screenshot", "tools", "workspace", "attach", "link"],
@@ -2069,13 +2071,13 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     render(<AttachPanel {...arrangeProps()} />);
     enterArrange();
     mockArrangeLayout();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
-    pointerEv(window, "pointermove", { clientX: 184, clientY: 186, buttons: 1 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(window, "pointermove", { clientX: 216, clientY: 186, buttons: 1 });
     expect(menu()).toBeInTheDocument();
     const dropRow = within(menu()).getByText("Drop here to tuck away");
     expect(dropRow).toBeInTheDocument();
     expect(dropRow.style.border).toBe("");
-    pointerEv(window, "pointerup", { clientX: 184, clientY: 186, buttons: 0 });
+    pointerEv(window, "pointerup", { clientX: 216, clientY: 186, buttons: 0 });
     expect(readAttachPanelLayout().hidden).toEqual(["attach"]);
   });
 
@@ -2094,11 +2096,11 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
       // still inside the menu: open, with the origin gap holding its place
       expect(menu()).toBeInTheDocument();
       expect(Array.from(menu().querySelectorAll("[data-menu-gap]")).map((g) => g.getAttribute("data-menu-gap"))).toEqual(["closed", "open"]);
-      // out into the row, before tools (centre 48): x=40
-      pointerEv(window, "pointermove", { clientX: 40, clientY: 16, buttons: 1 });
+      // out into the row, before tools (centre 112): x=72
+      pointerEv(window, "pointermove", { clientX: 72, clientY: 16, buttons: 1 });
       expect(menu()).toBeNull();
-      pointerEv(window, "pointerup", { clientX: 40, clientY: 16, buttons: 0 });
-      expect(rowIds()).toEqual(["attach", "link", "tools", "workspace"]);
+      pointerEv(window, "pointerup", { clientX: 72, clientY: 16, buttons: 0 });
+      expect(rowIds()).toEqual(["agent", "attach", "link", "tools", "workspace"]);
       expect(readAttachPanelLayout().hidden).toEqual(["screenshot"]);
     } finally {
       jest.useRealTimers();
@@ -2132,14 +2134,14 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     render(<AttachPanel {...arrangeProps()} />);
     enterArrange();
     mockArrangeLayout();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
-    pointerEv(window, "pointermove", { clientX: 90, clientY: 16, buttons: 1 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(window, "pointermove", { clientX: 122, clientY: 16, buttons: 1 });
     expect(row().querySelector('[data-arrange="row"] [data-widget="attach"]')).toBeNull();
     const gaps = Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]'));
-    expect(gaps.map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "closed", "open", "closed"]);
-    expect(gaps[2].style.width).toBe("32px");
-    pointerEv(window, "pointerup", { clientX: 90, clientY: 16, buttons: 0 });
-    expect(rowIds()).toEqual(["screenshot", "tools", "attach", "workspace"]);
+    expect(gaps.map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "closed", "closed", "open", "closed"]);
+    expect(gaps[3].style.width).toBe("32px");
+    pointerEv(window, "pointerup", { clientX: 122, clientY: 16, buttons: 0 });
+    expect(rowIds()).toEqual(["agent", "screenshot", "tools", "attach", "workspace"]);
     expect(readAttachPanelLayout().order).toEqual([
       "agent", "context_composition", "screenshot", "tools", "attach", "workspace", "link",
     ]);
@@ -2168,19 +2170,21 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     enterArrange();
     expect(row().getAttribute("data-kb-active")).toBe("");
     act(() => { ref.current.handleKeyboardKey("ArrowRight"); });
+    expect(row().getAttribute("data-kb-active")).toBe("agent");
+    act(() => { ref.current.handleKeyboardKey("ArrowRight"); });
     expect(row().getAttribute("data-kb-active")).toBe("attach");
     act(() => { ref.current.handleKeyboardKey("ArrowRight"); });
     expect(row().getAttribute("data-kb-active")).toBe("screenshot");
     act(() => { ref.current.handleKeyboardKey("ArrowRight", { shift: true }); });
-    expect(rowIds()).toEqual(["attach", "tools", "screenshot", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "attach", "tools", "screenshot", "workspace"]);
     expect(row().getAttribute("data-kb-active")).toBe("screenshot");
     act(() => { ref.current.handleKeyboardKey("Enter"); });
-    expect(rowIds()).toEqual(["attach", "tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "attach", "tools", "workspace"]);
     expect(row().getAttribute("data-kb-active")).toBe("screenshot");
     fireEvent.click(screen.getByTestId("attach-more"));
     expect(menuIds()).toEqual(["link", "screenshot"]);
     act(() => { ref.current.handleKeyboardKey("Enter"); });
-    expect(rowIds()).toEqual(["attach", "tools", "workspace", "screenshot"]);
+    expect(rowIds()).toEqual(["agent", "attach", "tools", "workspace", "screenshot"]);
     act(() => { ref.current.handleKeyboardKey("Escape"); });
     expect(row().getAttribute("data-arranging")).toBe("false");
   });
@@ -2191,22 +2195,22 @@ describe("AttachPanel arrange mode: dragging into and out of the ⋯ menu (#217)
     render(<AttachPanel {...props} />);
     enterArrange();
     mockArrangeLayout();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
-    pointerEv(window, "pointerup", { clientX: 16, clientY: 16, buttons: 0 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(window, "pointerup", { clientX: 48, clientY: 16, buttons: 0 });
     expect(props.onAttachFile).not.toHaveBeenCalled();
-    expect(rowIds()).toEqual(["attach", "screenshot", "tools", "workspace"]);
+    expect(rowIds()).toEqual(["agent", "attach", "screenshot", "tools", "workspace"]);
   });
 
   test("the ghost rides above everything through a body portal", () => {
     writeAttachPanelLayout({ version: 1, order: MOVABLE_ATTACH_WIDGETS, hidden: ["link"] });
     render(<AttachPanel {...arrangeProps()} />);
     enterArrange();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
     const g = ghost();
     expect(g.parentElement).toBe(document.body);
     expect(g.style.position).toBe("fixed");
     expect(g.style.zIndex).toBe(String(Z.DRAG_GHOST));
-    pointerEv(window, "pointerup", { clientX: 16, clientY: 16, buttons: 0 });
+    pointerEv(window, "pointerup", { clientX: 48, clientY: 16, buttons: 0 });
   });
 });
 
@@ -2248,10 +2252,10 @@ describe("AttachPanel arrange mode entry points (#217)", () => {
     render(<AttachPanel ref={ref} {...arrangeProps()} />);
     act(() => { ref.current.enterKeyboard(); });
     act(() => { ref.current.handleKeyboardKey("ArrowRight"); });
-    expect(row().getAttribute("data-kb-active")).toBe("attach");
+    expect(row().getAttribute("data-kb-active")).toBe("agent");
     act(() => { ref.current.handleKeyboardKey("Enter", { shift: true }); });
     expect(row().getAttribute("data-arranging")).toBe("true");
-    expect(row().getAttribute("data-kb-active")).toBe("attach");
+    expect(row().getAttribute("data-kb-active")).toBe("agent");
   });
 });
 
@@ -2271,13 +2275,13 @@ describe("AttachPanel arrange mode jiggle (#217)", () => {
   test("the widget in hand is a still ghost; the rest keep jiggling", () => {
     render(<AttachPanel {...arrangeProps()} />);
     fireEvent.contextMenu(row().querySelector('[data-widget="attach"]'));
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1 });
-    pointerEv(window, "pointermove", { clientX: 60, clientY: 16, buttons: 1 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1 });
+    pointerEv(window, "pointermove", { clientX: 92, clientY: 16, buttons: 1 });
     const dragged = document.body.querySelector('[data-widget="attach"][data-ghost="true"]');
     expect(dragged).toBeInTheDocument();
     expect(dragged.style.animationName).toBe("");
     expect(row().querySelector('[data-widget="screenshot"]').style.animationName).toBe("pupu-attach-jiggle");
-    pointerEv(window, "pointerup", { clientX: 60, clientY: 16, buttons: 0 });
+    pointerEv(window, "pointerup", { clientX: 92, clientY: 16, buttons: 0 });
   });
 
   test("reduced motion turns the jiggle off", () => {
@@ -2319,14 +2323,14 @@ describe("AttachPanel long press lifts straight into a drag (#217)", () => {
     try {
       const p = arrangeProps();
       render(<AttachPanel {...p} />);
-      pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
+      pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
       act(() => { jest.advanceTimersByTime(600); });
       expect(row().getAttribute("data-arranging")).toBe("true");
       expect(document.body.querySelector('[data-widget="attach"][data-ghost="true"]')).toBeInTheDocument();
       const gaps = Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]'));
-      expect(gaps.map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["open", "closed", "closed", "closed", "closed"]);
-      pointerEv(window, "pointermove", { clientX: 90, clientY: 16, buttons: 1 });
-      pointerEv(window, "pointerup", { clientX: 90, clientY: 16, buttons: 0 });
+      expect(gaps.map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "open", "closed", "closed", "closed", "closed"]);
+      pointerEv(window, "pointermove", { clientX: 122, clientY: 16, buttons: 1 });
+      pointerEv(window, "pointerup", { clientX: 122, clientY: 16, buttons: 0 });
       expect(readAttachPanelLayout().order).toEqual([
         "agent", "context_composition", "screenshot", "tools", "attach", "workspace", "link",
       ]);
@@ -2342,10 +2346,10 @@ describe("AttachPanel long press lifts straight into a drag (#217)", () => {
     mockArrangeLayout();
     render(<AttachPanel {...arrangeProps()} />);
     fireEvent.contextMenu(row().querySelector('[data-widget="screenshot"]'));
-    pointerEv(row().querySelector('[data-widget="tools"]'), "pointerdown", { clientX: 80, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(row().querySelector('[data-widget="tools"]'), "pointerdown", { clientX: 112, clientY: 16, buttons: 1, button: 0 });
     expect(document.body.querySelector('[data-widget="tools"][data-ghost="true"]')).toBeInTheDocument();
     const before = readAttachPanelLayout();
-    pointerEv(window, "pointerup", { clientX: 80, clientY: 16, buttons: 0 });
+    pointerEv(window, "pointerup", { clientX: 112, clientY: 16, buttons: 0 });
     expect(document.body.querySelector('[data-ghost="true"]')).toBeNull();
     expect(readAttachPanelLayout()).toEqual(before);
   });
@@ -2365,13 +2369,13 @@ describe("AttachPanel drag targets follow the panel while it moves (#217)", () =
       const testId = this.getAttribute && this.getAttribute("data-testid");
       const shift = phase === "before" ? 0 : -60;
       if (testId === "attach-more") {
-        return { left: 168, right: 200, width: 32, top: shift, bottom: 32 + shift, height: 32 };
+        return { left: 200, right: 232, width: 32, top: shift, bottom: 32 + shift, height: 32 };
       }
       if (testId === "attach-more-menu") {
         return { left: 200, right: 400, width: 200, top: -200 + shift, bottom: -100 + shift, height: 100 };
       }
       const id = this.getAttribute && this.getAttribute("data-widget");
-      const i = ARRANGE_ORDER.indexOf(id) - 1;
+      const i = ARRANGE_ORDER.indexOf(id);
       if (id && i >= 0 && this.getAttribute("data-ghost") !== "true" && !(this.closest && this.closest('[data-testid="attach-more-menu"]'))) {
         return { left: i * 32, right: i * 32 + 32, width: 32, top: shift, bottom: 32 + shift, height: 32 };
       }
@@ -2379,12 +2383,12 @@ describe("AttachPanel drag targets follow the panel while it moves (#217)", () =
     });
     try {
       render(<AttachPanel {...arrangeProps()} />);
-      pointerEv(row().querySelector('[data-widget="screenshot"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+      pointerEv(row().querySelector('[data-widget="screenshot"]'), "pointerdown", { clientX: 80, clientY: 16, buttons: 1, button: 0 });
       act(() => { jest.advanceTimersByTime(600); });
       expect(row().getAttribute("data-arranging")).toBe("true");
       phase = "after";
       // the ⋯ has moved up 60px: hover it where it IS
-      pointerEv(window, "pointermove", { clientX: 184, clientY: -44, buttons: 1 });
+      pointerEv(window, "pointermove", { clientX: 216, clientY: -44, buttons: 1 });
       expect(screen.getByTestId("attach-more-menu")).toBeInTheDocument();
       pointerEv(window, "pointermove", { clientX: 300, clientY: -200, buttons: 1 });
       expect(screen.getByTestId("attach-more-menu").querySelector('[data-menu-gap="open"]')).toBeInTheDocument();
@@ -2410,14 +2414,14 @@ describe("AttachPanel ⋯ menu below the row (#217)", () => {
     jest.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
       const testId = this.getAttribute && this.getAttribute("data-testid");
       if (testId === "attach-more-menu") return { left: 100, right: 300, width: 200, top: 40, bottom: 200, height: 160 };
-      if (testId === "attach-more") return { left: 168, right: 200, width: 32, top: 0, bottom: 32, height: 32 };
+      if (testId === "attach-more") return { left: 200, right: 232, width: 32, top: 0, bottom: 32, height: 32 };
       const id = this.getAttribute && this.getAttribute("data-widget");
       if (!id || this.getAttribute("data-ghost") === "true") return { left: 0, right: 0, width: 0, top: 0, bottom: 0, height: 0 };
       if (this.closest && this.closest('[data-testid="attach-more-menu"]')) {
         const y = { screenshot: 60, link: 90 }[id] ?? 120;
         return { left: 108, right: 292, width: 184, top: y, bottom: y + 28, height: 28 };
       }
-      const i = ARRANGE_ORDER.indexOf(id) - 1;
+      const i = ARRANGE_ORDER.indexOf(id);
       return { left: i * 32, right: i * 32 + 32, width: 32, top: 0, bottom: 32, height: 32 };
     });
 
@@ -2426,20 +2430,20 @@ describe("AttachPanel ⋯ menu below the row (#217)", () => {
     render(<AttachPanel {...arrangeProps()} />);
     fireEvent.contextMenu(row().querySelector('[data-widget="attach"]'));
     mockBelow();
-    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
-    pointerEv(window, "pointermove", { clientX: 184, clientY: 16, buttons: 1 });
+    pointerEv(row().querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(window, "pointermove", { clientX: 216, clientY: 16, buttons: 1 });
     expect(menu()).toBeInTheDocument();
     // the menu hangs below: its top is the near end
     expect(gaps()).toEqual(["open", "closed", "closed"]);
     // the seam between button and menu (x within the button, y between them) keeps it
-    pointerEv(window, "pointermove", { clientX: 184, clientY: 36, buttons: 1 });
+    pointerEv(window, "pointermove", { clientX: 216, clientY: 36, buttons: 1 });
     expect(menu()).toBeInTheDocument();
     expect(gaps()).toEqual(["open", "closed", "closed"]);
-    // a row slot's position (x=120, y=16) lies inside the menu's x span but is the row, not the menu
-    pointerEv(window, "pointermove", { clientX: 120, clientY: 16, buttons: 1 });
+    // a row slot's position (x=152, y=16) lies inside the menu's x span but is the row, not the menu
+    pointerEv(window, "pointermove", { clientX: 152, clientY: 16, buttons: 1 });
     expect(menu()).toBeNull();
-    expect(Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]')).map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "closed", "open"]);
-    pointerEv(window, "pointerup", { clientX: 120, clientY: 16, buttons: 0 });
+    expect(Array.from(row().querySelectorAll('[data-arrange="row"] [data-arrange-gap]')).map((g) => g.getAttribute("data-arrange-gap"))).toEqual(["closed", "closed", "closed", "open"]);
+    pointerEv(window, "pointerup", { clientX: 152, clientY: 16, buttons: 0 });
   });
 });
 
@@ -2451,10 +2455,10 @@ describe("AttachPanel drag cursor (#217)", () => {
     const row = screen.getByTestId("attach-row");
     fireEvent.contextMenu(row.querySelector('[data-widget="attach"]'));
     expect(document.body.style.cursor).toBe("");
-    pointerEv(row.querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 16, clientY: 16, buttons: 1, button: 0 });
+    pointerEv(row.querySelector('[data-widget="attach"]'), "pointerdown", { clientX: 48, clientY: 16, buttons: 1, button: 0 });
     expect(document.body.style.cursor).toBe("grabbing");
     expect(document.body.style.userSelect).toBe("none");
-    pointerEv(window, "pointerup", { clientX: 16, clientY: 16, buttons: 0 });
+    pointerEv(window, "pointerup", { clientX: 48, clientY: 16, buttons: 0 });
     expect(document.body.style.cursor).toBe("");
     expect(document.body.style.userSelect).toBe("");
   });

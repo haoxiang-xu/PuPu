@@ -29,19 +29,11 @@ export default function AgentsWorkspace({ active }) {
     setFeatureFlags(readFeatureFlags());
     return subscribeFeatureFlags(setFeatureFlags);
   }, []);
-  const isAgentsEnabled = featureFlags.enable_user_access_to_agents === true;
   const isCharactersEnabled =
     featureFlags.enable_user_access_to_characters === true;
 
-  const defaultSection = isAgentsEnabled ? "agents" : "characters";
-  const [selectedSection, setSelectedSection] = useState(defaultSection);
+  const [selectedSection, setSelectedSection] = useState("agents");
   const [selectedNodeId, setSelectedNodeId] = useState(null);
-
-  useEffect(() => {
-    if (selectedSection === "agents" && !isAgentsEnabled) {
-      setSelectedSection(defaultSection);
-    }
-  }, [selectedSection, isAgentsEnabled, defaultSection]);
 
   /* Escape used to close the modal after first stepping out of a selected
      node. With no modal left to close it only does the first half; leaving
@@ -85,7 +77,7 @@ export default function AgentsWorkspace({ active }) {
       }}
     >
       <AgentsModalContent
-        isAgentsEnabled={isAgentsEnabled}
+        isAgentsEnabled
         isCharactersEnabled={isCharactersEnabled}
         selectedSection={selectedSection}
         onSectionChange={setSelectedSection}
