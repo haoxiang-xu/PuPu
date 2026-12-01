@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { ModelProvidersModal, MODEL_PROVIDERS_MODAL_ID } from "./model_providers_modal";
 import { getModalRegistry } from "../../BUILTIN_COMPONENTs/mini_react/use_modal_lifecycle";
@@ -286,4 +286,166 @@ describe("ModelProvidersModal shell", () => {
     expect(screen.queryByTestId("provider-rail-row-custom:add")).toBeNull();
     expect(readCustomProviders).not.toHaveBeenCalled();
   });
+});
+
+
+test("shows separate CLI providers only when the packaged capability is enabled", async () => {
+  window.openboxOfflineAPI = { status: jest.fn().mockResolvedValue({ enabled: true, engines: [
+    { id: "codex", installed: true }, { id: "claude", installed: false },
+  ] }) };
+  renderModal();
+  await screen.findByTestId("provider-rail-row-cli:claude");
+  expect(screen.getByTestId("provider-rail-row-cli:codex")).toBeInTheDocument();
+  clickRailRow("cli:claude");
+  expect(screen.getByText("local_storage.not_installed")).toBeInTheDocument();
+  clickRailRow("cli:codex");
+  expect(screen.getByText("model_providers.installed")).toBeInTheDocument();
+  delete window.openboxOfflineAPI;
+});
+
+
+test("CLI download installs only the selected engine and supports retry", async () => {
+  let resolveInstall;
+  const status = { enabled: true, engines: [{ id: "claude", installed: false }, { id: "codex", installed: false }] };
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValue(status),
+    install: jest.fn().mockRejectedValueOnce(new Error("failed")).mockImplementationOnce(() => new Promise((resolve) => { resolveInstall = resolve; })),
+    request: jest.fn(),
+  };
+  renderModal();
+  await screen.findByTestId("provider-rail-row-cli:claude");
+  clickRailRow("cli:claude");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.download_cli" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("toolkit.store_install_error");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.retry" }));
+  expect(screen.getByRole("button", { name: "toolkit.store_installing" })).toBeDisabled();
+  await waitFor(() => expect(window.openboxOfflineAPI.install).toHaveBeenCalledTimes(2));
+  expect(window.openboxOfflineAPI.install).toHaveBeenLastCalledWith("claude");
+  expect(window.openboxOfflineAPI.request).not.toHaveBeenCalled();
+  await act(async () => resolveInstall({ enabled: true, engines: [{ id: "claude", installed: true }, { id: "codex", installed: false }] }));
+  expect(screen.getByText("model_providers.installed")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "model_providers.download_cli" })).toBeNull();
+  clickRailRow("cli:codex");
+  expect(screen.getByRole("button", { name: "model_providers.download_cli" })).toBeInTheDocument();
+  delete window.openboxOfflineAPI;
+});
+
+
+test("reopening during installation keeps progress and ignores a stale status", async () => {
+  let finishInstall, finishStatus;
+  const uninstalled = { enabled: true, engines: [{ id: "codex", installed: false }] };
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValueOnce(uninstalled).mockImplementationOnce(() => new Promise((resolve) => { finishStatus = resolve; })),
+    install: jest.fn(() => new Promise((resolve) => { finishInstall = resolve; })),
+  };
+  const first = renderModal();
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:codex");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.download_cli" }));
+  await waitFor(() => expect(window.openboxOfflineAPI.install).toHaveBeenCalledTimes(1));
+  first.unmount();
+  renderModal();
+  await waitFor(() => expect(window.openboxOfflineAPI.status).toHaveBeenCalledTimes(2));
+  await act(async () => finishInstall({ enabled: true, engines: [{ id: "codex", installed: true }] }));
+  await act(async () => finishStatus(uninstalled));
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:codex");
+  expect(screen.getByText("model_providers.installed")).toBeInTheDocument();
+  expect(window.openboxOfflineAPI.install).toHaveBeenCalledTimes(1);
+  delete window.openboxOfflineAPI;
+});
+
+test("CLI uninstall handles a busy engine and retries only the selected engine", async () => {
+  let finishUninstall;
+  const installed = { enabled: true, engines: [{ id: "claude", installed: true }, { id: "codex", installed: true }] };
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValue(installed),
+    uninstall: jest.fn().mockRejectedValueOnce(new Error("OPENBOX_ENGINE_BUSY")).mockImplementationOnce(() => new Promise((resolve) => { finishUninstall = resolve; })),
+  };
+  renderModal();
+  await screen.findByTestId("provider-rail-row-cli:claude");
+  clickRailRow("cli:claude");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.uninstall_cli" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("model_providers.uninstall_cli_busy");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.retry" }));
+  expect(screen.getByRole("button", { name: "model_providers.uninstalling_cli" })).toBeDisabled();
+  await waitFor(() => expect(window.openboxOfflineAPI.uninstall).toHaveBeenCalledTimes(2));
+  expect(window.openboxOfflineAPI.uninstall).toHaveBeenLastCalledWith("claude");
+  await act(async () => finishUninstall({ enabled: true, engines: [{ id: "claude", installed: false }, { id: "codex", installed: true }] }));
+  expect(screen.getByText("local_storage.not_installed")).toBeInTheDocument();
+  clickRailRow("cli:codex");
+  expect(screen.getByRole("button", { name: "model_providers.uninstall_cli" })).toBeInTheDocument();
+  delete window.openboxOfflineAPI;
+});
+
+test("reopening during uninstall ignores stale installed status", async () => {
+  let finishUninstall, finishStatus;
+  const installed = { enabled: true, engines: [{ id: "codex", installed: true }] };
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValueOnce(installed).mockImplementationOnce(() => new Promise((resolve) => { finishStatus = resolve; })),
+    uninstall: jest.fn(() => new Promise((resolve) => { finishUninstall = resolve; })),
+  };
+  const first = renderModal();
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:codex");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.uninstall_cli" }));
+  await waitFor(() => expect(window.openboxOfflineAPI.uninstall).toHaveBeenCalledTimes(1));
+  first.unmount();
+  renderModal();
+  await waitFor(() => expect(window.openboxOfflineAPI.status).toHaveBeenCalledTimes(2));
+  await act(async () => finishUninstall({ enabled: true, engines: [{ id: "codex", installed: false }] }));
+  await act(async () => finishStatus(installed));
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:codex");
+  expect(screen.getByText("local_storage.not_installed")).toBeInTheDocument();
+  expect(window.openboxOfflineAPI.uninstall).toHaveBeenCalledTimes(1);
+  delete window.openboxOfflineAPI;
+});
+
+test("official installed CLI offers explicit native sign-in", async () => {
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValue({ enabled: true, service: "official", engines: [{ id: "codex", installed: true }, { id: "claude", installed: false }] }),
+    connect: jest.fn().mockResolvedValue(undefined), install: jest.fn(),
+  };
+  renderModal();
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:claude");
+  expect(screen.queryByRole("button", { name: "model_providers.cli_sign_in" })).toBeNull();
+  clickRailRow("cli:codex");
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.cli_sign_in" }));
+  await waitFor(() => expect(window.openboxOfflineAPI.connect).toHaveBeenCalledWith("codex"));
+  expect(window.openboxOfflineAPI.install).not.toHaveBeenCalled();
+  delete window.openboxOfflineAPI;
+});
+
+test("official metadata is explicitly refreshed", async () => {
+  window.openboxOfflineAPI = {
+    status: jest.fn().mockResolvedValue({ enabled: true, service: "official", engines: [{ id: "codex", installed: true }] }),
+    connect: jest.fn(), inspect: jest.fn().mockResolvedValue({ auth: "authenticated", metadata_status: "available", current_model: "a", model_options: [{ id: "a", name: "Alpha" }, { id: "b", name: "Beta" }] }),
+  };
+  renderModal();
+  await screen.findByTestId("provider-rail-row-cli:codex");
+  clickRailRow("cli:codex");
+  expect(window.openboxOfflineAPI.inspect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.cli_refresh_models" }));
+  await waitFor(() => expect(window.openboxOfflineAPI.inspect).toHaveBeenCalledWith("codex"));
+  expect(await screen.findByText("model_providers.cli_auth_authenticated")).toBeInTheDocument();
+  delete window.openboxOfflineAPI;
+});
+
+
+test("CLI deep link survives delayed status and refresh emits engine metadata", async () => {
+  let resolveStatus;
+  const status = new Promise(resolve => { resolveStatus = resolve; });
+  const metadata = { auth: "authenticated", metadata_status: "available", current_model: "a", model_options: [{ id: "a", name: "Alpha" }] };
+  const { emitModelCatalogRefresh } = require("../../SERVICEs/model_catalog_refresh");
+  emitModelCatalogRefresh.mockClear();
+  window.openboxOfflineAPI = { status: jest.fn().mockReturnValue(status), connect: jest.fn(), inspect: jest.fn().mockResolvedValue(metadata) };
+  renderModal({ initialEntryId: "cli:codex" });
+  await act(async () => resolveStatus({ enabled: true, service: "official", engines: [{ id: "codex", installed: true }] }));
+  expect(await screen.findByRole("button", { name: "model_providers.cli_refresh_models" })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "model_providers.cli_refresh_models" }));
+  await waitFor(() => expect(emitModelCatalogRefresh).toHaveBeenCalledWith({ source: "cli", engine: "codex", metadata }));
+  expect(window.openboxOfflineAPI.inspect).toHaveBeenCalledTimes(1);
+  delete window.openboxOfflineAPI;
 });

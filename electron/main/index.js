@@ -55,6 +55,7 @@ const {
 } = require("./services/boot_readiness/service");
 const { createTestApiService } = require("./services/test-api");
 const { registerIpcHandlers } = require("./ipc/register_handlers");
+const { createOfflineHost } = require("./services/openbox/offline");
 const sqlite = require("node:sqlite");
 
 let autoUpdater = null;
@@ -242,6 +243,36 @@ if (!gotSingleInstanceLock) {
     electron: require("electron"),
   });
 
+  const managedOffline = process.env.PUPU_OPENBOX_MANAGED_OFFLINE === "1";
+  const offlineHost = managedOffline
+    ? require("./services/openbox/managed_offline").createManagedOfflineHost({ app, openPath: (target) => shell.openPath(target) })
+    : createOfflineHost({ app });
+  const offlineSkills = require("./services/openbox/skills").createOfflineSkills({ host: offlineHost, unchain: unchainService });
+  const offlineTools = require("./services/openbox/tools").createPupuTools({
+    host: offlineHost, unchain: unchainService, delegate: offlineSkills.request,
+    settings: settingsStorageService, runtime: runtimeService,
+  });
+  const assertOfflineSender = (event) => {
+    const window = windowService.getMainWindow();
+    if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) {
+      throw new Error("Invalid offline OpenBox sender");
+    }
+  };
+  ipcMain.handle("openbox-offline:status", (event) => { assertOfflineSender(event); return managedOffline ? offlineHost.status() : { enabled: offlineHost.enabled, engine: offlineHost.enabled ? offlineHost.engine : null }; });
+  ipcMain.handle("openbox-offline:request", (event, action, payload, engine) => { assertOfflineSender(event); return offlineTools.request(action, payload, engine); });
+  ipcMain.handle("openbox-offline:skill-preview", (event, payload) => { assertOfflineSender(event); return offlineSkills.preview(payload); });
+  ipcMain.handle("openbox-offline:install", (event, engine) => { assertOfflineSender(event); if (!managedOffline) throw new Error("Offline install is disabled"); return offlineHost.install(engine); });
+  ipcMain.handle("openbox-offline:uninstall", (event, engine) => { assertOfflineSender(event); if (!managedOffline) throw new Error("Offline uninstall is disabled"); return offlineHost.uninstall(engine); });
+  ipcMain.handle("openbox-offline:connect", (event, engine) => { assertOfflineSender(event); if (!managedOffline) throw new Error("CLI preview is disabled"); return offlineHost.connect(engine); });
+  ipcMain.handle("openbox-offline:inspect", (event, engine, modelId) => { assertOfflineSender(event); if (!managedOffline) throw new Error("CLI preview is disabled"); return offlineHost.inspect(engine, modelId); });
+  ipcMain.handle("openbox-offline:history", (event, payload) => { assertOfflineSender(event); return unchainService.openboxOfflineHistory(payload); });
+  ipcMain.handle("openbox-offline:provenance", (event) => { assertOfflineSender(event); return unchainService.openboxOfflineProvenance(); });
+  ipcMain.handle("openbox-offline:tools-provenance", (event) => {
+    assertOfflineSender(event);
+    if (!offlineHost.pupuTools) throw new Error("CLI tools preview is disabled");
+    return unchainService.openboxTools("provenance");
+  });
+
   registerIpcHandlers({
     ipcMain,
     app,
@@ -297,6 +328,8 @@ if (!gotSingleInstanceLock) {
   // will-quit so a failed chat drain cannot leave a still-running app with its
   // sidecars stopped and appIsQuitting stuck true.
   app.on("will-quit", () => {
+    offlineTools.close();
+    offlineHost.close();
     settingsQuitCoordinator.dispose({ abortRenderer: false });
     stopBackgroundServices();
     void testApiService.stop();

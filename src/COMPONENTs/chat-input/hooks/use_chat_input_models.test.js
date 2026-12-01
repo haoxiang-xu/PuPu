@@ -294,3 +294,33 @@ describe("useChatInputModels", () => {
     });
   });
 });
+
+test("selecting a CLI engine opens its rail instead of the previous provider", async () => {
+  api.ollama.listChatModels.mockResolvedValue([{ name: "local" }]);
+  const catalog = { providers: {}, cliEngines: [{ id: "codex" }] };
+  const { rerender } = render(<HookHarness modelCatalog={catalog} selectedModelId="ollama:local" />);
+  await waitFor(() => expect(readOptions().some(group => group.group === "Ollama")).toBe(true));
+  rerender(<HookHarness modelCatalog={catalog} selectedModelId="openbox:codex" />);
+  await waitFor(() => {
+    expect(readOptions().find(group => group.group === "Codex").collapsed).toBe(false);
+    expect(readOptions().find(group => group.group === "Ollama").collapsed).toBe(true);
+  });
+});
+
+
+test("CLI options expose only actual models of the selected engine without altering provider IDs", async () => {
+  api.ollama.listChatModels.mockResolvedValue([]);
+  render(<HookHarness modelCatalog={{ providers: { ollama: ["local"] }, cliEngines: [{ id: "codex" }, { id: "claude" }], cliModelsByEngine: { codex: [{ id: "model/a", name: "Model A" }], claude: [{ id: "model-b", name: "Model B" }] } }} selectedModelId="openbox-model:codex:model%2Fa" />);
+  await waitFor(() => expect(readOptions().find(group => group.group === "Codex").collapsed).toBe(false));
+  expect(readOptions().find(group => group.group === "Codex").options.map(option => option.value)).toEqual(["openbox-model:codex:model%2Fa"])
+  expect(readOptions().find(group => group.group === "Claude Code CLI").options.map(option => option.value)).toEqual(["openbox-model:claude:model-b"]);
+  expect(readOptions().find(group => group.group === "Ollama").options[0].value).toBe("ollama:local");
+});
+
+test("empty CLI catalogs keep engine groups without invented model rows", async () => {
+  api.ollama.listChatModels.mockResolvedValue([]);
+  render(<HookHarness modelCatalog={{ providers: {}, cliEngines: [{ id: "codex" }, { id: "claude" }], cliModelsByEngine: { codex: [], claude: [] } }} selectedModelId="openbox:codex" />);
+  await waitFor(() => expect(readOptions().find(group => group.group === "Codex")).toBeDefined());
+  expect(readOptions().find(group => group.group === "Codex").options).toEqual([]);
+  expect(readOptions().find(group => group.group === "Claude Code CLI").options).toEqual([]);
+});

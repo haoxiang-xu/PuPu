@@ -1,3 +1,4 @@
+import { isPupuCoreToolkit } from "../../COMPONENTs/chat-input/components/pupu_tool_capabilities";
 import { legacy_chat_agent_id, legacy_chat_options } from '../../SERVICEs/legacy_chat_options';
 import {
   SIDE_MENU_WIDTH,
@@ -62,6 +63,7 @@ import { LogoSVGs, UISVGs } from "../../BUILTIN_COMPONENTs/icon/icon_manifest.js
 import { useChatAttachments } from "./hooks/use_chat_attachments";
 import { useChatSessionState } from "./hooks/use_chat_session_state";
 import { useChatStream } from "./hooks/use_chat_stream";
+import { useOpenboxOffline } from "./hooks/use_openbox_offline";
 import { CONTEXT_V2_SETTLEMENT_MESSAGES } from "./hooks/context_v2_settlement_messages";
 import { consumeStreamFinalizedPersist } from "./hooks/stream_persist_dedupe";
 import useSmoothResizeFrame from "./hooks/use_smooth_resize_frame";
@@ -556,6 +558,11 @@ const ChatInterface = () => {
     streamingMessageStore: streamingMessageStoreRef.current,
     t,
   });
+  const offline = useOpenboxOffline({
+    chatId: session.activeChatId, input: session.inputValue,
+    setInput: session.setComposerInputValue, setMessages: session.setMessages,
+    setChatMessages, markChatStarted, ready: unchainStatus.ready, selectedModelId: session.selectedModelId, selectedToolkits: session.selectedToolkits, selectedWorkspaceIds: session.selectedWorkspaceIds,
+  });
   const {
     cancelRunForTest: streamCancelRunForTest,
     getRunForTest: streamGetRunForTest,
@@ -869,6 +876,8 @@ const ChatInterface = () => {
      model, the toolkits or the attachments mid-decision would change what the
      approved message is actually sent with. */
   const isModelSelectionDisabled =
+    offline.running ||
+    offline.uncertain ||
     stream.isStreaming ||
     session.isCharacterChat ||
     stream.isSecretCapturePending ||
@@ -883,6 +892,17 @@ const ChatInterface = () => {
       ) {
         return;
       }
+      if (modelId.startsWith("openbox-model:")) {
+        const match = /^openbox-model:(codex|claude):(.+)$/.exec(modelId);
+        if (!match) return;
+        const engineId = `openbox:${match[1]}`;
+        if (session.messages.length && session.selectedModelId !== engineId) return;
+        offline.selectNativeModel(match[1], decodeURIComponent(match[2]));
+        if (session.selectedModelId !== engineId) session.handleSelectModel(engineId, stream.isStreaming);
+        return;
+      }
+      if (session.messages.length && (session.selectedModelId?.startsWith("openbox:") || modelId.startsWith("openbox:")) && modelId !== session.selectedModelId) return;
+      if (modelId.startsWith("openbox:")) offline.setNativeModel("");
       session.handleSelectModel(modelId, stream.isStreaming);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -890,7 +910,7 @@ const ChatInterface = () => {
       session.handleSelectModel,
       stream.isDurableInteractionBlocked,
       stream.isTurnMutationBlocked,
-      stream.isStreaming,
+      stream.isStreaming, session.messages.length, session.selectedModelId, offline.setNativeModel, offline.selectNativeModel,
     ],
   );
 
@@ -925,7 +945,7 @@ const ChatInterface = () => {
   useEffect(() => {
     const selected = selectedReasoningEffort;
     if (
-      selected &&
+      !offline.enabled && selected &&
       reasoningEffortOptions.length > 0 &&
       !reasoningEffortOptions.includes(selected)
     ) {
@@ -934,6 +954,7 @@ const ChatInterface = () => {
   }, [
     selectedReasoningEffort,
     handleSelectReasoningEffort,
+    offline.enabled,
     reasoningEffortOptions,
     defaultReasoningEffort,
   ]);
@@ -942,15 +963,18 @@ const ChatInterface = () => {
     (level) => {
       if (
         stream.isDurableInteractionBlocked ||
-        stream.isTurnMutationBlocked
+        stream.isTurnMutationBlocked ||
+        (offline.enabled && (offline.running || offline.effortLoading))
       ) {
         return;
       }
-      session.handleSelectReasoningEffort(level);
+      if (offline.enabled) offline.selectReasoningEffort(level);
+      else session.handleSelectReasoningEffort(level);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       session.handleSelectReasoningEffort,
+      offline.enabled, offline.selectReasoningEffort, offline.running, offline.effortLoading,
       stream.isDurableInteractionBlocked,
       stream.isTurnMutationBlocked,
     ],
@@ -1057,7 +1081,7 @@ const ChatInterface = () => {
     t,
   ]);
 
-  const isSendDisabled =
+  const isSendDisabled = offline.checking || (offline.enabled ? (!offline.available || !unchainStatus.ready || !offline.historyReady || !offline.officialReady || offline.requiresNewChat || offline.skillBusy || offline.uncertain || offline.running) :
     (stream.isDurableInteractionBlocked &&
       !["awaiting_response", "receipt_recorded"].includes(
         stream.durableInteractionStatus,
@@ -1065,7 +1089,7 @@ const ChatInterface = () => {
     stream.isTurnMutationBlocked ||
     stream.isSecretCapturePending ||
     (!unchainStatus.ready && !stream.isStreaming) ||
-    (!hasSelectedModel && !runsStoredSkeletonAgent);
+    (!hasSelectedModel && !runsStoredSkeletonAgent));
 
   const [characterAvailability, setCharacterAvailability] = useState("");
 
@@ -1170,43 +1194,47 @@ const ChatInterface = () => {
     () => ({
       value: session.inputValue,
       onChange: session.setComposerInputValue,
-      onSend: stream.sendNewTurn,
+      onSend: offline.enabled ? offline.send : stream.sendNewTurn,
       onStop: stream.stopStream,
-      isStreaming: stream.canStop,
+      isStreaming: offline.enabled ? false : stream.canStop,
       sendDisabled: isSendDisabled,
       placeholder: unchainStatus.ready
         ? t("chat.placeholder")
         : `Unchain unavailable (${unchainStatus.status})${unchainStatus.reason ? `: ${unchainStatus.reason}` : ""}`,
       disclaimer: effectiveDisclaimer,
-      showAttachments: true,
+      showAttachments: !offline.enabled || offline.managed,
       onAttachFile: attachments.handleAttachFile,
       onAttachScreenshot: attachments.handleScreenshot,
       onDropFiles: attachments.processFiles,
       attachments: draftAttachments,
       onRemoveAttachment: attachments.removeDraftAttachment,
-      attachmentsEnabled: attachmentsEnabled && !stream.isSecretCapturePending,
+      attachmentsEnabled: attachmentsEnabled && !offline.enabled && !stream.isSecretCapturePending,
       attachmentsDisabledReason,
-      modelCatalog,
-      selectedModelId: session.selectedModelId,
+      modelCatalog: offline.managed ? { ...modelCatalog, cliEngines: offline.engines, cliModelsByEngine: offline.modelsByEngine } : modelCatalog,
+      selectedModelId: offline.enabled && offline.nativeModel ? `openbox-model:${offline.engine}:${encodeURIComponent(offline.nativeModel)}` : session.selectedModelId,
       onSelectModel,
-      reasoningEffortOptions,
-      selectedReasoningEffort: session.selectedReasoningEffort,
+      reasoningEffortOptions: offline.enabled ? (offline.nativeModel ? (offline.reasoningOption?.options || []) : []) : reasoningEffortOptions,
+      selectedReasoningEffort: offline.enabled ? offline.reasoningEffort : session.selectedReasoningEffort,
     selectedContextWindow: session.selectedContextWindow,
-      defaultReasoningEffort,
+      defaultReasoningEffort: offline.enabled ? (offline.reasoningOption?.current_value || null) : defaultReasoningEffort,
       onSelectReasoningEffort,
       contextWindowPresets: CONTEXT_WINDOW_PRESETS,
-      defaultContextWindow,
-      maxContextWindow,
+      defaultContextWindow: offline.enabled ? null : defaultContextWindow,
+      maxContextWindow: offline.enabled ? null : maxContextWindow,
       onSelectContextWindow,
       modelSelectDisabled: isModelSelectionDisabled,
-      toolSelectDisabled: stream.isSecretCapturePending,
-      showModelSelector: !session.isCharacterChat,
-      showToolSelector: !session.isCharacterChat && modelSupportsTools,
-      showWorkspaceSelector: !session.isCharacterChat && modelSupportsTools,
-      selectedToolkits: effectiveSelectedToolkits,
-      onToolkitsChange: handleToolkitsChange,
-      selectedWorkspaceIds: effectiveSelectedWorkspaceIds,
-      onWorkspaceIdsChange: handleWorkspaceIdsChange,
+      toolSelectDisabled: offline.enabled ? Boolean(offline.toolBinding || offline.running || !offline.historyReady) : stream.isSecretCapturePending,
+      toolkitOptionsOverride: offline.enabled && !offline.pupuTools ? offline.toolOptions : null,
+      pupuToolsOnly: offline.enabled && offline.pupuTools,
+      pupuToolCapabilities: offline.toolCapabilities,
+      showModelSelector: (!offline.enabled || offline.managed) && !session.isCharacterChat,
+      offlineSkill: offline.enabled && offline.skillEnabled ? { skills: offline.skills, value: offline.skillSelection?.key || "", onChange: offline.chooseSkill, refresh: offline.refreshSkills, disabled: offline.running || offline.skillBusy || !offline.historyReady, busy: offline.running || offline.skillBusy, error: offline.skillError } : null,
+      showToolSelector: offline.enabled ? (offline.pupuTools || offline.toolOptions.length > 0 || offline.skillEnabled) : !session.isCharacterChat && modelSupportsTools,
+      showWorkspaceSelector: offline.enabled ? offline.pupuTools : !session.isCharacterChat && modelSupportsTools,
+      selectedToolkits: offline.enabled && offline.pupuTools ? (offline.toolBinding?.toolkitIds || session.selectedToolkits.filter(isPupuCoreToolkit)) : offline.enabled ? (offline.toolBinding ? (offline.toolBinding.toolId ? [offline.toolBinding.toolId] : []) : session.selectedToolkits.filter(id => id === "sha256_bytes")) : effectiveSelectedToolkits,
+      onToolkitsChange: offline.enabled && offline.pupuTools ? next => { if (!offline.toolBinding && !offline.running && offline.historyReady) session.setSelectedToolkits([...session.selectedToolkits.filter(id => !isPupuCoreToolkit(id)), ...next.filter(isPupuCoreToolkit)]); } : offline.enabled ? next => { if (!offline.toolBinding && !offline.running && offline.historyReady) session.setSelectedToolkits(next.filter(id => id === "sha256_bytes")); } : handleToolkitsChange,
+      selectedWorkspaceIds: offline.enabled && offline.pupuTools ? (offline.toolBinding?.workspaceIds || session.selectedWorkspaceIds) : effectiveSelectedWorkspaceIds,
+      onWorkspaceIdsChange: offline.enabled && offline.pupuTools ? next => { if (!offline.toolBinding && !offline.running && offline.historyReady) session.setSelectedWorkspaceIds(next); } : handleWorkspaceIdsChange,
       selectedRecipeName: session.selectedRecipeName,
       onSelectRecipe: session.setSelectedRecipeName,
       recipeOptions,
@@ -1222,7 +1250,7 @@ const ChatInterface = () => {
       onTurnMutationDiscard: stream.discardTurnMutation,
     }),
     [
-      session.inputValue, session.setComposerInputValue, session.selectedModelId,
+      offline.enabled, offline.reasoningOption, offline.reasoningEffort, offline.selectReasoningEffort, offline.pupuTools, offline.managed, offline.engines, offline.engine, offline.modelsByEngine, offline.nativeModel, offline.skillEnabled, offline.skills, offline.skillSelection, offline.chooseSkill, offline.refreshSkills, offline.skillBusy, offline.skillError, offline.requiresNewChat, offline.send, offline.official, offline.toolOptions, offline.toolCapabilities, offline.toolBinding, offline.running, offline.historyReady, session.selectedToolkits, session.setSelectedToolkits, session.selectedWorkspaceIds, session.setSelectedWorkspaceIds, session.inputValue, session.setComposerInputValue, session.selectedModelId,
       session.isCharacterChat, effectiveSelectedToolkits, handleToolkitsChange,
       effectiveSelectedWorkspaceIds, handleWorkspaceIdsChange,
       session.selectedRecipeName, session.setSelectedRecipeName, recipeOptions,
@@ -1246,6 +1274,7 @@ const ChatInterface = () => {
       t,
     ],
   );
+
 
   return (
     <div
@@ -1479,9 +1508,9 @@ const ChatInterface = () => {
           <ChatMessages
             chatId={session.activeChatId}
             messages={session.messages}
-            isStreaming={stream.isStreaming}
+            isStreaming={offline.enabled ? offline.running : stream.isStreaming}
             disableActionButtons={
-              stream.isDurableInteractionBlocked ||
+              offline.enabled || stream.isDurableInteractionBlocked ||
               stream.isTurnMutationBlocked
             }
             turnMutationPresentationByMessageId={
@@ -1494,11 +1523,13 @@ const ChatInterface = () => {
             onDeleteMessage={stream.deleteTurn}
             onResendMessage={stream.resendTurn}
             onEditMessage={stream.editTurn}
-            onToolConfirmationDecision={stream.handleToolConfirmationDecision}
-            toolConfirmationUiStateById={stream.toolConfirmationUiStateById}
+            onToolConfirmationDecision={offline.enabled ? offline.decide : stream.handleToolConfirmationDecision}
+            toolConfirmationUiStateById={offline.enabled
+              ? Object.fromEntries(Object.keys(offline.pending).map(id => [id, { status: "idle", resolved: false }]))
+              : stream.toolConfirmationUiStateById}
             onClarifyResolve={stream.onClarifyResolve}
             pendingToolConfirmationRequests={
-              stream.pendingToolConfirmationRequests
+              offline.enabled ? offline.pending : stream.pendingToolConfirmationRequests
             }
             pendingContinuationRequest={stream.pendingContinuationRequest}
             onContinuationDecision={stream.handleContinuationDecision}
@@ -1537,13 +1568,14 @@ const ChatInterface = () => {
               }}
             />
             <div style={{ position: "relative" }}>
-              <ChatInput {...sharedChatInputProps} />
+                <ChatInput {...sharedChatInputProps} />
             </div>
           </div>
         </>
       )}
       </div>
 
+      {(offline.enabled || offline.checking) && offline.error && <div role="alert" style={{ color: "var(--pupu-error, red)" }}>{offline.error}</div>}
       {/* Memory V2 P0 secret gate. Portalled by Modal, so it sits outside the
           chat layout; it receives only the six-field public gate object and
           never any message text. Close / ESC / backdrop all map to onCancel,

@@ -1,0 +1,136 @@
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { createOfflineHost } = require('../../main/services/openbox/offline');
+
+describe('offline Host bootstrap', () => {
+  let directory;
+  let configPath;
+  let originalFetch;
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-offline-test-'));
+    configPath = path.join(directory, 'bootstrap.json');
+    originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ state: 'running' }) }));
+  });
+  afterEach(() => {
+    global.fetch = originalFetch;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const host = () => createOfflineHost({ app: { isPackaged: false }, env: {
+    PUPU_OPENBOX_OFFLINE: '1', PUPU_OPENBOX_HOST_CONFIG: configPath,
+  } });
+  const write = value => fs.writeFileSync(configPath, JSON.stringify(value));
+
+  test.each([
+    [{ endpoint: 'http://127.0.0.1:43210', token: 'private-token' }, 43210],
+    [{ port: 12345, token: 'private-token' }, 12345],
+  ])('accepts the supported bootstrap shape %#', async (bootstrap, port) => {
+    write(bootstrap);
+    await expect(host().request('poll', { run_id: 'run' })).resolves.toEqual({ state: 'running' });
+    expect(global.fetch).toHaveBeenCalledWith(`http://127.0.0.1:${port}/v1/offline/poll`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer private-token' },
+      redirect: 'error', body: JSON.stringify({ run_id: 'run' }),
+    });
+  });
+
+  test.each([
+    { endpoint: 'http://user@127.0.0.1:80', token: 'x' },
+    { endpoint: 'http://127.0.0.1:80/path', token: 'x' },
+    { endpoint: 'http://127.0.0.1:80?x=1', token: 'x' },
+    { endpoint: 'http://127.0.0.1:80#fragment', token: 'x' },
+    { endpoint: 'http://127.0.0.2:80', token: 'x' },
+    { endpoint: 'http://localhost:80', token: 'x' },
+    { endpoint: 'https://127.0.0.1:80', token: 'x' },
+    { endpoint: 'http://127.0.0.1:0', token: 'x' },
+    { endpoint: 'http://127.0.0.1:65536', token: 'x' },
+    { endpoint: 'http://127.0.0.1:080', token: 'x' },
+    { endpoint: 'http://127.0.0.1:80', token: 'x', extra: true },
+    { port: 80, token: 'x', endpoint: 'http://127.0.0.1:80' },
+    { port: 80, token: '' },
+    null,
+  ])('rejects invalid bootstrap %# before network access', async bootstrap => {
+    write(bootstrap);
+    await expect(host().request('poll', {})).rejects.toThrow('Invalid offline Host config');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('packaged applications cannot use the offline Host', async () => {
+    write({ endpoint: 'http://127.0.0.1:80', token: 'x' });
+    const packaged = createOfflineHost({ app: { isPackaged: true }, env: { PUPU_OPENBOX_OFFLINE: '1', PUPU_OPENBOX_HOST_CONFIG: configPath } });
+    await expect(packaged.request('poll', {})).rejects.toThrow('disabled');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+});
+
+describe('packaged offline QA launcher', () => {
+  const crypto = require('crypto');
+  const { PassThrough } = require('stream');
+  const { EventEmitter } = require('events');
+  const files = ['openbox-host', 'node', 'assets/codex-acp-v2.12.1/dist/index.js',
+    'assets/codex-v0.172.0/codex-aarch64-apple-darwin', 'assets/codex-v0.172.0/codex-code-mode-host', 'assets/claude-v0.113.0/claude',
+    'assets/claude-v0.113.0/claude-agent-acp', 'fixtures/mcp', 'fixtures/vfkit', 'fixtures/alpine.iso',
+  'fixtures/sha256_callable.py', 'fixtures/readonly_block.py',
+  'fixtures/callable_contract.py', 'fixtures/lab.py'];
+  let directory, root, env, originalFetch;
+  beforeEach(() => {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-packaged-'));
+    root = path.join(directory, 'openbox-acp');
+    const sha256 = {};
+    for (const file of files) {
+      const target = path.join(root, file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, file);
+      sha256[file] = crypto.createHash('sha256').update(file).digest('hex');
+    }
+    fs.writeFileSync(path.join(root, 'qa-offline.json'), JSON.stringify({ schema: 1, purpose: 'local-offline-acceptance', sha256 }));
+    env = { PUPU_OPENBOX_OFFLINE: '1', PUPU_OPENBOX_OFFLINE_ENGINE: 'codex', PUPU_OPENBOX_OFFLINE_MODEL_PORT: '12345' };
+    originalFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ ok: true }) }));
+  });
+  afterEach(() => { global.fetch = originalFetch; fs.rmSync(directory, { recursive: true, force: true }); });
+  const make = spawnProcess => createOfflineHost({ app: { isPackaged: true, getPath: () => path.join(directory, 'profile') }, env, resourcesPath: directory, spawnProcess });
+  test('spawns pinned host with private pipe and stops it on close', async () => {
+    const child = new EventEmitter(); child.stdout = new PassThrough(); child.kill = jest.fn();
+    const spawnProcess = jest.fn(() => child);
+    const host = make(spawnProcess);
+    expect(host.enabled).toBe(true);
+    const result = host.request('poll', {});
+    child.stdout.write('{"endpoint":"http://127.0.0.1:2222","token":"secret"}\n');
+    await expect(result).resolves.toEqual({ ok: true });
+    expect(spawnProcess.mock.calls[0][0]).toBe(path.join(root, 'openbox-host'));
+    expect(spawnProcess.mock.calls[0][1]).toEqual(['--offline-acp', 'codex', path.join(directory, 'profile/openbox-offline/codex'), path.join(root, 'assets'), path.join(root, 'node'), path.join(root, 'fixtures/mcp'), path.join(root, 'fixtures/vfkit'), path.join(root, 'fixtures/alpine.iso'), '12345']);
+    expect(spawnProcess.mock.calls[0][2].env).toEqual({ PATH: '/usr/bin:/bin', HOME: path.join(directory, 'profile/openbox-offline/codex'), TMPDIR: path.join(directory, 'profile/openbox-offline/codex'), LANG: 'C' });
+    expect(global.fetch.mock.calls[0][1].headers.authorization).toBe('Bearer secret');
+    host.close(); expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+  test.each(['0', '65536', '0123', 'http://127.0.0.1:123', ''])('rejects malformed model port %s', port => {
+    env.PUPU_OPENBOX_OFFLINE_MODEL_PORT = port;
+    expect(make(jest.fn()).enabled).toBe(false);
+    expect(env.PUPU_OPENBOX_OFFLINE).toBeUndefined();
+  });
+  test('rejects unexpected top-level manifest fields before starting a process', () => {
+    const manifestPath = path.join(root, 'qa-offline.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    manifest.extra = true;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    const spawnProcess = jest.fn();
+    expect(make(spawnProcess).enabled).toBe(false);
+    expect(env.PUPU_OPENBOX_OFFLINE).toBeUndefined();
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+  test('rejects missing top-level manifest fields before starting a process', () => {
+    const manifestPath = path.join(root, 'qa-offline.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    delete manifest.purpose;
+    fs.writeFileSync(manifestPath, JSON.stringify(manifest));
+    expect(make(jest.fn()).enabled).toBe(false);
+    expect(env.PUPU_OPENBOX_OFFLINE).toBeUndefined();
+  });
+  test('rejects changed bundle before starting a process', () => {
+    fs.writeFileSync(path.join(root, 'openbox-host'), 'tampered');
+    const spawnProcess = jest.fn();
+    expect(make(spawnProcess).enabled).toBe(false);
+    expect(spawnProcess).not.toHaveBeenCalled();
+  });
+});

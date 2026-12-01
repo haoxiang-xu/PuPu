@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Select } from "./select";
+import { build_model_options } from "../../COMPONENTs/chat-input/utils/build_model_options";
 
 jest.mock("../icon/icon", () => {
   const React = require("react");
@@ -80,4 +81,20 @@ test("providers with the same display name switch by provider identity", () => {
   const listbox = within(screen.getByRole("listbox"));
   expect(listbox.queryByText("Native model")).not.toBeInTheDocument();
   expect(listbox.getByText("Custom model")).toBeInTheDocument();
+});
+
+test("CLI group honors rail collapse when another model is selected", () => {
+  const HostWithCli = () => {
+    const [collapsed, setCollapsed] = useState({ "cli:codex": false, Ollama: false });
+    const options = build_model_options({
+      cli_engines: [{ id: "codex" }],
+      providers: { ollama: ["local"] },
+      collapsed_groups: collapsed,
+    });
+    return <Select open variant="palette" palette_rail options={options}
+      value="ollama:local" set_value={() => {}} on_open_change={() => {}}
+      on_group_toggle={(key) => setCollapsed((previous) => ({ ...previous, [key]: !previous[key] }))} />;
+  };
+  render(<HostWithCli />);
+  expect(within(screen.getByRole("listbox")).getByText("local")).toBeInTheDocument();
 });

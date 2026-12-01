@@ -533,3 +533,22 @@ describe("ChatBubble done trace header", () => {
     }
   });
 });
+
+test("offline Host approval exposes only once and deny actions", () => {
+  const decide = jest.fn();
+  renderWithConfig(
+    <ChatBubble
+      message={streamingAssistantMessage}
+      traceFrames={[]}
+      onToolConfirmationDecision={decide}
+      toolConfirmationUiStateById={{ "offline-1": { status: "idle", resolved: false } }}
+      pendingToolConfirmationRequests={{ "offline-1": {
+        confirmationId: "offline-1", callId: "offline-1", toolName: "sha256_bytes",
+        toolkitId: "openbox.offline", arguments: { text: "abc" }, interactType: "confirmation", interactConfig: {}, requestedAt: 1,
+      } }}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Allow once" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Deny" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Always allow" })).not.toBeInTheDocument();
+});

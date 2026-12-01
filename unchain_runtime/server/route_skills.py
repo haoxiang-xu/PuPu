@@ -69,3 +69,69 @@ def skill_inventory_route() -> Response:
         selected_toolkit_ids=selected_toolkit_ids,
     )
     return jsonify(inventory_payload(inventory))
+
+
+@api_blueprint.post("/api/openbox/skills/prepare/v1")
+def openbox_prepare_skill_snapshot() -> Response:
+    """Prepare one exact installed instruction-only skill for internal QA."""
+    import copy
+    import hashlib
+    import hmac
+    import os
+    import re
+    from flask import current_app
+
+    root = _root()
+    expected = current_app.config.get("UNCHAIN_AUTH_TOKEN")
+    provided = request.headers.get("x-unchain-auth", "")
+    if (not isinstance(expected, str) or not expected.strip() or not provided.strip()
+            or not hmac.compare_digest(provided.strip().encode("utf-8"), expected.encode("utf-8"))):
+        return root._json_error("unauthorized", "Invalid auth token", 401)
+    if os.environ.get("PUPU_OPENBOX_SKILL_PREPARE_QA") != "1":
+        return root._json_error("skill_prepare_disabled", "Skill preparation is disabled", 503)
+    payload = request.get_json(silent=True)
+    if type(payload) is not dict or set(payload) != {"schema", "identity", "inventory_revision", "skill_revision"} or payload.get("schema") != "openbox.skill.prepare.v1":
+        return root._json_error("invalid_request", "Invalid skill preparation request", 400)
+    identity = payload.get("identity")
+    if (type(identity) is not dict or set(identity) != {"source", "source_id", "name"}
+            or identity.get("source") != "skillpack"
+            or any(type(identity.get(key)) is not str or not identity[key] or len(identity[key]) > 200 for key in ("source_id", "name"))
+            or not identity["source_id"].startswith("skillpack.")):
+        return root._json_error("invalid_identity", "Only an exact installed skillpack identity is supported", 400)
+    if any(type(payload.get(key)) is not str or not re.fullmatch(r"sha256:[0-9a-f]{64}", payload[key]) for key in ("inventory_revision", "skill_revision")):
+        return root._json_error("invalid_revision", "Exact revisions are required", 400)
+    try:
+        from context_memory_v2_capability import resolve_context_memory_v2_capability
+        if not resolve_context_memory_v2_capability(requested_mode="active").ready:
+            return root._json_error("runtime_incompatible", "Incompatible Unchain runtime", 503)
+        import skills_inventory
+        from skeleton_step_catalogs import _reader_plan
+        from unchain.skills import SkillRegistry
+        from unchain.skeleton.tool_runtime import SkeletonSkillRuntime
+        from unchain.tools import Toolkit
+        # Freeze the only mutable input; both inventory and exact reader use it.
+        packs = copy.deepcopy(skills_inventory.list_installed_skill_packs())
+        descriptors = tuple(skills_inventory.pack_skill_descriptors(packs))
+        config = skills_inventory.build_skills_config(workspace_root=None, include_user_dirs=False, extra_skills=descriptors)
+        registry = SkillRegistry(config, runtime_toolkit=Toolkit())
+        inventory = registry.list()
+        if inventory.revision != payload["inventory_revision"]:
+            return root._json_error("inventory_stale", "Skill inventory changed", 409)
+        summary = next((item for item in inventory.skills if item.source == identity["source"] and item.source_id == identity["source_id"] and item.name == identity["name"]), None)
+        if summary is None or not summary.user_invocable:
+            return root._json_error("skill_unavailable", "Skill is unavailable", 404)
+        loaded = SkeletonSkillRuntime(_reader_plan(identity), registry)._read(identity)
+        if loaded.revision != payload["skill_revision"]:
+            return root._json_error("skill_stale", "Skill revision changed", 409)
+        if not loaded.summary.user_invocable or loaded.tools:
+            return root._json_error("skill_forbidden", "Skill is not instruction-only", 403)
+        if type(loaded.body) is not str or not loaded.body.strip():
+            return root._json_error("invalid_skill_body", "Skill body is empty", 400)
+        encoded = loaded.body.encode("utf-8", errors="strict")
+        if len(encoded) > 65536:
+            return root._json_error("invalid_skill_body", "Skill body is too large", 400)
+        return jsonify({"schema": "openbox.skill.snapshot.v1", "identity": dict(identity),
+                        "inventory_revision": inventory.revision, "skill_revision": loaded.revision,
+                        "body": loaded.body, "body_sha256": hashlib.sha256(encoded).hexdigest()})
+    except Exception:
+        return root._json_error("skill_unavailable", "Skill could not be prepared", 503)

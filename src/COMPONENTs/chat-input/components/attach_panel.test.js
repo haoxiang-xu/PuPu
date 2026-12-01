@@ -1182,6 +1182,19 @@ describe("AttachPanel reasoning effort slider", () => {
   const slider = () => within(row()).getByRole("slider");
   const readout = () => within(row()).getByTestId("effort-readout");
 
+  test("native CLI effort values keep their labels and send the native value", () => {
+    const onSelectReasoningEffort = jest.fn();
+    renderPanel({
+      reasoningEffortOptions: [{ value: "native-a", name: "Quick native" }, { value: "native-b", name: "Deep native" }],
+      selectedReasoningEffort: null,
+      defaultReasoningEffort: "native-a",
+      onSelectReasoningEffort,
+    });
+    expect(readout()).toHaveTextContent("Quick native");
+    fireEvent.keyDown(slider(), { key: "ArrowRight" });
+    expect(onSelectReasoningEffort).toHaveBeenCalledWith("native-b");
+  });
+
   test("the track spans the declared levels and the well reads the chosen one, labelled short", () => {
     renderPanel({
       reasoningEffortOptions: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
