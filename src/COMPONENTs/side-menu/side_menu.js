@@ -38,10 +38,6 @@ import {
   importFromFile,
   importFromDroppedFile,
 } from "../../SERVICEs/chat_export";
-import {
-  readFeatureFlags,
-  subscribeFeatureFlags,
-} from "../../SERVICEs/feature_flags";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallback";
 import { SettingsModal } from "../settings/settings_modal";
@@ -260,7 +256,6 @@ const SideMenu = () => {
   const isDark = onThemeMode === "dark_mode";
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [toolkitOpen, setToolkitOpen] = useState(false);
-  const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [modelProvidersOpen, setModelProvidersOpen] = useState(false);
   const [modelProvidersInitialEntry, setModelProvidersInitialEntry] = useState(null);
@@ -325,10 +320,6 @@ const SideMenu = () => {
     backdropFilter: sidebarFilter,
     enabled: !resizingAgentsSidebar,
   });
-  const isAgentsEnabled = featureFlags.enable_user_access_to_agents === true;
-  const isCharactersEnabled =
-    featureFlags.enable_user_access_to_characters === true;
-  const isAgentModalEnabled = isAgentsEnabled || isCharactersEnabled;
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -350,17 +341,6 @@ const SideMenu = () => {
       }
     };
   }, []);
-
-  useEffect(() => {
-    setFeatureFlags(readFeatureFlags());
-    return subscribeFeatureFlags(setFeatureFlags);
-  }, []);
-
-  useEffect(() => {
-    if (!isAgentModalEnabled && inAgents) {
-      switchMode("chat");
-    }
-  }, [isAgentModalEnabled, inAgents, switchMode]);
 
   const closeContextMenu = useCallback(
     () => setContextMenu((c) => ({ ...c, visible: false })),
@@ -832,15 +812,13 @@ const SideMenu = () => {
                 iconSize: 16,
               }}
             />
-            {isAgentModalEnabled && (
-              <SideMenuDrillButton
-                icon="bot"
-                label={t("side_menu.agents")}
-                onClick={() => switchMode("agents")}
-                isDark={isDark}
-                testId="side-menu-agents-entry"
-              />
-            )}
+            <SideMenuDrillButton
+              icon="bot"
+              label={t("side_menu.agents")}
+              onClick={() => switchMode("agents")}
+              isDark={isDark}
+              testId="side-menu-agents-entry"
+            />
             {/* The section title with its action, like the Agents list's:
                 New chat lives here, not in the window's top bar. */}
             <div

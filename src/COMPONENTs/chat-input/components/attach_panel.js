@@ -47,10 +47,6 @@ import {
 import { emitModelCatalogRefresh } from "../../../SERVICEs/model_catalog_refresh";
 import { emitSkeletonLibraryRefresh } from "../../../SERVICEs/skeleton_library_refresh";
 import { hasContextCompositionEvidence } from "../../../SERVICEs/context_composition_v1";
-import {
-  readFeatureFlags,
-  subscribeFeatureFlags,
-} from "../../../SERVICEs/feature_flags";
 import ContextCompositionProgress from "./context_composition_progress";
 
 /* The Agent row's own value for "no Agent". A resource id can never be empty
@@ -669,7 +665,6 @@ const AttachPanel = forwardRef(({
     },
     [onWorkspaceIdsChange],
   );
-  const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
   const lastModelSelectorRefreshAt = useRef(0);
   const {
     toolkitOptions,
@@ -699,41 +694,8 @@ const AttachPanel = forwardRef(({
     handleToolkitsValueChange,
   ]);
   const { workspaceOptions } = useChatInputWorkspaces();
-  const isAgentsFeatureEnabled =
-    featureFlags.enable_user_access_to_agents === true;
   const hasActiveAgentRecipe =
-    isAgentsFeatureEnabled &&
     Boolean(selectedRecipeName && selectedRecipeName !== "Default");
-
-  useEffect(() => {
-    setFeatureFlags(readFeatureFlags());
-    return subscribeFeatureFlags(setFeatureFlags);
-  }, []);
-
-  useEffect(() => {
-    if (
-      !isAgentsFeatureEnabled &&
-      selectedRecipeName &&
-      selectedRecipeName !== "Default" &&
-      onSelectRecipe
-    ) {
-      onSelectRecipe("Default");
-    }
-  }, [isAgentsFeatureEnabled, onSelectRecipe, selectedRecipeName]);
-
-  /* The same rule for a Skeleton Agent: with the feature off there is no row
-     to change it from, and a selection nobody can see would keep deciding
-     what every message runs. Cleared rather than ignored, so the chat's own
-     record says what it runs. */
-  useEffect(() => {
-    if (
-      !isAgentsFeatureEnabled &&
-      selectedSkeletonAgentId &&
-      onSelectSkeletonAgent
-    ) {
-      onSelectSkeletonAgent("");
-    }
-  }, [isAgentsFeatureEnabled, onSelectSkeletonAgent, selectedSkeletonAgentId]);
 
   /* One Agent choice per chat, addressed by id.
      `AGENT_DEFAULT` is this control's own value for "no Agent", never an id:
@@ -856,7 +818,7 @@ const AttachPanel = forwardRef(({
      that can be opened is the smaller price. A character chat is excluded: it
      runs its character, the store forces its Agent id to "", and the model
      pill beside this row is hidden there too. */
-  const showAgentSelector = isAgentsFeatureEnabled && showModelSelector && agentSelectorWanted;
+  const showAgentSelector = showModelSelector && agentSelectorWanted;
 
   const handleAgentSelect = useCallback(
     (next) => {

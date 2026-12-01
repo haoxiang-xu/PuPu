@@ -20,6 +20,10 @@ const agentBuilderProfile = path.join(
   repoRoot,
   "docs/contracts/memory-v2/release-profile.agent-builder.v3.json",
 );
+const currentProfile = path.join(
+  repoRoot,
+  "docs/contracts/memory-v2/release-profile.all.v4.json",
+);
 
 const run = (script, args, environment) => spawnSync(process.execPath, [script, ...args], {
   cwd: repoRoot,
@@ -27,7 +31,7 @@ const run = (script, args, environment) => spawnSync(process.execPath, [script, 
   env: { ...process.env, ...environment },
 });
 
-test("Agent Builder release profile reaches the real build with exactly the shipping flags", () => {
+test("historical Agent Builder v3 profile still reaches the real build with its original flags", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-build-profile-agents-"));
   const snapshotPath = path.join(root, "snapshot.json");
   try {
@@ -81,7 +85,7 @@ test("Agent Builder release profile reaches the real build with exactly the ship
   }
 });
 
-test("Agent Builder release profile rejects incomplete, extended or noncanonical inputs", () => {
+test("historical Agent Builder v3 profile rejects incomplete, extended or noncanonical inputs", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-profile-v3-negative-"));
   const profile = JSON.parse(fs.readFileSync(agentBuilderProfile, "utf8"));
   const profilePath = path.join(root, "profile.json");
@@ -92,6 +96,74 @@ test("Agent Builder release profile rejects incomplete, extended or noncanonical
       { ...profile, feature_flags: missingFlags },
       { ...profile, feature_flags: { ...profile.feature_flags, enable_unknown: true } },
       { ...profile, feature_flags: { ...profile.feature_flags, enable_user_access_to_agents: "true" } },
+      { ...profile, schema: "pupu.memory-v2-release-profile.v99" },
+      { ...profile, extra: true },
+      { ...profile, sidecar_environment: { ...profile.sidecar_environment, extra: "all" } },
+      { ...profile, sidecar_environment: { ...profile.sidecar_environment, PUPU_MEMORY_V2_MODE: "unexpected" } },
+    ];
+    for (const [index, changed] of cases.entries()) {
+      fs.writeFileSync(profilePath, JSON.stringify(changed));
+      const outPath = path.join(root, `snapshot-${index}.json`);
+      const rejected = run(writeSnapshot, ["--profile", profilePath, "--out", outPath]);
+      assert.notEqual(rejected.status, 0);
+      assert.match(rejected.stderr, /invalid schema or Memory V2 environment|environment is not canonical/);
+      assert.equal(fs.existsSync(outPath), false);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("current release profile omits the retired Agents switch through the real snapshot and build", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-profile-v4-"));
+  const snapshotPath = path.join(root, "snapshot.json");
+  try {
+    const produced = run(writeSnapshot, ["--profile", currentProfile, "--out", snapshotPath], {
+      PUPU_FEATURE_MEMORY_V2: "shadow",
+      PUPU_MEMORY_V2_MODE: "shadow",
+    });
+    assert.equal(produced.status, 0, produced.stderr);
+    const firstBytes = fs.readFileSync(snapshotPath, "utf8");
+    const { _pupu_memory_v2_release: release, ...flags } = JSON.parse(firstBytes);
+    const expected = {
+      enable_user_access_to_characters: false,
+      enable_custom_model_providers: false,
+      enable_computer_use: false,
+    };
+    assert.deepEqual(flags, expected);
+    assert.equal(release.sidecar_environment.PUPU_FEATURE_MEMORY_V2, "all");
+    assert.equal(release.sidecar_environment.PUPU_MEMORY_V2_MODE, "all");
+    assert.equal(release.sidecar_environment.PUPU_MEMORY_V2_CANARY_PERCENT, "100");
+    const built = run(buildWeb, ["--print-flags"], {
+      PUPU_VERSION_PREPARED: "1",
+      PUPU_BUILD_FEATURE_SNAPSHOT_PATH: snapshotPath,
+      REACT_APP_BUILD_FEATURE_FLAGS: JSON.stringify({ enable_user_access_to_agents: false }),
+    });
+    assert.equal(built.status, 0, built.stderr);
+    assert.deepEqual(JSON.parse(built.stdout), expected);
+    assert.equal(run(writeSnapshot, ["--profile", currentProfile, "--out", snapshotPath]).status, 0);
+    assert.equal(fs.readFileSync(snapshotPath, "utf8"), firstBytes);
+    const workflow = fs.readFileSync(path.join(repoRoot,
+      ".github/workflows/_shared-release-deterministic.yml"), "utf8");
+    assert.match(workflow, /--profile docs\/contracts\/memory-v2\/release-profile\.all\.v4\.json/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("current v4 release profile rejects retired, missing, unknown and malformed flag fields", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-profile-v4-negative-"));
+  const profile = JSON.parse(fs.readFileSync(currentProfile, "utf8"));
+  const profilePath = path.join(root, "profile.json");
+  try {
+    const missingFlags = { ...profile.feature_flags };
+    delete missingFlags.enable_computer_use;
+    const cases = [
+      { ...profile, feature_flags: missingFlags },
+      ...[true, false].map((value) => ({ ...profile,
+        feature_flags: { ...profile.feature_flags, enable_user_access_to_agents: value } })),
+      { ...profile, feature_flags: { ...profile.feature_flags, enable_unknown: true } },
+      { ...profile, feature_flags: { ...profile.feature_flags, enable_computer_use: "false" } },
       { ...profile, schema: "pupu.memory-v2-release-profile.v99" },
       { ...profile, extra: true },
       { ...profile, sidecar_environment: { ...profile.sidecar_environment, extra: "all" } },
