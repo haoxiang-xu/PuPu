@@ -1,0 +1,10 @@
+{
+  "source": "/Users/red/Desktop/GITRepo/pupu-release-v0.2.0",
+  "original_tag_object": "a8556a977c342bd11ae164cf1447ee3532876e9e",
+  "peeled_commit": "79b466f126ffa859611d35cb57611ed876a1c083",
+  "metadata_file": "/Users/red/.codex/artifacts/repo-cleanup-20261130/pupu-archival/standalone-old-tag-a8556a977c342bd11ae164cf1447ee3532876e9e.tag-object",
+  "sha256": "5fa5cb42c271dc48f7e37d9dfe1e2f743d99bac4e04601dd766b8866059fc2db",
+  "bytes": 171,
+  "reconstruction": "git hash-object -t tag -w --stdin < <metadata_file>; assert resulting object ID equals original_tag_object. No existing tag is modified.",
+  "original_tag_modified": false
+}
