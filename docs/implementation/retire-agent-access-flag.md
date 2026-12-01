@@ -16,7 +16,8 @@ callers. This is not an all-clear: literal/import inspection confirms the
 configuration container, workspace host, chat input and Dev settings consumers.
 Focused component tests cover the three actual UI gates.
 
-Precommit all/compare graph analysis reports HIGH (10 symbols, 8 processes),
+Precommit all/compare graph analysis reports HIGH (18 symbols, 8 processes,
+15 changed files after staging the new profile and plan),
 not LOW. The complete raw result contains neither a partial nor a truncated
 signal. All eight reported flows start at AttachPanel: one reaches the unchanged
 context-composition evidence validator; seven run through the removed
