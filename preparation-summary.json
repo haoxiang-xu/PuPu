@@ -1,0 +1,90 @@
+{
+  "schema": "pupu.adjacent-source-copy-preparation.v1",
+  "prepared_at": "2026-12-01T03:18:24.505910+00:00",
+  "status": "READY_FOR_ROOT_ARCHIVAL_NO_UPLOAD_PERFORMED",
+  "app_roots": [
+    "/Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app",
+    "/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124/app",
+    "/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/app"
+  ],
+  "record_count": 7846,
+  "unique_blob_count": 319,
+  "unique_payload_bytes": 10461095,
+  "selection_reasons": {
+    "ALREADY_PRESERVED_EXACT_PUBLIC_SOURCE_BLOB": 6764,
+    "root_not_source_selection": 7,
+    "private_config_database_key_or_generated_file": 29,
+    "selected_text": 870,
+    "selected_sanitized_text": 48,
+    "non_source_or_dependency_binary": 33,
+    "runtime_capture_or_report": 75,
+    "dependency_profile_generated_or_capture_path": 20
+  },
+  "errors": [],
+  "no_original_mutations": true,
+  "no_dependencies_profiles_databases_or_symlinks_read": true,
+  "no_app_execution_or_upload": true,
+  "limit_bytes_per_file": 20971519,
+  "archive_validation": "UNVALIDATED_SOURCE_RECOVERY_ONLY",
+  "public_source_anchors": [
+    {
+      "ref": "refs/heads/dev",
+      "sha": "9e20cebcc7193ff30c7d7ca21da1e2dc74b392bf"
+    },
+    {
+      "ref": "refs/heads/main",
+      "sha": "42325c7a758ff6cf53b640ada455cb4bfd9aa396"
+    }
+  ],
+  "exact_public_source_references": 6764,
+  "novel_selected_references": 918,
+  "redacted_novel_references": 48,
+  "owned_redundant_payload_bytes_removed": 233124972,
+  "original_inputs_unchanged": true,
+  "large_fonts_preserved_by_public_blob_identity_not_new_payload": true,
+  "completed_at": "2026-12-01T03:24:18.509670+00:00",
+  "initial_selected_references": 7646,
+  "initial_redacted_references": 321,
+  "selected_references": 918,
+  "preserved_references": 7682,
+  "file_map": {
+    "path": "file-map.jsonl.gz",
+    "bytes": 742209,
+    "sha256": "0724cf7eac33ef236db9416eaed8ad14b84240ac4a1fdd4934f1a34687550bde",
+    "uncompressed_sha256": "cdbb9bdfec1899896db41a2a51b7a0deb7edc7865c255c5b66aa32baad19dd2d",
+    "records": 7846
+  },
+  "final_gitleaks": {
+    "exit_code": 0,
+    "findings": 0,
+    "version": "8.30.1",
+    "report_sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570",
+    "raw_redacted_audit_report": "/Users/red/.codex/artifacts/repo-cleanup-20261130/adjacent-app-source-gitleaks-final.json"
+  },
+  "post_scan_redactions": [
+    {
+      "old_payload_sha256": "9e0e8eec68becd60c1945f93699b678bcb49678cc0925c51090e356d94378a90",
+      "new_payload_sha256": "334fe43d03e0ca73831ef8e7205f6b06783c9b5dda7995dcd728edee86c59634",
+      "relative_source_paths": [
+        "src/locales/fr.json"
+      ],
+      "rule_id": "generic-api-key",
+      "line": 101,
+      "affected_references": 1,
+      "method": "Conservative JSON-value-only replacement; key, JSON validity and physical lines preserved; no original app file changed.",
+      "literal_values_printed": false
+    },
+    {
+      "old_payload_sha256": "f581868e4b52d86430491f2d301a6cc05f628bdad3fcdb1581baae581fa90562",
+      "new_payload_sha256": "315b5a09b05515d0a8dce8d5879cf202fe1817dbf0dbb68accaf669113dd388a",
+      "relative_source_paths": [
+        "src/locales/fr.json"
+      ],
+      "rule_id": "generic-api-key",
+      "line": 101,
+      "affected_references": 2,
+      "method": "Conservative JSON-value-only replacement; key, JSON validity and physical lines preserved; no original app file changed.",
+      "literal_values_printed": false
+    }
+  ]
+}
