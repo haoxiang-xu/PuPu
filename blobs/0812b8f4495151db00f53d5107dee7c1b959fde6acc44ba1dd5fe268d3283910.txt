@@ -1,0 +1,18 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+index 58228f53..7ae57348 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+@@ -93,10 +93,10 @@ describe("the graph is drawn from the document plus a separate layout", () => {
+ 
+   test("a node type this build cannot draw still appears", () => {
+     const d = doc();
+-    /* Code and Workflow Call gained drawings with #357; a Hooks Pool has none yet. */
+-    d.nodes.push({ id: "c1", type: "hooks_pool", config: {} });
++    /* Every native type has a drawing since #357; a type this build does not know still appears. */
++    d.nodes.push({ id: "c1", type: "some_future_step", config: {} });
+     show(d);
+-    expect(screen.getByTestId("node-c1").textContent).toMatch(/hooks_pool/);
++    expect(screen.getByTestId("node-c1").textContent).toMatch(/some_future_step/);
+   });
+ });
+ 

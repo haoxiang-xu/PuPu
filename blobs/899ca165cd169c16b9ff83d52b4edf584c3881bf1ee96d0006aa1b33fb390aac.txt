@@ -1,0 +1,193 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+import { ConfigContext, LocaleContext } from "../../CONTAINERs/config/context";
+import defaultTheme from "../../BUILTIN_COMPONENTs/theme/default_mini_theme.json";
+import api from "../../SERVICEs/api";
+import { subscribeModelCatalogRefresh } from "../../SERVICEs/model_catalog_refresh";
+import { subscribeToolkitCatalogRefresh } from "../../SERVICEs/toolkit_catalog_refresh";
+import ChatInput from "./chat_input";
+
+// Exercise the real wrapper, controller, DOM view and catalog hooks. Only
+// external catalog/configuration sources are isolated from the backend.
+jest.mock("../../SERVICEs/api", () => ({
+  __esModule: true,
+  default: {
+    ollama: { listChatModels: jest.fn() },
+    unchain: {
+      listToolModalCatalog: jest.fn(),
+      getModelCatalog: jest.fn(),
+    },
+  },
+}));
+
+jest.mock("../../SERVICEs/provider_secret_status", () => ({
+  providerSecretConfigured: jest.fn(() => false),
+}));
+
+jest.mock("../../SERVICEs/custom_provider_store", () => ({
+  ...jest.requireActual("../../SERVICEs/custom_provider_store"),
+  readRuntimeProviderDefinitions: jest.fn(() => []),
+}));
+
+jest.mock("../../SERVICEs/model_catalog_refresh", () => ({
+  subscribeModelCatalogRefresh: jest.fn(() => jest.fn()),
+  emitModelCatalogRefresh: jest.fn(),
+}));
+
+jest.mock("../../SERVICEs/toolkit_catalog_refresh", () => ({
+  subscribeToolkitCatalogRefresh: jest.fn(() => jest.fn()),
+  emitToolkitCatalogRefresh: jest.fn(),
+}));
+
+const MODEL_CATALOG = {
+  providers: { ollama: ["model-a", "model-b"] },
+};
+
+const renderControlledComposer = (initialProps = {}) => {
+  let currentProps = {
+    value: "Draft with a selection",
+    onChange: jest.fn(),
+    onSend: jest.fn(),
+    onStop: jest.fn(),
+    modelCatalog: MODEL_CATALOG,
+    selectedModelId: "ollama:model-a",
+    ...initialProps,
+  };
+  const element = () => (
+    <ConfigContext.Provider
+      value={{ theme: defaultTheme.dark_mode, onThemeMode: "dark_mode" }}
+    >
+      <LocaleContext.Provider value={{ locale: "en" }}>
+        <ChatInput {...currentProps} />
+      </LocaleContext.Provider>
+    </ConfigContext.Provider>
+  );
+  const rendered = render(element());
+  return {
+    ...rendered,
+    update: (nextProps) => {
+      currentProps = { ...currentProps, ...nextProps };
+      rendered.rerender(element());
+    },
+  };
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  subscribeModelCatalogRefresh.mockImplementation(() => jest.fn());
+  subscribeToolkitCatalogRefresh.mockImplementation(() => jest.fn());
+  api.ollama.listChatModels.mockResolvedValue([
+    { name: "model-a" },
+    { name: "model-b" },
+  ]);
+  api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [] });
+  api.unchain.getModelCatalog.mockResolvedValue(MODEL_CATALOG);
+});
+
+test("external controlled and presentation updates do not echo edits or remount the textarea", async () => {
+  const onChange = jest.fn();
+  const composer = renderControlledComposer({ onChange });
+  const textarea = screen.getByRole("textbox");
+  await waitFor(() => expect(api.ollama.listChatModels).toHaveBeenCalledTimes(1));
+
+  act(() => {
+    textarea.focus();
+    textarea.setSelectionRange(3, 8);
+  });
+  composer.update({
+    selectedModelId: "ollama:model-b",
+    sendDisabled: true,
+    modelSelectDisabled: true,
+    toolSelectDisabled: true,
+    disclaimer: "The business controller changed its gates.",
+  });
+
+  expect(screen.getByRole("textbox")).toBe(textarea);
+  expect(composer.container.querySelectorAll("textarea")).toHaveLength(1);
+  expect(textarea).toHaveFocus();
+  expect(textarea.selectionStart).toBe(3);
+  expect(textarea.selectionEnd).toBe(8);
+  expect(screen.getByRole("combobox")).toHaveTextContent("model-b");
+  expect(onChange).not.toHaveBeenCalled();
+
+  composer.update({ value: "A different canonical draft from the parent" });
+  expect(screen.getByRole("textbox")).toBe(textarea);
+  expect(textarea).toHaveValue("A different canonical draft from the parent");
+  expect(textarea).toHaveFocus();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test("edits and Enter use the latest callbacks while composition and updated send gates suppress sending", async () => {
+  const oldChange = jest.fn();
+  const oldSend = jest.fn();
+  const latestChange = jest.fn();
+  const latestSend = jest.fn();
+  const composer = renderControlledComposer({
+    onChange: oldChange,
+    onSend: oldSend,
+    showAttachments: false,
+  });
+  const textarea = screen.getByRole("textbox");
+  await waitFor(() => expect(api.ollama.listChatModels).toHaveBeenCalledTimes(1));
+
+  composer.update({ onChange: latestChange, onSend: latestSend });
+  fireEvent.change(textarea, { target: { value: "A user edit" } });
+  expect(latestChange).toHaveBeenCalledTimes(1);
+  expect(latestChange).toHaveBeenCalledWith("A user edit");
+  expect(oldChange).not.toHaveBeenCalled();
+
+  fireEvent.compositionStart(textarea);
+  fireEvent.keyDown(textarea, { key: "Enter", isComposing: true });
+  expect(latestSend).not.toHaveBeenCalled();
+  fireEvent.compositionEnd(textarea);
+  fireEvent.keyDown(textarea, { key: "Enter", shiftKey: true });
+  expect(latestSend).not.toHaveBeenCalled();
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  expect(latestSend).toHaveBeenCalledTimes(1);
+
+  composer.update({ sendDisabled: true });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  expect(latestSend).toHaveBeenCalledTimes(1);
+  composer.update({ sendDisabled: false });
+  fireEvent.keyDown(textarea, { key: "Enter" });
+  expect(latestSend).toHaveBeenCalledTimes(2);
+  expect(oldSend).not.toHaveBeenCalled();
+  expect(screen.getByRole("textbox")).toBe(textarea);
+});
+
+test("presentation updates retain one catalog subscription, refresh on the existing source, and clean up once", async () => {
+  const composer = renderControlledComposer();
+  const textarea = screen.getByRole("textbox");
+  await waitFor(() => expect(api.ollama.listChatModels).toHaveBeenCalledTimes(1));
+  expect(subscribeModelCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(subscribeToolkitCatalogRefresh).toHaveBeenCalledTimes(1);
+  const modelRefresh = subscribeModelCatalogRefresh.mock.calls[0][0];
+  const toolkitRefresh = subscribeToolkitCatalogRefresh.mock.calls[0][0];
+  const modelUnsubscribe = subscribeModelCatalogRefresh.mock.results[0].value;
+  const toolkitUnsubscribe = subscribeToolkitCatalogRefresh.mock.results[0].value;
+
+  composer.update({ value: "Changed by the canonical parent", disclaimer: "Notice one" });
+  composer.update({ selectedModelId: "ollama:model-b", sendDisabled: true });
+  composer.update({ sendDisabled: false, disclaimer: "Notice two" });
+  expect(screen.getByRole("textbox")).toBe(textarea);
+  expect(subscribeModelCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(subscribeToolkitCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(modelUnsubscribe).not.toHaveBeenCalled();
+  expect(toolkitUnsubscribe).not.toHaveBeenCalled();
+  expect(api.ollama.listChatModels).toHaveBeenCalledTimes(1);
+  expect(api.unchain.listToolModalCatalog).not.toHaveBeenCalled();
+
+  await act(async () => {
+    modelRefresh();
+    await toolkitRefresh();
+  });
+  await waitFor(() => expect(api.ollama.listChatModels).toHaveBeenCalledTimes(2));
+  expect(api.unchain.listToolModalCatalog).toHaveBeenCalledTimes(1);
+  expect(subscribeModelCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(subscribeToolkitCatalogRefresh).toHaveBeenCalledTimes(1);
+
+  composer.unmount();
+  expect(modelUnsubscribe).toHaveBeenCalledTimes(1);
+  expect(toolkitUnsubscribe).toHaveBeenCalledTimes(1);
+});

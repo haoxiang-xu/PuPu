@@ -1,0 +1,14 @@
+diff --git a/src/locales/ru.json b/src/locales/ru.json
+index 2601debd..1c2e52b7 100644
+--- a/src/locales/ru.json
++++ b/src/locales/ru.json
+@@ -572,6 +572,9 @@
+     "no_results": "Нет результатов"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "Эта задача пока не может принимать сообщения. Ваше сообщение сохранено для следующего хода."
++    },
+     "placeholder": "Сообщение для PuPu...",
+     "minimap": {
+       "top": "Начало",

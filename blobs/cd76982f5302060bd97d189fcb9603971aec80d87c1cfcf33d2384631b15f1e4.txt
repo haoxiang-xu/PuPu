@@ -1,0 +1,1 @@
+{"baseRefName":"dev","headRefName":"codex/ticket-387-openai-claude-catalogs","headRefOid":"bf5b816577d6e3f987b479f626b12b5789ab517c","state":"OPEN","url":"https://github.com/haoxiang-xu/PuPu/pull/485"}

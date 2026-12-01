@@ -1,0 +1,22 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+index 5599cb4a..89bdd80d 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+@@ -483,10 +483,14 @@ describe("Home centers this graph's own Start", () => {
+     expect(lastProps.reset_focus_node_id).toBe("entry");
+   });
+ 
+-  test("the control asks for it", () => {
+-    show(sub());
++  test("the page's Home control asks for it, and opening the canvas does not", () => {
++    /* Home lives in the control center now (the unified design), so the page
++       bumps a token; the canvas centers on each new value, never on mount. */
++    const view = show(sub());
+     const before = lastProps.reset_token;
+-    fireEvent.click(screen.getByLabelText("Center this graph"));
++    view.rerender(<ConfigContext.Provider value={cfg}><SkeletonCanvas resourceId="r" document={sub()} onSelectNode={() => {}} isDark={false} homeToken={1} /></ConfigContext.Provider>);
++    expect(lastProps.reset_token).toBe(before + 1);
++    view.rerender(<ConfigContext.Provider value={cfg}><SkeletonCanvas resourceId="r" document={sub()} onSelectNode={() => {}} isDark={false} homeToken={1} /></ConfigContext.Provider>);
+     expect(lastProps.reset_token).toBe(before + 1);
+   });
+ 

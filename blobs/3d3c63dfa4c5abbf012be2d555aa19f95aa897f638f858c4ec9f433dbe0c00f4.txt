@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/gitnexus-impact-analysis b/.claude/skills/gitnexus-impact-analysis
+new file mode 120000
+index 0000000..be83d6b
+--- /dev/null
++++ b/.claude/skills/gitnexus-impact-analysis
+@@ -0,0 +1 @@
++../../.agents/skills/gitnexus-impact-analysis
+\ No newline at end of file

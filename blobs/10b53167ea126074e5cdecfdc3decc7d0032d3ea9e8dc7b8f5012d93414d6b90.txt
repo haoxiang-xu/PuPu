@@ -1,0 +1,25 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+index a4df9418..c65905f8 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+@@ -18,6 +18,7 @@ import ToolCallSection from "./tool_call_section";
+ import SkillReadSection from "./skill_read_section";
+ import CodeSection from "./code_section";
+ import WorkflowCallSection from "./workflow_call_section";
++import HooksPoolSection from "./hooks_pool_section";
+ import { pinned_reference } from "../workflow_call_config";
+ import { useWorkflowVersions } from "../workflow_versions";
+ import { code_settings } from "../code_config";
+@@ -297,6 +298,12 @@ export default function DetailPanel({
+                 so it carries no execution IO at all — the sections around
+                 this one render nothing for it — and what it does carry is
+                 invisible to every boundary before Run. */}
++            {/* A Hooks Pool attaches to an Agent like the other pools and
++                carries no execution IO (#357). */}
++            {skeleton_node.type === "hooks_pool" && (
++              <HooksPoolSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
++                document={document} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
++            )}
+             {skeleton_node.type === "toolkit_pool" && (
+               <ToolkitPoolSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
+                 document={document} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />

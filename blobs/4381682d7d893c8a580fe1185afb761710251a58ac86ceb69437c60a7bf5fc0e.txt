@@ -1,0 +1,525 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page.js b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+index ca777b84..1af3c1d6 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+@@ -8,16 +8,30 @@ import React, {
+ } from "react";
+ import { ConfigContext } from "../../../CONTAINERs/config/context";
+ import DetailPanel from "./recipes_page/detail_panel/detail_panel";
+-import SkeletonSaveBar from "./recipes_page/skeleton_save_bar";
++import Button from "../../../BUILTIN_COMPONENTs/input/button";
++import {
++  AboveControls,
++  CanvasCaptionChip,
++  CanvasControlCenter,
++  CanvasMessageStrip,
++  ControlPopover,
++  FloatingBreadcrumb,
++  FloatingDetailShell,
++  VISUALLY_HIDDEN,
++} from "./recipes_page/canvas_chrome";
++import SkeletonRunMenu, { RunTrigger } from "./recipes_page/skeleton_run_menu";
+ import useSkeletonResource from "./recipes_page/use_skeleton_resource";
++import SkeletonCanvas from "./recipes_page/skeleton_canvas";
++import { apply_graph_command } from "./recipes_page/skeleton_graph_commands";
+ import {
++  SESSION_STATUS,
+   can_convert_legacy_pools,
++  can_redo,
++  can_save,
++  can_undo,
++  conflict_message,
+   diagnostics_are_current,
+ } from "./recipes_page/skeleton_resource_session";
+-import SkeletonCanvas from "./recipes_page/skeleton_canvas";
+-import { apply_graph_command } from "./recipes_page/skeleton_graph_commands";
+-import SkeletonDrillBreadcrumb from "./recipes_page/skeleton_drill_breadcrumb";
+-import { SESSION_STATUS } from "./recipes_page/skeleton_resource_session";
+ import { why_not_a_subagent } from "./recipes_page/skeleton_subagent_eligibility";
+ import {
+   copySkeletonLayout,
+@@ -88,47 +102,58 @@ import {
+  * the whole sitting — the unsaved document, the token, the dirty flag, the
+  * selection — because going back is navigation and must not re-read. */
+ 
+-const PANEL = (isDark) => ({
+-  display: "flex",
+-  flexDirection: "column",
+-  gap: 10,
+-  padding: 12,
+-  height: "100%",
+-  minHeight: 0,
+-  boxSizing: "border-box",
++/* The page is the canvas: everything else floats over it (see canvas_chrome). */
++const PAGE = (isDark) => ({
++  position: "absolute",
++  inset: 0,
++  overflow: "hidden",
+   color: "var(--pupu-text)",
+   backgroundColor: isDark ? "var(--pupu-background)" : "var(--pupu-background)",
+ });
+ 
+-/* One frozen list, so an unchecked draft hands the panel the same value every
+-   render rather than a new empty array. */
+-const NOTHING_CHECKED = Object.freeze([]);
+-
+-const NOTE = { fontSize: 11, color: "#86868b", lineHeight: 1.45 };
+-
+-const NOTICE = {
+-  fontSize: 11,
+-  lineHeight: 1.5,
+-  color: "rgba(176,32,32,0.95)",
+-  flexShrink: 0,
++const CANVAS_FRAME = {
++  position: "absolute",
++  inset: 0,
++  display: "flex",
++  flexDirection: "column",
+ };
+ 
+-const ROW = (isDark, selected) => ({
++/* What stands in for the canvas while there is none: opening, or a resource
++   that could not be opened. */
++const CENTERED = {
++  position: "absolute",
++  inset: 0,
+   display: "flex",
+   alignItems: "center",
+-  gap: 8,
+-  padding: "5px 9px",
+-  borderRadius: 6,
+-  cursor: "pointer",
+-  fontSize: 11.5,
+-  background: selected
+-    ? isDark
+-      ? "rgba(255,255,255,0.07)"
+-      : "rgba(0,0,0,0.05)"
+-    : "transparent",
++  justifyContent: "center",
++  padding: 24,
++  textAlign: "center",
++  pointerEvents: "none",
++};
++
++/* Used when the page is shown without the Agents page around it (its own
++   tests): a detail panel at the legacy minimum, with nothing to drag. */
++const DEFAULT_CHROME = Object.freeze({
++  crumbTop: 20,
++  crumbLeft: 14,
++  detail: Object.freeze({ width: 300, minWidth: 300, resizing: false }),
+ });
+ 
+-export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledChange }) {
++/* One frozen list, so an unchecked draft hands the panel the same value every
++   render rather than a new empty array. */
++const NOTHING_CHECKED = Object.freeze([]);
++
++const NOTE = { fontSize: 11, color: "#86868b", lineHeight: 1.45 };
++
++export default function SkeletonResourcePage({
++  resourceId,
++  newDraft,
++  onDrilledChange,
++  onDirtyChange,
++  /* Where the shared chrome sits on the Agents page, and the detail panel's
++     width there (one width for both canvases). */
++  chrome = DEFAULT_CHROME,
++}) {
+   const cfg = useContext(ConfigContext);
+   const isDark = cfg?.onThemeMode === "dark_mode";
+   const {
+@@ -139,6 +164,8 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+     restore,
+     edit,
+     editCurrent,
++    undo,
++    redo,
+     save,
+     keepMine,
+     takeTheirs,
+@@ -146,6 +173,10 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+     convertLegacyPools,
+   } = useSkeletonResource();
+   const [selectedNodeId, setSelectedNodeId] = useState(null);
++  /* The control center's: Home, the Run menu, and an edit the canvas refused. */
++  const [homeToken, setHomeToken] = useState(0);
++  const [runOpen, setRunOpen] = useState(false);
++  const [canvasProblem, setCanvasProblem] = useState(null);
+   /* The graphs left behind, outermost first. */
+   const [drillFrames, setDrillStack] = useState([]);
+   /* Where inside THIS resource's document the open graph sits: one step per
+@@ -235,6 +266,12 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+   useEffect(() => {
+     if (typeof onDrilledChange === "function") onDrilledChange(drilled);
+   }, [drilled, onDrilledChange]);
++  /* Whether the open resource holds work the store does not have yet. The
++     Agents explorer asks before renaming or archiving it, because both are
++     writes to the stored version that this editor would then conflict with. */
++  useEffect(() => {
++    if (typeof onDirtyChange === "function") onDirtyChange(Boolean(session.dirty));
++  }, [session.dirty, onDirtyChange]);
+ 
+   /* What is on screen: this resource's own graph, or the embedded graph the
+      steps reach. */
+@@ -253,7 +290,6 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+     setNotices([lost]);
+   }, [lost]);
+ 
+-  const nodes = (document && document.nodes) || [];
+   const resource_label = graph_label(resource_document, session.resource_id);
+   const shown_label = graph_label(document, session.resource_id);
+ 
+@@ -552,6 +588,13 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+       if (event.key !== "Escape") return;
+       const tag = window.document.activeElement?.tagName;
+       if (tag === "INPUT" || tag === "TEXTAREA") return;
++      /* An open Run menu is the nearest thing to close. */
++      if (runOpen) {
++        setRunOpen(false);
++        event.preventDefault();
++        event.stopPropagation();
++        return;
++      }
+       if (drill_up() === true) {
+         event.preventDefault();
+         event.stopPropagation();
+@@ -559,126 +602,237 @@ export default function SkeletonResourcePage({ resourceId, newDraft, onDrilledCh
+     };
+     window.document.addEventListener("keydown", onKey);
+     return () => window.document.removeEventListener("keydown", onKey);
+-  }, [drill_up]);
++  }, [drill_up, runOpen]);
++
++  /* Undo and redo, from the keyboard as well as the control center — the
++     legacy canvas's keys. A field being typed in keeps its own. */
++  useEffect(() => {
++    const onKey = (event) => {
++      const active = window.document.activeElement;
++      const tag = active?.tagName;
++      if (tag === "INPUT" || tag === "TEXTAREA" || active?.isContentEditable) return;
++      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
++      const key = typeof event.key === "string" ? event.key.toLowerCase() : "";
++      if (key === "z" && !event.shiftKey) {
++        event.preventDefault();
++        undo();
++      } else if ((key === "z" && event.shiftKey) || (event.ctrlKey && key === "y")) {
++        event.preventDefault();
++        redo();
++      }
++    };
++    window.addEventListener("keydown", onKey);
++    return () => window.removeEventListener("keydown", onKey);
++  }, [undo, redo]);
++
++  /* What the control center says belongs to the graph on screen: another
++     resource or another graph inside this one starts without it. */
++  useEffect(() => {
++    setRunOpen(false);
++  }, [session.open_id]);
++  useEffect(() => {
++    setCanvasProblem(null);
++  }, [session.open_id, steps]);
+ 
+   const crumbs = drilled ? drill_crumbs(stack, shown_label) : [];
+   /* The sentence for a graph that has just gone is said in the same render
+      that stops showing it, rather than one commit later. */
+   const shown_notices = notices_still_true(lost === null ? notices : [lost], session);
+ 
+-  return (
+-    <div style={PANEL(isDark)} data-testid="skeleton-resource-page">
+-      <SkeletonSaveBar
+-        session={session}
+-        isDark={isDark}
+-        onSave={handleSave}
+-        onKeepMine={keepMine}
+-        onTakeTheirs={takeTheirs}
+-        onPreflight={preflight}
+-      />
++  const ready = session.status === SESSION_STATUS.READY;
++  const conflict = conflict_message(session);
++  const detail = (chrome && chrome.detail) || DEFAULT_CHROME.detail;
++  const messages = [
++    session.error
++      ? { text: session.error.message || session.error.code, testId: "skeleton-save-error" }
++      : null,
++    canvasProblem ? { text: canvasProblem, testId: "skeleton-graph-problem" } : null,
++    shown_notices.length > 0
++      ? {
++          testId: "skeleton-drill-notice",
++          text: shown_notices.map((message, index) => <div key={index}>{message}</div>),
++        }
++      : null,
++  ].filter(Boolean);
++  const showRun = runOpen && ready;
+ 
+-      {drilled && (
+-        <SkeletonDrillBreadcrumb
+-          crumbs={crumbs}
++  return (
++    <div style={PAGE(isDark)} data-testid="skeleton-resource-page">
++      {/* The canvas takes its height by growing (`flex: 1`), so it needs a
++          flex column that fills the page to grow into. Without it the graph
++          was drawn 0px tall. */}
++      {ready && (
++        <div style={CANVAS_FRAME}>
++        <SkeletonCanvas
++          resourceId={drill_layout_key(
++            session.resource_id,
++            resource_document,
++            steps,
++            revision,
++          )}
++          document={document}
++          commandScope={`${session.open_id}:${revision}`}
++          onGraphCommand={document?.kind === "agent" && document?.schema_version === 1 ? graphCommand : undefined}
++          onSelectNode={setSelectedNodeId}
++          onOpenSubagent={open_subagent}
++          homeToken={homeToken}
++          onProblem={setCanvasProblem}
+           isDark={isDark}
+-          onNavigate={drill_to}
+-          caption={
+-            steps.length > 0 ? save_target_caption(resource_label) : null
+-          }
+-          note={steps.length > 0 ? EMBEDDED_CHECKED_CAPTION : null}
+         />
++        </div>
+       )}
+ 
+-      {shown_notices.length > 0 && (
+-        <div data-testid="skeleton-drill-notice" style={NOTICE}>
+-          {shown_notices.map((message, index) => (
+-            <div key={index}>{message}</div>
+-          ))}
++      {session.status === SESSION_STATUS.LOADING && (
++        <div style={CENTERED}>
++          <span style={NOTE}>Opening…</span>
++        </div>
++      )}
++      {session.status === SESSION_STATUS.LOAD_FAILED && (
++        <div style={CENTERED}>
++          <span data-testid="skeleton-load-failed" style={NOTE}>
++            {(session.error && session.error.message) ||
++              "This Agent could not be opened."}
++          </span>
++        </div>
++      )}
++      {session.status === SESSION_STATUS.UNAVAILABLE && (
++        <div style={CENTERED}>
++          <span data-testid="skeleton-store-unavailable" style={NOTE}>
++            The Agent library is not reachable in this build, so nothing here can
++            be saved or run.
++          </span>
+         </div>
+       )}
+ 
+-      {session.status === SESSION_STATUS.LOADING && (
+-        <span style={NOTE}>Opening…</span>
++      {drilled && (
++        <FloatingBreadcrumb
++          isDark={isDark}
++          crumbs={crumbs}
++          onNavigate={drill_to}
++          top={chrome.crumbTop}
++          left={chrome.crumbLeft}
++          testId="skeleton-drill-breadcrumb"
++          crumbsTestId="skeleton-drill-crumbs"
++          crumbAriaLabel={(crumb) => `Back to ${crumb.label}`}
++        />
++      )}
++      {/* What a sub-graph is saved with. An empty diagnostics area would
++          otherwise read as "nothing is wrong" here, and it is not what it
++          means: measured on the real store, the draft check answers the same
++          `[]` for an embedded child with no End as for a healthy one. */}
++      {drilled && steps.length > 0 && (
++        <CanvasCaptionChip isDark={isDark} testId="skeleton-drill-caption">
++          <span data-testid="skeleton-drill-save-target">
++            {save_target_caption(resource_label)}
++          </span>
++          <span data-testid="skeleton-drill-unchecked">{EMBEDDED_CHECKED_CAPTION}</span>
++        </CanvasCaptionChip>
+       )}
+ 
+-      {session.status === SESSION_STATUS.LOAD_FAILED && (
+-        <span data-testid="skeleton-load-failed" style={NOTE}>
+-          {(session.error && session.error.message) ||
+-            "This Agent could not be opened."}
+-        </span>
++      {(conflict || showRun || messages.length > 0) && (
++        <AboveControls testId="skeleton-above-controls">
++          {/* A conflict is not offered as "retry". Retrying at the same token
++              fails identically, and retrying at the newer one replaces the
++              other person's work without anyone seeing it happen. The two
++              honest choices are named for what they do. */}
++          {conflict && (
++            <ControlPopover isDark={isDark} testId="skeleton-save-conflict">
++              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: 0.3 }}>
++                Saved somewhere else
++              </span>
++              <span style={{ fontSize: 11, lineHeight: 1.45 }}>{conflict}</span>
++              <div style={{ display: "flex", gap: 6 }}>
++                <Button
++                  label="Look at theirs"
++                  onClick={takeTheirs}
++                  style={{ fontSize: 11.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 6 }}
++                />
++                <Button
++                  label="Keep mine and replace it"
++                  onClick={keepMine}
++                  style={{
++                    fontSize: 11.5,
++                    paddingVertical: 4,
++                    paddingHorizontal: 10,
++                    borderRadius: 6,
++                    color: "#4a5bd8",
++                  }}
++                />
++              </div>
++            </ControlPopover>
++          )}
++          {showRun && (
++            <SkeletonRunMenu session={session} isDark={isDark} onCheck={preflight} />
++          )}
++          <CanvasMessageStrip isDark={isDark} items={messages} role="alert" />
++        </AboveControls>
+       )}
+ 
+-      {session.status === SESSION_STATUS.READY && (
+-        <div style={{ display: "flex", gap: 12, flex: 1, minHeight: 0 }}>
+-          {/* The graph, and the same nodes as a list beside it. The list is
+-              not a fallback for the canvas — it is how a node is reached by
+-              name when the graph is large, and it is what a keyboard can
+-              use. */}
+-          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+-            <SkeletonCanvas
+-              resourceId={drill_layout_key(
+-                session.resource_id,
+-                resource_document,
+-                steps,
+-                revision,
+-              )}
+-              document={document}
+-              commandScope={`${session.open_id}:${revision}`}
+-              onGraphCommand={document?.kind === "agent" && document?.schema_version === 1 ? graphCommand : undefined}
+-              onSelectNode={setSelectedNodeId}
+-              onOpenSubagent={open_subagent}
+-              isDark={isDark}
+-            />
+-            <div
+-              data-testid="skeleton-node-list"
+-              style={{
+-                display: "flex",
+-                flexWrap: "wrap",
+-                gap: 4,
+-                paddingTop: 8,
+-                flexShrink: 0,
+-              }}
+-            >
+-              {nodes.map((node) => (
+-                <div
+-                  key={node.id}
+-                  data-testid={`skeleton-node-${node.id}`}
+-                  onClick={() => setSelectedNodeId(node.id)}
+-                  style={ROW(isDark, node.id === selectedNodeId)}
+-                >
+-                  <span style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>
+-                    {node.id}
+-                  </span>
+-                  <span style={{ marginLeft: 6, fontSize: 10, color: "#86868b" }}>
+-                    {node.type}
+-                  </span>
+-                </div>
+-              ))}
+-              {nodes.length === 0 && <span style={NOTE}>This graph has no nodes.</span>}
+-            </div>
+-          </div>
+-
+-          <div style={{ width: 320, flexShrink: 0, display: "flex", flexDirection: "column" }}>
+-            <DetailPanel
+-              recipe={null}
+-              selectedNodeId={selectedNodeId}
+-              onChange={() => {}}
+-              onChangeSilent={() => {}}
+-              document={document}
+-              documentRevision={session.document_revision}
+-              rootDocument={session.document}
+-              diagnostics={diagnostics}
+-              diagnosticsUnchecked={unchecked}
+-              onDocumentChange={edit_shown}
+-              onOpenSubagent={open_subagent}
+-              onEntryIdRepaired={entry_id_repaired}
+-              embedded={steps.length > 0}
+-              onConvertLegacy={convertLegacyPools}
+-              canConvertLegacy={can_convert_legacy_pools(session) && steps.length === 0}
+-              convertingLegacy={session.converting}
+-            />
+-          </div>
+-        </div>
++      {ready && (
++        <CanvasControlCenter
++          isDark={isDark}
++          testId="skeleton-control-center"
++          onUndo={undo}
++          onRedo={redo}
++          canUndo={can_undo(session)}
++          canRedo={can_redo(session)}
++          onHome={() => setHomeToken((token) => token + 1)}
++          onSave={handleSave}
++          saveLabel={session.saving ? "Saving…" : "Save"}
++          saveDisabled={!can_save(session)}
++          saveActive={Boolean(session.dirty && !session.conflict)}
++          run={<RunTrigger open={runOpen} onToggle={() => setRunOpen((open) => !open)} />}
++        />
++      )}
++      {session.status !== SESSION_STATUS.EMPTY &&
++        session.status !== SESSION_STATUS.UNAVAILABLE && (
++          <span data-testid="skeleton-save-state" role="status" style={VISUALLY_HIDDEN}>
++            {session.dirty ? "Unsaved changes" : "Saved"}
++          </span>
++        )}
++
++      {ready && (
++        <FloatingDetailShell
++          isDark={isDark}
++          open={Boolean(selectedNodeId)}
++          width={detail.width}
++          minWidth={detail.minWidth}
++          resizing={Boolean(detail.resizing)}
++          testId="skeleton-detail-panel-shell"
++          handle={
++            typeof detail.onDragStart === "function"
++              ? {
++                  testId: "skeleton-detail-resize-handle",
++                  pillTestId: "skeleton-detail-resize-pill",
++                  onDragStart: detail.onDragStart,
++                  onDrag: detail.onDrag,
++                  onDragEnd: detail.onDragEnd,
++                }
++              : null
++          }
++        >
++          {/* Remounted by undo and redo: the document under a field was
++              replaced, not typed into, so text it was holding has to go. */}
++          <DetailPanel
++            key={`${session.open_id}:${session.history_epoch || 0}`}
++            recipe={null}
++            selectedNodeId={selectedNodeId}
++            onChange={() => {}}
++            onChangeSilent={() => {}}
++            document={document}
++            documentRevision={session.document_revision}
++            rootDocument={session.document}
++            diagnostics={diagnostics}
++            diagnosticsUnchecked={unchecked}
++            onDocumentChange={edit_shown}
++            onOpenSubagent={open_subagent}
++            onEntryIdRepaired={entry_id_repaired}
++            embedded={steps.length > 0}
++            onConvertLegacy={convertLegacyPools}
++            canConvertLegacy={can_convert_legacy_pools(session) && steps.length === 0}
++            convertingLegacy={session.converting}
++          />
++        </FloatingDetailShell>
+       )}
+     </div>
+   );

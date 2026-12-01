@@ -1,0 +1,9 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-selection-audit-tests.txt b/docs/implementation/ticket-349-evidence/step3-selection-audit-tests.txt
+new file mode 100644
+index 0000000..3d02a12
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-selection-audit-tests.txt
+@@ -0,0 +1,3 @@
++........................................................................ [ 67%]
++...................................                                      [100%]
++107 passed in 27.34s

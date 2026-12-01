@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/_shared-release-deterministic.yml b/.github/workflows/_shared-release-deterministic.yml
+index 6c49582e..a09d441c 100644
+--- a/.github/workflows/_shared-release-deterministic.yml
++++ b/.github/workflows/_shared-release-deterministic.yml
+@@ -86,7 +86,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+           cache-dependency-path: pupu/package-lock.json
+ 

@@ -1,0 +1,12 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+index 6a84a7d6..5f540f3e 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+@@ -363,6 +363,7 @@ export default function KernelSection({
+             set_value={pick}
+             filterable
+             placeholder="pick a model"
++            dropdown_style={{ maxHeight: "min(280px, 40vh)" }}
+             style={{
+               width: 232,
+               flexShrink: 0,

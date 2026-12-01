@@ -1,0 +1,20 @@
+diff --git a/electron/preload/bridges/theme_bridge.js b/electron/preload/bridges/theme_bridge.js
+new file mode 100644
+index 0000000..6c85f49
+--- /dev/null
++++ b/electron/preload/bridges/theme_bridge.js
+@@ -0,0 +1,14 @@
++const { CHANNELS } = require("../../shared/channels");
++
++const createThemeBridge = (ipcRenderer) => ({
++  setBackgroundColor: (color) => {
++    ipcRenderer.send(CHANNELS.THEME.SET_BACKGROUND_COLOR, color);
++  },
++  setThemeMode: (mode) => {
++    ipcRenderer.send(CHANNELS.THEME.SET_MODE, mode);
++  },
++});
++
++module.exports = {
++  createThemeBridge,
++};

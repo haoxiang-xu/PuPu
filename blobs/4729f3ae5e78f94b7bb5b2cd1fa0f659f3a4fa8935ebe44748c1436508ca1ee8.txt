@@ -1,0 +1,38 @@
+diff --git a/src/COMPONENTs/side-menu/hooks/use_chat_tree_store.js b/src/COMPONENTs/side-menu/hooks/use_chat_tree_store.js
+new file mode 100644
+index 0000000..11347f0
+--- /dev/null
++++ b/src/COMPONENTs/side-menu/hooks/use_chat_tree_store.js
+@@ -0,0 +1,32 @@
++import { useEffect, useState } from "react";
++import {
++  bootstrapChatsStore,
++  getChatsStore,
++  subscribeChatsStore,
++} from "../../../SERVICEs/chat_storage";
++
++export const useChatTreeStore = () => {
++  const [chatStore, setChatStore] = useState(() => bootstrapChatsStore().store);
++
++  useEffect(() => {
++    setChatStore(getChatsStore());
++    const unsubscribe = subscribeChatsStore(
++      (nextStore) => {
++        setChatStore(nextStore);
++      },
++      { excludeEventTypes: ["chat_update_draft"] },
++    );
++
++    return () => {
++      unsubscribe();
++    };
++  }, []);
++
++  return {
++    chatStore,
++    setChatStore,
++    selectedNodeId: chatStore?.tree?.selectedNodeId || null,
++  };
++};
++
++export default useChatTreeStore;

@@ -1,0 +1,13 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_branch.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_branch.test.js
+index 0e5f7ed8..3e3fdddd 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_branch.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_branch.test.js
+@@ -51,7 +51,7 @@ const ifGraph = () => {
+ };
+ 
+ test("the branch types are addable alongside the native types that already had editors", () => {
+-  expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool", "if_else", "switch_case", "tool_call", "skill_read"]);
++  expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool", "if_else", "switch_case", "tool_call", "skill_read", "code"]);
+ });
+ 
+ test("new branch nodes carry exactly the measured unfinished seeds and nothing invented", () => {

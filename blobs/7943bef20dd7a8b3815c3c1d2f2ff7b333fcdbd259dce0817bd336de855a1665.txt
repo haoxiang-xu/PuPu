@@ -1,0 +1,407 @@
+// Independent actual-addon consumer. Hidden temporary windows; no PuPu entry or data profile.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+
+const inspectionKeys = ['attached', 'hostCount', 'liveHostCount', 'windowEpoch', 'geometryRevision',
+  'hidden', 'rootBounds', 'hostFrame', 'composerFrame', 'attachFrame', 'layoutCount', 'rootResizeCount',
+  'foregroundReady', 'nativeEditSequence', 'acknowledgedEditSequence', 'isComposing', 'fusionProgress', 'animating'].sort();
+const finalKeys = ['protocolVersion', 'windowEpoch', 'chatId', 'nativeEditSequence', 'isComposing',
+  'text', 'selectionStart', 'selectionEnd'].sort();
+
+function verifyInspection(value) {
+  assert.deepEqual(Reflect.ownKeys(value).sort(), inspectionKeys);
+  for (const key of ['attached', 'hidden', 'foregroundReady', 'isComposing', 'animating']) assert.equal(typeof value[key], 'boolean');
+  for (const key of ['hostCount', 'liveHostCount', 'layoutCount', 'rootResizeCount', 'nativeEditSequence', 'acknowledgedEditSequence']) {
+    assert.ok(Number.isSafeInteger(value[key]) && value[key] >= 0, key);
+  }
+  assert.equal(value.hostCount, value.attached ? 1 : 0);
+  assert.ok(Number.isFinite(value.fusionProgress) && value.fusionProgress >= 0 && value.fusionProgress <= 1);
+  assert.ok(value.acknowledgedEditSequence <= value.nativeEditSequence);
+  assert.ok(value.geometryRevision === null || (Number.isSafeInteger(value.geometryRevision) && value.geometryRevision >= 0));
+  assert.equal(value.windowEpoch === null, !value.attached);
+  if (value.attached) assert.match(value.windowEpoch, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  for (const key of ['rootBounds', 'hostFrame', 'composerFrame', 'attachFrame']) {
+    const rect = value[key];
+    if (rect === null) { assert.ok(!value.attached && key !== 'rootBounds'); continue; }
+    assert.deepEqual(Reflect.ownKeys(rect).sort(), ['height', 'width', 'x', 'y']);
+    assert.ok(Object.values(rect).every(Number.isFinite));
+    assert.ok(rect.width >= 0 && rect.height >= 0);
+  }
+  return value;
+}
+
+function verifyFinal(value, identity, chatId) {
+  assert.deepEqual(Reflect.ownKeys(value).sort(), finalKeys);
+  assert.equal(value.protocolVersion, 5);
+  assert.equal(value.windowEpoch, identity.windowEpoch);
+  assert.equal(value.chatId, chatId);
+  assert.equal(typeof value.isComposing, 'boolean');
+  assert.equal(typeof value.text, 'string');
+  assert.ok(value.text.length <= 65536);
+  for (const key of ['nativeEditSequence', 'selectionStart', 'selectionEnd']) assert.ok(Number.isSafeInteger(value[key]) && value[key] >= 0);
+  assert.ok(value.selectionStart <= value.selectionEnd && value.selectionEnd <= value.text.length);
+  return value;
+}
+
+const copy = value => structuredClone(value);
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function runNativeP4Smoke() {
+  const { app, BrowserWindow, screen } = require('electron');
+  const root = path.resolve(__dirname, '../..');
+  const addonPath = path.resolve(process.env.PUPU_LIQUID_GLASS_P4_ADDON || path.join(root, '.local/liquid-glass-p4/native-original-candidate/liquid_glass.node'));
+  const addon = require(addonPath);
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-398-p4-native-'));
+  app.setPath('userData', profile);
+  app.setActivationPolicy('accessory');
+  await app.whenReady();
+  const windows = [], cases = [], events = [];
+  let hiddenFusionTemporal = { status: 'NOT_RUN', samples: 0, intermediateProgressObserved: false };
+  const titleBarStyle = process.env.PUPU_LIQUID_GLASS_SMOKE_TITLEBAR || 'hidden';
+  assert.ok(['hidden', 'normal'].includes(titleBarStyle));
+  try {
+    assert.deepEqual(Reflect.ownKeys(addon).sort(), ['attach', 'detach', 'finalize', 'inspect', 'manifest', 'present', 'probe', 'subscribe', 'updateLayout', 'visibility']);
+    assert.deepEqual(addon.manifest, { name: 'pupu-liquid-glass', protocolVersion: 5, napiVersion: 8,
+      features: { nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true, foregroundControls: true, fusion: true } });
+    assert.ok(Object.isFrozen(addon.manifest) && Object.isFrozen(addon.manifest.features));
+    assert.deepEqual(addon.probe(), { available: true, reason: null });
+    const { loadLiquidGlassRuntime } = require('../../electron/main/services/liquid_glass/runtime');
+    const deployed = loadLiquidGlassRuntime({
+      app: { isPackaged: false, getAppPath: () => root },
+      processObject: { platform: process.platform, arch: process.arch,
+        env: { PUPU_LIQUID_GLASS: 'native' }, getSystemVersion: () => process.getSystemVersion() },
+      fs: { existsSync: () => fs.existsSync(addonPath) }, loader: () => addon,
+    });
+    assert.equal(deployed.available, true, 'actual addon must satisfy deployed runtime admission');
+    assert.equal(deployed.addon, addon);
+    cases.push('actual native export descriptors admitted by deployed main runtime');
+    cases.push('actual frozen v5 manifest and closed exports');
+    const win = new BrowserWindow({ width: 1000, height: 720, useContentSize: true, show: false, frame: true,
+      titleBarStyle, transparent: false, backgroundColor: '#111111',
+      webPreferences: { sandbox: true, contextIsolation: true } });
+    windows.push(win);
+    const handle = win.getNativeWindowHandle(), identity = { protocolVersion: 5, windowEpoch: crypto.randomUUID() };
+    const inspect = () => verifyInspection(addon.inspect(handle, identity));
+    const rejects = (name, operation) => {
+      const before = inspect();
+      assert.throws(operation, TypeError, name);
+      assert.deepEqual(inspect(), before, `${name}: no mutation`);
+      cases.push(name);
+    };
+    const unattached = inspect(); assert.equal(unattached.attached, false); assert.equal(unattached.foregroundReady, false);
+    const attached = verifyInspection(addon.attach(handle, identity));
+    assert.equal(attached.hidden, true); assert.equal(attached.foregroundReady, false);
+    assert.deepEqual(addon.attach(handle, Object.assign(Object.create(null), identity)), attached);
+    cases.push('attach hidden and idempotent without foreground');
+    const visibility = { ...identity, visible: true, focus: false };
+    rejects('visibility rejects no installed presentation/layout/subscription', () => addon.visibility(handle, visibility));
+    rejects('finalize rejects no installed presentation', () => addon.finalize(handle, identity));
+    for (const [name, operation] of [
+      ['probe arity', () => addon.probe(1)], ['attach arity', () => addon.attach(handle)],
+      ['inspect arity', () => addon.inspect(handle, identity, 1)], ['detach arity', () => addon.detach(handle)],
+      ['subscribe arity', () => addon.subscribe(handle, identity)], ['present arity', () => addon.present(handle)],
+      ['visibility arity', () => addon.visibility(handle)], ['finalize arity', () => addon.finalize(handle)],
+      ['layout arity', () => addon.updateLayout(handle)],
+      ['previous native4 identity rejected', () => addon.subscribe(handle, { ...identity, protocolVersion: 4 }, () => {})],
+      ['wrong protocol identity', () => addon.subscribe(handle, { ...identity, protocolVersion: 3 }, () => {})],
+      ['wrong epoch subscription', () => addon.subscribe(handle, { ...identity, windowEpoch: crypto.randomUUID() }, () => {})],
+      ['nonfunction subscription', () => addon.subscribe(handle, identity, {})],
+      ['forged handle', () => addon.attach(Buffer.alloc(handle.length, 0x77), identity)],
+      ['typed-array handle', () => addon.inspect(new Uint8Array(handle), identity)],
+      ['unknown identity key', () => addon.inspect(handle, { ...identity, extra: 1 })],
+    ]) rejects(name, operation);
+    const presentation = { ...identity, chatId: 'native-fixture-chat', revision: 1, composerRevision: 0,
+      acknowledgedEditSequence: 0, draft: { text: '', placeholder: 'Message PuPu…' },
+      appearance: 'dark', fontSize: 14, visual: { fontId: 'jost', textColor: [1, 1, 1, 1], accentColor: [0.2, 0.8, 0.4, 1], contextPressure: 280 }, send: { canStop: false, disabled: false }, buttons: [
+        { id: 'models', title: 'Model', enabled: true, badgeCount: 0, menu: [
+          { id: 'group', title: 'Models', enabled: false, selected: false, kind: 'label', value: '' },
+          { id: 'model-a', title: 'Model A', enabled: true, selected: true, kind: 'model.select', value: 'model-a' },
+          { id: 'effort', title: 'Default effort', enabled: true, selected: true, kind: 'reasoning.select', value: '' },
+          { id: 'context', title: 'Default context', enabled: true, selected: true, kind: 'context-window.select', value: '' },
+        ] },
+        { id: 'toolkits', title: 'Tools', enabled: true, badgeCount: 0, menu: [{ id: 'tool', title: 'Tool', enabled: true, selected: false, kind: 'toolkit.toggle', value: 'tool-a' }] },
+        { id: 'workspaces', title: 'Workspace', enabled: true, badgeCount: 0, menu: [{ id: 'workspace', title: 'Workspace', enabled: true, selected: false, kind: 'workspace.toggle', value: 'workspace-a' }] },
+        { id: 'attachment', title: '+', enabled: true, badgeCount: 0, menu: [] },
+        { id: 'screenshot', title: 'Screenshot', enabled: true, badgeCount: 0, menu: [] },
+        { id: 'link', title: 'Link', enabled: true, badgeCount: 0, menu: [] },
+        { id: 'more', title: 'More', enabled: true, badgeCount: 0, menu: [{ id: 'dom', title: 'Full controls', enabled: true, selected: false, kind: 'dom', value: '' }] },
+        { id: 'context', title: 'Context usage', enabled: true, badgeCount: 0, menu: [{ id: 'pressure', title: 'Context usage', enabled: true, selected: false, kind: 'dom', value: 'context_composition' }] },
+      ] };
+    for (const [name, mutate] of [
+      ['unknown present key', value => { value.extra = true; }],
+      ['wrong present version', value => { value.protocolVersion = 3; }],
+      ['previous native4 presentation rejected', value => { value.protocolVersion = 4; }],
+      ['unknown visual key', value => { value.visual.extra = true; }],
+      ['unadmitted font identity', value => { value.visual.fontId = 'system'; }],
+      ['wrong RGBA width', value => { value.visual.textColor.push(1); }],
+      ['negative RGBA', value => { value.visual.textColor[0] = -0.01; }],
+      ['nonfinite RGBA', value => { value.visual.accentColor[1] = Infinity; }],
+      ['nonfinite pressure', value => { value.visual.contextPressure = NaN; }],
+      ['oversized pressure', value => { value.visual.contextPressure = 1000001; }],
+      ['fractional badge', value => { value.buttons[1].badgeCount = 0.5; }],
+      ['oversized badge', value => { value.buttons[1].badgeCount = 32769; }],
+      ['badge forbidden on model', value => { value.buttons[0].badgeCount = 1; }],
+      ['wrong present epoch', value => { value.windowEpoch = crypto.randomUUID(); }],
+      ['unknown draft key', value => { value.draft.extra = true; }],
+      ['unknown send key', value => { value.send.extra = true; }],
+      ['unknown button key', value => { value.buttons[0].extra = true; }],
+      ['unknown menu key', value => { value.buttons[0].menu[0].extra = true; }],
+      ['invalid appearance', value => { value.appearance = 'desktop'; }],
+      ['nonfinite font', value => { value.fontSize = NaN; }],
+      ['unsafe revision', value => { value.revision = Number.MAX_SAFE_INTEGER + 1; }],
+      ['negative canonical revision', value => { value.composerRevision = -1; }],
+      ['nonboolean send', value => { value.send.disabled = 0; }],
+      ['unknown button id', value => { value.buttons[0].id = 'invoke'; }],
+      ['duplicate button id', value => { value.buttons[1].id = 'models'; }],
+      ['extra buttons', value => { value.buttons.push(copy(value.buttons[0])); }],
+      ['duplicate menu id', value => { value.buttons[0].menu[1].id = 'group'; }],
+      ['unknown menu kind', value => { value.buttons[0].menu[0].kind = 'execute'; }],
+      ['nonboolean menu selected', value => { value.buttons[0].menu[0].selected = 1; }],
+      ['invalid context decimal', value => { value.buttons[0].menu[3].value = '1e6'; }],
+      ['nonascii context decimal', value => { value.buttons[0].menu[3].value = '١'; }],
+      ['unsafe context decimal', value => { value.buttons[0].menu[3].value = '9007199254740992'; }],
+      ['unknown DOM target', value => { value.buttons[6].menu[0].value = 'escape'; }],
+      ['null menu value', value => { value.buttons[0].menu[0].value = null; }],
+      ['oversized draft', value => { value.draft.text = '中'.repeat(65537); }],
+      ['oversized placeholder', value => { value.draft.placeholder = 'a'.repeat(2049); }],
+      ['oversized title', value => { value.buttons[0].title = 'a'.repeat(1025); }],
+      ['oversized menu count', value => { value.buttons[0].menu = Array.from({ length: 32769 }, (_, index) => ({ id: String(index), title: 'Entry', enabled: true, selected: false, kind: 'model.select', value: String(index) })); }],
+      ['oversized serialized native DTO', value => { value.buttons[0].menu = Array.from({ length: 1200 }, (_, index) => ({ id: String(index), title: 'a'.repeat(1024), enabled: true, selected: false, kind: 'model.select', value: String(index) })); }],
+      ['unissued acknowledgement', value => { value.acknowledgedEditSequence = 1; }],
+    ]) {
+      const invalid = copy(presentation); mutate(invalid);
+      rejects(name, () => addon.present(handle, invalid));
+    }
+    let getterCount = 0;
+    const accessor = copy(presentation);
+    Object.defineProperty(accessor.draft, 'text', { get() { getterCount += 1; return 'bad'; } });
+    rejects('nested accessor rejected without invocation', () => addon.present(handle, accessor)); assert.equal(getterCount, 0);
+    const arrayAccessor = copy(presentation);
+    Object.defineProperty(arrayAccessor.buttons, '0', { get() { getterCount += 1; return presentation.buttons[0]; } });
+    rejects('array accessor rejected without invocation', () => addon.present(handle, arrayAccessor)); assert.equal(getterCount, 0);
+    const colorAccessor = copy(presentation);
+    Object.defineProperty(colorAccessor.visual.textColor, '0', { get() { getterCount += 1; return 1; } });
+    rejects('RGBA accessor rejected without invocation', () => addon.present(handle, colorAccessor)); assert.equal(getterCount, 0);
+    const colorHole = copy(presentation); delete colorHole.visual.textColor[1];
+    rejects('RGBA hole rejected', () => addon.present(handle, colorHole));
+    const colorSymbol = copy(presentation); colorSymbol.visual.accentColor[Symbol('x')] = 1;
+    rejects('RGBA symbol rejected', () => addon.present(handle, colorSymbol));
+    const symbol = copy(presentation); symbol.buttons[Symbol('extension')] = 1;
+    rejects('array symbol rejected', () => addon.present(handle, symbol));
+    const hole = copy(presentation); delete hole.buttons[1];
+    rejects('array hole rejected', () => addon.present(handle, hole));
+    const hidden = copy(presentation); Object.defineProperty(hidden, 'extension', { value: 1 });
+    rejects('nonenumerable extension rejected', () => addon.present(handle, hidden));
+    const prototype = copy(presentation); Object.setPrototypeOf(prototype.buttons, Object.create(Array.prototype));
+    rejects('custom array prototype rejected', () => addon.present(handle, prototype));
+    const subscribed = verifyInspection(addon.subscribe(handle, identity, event => events.push(event)));
+    assert.equal(subscribed.hidden, true); assert.equal(subscribed.foregroundReady, false);
+    const emptyLabels = copy(presentation); emptyLabels.buttons[0].title = ''; emptyLabels.buttons[0].menu[0].title = '';
+    verifyInspection(addon.present(handle, emptyLabels));
+    cases.push('valid empty native5 display titles align with independent JS admission');
+    presentation.revision = 2;
+    // Broad legacy menu-kind negatives above exercise the unchanged closed parser.
+    // Actual normal controls carry only an original DOM entrypoint, never a catalog UI.
+    const originalTargets = { models: 'model', toolkits: 'tools', workspaces: 'workspace', more: 'more', context: 'context_composition' };
+    for (const button of presentation.buttons) {
+      const target = originalTargets[button.id];
+      if (target) button.menu = [{ id: target, title: button.title, enabled: button.enabled, selected: false, kind: 'dom', value: target }];
+    }
+    const presented = verifyInspection(addon.present(handle, presentation));
+    assert.equal(presented.hidden, true); assert.equal(presented.foregroundReady, false);
+    cases.push('finite original DOM targets admitted by unchanged actual native5 consumer');
+    cases.push('subscription and real native controls presentation remain hidden');
+    const [width, height] = win.getContentSize();
+    const layout = { ...identity, geometryRevision: 1, anchor: { kind: 'conversation', viewportWidth: width,
+      viewportHeight: height, zoom: 1, scale: screen.getDisplayMatching(win.getBounds()).scaleFactor,
+      leftInset: 40, rightInset: 40, bottomInset: 24, minWidth: 0, maxWidth: 740,
+      composerHeight: 129, attachWidth: 420, attachHeight: 42, gap: 0 }, appearance: 'dark', reduceMotion: false };
+    const ready = verifyInspection(addon.updateLayout(handle, layout));
+    assert.equal(ready.foregroundReady, true); assert.equal(ready.hidden, true);
+    cases.push('actual geometry completes readiness without displaying window');
+    for (const [name, invalid] of [
+      ['wrong visibility epoch', { ...visibility, windowEpoch: crypto.randomUUID() }],
+      ['wrong visibility version', { ...visibility, protocolVersion: 3 }],
+      ['unknown visibility key', { ...visibility, extra: 1 }],
+      ['hidden focus invalid', { ...identity, visible: false, focus: true }],
+      ['nonboolean visibility', { ...visibility, visible: 1 }],
+    ]) rejects(name, () => addon.visibility(handle, invalid));
+    const shown = verifyInspection(addon.visibility(handle, visibility));
+    assert.equal(shown.hidden, false); assert.equal(win.isVisible(), false);
+    assert.equal(shown.foregroundReady, true);
+    cases.push('host visibility only after real readiness; fixture window stays hidden');
+    // Actual canonical draft admission selects fusion. Hidden native results
+    // cannot establish physical animation/resize latency or an optical pass.
+    const contained = state => {
+      for (const key of ['composerFrame', 'attachFrame']) {
+        const rect = state[key], bounds = state.rootBounds;
+        assert.ok(rect.x >= bounds.x - 1e-8 && rect.y >= bounds.y - 1e-8, `${key} origin contained`);
+        assert.ok(rect.x + rect.width <= bounds.x + bounds.width + 1e-8, `${key} width contained`);
+        assert.ok(rect.y + rect.height <= bounds.y + bounds.height + 1e-8, `${key} height contained`);
+      }
+    };
+    let geometryRevision = 1;
+    const geometry = (overrides = {}, anchor = {}) => {
+      const size = win.getContentSize();
+      return verifyInspection(addon.updateLayout(handle, { ...layout, ...overrides,
+        geometryRevision: ++geometryRevision,
+        anchor: { ...layout.anchor, viewportWidth: size[0], viewportHeight: size[1], ...anchor } }));
+    };
+    const idle = geometry({ reduceMotion: true }, { gap: 0 });
+    assert.equal(idle.fusionProgress, 0); assert.equal(idle.animating, false);
+    assert.equal(idle.composerFrame.height, 129);
+    assert.equal(idle.attachFrame.y, idle.composerFrame.y + 1.5);
+    assert.equal(idle.attachFrame.x, idle.composerFrame.x + 1.5);
+    cases.push('original empty rest pill remains inside fixed129px composer at1.5px inset');
+    const emptyFocused = verifyInspection(addon.visibility(handle, { ...visibility, focus: true }));
+    assert.equal(emptyFocused.fusionProgress, 0, 'empty text focus does not select fusion');
+    assert.equal(emptyFocused.animating, false); assert.deepEqual(emptyFocused.composerFrame, idle.composerFrame);
+    assert.equal(emptyFocused.attachFrame.y + emptyFocused.attachFrame.height, emptyFocused.composerFrame.y - 12);
+    contained(emptyFocused);
+    cases.push('actual empty native input focus retains floating activity without selecting fusion');
+    const publishDraft = text => {
+      presentation.revision += 1; presentation.composerRevision += 1; presentation.draft.text = text;
+      return verifyInspection(addon.present(handle, presentation));
+    };
+    const committed = publishDraft('canonical typed draft');
+    assert.equal(committed.fusionProgress, 1); assert.equal(committed.animating, false);
+    assert.deepEqual(committed.composerFrame, idle.composerFrame);
+    cases.push('actual canonical text publication selects fusion while preserving composer frame');
+    verifyInspection(addon.visibility(handle, { ...identity, visible: false, focus: false }));
+    const blurred = verifyInspection(addon.visibility(handle, visibility));
+    assert.equal(blurred.fusionProgress, 1); assert.equal(blurred.attachFrame.y, blurred.composerFrame.y + 1.5);
+    cases.push('actual canonical nonempty draft selects the same fusion target without native focus');
+    const whitespace = publishDraft(' \t\n');
+    assert.equal(whitespace.fusionProgress, 1);
+    cases.push('actual raw whitespace canonical draft remains content for fusion');
+    const cleared = publishDraft('');
+    assert.equal(cleared.fusionProgress, 0); assert.equal(cleared.animating, false);
+    cases.push('actual canonical clear reverses fusion');
+    const active = publishDraft('restored canonical draft');
+    assert.equal(active.fusionProgress, 1); assert.equal(active.animating, false);
+    assert.deepEqual(active.composerFrame, idle.composerFrame);
+    assert.equal(active.attachFrame.y, active.composerFrame.y + 1.5);
+    assert.equal(active.attachFrame.x, active.composerFrame.x + 1.5); contained(active);
+    cases.push('actual restored canonical draft fuses without a native focus prerequisite');
+    win.setContentSize(500, 360); await wait(50);
+    const activeResize = inspect(); const activeSize = win.getContentSize();
+    assert.equal(activeResize.fusionProgress, 1); assert.equal(activeResize.animating, false);
+    assert.equal(activeResize.rootBounds.width, activeSize[0]); assert.equal(activeResize.rootBounds.height, activeSize[1]);
+    assert.equal(activeResize.composerFrame.height, 129);
+    assert.ok(activeResize.rootResizeCount > active.rootResizeCount); contained(activeResize);
+    cases.push('actual root resize synchronously recomputes contained header geometry');
+    presentation.revision += 1;
+    presentation.draft.text = 'first line\nsecond line\nthird line\nfourth line\nfifth line\nsixth line';
+    verifyInspection(addon.present(handle, presentation));
+    win.setContentSize(180, 110); await wait(50);
+    const tiny = inspect(); assert.equal(tiny.fusionProgress, 0); contained(tiny);
+    assert.equal(tiny.hidden, true); assert.equal(tiny.foregroundReady, false); assert.equal(tiny.animating, false);
+    rejects('unfit native foreground cannot be revealed', () => addon.visibility(handle, visibility));
+    const tinyFinal = verifyFinal(addon.finalize(handle, identity), identity, presentation.chatId);
+    assert.equal(tinyFinal.text, presentation.draft.text); assert.equal(tinyFinal.nativeEditSequence, 0);
+    cases.push('tiny root hides unusable controls while exact multiline finalization remains legal');
+    presentation.revision += 1;
+    assert.equal(verifyInspection(addon.present(handle, presentation)).foregroundReady, false);
+    cases.push('strict canonical acknowledgement publication remains legal during geometry failure');
+    const unfocused = verifyInspection(addon.visibility(handle, { ...identity, visible: false, focus: false }));
+    assert.equal(unfocused.fusionProgress, 0); assert.equal(unfocused.animating, false);
+    win.setContentSize(1000, 720); await wait(50);
+    const home = geometry({ reduceMotion: true }, { kind: 'home', gap: 0, bottomInset: 24 });
+    assert.equal(home.composerFrame.y, 720 - 24 - 129); contained(home);
+    const homeActive = verifyInspection(addon.visibility(handle, { ...visibility, focus: true }));
+    assert.deepEqual(homeActive.composerFrame, home.composerFrame);
+    assert.equal(homeActive.attachFrame.y, home.composerFrame.y + 1.5);
+    assert.equal(homeActive.fusionProgress, 1);
+    contained(homeActive);
+    cases.push('home follows exact producer composer baseline rather than recentering glass group');
+    verifyInspection(addon.visibility(handle, { ...identity, visible: false, focus: false }));
+    presentation.revision += 1; presentation.draft.text = '';
+    verifyInspection(addon.present(handle, presentation));
+    const resting = geometry({ reduceMotion: true }, { gap: 0 });
+    assert.equal(resting.fusionProgress, 0); assert.equal(resting.animating, false);
+    assert.equal(resting.attachFrame.y, resting.composerFrame.y + 1.5);
+    cases.push('owned text responder release restores original empty rest with no idle clock');
+    const raisedEmpty = verifyInspection(addon.visibility(handle, { ...visibility, focus: true }));
+    assert.equal(raisedEmpty.fusionProgress, 0); assert.equal(raisedEmpty.animating, false);
+    assert.equal(raisedEmpty.attachFrame.y + raisedEmpty.attachFrame.height, raisedEmpty.composerFrame.y - 12);
+    geometry({ reduceMotion: false }, { gap: 0 });
+    const started = publishDraft('canonical motion draft');
+    assert.equal(started.animating, true); assert.equal(started.fusionProgress, 0);
+    const samples = [started];
+    for (let index = 0; index < 30 && samples.at(-1).animating; index++) { await wait(16); samples.push(inspect()); }
+    for (const sample of samples) { contained(sample); assert.deepEqual(sample.composerFrame, started.composerFrame); }
+    const settled = samples.at(-1);
+    const intermediate = samples.some(sample => sample.fusionProgress > 0 && sample.fusionProgress < 1);
+    if (!settled.animating) {
+      assert.equal(settled.fusionProgress, 1);
+      assert.equal(settled.attachFrame.y, settled.composerFrame.y + 1.5);
+      hiddenFusionTemporal = { status: 'SETTLED_IN_HIDDEN_FIXTURE', samples: samples.length, intermediateProgressObserved: intermediate };
+      cases.push('finite canonical-content header fusion settles in hidden AppKit fixture');
+    } else {
+      hiddenFusionTemporal = { status: 'HIDDEN_WINDOW_CALLBACKS_INCONCLUSIVE', samples: samples.length, intermediateProgressObserved: intermediate };
+      cases.push('canonical-content fusion starts; hidden-window callback cadence remains inconclusive');
+    }
+    verifyInspection(addon.visibility(handle, { ...identity, visible: false, focus: false }));
+    geometry();
+    verifyInspection(addon.visibility(handle, visibility));
+    rejects('live native chat replacement rejected', () => addon.present(handle, { ...copy(presentation), chatId: 'new-chat', revision: presentation.revision + 1 }));
+    rejects('live subscription replacement rejected', () => addon.subscribe(handle, identity, () => {}));
+    rejects('stale presentation rejected', () => addon.present(handle, presentation));
+    const final = verifyFinal(addon.finalize(handle, identity), identity, presentation.chatId);
+    assert.equal(final.text, presentation.draft.text); assert.equal(final.isComposing, false); assert.equal(final.nativeEditSequence, 0);
+    cases.push('finalization freezes exact transient draft with UTF16 selection and no invented edit');
+    verifyInspection(addon.visibility(handle, { ...identity, visible: false, focus: false }));
+    const newPresentation = { ...copy(presentation), chatId: 'new-chat', revision: presentation.revision + 1, composerRevision: 4 };
+    verifyInspection(addon.present(handle, newPresentation));
+    assert.equal(verifyFinal(addon.finalize(handle, identity), identity, newPresentation.chatId).text, newPresentation.draft.text);
+    cases.push('hidden finalized chat handoff resets transient sequence');
+    for (const [index, text] of ['A\u0000中文 B', 'A\ud800 B', 'emoji \ud83e\udee7 中文'].entries()) {
+      verifyInspection(addon.present(handle, { ...copy(newPresentation), revision: newPresentation.revision + 1 + index,
+        draft: { ...newPresentation.draft, text } }));
+      const exact = verifyFinal(addon.finalize(handle, identity), identity, newPresentation.chatId);
+      assert.equal(exact.text, text);
+      assert.equal(exact.selectionEnd <= text.length, true);
+      cases.push(`exact UTF16 finalization roundtrip ${index}`);
+    }
+    win.setContentSize(1200, 800);
+    await wait(50);
+    const resized = inspect(); const size = win.getContentSize();
+    assert.equal(resized.rootBounds.width, size[0]); assert.equal(resized.rootBounds.height, size[1]);
+    assert.equal(resized.composerFrame.width, 740); assert.equal(resized.composerFrame.y, size[1] - 24 - 129);
+    assert.equal(resized.animating, false);
+    cases.push('actual root resize recomputes immediately with no idle animation');
+    const workerResult = await new Promise((resolve, reject) => {
+      const worker = new Worker(__filename, { workerData: { addonPath } });
+      const timer = setTimeout(() => { worker.terminate(); reject(Error('Worker test timeout')); }, 5000);
+      worker.once('message', value => { clearTimeout(timer); resolve(value); });
+      worker.once('error', error => { clearTimeout(timer); reject(error); });
+    });
+    assert.equal(workerResult, 'main-thread-rejected'); cases.push('actual worker cannot access AppKit');
+    assert.equal(verifyInspection(addon.detach(handle, identity)).attached, false);
+    assert.equal(verifyInspection(addon.detach(handle, identity)).liveHostCount, 0);
+    cases.push('idempotent detach releases native host and event consumer');
+    assert.equal(events.length, 0); cases.push('presentation does not echo edit or action');
+    const report = { at: new Date().toISOString(), cases, count: cases.length, titleBarStyle,
+      actualManifest: addon.manifest, addonPath,
+      addonSHA256: crypto.createHash('sha256').update(fs.readFileSync(addonPath)).digest('hex'),
+      electron: process.versions.electron, arch: process.arch, systemVersion: process.getSystemVersion(),
+      hiddenFusionTemporal,
+      originalMenuInteraction: 'NOT_RUN', visibleMenuFusion: 'INTERRUPTED_BY_REQUIRED_DOM_HANDOFF_UNQUALIFIED',
+      nativeUIInteraction: 'NOT_RUN', visibleOptics: 'NOT_RUN', physicalResizeLatency: 'INCONCLUSIVE' };
+    const output = path.resolve(process.env.PUPU_LIQUID_GLASS_P4_SMOKE_REPORT || path.join(root, '.local/liquid-glass-p4/native-smoke.json'));
+    fs.mkdirSync(path.dirname(output), { recursive: true }); fs.writeFileSync(output, JSON.stringify(report, null, 2));
+    process.stdout.write(JSON.stringify({ count: cases.length, report: output, addonSHA256: report.addonSHA256 }) + '\n');
+  } finally { for (const win of windows) if (!win.isDestroyed()) win.destroy(); app.quit(); }
+}
+
+if (!isMainThread) {
+  const addon = require(workerData.addonPath);
+  assert.throws(() => addon.probe(), /main thread/);
+  parentPort.postMessage('main-thread-rejected');
+} else {
+  runNativeP4Smoke().catch(error => { process.stderr.write(error.stack + '\n'); require('electron').app.exit(1); });
+}

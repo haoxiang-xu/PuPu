@@ -1,0 +1,90 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_run_menu.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_run_menu.test.js
+new file mode 100644
+index 0000000..afa7d0b
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_run_menu.test.js
+@@ -0,0 +1,84 @@
++import React from "react";
++import { fireEvent, render, screen } from "@testing-library/react";
++import SkeletonRunMenu, { RUN_UNAVAILABLE } from "./skeleton_run_menu";
++import {
++  edited,
++  empty_session,
++  loaded,
++  loading,
++  preflight_refused,
++  preflight_token,
++  save_refused,
++  save_started,
++  save_succeeded,
++  session_token,
++} from "./skeleton_resource_session";
++import { EDIT_CONFLICT_ERROR, PREFLIGHT_REFUSED_ERROR } from "./skeleton_resource_capture";
++
++/* The Run menu (unified design, menu C). Opening it asks whether the saved
++   version can run; running itself is not wired from the builder yet, and the
++   menu says so rather than drawing a button that does nothing. Ported from the
++   save bar's run-check tests. */
++
++const doc = (tag) => ({ schema_version: 1, kind: "agent", id: "l", name: "l", nodes: [], edges: [], description: tag });
++const ready = (token = "t1") =>
++  loaded(loading(empty_session(), "l"), { id: "l", document: doc("a"), edit_token: token, diagnostics: [] });
++const show = (session, onCheck = jest.fn()) => {
++  const view = render(<SkeletonRunMenu session={session} isDark={false} onCheck={onCheck} />);
++  return { ...view, onCheck };
++};
++
++test("opening it asks once about the saved version", () => {
++  const { onCheck, rerender } = show(ready());
++  expect(onCheck).toHaveBeenCalledTimes(1);
++  expect(screen.getByText("Checking…")).toBeInTheDocument();
++  rerender(<SkeletonRunMenu session={ready()} isDark={false} onCheck={onCheck} />);
++  expect(onCheck).toHaveBeenCalledTimes(1);
++});
++
++test("a save while it is open is a new version, and it asks again", () => {
++  const onCheck = jest.fn();
++  const first = ready();
++  const { rerender } = show(first, onCheck);
++  const changed = edited(first, doc("b"));
++  rerender(<SkeletonRunMenu session={changed} isDark={false} onCheck={onCheck} />);
++  const saved = save_succeeded(save_started(changed), { document: doc("b"), edit_token: "t2", diagnostics: [] }, session_token(changed));
++  rerender(<SkeletonRunMenu session={saved} isDark={false} onCheck={onCheck} />);
++  expect(onCheck).toHaveBeenCalledTimes(2);
++});
++
++test("unsaved work is not checked, and it says why", () => {
++  const { onCheck } = show(edited(ready(), doc("b")));
++  expect(onCheck).not.toHaveBeenCalled();
++  expect(screen.getByRole("button", { name: "Check it can run" })).toBeDisabled();
++  expect(screen.getByText(/asks the saved version, so save first/i)).toBeInTheDocument();
++});
++
++test("a refusal names the problem without calling it the only one", () => {
++  const base = ready();
++  show(preflight_refused(base, { reason: "refused", error: PREFLIGHT_REFUSED_ERROR }, preflight_token(base)));
++  const state = screen.getByTestId("skeleton-preflight-state").textContent;
++  expect(state).toMatch(/not ready to run/i);
++  expect(state).toMatch(/one end node/i);
++});
++
++test("checking again is the author's to ask", () => {
++  const base = ready();
++  const { onCheck } = show(preflight_refused(base, { reason: "refused", error: PREFLIGHT_REFUSED_ERROR }, preflight_token(base)));
++  expect(onCheck).not.toHaveBeenCalled();
++  fireEvent.click(screen.getByRole("button", { name: "Check it can run" }));
++  expect(onCheck).toHaveBeenCalledTimes(1);
++});
++
++test("the run itself stays in place, disabled, with the reason beside it", () => {
++  show(ready());
++  expect(screen.getByRole("button", { name: "Run" })).toBeDisabled();
++  expect(screen.getByTestId("skeleton-run-unavailable")).toHaveTextContent(RUN_UNAVAILABLE);
++});
++
++test("nothing is checked while a conflict waits for a choice", () => {
++  const conflicted = save_refused(edited(ready(), doc("mine")), { reason: "refused", error: EDIT_CONFLICT_ERROR });
++  const { onCheck } = show(conflicted);
++  expect(onCheck).not.toHaveBeenCalled();
++  expect(screen.getByRole("button", { name: "Check it can run" })).toBeDisabled();
++});

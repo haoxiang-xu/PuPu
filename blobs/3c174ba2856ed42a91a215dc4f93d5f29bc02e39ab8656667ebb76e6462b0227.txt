@@ -1,0 +1,30 @@
+diff --git a/unchain_runtime/server/route_skeleton_resources.py b/unchain_runtime/server/route_skeleton_resources.py
+index 0a22420..a74e4e8 100644
+--- a/unchain_runtime/server/route_skeleton_resources.py
++++ b/unchain_runtime/server/route_skeleton_resources.py
+@@ -357,6 +357,25 @@ def list_skeleton_tool_schemas():
+     return _run(operation)
+ 
+ 
++@api_blueprint.get("/skeleton_hooks/capabilities")
++def skeleton_hook_capabilities():
++    """Read only: no definition, credentials or machine path is accepted."""
++    denied = _authorized()
++    if denied is not None:
++        return denied
++
++    def operation():
++        if request.args:
++            raise SkeletonResourceError('unknown_field', ('query',), 'Hook capability reads accept no query fields.')
++        from skeleton_hook_capability import hook_enable_capabilities
++        from skeleton_runtime_capability import SkeletonRuntimeCompatibilityError
++        try:
++            return hook_enable_capabilities()
++        except SkeletonRuntimeCompatibilityError as error:
++            raise SkeletonResourceError(error.code, ('runtime_protocol_manifest',), str(error), status=409) from error
++    return _run(operation)
++
++
+ @api_blueprint.get("/skeleton_python_profiles")
+ def list_skeleton_python_profiles():
+     denied = _authorized()

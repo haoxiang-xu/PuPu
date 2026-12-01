@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/issue-feature-audit b/.claude/skills/issue-feature-audit
+new file mode 120000
+index 0000000..8d7c4b8
+--- /dev/null
++++ b/.claude/skills/issue-feature-audit
+@@ -0,0 +1 @@
++../../.agents/skills/issue-feature-audit
+\ No newline at end of file

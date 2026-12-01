@@ -1,0 +1,28 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
+index 12157fc..135cced 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
+@@ -11,6 +11,7 @@ export function buildAgentExplorerMenuItems({
+   node,
+   activeDirty,
+   onNewAgent,
++  onNewWorkflow,
+   onNewFolder,
+   onStartRename,
+   onDuplicate,
+@@ -22,6 +23,7 @@ export function buildAgentExplorerMenuItems({
+   if (!node) {
+     return [
+       { icon: "add", label: "New Agent", onClick: () => onNewAgent(null) },
++      ...(onNewWorkflow ? [{ icon: "flow_chart", label: "New Workflow", onClick: () => onNewWorkflow(null) }] : []),
+       { icon: "folder_new", label: "New Folder", onClick: () => onNewFolder(null) },
+     ];
+   }
+@@ -29,6 +31,7 @@ export function buildAgentExplorerMenuItems({
+   if (node.kind === "folder") {
+     return [
+       { icon: "add", label: "New Agent", onClick: () => onNewAgent(node.folder_id) },
++      ...(onNewWorkflow ? [{ icon: "flow_chart", label: "New Workflow", onClick: () => onNewWorkflow(node.folder_id) }] : []),
+       { icon: "folder_new", label: "New Folder", onClick: () => onNewFolder(node.folder_id) },
+       { type: "separator" },
+       { icon: "rename", label: "Rename", onClick: () => onStartRename(node) },

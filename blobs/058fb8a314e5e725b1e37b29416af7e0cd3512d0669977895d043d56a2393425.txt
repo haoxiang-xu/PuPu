@@ -1,0 +1,8 @@
+{
+  "schema": "ticket411.probe-cleanup.v1",
+  "persistedReplyVerified": true,
+  "probeChatRemoved": true,
+  "deletionMode": "canonical chat-storage delete_chats with durable deletion outbox",
+  "remainingOwnerChats": 1,
+  "originalProfileUnchanged": true
+}

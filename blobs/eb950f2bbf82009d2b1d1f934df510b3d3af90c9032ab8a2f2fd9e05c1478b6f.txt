@@ -1,0 +1,32 @@
+import { code_problems } from '../code_config';
+
+const complete = () => ({source:{kind:'file',path:'tools/code.py'},environment_profile_id:'builtin',
+  timeout_ms:5000,max_result_bytes:10000,max_log_bytes:10000,
+  result_schema:{type:'object',properties:{},required:[],additionalProperties:false}});
+const node = code => ({id:'code',type:'code',config:{execution:{inputs:[],outputs:[]},code}});
+const cases=[];
+for (const [key, invalid] of [
+  ['source','source_invalid'], ['environment_profile_id','profile_invalid'],
+  ['timeout_ms','limit_invalid'], ['max_result_bytes','limit_invalid'],
+  ['max_log_bytes','limit_invalid'], ['result_schema','schema_invalid'],
+  ['artifacts','artifacts_invalid'],
+]) for (const value of [null,false,0,'']) cases.push({key,invalid,value});
+
+test.each(cases)('$key=$value is present and invalid, not missing', ({key,invalid,value}) => {
+  const code={...complete(),[key]:value};
+  const before=JSON.stringify(code);
+  const problems=code_problems(node(code),null);
+  expect(problems.some(problem=>problem.code===invalid)).toBe(true);
+  expect(problems.some(problem=>problem.code.endsWith('_missing'))).toBe(false);
+  expect(JSON.stringify(code)).toBe(before);
+});
+
+test('valid false additionalProperties and empty required/artifacts lists remain valid', () => {
+  expect(code_problems(node({...complete(),artifacts:[]}),null)).toEqual([]);
+});
+
+test('actually absent source is still reported missing and is not silently filled', () => {
+  const code=complete(); delete code.source;
+  expect(code_problems(node(code),null).some(problem=>problem.code==='source_missing')).toBe(true);
+  expect(Object.hasOwn(code,'source')).toBe(false);
+});

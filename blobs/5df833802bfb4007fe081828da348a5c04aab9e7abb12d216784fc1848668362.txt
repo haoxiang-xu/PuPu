@@ -1,0 +1,16 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-fix-background-selection.json b/docs/implementation/ticket-349-evidence/step3-fix-background-selection.json
+new file mode 100644
+index 0000000..8d01b7a
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-fix-background-selection.json
+@@ -0,0 +1,10 @@
++[
++  {
++    "custom": false,
++    "model_id": "gpt-5",
++    "provider": "openai",
++    "reason": "",
++    "schema": "pupu.memory-background-host.v1",
++    "status": "Ready"
++  }
++]

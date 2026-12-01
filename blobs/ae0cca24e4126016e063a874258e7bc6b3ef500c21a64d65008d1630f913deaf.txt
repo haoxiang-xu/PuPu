@@ -1,0 +1,109 @@
+/* Independent consumer probes; real controls and panels, no product changes. */
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { ConfigContext } from '../../../../CONTAINERs/config/context';
+import ToolCallSection from '../recipes_page/detail_panel/tool_call_section';
+import SkillReadSection from '../recipes_page/detail_panel/skill_read_section';
+import { api } from '../../../../SERVICEs/api';
+import toolCapture from '../recipes_page/tool_call_capture.json';
+import skillCapture from '../recipes_page/skill_read_capture.json';
+const fs = require('fs');
+const report = '/Users/red/.codex/artifacts/pupu-356/352-independent-review-c-20261023/authoring-observations-adapted.jsonl';
+jest.mock('../../../../SERVICEs/api', () => ({ api: { unchain: {} } }));
+jest.mock('../../../../SERVICEs/plugin_skill_sync', () => ({ readSkillsIncludeUserDirsSetting: () => true }));
+const catalog = JSON.parse(toolCapture.catalog_v2.body_text);
+const schemas = JSON.parse(toolCapture.core_schemas.body_text);
+const inventory = JSON.parse(skillCapture.inventory.body_text);
+const identity = (({source, source_id, name}) => ({source, source_id, name}))(inventory.skills[0]);
+const lit = (name, value) => ({name, value: {kind:'literal',value},missing:'error'});
+const ref = (name) => ({name,value:{kind:'ref',node_id:'start',path:['message']},missing:'error'});
+let latest, writes;
+function Harness({type='tool_call', inputs=[], skill}) {
+  const [doc,setDoc] = useState(()=>{
+    const d=JSON.parse(JSON.stringify(require('../recipes_page/skeleton_branch_page_base.json')));
+    d.id='review-replacement';d.name='Review replacement';
+    d.nodes.splice(1,0,{id:'step',type,config:{execution:{inputs,outputs:[]},...(type==='tool_call'?{tool:{name:'read',on_error:'continue',approval_timeout_ms:60000}}:{skill})}});
+    d.edges[0].target_node_id='step';
+    d.edges.push({id:'review-edge',kind:'flow',source_node_id:'step',source_port_id:'out',target_node_id:'router',target_port_id:'in'});
+    return d;
+  });
+  latest=doc; const Panel=type==='tool_call'?ToolCallSection:SkillReadSection;
+  return <ConfigContext.Provider value={{theme:{}}}><Panel document={doc} node={doc.nodes[1]} isDark={false} onChange={next=>{writes.push(next);setDoc(next);}} /></ConfigContext.Provider>;
+}
+const row = () => screen.getByTestId('tool-call-argument-path');
+const record = (caseName) => fs.appendFileSync(report,JSON.stringify({caseName,html:row().innerHTML,inputs:latest.nodes[1].config.execution.inputs,writes:writes.length})+'\n');
+beforeEach(()=>{
+  writes=[]; latest=null;
+  api.unchain.listToolModalCatalog=jest.fn(async()=>catalog);
+  api.unchain.listSkeletonToolSchemas=jest.fn(async()=>({toolkit_id:schemas.toolkit_id,tools:schemas.tools}));
+  api.unchain.getSkillInventory=jest.fn(async()=>({...inventory,skills:[inventory.skills[0]]}));
+  api.unchain.previewSkeletonSkill=jest.fn(async()=>({identity,body:'preview',bytes:7,revision:'review'}));
+});
+
+const choose=(scope,label)=>{
+  fireEvent.click(within(scope).getAllByRole('combobox')[0]);
+  const boxes=screen.getAllByRole('listbox',{hidden:true});
+  fireEvent.click(within(boxes.at(-1)).getByText(label,{exact:true}));
+};
+const emit=(name)=>fs.writeFileSync('/Users/red/.codex/artifacts/pupu-356/352-independent-review-c-20261023/emitted/'+name+'.json',JSON.stringify(latest,null,2)+'\n');
+const several={kind:'first_present',values:[{kind:'ref',node_id:'start',path:['message']},{kind:'literal',value:'/backup'}]};
+
+test('switch and return never writes; pick makes one deliberate replacement',async()=>{
+ const initial=lit('path','/old.txt');
+ render(<Harness inputs={[initial]}/>);await screen.findByTestId('tool-call-argument-path');
+ fireEvent.click(within(row()).getByRole('button',{name:'Variable'}));
+ expect(writes).toHaveLength(0);expect(latest.nodes[1].config.execution.inputs).toEqual([initial]);
+ expect(row()).toHaveTextContent('/old.txt');
+ fireEvent.click(within(row()).getByRole('button',{name:'Value'}));
+ expect(writes).toHaveLength(0);expect(within(row()).getByPlaceholderText('a value written here')).toHaveValue('/old.txt');
+ fireEvent.click(within(row()).getByRole('button',{name:'Variable'}));choose(row(),'start · message');
+ expect(writes).toHaveLength(1);expect(latest.nodes[1].config.execution.inputs).toEqual([ref('path')]);emit('literal-to-ref');
+});
+test('replacing a variable with Value preserves old source until typing',async()=>{
+ const initial=ref('path');render(<Harness inputs={[initial]}/>);await screen.findByTestId('tool-call-argument-path');
+ fireEvent.click(within(row()).getByRole('button',{name:'Value'}));
+ expect(writes).toHaveLength(0);expect(row()).toHaveTextContent('start');
+ expect(within(row()).getByPlaceholderText('a value written here')).toHaveValue('');
+ fireEvent.change(within(row()).getByPlaceholderText('a value written here'),{target:{value:'/new.txt'}});
+ expect(writes).toHaveLength(1);expect(latest.nodes[1].config.execution.inputs).toEqual([lit('path','/new.txt')]);emit('ref-to-literal');
+});
+test.each([['several',several],['unknown',{kind:'future-source',payload:1}]])('%s sources can be replaced without clearing first',async(label,value)=>{
+ const initial={name:'path',value,missing:'null'};render(<Harness inputs={[initial]}/>);await screen.findByTestId('tool-call-argument-path');
+ expect(writes).toHaveLength(0);choose(row(),'start · message');
+ expect(latest.nodes[1].config.execution.inputs).toEqual([{...ref('path'),missing:'null'}]);emit(label+'-to-ref');
+});
+test.each([['text','/fallback'],['zero',0],['false',false],['null',null],['object',{folder:'fallback'}]])('variable replacement retains %s default byte for byte',async(label,fallback)=>{
+ render(<Harness inputs={[{name:'path',value:several,missing:'default',default:fallback}]}/>);
+ await screen.findByTestId('tool-call-argument-path');expect(writes).toHaveLength(0);choose(row(),'start · message');
+ expect(latest.nodes[1].config.execution.inputs).toEqual([{...ref('path'),missing:'default',default:fallback}]);emit('default-'+label);
+});
+test('valid same-identity selection remains a no-op with real controls',async()=>{
+ render(<Harness type='skill_read' skill={identity}/>);const picker=await screen.findByTestId('skill-read-picker');
+ await act(async()=>{await Promise.resolve();});
+ fireEvent.click(within(picker).getByRole('combobox'));const boxes=screen.getAllByRole('listbox',{hidden:true});
+ fireEvent.click(within(boxes.at(-1)).getByText(new RegExp('^'+identity.name+' ·')));
+ expect(writes).toHaveLength(0);expect(latest.nodes[1].config.skill).toEqual(identity);
+});
+test.each([{toString:null},['user-unchain'],[{toString:null}],42,null])('a malformed source is safe on the real node: %j',(source)=>{
+ const Node=require('../recipes_page/nodes/skill_read_node').default;
+ render(<ConfigContext.Provider value={{theme:{}}}><Node node={{id:'bad',type:'skill_read',config:{skill:{...identity,source},execution:{inputs:[],outputs:[]}}}} isDark={false}/></ConfigContext.Provider>);
+ expect(screen.getByTestId('skill-read-node-bad')).toHaveTextContent('an unreadable source');
+ expect(screen.getByTestId('skill-read-node-bad')).not.toHaveTextContent('your skills');
+});
+test.each([[{toString:null},['message']],['start',[{toString:null}]],[['start'],['message']]])('bad ref (%j,%j) is safe and never displayed as start.message',(node_id,path)=>{
+ const Node=require('../recipes_page/nodes/tool_call_node').default;
+ render(<ConfigContext.Provider value={{theme:{}}}><Node node={{id:'bad',type:'tool_call',config:{tool:{name:'read'},execution:{inputs:[{name:'path',value:{kind:'ref',node_id,path},missing:'error'}],outputs:[]}}}} isDark={false}/></ConfigContext.Provider>);
+ expect(screen.getByTestId('tool-call-node-bad-row-0')).toHaveTextContent('an unreadable source');
+ expect(screen.getByTestId('tool-call-node-bad-row-0')).not.toHaveTextContent('start.message');
+});
+
+test.each([[{toString:null},['message']],['start',[{toString:null}]]])('malformed ref remains openable in the argument panel (%j,%j)',async(node_id,path)=>{
+ let caught=null;const original=console.error;console.error=()=>{};
+ try {
+  await act(async()=>{render(<Harness inputs={[{name:'path',value:{kind:'ref',node_id,path},missing:'error'}]}/>);await Promise.resolve();await Promise.resolve();});
+ }catch(error){caught=error;}
+ finally {console.error=original;}
+ fs.appendFileSync('/Users/red/.codex/artifacts/pupu-356/352-independent-review-c-20261023/panel-ref-observations.jsonl',JSON.stringify({node_id,path,error:caught&&caught.message,stack:caught&&caught.stack,writes:writes.length})+'\n');
+ expect(caught).toBeNull();
+ expect(screen.getByTestId('tool-call-argument-path')).toBeInTheDocument();
+});

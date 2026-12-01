@@ -1,0 +1,29 @@
+diff --git a/src/SERVICEs/model_catalog_refresh.js b/src/SERVICEs/model_catalog_refresh.js
+new file mode 100644
+index 0000000..826a858
+--- /dev/null
++++ b/src/SERVICEs/model_catalog_refresh.js
+@@ -0,0 +1,23 @@
++const listeners = new Set();
++
++export const emitModelCatalogRefresh = (payload = {}) => {
++  for (const listener of listeners) {
++    try {
++      listener(payload);
++    } catch (_) {
++      // no-op: listeners should not block emitter
++    }
++  }
++};
++
++export const subscribeModelCatalogRefresh = (listener) => {
++  if (typeof listener !== "function") {
++    return () => {};
++  }
++
++  listeners.add(listener);
++  return () => {
++    listeners.delete(listener);
++  };
++};
++

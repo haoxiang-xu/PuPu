@@ -1,0 +1,365 @@
+# Native Liquid Glass foreground (#398 P4)
+
+This is PuPu's manually built Node-API 8 library, native protocol 5.
+It presents two genuine AppKit glass surfaces with native foreground controls
+above the original opaque Chromium page. Attach starts hidden and frozen.
+Only a validated presentation, layout, subscription and explicit visibility
+admission can show the host. The existing business renderer owns drafts,
+catalogs, actions and persistence; the native view holds transient editing state.
+
+The selected composition is P0 route A: NSTextView, transparent NSScrollView,
+placeholder and NSButtons live inside NSGlassEffectView.contentView, grouped by
+NSGlassEffectContainerView. There is no background capture, desktop sampling,
+Chromium reparenting, second business renderer or fake bitmap glass.
+Supported native controls cover text/selection/IME, clear/send/stop and original
+model/toolkit/workspace/context/attachment entrypoints. Normal buttons emit one
+matching finite DOM target on ordinary mouse-up. The existing React controls
+open their original menus and modals; there is no native AppKit catalog menu.
+Complex existing features require the complete DOM presenter after final-edit
+commit and native hide acknowledgement. Visible core controls do not establish
+complete P4 parity.
+
+## Manual development build
+
+Run from the repository root on macOS with Xcode/macOS SDK 26 or newer and
+system Node headers. Build a separate candidate while the P3 binary is loaded:
+
+```sh
+PUPU_LIQUID_GLASS_BUILD_DIRECTORY="$PWD/.local/liquid-glass-p4/native-original-candidate" node native/liquid-glass/build.cjs
+node_modules/.bin/electron scripts/liquid-glass-p4/native_smoke.cjs
+```
+
+The second command is an independent, hidden-window consumer test. It creates a
+temporary profile, never loads the PuPu product entry or populated profile,
+and writes content-free evidence under .local/liquid-glass-p4/. Execute it only
+as the current implementation checkpoint permits. Its code covers the actual
+closed manifest, exported arities, nested unknown-key/accessor/array/type/limit
+negatives, readiness, revision/identity admission, finalize, real root autoresize,
+worker rejection and cleanup. A hidden test cannot certify optical effects,
+actual native typing/IME or original menu interactions, physical resize latency
+or release packages.
+
+PUPU_LIQUID_GLASS_P4_ADDON selects an exact candidate file;
+PUPU_LIQUID_GLASS_P4_SMOKE_REPORT selects a report path. The optional
+PUPU_LIQUID_GLASS_SMOKE_TITLEBAR is hidden or normal.
+PUPU_LIQUID_GLASS_NODE_INCLUDE selects the directory containing node_api.h.
+Without a build-directory override, the manual builder atomically writes the
+ignored native/liquid-glass/build/darwin-${arch}/liquid_glass.node and build.json.
+The architecture is the builder's actual process.arch (arm64 or x64).
+
+The development ad-hoc signature is not release signing. There are no common
+install, product-build or release hooks. Windows/Linux do not build or load this
+library. Deployment target is macOS 12; glass construction and related classes
+are guarded at macOS 26. SDK symbol availability does not qualify older-macOS
+execution. Signed packaging and exact supported-OS candidate qualification
+remain P5/P6 work.
+
+## Closed API and manifest
+
+The actual imported manifest and its features object are frozen:
+
+```js
+{
+  name: 'pupu-liquid-glass', protocolVersion: 5, napiVersion: 8,
+  features: {
+    nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true,
+    foregroundControls: true, fusion: true
+  }
+}
+```
+
+There are exactly ten exported properties: manifest, probe, attach,
+updateLayout, inspect, detach, subscribe, present, visibility, finalize.
+All are enumerable data properties; the nine functions are readonly and
+nonconfigurable. Actual runtime admission checks their property descriptors,
+not just names and values.
+Every callable operation checks the AppKit main thread before UI access.
+probe() returns exactly {available, reason}; reason is null, APP_NOT_READY,
+UNSUPPORTED_OS or REDUCE_TRANSPARENCY.
+
+Identity is exactly {protocolVersion:5, windowEpoch:UUID}. attach, inspect,
+detach and finalize take (handle, identity). subscribe takes
+(handle, identity, callback). present and updateLayout take two arguments.
+visibility takes (handle, {protocolVersion:5,windowEpoch,visible,focus}).
+Wrong arity, protocol, epoch, type or closed keys reject before mutation.
+
+A handle must be an actual pointer-sized Buffer equal to a live NSApp-owned
+window content view. The supplied address is compared, never dereferenced.
+Main must additionally bind its registered original BrowserWindow/webContents,
+URL, frame, chat generation and epoch. Raw native bytes alone cannot establish
+business authority. Repeated attach for the same epoch reuses one host;
+conflicting epochs reject. Pure inspect/detach/finalize remain available for
+cleanup after opacity/accessibility changes; they never create a host.
+
+Electron 40.8.5 marks a hidden-titlebar NSWindow nonopaque even with an opaque
+Chromium root. New attach may normalize only that observed titled-window,
+transparent-titlebar, hidden-title configuration when the native root is opaque,
+actual NSWindow background converts to RGB with alpha exactly 1, and finite
+window alpha equals 1. It records and restores its own flag change on detach,
+failed construction and actual closure. No background, root, frame or constructor
+option changes. Repeated attach/layout/present/visible admission requires the
+still-opaque solid configuration, never renormalizing an external change.
+Native flags alone cannot distinguish every frameless Electron constructor;
+main's original-product-window registration is necessary. Current optical
+isolation and corner behavior require actual populated-instance qualification.
+
+## Presentation and transient edits
+
+present accepts exactly:
+
+```js
+{
+  protocolVersion:5, windowEpoch, chatId, revision, composerRevision,
+  acknowledgedEditSequence,
+  draft:{text,placeholder}, appearance:'dark', fontSize,
+  send:{canStop,disabled},
+  buttons:[{
+    id, title, enabled, badgeCount,
+    menu:[{id,title,enabled,selected,kind,value}]
+  }],
+  visual:{fontId:'jost',textColor:[1,1,1,1],accentColor:[0.2,0.8,0.4,1],contextPressure:null}
+}
+```
+
+Appearance is light or dark. Button IDs are models, toolkits, workspaces,
+attachment, screenshot, link, more or context, at most eight unique buttons.
+Menu kinds are label, model.select, toolkit.toggle, workspace.toggle,
+reasoning.select, context-window.select or dom. Menu values are strings; null
+selections use an empty string. Context token values use bounded positive ASCII
+decimal strings or the empty default. DOM values are empty/default-more or the
+finite targets more/model/tools/workspace/context_composition/organizer/composer.
+
+Limits are draft 65536 UTF16 code units, placeholder/id/value 2048, titles 1024,
+fontSize 8..64, 32768 total menu entries and serialized native DTO at most 1MiB.
+The independent byte counter follows well-formed JSON escaping without a
+Foundation UTF8 conversion: embedded NUL and unpaired UTF16 surrogates remain
+admitted and round-trip unchanged. The bound includes every field, delimiter,
+escape and canonical numeric primitive; strings are never normalized or trimmed.
+Chat and menu IDs are nonempty; display titles may be empty. Revision counters are
+nonnegative JavaScript safe integers. Unknown own keys, symbols, nonenumerable
+extensions, accessors, array holes/custom prototypes, wrong types and nonfinite
+numbers reject. Objects use ordinary/null prototypes; arrays use captured
+Array.prototype. Captured Object.getOwnPropertyDescriptor reads data descriptors
+without invoking accessor getters; reentrant calls reject.
+
+Presentation revision strictly advances within the host epoch. Same-chat
+composer revision and acknowledgements cannot regress; acknowledged sequence
+cannot exceed an issued native edit sequence. A new chat installs only while
+hidden/frozen with acknowledgement zero and no marked text. Marked or newer
+unacknowledged local text is preserved across canonical projections.
+Only an acknowledged, unmarked text state can send; Enter invokes send/interject
+even when a stream exists. The canStop button retains stop access while a draft
+is unacknowledged or composing. Native clear changes the text and emits an edit.
+There is no native persistence writer.
+
+subscribe delivers exact events captured from the installed presentation:
+
+```js
+{
+  protocolVersion:5,windowEpoch,chatId,revision,nativeEditSequence,
+  kind,value,selectionStart,selectionEnd,isComposing
+}
+```
+
+Kinds are edit/send/stop/model.select/toolkit.toggle/workspace.toggle/
+reasoning.select/context-window.select/attachment/screenshot/link/dom.
+Selection offsets are UTF16. Native events retain their original epoch/chat/
+revision; neither native nor main may rebind old events to a new chat.
+Main correlates bounded receipts and current canonical callbacks. Text is
+acknowledged only after the original business renderer's committed publication,
+not a React setter invocation. Presentation installation never echoes an edit.
+
+Panel NSButtons are reused by ID. Ordinary actions require a current owned,
+enabled sender and an enabled matching descriptor. Models/toolkits/workspaces/
+context/More require one enabled DOM entry matching their fixed target. Their
+click emits one event captured from the installed presentation. The renderer
+acknowledges the final draft, hides native, commits the complete DOM presenter,
+and invokes the original matching control. Native never displays a catalog menu
+or sends catalog selections/toggles from panel clicks. Broad legacy menu-kind
+admission remains in the closed protocol; it does not provide native menu UI.
+Model title stays visible with PuPu's existing arrow. Other attach controls use
+the original PuPu vector paths with full titles retained as accessibility labels
+and tooltips. The manual builder reads ten fixed paths from the canonical icon
+manifest as data and compiles a bounded Objective-C include; it never evaluates
+JSX or admits a runtime asset path/URL/icon DTO. Build evidence records the exact
+manifest, generator, header and individual path hashes. Unknown aliases, changed
+SVG structure or unsupported paths fail the build. Native template images are
+cached by fixed icon ID and scaled size, not regenerated each animation frame.
+Toolkit/workspace selection tints their icons. Producer order is preserved;
+native does not reorder or add buttons.
+The producer's unscaled fontSize is 14, scaled once using anchor.zoom.
+Admitted source RGBA alpha is multiplied by the control's disabled opacity once
+when drawing labels/icons/accent colors, rather than replaced by that opacity.
+Native5 visual is exactly fontId/textColor/accentColor/contextPressure. The two
+font IDs are jost/wenkai. Colors are exact finite four-component RGBA arrays,
+each0..1. Pressure is null or a finite percentage0..1000000 from canonical usage;
+native only draws the original track/label/warning color. Badge counts are safe
+integers0..32768, zero except toolkit/workspace IDs, including residual selections.
+The manual builder embeds unchanged canonical TTF bytes into two Mach-O objects.
+CoreText data descriptors select Jost-Regular explicitly and regular WenKai;
+there is no global font registration, runtime path or install hook. Build evidence
+binds canonical font length/SHA/PostScript name and object/header/generator hashes.
+Unsupported visual configurations keep the complete DOM presenter.
+
+The nonblocking native event queue is bounded to 256. Queue failure or a thrown
+consumer callback poisons readiness, immediately freezes/hides the host and
+stops fusion. No new event kind or inspection key is invented. The host still
+accepts strict same-chat committed projections and finalize returns the latest
+owned transient text directly, allowing main to acknowledge recovery before
+detach/DOM restoration. visibility(true) cannot revive this host; detach and a
+new session are required. This does not recover process death or unavailable
+main/business renderers.
+
+finalize freezes controls, ends marked text and emits a final edit if needed.
+It returns exactly:
+
+```js
+{
+  protocolVersion:5,windowEpoch,chatId,nativeEditSequence,isComposing,
+  text,selectionStart,selectionEnd
+}
+```
+
+visible:false freezes and hides immediately. visible:true requires installed
+presentation/layout/subscription, healthy readiness and current admission, then
+thaws and optionally focuses text. false with focus:true rejects.
+Main must complete final-edit canonical acknowledgement and hide acknowledgement
+before handing input to DOM/modal or original quit/drain writers.
+
+## Layout and finite fusion
+
+updateLayout accepts the exact six fields protocolVersion, windowEpoch,
+geometryRevision, anchor, appearance and reduceMotion. Anchor keys are:
+
+```js
+{
+  kind:'home',viewportWidth,viewportHeight,zoom,scale,
+  leftInset,rightInset,bottomInset,minWidth,maxWidth,
+  composerHeight,attachWidth,attachHeight,gap
+}
+```
+
+Kind is home or conversation. Dimensions are already DIP; zoom scales native
+foreground fonts, not anchor coordinates again. Renderer viewport/root dimensions
+must match within 1 DIP and actual backing scale within 0.001. Main additionally
+checks current zoom/viewport generation. Native limits: viewport/width/insets
+32768; composer height 4096; attach height/gap 1024; zoom 0.25..5; scale 0.5..8.
+Geometry revision strictly advances. Insets/minWidth/gap may be zero; positive
+width/height and ordered min/max widths are required.
+
+Root-frame autoresize synchronously recomputes glass and foreground from current
+root bounds and current fusion progress, without waiting for IPC or animating
+resize. Home preserves the producer's exact
+composer baseline and applies only half of the root-height delta; conversation
+keeps the bottom inset. Composer radius22 and its entire frame stay fixed.
+The original129–213px outer field is unchanged. Its independent header reserves
+the42px panel at1.5px plus12px separation, so the editable scroll view and
+placeholder start55.5px below the top at zoom1. That position stays constant
+through fusion. The bottom/left inset remains13px, font14px regular/line21px,
+and horizontal action reserve40/81/112px. A129px field has60.5px usable text
+height; a213px field has144.5px. The real NSTextView grows its document and
+scrolls selection/caret into this bounded viewport, retaining the entire draft.
+Controls retain the42px pill,32px cells,12px model chip, original icons and badges,
+31px primary actions at7px edge; Stop and Send remain distinct while streaming.
+
+Empty/unfocused panel rests inside at1.5px. Existing input/button focus and
+local-text activity retain the admitted native floating subset12px above the
+fixed input, but cannot select fusion. Fusion's sole visual content authority is
+the raw length of the already admitted canonical presentation.draft.text:
+nonempty text, including whitespace, brings the entire42px row into the reserved
+header's1.5px inset and retains it after blur; canonical empty text reverses.
+Pending local typing or clear cannot replace that canonical authority before a
+committed publication. Restored drafts use the same rule. The original complex
+controller remains authoritative; this bounded native activity subset does not
+establish complete keyboard/menu/attachment parity. Only panel geometry and
+public container spacing animate; input frame/radius stay fixed. Hover only
+highlights; all button actions retain ordinary mouseUp without pre-click movement
+or delay. More requires the existing matching dom target more, not the generic
+focus-only composer target.
+Pointer tracking rejects button focus changes and pauses an in-flight clock at
+its current geometry, retaining its target. Ordinary mouse-up resumes from that
+position after the existing action; held clicks keep their input focus and
+button position. Original menu/modal handoff hides the native surfaces,
+so complete visible fusion while opening a menu remains unqualified. A stable
+envelope covers both panel endpoints.
+One reversible240ms clock interpolates float and fusion from their current values.
+Underlying text remains in its real native text layer without an opaque mask.
+The separate header keeps panel geometry outside the editable viewport at every
+fusion phase; visible optics and caret behavior require populated qualification.
+Readiness requires at least two complete current-font lines, two ems of editable
+width and full32px utility cells. The fit uses the smaller of the enclosing
+scroll frame and actual content size, including legacy scrollbars and AppKit's
+backing-pixel rounding. Only the model label can compress to an
+ellipsis slot. A root or anchor that cannot fit them immediately hides/freezes
+native and releases its responder without changing text, selection or edit
+sequence. Before hiding, native copies the text and marked state. If AppKit
+commits marking during that early responder release, native issues exactly one
+owned committing edit; surviving marked text remains finalDraft's responsibility.
+The existing main health path finalizes the newest draft, awaits its
+canonical acknowledgement, restores owned Chromium focus, detaches native and
+returns to the full DOM presenter. Full DOM restoration follows existing
+layout/open/publication detection or the250ms health timer plus acknowledgement;
+it is not claimed to be immediate. Initial hidden readiness failures remain
+shadow-only. Returning to larger bounds never automatically reveals the host.
+NSView.displayLinkWithTarget:selector: supplies display-bound callbacks
+in main run-loop common modes; the link invalidates on settle, freeze/hide or
+teardown. Reduced motion snaps. No idle display link runs.
+Panel buttons keep priority over the fixed input and disabled buttons remain
+disabled. The rounded input interior routes to text or focuses text from its
+padding without changing selection; transparent corners and idle gaps pass
+through to Chromium. Tracking envelopes cover both panel endpoints;
+resize reconciles pointer hover. Hide/detach releases an owned native responder.
+The Chromium root's accessibility child override is not changed; complete
+native accessibility-tree inclusion remains unqualified.
+
+All methods except probe and finalize return the same exact eighteen metadata
+fields:
+
+```js
+{
+  attached,hostCount,liveHostCount,windowEpoch,geometryRevision,hidden,
+  rootBounds,hostFrame,composerFrame,attachFrame,layoutCount,rootResizeCount,
+  foregroundReady,nativeEditSequence,acknowledgedEditSequence,isComposing,
+  fusionProgress,animating
+}
+```
+
+Rects are exactly {x,y,width,height}. hidden/readiness/composing/animating are
+booleans. Counts saturate at the maximum safe integer. hostCount is 0/1 for this
+root; liveHostCount counts the weak module registry. Unattached results have null
+epoch/geometry/surface rects and zero local counters. A host has null geometry
+revision until first layout. Inspection contains no draft, labels, paths, capture
+or event log. Actual window close invalidates its observer, host, animation and
+event consumer; JavaScript close cancellation is not actual closure.
+
+## Evidence limits
+
+Checkpoint A build/signature and hidden actual-addon tests must record their
+exact source/binary hashes and executed cases. Populated P4 optical positive
+controls, desktop-isolation fixture, real native edit/IME/menu/keyboard/
+accessibility, modal/quit handoff and resize/fusion checks belong to the visible
+instance checkpoint. Callback cadence does not establish visual latency.
+Physical p95 <=16.67ms remains INCONCLUSIVE unless measured independently.
+Signed packages, older-macOS, Windows/Linux execution and the fixed wheel/runtime
+business sequence matrix remain NOT_RUN until actually exercised. Active rollout
+stays OFF.
+
+`scripts/liquid-glass-p4/native_routing.mm` is a separate hidden AppKit fixture.
+It compiles the exact production view implementation, supplies readiness and
+records action delivery for that fixture; native_smoke.cjs independently exercises the real closed
+admission. It checks flipped/unflipped parents, actual rounded contour points,
+constant header/nonintersection through forward/reverse motion, real multiline
+document/caret scrolling, two-line and narrow-row admission, retained pending
+draft on fit failure, native button/padding routing, real text first-responder
+focus, current-progress resize and teardown. It also checks each
+button's native action mask, one original finite target per action, disabled and
+stale sender gates, held-pointer focus under both motion preferences, native menu
+removal and actual transparent/half-alpha bitmap drawing. A bounded local
+synthetic mouse-down/up also exercises native tracking and action delivery;
+it is separate from physical input qualification. The fixture does not certify a
+physical mouse click, original React menu behavior, optics or latency and exposes
+no production introspection.
+Its bounded0.75/1.25/2 zoom cases verify header/text/action proportions and fit;
+its real marked NSTextView case verifies early-hide commit sequence and hidden
+canonical acknowledgement. These are synthetic AppKit interleavings, not
+physical input-method or visible zoom qualification.

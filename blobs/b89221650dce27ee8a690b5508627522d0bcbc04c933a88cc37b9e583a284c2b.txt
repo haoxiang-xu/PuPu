@@ -1,0 +1,132 @@
+diff --git a/tools/qa356/windows_wfp_guard.c b/tools/qa356/windows_wfp_guard.c
+new file mode 100644
+index 00000000..cc4efe0c
+--- /dev/null
++++ b/tools/qa356/windows_wfp_guard.c
+@@ -0,0 +1,126 @@
++/* QA-only, dynamic WFP connection policy. Never linked into the product.
++ * SDK contracts: FWPM_SESSION0 / FWPM_FILTER0 / ALE_AUTH_CONNECT V4,V6.
++ * Only explicitly listed executables are affected. Their sole outbound permit
++ * is 127.0.0.1:15879. Dynamic objects disappear when this engine handle closes.
++ */
++#define WIN32_LEAN_AND_MEAN
++#include <windows.h>
++#include <initguid.h>
++#include <fwpmu.h>
++#include <rpc.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <wchar.h>
++
++static DWORD add_filter(HANDLE engine, const GUID *sublayer, const GUID *layer,
++                       FWP_BYTE_BLOB *app, BOOL permit, UINT64 *id) {
++    FWPM_FILTER0 filter = {0};
++    FWPM_FILTER_CONDITION0 conditions[3] = {0};
++    UINT64 weight = permit ? 10 : 1;
++    filter.displayData.name = permit ? L"QA356 exact loopback permit" : L"QA356 executable outbound deny";
++    filter.layerKey = *layer;
++    filter.subLayerKey = *sublayer;
++    filter.weight.type = FWP_UINT64;
++    filter.weight.uint64 = &weight;
++    filter.action.type = permit ? FWP_ACTION_PERMIT : FWP_ACTION_BLOCK;
++    conditions[0].fieldKey = FWPM_CONDITION_ALE_APP_ID;
++    conditions[0].matchType = FWP_MATCH_EQUAL;
++    conditions[0].conditionValue.type = FWP_BYTE_BLOB_TYPE;
++    conditions[0].conditionValue.byteBlob = app;
++    filter.numFilterConditions = 1;
++    if (permit) {
++        conditions[1].fieldKey = FWPM_CONDITION_IP_REMOTE_ADDRESS;
++        conditions[1].matchType = FWP_MATCH_EQUAL;
++        conditions[1].conditionValue.type = FWP_UINT32;
++        conditions[1].conditionValue.uint32 = 0x7f000001;
++        conditions[2].fieldKey = FWPM_CONDITION_IP_REMOTE_PORT;
++        conditions[2].matchType = FWP_MATCH_EQUAL;
++        conditions[2].conditionValue.type = FWP_UINT16;
++        conditions[2].conditionValue.uint16 = 15879;
++        filter.numFilterConditions = 3;
++    }
++    filter.filterCondition = conditions;
++    return FwpmFilterAdd0(engine, &filter, NULL, id);
++}
++
++int wmain(int argc, wchar_t **argv) {
++    HANDLE engine = NULL, job = NULL;
++    FWPM_SESSION0 session = {0};
++    FWPM_SUBLAYER0 sublayer = {0};
++    PROCESS_INFORMATION process = {0};
++    STARTUPINFOW startup = {0};
++    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
++    FWP_BYTE_BLOB *app = NULL;
++    UINT64 ids[48] = {0};
++    UINT32 count = 0, programs;
++    DWORD error = ERROR_SUCCESS, child_exit = 125;
++    wchar_t *command = NULL;
++    FILE *receipt = NULL;
++    BOOL transaction = FALSE;
++    ULONGLONG started = GetTickCount64();
++    if (argc < 6 || wcscmp(argv[2], L"15879") != 0) return 125;
++    programs = (UINT32)_wtoi(argv[3]);
++    if (programs < 1 || programs > 12 || argc != (int)(programs + 5)) return 125;
++#define CHECK(call) do { error = (DWORD)(call); if (error != ERROR_SUCCESS) { \
++    fwprintf(stderr, L"WFP guard failed at %hs: 0x%08lx\n", #call, error); goto done; } } while (0)
++    session.displayData.name = L"QA356 temporary executable network guard";
++    session.flags = FWPM_SESSION_FLAG_DYNAMIC;
++    CHECK(FwpmEngineOpen0(NULL, RPC_C_AUTHN_WINNT, NULL, &session, &engine));
++    CHECK(FwpmTransactionBegin0(engine, 0));
++    transaction = TRUE;
++    CHECK(UuidCreate(&sublayer.subLayerKey));
++    sublayer.displayData.name = L"QA356 temporary executable sublayer";
++    sublayer.weight = 65535;
++    CHECK(FwpmSubLayerAdd0(engine, &sublayer, NULL));
++    for (UINT32 i = 0; i < programs; ++i) {
++        CHECK(FwpmGetAppIdFromFileName0(argv[4 + i], &app));
++        CHECK(add_filter(engine, &sublayer.subLayerKey, &FWPM_LAYER_ALE_AUTH_CONNECT_V4, app, TRUE, &ids[count++]));
++        CHECK(add_filter(engine, &sublayer.subLayerKey, &FWPM_LAYER_ALE_AUTH_CONNECT_V4, app, FALSE, &ids[count++]));
++        CHECK(add_filter(engine, &sublayer.subLayerKey, &FWPM_LAYER_ALE_AUTH_CONNECT_V6, app, FALSE, &ids[count++]));
++        FwpmFreeMemory0((void **)&app);
++    }
++    CHECK(FwpmTransactionCommit0(engine));
++    transaction = FALSE;
++    job = CreateJobObjectW(NULL, NULL);
++    if (!job) { error = GetLastError(); goto done; }
++    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
++    if (!SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
++        error = GetLastError(); goto done;
++    }
++    startup.cb = sizeof(startup);
++    startup.dwFlags = STARTF_USESTDHANDLES;
++    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
++    startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
++    startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
++    command = _wcsdup(argv[4 + programs]);
++    if (!command) { error = ERROR_NOT_ENOUGH_MEMORY; goto done; }
++    if (!CreateProcessW(argv[4], command, NULL, NULL, TRUE, CREATE_SUSPENDED,
++                        NULL, NULL, &startup, &process)) { error = GetLastError(); goto done; }
++    if (!AssignProcessToJobObject(job, process.hProcess)) {
++        error = GetLastError(); TerminateProcess(process.hProcess, 125); goto done;
++    }
++    if (ResumeThread(process.hThread) == (DWORD)-1) { error = GetLastError(); goto done; }
++    if (WaitForSingleObject(process.hProcess, 300000) != WAIT_OBJECT_0) {
++        TerminateJobObject(job, 124); WaitForSingleObject(process.hProcess, 5000);
++        error = ERROR_TIMEOUT; goto done;
++    }
++    if (!GetExitCodeProcess(process.hProcess, &child_exit)) { error = GetLastError(); goto done; }
++done:
++    /* Reap the complete controlled family while its network policy still holds. */
++    if (job) { TerminateJobObject(job, 125); CloseHandle(job); }
++    if (process.hThread) CloseHandle(process.hThread);
++    if (process.hProcess) { WaitForSingleObject(process.hProcess, 5000); CloseHandle(process.hProcess); }
++    if (app) FwpmFreeMemory0((void **)&app);
++    if (transaction) FwpmTransactionAbort0(engine);
++    if (engine) FwpmEngineClose0(engine);
++    if (command) free(command);
++    if (_wfopen_s(&receipt, argv[1], L"w") == 0) {
++        fprintf(receipt, "{\"error\":%lu,\"child_exit\":%lu,\"child_pid\":%lu,\"program_count\":%u,"
++            "\"exact_permit\":\"127.0.0.1:15879\",\"dynamic_engine_closed\":true,"
++            "\"elapsed_ms\":%llu,\"filter_ids\":[", error, child_exit, process.dwProcessId,
++            programs, GetTickCount64() - started);
++        for (UINT32 i = 0; i < count; ++i) fprintf(receipt, "%s%llu", i ? "," : "", ids[i]);
++        fprintf(receipt, "]}\n"); fclose(receipt);
++    }
++    return error == ERROR_SUCCESS ? (int)child_exit : 125;
++}

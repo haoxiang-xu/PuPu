@@ -1,0 +1,555 @@
+[
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-381-builder-acceptance",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "a214b5f68fecb6aa475d857266aea43c0f3eed26",
+    "original_branch": null,
+    "metadata_source": "_backups/cleanup-20261105/pupu-381-builder-acceptance/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-ui",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-hooks-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-ui/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-398",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "1a0094f3b692323b012905bdafeffed16a8984e4",
+    "original_branch": "codex/ticket-398-liquid-glass-p0",
+    "metadata_source": "_backups/cleanup-20261105/pupu-398/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-desktop-interactions",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-desktop-interactions",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-desktop-interactions/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-workflow-runtime",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-workflow-runtime-prep",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-workflow-runtime/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settle-review-04",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-settle-fix",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settle-review-04/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settle-review-03",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-settle-consumer",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settle-review-03/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-import-execution",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-import-execution",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-import-execution/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-pinned-view",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-wfc-pinned-view",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-pinned-view/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-import-ui-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/review-357-import-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-import-ui-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-dc01-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-dc01",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-dc01-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-focus-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-workflow-call-focus",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-focus-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-hooks-pool",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-352-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-352-shell-branch",
+    "metadata_source": "_backups/cleanup-20261105/pupu-352-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-fixes-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-workflow-call-fixes",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-fixes-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-cancel-desktop-02",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-cancel-desktop-02",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-cancel-desktop-02/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settlement-desktop-04",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-settlement-desktop-04",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settlement-desktop-04/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-qa-control",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "ed1df0aa82b96a1e66f30aebe0bf57c02d694787",
+    "original_branch": "codex/ticket-356-runtime-qa",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-qa-control/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-code-review-fixes-02",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-code-fixes-02",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-code-review-fixes-02/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-delegate-consumer-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-delegate-consumer",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-delegate-consumer-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-delegate-cancel",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-delegate-cancel",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-delegate-cancel/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-ui-r1",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-hooks-ui-r1",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-ui-r1/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-ui-settle",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-ui-settle",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-ui-settle/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-workflow-call",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-341-native-graph",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-341-native-graph-core",
+    "metadata_source": "_backups/cleanup-20261105/pupu-341-native-graph/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hook-set-ui-r1",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-hook-set-ui-r1",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hook-set-ui-r1/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-delegate-consumer",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-delegate-consumer",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-delegate-consumer/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-import-ui-hooks",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-import-ui-hooks",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-import-ui-hooks/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-pending-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-workflow-call-pending",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-pending-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc-desktop",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-workflow-desktop-authoring",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc-desktop/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-341",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-f1-takeover-propagation",
+    "metadata_source": "_backups/cleanup-20261105/pupu-341/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-tool-lifecycle",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-tool-lifecycle",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-tool-lifecycle/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hook-tool-set",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-hook-tool-set",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hook-tool-set/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-managed-code-sources",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-managed-code-sources",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-managed-code-sources/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-code-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-code",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-code-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-g1-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-g1-source-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-g1-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settlement-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-settlement-review",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settlement-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-207-p2",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "b35884dc9b1958521bf5fca911fffe545ebe2110",
+    "original_branch": "codex/ticket-207-store-phase-2",
+    "metadata_source": "_backups/cleanup-20261105/pupu-207-p2/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-advanced-nodes",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-security-combined-validation",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "dbf055d4b71e2a6a7d7844df1490d5357bc4b44b",
+    "original_branch": "codex/security-combined-validation",
+    "metadata_source": "_backups/cleanup-20261105/pupu-security-combined-validation/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-managed-code-runtime",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-managed-code-runtime",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-managed-code-runtime/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-import-ui-review-hooks",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/review-357-import-ui-hooks",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-import-ui-review-hooks/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-wfc",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-workflow-call",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-wfc/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-steps-integration",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-steps-integration",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-steps-integration/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-351-native-branch",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-351-native-branch",
+    "metadata_source": "_backups/cleanup-20261105/pupu-351-native-branch/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-workflow-create",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-workflow-create",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-workflow-create/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-shared-cas-qa",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-shared-cas-qa",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-shared-cas-qa/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-426",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "50ddb4b866c56dedaa446edf863e6a9b12c9e7ce",
+    "original_branch": "codex/ticket-426-packaged-worker-probe",
+    "metadata_source": "_backups/cleanup-20261105/pupu-426/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-cancel-resumed",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-cancel-resumed",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-cancel-resumed/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-g1",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-g1-source-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-g1/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settlement-desktop",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-settlement-desktop",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settlement-desktop/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-h5-f1",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-h5-f1",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-h5-f1/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-combined",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-hooks-combined",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-combined/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-code-bytecode",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-code-bytecode",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-code-bytecode/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-214",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "f7e4fb3102a0232114a509febf6ba0b3e5264c78",
+    "original_branch": "codex/ticket-214-interjection-graph-runs",
+    "metadata_source": "_backups/cleanup-20261105/pupu-214/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hook-upgrade-host",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-hook-upgrade-host",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hook-upgrade-host/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-delegate-desktop",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-dc01",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-delegate-desktop/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-code-review-fixes",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-357-code-fixes",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-code-review-fixes/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-smoke-adapter",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "c60dc5c740b8b05181b4da48e4fc128c8ab7084d",
+    "original_branch": "codex/ticket-357-smoke-adapter",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-smoke-adapter/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hook-embedded",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-hook-embedded",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hook-embedded/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-enabled",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-hooks-enabled",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-enabled/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settle-meta",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-settle-meta",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settle-meta/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-dc01",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-dc01",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-dc01/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settle-consumer",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-settle-consumer",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settle-consumer/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-207",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e7feeda4e2e14ecbefc9ad70e2bb1189123fa8a8",
+    "original_branch": "codex/ticket-207-store-phase-1",
+    "metadata_source": "_backups/cleanup-20261105/pupu-207/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-managed-import-ui",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-managed-import-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-managed-import-ui/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-hooks-independent-review",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hooks-fixes-review",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-hooks-fixes-review",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hooks-fixes-review/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-trace-carry",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-trace-carry",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-trace-carry/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-managed-import",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-357-managed-import",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-managed-import/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-hook-set-ui",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-hook-set-ui",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-hook-set-ui/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-import-ui-lifecycle",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "claude/ticket-357-import-ui-lifecycle",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-import-ui-lifecycle/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-356-trace-integration",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-356-trace-integration",
+    "metadata_source": "_backups/cleanup-20261105/pupu-356-trace-integration/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-352-review-c",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/review-352-c",
+    "metadata_source": "_backups/cleanup-20261105/pupu-352-review-c/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-352-review-d",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-352-deterministic-steps",
+    "metadata_source": "_backups/cleanup-20261105/pupu-352-review-d/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-g1-desktop",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "codex/ticket-357-g1-desktop-integration",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-g1-desktop/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-341-missing-default",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": null,
+    "original_branch": "codex/ticket-341-missing-default",
+    "metadata_source": "_backups/cleanup-20261105/pupu-341-missing-default/repository.json"
+  },
+  {
+    "archive_directory": "_backups/cleanup-20261105/pupu-357-settle-fix",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "e24e993fe9aaf70920cd94e43cfdb4fbc139e302",
+    "original_branch": "claude/ticket-357-settle-fix",
+    "metadata_source": "_backups/cleanup-20261105/pupu-357-settle-fix/repository.json"
+  },
+  {
+    "archive_directory": "local-cleanup-backup-20260927-224104/PuPu",
+    "repository": "haoxiang-xu/PuPu",
+    "original_head": "8450a98cb841e5c695552c5e3d44819990ab727d",
+    "original_branch": null,
+    "metadata_source": "local-cleanup-backup-20260927-224104/PuPu/head.txt"
+  }
+]

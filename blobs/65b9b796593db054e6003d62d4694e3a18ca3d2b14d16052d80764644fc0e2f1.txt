@@ -1,0 +1,6 @@
+import urllib.request,json,sys
+from pathlib import Path
+r=Path('/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124')
+port=json.loads((r/'profile/test-api-port').read_text())['port']
+code=Path(sys.argv[2]).read_text() if len(sys.argv)>2 else 'return await window.unchainAPI.listSkeletonResources(true);'
+b=json.dumps({'code':code}).encode();raw=urllib.request.urlopen(urllib.request.Request(f'http://127.0.0.1:{port}/v1/debug/eval',data=b,headers={'content-type':'application/json'}),timeout=20).read();(r/'evidence'/sys.argv[1]).write_bytes(raw);print('saved',sys.argv[1],len(raw),'bytes; ok=',json.loads(raw).get('ok'))

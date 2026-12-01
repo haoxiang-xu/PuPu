@@ -1,0 +1,17 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-selection-cleanup.json b/docs/implementation/ticket-349-evidence/step3-selection-cleanup.json
+new file mode 100644
+index 0000000..3772859
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-selection-cleanup.json
+@@ -0,0 +1,11 @@
++{
++  "diagnostic_pid": 90220,
++  "daily_pid": 65195,
++  "test_chat_deleted": true,
++  "manifest_files_verified": 375,
++  "diagnostic_stopped": true,
++  "daily_desktop_alive": true,
++  "profile_removed": true,
++  "temporary_dependency_link_removed": true,
++  "temporary_flag_removed": true
++}

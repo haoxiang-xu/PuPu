@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/skeleton_production_entry_integration.test.js b/electron/tests/main/skeleton_production_entry_integration.test.js
+new file mode 100644
+index 0000000..1f498ee
+--- /dev/null
++++ b/electron/tests/main/skeleton_production_entry_integration.test.js
+@@ -0,0 +1 @@
++require("./skeleton_production_entry_integration.test.cjs");

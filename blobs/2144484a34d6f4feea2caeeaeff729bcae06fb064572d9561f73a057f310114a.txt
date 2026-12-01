@@ -1,0 +1,125 @@
+diff --git a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.test.js b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.test.js
+index f50ef975..90f532be 100644
+--- a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.test.js
++++ b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.test.js
+@@ -102,12 +102,25 @@ describe("settleCancelledInteraction", () => {
+     expect(settleCancelledInteraction(list, evidence).changed).toBe(false);
+   });
+ 
+-  test("leaves a message owned by another attempt alone", () => {
++  test("leaves a call owned by another attempt alone", () => {
++    /* R-CANCEL-03 note: changing only meta.attemptId while the call frame still
++       runs on the cancelled attempt is exactly the real cold-resume shape, and
++       that call is now settled (see below). A call of another attempt has both
++       its message and its own frame on that attempt. */
+     const list = messages();
+     list[1].meta = { ...list[1].meta, attemptId: "unchain-successor" };
++    list[1].traceFrames = list[1].traceFrames.map((frame) => (
++      frame.payload?.confirmation_id === target.interactionId
++        ? { ...frame, run_id: "unchain-successor" } : frame));
+     expect(settleCancelledInteraction(list, evidence).changed).toBe(false);
+   });
+ 
++  test("a resumed message keeps the cancelled call it still holds", () => {
++    const list = messages();
++    list[1].meta = { ...list[1].meta, attemptId: "unchain-successor" };
++    expect(settleCancelledInteraction(list, evidence).changed).toBe(true);
++  });
++
+   test("leaves another chat's identical-looking call alone", () => {
+     const other = messages();
+     other[1].meta = { ...other[1].meta, executionSessionId: "chat-other" };
+@@ -201,3 +214,93 @@ describe("a resumed attempt's cancelled approval", () => {
+     expect(settleCancelledInteraction(list, evidence).changed).toBe(false);
+   });
+ });
++
++/* R-CANCEL-03: cold-resumed child, first write approved, second approval
++   stopped. Real desktop data, no identity rebinding: Stop targets the original
++   root (which owns the pending interaction) and the reply names that root;
++   the owning message's meta carries the later resume attempt. */
++describe("a cancelled second approval after a cold resume", () => {
++  // eslint-disable-next-line global-require
++  const real = require("../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_resumed_second_cancel.json");
++  const targetOf = (request) => ({
++    sessionId: request.execution_id,
++    attemptId: request.attempt_id,
++    sourceAttemptId: request.source_attempt_id,
++    interactionId: request.interaction_id,
++  });
++  const stopped = () => [copy(real.owning_message_after_stop)];
++  const evidence = () => admitDurableInteractionCancellation(
++    real.actual_cancel.response, targetOf(real.actual_cancel.request),
++  );
++  const ROOT = "unchain-1793079055807-f1070b2e724e78";
++  const RESUME = "unchain-1793079080594-b59010a21f0b4";
++
++  test("the three identities are as observed", () => {
++    const message = real.owning_message_after_stop;
++    const second = message.traceFrames.find((frame) => frame.payload?.confirmation_id === real.actual_cancel.request.interaction_id);
++    expect(message.meta.attemptId).toBe(RESUME);
++    expect(real.actual_cancel.request.attempt_id).toBe(ROOT);
++    expect(real.actual_cancel.response.attempt_id).toBe(ROOT);
++    expect(second.run_id).toBe(ROOT);
++  });
++
++  test("the real reply is admitted for the root it targeted", () => {
++    expect(evidence()).toEqual(expect.objectContaining({ attemptId: ROOT, sourceAttemptId: ROOT }));
++  });
++
++  test("settles the second approval on the resumed message", () => {
++    const { changed, messages: after } = settleCancelledInteraction(stopped(), evidence(), 7);
++    expect(changed).toBe(true);
++    const added = after[0].traceFrames.filter((frame) => frame.type === INTERACTION_CANCELLED_FRAME_TYPE);
++    expect(added).toHaveLength(1);
++    expect(added[0].payload).toEqual(expect.objectContaining({
++      call_id: "qa-cancel-after-cold-write-2",
++      confirmation_id: real.actual_cancel.request.interaction_id,
++      attempt_id: ROOT,
++    }));
++    expect(added[0].run_id).toBe(ROOT);
++  });
++
++  test("the approved first write is never marked as not run", () => {
++    const first = admitDurableInteractionCancellation(real.actual_cancel.response, {
++      ...targetOf(real.actual_cancel.request), interactionId: "interaction_c978dbda8ecdaf29ed8f42030bafcd80",
++    });
++    expect(settleCancelledInteraction(stopped(), first).changed).toBe(false);
++  });
++
++  test("the direct waiting Stop still settles (positive control)", () => {
++    const message = copy(real.direct_control_message);
++    message.traceFrames = message.traceFrames.filter((frame) => frame.type !== INTERACTION_CANCELLED_FRAME_TYPE);
++    const direct = admitDurableInteractionCancellation(real.direct_cancel.response, targetOf(real.direct_cancel.request));
++    expect(settleCancelledInteraction([message], direct).changed).toBe(true);
++  });
++
++  test("another chat's message is not settled", () => {
++    const list = stopped();
++    list[0].meta = { ...list[0].meta, executionSessionId: "chat-other" };
++    expect(settleCancelledInteraction(list, evidence()).changed).toBe(false);
++  });
++
++  test("a frame owned by an unrelated attempt is not settled when the message is not the attempt's either", () => {
++    const list = stopped();
++    list[0].traceFrames = list[0].traceFrames.map((frame) => (
++      frame.payload?.confirmation_id === real.actual_cancel.request.interaction_id
++        ? { ...frame, run_id: "unchain-other-root" } : frame));
++    expect(settleCancelledInteraction(list, evidence()).changed).toBe(false);
++  });
++
++  test("a frame in another chat's session is not settled", () => {
++    const list = stopped();
++    list[0].traceFrames = list[0].traceFrames.map((frame) => (
++      frame.payload?.confirmation_id === real.actual_cancel.request.interaction_id
++        ? { ...frame, session_id: "chat-other" } : frame));
++    expect(settleCancelledInteraction(list, evidence()).changed).toBe(false);
++  });
++
++  test("a different interaction is not settled", () => {
++    const wrong = admitDurableInteractionCancellation(real.actual_cancel.response, {
++      ...targetOf(real.actual_cancel.request), interactionId: "interaction_unrelated",
++    });
++    expect(settleCancelledInteraction(stopped(), wrong).changed).toBe(false);
++  });
++});

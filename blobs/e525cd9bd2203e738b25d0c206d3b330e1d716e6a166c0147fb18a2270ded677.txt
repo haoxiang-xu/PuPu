@@ -1,0 +1,128 @@
+diff --git a/docs/implementation/ticket-356-managed-code-sources.md b/docs/implementation/ticket-356-managed-code-sources.md
+index 8db4cbc9..8b484619 100644
+--- a/docs/implementation/ticket-356-managed-code-sources.md
++++ b/docs/implementation/ticket-356-managed-code-sources.md
+@@ -304,6 +304,60 @@ end-to-end sequence cells remain NOT_RUN. Retained closure/launch/scope,
+ portable export, source UI and exact deployed artifact pair are not part of this
+ storage checkpoint.
+ 
++## Host checkpoint 03 — transport and retained execution sources
++
++Workspace `/Users/red/Desktop/GITRepo/pupu-356-managed-code-runtime`, branch
++`codex/ticket-356-managed-code-runtime`, base immutable tree `b9261a61`.
++Previous workspace/candidates/evidence remain unchanged. Continue the strong
++implementation directly; no delegated agent and no parallel heavy job.
++
++The new host API uses authenticated `/skeleton_resources/v2` routes and the
++existing Skeleton IPC channel with new explicit actions. v1 remains closed.
++Source request bodies are bounded before JSON parsing; Main independently
++checks closed shapes, source UTF-8 bytes/hash/typed ownership and limits. A
++versioned host capability record is required. The renderer receives no generic
++filesystem access. Capture real producer responses before finalizing UI handoff.
++
++Source-aware admission uses one real SQLite read transaction for root, embedded
++and referenced Agents and pinned Workflows/Hooks. It reuses the existing graph
++preflight algorithm through an internal transaction-scoped store; graph-only
++public operations keep refusing managed resources. Root and published source
++ownership and immutable body digests are retained separately from core's closed
++nine-field preflight. Published source metadata requires store schema v3 so the
++previous v2-only checkpoint cannot silently ignore it. The root edit DTO remains
++v2. Migration remains offline/unrolled-out pending backup and quiescence.
++
++New CLOSED admission `pupu.skeleton-admission.v2` is the canonical digest of
++`{schema,preflight,code_sources}`. `code_sources` is a closed
++`pupu.skeleton-code-closure.v1` frame with exact owned records, deduplicated
++contents and per-prepared-document owner bindings. It must account for the real
++selected recursive graph and pinned workflow definitions, not arbitrary paths.
++Managed-source membership is checked at owner/version/full typed address. No
++source closure means the existing v1 digest and launch behavior stay unchanged.
++
++Launch v2 retains a `pupu.skeleton-code-runtime-snapshot.v1` containing that
++closure plus all declared external Code sources resolved under the existing
++workspace grant before effects. External bytes are base64, preserving non-UTF8
++Python source; no workspace root is needed for all-managed Code. Mixed path
++collisions reject before dispatch. Tools keep their original workspace grants.
++Resume validates Journal-owned snapshot bytes and never refreshes source from
++the library/workspace. Profile fingerprint validation remains core-owned.
++
++Credential requirements/scope v2 keep their existing closed field sets, with an
++explicit new schema and selection_digest committing the versioned source-aware
++admission. Main accepts only matching requirements/scope versions and preserves
++all existing target checks before vault reads. A supplied v1 or stale source
++scope cannot authorize source-aware dispatch. The public Agent selector is
++unchanged and never carries source text.
++
++BC-357-010/011 apply at transport, admission, resolver, launch and credential
++boundaries. SEQ-357-010…016 / AC-357-010…018 require real route→Main→preload→facade
++captures, exact installed Code runtime, old/new scope negatives, child and pinned
++Workflow ownership, two waits/resumes and cold retained-byte behavior. The same
++wheel is reused for the new sidecar build. UI handoff waits for closed producer
++captures and the rebuilt fixed pair; no real API, desktop or paid credential.
++Portable archive/export and authoring UI remain later independent work.
++
+ Pre-edit clone-local impacts: `_connect` HIGH (49 impacted /19 direct,
+ lower-bound; reported before editing), `_document` MEDIUM (26/5), `save_draft`
+ MEDIUM (36/5, lower-bound); remaining changed existing methods LOW. New entrypoint
+@@ -351,3 +405,62 @@ read/save DTO and errors here are a real storage producer, but they are not yet
+ the UI-callable transport contract. G1 remains INCOMPLETE pending closed routes
+ and capability negotiation, retained full closure/launch/scope, portable source
+ packaging, fixed-pair qualification and the source-authoring UI handoff.
++
++
++### Checkpoint 03 implementation notes (pre-handoff)
++
++Authenticated route family `/skeleton_resources/v2` now has capabilities, aggregate
++GET/save, preflight and immutable Workflow publication/version reads. The Main
++uses the existing allowlisted resource IPC channel, handshakes before source
++operations, and independently validates producer source hashes/typed ownership.
++Preload/facade expose six explicit managed-source methods; no UI files are changed.
++
++Store schema advances to **v3** on managed writes to retain published-source
++metadata. v2 stores can migrate transactionally; old v2 applications must stop
++before upgrade and cannot reopen v3. Backups/quiescent restart remain required;
++this is not an active rollout. Existing source blobs and published versions have
++immutable SQL guards, including authorized `INSERT OR REPLACE` attempts.
++
++Source-bearing credential requirements/scope are v2, with their original field
++sets and a source-aware selection digest. Main accepts only matching versions
++before any vault read. Graph-only v1 retains its original lazy store seams. A
++launch v2 embeds the verified source closure and captured legacy file bodies.
++Resume validates the retained Journal artifact and never reads the current source
++library/workspace. Code remains core's file-source contract with a host resolver.
++Tools do not gain workspace authority from managed Code's lack of a workspace.
++
++Runtime snapshot bound: 16 MiB represented source bytes (managed paths plus
++external snapshots), 4 MiB per file, 256 external paths, 56 MiB encoded frame;
++closure itself <=32 MiB. Public aggregate edits additionally cap raw HTTP at
++40 MiB before JSON parsing, 16 MiB unique managed bodies and 256 source bindings.
++Python canonical aggregate digest remains opaque to JS because numeric JSON
++representations differ; Main verifies each source UTF-8 SHA and runtime manifest
++independently. No source text is sent to renderer credential discovery queries.
++
++SEQ-357-014 measured so far: actual active host + offline SDK factory, two real
++durable approvals and resume, with A->B library edit between them. A fresh process
++loads and verifies A's retained launch; continuation in the original qualified
++process runs A. Cold Main/desktop resume remains NOT_RUN here. Published
++Workflow A remains pinned while its draft and later publication change to B.
++
++Interface transport and the rebuilt pair are now qualified in the isolated
++`code-g1-host-03-20261024` evidence. The actual binary ran two completed messages
++(A, then a new B), and an approval run retained A after a B edit and a real sidecar
++restart. Three verified Journal roots committed End, with one final before one
++terminal each. All six source methods also crossed actual preload/Main modules
++and HTTP to this binary. The Node Main lifecycle harness is QA-owned; no React
++source-editor interaction or desktop was claimed. The binary uses an explicitly
++registered fixed-pair Python profile; its packaged executable is not a Python
++interpreter and the `builtin` profile is unavailable there.
++
++Host regression groups: 187 passed for source/launch/credentials/state/bindings,
++156 passed for admission and existing selector/dependency compatibility (groups
++partly overlap); Electron 71 suites / 1162 passed / 5 skipped; facade 3 suites /
++23 passed; web build compiled successfully. An actual previous-v2 producer store
++reopened exactly, upgraded to v3 on the next source write, and was then refused by
++the old application on reopening. No real provider or user data was used.
++
++UI source editing, source-aware Explorer metadata actions, portable export/import,
++desktop execution and full G1 acceptance remain NOT_RUN. No fallback to v1 is
++allowed. The interface can now be handed to the UI author on a new candidate;
++frozen Code configuration and earlier source checkpoints remain untouched.

@@ -1,0 +1,18 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
+index fffbfffe..a60366ad 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
+@@ -396,11 +396,11 @@ describe("a result root the producer does not have", () => {
+     expect(screen.queryByTestId("output-row-0-problem-0")).not.toBeInTheDocument();
+   });
+ 
+-  test("a Code node's result is not second-guessed", () => {
++  test("a Code node's result is not second-guessed until its Result is declared (#357)", () => {
+     show(node("code", { outputs: [mapping("a", "result", ["anything"])] }));
+     expect(screen.queryByTestId("output-row-0-problem-0")).not.toBeInTheDocument();
+     expect(screen.getByTestId("output-row-0-result-unknown").textContent).toMatch(
+-      /whatever its own source returns/i,
++      /declare the fields main\(\) returns in result/i,
+     );
+   });
+ 

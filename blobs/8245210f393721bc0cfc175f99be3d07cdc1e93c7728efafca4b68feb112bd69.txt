@@ -1,0 +1,46 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/nodes/code_node.js b/src/COMPONENTs/agents/pages/recipes_page/nodes/code_node.js
+index fa8e92ec..bc7a9a3f 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/nodes/code_node.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/nodes/code_node.js
+@@ -25,11 +25,12 @@ import { CODE_PORT_ANCHOR } from "../skeleton_node_catalog";
+  * hoverable, so block and button go away and the node falls back to its
+  * header; the canvas says what the zoom is.
+  *
+- * The code itself comes from one reader, `code_source_text`. Today the
+- * runtime stores a file reference and reads the file under the run's
+- * workspace when the run gets there, so the reader answers "not here" and
+- * the node shows the path instead (plan §3, G1). When a text source exists
+- * the block and the viewer are already wired to it. */
++ * The code itself comes from one reader, `code_source_text`. Text written in
++ * the panel is kept by the host and handed to the session with the graph
++ * (#357 G1), so the block and the viewer show it exactly as stored. A
++ * workspace file is read by the run when it gets there, so for one the node
++ * shows the path instead; and host-kept text that is not on hand is said to
++ * be missing, never drawn as an empty program. */
+ 
+ export const CODE_PREVIEW_LINES = 3;
+ export const CODE_LOW_ZOOM = 0.5;
+@@ -83,10 +84,10 @@ function Viewer({ node, text, total, isDark, onEdit }) {
+   );
+ }
+ 
+-export default function CodeNode({ node, isDark, lowZoom = false, onOpenNode }) {
++export default function CodeNode({ node, isDark, lowZoom = false, onOpenNode, sources }) {
+   const code = code_settings(node);
+   const profile = code && typeof code.environment_profile_id === "string" && code.environment_profile_id ? code.environment_profile_id : null;
+-  const source = code_source_text(node);
++  const source = code_source_text(node, sources);
+   const preview = source.available ? code_preview(source.text) : null;
+   const muted = isDark ? "#a8a8b0" : "#6b6b73";
+   const text = isDark ? "#f0f0f3" : "#1d1d22";
+@@ -221,7 +222,9 @@ export default function CodeNode({ node, isDark, lowZoom = false, onOpenNode })
+               data-testid={`code-node-${node.id}-source`}
+               style={{ marginTop: 8, paddingTop: 6, borderTop: `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"}`, fontSize: 10.5, color: muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+             >
+-              {source.path ? (
++              {source.managed ? (
++                <span data-testid={`code-node-${node.id}-text-missing`}>Code text not loaded · reopen this Agent</span>
++              ) : source.path ? (
+                 <>
+                   <span style={{ fontFamily: "ui-monospace, Menlo, monospace", color: text }}>{safe_text(source.path)}</span>
+                   {" · read when the run gets here"}

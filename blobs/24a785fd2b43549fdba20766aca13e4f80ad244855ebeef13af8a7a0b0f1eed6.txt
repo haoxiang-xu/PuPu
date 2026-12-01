@@ -1,0 +1,29 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_hooks_enable.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_hooks_enable.test.js
+index fdea644..f04e00a 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_hooks_enable.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_hooks_enable.test.js
+@@ -209,3 +209,24 @@ test("dragging a hook writes real order values; sibling pools, ties and off hook
+   await openPool();
+   expect(list()).toEqual(["more-d", "hooks-a", "hooks-c", "more-b", "hooks-e"]);
+ });
++
++/* R-HUI-01: dropping a hook back on its own row writes nothing and does not
++   make the graph dirty; a real move afterwards still works. */
++test("a drop on the hook's own row is not a move", async () => {
++  const store = makeStore(["enabled_missing"]);
++  await open("agent-enabled-missing");
++  await openPool();
++  const list = () => within(screen.getByTestId("hooks-run-list-kernel")).getAllByTestId(/^hooks-run-row-/).map((node) => node.getAttribute("data-testid").replace("hooks-run-row-kernel-", ""));
++  expect(list()).toEqual(["hooks-guard", "hooks-audit"]);
++  for (const id of ["audit", "guard"]) {
++    drag(`hooks-run-row-kernel-hooks-${id}`, `hooks-run-row-kernel-hooks-${id}`);
++    expect(list()).toEqual(["hooks-guard", "hooks-audit"]);
++    expect(screen.getByTestId("skeleton-save-state")).toHaveTextContent(/^Saved$/);
++    expect(screen.queryByTestId("hooks-run-problem-kernel")).toBeNull();
++  }
++  drag("hooks-run-row-kernel-hooks-audit", "hooks-run-row-kernel-hooks-guard");
++  expect(list()).toEqual(["hooks-audit", "hooks-guard"]);
++  const edit = await save(store);
++  expect(hooksOf(edit.document).map((entry) => entry.id)).toEqual(["guard", "audit"]);
++  exportPayload("05-self-drop-then-move", "enabled_missing_get", edit);
++});

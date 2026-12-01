@@ -1,0 +1,111 @@
+diff --git a/docs/implementation/native-unified-shell.md b/docs/implementation/native-unified-shell.md
+new file mode 100644
+index 0000000..b5bb365
+--- /dev/null
++++ b/docs/implementation/native-unified-shell.md
+@@ -0,0 +1,105 @@
++# Native Agent page: back to the unified builder shell
++
++Status: implemented in the isolated clone `pupu-351-native-branch`, on top of
++the #351 Branch checkpoint and the Agents explorer change. Not committed, not
++pushed. Evidence lives in
++`~/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/shell-01/`.
++
++## Why
++
++The unified design has exactly four pieces floating over a full-bleed canvas:
++the library on the left, the detail panel on the right, one small control
++center at the bottom middle, and a breadcrumb at the top left while a
++subagent's graph is open. The native Skeleton page grew its own chrome instead:
++a Save / "Check it can run" bar on top, "Add node…", "Fit" and "Home" buttons
++at the canvas's top right, a row of every node under the canvas, a fixed
++320 px detail column, and an in-flow breadcrumb. It also never had undo or
++redo, which are the control center's first group.
++
++Project-owner decision, 2026-10-22: bring the native page back to the unified
++design without losing any function, following the recommendation as proposed:
++Run shows the check and keeps running disabled with its reason; the save
++conflict is a card above Save; the node row is replaced by **Find node**.
++
++## Where each function went
++
++| Before | Now |
++|---|---|
++| Save button, "Saved" / "Unsaved changes" text | Save in the control center, accent only with unsaved work; the state is still announced to screen readers (`role="status"`) |
++| "Saving…", save error | Save's own label; the error in the message strip above the control center |
++| Conflict box with two choices | A card above Save with the same two named choices and no retry |
++| "Check it can run" and its answer, "save first" note | The Run menu. Opening it asks once per saved version; "Check it can run" asks again |
++| — | Run itself, disabled, with "Running from here is not available yet. Start a chat with this Agent to run it." |
++| Top-right "Add node…" | Right-click empty canvas → Add node…, or double-click the canvas (both existed) |
++| Top-right "Fit" | Right-click empty canvas → Fit graph / Reset zoom (existed) |
++| Top-right "Home" | Home in the control center; the Home key still works |
++| Row of nodes under the canvas | Find node: right-click empty canvas → Find node…, or ⌘F / Ctrl+F. Picking a node opens it and centers it |
++| In-flow breadcrumb | Floating at the top left, with "Esc to go up" |
++| "Saved with …" caption and the unchecked note | A small chip at the bottom left |
++| Drill notices, an edit the canvas refused | The message strip |
++| Opening / could not open / store unreachable | Centered where the canvas would be |
++| Fixed detail column | The floating right panel, opened by a node, resizable, sharing the legacy panel's width |
++| — | Undo / redo in the control center and on ⌘Z / ⌘⇧Z / Ctrl+Y |
++
++The shared pieces live in `recipes_page/canvas_chrome.js` and the legacy
++Recipe canvas now draws its control center, breadcrumb, message strip and
++detail panel from the same file. The legacy breadcrumb moved from top centre
++(where it covered the section switch) to the top left, as designed.
++
++## Undo and redo
++
++The history is part of the editing session (`skeleton_resource_session.js`):
++
++- Each edit is one step; edits in the same gesture fold together, the legacy
++  history's rule. Bounded at 50, the legacy limit.
++- Undo and redo are edits: the draft is unsaved, the last check is cleared,
++  diagnostics stop being current.
++- `document_revision` does not move, so drill steps taken by position stay
++  valid; `history_epoch` moves, and the detail panel is mounted afresh.
++- Not offered while saving, while a conflict waits for a choice, or while the
++  store rewrites the stored document.
++- The keys are ignored while a field has focus.
++- While a native Agent is open the legacy canvas's undo keys no longer act on
++  the recipe left behind (they used to).
++
++### SEQ-U01 — the history across a sitting
++
++Identity: the session's `open_id`. In memory only; nothing is persisted.
++
++1. Load, or a new draft: no history.
++2. Edits: one step each (one per gesture).
++3. Save: the history is kept.
++4. Conflict → Look at theirs: their document is loaded, so the history starts
++   over. Keep mine: the history is kept.
++5. Drill into a referenced Agent and back: the left sitting is stashed whole
++   and restored with its history.
++6. Reload, sidecar restart, app restart: a fresh load, no history (N/A for
++   persistence by design).
++
++## Cross-boundary gate
++
++`NOT_APPLICABLE` for new boundaries: no IPC, HTTP, schema, persistence format
++or provider shape changes. The Run menu calls the existing preflight facade
++with the same request as the old button; only when it is asked changed
++(on opening the menu). The panel width uses the existing `recipe_panel_widths`
++service.
++
++## Acceptance
++
++| AC | What | Evidence |
++|---|---|---|
++| AC-U01 | No save bar, no node row, no canvas buttons; floating chrome present | `skeleton_resource_page_chrome.test.js` |
++| AC-U02 | Save withheld when clean, offered after an edit, not pressed twice; error in the strip | same |
++| AC-U03 | Conflict card with two named choices, no retry, Save withheld | same |
++| AC-U04 | Undo / redo from the control center and keys, not inside a field; one step per gesture; bounded; not during save/conflict; history follows the sitting | `skeleton_resource_history.test.js`, `use_skeleton_resource_history.test.js`, chrome test |
++| AC-U05 | Undo remounts the detail panel; a plain edit does not | `skeleton_resource_page_undo_remount.test.js` |
++| AC-U06 | Home centers Start from the control center; never on mount | chrome test, `skeleton_canvas.test.js` |
++| AC-U07 | Run asks once per saved version, says "save first" for unsaved work, keeps running disabled with its reason; Escape closes it first | `skeleton_run_menu.test.js`, chrome test |
++| AC-U08 | Find node by right-click or ⌘F opens and centers the node; the palette's find mode picks by node key | chrome test, `recipe_node_palette_find.test.js` |
++| AC-U09 | The legacy undo keys do not act while a native Agent is open | `recipes_page_skeleton_switch.test.js` (red with the guard removed) |
++| AC-U10 | The legacy canvas keeps its behaviour on the shared chrome | the existing legacy suites |
++
++## Not run
++
++- The desktop app: `NOT_RUN` until the owner looks at the rebuilt preview.
++- Full frontend suite: `NOT_RUN`; the related directories were run.

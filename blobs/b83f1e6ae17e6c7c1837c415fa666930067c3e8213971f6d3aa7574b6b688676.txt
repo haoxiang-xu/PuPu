@@ -1,0 +1,99 @@
+diff --git a/unchain_runtime/server/interaction_channels.py b/unchain_runtime/server/interaction_channels.py
+index b9a22c07..2829458b 100644
+--- a/unchain_runtime/server/interaction_channels.py
++++ b/unchain_runtime/server/interaction_channels.py
+@@ -11,6 +11,55 @@ from dataclasses import dataclass, field
+ 
+ from unchain.interaction import FyiChannel, ProgressDigest
+ 
++# Interim refusal reasons (#214 D3): the run's model context cannot take an
++# in-memory FYI, so the route refuses it and never posts BTW feedback.
++LEGACY_GRAPH_RUNTIME = "legacy_graph_runtime"
++FLAT_PATH_CONTEXT_V2 = "flat_path_context_v2"
++
++
++class FyiCapability:
++    """Whether a live run drains its in-memory FYI channel, decided once.
++
++    A flat run registers before its agent exists, and only agent assembly knows
++    whether Context V2 owns the run, so its capability starts pending and the
++    route waits for it.  ``unsupported_reason`` is None when the channel is
++    drained into the model context.  Releasing the run wakes every waiter.
++    """
++
++    def __init__(self, *, pending: bool = False, unsupported_reason: str | None = None) -> None:
++        self._lock = threading.Lock()
++        self._settled = threading.Event()
++        self._released = False
++        self._unsupported_reason = unsupported_reason
++        if not pending:
++            self._settled.set()
++
++    def resolve(self, unsupported_reason: str | None) -> None:
++        with self._lock:
++            if self._settled.is_set():
++                return
++            self._unsupported_reason = unsupported_reason
++            self._settled.set()
++
++    def release(self) -> None:
++        with self._lock:
++            self._released = True
++            self._settled.set()
++
++    def wait(self, timeout: float | None = None) -> tuple[str, str | None]:
++        """Return ``(state, unsupported_reason)`` once settled or timed out.
++
++        ``state`` is ``"decided"``, ``"released"`` (the run ended) or
++        ``"pending"`` (not decided within ``timeout``).
++        """
++
++        if not self._settled.wait(timeout):
++            return "pending", None
++        with self._lock:
++            if self._released:
++                return "released", None
++            return "decided", self._unsupported_reason
++
+ 
+ @dataclass(frozen=True)
+ class InterjectChannels:
+@@ -18,6 +67,7 @@ class InterjectChannels:
+     digest: ProgressDigest
+     original_task: str
+     options: dict = field(default_factory=dict)
++    fyi_capability: FyiCapability = field(default_factory=FyiCapability)
+ 
+ 
+ _registry: dict[str, InterjectChannels] = {}
+@@ -25,13 +75,18 @@ _registry_lock = threading.Lock()
+ 
+ 
+ def register_interject_channels(
+-    session_id: str, original_task: str, options: dict | None = None
++    session_id: str,
++    original_task: str,
++    options: dict | None = None,
++    *,
++    fyi_capability: FyiCapability | None = None,
+ ) -> InterjectChannels:
+     channels = InterjectChannels(
+         fyi=FyiChannel(),
+         digest=ProgressDigest(),
+         original_task=original_task,
+         options=dict(options) if options else {},
++        fyi_capability=fyi_capability if fyi_capability is not None else FyiCapability(),
+     )
+     with _registry_lock:
+         _registry[session_id] = channels
+@@ -48,6 +103,10 @@ def release_interject_channels(
+ ) -> None:
+     with _registry_lock:
+         current = _registry.get(session_id)
++        ending = channels if channels is not None else current
++        if ending is not None:
++            # The run is ending even if a newer run already replaced its entry.
++            ending.fyi_capability.release()
+         if current is None:
+             return
+         if channels is not None and current is not channels:

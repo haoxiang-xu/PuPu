@@ -1,0 +1,23 @@
+diff --git a/src/COMPONENTs/chat-bubble/interact/interact_registry.js b/src/COMPONENTs/chat-bubble/interact/interact_registry.js
+new file mode 100644
+index 0000000..9df1491
+--- /dev/null
++++ b/src/COMPONENTs/chat-bubble/interact/interact_registry.js
+@@ -0,0 +1,17 @@
++import CodeDiffInteract from "./code_diff_interact";
++import ConfirmInteract from "./confirm_interact";
++import MultiChoiceInteract from "./multi_choice_interact";
++import MultiSelectInteract from "./multi_select_interact";
++import SingleSelectInteract from "./single_select_interact";
++import TextInputInteract from "./text_input_interact";
++
++const interactRegistry = {
++  confirmation: ConfirmInteract,
++  multi_choice: MultiChoiceInteract,
++  single: SingleSelectInteract,
++  multi: MultiSelectInteract,
++  text_input: TextInputInteract,
++  code_diff: CodeDiffInteract,
++};
++
++export default interactRegistry;

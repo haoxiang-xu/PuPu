@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/skeleton_workflow_snapshot.py b/unchain_runtime/server/skeleton_workflow_snapshot.py
+index b5007edc..7749da4b 100644
+--- a/unchain_runtime/server/skeleton_workflow_snapshot.py
++++ b/unchain_runtime/server/skeleton_workflow_snapshot.py
+@@ -130,6 +130,9 @@ def freeze_skeleton_workflow_dependencies(selection, *, store=None):
+     try:
+         if type(selection) is not FrozenSkeletonChatSelection:
+             _snapshot_invalid(("selection",))
++        if selection._workflows_json is not None:
++            from skeleton_production_state import _restore_workflows
++            return _restore_workflows(selection, json.loads(selection._workflows_json))
+         selected = selection.to_dict()
+         try:
+             _check_preflight(selected, selection.resource_id)

@@ -1,0 +1,10 @@
+diff --git a/.agents/skills/issue-refine-ticket/agents/openai.yaml b/.agents/skills/issue-refine-ticket/agents/openai.yaml
+new file mode 100644
+index 0000000..1de28e4
+--- /dev/null
++++ b/.agents/skills/issue-refine-ticket/agents/openai.yaml
+@@ -0,0 +1,4 @@
++interface:
++  display_name: "PuPu Refine Ticket"
++  short_description: "Optionally deepen a PuPu release sub-issue for implementation"
++  default_prompt: "Use $issue-refine-ticket for an optional zero-context refinement of this PuPu release sub-issue."

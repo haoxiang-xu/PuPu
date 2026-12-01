@@ -1,0 +1,16 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.js b/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.js
+index bde97912..a56c82a9 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.js
+@@ -122,6 +122,8 @@ export function ControlHint({ label, testId, position = "top", blocked = false,
+       position={position}
+       trigger={HINT_TRIGGER}
+       close_delay={0}
++      /* A click leaves the button focused; the hint goes with the pointer. */
++      focus_visible_only
+       style={{ whiteSpace: "nowrap" }}
+       wrapper_style={{ display: "inline-flex", cursor: blocked ? "not-allowed" : undefined }}
+     >
+-- 
+2.43.0
+

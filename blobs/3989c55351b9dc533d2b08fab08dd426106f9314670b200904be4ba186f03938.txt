@@ -1,0 +1,13 @@
+# Authorized local cleanup and delivery
+
+User authorized pushing the existing Builder fixes, icons, growth records, and design documents; obsolete Memory V3 remnants may be discarded.
+
+PuPu was fast-forwarded from 8450a98c to 4ece38cc before restoring its local work. The selected delivery contains 19 files. AGENTS.md, CLAUDE.md, and the ticket-202 provider wire evidence remain outside the commit.
+
+unchain was fast-forwarded from 0b2ad60 to 973ecfe. All local cache functionality was already included upstream. Remaining local differences were comments, whitespace, method placement, and missing later upstream checkpoint changes. The original working files, staged/unstaged patches and Git stash remain recoverable; no obsolete implementation was reapplied.
+
+Cross-boundary gate: NOT_APPLICABLE for this delivery's executable change. It adjusts renderer mouse gesture timing, node/menu icons and header spacing; it does not change persistence representations, IPC, providers, runtime admission, or deployed runtime contracts. The two Skeleton documents are planning artifacts explicitly marked not implemented; publishing them does not deploy their proposed runtime changes.
+
+Validation: 8 frontend suites / 106 tests passed, including flow editor, icons, node catalog, menu items, header layout, page history, canvas history and panel resizing. The history/layout suites emitted React act warnings but passed. Growth JSON/NDJSON parses successfully. Staged diff whitespace check is clean.
+
+GitNexus index was rebuilt against current PuPu HEAD. Change analysis rerun with scope all and limit 1000: 22 working-tree files, 107 symbols, 12 flows, HIGH risk. Scope includes the three excluded local files. FlowEditor impact is UNKNOWN because its JSX caller is not graph-resolved; source confirms recipe_canvas.js imports and renders it, covered by the canvas/page regressions. This is not represented as zero impact.

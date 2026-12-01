@@ -1,0 +1,299 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer_capture.json b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer_capture.json
+new file mode 100644
+index 0000000..dce19fc
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer_capture.json
+@@ -0,0 +1,293 @@
++{
++  "boot_migration": [
++    {
++      "source_file": "Default.recipe",
++      "source_identity": "/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe",
++      "stage": "active",
++      "target_id": "legacy-38500b89abd32c49e399f440"
++    },
++    {
++      "error": {
++        "code": "invalid_json",
++        "message": "legacy source is not valid JSON",
++        "path": [
++          "source"
++        ]
++      },
++      "source_file": "Ghost.recipe",
++      "source_identity": "/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Ghost.recipe",
++      "stage": "failed"
++    },
++    {
++      "source_file": "Shared-one.recipe",
++      "source_identity": "/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe",
++      "stage": "active",
++      "target_id": "legacy-1fd9cdd9b753c452707247a3"
++    },
++    {
++      "error": {
++        "code": "legacy_name_ambiguous",
++        "message": "legacy name resolves to multiple resources",
++        "path": [
++          "legacy_name"
++        ]
++      },
++      "source_file": "Shared-two.recipe",
++      "source_identity": "/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe",
++      "stage": "failed"
++    },
++    {
++      "source_file": "Writer.recipe",
++      "source_identity": "/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe",
++      "stage": "active",
++      "target_id": "legacy-25930cbfa9557bf3ea0ca01d"
++    }
++  ],
++  "interpreter": "/Users/red/.codex/artifacts/pupu-356/embedded-diagnostics-20261017/fixed-pair/install-venv/bin/python",
++  "producer": "PuPu sidecar Flask routes + migrate_known_legacy_sources (real), isolated home",
++  "python": "3.12.10",
++  "recipe_files": [
++    "Default.recipe",
++    "Ghost.recipe",
++    "Shared-one.recipe",
++    "Shared-two.recipe",
++    "Writer.recipe"
++  ],
++  "source_sha256": {
++    "app.py": "33adc6a04435aba460452c3c81eba4e2616e7e86f1864cf507de6d1ab5308540",
++    "r[REDACTED]
++    "route_skeleton_resources.py": "fe70bf94247e49594bca828e89f7c4e89252e389f7642478252ddc52739caa06",
++    "skeleton_resource_store.py": "267cfc3faa16cbda440d2ca9eafff1d73f7194dddb2ecce7d44acb7574c24611"
++  },
++  "steps": [
++    {
++      "action": "list",
++      "body_text": "{\"resources\":[{\"archived\":false,\"description\":\"\",\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"7c723d79b84128a1fb4955e3aabec8603d064226cff4e3aa84ecf0347b2e978b\",\"edit_token\":\"edit-1-7c723d79b84128a1fb4955e3\",\"id\":\"legacy-1fd9cdd9b753c452707247a3\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"514b985886832ade0153e9dd91442b67f26fd6930cec9977050eaf27eeeb366b\",\"edit_token\":\"edit-1-514b985886832ade0153e9dd\",\"id\":\"legacy-59bbd965f2e94ce2468c8047\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"ab934b4604f1ee40b0e1aff22d5761150eff07f840ac3ef1b751d92a9a0613e5\",\"edit_token\":\"edit-1-ab934b4604f1ee40b0e1aff2\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"}]}\n",
++      "label": "list-initial",
++      "payload": {
++        "include_archived": true
++      },
++      "request": {
++        "method": "GET",
++        "path": "/skeleton_resources?include_archived=true"
++      },
++      "status": 200
++    },
++    {
++      "action": "resolve",
++      "body_text": "{\"archived\":false,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"default\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Default\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"default\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Default\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"default\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"}\n",
++      "label": "resolve-default",
++      "payload": {
++        "legacy_name": "Default",
++        "source_scope": "user:agent_recipes"
++      },
++      "request": {
++        "body": {
++          "legacy_name": "Default",
++          "source_scope": "user:agent_recipes"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/resolve"
++      },
++      "status": 200
++    },
++    {
++      "action": "resolve",
++      "body_text": "{\"archived\":false,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"write\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"ab934b4604f1ee40b0e1aff22d5761150eff07f840ac3ef1b751d92a9a0613e5\",\"edit_token\":\"edit-1-ab934b4604f1ee40b0e1aff2\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"}\n",
++      "label": "resolve-writer",
++      "payload": {
++        "legacy_name": "Writer",
++        "source_scope": "user:agent_recipes"
++      },
++      "request": {
++        "body": {
++          "legacy_name": "Writer",
++          "source_scope": "user:agent_recipes"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/resolve"
++      },
++      "status": 200
++    },
++    {
++      "action": "resolve",
++      "body_text": "{\"error\":{\"code\":\"resource_missing\",\"message\":\"selected legacy resource was not found\",\"path\":[\"legacy_name\"]}}\n",
++      "label": "resolve-ghost",
++      "payload": {
++        "legacy_name": "Ghost",
++        "source_scope": "user:agent_recipes"
++      },
++      "request": {
++        "body": {
++          "legacy_name": "Ghost",
++          "source_scope": "user:agent_recipes"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/resolve"
++      },
++      "status": 404
++    },
++    {
++      "action": "resolve",
++      "body_text": "{\"error\":{\"code\":\"legacy_name_ambiguous\",\"message\":\"selected legacy name is ambiguous\",\"path\":[\"legacy_name\"]}}\n",
++      "label": "resolve-shared",
++      "payload": {
++        "legacy_name": "Shared",
++        "source_scope": "user:agent_recipes"
++      },
++      "request": {
++        "body": {
++          "legacy_name": "Shared",
++          "source_scope": "user:agent_recipes"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/resolve"
++      },
++      "status": 409
++    },
++    {
++      "action": "rename",
++      "body_text": "{\"archived\":false,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"write\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"88e085275551d095f436ee3879b3ef3d3e3795acfaff043ef0fb00e836bbae6b\",\"edit_token\":\"edit-2-88e085275551d095f436ee38\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"}\n",
++      "label": "rename-fresh",
++      "payload": {
++        "expected_edit_token": "edit-1-ab934b4604f1ee40b0e1aff2",
++        "name": "Writer Prime",
++        "resource_id": "legacy-25930cbfa9557bf3ea0ca01d"
++      },
++      "request": {
++        "body": {
++          "expected_edit_token": "edit-1-ab934b4604f1ee40b0e1aff2",
++          "name": "Writer Prime"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/legacy-25930cbfa9557bf3ea0ca01d/rename"
++      },
++      "status": 200
++    },
++    {
++      "action": "list",
++      "body_text": "{\"resources\":[{\"archived\":false,\"description\":\"\",\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"7c723d79b84128a1fb4955e3aabec8603d064226cff4e3aa84ecf0347b2e978b\",\"edit_token\":\"edit-1-7c723d79b84128a1fb4955e3\",\"id\":\"legacy-1fd9cdd9b753c452707247a3\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"514b985886832ade0153e9dd91442b67f26fd6930cec9977050eaf27eeeb366b\",\"edit_token\":\"edit-1-514b985886832ade0153e9dd\",\"id\":\"legacy-59bbd965f2e94ce2468c8047\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"88e085275551d095f436ee3879b3ef3d3e3795acfaff043ef0fb00e836bbae6b\",\"edit_token\":\"edit-2-88e085275551d095f436ee38\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"}]}\n",
++      "label": "list-after-rename",
++      "payload": {
++        "include_archived": true
++      },
++      "request": {
++        "method": "GET",
++        "path": "/skeleton_resources?include_archived=true"
++      },
++      "status": 200
++    },
++    {
++      "action": "rename",
++      "body_text": "{\"error\":{\"code\":\"edit_conflict\",\"message\":\"resource changed in another editor\",\"path\":[\"expected_edit_token\"]}}\n",
++      "label": "rename-stale",
++      "payload": {
++        "expected_edit_token": "edit-1-ab934b4604f1ee40b0e1aff2",
++        "name": "Too late",
++        "resource_id": "legacy-25930cbfa9557bf3ea0ca01d"
++      },
++      "request": {
++        "body": {
++          "expected_edit_token": "edit-1-ab934b4604f1ee40b0e1aff2",
++          "name": "Too late"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/legacy-25930cbfa9557bf3ea0ca01d/rename"
++      },
++      "status": 409
++    },
++    {
++      "action": "duplicate",
++      "body_text": "{\"archived\":false,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"write\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-1-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}\n",
++      "label": "duplicate",
++      "payload": {
++        "name": "Writer Prime copy",
++        "new_id": "agent-11111111111111111111111111111111",
++        "resource_id": "legacy-25930cbfa9557bf3ea0ca01d"
++      },
++      "request": {
++        "body": {
++          "name": "Writer Prime copy",
++          "new_id": "agent-11111111111111111111111111111111"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/legacy-25930cbfa9557bf3ea0ca01d/duplicate"
++      },
++      "status": 200
++    },
++    {
++      "action": "list",
++      "body_text": "{\"resources\":[{\"archived\":false,\"description\":\"\",\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"7c723d79b84128a1fb4955e3aabec8603d064226cff4e3aa84ecf0347b2e978b\",\"edit_token\":\"edit-1-7c723d79b84128a1fb4955e3\",\"id\":\"legacy-1fd9cdd9b753c452707247a3\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"514b985886832ade0153e9dd91442b67f26fd6930cec9977050eaf27eeeb366b\",\"edit_token\":\"edit-1-514b985886832ade0153e9dd\",\"id\":\"legacy-59bbd965f2e94ce2468c8047\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"88e085275551d095f436ee3879b3ef3d3e3795acfaff043ef0fb00e836bbae6b\",\"edit_token\":\"edit-2-88e085275551d095f436ee38\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-1-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}]}\n",
++      "label": "list-after-duplicate",
++      "payload": {
++        "include_archived": true
++      },
++      "request": {
++        "method": "GET",
++        "path": "/skeleton_resources?include_archived=true"
++      },
++      "status": 200
++    },
++    {
++      "action": "archive",
++      "body_text": "{\"archived\":true,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"write\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-2-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}\n",
++      "label": "archive",
++      "payload": {
++        "expected_edit_token": "edit-1-2d8b885ce25fa8f7b9a44ba6",
++        "resource_id": "agent-11111111111111111111111111111111"
++      },
++      "request": {
++        "body": {
++          "expected_edit_token": "edit-1-2d8b885ce25fa8f7b9a44ba6"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/agent-11111111111111111111111111111111/archive"
++      },
++      "status": 200
++    },
++    {
++      "action": "list",
++      "body_text": "{\"resources\":[{\"archived\":false,\"description\":\"\",\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"7c723d79b84128a1fb4955e3aabec8603d064226cff4e3aa84ecf0347b2e978b\",\"edit_token\":\"edit-1-7c723d79b84128a1fb4955e3\",\"id\":\"legacy-1fd9cdd9b753c452707247a3\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"514b985886832ade0153e9dd91442b67f26fd6930cec9977050eaf27eeeb366b\",\"edit_token\":\"edit-1-514b985886832ade0153e9dd\",\"id\":\"legacy-59bbd965f2e94ce2468c8047\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"88e085275551d095f436ee3879b3ef3d3e3795acfaff043ef0fb00e836bbae6b\",\"edit_token\":\"edit-2-88e085275551d095f436ee38\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"},{\"archived\":true,\"description\":\"\",\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-2-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}]}\n",
++      "label": "list-after-archive",
++      "payload": {
++        "include_archived": true
++      },
++      "request": {
++        "method": "GET",
++        "path": "/skeleton_resources?include_archived=true"
++      },
++      "status": 200
++    },
++    {
++      "action": "restore",
++      "body_text": "{\"archived\":false,\"description\":\"\",\"diagnostics\":[],\"document\":{\"description\":\"\",\"edges\":[{\"id\":\"start-agent\",\"kind\":\"flow\",\"source_node_id\":\"start\",\"source_port_id\":\"out\",\"target_node_id\":\"agent\",\"target_port_id\":\"in\"},{\"id\":\"agent-end\",\"kind\":\"flow\",\"source_node_id\":\"agent\",\"source_port_id\":\"out\",\"target_node_id\":\"end\",\"target_port_id\":\"in\"}],\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"nodes\":[{\"config\":{\"legacy_source\":{\"document\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"format\":\"recipe\"}},\"id\":\"start\",\"type\":\"start\"},{\"config\":{\"legacy_recipe\":{\"agent\":{\"prompt\":\"write\",\"prompt_format\":\"soul\"},\"description\":\"\",\"max_iterations\":null,\"model\":null,\"name\":\"Writer\",\"subagent_pool\":[],\"toolkits\":[]},\"prompt\":{\"kind\":\"text\",\"text\":\"write\"}},\"id\":\"agent\",\"type\":\"agent\"},{\"config\":{},\"id\":\"end\",\"type\":\"end\"}],\"schema_version\":1},\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-3-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}\n",
++      "label": "restore",
++      "payload": {
++        "expected_edit_token": "edit-2-2d8b885ce25fa8f7b9a44ba6",
++        "resource_id": "agent-11111111111111111111111111111111"
++      },
++      "request": {
++        "body": {
++          "expected_edit_token": "edit-2-2d8b885ce25fa8f7b9a44ba6"
++        },
++        "method": "POST",
++        "path": "/skeleton_resources/agent-11111111111111111111111111111111/restore"
++      },
++      "status": 200
++    },
++    {
++      "action": "list",
++      "body_text": "{\"resources\":[{\"archived\":false,\"description\":\"\",\"draft_digest\":\"f774c9ec18c89943f12830576201d0a9ee2ab5019484ca4c07a73c8e5114a735\",\"edit_token\":\"edit-1-f774c9ec18c89943f1283057\",\"id\":\"legacy-38500b89abd32c49e399f440\",\"kind\":\"agent\",\"name\":\"Default\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Default.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"7c723d79b84128a1fb4955e3aabec8603d064226cff4e3aa84ecf0347b2e978b\",\"edit_token\":\"edit-1-7c723d79b84128a1fb4955e3\",\"id\":\"legacy-1fd9cdd9b753c452707247a3\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-one.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"514b985886832ade0153e9dd91442b67f26fd6930cec9977050eaf27eeeb366b\",\"edit_token\":\"edit-1-514b985886832ade0153e9dd\",\"id\":\"legacy-59bbd965f2e94ce2468c8047\",\"kind\":\"agent\",\"name\":\"Shared\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Shared-two.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"88e085275551d095f436ee3879b3ef3d3e3795acfaff043ef0fb00e836bbae6b\",\"edit_token\":\"edit-2-88e085275551d095f436ee38\",\"id\":\"legacy-25930cbfa9557bf3ea0ca01d\",\"kind\":\"agent\",\"name\":\"Writer Prime\",\"source_identity\":\"/Users/red/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/producer-run-01/home/.pupu/agent_recipes/Writer.recipe\"},{\"archived\":false,\"description\":\"\",\"draft_digest\":\"2d8b885ce25fa8f7b9a44ba64166929199cab55282ff21a7d4bcaf5443c08484\",\"edit_token\":\"edit-3-2d8b885ce25fa8f7b9a44ba6\",\"id\":\"agent-11111111111111111111111111111111\",\"kind\":\"agent\",\"name\":\"Writer Prime copy\",\"source_identity\":null}]}\n",
++      "label": "list-after-restore",
++      "payload": {
++        "include_archived": true
++      },
++      "request": {
++        "method": "GET",
++        "path": "/skeleton_resources?include_archived=true"
++      },
++      "status": 200
++    }
++  ],
++  "unchain_module": "/Users/red/.codex/artifacts/pupu-356/embedded-diagnostics-20261017/fixed-pair/install-venv/lib/python3.12/site-packages/unchain/__init__.py"
++}

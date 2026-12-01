@@ -1,0 +1,15 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
+index 6871921a..e26e46a5 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
+@@ -326,7 +326,9 @@ describe("new_agent_document", () => {
+ 
+ describe("add_node", () => {
+   test("offers exactly the native types with business editors", () => {
+-    expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool"]);
++    /* #351 adds If / Else and Switch / Case together with their editors
++       (branch_section.js); the list stays exact. */
++    expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool", "if_else", "switch_case"]);
+     expect(Object.isFrozen(ADDABLE_NODE_TYPES)).toBe(true);
+   });
+ 

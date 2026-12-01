@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/skeleton_production_bindings.py b/unchain_runtime/server/skeleton_production_bindings.py
+index 187a761..4beb0c9 100644
+--- a/unchain_runtime/server/skeleton_production_bindings.py
++++ b/unchain_runtime/server/skeleton_production_bindings.py
+@@ -378,7 +378,8 @@ class SkeletonProductionBindings:
+             documents.append(document)
+             for node in document["nodes"]:
+                 refs = ([node["config"]["workflow"]] if node["type"] == "workflow_call" else
+-                        [hook["workflow"] for hook in node["config"]["hooks"]]
++                        [hook["workflow"] for hook in node["config"]["hooks"]
++                         if hook.get("enabled") is not False]
+                         if node["type"] == "hooks_pool" else [])
+                 for ref in refs:
+                     key = (ref["workflow_id"], ref["revision_id"])

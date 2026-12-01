@@ -1,0 +1,12 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.js
+index 067c0da0..c9413a1a 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.js
+@@ -101,6 +101,7 @@ const PRODUCER_LABEL = {
+   tool_call: "A Tool Call",
+   skill_read: "A Skill Read",
+   code: "This Code node's Result",
++  workflow_call: "The called Workflow's End",
+ };
+ 
+ /* What the runtime will refuse, said earlier.

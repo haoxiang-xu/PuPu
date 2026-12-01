@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/validate-mcp-registry.yml b/.github/workflows/validate-mcp-registry.yml
+index 5a1b3ccb..1fc11bcd 100644
+--- a/.github/workflows/validate-mcp-registry.yml
++++ b/.github/workflows/validate-mcp-registry.yml
+@@ -25,7 +25,7 @@ jobs:
+       - uses: actions/checkout@v4
+       - uses: actions/setup-node@v4
+         with:
+-          node-version: "20"
++          node-version: "24"
+       - name: Install Ajv
+         run: npm install ajv@^6 --no-save
+       - name: Validate registry

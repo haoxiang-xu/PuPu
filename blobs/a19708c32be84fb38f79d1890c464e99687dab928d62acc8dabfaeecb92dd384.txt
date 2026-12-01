@@ -1,0 +1,46 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index f489351a..19afad97 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -7578,6 +7578,30 @@ export const useChatStream = ({
+                   typeof frame.payload?.child_run_id === "string"
+                     ? frame.payload.child_run_id
+                     : "";
++                /* A child terminal event that carries a settlement is kept as
++                   a frame (validated when shown), appended to that child's
++                   frames already saved on this message, so a reopened chat
++                   still has the evidence. */
++                const carriesSettlement =
++                  (frame.type === "subagent_completed" ||
++                    frame.type === "subagent_failed") &&
++                  frame.payload !== null &&
++                  typeof frame.payload === "object" &&
++                  Object.prototype.hasOwnProperty.call(frame.payload, "settlement");
++                if (
++                  childRunId &&
++                  carriesSettlement &&
++                  !renderRuntime.subagentFramesByRunId.has(childRunId)
++                ) {
++                  const owner = streamMessages.find(
++                    (message) => message.id === assistantMessageId,
++                  );
++                  const saved = owner?.subagentFrames?.[childRunId];
++                  renderRuntime.subagentFramesByRunId.set(
++                    childRunId,
++                    Array.isArray(saved) ? [...saved] : [],
++                  );
++                }
+                 if (childRunId) {
+                   const lifecycleStatus =
+                     frame.type === "subagent_spawned"
+@@ -7631,6 +7655,10 @@ export const useChatStream = ({
+                       : undefined,
+                     status: lifecycleStatus,
+                   });
++                  if (carriesSettlement) {
++                    renderRuntime.subagentFramesByRunId.get(childRunId).push(frame);
++                    dirtySubagentFrameRunIds.add(childRunId);
++                  }
+                   syncAssistantSubagentState(patchTime, {
+                     immediate:
+                       frame.type === "subagent_completed" ||

@@ -1,0 +1,265 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page.js b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+index 5e36bbb..390bb69 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+@@ -68,6 +68,16 @@ import {
+   unwind_drill_stack,
+   with_embedded_document,
+ } from "./recipes_page/skeleton_drill";
++import { read_workflow_revision_view } from "./recipes_page/skeleton_resources";
++import {
++  PIN_CHANGED_MESSAGE,
++  pin_still_held,
++  pinned_open_failed_message,
++  pinned_view_caption,
++  pinned_view_crumbs,
++  pinned_view_key,
++  pinned_view_label,
++} from "./recipes_page/pinned_workflow_view";
+ 
+ /* One Skeleton resource, open for editing.
+  *
+@@ -100,7 +110,16 @@ import {
+  * resource: its edits are in the live session, and restoring a session on the
+  * way back would throw them away. A reference step did, and its frame carries
+  * the whole sitting — the unsaved document, the token, the dirty flag, the
+- * selection — because going back is navigation and must not re-read. */
++ * selection — because going back is navigation and must not re-read.
++ *
++ * ── Looking at a pinned Workflow revision ───────────────────────────────
++ *
++ * A Workflow Call runs one published revision, and the author can open it to
++ * see what will run (#357). That is neither kind of frame above: a revision
++ * is not editable anywhere, so nothing is restored on the way back and there
++ * is no session to keep. The view is laid over this sitting instead — the
++ * session, the drill steps, the selection and the panel stay exactly as they
++ * were, merely not shown — and going back simply stops laying it over. */
+ 
+ /* The page is the canvas: everything else floats over it (see canvas_chrome). */
+ const PAGE = (isDark) => ({
+@@ -185,6 +204,9 @@ export default function SkeletonResourcePage({
+      graph. */
+   const [drillSteps, setSteps] = useState([]);
+   const [notices, setNotices] = useState([]);
++  /* The pinned revision on screen, read-only, or null: `{pin, node_id,
++     version, sources}`. */
++  const [pinned, setPinned] = useState(null);
+   /* How many times each resource has been written in this sitting. The same
+      Agent can sit at two depths — a graph referencing an Agent that references
+      it back — so saving deeper can write the very resource a frame below holds
+@@ -229,6 +251,7 @@ export default function SkeletonResourcePage({
+     setDrillStack([]);
+     setSteps([]);
+     setNotices([]);
++    setPinned(null);
+   }, [resourceId, newDraft, create, load, navigate]);
+ 
+   const resource_document = session.document;
+@@ -284,6 +307,7 @@ export default function SkeletonResourcePage({
+ 
+   useEffect(() => {
+     if (lost === null) return;
++    setPinned(null);
+     setSteps([]);
+     setDrillStack((frames) => closed_embedded_frames(frames));
+     setSelectedNodeId(null);
+@@ -577,6 +601,61 @@ export default function SkeletonResourcePage({
+     return drill_to(stack.length - 1);
+   }, [stack, drill_to]);
+ 
++  /* What the page is showing now, for a read that answers later. */
++  const latestRef = useRef(null);
++  latestRef.current = { session, steps, revision };
++
++  /* Opening the revision a Workflow Call is pinned to. The read is the v2
++     revision read with its Code text; nothing else is read (not the
++     Workflow's draft, not its latest revision) and nothing is written. Its
++     answer is adopted only by the navigation that asked for it, and only
++     while the node on screen still holds that very pin. */
++  const open_pinned_workflow = useCallback(
++    async ({ node_id, workflow_id, revision_id }) => {
++      const request = navigate();
++      const pin = { workflow_id, revision_id };
++      const asked = { open_id: session.open_id, steps };
++      setNotices([]);
++      const result = await read_workflow_revision_view(workflow_id, revision_id);
++      if (navigationRef.current !== request) return { ok: false, obsolete: true };
++      const now = latestRef.current;
++      if (now.session.open_id !== asked.open_id || now.steps !== asked.steps) {
++        return { ok: false, obsolete: true };
++      }
++      const shown = now.steps.length === 0
++        ? now.session.document
++        : embedded_document(now.session.document, now.steps, now.revision);
++      if (!pin_still_held(shown, node_id, pin)) {
++        setNotices([PIN_CHANGED_MESSAGE]);
++        return { ok: false };
++      }
++      if (!result.ok) {
++        setNotices([pinned_open_failed_message(result)]);
++        return { ok: false };
++      }
++      setRunOpen(false);
++      setPinned({ pin, node_id, version: result.data.version, sources: result.data.sources });
++      return { ok: true };
++    },
++    [navigate, session.open_id, steps],
++  );
++
++  /* Going back from the revision is only that: the sitting under it never
++     moved. A read still in flight for another open is no longer wanted. */
++  const close_pinned = useCallback(() => {
++    if (!pinned) return false;
++    navigate();
++    setPinned(null);
++    setNotices([]);
++    return true;
++  }, [navigate, pinned]);
++
++  /* Another resource, or another document version taken over this one, is
++     not the sitting the view was opened from. */
++  useEffect(() => {
++    setPinned(null);
++  }, [session.open_id, revision]);
++
+   /* Escape goes up one drill level before anything else sees it. Registered on
+      `document`, where a bubble listener still precedes the Agents modal's
+      `window` one, so stopping propagation here shadows it — the same mechanism
+@@ -589,6 +668,12 @@ export default function SkeletonResourcePage({
+       if (event.key !== "Escape") return;
+       const tag = window.document.activeElement?.tagName;
+       if (tag === "INPUT" || tag === "TEXTAREA") return;
++      /* A pinned revision on screen is the nearest graph to leave. */
++      if (close_pinned() === true) {
++        event.preventDefault();
++        event.stopPropagation();
++        return;
++      }
+       /* An open Run menu is the nearest thing to close. */
+       if (runOpen) {
+         setRunOpen(false);
+@@ -603,7 +688,7 @@ export default function SkeletonResourcePage({
+     };
+     window.document.addEventListener("keydown", onKey);
+     return () => window.document.removeEventListener("keydown", onKey);
+-  }, [drill_up, runOpen]);
++  }, [close_pinned, drill_up, runOpen]);
+ 
+   /* Undo and redo, from the keyboard as well as the control center — the
+      legacy canvas's keys. A field being typed in keeps its own. */
+@@ -612,6 +697,8 @@ export default function SkeletonResourcePage({
+       const active = window.document.activeElement;
+       const tag = active?.tagName;
+       if (tag === "INPUT" || tag === "TEXTAREA" || active?.isContentEditable) return;
++      /* The editor is not on screen under a pinned revision. */
++      if (pinned) return;
+       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+       const key = typeof event.key === "string" ? event.key.toLowerCase() : "";
+       if (key === "z" && !event.shiftKey) {
+@@ -624,7 +711,7 @@ export default function SkeletonResourcePage({
+     };
+     window.addEventListener("keydown", onKey);
+     return () => window.removeEventListener("keydown", onKey);
+-  }, [undo, redo]);
++  }, [pinned, undo, redo]);
+ 
+   /* What the control center says belongs to the graph on screen: another
+      resource or another graph inside this one starts without it. */
+@@ -635,7 +722,19 @@ export default function SkeletonResourcePage({
+     setCanvasProblem(null);
+   }, [session.open_id, steps]);
+ 
+-  const crumbs = drilled ? drill_crumbs(stack, shown_label) : [];
++  const editor_crumbs = drilled
++    ? drill_crumbs(stack, shown_label)
++    : [{ label: shown_label, depth: null, navigable: false }];
++  const crumbs = pinned
++    ? pinned_view_crumbs(editor_crumbs, stack.length, pinned.node_id, pinned_view_label(pinned.version))
++    : drilled ? editor_crumbs : [];
++  /* From over a pinned revision, the graph it was opened from is at
++     `stack.length`; anything further up is a drill frame, left as usual. */
++  const navigate_crumb = (depth) => {
++    if (!pinned) return drill_to(depth);
++    close_pinned();
++    return depth === stack.length ? true : drill_to(depth);
++  };
+   /* The sentence for a graph that has just gone is said in the same render
+      that stops showing it, rather than one commit later. */
+   const shown_notices = notices_still_true(lost === null ? notices : [lost], session);
+@@ -662,7 +761,21 @@ export default function SkeletonResourcePage({
+       {/* The canvas takes its height by growing (`flex: 1`), so it needs a
+           flex column that fills the page to grow into. Without it the graph
+           was drawn 0px tall. */}
+-      {ready && (
++      {ready && pinned && (
++        <div style={CANVAS_FRAME} data-testid="workflow-pinned-view">
++        <SkeletonCanvas
++          resourceId={pinned_view_key(pinned.pin)}
++          document={pinned.version.document}
++          commandScope="pinned"
++          onSelectNode={() => {}}
++          managedSources={pinned.sources}
++          homeToken={homeToken}
++          onProblem={setCanvasProblem}
++          isDark={isDark}
++        />
++        </div>
++      )}
++      {ready && !pinned && (
+         <div style={CANVAS_FRAME}>
+         <SkeletonCanvas
+           resourceId={drill_layout_key(
+@@ -706,11 +819,11 @@ export default function SkeletonResourcePage({
+         </div>
+       )}
+ 
+-      {drilled && (
++      {(drilled || pinned) && (
+         <FloatingBreadcrumb
+           isDark={isDark}
+           crumbs={crumbs}
+-          onNavigate={drill_to}
++          onNavigate={navigate_crumb}
+           top={chrome.crumbTop}
+           left={chrome.crumbLeft}
+           testId="skeleton-drill-breadcrumb"
+@@ -722,7 +835,12 @@ export default function SkeletonResourcePage({
+           otherwise read as "nothing is wrong" here, and it is not what it
+           means: measured on the real store, the draft check answers the same
+           `[]` for an embedded child with no End as for a healthy one. */}
+-      {drilled && steps.length > 0 && (
++      {pinned && (
++        <CanvasCaptionChip isDark={isDark} testId="workflow-pinned-caption">
++          <span>{pinned_view_caption(pinned.version)}</span>
++        </CanvasCaptionChip>
++      )}
++      {!pinned && drilled && steps.length > 0 && (
+         <CanvasCaptionChip isDark={isDark} testId="skeleton-drill-caption">
+           <span data-testid="skeleton-drill-save-target">
+             {save_target_caption(resource_label)}
+@@ -770,7 +888,7 @@ export default function SkeletonResourcePage({
+         </AboveControls>
+       )}
+ 
+-      {ready && (
++      {ready && !pinned && (
+         <CanvasControlCenter
+           isDark={isDark}
+           testId="skeleton-control-center"
+@@ -796,7 +914,7 @@ export default function SkeletonResourcePage({
+       {ready && (
+         <FloatingDetailShell
+           isDark={isDark}
+-          open={Boolean(selectedNodeId)}
++          open={Boolean(selectedNodeId) && !pinned}
+           width={detail.width}
+           minWidth={detail.minWidth}
+           resizing={Boolean(detail.resizing)}
+@@ -829,6 +947,7 @@ export default function SkeletonResourcePage({
+             onDocumentChange={edit_shown}
+             managedSources={session.sources}
+             onOpenSubagent={open_subagent}
++            onOpenPinnedWorkflow={open_pinned_workflow}
+             onEntryIdRepaired={entry_id_repaired}
+             embedded={steps.length > 0}
+             onConvertLegacy={convertLegacyPools}

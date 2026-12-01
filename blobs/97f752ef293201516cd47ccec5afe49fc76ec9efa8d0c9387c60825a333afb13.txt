@@ -1,0 +1,64 @@
+diff --git a/docs/implementation/ticket-357-advanced-nodes.md b/docs/implementation/ticket-357-advanced-nodes.md
+index b200c824..449acb74 100644
+--- a/docs/implementation/ticket-357-advanced-nodes.md
++++ b/docs/implementation/ticket-357-advanced-nodes.md
+@@ -218,6 +218,59 @@ not a run — runtime behaviour is the host checkpoint's); Explorer rename/dupli
+ managed resource and the legacy-pool conversion on one (v1 write paths the host refuses for managed
+ rows; not wired here); portable import/export.
+ 
++### 4d. Workflow Call (workflow-call-01)
++
++Baseline: frozen G1 candidate `ea74bf3c` (clone `pupu-357-wfc`). Measured first on the fixed wheel
++and the host's v2 store (`workflow-call-01/out/wfc-store-capture.json`, frozen as
++`recipes_page/workflow_call_capture.json`, 86 rows): `config` is CLOSED `{execution, workflow}`,
++`workflow` CLOSED `{workflow_id, revision_id}` (missing / extra / empty → `missing_field` /
++`unknown_field` / `invalid_value` at preflight; `on_error` → `unknown_field`); the store saves and its
++draft check passes every shape; preflight checks only that the pinned revision exists and is a
++Workflow (`resource_missing` otherwise) — **not** that the call's inputs or outputs match it. The
++wheel's `run_workflow` fails the child at its Start with `missing_value` when a key its Start reads
++is absent and ignores an extra key; the call then fails `child_<status>` (no error policy).
++Publication through v2 is idempotent for an unchanged draft; a revision reads back byte-identical
++after the draft changed and was published again; revisions are counted (`published_revisions`), not
++listed; a managed Workflow's revision cannot be read through v1 (`source_api_required`); a managed
++resource cannot be archived through v1 either (so "archived target" could not be produced on v2).
++
++Design. A revision is read only through `getManagedSkeletonWorkflowVersion`, admitted whole by
++`admit_version_aggregate` (six closed fields, Workflow kind, own id, sources by the G1 rules) and kept
++in one window-wide table (`workflow_versions.js`) because a revision is immutable; the panel, the node
++and the Output Variables read the same entry. A pin is written only as `{workflow_id, revision_id}`
++after the revision has been read back: either "Publish its current draft and pin it" (reads the
++Workflow through v2, publishes at its token, pins the revision the host answers) or a typed id that
++is read first. The section takes the place of Input Variables: one row per key the pinned Start
++reads (the Tool Call argument row, reused), rows it does not read kept and removable, missing keys
++and outputs rooted outside the End's exports named as problems; the Output Variables pick from the
++End's exports (closed). A late publication or read writes only for the request still awaited.
++
++**BC-357-005** renderer ⇄ Main ⇄ host Workflow revision (v2 version aggregate) and publication.
++Producer: host `get_managed_workflow_version` / `publish_managed_workflow` (real); consumers: Main
++(`managed_code_transport`) and the UI's `admit_version_aggregate`, both CLOSED. **BC-357-006**
++caller ⇄ callee interface: the call's resolved inputs become the child's run input (Start reads
++`result` path roots), the End's exports become the call's result; not checked by preflight, so the
++panel checks it from the pinned revision's own document.
++
++**SEQ-357-003** keyed by caller resource + node id + pinned (workflow_id, revision_id): choose →
++publish-and-pin or typed pin (read first) → fill inputs → export → Save (CAS) → reopen (revision
++re-read) → cold restart of the sidecar; cells: unchanged publication, stale publication, unknown
++revision, publication answering after the author changed Workflow, graph-only host.
++
++AC: AC-WFC-01 captured revisions/publications admitted, 8 mutations refused; AC-WFC-02 interface from
++the revision, rows/extras/order, problems for every preflight-blind mismatch
++(`workflow_call_config.test.js`, 30); AC-WFC-03 real controls on the page: publish-and-pin, typed pin
++and its refusal, extras removal, late publication, stale publication, palette seed, v1-only host
++(`skeleton_resource_page_workflow_call.test.js`, 7); AC-WFC-04 the page's exact Saves stored by the
++real store, reopened through the UI consumer, v2 preflight ok, and the call's inputs run against the
++pinned revision in the wheel (3/3); AC-WFC-05 the same on the fixed sidecar through the real Main and
++preload, across a cold restart; AC-WFC-06 restore-red mutations 10/10.
++
++NOT_RUN / not built: running the parent graph end to end (Codex's execution checkpoint); the
++read-only drill into the called Workflow's graph (the panel lists its interface instead); Workflow
++authoring (G7) and therefore any Workflow-graph menu; an archived Workflow target on v2 (not
++producible); a revision list (G4, no host route).
++
+ ## 5. Delegation assessment
+ 
+ Slice 1: **not suitable** for a weaker model — the contract gaps above require judgement at every

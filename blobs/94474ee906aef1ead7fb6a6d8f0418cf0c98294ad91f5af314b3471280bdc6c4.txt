@@ -1,0 +1,363 @@
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { act, render, waitFor } from "@testing-library/react";
+import { ConfigContext, LocaleContext } from "../../../CONTAINERs/config/context";
+import defaultTheme from "../../../BUILTIN_COMPONENTs/theme/default_mini_theme.json";
+import api from "../../../SERVICEs/api";
+import { getChatsStore } from "../../../SERVICEs/chat_storage";
+import { useChatSessionState } from "../../../PAGEs/chat/hooks/use_chat_session_state";
+import useChatInputController from "../hooks/use_chat_input_controller";
+import { createNativeComposerRunner } from "./native_composer_presenter";
+import { createComposerProjection } from "./composer_projection";
+
+// Independent main-side consumer validates the real controller's projection.
+const { validateSnapshot } = require("../../../../electron/shared/liquid_glass_protocol");
+
+jest.mock("../../../SERVICEs/api", () => ({
+  __esModule: true,
+  default: { ollama: { listChatModels: jest.fn() }, unchain: { getModelCatalog: jest.fn() } },
+}));
+jest.mock("../../../SERVICEs/provider_secret_status", () => ({ providerSecretConfigured: jest.fn(() => false) }));
+jest.mock("../../../SERVICEs/custom_provider_store", () => ({
+  ...jest.requireActual("../../../SERVICEs/custom_provider_store"), readRuntimeProviderDefinitions: jest.fn(() => []),
+}));
+jest.mock("../../../SERVICEs/model_catalog_refresh", () => ({
+  subscribeModelCatalogRefresh: jest.fn(() => jest.fn()), emitModelCatalogRefresh: jest.fn(),
+}));
+
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const CATALOG = { providers: { ollama: ["model-a", "model-b"] } };
+
+// Independent completion consumer. Do not import the producer's protocol helpers.
+function assertP4Completion(value) {
+  expect(Object.keys(value).sort()).toEqual([
+    "actionId", "chatId", "composerRevision", "error", "nativeEditSequence", "protocolVersion", "status", "windowEpoch",
+  ]);
+  expect(value.protocolVersion).toBe(2);
+  expect(value.windowEpoch).toBe(EPOCH);
+  expect(typeof value.chatId).toBe("string");
+  expect(value.chatId.length).toBeGreaterThan(0);
+  expect(value.actionId).toMatch(/^[0-9a-f-]{36}$/);
+  expect(Number.isSafeInteger(value.nativeEditSequence)).toBe(true);
+  expect(value.nativeEditSequence).toBeGreaterThanOrEqual(0);
+  expect(Number.isSafeInteger(value.composerRevision)).toBe(true);
+  expect(value.composerRevision).toBeGreaterThanOrEqual(0);
+  expect(["completed", "rejected"]).toContain(value.status);
+  if (value.status === "completed") expect(value.error).toBeNull();
+  else {
+    expect(Object.keys(value.error).sort()).toEqual(["code", "message"]);
+    expect(["INVALID_PROTOCOL", "ACTION_ID_CONFLICT", "NATIVE_FAILURE"]).toContain(value.error.code);
+    expect(value.error.message).toBe("Liquid Glass request rejected.");
+  }
+}
+
+function buildP4RunnerFixture(overrides = {}) {
+  const completions = [];
+  const publications = [];
+  const intents = new Map();
+  const callbacks = {
+    change: jest.fn(), send: jest.fn(), stop: jest.fn(), selectModel: jest.fn(), selectReasoning: jest.fn(),
+    selectContext: jest.fn(), sourceModel: jest.fn(), sourceTools: jest.fn(), sourceWorkspaces: jest.fn(),
+  };
+  let props = { value: undefined, ...overrides };
+  let committed = null;
+  let session = null;
+  let authorityChatOverride = null;
+  const source = {
+    toolkitOptions: [{ value: "tool-a", label: "Tool A", disabled: false }, { value: "tool-disabled", label: "Unavailable tool", disabled: true }],
+    workspaceOptions: [{ value: "workspace-a", label: "Workspace A" }], hasActiveAgentRecipe: false,
+    handleSelectValueChange: callbacks.sourceModel,
+    handleToolkitsValueChange: callbacks.sourceTools,
+    handleWorkspaceIdsValueChange: callbacks.sourceWorkspaces,
+    layout: { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: [] },
+  };
+  const bridge = { complete: jest.fn(async (value) => {
+    assertP4Completion(value);
+    const intent = intents.get(value.actionId);
+    if (value.status === "completed" && intent?.kind === "draft.edit") {
+      const published = publications[publications.length - 1];
+      expect(published.value.draft).toEqual({ text: intent.payload.text, confirmedEditRevision: value.composerRevision });
+      expect(committed.inputProps.value).toBe(intent.payload.text);
+    }
+    completions.push(value);
+  }) };
+  const setDOMHidden = jest.fn();
+  const prepareDOM = jest.fn(async () => {});
+  const schedule = jest.fn();
+  const focusDOM = jest.fn();
+  function P4SessionHarness() {
+    const [attachments, setAttachments] = useState([]);
+    const streams = useRef(new Map());
+    const setError = useRef(jest.fn());
+    session = useChatSessionState({
+      draftAttachments: attachments, setDraftAttachments: setAttachments, activeStreamsRef: streams, setStreamError: setError.current,
+    });
+    const controller = useChatInputController({
+      onChange: (text) => { callbacks.change(text); session.setComposerInputValue(text); },
+      onSend: callbacks.send, onStop: callbacks.stop, onSelectModel: callbacks.selectModel,
+      onSelectReasoningEffort: callbacks.selectReasoning, onSelectContextWindow: callbacks.selectContext,
+      modelCatalog: CATALOG, selectedModelId: "ollama:model-a", selectedToolkits: ["residual-tool"],
+      selectedWorkspaceIds: ["residual-workspace"], reasoningEffortOptions: ["low", "high"],
+      contextWindowPresets: [4096, 8192], maxContextWindow: 4096, ...props,
+      // The canonical production hook supplies the writer/counter, not a fake revision echo.
+      value: props.value === undefined ? session.inputValue : props.value,
+    });
+    useLayoutEffect(() => {
+      committed = {
+        ...controller, source,
+        nativePresentation: {
+          chatId: session.activeChatId,
+          readAuthority: () => ({
+            chatId: authorityChatOverride || session.activeChatIdRef.current,
+            editRevision: session.composerRevisionByChatIdRef.current.get(session.activeChatIdRef.current) || 0,
+          }),
+        },
+      };
+    });
+    return <textarea readOnly aria-label="Committed canonical text" value={controller.inputProps.value} />;
+  }
+  const element = () => <ConfigContext.Provider value={{ theme: defaultTheme.dark_mode, onThemeMode: "dark_mode" }}>
+    <LocaleContext.Provider value={{ locale: "en" }}><P4SessionHarness /></LocaleContext.Provider>
+  </ConfigContext.Provider>;
+  const view = render(element());
+  const chatId = session.activeChatId;
+  const publishCommitted = jest.fn(async () => {
+    const authority = committed.nativePresentation.readAuthority();
+    const snapshot = createComposerProjection({
+      ...committed, locale: "en", reduceMotion: false, hold: null,
+      tokens: { text: "#ffffff", highlight: "#9ad9a0", surface: "#1e1e1e", background: "#121212", border: "#555555" },
+      identity: { windowEpoch: EPOCH, chatId, revision: publications.length + 1, editRevision: authority.editRevision },
+    });
+    validateSnapshot(snapshot);
+    publications.push(snapshot);
+    return { snapshot };
+  });
+  const runner = createNativeComposerRunner({ bridge, readCommitted: () => committed, setDOMHidden, prepareDOM, schedule, focusDOM, publishCommitted });
+  runner.install({ windowEpoch: EPOCH, chatId });
+  return {
+    runner, chatId, source, bridge, completions, publications, intents, callbacks, setDOMHidden, prepareDOM, focusDOM, schedule,
+    read: () => committed, session: () => session,
+    update(next) { props = { ...props, ...next }; view.rerender(element()); },
+    switchAuthority(next) { authorityChatOverride = next; },
+    destroy() { runner.stop(); view.unmount(); },
+  };
+}
+
+function p4Intent(fixture, ordinal, kind, sequence, payload) {
+  const intent = {
+    protocolVersion: 2, windowEpoch: EPOCH, chatId: fixture.chatId,
+    actionId: `00000000-0000-4000-8000-${String(ordinal).padStart(12, "0")}`,
+    baseRevision: 1, nativeEditSequence: sequence, kind, payload,
+  };
+  fixture.intents.set(intent.actionId, intent);
+  return intent;
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  jest.clearAllMocks();
+  api.ollama.listChatModels.mockResolvedValue([{ name: "model-a" }, { name: "model-b" }]);
+  api.unchain.getModelCatalog.mockResolvedValue(CATALOG);
+});
+
+test("rapid B→A, same-text and attachment counter edits acknowledge actual committed canonical text", async () => {
+  const f = buildP4RunnerFixture();
+  act(() => {
+    f.runner.onIntent(p4Intent(f, 1, "draft.edit", 1, { text: "B 中文", selectionStart: 1, selectionEnd: 1, isComposing: false, editRevision: 1 }));
+    f.runner.onIntent(p4Intent(f, 2, "draft.edit", 2, { text: "", selectionStart: 0, selectionEnd: 0, isComposing: false, editRevision: 2 }));
+    f.runner.onIntent(p4Intent(f, 3, "draft.edit", 3, { text: "", selectionStart: 0, selectionEnd: 0, isComposing: false, editRevision: 3 }));
+  });
+  await waitFor(() => expect(f.completions).toHaveLength(3));
+  expect(f.completions.map((item) => item.status)).toEqual(["completed", "completed", "completed"]);
+  expect(f.completions.map((item) => item.composerRevision)).toEqual([1, 2, 3]);
+  expect(f.read().inputProps.value).toBe("");
+  act(() => { f.session().setComposerDraftAttachments([{ id: "attachment-only", name: "safe.txt" }]); });
+  act(() => { f.runner.onIntent(p4Intent(f, 4, "draft.edit", 4, { text: "D", selectionStart: 1, selectionEnd: 1, isComposing: false, editRevision: 4 })); });
+  await waitFor(() => expect(f.completions).toHaveLength(4));
+  expect(f.completions[3]).toMatchObject({ status: "completed", nativeEditSequence: 4, composerRevision: 5 });
+  expect(f.callbacks.change.mock.calls.map(([text]) => text)).toEqual(["B 中文", "", "", "D"]);
+  f.destroy();
+});
+
+test("authority moves ahead of props: late old-chat edit is rejected before its canonical writer", async () => {
+  const f = buildP4RunnerFixture();
+  f.switchAuthority("new-active-chat");
+  act(() => { f.runner.onIntent(p4Intent(f, 1, "draft.edit", 1, { text: "must not migrate", selectionStart: 1, selectionEnd: 1, isComposing: false, editRevision: 1 })); });
+  await waitFor(() => expect(f.completions).toHaveLength(1));
+  expect(f.completions[0].status).toBe("rejected");
+  expect(f.callbacks.change).not.toHaveBeenCalled();
+  expect(f.read().inputProps.value).toBe("");
+  expect(getChatsStore().activeChatId).toBe(f.chatId);
+  f.destroy();
+});
+
+test("send is withheld for composition/unacknowledged sequence and uses current gates once acknowledged", async () => {
+  const f = buildP4RunnerFixture();
+  act(() => {
+    f.runner.onIntent(p4Intent(f, 1, "turn.send", 1, { requiredEditRevision: 1 }));
+    f.runner.onIntent(p4Intent(f, 2, "draft.edit", 1, { text: "中文", selectionStart: 2, selectionEnd: 2, isComposing: true, editRevision: 1 }));
+    f.runner.onIntent(p4Intent(f, 3, "turn.send", 1, { requiredEditRevision: 1 }));
+  });
+  await waitFor(() => expect(f.completions).toHaveLength(3));
+  expect(f.callbacks.send).not.toHaveBeenCalled();
+  expect(f.completions.map((item) => item.status)).toEqual(["rejected", "completed", "rejected"]);
+  act(() => { f.runner.onIntent(p4Intent(f, 4, "draft.edit", 2, { text: "中文", selectionStart: 2, selectionEnd: 2, isComposing: false, editRevision: 2 })); });
+  await waitFor(() => expect(f.completions).toHaveLength(4));
+  f.update({ sendDisabled: true });
+  act(() => { f.runner.onIntent(p4Intent(f, 5, "turn.send", 2, { requiredEditRevision: 2 })); });
+  await waitFor(() => expect(f.completions).toHaveLength(5));
+  expect(f.callbacks.send).not.toHaveBeenCalled();
+  const latestSend = jest.fn();
+  f.update({ sendDisabled: false, onSend: latestSend });
+  act(() => { f.runner.onIntent(p4Intent(f, 6, "turn.send", 2, { requiredEditRevision: 2 })); });
+  await waitFor(() => expect(f.completions).toHaveLength(6));
+  expect(latestSend).toHaveBeenCalledTimes(1);
+  expect(latestSend).toHaveBeenCalledWith();
+  expect(f.callbacks.send).not.toHaveBeenCalled();
+  f.destroy();
+});
+
+test("selectors recheck current catalog and disabled gates and invoke original controller handlers", async () => {
+  const f = buildP4RunnerFixture({ modelSelectDisabled: true, toolSelectDisabled: true });
+  act(() => {
+    f.runner.onIntent(p4Intent(f, 1, "model.select", 0, { modelId: "ollama:model-a" }));
+    f.runner.onIntent(p4Intent(f, 2, "toolkits.select", 0, { toolkitIds: ["tool-a"] }));
+    f.runner.onIntent(p4Intent(f, 3, "context-window.select", 0, { tokens: 8192 }));
+  });
+  await waitFor(() => expect(f.completions).toHaveLength(3));
+  expect(f.callbacks.sourceModel).not.toHaveBeenCalled(); expect(f.callbacks.sourceTools).not.toHaveBeenCalled();
+  expect(f.callbacks.selectContext).not.toHaveBeenCalled();
+  f.update({ modelSelectDisabled: false, toolSelectDisabled: false });
+  act(() => {
+    f.runner.onIntent(p4Intent(f, 4, "model.select", 0, { modelId: "catalog-no-longer-has-this" }));
+    f.runner.onIntent(p4Intent(f, 5, "model.select", 0, { modelId: "ollama:model-b" }));
+    f.runner.onIntent(p4Intent(f, 6, "toolkits.select", 0, { toolkitIds: ["residual-tool", "tool-a"] }));
+    f.runner.onIntent(p4Intent(f, 7, "toolkits.select", 0, { toolkitIds: ["tool-disabled"] }));
+    f.runner.onIntent(p4Intent(f, 8, "workspaces.select", 0, { workspaceIds: ["residual-workspace", "workspace-a"] }));
+  });
+  await waitFor(() => expect(f.completions).toHaveLength(8));
+  expect(f.callbacks.sourceModel).toHaveBeenCalledWith("ollama:model-b");
+  // Calling the source handler retains recipe-reset-before-model semantics.
+  expect(f.callbacks.selectModel).not.toHaveBeenCalled();
+  expect(f.callbacks.sourceTools).toHaveBeenCalledTimes(1);
+  expect(f.callbacks.sourceTools).toHaveBeenCalledWith(["residual-tool", "tool-a"]);
+  expect(f.callbacks.sourceWorkspaces).toHaveBeenCalledWith(["residual-workspace", "workspace-a"]);
+  f.destroy();
+});
+
+test("declared model context maximum remains selectable when it is not a preset", async () => {
+  const f = buildP4RunnerFixture({ maxContextWindow: 6000 });
+  act(() => {
+    f.runner.onIntent(p4Intent(f, 1, "context-window.select", 0, { tokens: 6000 }));
+    f.runner.onIntent(p4Intent(f, 2, "context-window.select", 0, { tokens: 8192 }));
+  });
+  await waitFor(() => expect(f.completions).toHaveLength(2));
+  expect(f.completions.map((value) => value.status)).toEqual(["completed", "rejected"]);
+  expect(f.callbacks.selectContext).toHaveBeenCalledTimes(1);
+  expect(f.callbacks.selectContext).toHaveBeenCalledWith(6000);
+  f.destroy();
+});
+
+test("streaming stop remains available while the next draft has marked or unacknowledged text", async () => {
+  const f = buildP4RunnerFixture({ isStreaming: true });
+  act(() => { f.runner.onIntent(p4Intent(f, 1, "draft.edit", 1, {
+    text: "正在输入", selectionStart: 4, selectionEnd: 4, isComposing: true, editRevision: 1,
+  })); });
+  await waitFor(() => expect(f.completions).toHaveLength(1));
+  act(() => { f.runner.onIntent(p4Intent(f, 2, "turn.stop", 2, {})); });
+  await waitFor(() => expect(f.completions).toHaveLength(2));
+  expect(f.completions[1].status).toBe("completed");
+  expect(f.callbacks.stop).toHaveBeenCalledTimes(1);
+  expect(f.read().inputProps.value).toBe("正在输入");
+  f.update({ isStreaming: false });
+  act(() => { f.runner.onIntent(p4Intent(f, 3, "turn.stop", 2, {})); });
+  await waitFor(() => expect(f.completions).toHaveLength(3));
+  expect(f.completions[2].status).toBe("rejected");
+  expect(f.callbacks.stop).toHaveBeenCalledTimes(1);
+  f.destroy();
+});
+
+test("duplicate arrival before acknowledgement repeats the original completion and mutates exactly once", async () => {
+  const f = buildP4RunnerFixture();
+  const intent = p4Intent(f, 1, "draft.edit", 1, { text: "one edit", selectionStart: 8, selectionEnd: 8, isComposing: false, editRevision: 1 });
+  act(() => { f.runner.onIntent(intent); f.runner.onIntent(JSON.parse(JSON.stringify(intent))); });
+  await waitFor(() => expect(f.completions.length).toBeGreaterThan(0));
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); });
+  expect(f.callbacks.change).toHaveBeenCalledTimes(1);
+  expect(f.completions.every((completion) => completion.status === "completed")).toBe(true);
+  const count = f.completions.length;
+  act(() => { f.runner.onIntent(JSON.parse(JSON.stringify(intent))); });
+  await waitFor(() => expect(f.completions).toHaveLength(count + 1));
+  expect(f.completions[count]).toEqual(f.completions[0]);
+  expect(f.callbacks.change).toHaveBeenCalledTimes(1);
+  f.destroy();
+});
+
+test("action ID payload conflict cannot replay a successful receipt for a different effect", async () => {
+  const f = buildP4RunnerFixture();
+  const intent = p4Intent(f, 1, "draft.edit", 1, { text: "first", selectionStart: 5, selectionEnd: 5, isComposing: false, editRevision: 1 });
+  act(() => { f.runner.onIntent(intent); });
+  await waitFor(() => expect(f.completions).toHaveLength(1));
+  act(() => { f.runner.onIntent({ ...intent, payload: { ...intent.payload, text: "other" } }); });
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(f.callbacks.change).toHaveBeenCalledTimes(1);
+  // A conflict is rejected upstream or explicitly rejected here, never acknowledged as the first successful effect.
+  expect(f.completions.slice(1).some((item) => item.status === "completed")).toBe(false);
+  f.destroy();
+});
+
+test("lost completion does not expose editable DOM before native hide acknowledgement", async () => {
+  const f = buildP4RunnerFixture();
+  f.bridge.complete.mockRejectedValueOnce(Error("lost completion"));
+  // Native hide remains unacknowledged; a renderer cannot make DOM editable yet.
+  f.prepareDOM.mockImplementation(() => new Promise(() => {}));
+  act(() => { f.runner.onIntent(p4Intent(f, 1, "draft.edit", 1, { text: "preserved", selectionStart: 9, selectionEnd: 9, isComposing: false, editRevision: 1 })); });
+  await waitFor(() => expect(f.bridge.complete).toHaveBeenCalledTimes(1));
+  await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  expect(f.read().inputProps.value).toBe("preserved");
+  expect(f.setDOMHidden).not.toHaveBeenCalledWith(false);
+  f.destroy();
+});
+
+test("attachment entrypoint waits for DOM handoff and rechecks authority before invoking dialog", async () => {
+  const attachment = jest.fn();
+  const f = buildP4RunnerFixture({ onAttachFile: attachment });
+  let resolve;
+  f.prepareDOM.mockImplementation(() => new Promise((done) => { resolve = done; }));
+  act(() => { f.runner.onIntent(p4Intent(f, 1, "attachment.pick", 0, {})); });
+  await waitFor(() => expect(f.prepareDOM).toHaveBeenCalledTimes(1));
+  expect(attachment).not.toHaveBeenCalled();
+  f.switchAuthority("another-chat");
+  await act(async () => { resolve(); });
+  await waitFor(() => expect(f.completions).toHaveLength(1));
+  expect(f.completions[0].status).toBe("rejected"); expect(attachment).not.toHaveBeenCalled();
+  f.destroy();
+});
+
+test("finalized IME edit can commit while an attachment action awaits the final-edit handoff", async () => {
+  const attachment = jest.fn();
+  const f = buildP4RunnerFixture({ onAttachFile: attachment });
+  let hideAcknowledged;
+  const hidden = new Promise((resolve) => { hideAcknowledged = resolve; });
+  f.prepareDOM.mockReturnValue(hidden);
+  const complete = f.bridge.complete.getMockImplementation();
+  f.bridge.complete.mockImplementation(async (value) => {
+    await complete(value);
+    // Independent main history: finalized text is the prerequisite for hide ack.
+    if (value.actionId.endsWith("000000000002") && value.status === "completed") hideAcknowledged();
+  });
+  act(() => { f.runner.onIntent(p4Intent(f, 1, "attachment.pick", 0, {})); });
+  await waitFor(() => expect(f.prepareDOM).toHaveBeenCalledTimes(1));
+  expect(attachment).not.toHaveBeenCalled();
+  // The native finalizer ends marked text only after the non-edit handoff starts.
+  act(() => { f.runner.onIntent(p4Intent(f, 2, "draft.edit", 1, {
+    text: "最终中文", selectionStart: 4, selectionEnd: 4, isComposing: false, editRevision: 1,
+  })); });
+  await waitFor(() => expect(f.completions).toHaveLength(2));
+  expect(f.completions.map((value) => value.actionId)).toEqual([
+    "00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000001",
+  ]);
+  expect(f.completions.every((value) => value.status === "completed")).toBe(true);
+  expect(f.read().inputProps.value).toBe("最终中文");
+  expect(attachment).toHaveBeenCalledTimes(1);
+  f.destroy();
+});

@@ -1,0 +1,8 @@
+diff --git a/src/BUILTIN_COMPONENTs/material/index.js b/src/BUILTIN_COMPONENTs/material/index.js
+new file mode 100644
+index 0000000..51c1f17
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/material/index.js
+@@ -0,0 +1,2 @@
++export { MaterialContext, MaterialProvider, useMaterial } from "./material";
++export { resolveComponentMaterial } from "./resolve_material";

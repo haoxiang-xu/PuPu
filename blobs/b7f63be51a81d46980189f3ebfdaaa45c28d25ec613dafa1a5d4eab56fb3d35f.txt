@@ -1,0 +1,125 @@
+diff --git a/src/PAGEs/chat/chat.test.js b/src/PAGEs/chat/chat.test.js
+index c5c9fa26..5e38a349 100644
+--- a/src/PAGEs/chat/chat.test.js
++++ b/src/PAGEs/chat/chat.test.js
+@@ -12265,7 +12265,8 @@ describe("ChatInterface stop flow", () => {
+     });
+     const request = window.unchainAPI.interject.mock.calls[0][0];
+     expect(request).toMatchObject({
+-      thread_id: chatId,
++      schema: "pupu.interject_request.v2",
++      execution_id: chatId,
+       text: "Check the exact checkpoint",
+       channel: "fyi",
+       message_id: expect.stringMatching(/^fyi-client-/),
+@@ -12307,6 +12308,110 @@ describe("ChatInterface stop flow", () => {
+     });
+   });
+ 
++  /* #214 D3: the interim answers of pupu.interject_response.v2. */
++  const interjectV2Answer = (payload, outcome, extra = {}) => ({
++    schema: "pupu.interject_response.v2",
++    outcome,
++    execution_id: payload.execution_id,
++    message_id: payload.message_id,
++    identity: null,
++    identity_state: "unresolved",
++    ...extra,
++  });
++
++  const startRunAndInterject = async (runs, command) => {
++    fireEvent.change(screen.getByTestId("chat-input"), {
++      target: { value: "Keep the owner run open" },
++    });
++    fireEvent.click(screen.getByTestId("send-button"));
++    await waitFor(() => expect(runs).toHaveLength(1));
++    fireEvent.change(screen.getByTestId("chat-input"), {
++      target: { value: command },
++    });
++    fireEvent.click(screen.getByTestId("send-button"));
++    await waitFor(() => expect(window.unchainAPI.interject).toHaveBeenCalledTimes(1));
++  };
++
++  test("an unsupported FYI shows the kept-for-next-turn copy and is relayed after the run", async () => {
++    const { toast } = require("../../SERVICEs/toast");
++    const info = jest.spyOn(toast, "info");
++    const success = jest.spyOn(toast, "success");
++    const chatId = getChatsStore().activeChatId;
++    setChatModel(chatId, { id: "openai:gpt-5" }, { source: "test" });
++    const runs = installAddressedV4Runs();
++    window.unchainAPI.interject = jest.fn(async (payload) =>
++      interjectV2Answer(payload, "unsupported", { reason: "legacy_graph_runtime", retained: true }),
++    );
++    renderChat();
++    await waitForReady();
++
++    await startRunAndInterject(runs, "/fyi Keep this for later");
++
++    await waitFor(() => {
++      expect(readQueuedTurnsForAttempt(chatId, runs[0].attemptId)?.items).toEqual([
++        expect.objectContaining({ text: "Keep this for later", status: "queued" }),
++      ]);
++    });
++    expect(readPendingFyisForAttempt(chatId, runs[0].attemptId)).toEqual([]);
++    expect(info).toHaveBeenCalledWith(
++      "This task can't take messages yet. Your message is kept for the next turn.",
++      expect.objectContaining({ dedupeKey: `interject-unsupported-${chatId}` }),
++    );
++    expect(success).not.toHaveBeenCalled();
++    // Kept as a queued turn, never sent as a concurrent run.
++    expect(runs).toHaveLength(1);
++    completeAddressedV4Run(runs[0], "done");
++    await waitFor(() => expect(runs).toHaveLength(2));
++    expect(runs[1].payload.message).toBe("Keep this for later");
++    info.mockRestore();
++    success.mockRestore();
++  });
++
++  test.each([
++    ["retryable", { reason: "run_starting", retry_after_ms: 1000 }],
++    ["rejected", { reason: "invalid_request" }],
++  ])("a %s FYI answer keeps the input", async (outcome, extra) => {
++    const chatId = getChatsStore().activeChatId;
++    setChatModel(chatId, { id: "openai:gpt-5" }, { source: "test" });
++    const runs = installAddressedV4Runs();
++    window.unchainAPI.interject = jest.fn(async (payload) => interjectV2Answer(payload, outcome, extra));
++    renderChat();
++    await waitForReady();
++    const text = `Do not lose this ${outcome} message`;
++
++    await startRunAndInterject(runs, `/fyi ${text}`);
++    completeAddressedV4Run(runs[0], "done");
++
++    await waitFor(() => {
++      const relayed = runs.slice(1).some((run) => run.payload.message === text);
++      const stillPending = readPendingFyisForAttempt(chatId, runs[0].attemptId).some(
++        (entry) => entry.text === text,
++      );
++      expect(relayed || stillPending).toBe(true);
++    });
++  });
++
++  test("a v2 BTW answer with unsupported feedback shows the answer and starts no run", async () => {
++    const chatId = getChatsStore().activeChatId;
++    setChatModel(chatId, { id: "openai:gpt-5" }, { source: "test" });
++    const runs = installAddressedV4Runs();
++    window.unchainAPI.interject = jest.fn(async (payload) =>
++      interjectV2Answer(payload, "btw_answered", {
++        btw: { btw_call_id: "btw_1", answer: "The side answer", provider: "openai", model: "m" },
++        feedback: { state: "unsupported", message_id: null, reason: "legacy_graph_runtime" },
++      }),
++    );
++    renderChat();
++    await waitForReady();
++
++    await startRunAndInterject(runs, "/btw A side question");
++
++    await waitFor(() => {
++      expect(JSON.stringify(lastChatMessagesProps?.messages || [])).toContain("The side answer");
++    });
++    expect(runs).toHaveLength(1);
++  });
++
+   test("durably ACKs a duplicate child FYI and keeps one stable replay after immediate remount", async () => {
+     const chatId = getChatsStore().activeChatId;
+     const messageId = "fyi-child-durable";

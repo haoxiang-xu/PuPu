@@ -1,0 +1,58 @@
+diff --git a/src/SERVICEs/runtime_events/subagent_settlement.js b/src/SERVICEs/runtime_events/subagent_settlement.js
+index 80bb77df..ec945707 100644
+--- a/src/SERVICEs/runtime_events/subagent_settlement.js
++++ b/src/SERVICEs/runtime_events/subagent_settlement.js
+@@ -70,6 +70,26 @@ const artifactRefOf = (value) =>
+     ? value
+     : null;
+ 
++/* Identity is the typed fields, never the order keys arrived in. */
++const sameGeneration = (left, right) =>
++  left.execution_id === right.execution_id &&
++  left.generation_id === right.generation_id;
++const attemptTuple = (attempt) => [
++  attempt.generation.execution_id,
++  attempt.generation.generation_id,
++  attempt.attempt_id,
++];
++const canonicalJson = (value) => {
++  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
++  if (isRecord(value)) {
++    return `{${Object.keys(value)
++      .sort()
++      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
++      .join(",")}}`;
++  }
++  return JSON.stringify(value);
++};
++
+ const isCallText = (value) => {
+   if (typeof value !== "string" || !value) return false;
+   const chars = Array.from(value);
+@@ -151,7 +171,7 @@ export const admitSubagentSettlementFrame = (frame) => {
+     !source ||
+     !cursor ||
+     consumer.attempt_id === source.attempt_id ||
+-    JSON.stringify(consumer.generation) !== JSON.stringify(source.generation) ||
++    !sameGeneration(consumer.generation, source.generation) ||
+     !isCallText(settlement.call_id) ||
+     !isCallText(settlement.tool_name) ||
+     typeof status !== "string" ||
+@@ -175,8 +195,15 @@ export const admitSubagentSettlementFrame = (frame) => {
+   const result = resultOf(settlement.result, status);
+   if (!result) return null;
+   return {
+-    identity: JSON.stringify([cursor, consumer, source, settlement.call_id, settlement.tool_name]),
+-    fingerprint: JSON.stringify(settlement),
++    identity: JSON.stringify([
++      cursor.store_seq,
++      cursor.event_id,
++      attemptTuple(consumer),
++      attemptTuple(source),
++      settlement.call_id,
++      settlement.tool_name,
++    ]),
++    fingerprint: canonicalJson(settlement),
+     callId: settlement.call_id,
+     toolName: settlement.tool_name,
+     consumerAttemptId: consumer.attempt_id,

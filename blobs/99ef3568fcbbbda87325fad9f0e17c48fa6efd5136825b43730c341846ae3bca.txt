@@ -1,0 +1,103 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index 19afad97..9b4a0430 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -5849,6 +5849,41 @@ export const useChatStream = ({
+         (renderRuntime.subagentMetaByRunId.has(runId) ||
+           renderRuntime.subagentFramesByRunId.has(runId));
+ 
++      /* The first time this stream sees a child, its live frame list starts
++         from the frames already saved for that child on this message, so a
++         resumed stream appends to the child's history instead of replacing
++         it when the frames are flushed back. */
++      const adoptChildFrames = (childRunId) => {
++        if (renderRuntime.subagentFramesByRunId.has(childRunId)) {
++          return renderRuntime.subagentFramesByRunId.get(childRunId);
++        }
++        const owner = streamMessages.find(
++          (message) => message.id === assistantMessageId,
++        );
++        const saved = owner?.subagentFrames?.[childRunId];
++        const frames = Array.isArray(saved) ? [...saved] : [];
++        renderRuntime.subagentFramesByRunId.set(childRunId, frames);
++        return frames;
++      };
++      /* A replayed event must not add its frame twice. */
++      const appendChildFrame = (childRunId, frame) => {
++        const frames = adoptChildFrames(childRunId);
++        const eventId =
++          typeof frame?.event_id === "string" ? frame.event_id : "";
++        if (
++          eventId &&
++          frames.some(
++            (existing) =>
++              existing?.event_id === eventId && existing?.type === frame.type,
++          )
++        ) {
++          return false;
++        }
++        frames.push(frame);
++        dirtySubagentFrameRunIds.add(childRunId);
++        return true;
++      };
++
+       const upsertSubagentMeta = (childRunId, updates) => {
+         if (typeof childRunId !== "string" || !childRunId.trim()) {
+           return null;
+@@ -5903,9 +5938,7 @@ export const useChatStream = ({
+         };
+ 
+         renderRuntime.subagentMetaByRunId.set(childRunId, nextMeta);
+-        if (!renderRuntime.subagentFramesByRunId.has(childRunId)) {
+-          renderRuntime.subagentFramesByRunId.set(childRunId, []);
+-        }
++        adoptChildFrames(childRunId);
+         dirtySubagentMetaRunIds.add(childRunId);
+         return nextMeta;
+       };
+@@ -7588,20 +7621,6 @@ export const useChatStream = ({
+                   frame.payload !== null &&
+                   typeof frame.payload === "object" &&
+                   Object.prototype.hasOwnProperty.call(frame.payload, "settlement");
+-                if (
+-                  childRunId &&
+-                  carriesSettlement &&
+-                  !renderRuntime.subagentFramesByRunId.has(childRunId)
+-                ) {
+-                  const owner = streamMessages.find(
+-                    (message) => message.id === assistantMessageId,
+-                  );
+-                  const saved = owner?.subagentFrames?.[childRunId];
+-                  renderRuntime.subagentFramesByRunId.set(
+-                    childRunId,
+-                    Array.isArray(saved) ? [...saved] : [],
+-                  );
+-                }
+                 if (childRunId) {
+                   const lifecycleStatus =
+                     frame.type === "subagent_spawned"
+@@ -7656,8 +7675,7 @@ export const useChatStream = ({
+                     status: lifecycleStatus,
+                   });
+                   if (carriesSettlement) {
+-                    renderRuntime.subagentFramesByRunId.get(childRunId).push(frame);
+-                    dirtySubagentFrameRunIds.add(childRunId);
++                    appendChildFrame(childRunId, frame);
+                   }
+                   syncAssistantSubagentState(patchTime, {
+                     immediate:
+@@ -7890,12 +7908,9 @@ export const useChatStream = ({
+                      frames are also routed here. */
+                   upsertSubagentMeta(frameRunId, { status: "running" });
+                 }
+-                if (!renderRuntime.subagentFramesByRunId.has(frameRunId)) {
+-                  renderRuntime.subagentFramesByRunId.set(frameRunId, []);
+-                }
++                adoptChildFrames(frameRunId);
+                 processChildToolInteractionSideEffects();
+-                renderRuntime.subagentFramesByRunId.get(frameRunId).push(frame);
+-                dirtySubagentFrameRunIds.add(frameRunId);
++                appendChildFrame(frameRunId, frame);
+ 
+                 if (
+                   frame.type === "error" &&

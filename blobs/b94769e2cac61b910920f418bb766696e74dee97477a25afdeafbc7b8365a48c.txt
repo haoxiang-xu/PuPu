@@ -1,0 +1,99 @@
+diff --git a/src/SERVICEs/runtime_events/subagent_settlement.js b/src/SERVICEs/runtime_events/subagent_settlement.js
+index ec945707..28b60c61 100644
+--- a/src/SERVICEs/runtime_events/subagent_settlement.js
++++ b/src/SERVICEs/runtime_events/subagent_settlement.js
+@@ -148,11 +148,9 @@ const resultOf = (value, status) => {
+   return body ? { body } : null;
+ };
+ 
+-/* One renderer frame (subagent_completed / subagent_failed, as the activity
+-   reducer projects a child run.completed / run.failed) -> admitted settlement
+-   or null. */
+-export const admitSubagentSettlementFrame = (frame) => {
+-  const settlement = frame?.payload?.settlement;
++/* The projection alone (the producer's validator), or null. Normalized
++   identities plus the result body; no event or transport binding yet. */
++export const admitSettlementProjection = (settlement) => {
+   if (
+     !hasExactKeys(settlement, [
+       "schema", "cursor", "consumer_attempt", "source_attempt",
+@@ -179,19 +177,6 @@ export const admitSubagentSettlementFrame = (frame) => {
+   ) {
+     return null;
+   }
+-  // The event that carried it must be that child's own terminal event.
+-  const links = isRecord(frame.links) ? frame.links : {};
+-  const executionId = consumer.generation.execution_id;
+-  if (
+-    frame.type !== (status === "completed" ? "subagent_completed" : "subagent_failed") ||
+-    frame.run_id !== source.attempt_id ||
+-    links.parent_run_id !== consumer.attempt_id ||
+-    links.tool_call_id !== settlement.call_id ||
+-    frame.session_id !== executionId ||
+-    frame.payload.status !== status
+-  ) {
+-    return null;
+-  }
+   const result = resultOf(settlement.result, status);
+   if (!result) return null;
+   return {
+@@ -208,7 +193,7 @@ export const admitSubagentSettlementFrame = (frame) => {
+     toolName: settlement.tool_name,
+     consumerAttemptId: consumer.attempt_id,
+     sourceAttemptId: source.attempt_id,
+-    executionId,
++    executionId: consumer.generation.execution_id,
+     status,
+     inline: settlement.result.inline,
+     contentBytes: settlement.result.content_bytes,
+@@ -216,7 +201,36 @@ export const admitSubagentSettlementFrame = (frame) => {
+   };
+ };
+ 
+-const bindingKey = (consumerAttemptId, callId, toolName) =>
++/* A settlement the renderer recorded from an admitted Stop reply (the reply
++   carries no event links, so the record restates the projection's own
++   identities). */
++export const SETTLEMENT_RECORD_FRAME_TYPE = "subagent_settlement";
++export const SETTLEMENT_RECORD_ORIGIN = "execution_cancel_response";
++
++/* One renderer frame -> admitted settlement or null: a child's own terminal
++   event (subagent_completed / subagent_failed, as the activity reducer
++   projects run.completed / run.failed) or a recorded Stop-reply settlement. */
++export const admitSubagentSettlementFrame = (frame) => {
++  const admitted = admitSettlementProjection(frame?.payload?.settlement);
++  if (!admitted) return null;
++  const links = isRecord(frame.links) ? frame.links : {};
++  const recorded = frame.type === SETTLEMENT_RECORD_FRAME_TYPE;
++  if (
++    (recorded
++      ? frame.payload.origin !== SETTLEMENT_RECORD_ORIGIN
++      : frame.type !== (admitted.status === "completed" ? "subagent_completed" : "subagent_failed")) ||
++    frame.run_id !== admitted.sourceAttemptId ||
++    links.parent_run_id !== admitted.consumerAttemptId ||
++    links.tool_call_id !== admitted.callId ||
++    frame.session_id !== admitted.executionId ||
++    frame.payload.status !== admitted.status
++  ) {
++    return null;
++  }
++  return admitted;
++};
++
++export const bindingKey = (consumerAttemptId, callId, toolName) =>
+   JSON.stringify([consumerAttemptId, callId, toolName]);
+ 
+ /* Admitted settlements by the call they settle. Repeated identical receipts
+@@ -226,7 +240,11 @@ export const collectSubagentSettlements = (frameGroups) => {
+   const byCall = new Map();
+   (Array.isArray(frameGroups) ? frameGroups : []).forEach((frames) => {
+     (Array.isArray(frames) ? frames : []).forEach((frame) => {
+-      if (frame?.type !== "subagent_completed" && frame?.type !== "subagent_failed") return;
++      if (
++        frame?.type !== "subagent_completed" &&
++        frame?.type !== "subagent_failed" &&
++        frame?.type !== SETTLEMENT_RECORD_FRAME_TYPE
++      ) return;
+       if (!isRecord(frame.payload) || !Object.prototype.hasOwnProperty.call(frame.payload, "settlement")) return;
+       const admitted = admitSubagentSettlementFrame(frame);
+       if (!admitted) return;

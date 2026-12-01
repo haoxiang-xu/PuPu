@@ -1,0 +1,70 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { P0OpticalAnalyzer } = require("../analyze-optical.cjs");
+const canvasWidth = 1440;
+const canvasHeight = 950;
+const origin = { x: 80, y: 40 };
+const recording = { configuration: { initialWindowFrame: { ...origin, width: 1163, height: 792 },
+  displayFrame: { x: 0, y: 0 }, rois: [{ x: 0, y: 0, width: canvasWidth, height: canvasHeight,
+    rowStride: canvasWidth * 4, offsetBytes: 0, byteLength: canvasWidth * canvasHeight * 4 }] }, marks: [] };
+const analyzer = new P0OpticalAnalyzer(recording, "/unused");
+const fixture = (width, height, glassWidth = width, glassHeight = height, showGlass = true, specularOnly = false) => {
+  const bytes = Buffer.alloc(canvasWidth * canvasHeight * 4, 240);
+  const glass = P0OpticalAnalyzer.expected(glassWidth, glassHeight);
+  for (let y = 0; y < canvasHeight; y++) {
+    for (let x = 0; x < canvasWidth; x++) {
+      const localX = x - origin.x; const localY = y - origin.y;
+      let luma = localX >= 0 && localX < width && localY >= 0 && localY < height ? 18 : 240;
+      if (showGlass && localX >= glass.left && localX < glass.left + glass.width &&
+          ((localY >= glass.top && localY < glass.bottom) ||
+            (localX < glass.left + 350 && localY >= glass.panelTop && localY < glass.panelTop + 46))) {
+        luma = specularOnly ? 17 : 36;
+        if (specularOnly && (localX === glass.left || localY === glass.top || localY === glass.bottom - 1)) luma = 36;
+      }
+      const offset = (y * canvasWidth + x) * 4;
+      bytes[offset] = luma; bytes[offset + 1] = luma; bytes[offset + 2] = luma; bytes[offset + 3] = 255;
+    }
+  }
+  return bytes;
+};
+const frame = index => ({ receivedIndex: index, completeIndex: index, displayHostSeconds: 10 + index / 60,
+  rawFile: `frame-${index}.bgra` });
+
+const settled = analyzer.measure(frame(0), fixture(1100, 700));
+assert.equal(settled.valid, true);
+assert.equal(settled.viewport.width, 1100);
+assert.equal(settled.viewport.height, 700);
+assert.equal(settled.maximumAbsoluteErrorDIP, 0);
+
+const specular = analyzer.measure(frame(0), fixture(1100, 700, 1100, 700, true, true));
+assert.equal(specular.valid, true);
+assert.equal(specular.edges.glassLeft.method, "native-specular-border-ridge");
+assert.ok(specular.maximumAbsoluteErrorDIP <= 0.501);
+
+const lagged = analyzer.measure(frame(1), fixture(1106, 704, 1100, 700));
+assert.equal(lagged.valid, true);
+assert.equal(lagged.maximumAbsoluteErrorDIP, 3);
+const lag = analyzer.lag(lagged, [settled, lagged]);
+assert.equal(lag.valid, true);
+assert.equal(lag.completeCaptureFrames, 1);
+assert.ok(Math.abs(lag.displayMilliseconds - 1000 / 60) < 0.000001);
+
+const hidden = analyzer.measure(frame(2), fixture(1100, 700, 1100, 700, false));
+assert.equal(hidden.valid, false);
+assert.equal(hidden.reason, "actual-glass-edge-not-measurable");
+
+const partial = { ...frame(3), rois: [{ x: 0, y: 0, width: 500, height: 500,
+  rowStride: 500 * 4, offsetBytes: 0, byteLength: 500 * 500 * 4 }] };
+const uncovered = analyzer.measure(partial, Buffer.alloc(500 * 500 * 4, 255));
+assert.equal(uncovered.valid, false);
+assert.equal(uncovered.edges.windowRight.reason, "lossless-ROI-coverage");
+
+const repeated = analyzer.measure(frame(4), fixture(1100, 700));
+const ambiguous = analyzer.lag(repeated, [settled, repeated]);
+assert.equal(ambiguous.ambiguousRepeatedViewport, true);
+assert.equal(ambiguous.completeCaptureFrames, 0);
+
+assert.equal(P0OpticalAnalyzer.percentile([], 0.95), null);
+assert.equal(P0OpticalAnalyzer.percentile([3, 1, 2], 0.95), 3);
+console.log("Optical analyzer: known outline, glass fill and specular border positions, injected one-frame lag, hidden contrast, missing ROI, and repeated-state ambiguity passed.");

@@ -1,0 +1,108 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.test.js b/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.test.js
+new file mode 100644
+index 0000000..a1954c3
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/canvas_chrome.test.js
+@@ -0,0 +1,102 @@
++import React from "react";
++import { fireEvent, render, screen, within } from "@testing-library/react";
++import {
++  CanvasControlCenter,
++  CanvasMessageStrip,
++  FloatingBreadcrumb,
++  FloatingDetailShell,
++} from "./canvas_chrome";
++
++/* The builder chrome both canvases share (unified design: two side menus, one
++   control center at the bottom middle, a breadcrumb at the top left). */
++
++const center = (props = {}) => {
++  const handlers = { onUndo: jest.fn(), onRedo: jest.fn(), onHome: jest.fn(), onSave: jest.fn() };
++  render(<CanvasControlCenter isDark={false} canUndo canRedo {...handlers} {...props} />);
++  return handlers;
++};
++const inside = (title) => within(screen.getByTitle(title)).getByRole("button");
++
++describe("the control center", () => {
++  test("undo / redo / home, then Save, each calling its own handler", () => {
++    const handlers = center({ saveActive: true });
++    fireEvent.click(inside(/^Undo/));
++    fireEvent.click(inside(/^Redo/));
++    fireEvent.click(inside("Center"));
++    fireEvent.click(screen.getByRole("button", { name: "Save" }));
++    expect(handlers.onUndo).toHaveBeenCalledTimes(1);
++    expect(handlers.onRedo).toHaveBeenCalledTimes(1);
++    expect(handlers.onHome).toHaveBeenCalledTimes(1);
++    expect(handlers.onSave).toHaveBeenCalledTimes(1);
++  });
++
++  test("nothing to undo or save leaves those disabled", () => {
++    center({ canUndo: false, canRedo: false, saveDisabled: true });
++    expect(inside(/^Undo/)).toBeDisabled();
++    expect(inside(/^Redo/)).toBeDisabled();
++    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
++    expect(inside("Center")).toBeEnabled();
++  });
++
++  test("the Run control sits between home and Save when a canvas has one", () => {
++    center({ run: <button type="button">Run</button>, saveLabel: "Saving…" });
++    const labels = screen.getAllByRole("button").map((b) => b.textContent);
++    expect(labels.slice(-2)).toEqual(["Run", "Saving…"]);
++  });
++});
++
++describe("the message strip", () => {
++  test("says each item, keeping a caller's names, and nothing when empty", () => {
++    const { rerender, container } = render(<CanvasMessageStrip isDark={false} items={["plain", { text: "named", testId: "a-name" }, null]} />);
++    expect(screen.getByText("plain")).toBeInTheDocument();
++    expect(screen.getByTestId("a-name")).toHaveTextContent("named");
++    rerender(<CanvasMessageStrip isDark={false} items={[]} />);
++    expect(container).toBeEmptyDOMElement();
++  });
++});
++
++describe("the breadcrumb", () => {
++  const crumbs = [
++    { label: "Reviewer", navigable: true, depth: 0 },
++    { label: "Subagent Pool", navigable: false },
++    { label: "Summarizer", navigable: false },
++  ];
++
++  test("only the graphs left behind are navigable, and the hint is not a crumb", () => {
++    const onNavigate = jest.fn();
++    render(<FloatingBreadcrumb isDark={false} crumbs={crumbs} onNavigate={onNavigate} top={20} left={14}
++      testId="crumbs" crumbAriaLabel={(c) => `Back to ${c.label}`} />);
++    fireEvent.click(screen.getByRole("button", { name: "Back to Reviewer" }));
++    expect(onNavigate).toHaveBeenCalledWith(0);
++    expect(screen.getAllByRole("button")).toHaveLength(1);
++    expect(screen.getByTestId("crumbs")).not.toHaveTextContent("Esc");
++    expect(screen.getByText("Esc to go up")).toBeInTheDocument();
++  });
++
++  test("nothing is drawn with no crumbs", () => {
++    const { container } = render(<FloatingBreadcrumb isDark={false} crumbs={[]} onNavigate={() => {}} />);
++    expect(container).toBeEmptyDOMElement();
++  });
++});
++
++describe("the right side menu", () => {
++  test("floats in while a node is open, keeps its content mounted, and drags only with a handle", () => {
++    const { rerender } = render(
++      <FloatingDetailShell isDark={false} open={false} width={320} minWidth={300} testId="shell">
++        <div>panel</div>
++      </FloatingDetailShell>,
++    );
++    expect(screen.getByTestId("shell").style.opacity).toBe("0");
++    expect(screen.getByTestId("shell").style.pointerEvents).toBe("none");
++    expect(screen.getByText("panel")).toBeInTheDocument();
++    rerender(
++      <FloatingDetailShell isDark={false} open width={320} minWidth={300} testId="shell"
++        handle={{ testId: "drag", pillTestId: "pill", onDragStart: () => {}, onDrag: () => {}, onDragEnd: () => {} }}>
++        <div>panel</div>
++      </FloatingDetailShell>,
++    );
++    expect(screen.getByTestId("shell").style.opacity).toBe("1");
++    expect(screen.getByTestId("shell").style.width).toBe("320px");
++    expect(screen.getByTestId("drag")).toBeInTheDocument();
++  });
++});

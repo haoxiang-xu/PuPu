@@ -1,0 +1,141 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+:root{--text:#eeeef1;--muted:#a6a6af;--fill:rgba(255,255,255,0.035);--strong:rgba(255,255,255,0.1);--hair:rgba(255,255,255,0.06);--field:rgba(255,255,255,0.045);--err:#ff8c8c;--warn:#e8c070}
+*{box-sizing:border-box}
+body{margin:0;background:#141416;color:var(--text);font-family:-apple-system,"SF Pro Text","PingFang SC",sans-serif;padding:28px}
+.cols{display:flex;gap:22px;align-items:flex-start}
+.col{width:470px;flex-shrink:0}
+.title{font-size:17px;font-weight:600;margin-bottom:4px}
+.sub{font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;min-height:78px}
+.sub b{color:var(--text);font-weight:600}
+.panel{background:#1c1c1f;border:1px solid rgba(255,255,255,0.07);border-radius:14px;padding:16px 16px 20px;min-height:600px}
+.hdr{display:flex;gap:10px;align-items:center;padding-bottom:14px;border-bottom:1px solid var(--hair);margin-bottom:16px}
+.ico{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#1a8fa0,#2a6fb0);display:flex;align-items:center;justify-content:center;font-size:13px}
+.hdr .n{font-size:14px;font-weight:600}.hdr .d{font-size:11px;color:var(--muted)}
+.cap{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;opacity:.4;margin:4px 0 8px;display:flex;justify-content:space-between}
+.region{background:var(--fill);border-radius:10px;display:flex;flex-direction:column;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:6px;min-height:38px;padding:5px 8px 5px 11px;font-size:12.5px}
+.row+.row{border-top:1px solid var(--hair)}
+.lab{flex:1;color:#c9c9cf;white-space:nowrap}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.field{background:var(--field);border-radius:10px;padding:4px 9px;font-size:12px;display:inline-flex;gap:6px;align-items:center;white-space:nowrap}
+.field .c{color:var(--muted);font-size:10px}
+.pill{display:inline-flex;align-items:center;border-radius:6px;overflow:hidden;font-size:11.5px}
+.pill .a{background:#2f8f55;color:#e8fff0;padding:2px 6px}.pill .b{background:#1f5c38;color:#c5f2d4;padding:2px 6px;font-family:ui-monospace,Menlo,monospace}
+.tag{display:inline-flex;align-items:center;gap:6px;background:var(--strong);border-radius:6px;padding:2px 7px 2px 3px;font-size:11.5px}
+.tag i{width:16px;height:16px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:9px}
+.x{color:var(--muted);opacity:.75;width:22px;text-align:center;font-size:13px}
+.add{font-size:11px;color:var(--muted);padding:5px 6px;display:inline-block}
+.note{font-size:11.5px;line-height:1.45;color:var(--muted);margin:2px 2px 10px}
+.lint{font-size:11.5px;line-height:1.45;color:var(--warn);padding:0 11px 8px 11px;margin-top:-2px}
+.sw{width:48px;height:24px;border-radius:12px;background:#e9e9ee;position:relative;flex-shrink:0}
+.sw:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#1c1c1f}
+.sp{flex:1}
+.menu{position:absolute;right:30px;top:36px;width:186px;background:#2a2a2e;border:1px solid rgba(255,255,255,0.1);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.5);padding:5px;z-index:2;font-size:12px}
+.menu div{padding:5px 8px;border-radius:6px;display:flex;justify-content:space-between}
+.menu .on{background:var(--strong)}
+.menu .sep{height:1px;padding:0;margin:4px 2px;background:var(--hair)}
+.menu .dim{color:var(--muted)}
+.gh{font-size:11px;color:var(--muted);padding:8px 11px 0}
+.mark{display:inline-block;background:#e45b5b;color:#fff;border-radius:50%;width:17px;height:17px;font-size:10.5px;text-align:center;line-height:17px;font-weight:700;margin-right:4px}
+.cur{position:relative}
+.cur img{width:470px;display:block;border-radius:14px;border:1px solid rgba(255,255,255,0.07)}
+.cur .mark{position:absolute}
+.rec{display:inline-block;background:#2f8f55;color:#fff;font-size:11px;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.outlet{font-size:10.5px;letter-spacing:.5px;padding:1px 6px;border-radius:5px;background:var(--strong);color:#ddd}
+</style></head><body>
+<div class="cols">
+
+<!-- CURRENT -->
+<div class="col">
+  <div class="title">现状</div>
+  <div class="sub"><span class="mark">1</span>一条比较拆成 4 行控件 <span class="mark">2</span>类型提示每行重复，比条件本身还长 <span class="mark">3</span>And 组没有 Region，选框右对齐、左边一大片空 <span class="mark">4</span>True/False 去哪只在一段说明文字里<br>另外条件本身冗余：<b>is true</b> 已经排除了 null。</div>
+  <div class="cur">
+    <img src="current_panel.png">
+    <span class="mark" style="left:2px;top:500px">1</span>
+    <span class="mark" style="left:440px;top:458px">2</span>
+    <span class="mark" style="left:440px;top:623px">2</span>
+    <span class="mark" style="left:2px;top:368px">3</span>
+    <span class="mark" style="left:440px;top:326px">4</span>
+  </div>
+</div>
+
+<!-- A -->
+<div class="col">
+  <div class="title">A · 一行一句</div>
+  <div class="sub">最小改动：每条比较压成一行 <b>flag · is · true</b>，字面量的“类型”选择去掉（由值推断），类型提示只出现一次，组和出口都放进 Region。<br>代价：嵌套组时一行会被挤，300px 最窄宽度下要折行。</div>
+  <div class="panel">
+    <div class="hdr"><div class="ico">⑂</div><div><div class="n">If / Else</div><div class="d">flag is true</div></div></div>
+    <div class="cap"><span>Input variables ⌃</span><span>1</span></div>
+    <div class="region"><div class="row"><span class="mono" style="flex:1">flag</span><span style="color:var(--muted)">=</span><span class="pill"><span class="a">⚑ start</span><span class="b">text</span></span><span class="x">×</span></div></div>
+    <span class="add">+ Add input</span>
+    <div class="cap" style="margin-top:14px"><span>Condition ⌃</span></div>
+    <div class="region">
+      <div class="row"><span class="lab">Match</span><span class="field">all of these <span class="c">▾</span></span></div>
+      <div class="row"><span class="field mono">flag <span class="c">▾</span></span><span class="field">is not null <span class="c">▾</span></span><span class="sp"></span><span class="x">×</span></div>
+      <div class="row"><span class="field mono">flag <span class="c">▾</span></span><span class="field">is <span class="c">▾</span></span><span class="field">true <span class="c">▾</span></span><span class="sp"></span><span class="x">×</span></div>
+    </div>
+    <span class="add">+ Comparison</span><span class="add">+ Group</span>
+    <div class="note">flag 的类型上游没声明，运行时再检查。</div>
+    <div class="cap" style="margin-top:6px"><span>Routes</span></div>
+    <div class="region">
+      <div class="row"><span class="lab">Holds</span><span class="outlet">TRUE</span><span style="color:var(--muted)">→</span><span class="tag"><i style="background:#1a8fa0">#</i>Switch / Case</span></div>
+      <div class="row"><span class="lab">Otherwise</span><span class="outlet">FALSE</span><span style="color:var(--muted)">→</span><span class="tag"><i style="background:#666">■</i>End</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- B -->
+<div class="col">
+  <div class="title">B · 判定合一 + 开关<span class="rec">推荐</span></div>
+  <div class="sub">把“运算符 + 字面量 + 类型”合成一个判定下拉：<b>is true / is false / has a value / is empty</b> 一步选完，只有 equals、&gt; 这类才多出一个值框。and/or 用 Output Schema 那种开关行。还能直接提示冗余条件。<br>代价：下拉要按输入类型给不同选项。</div>
+  <div class="panel">
+    <div class="hdr"><div class="ico">⑂</div><div><div class="n">If / Else</div><div class="d">flag is true</div></div></div>
+    <div class="cap"><span>Input variables ⌃</span><span>1</span></div>
+    <div class="region"><div class="row"><span class="mono" style="flex:1">flag</span><span style="color:var(--muted)">=</span><span class="pill"><span class="a">⚑ start</span><span class="b">text</span></span><span class="x">×</span></div></div>
+    <span class="add">+ Add input</span>
+    <div class="cap" style="margin-top:14px"><span>Condition ⌃</span></div>
+    <div class="region">
+      <div class="row"><span class="lab">Every check must pass (and)</span><div class="sw"></div></div>
+    </div>
+    <div class="region" style="position:relative">
+      <div class="row"><span class="lab mono" style="color:var(--text)">flag</span><span class="field">has a value <span class="c">▾</span></span><span class="x">×</span></div>
+      <div class="lint">多余：下一条 “is true” 已经要求有值。</div>
+      <div class="row" style="border-top:1px solid var(--hair)"><span class="lab mono" style="color:var(--text)">flag</span><span class="field">is true <span class="c">▾</span></span><span class="x">×</span></div>
+      <div class="menu" style="top:94px">
+        <div class="on">is true <span>✓</span></div><div>is false</div><div>has a value</div><div>is empty</div>
+        <div class="sep"></div><div>equals…</div><div>does not equal…</div><div class="dim">is greater than…</div><div class="dim" style="font-size:10.5px">（选带 … 的才多出值框）</div>
+      </div>
+    </div>
+    <div style="height:130px"></div><span class="add">+ Check</span><span class="add">+ Nested group</span>
+    <div class="note" style="margin-top:6px">满足 → <b style="color:var(--text)">Switch / Case</b>　·　否则 → <b style="color:var(--text)">End</b></div>
+    
+  </div>
+</div>
+
+<!-- C -->
+<div class="col">
+  <div class="title">C · 按出口组织</div>
+  <div class="sub">和 Switch / Case 的 Cases 区同构：True 是一个 case，条件写在它里面，False 就是 Default。用户先看到“去哪”，再看“什么时候”。<br>代价：结构改动最大；只有一个 case 时 False 区基本是空的。</div>
+  <div class="panel">
+    <div class="hdr"><div class="ico">⑂</div><div><div class="n">If / Else</div><div class="d">flag is true</div></div></div>
+    <div class="cap"><span>Input variables ⌃</span><span>1</span></div>
+    <div class="region"><div class="row"><span class="mono" style="flex:1">flag</span><span style="color:var(--muted)">=</span><span class="pill"><span class="a">⚑ start</span><span class="b">text</span></span><span class="x">×</span></div></div>
+    <span class="add">+ Add input</span>
+    <div class="cap" style="margin-top:14px"><span>Branches ⌃</span></div>
+    <div class="region">
+      <div class="row"><span class="outlet">TRUE</span><span style="color:var(--muted)">→</span><span class="tag"><i style="background:#1a8fa0">#</i>Switch / Case</span><span class="sp"></span><span style="font-size:11.5px;color:var(--muted)">when</span><span class="field">all hold <span class="c">▾</span></span></div>
+      <div class="row" style="padding-left:22px"><span class="field mono">flag <span class="c">▾</span></span><span class="field">is not null <span class="c">▾</span></span><span class="sp"></span><span class="x">×</span></div>
+      <div class="row" style="padding-left:22px"><span class="field mono">flag <span class="c">▾</span></span><span class="field">is <span class="c">▾</span></span><span class="field">true <span class="c">▾</span></span><span class="sp"></span><span class="x">×</span></div>
+      <div class="row" style="padding-left:22px;min-height:30px"><span class="add" style="padding:0">+ Comparison</span><span class="add" style="padding:0 0 0 10px">+ Group</span></div>
+    </div>
+    <div class="region">
+      <div class="row"><span class="outlet">FALSE</span><span style="color:var(--muted)">→</span><span class="tag"><i style="background:#666">■</i>End</span><span class="sp"></span><span style="font-size:11.5px;color:var(--muted)">otherwise</span></div>
+    </div>
+    <div class="note" style="margin-top:6px">flag 的类型上游没声明，运行时再检查。</div>
+  </div>
+</div>
+
+</div>
+</body></html>

@@ -1,0 +1,8 @@
+diff --git a/src/COMPONENTs/chat-bubble/index.js b/src/COMPONENTs/chat-bubble/index.js
+new file mode 100644
+index 0000000..51af56b
+--- /dev/null
++++ b/src/COMPONENTs/chat-bubble/index.js
+@@ -0,0 +1,2 @@
++export { default } from "./chat_bubble";
++export { default as ChatBubble } from "./chat_bubble";

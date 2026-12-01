@@ -1,0 +1,31 @@
+diff --git a/src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.js b/src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.js
+new file mode 100644
+index 0000000..bd32684
+--- /dev/null
++++ b/src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.js
+@@ -0,0 +1,25 @@
++import { useMemo, useState, useEffect } from "react";
++import { readWorkspaces } from "../../settings/runtime";
++import { build_workspace_options } from "../utils/build_workspace_options";
++
++/**
++ * Loads workspace list and builds Select-compatible options.
++ *
++ * @returns {{ workspaceOptions: Array }}
++ */
++const useChatInputWorkspaces = () => {
++  const [workspaces, setWorkspaces] = useState([]);
++
++  useEffect(() => {
++    setWorkspaces(readWorkspaces());
++  }, []);
++
++  const workspaceOptions = useMemo(
++    () => build_workspace_options(workspaces),
++    [workspaces],
++  );
++
++  return { workspaceOptions };
++};
++
++export default useChatInputWorkspaces;

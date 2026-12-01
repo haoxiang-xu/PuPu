@@ -1,0 +1,135 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index 1264c2f2..57c11e47 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -32,6 +32,7 @@ from skeleton_runtime_capability import SkeletonRuntimeCompatibilityError, requi
+ 
+ 
+ _SCHEMA = "pupu.skeleton_resource_store.v1"
++_MANAGED_SCHEMA = "pupu.skeleton_resource_store.v2"
+ _MIGRATION_STAGES = ("discovered", "written", "validated", "active")
+ _RESOURCE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
+ 
+@@ -102,6 +103,13 @@ def _strict_json(raw: str) -> Any:
+                                     "legacy source is not valid JSON") from exc
+ 
+ 
++def _require_graph_only_row(row) -> None:
++    if (row is not None and any(key in row.keys() and row[key] is not None
++                               for key in ("code_sources_manifest", "code_content_digest"))):
++        _fail("source_api_required", ("resource_id",),
++              "this resource requires the managed-source API", status=409)
++
++
+ class SkeletonResourceStore:
+     def __init__(self, root: Path | None = None):
+         self.root = Path(root) if root is not None else Path.home() / ".pupu" / "skeletons"
+@@ -115,6 +123,9 @@ class SkeletonResourceStore:
+         connection.execute("PRAGMA foreign_keys=ON")
+         connection.execute("PRAGMA busy_timeout=15000")
+         connection.execute("PRAGMA journal_mode=WAL")
++        # Schema-v2 triggers deny incomplete writes, including a still-open
++        # connection from an old binary that has no such function at all.
++        connection.create_function("pupu_managed_write", 0, lambda: 0)
+         return connection
+ 
+     def _initialize(self) -> None:
+@@ -191,8 +202,11 @@ class SkeletonResourceStore:
+             schema = connection.execute(
+                 "SELECT value FROM store_meta WHERE key='schema'"
+             ).fetchone()["value"]
+-            if schema != _SCHEMA:
++            if schema not in (_SCHEMA, _MANAGED_SCHEMA):
+                 _fail("unknown_version", ("store", "schema"), "resource store schema is unsupported")
++            if schema == _MANAGED_SCHEMA:
++                from skeleton_code_source_store import validate_managed_store_schema
++                validate_managed_store_schema(connection)
+ 
+     @staticmethod
+     def _token(revision: int, digest: str) -> str:
+@@ -200,8 +214,17 @@ class SkeletonResourceStore:
+ 
+     @staticmethod
+     def _document(row: sqlite3.Row) -> dict[str, Any]:
++        _require_graph_only_row(row)
+         return json.loads(row["draft_json"])
+ 
++    def save_managed_draft(self, value: Any) -> dict[str, Any]:
++        from skeleton_code_source_store import save_managed_draft
++        return save_managed_draft(self, value)
++
++    def get_managed_resource(self, resource_id: str) -> dict[str, Any]:
++        from skeleton_code_source_store import get_managed_resource
++        return get_managed_resource(self, resource_id)
++
+     @staticmethod
+     def _summary(row: sqlite3.Row) -> dict[str, Any]:
+         return {
+@@ -305,7 +328,7 @@ class SkeletonResourceStore:
+     def _legacy_alias_agent(self, connection, name: str,
+                             path: tuple[str | int, ...]) -> tuple[str, dict[str, Any]]:
+         rows = connection.execute("""
+-            SELECT DISTINCT a.target_id,r.kind,r.archived,r.draft_json
++            SELECT DISTINCT a.target_id,r.*
+             FROM legacy_aliases a JOIN resources r ON r.resource_id=a.target_id
+             WHERE a.legacy_name=?
+         """, (name,)).fetchall()
+@@ -320,7 +343,7 @@ class SkeletonResourceStore:
+         row = agent_rows[0]
+         if row["archived"]:
+             _fail("resource_archived", path, "legacy subagent target is archived", status=409)
+-        return row["target_id"], json.loads(row["draft_json"])
++        return row["target_id"], self._document(row)
+ 
+     @staticmethod
+     def _pool_owner_nodes(document: dict[str, Any], pool_id: str):
+@@ -559,6 +582,7 @@ class SkeletonResourceStore:
+             current = connection.execute(
+                 "SELECT * FROM resources WHERE resource_id=?", (resource_id,),
+             ).fetchone()
++            _require_graph_only_row(current)
+             if current is None:
+                 if expected_edit_token is not None:
+                     connection.rollback()
+@@ -602,6 +626,7 @@ class SkeletonResourceStore:
+             current = connection.execute(
+                 "SELECT * FROM resources WHERE resource_id=?", (resource_id,),
+             ).fetchone()
++            _require_graph_only_row(current)
+             if current is not None:
+                 if current["draft_digest"] != digest:
+                     connection.rollback(); _fail(
+@@ -1292,6 +1317,7 @@ class SkeletonResourceStore:
+         with self._connect() as connection:
+             connection.execute("BEGIN IMMEDIATE")
+             row = connection.execute("SELECT * FROM resources WHERE resource_id=?", (resource_id,)).fetchone()
++            _require_graph_only_row(row)
+             if row is None:
+                 connection.rollback(); _fail("resource_missing", ("resource_id",), "resource was not found", status=404)
+             if row["edit_token"] != expected_edit_token:
+@@ -1315,6 +1341,7 @@ class SkeletonResourceStore:
+         with self._connect() as connection:
+             connection.execute("BEGIN IMMEDIATE")
+             row = connection.execute("SELECT * FROM resources WHERE resource_id=?", (resource_id,)).fetchone()
++            _require_graph_only_row(row)
+             if row is None:
+                 connection.rollback(); _fail("resource_missing", ("resource_id",), "resource was not found", status=404)
+             if row["edit_token"] != expected_edit_token:
+@@ -1361,6 +1388,9 @@ class SkeletonResourceStore:
+                 connection.rollback(); _fail("migration_source_changed", ("source_identity",),
+                                              "legacy source changed during migration", status=409)
+             if row is None:
++                _require_graph_only_row(connection.execute(
++                    "SELECT * FROM resources WHERE resource_id=?", (target_id,),
++                ).fetchone())
+                 connection.execute("""
+                     INSERT INTO legacy_migrations(source_identity,source_kind,source_sha256,target_id,
+                         target_sha256,stage,updated_at_ms) VALUES(?,?,?,?,NULL,'discovered',?)
+@@ -1487,6 +1517,7 @@ class SkeletonResourceStore:
+                           "active legacy alias changed", status=409)
+                 connection.commit()
+                 return self.migration_status(source_identity)
++            _require_graph_only_row(target)
+             if target["kind"] != "agent" or target["name"] != legacy_name:
+                 connection.rollback()
+                 _fail("invalid_reference", ("target_id",),

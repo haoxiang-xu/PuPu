@@ -1,0 +1,15 @@
+diff --git a/src/COMPONENTs/settings/local_storage/utils/ollama_models.js b/src/COMPONENTs/settings/local_storage/utils/ollama_models.js
+new file mode 100644
+index 0000000..ae203a6
+--- /dev/null
++++ b/src/COMPONENTs/settings/local_storage/utils/ollama_models.js
+@@ -0,0 +1,9 @@
++import { api } from "../../../../SERVICEs/api";
++
++export const fetchOllamaModels = async () => {
++  return api.ollama.listModels();
++};
++
++export const deleteOllamaModel = async (name) => {
++  return api.ollama.deleteModel(name);
++};

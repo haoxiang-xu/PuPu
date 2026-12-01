@@ -1,0 +1,8 @@
+diff --git a/src/COMPONENTs/chat-messages/index.js b/src/COMPONENTs/chat-messages/index.js
+new file mode 100644
+index 0000000..b94844f
+--- /dev/null
++++ b/src/COMPONENTs/chat-messages/index.js
+@@ -0,0 +1,2 @@
++export { default } from "./chat_messages";
++export { default as ChatMessages } from "./chat_messages";

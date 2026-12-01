@@ -1,0 +1,126 @@
+import { startTransition, useCallback, useEffect, useState } from "react";
+import useChatInputToolkits from "./use_chat_input_toolkits";
+import useChatInputWorkspaces from "./use_chat_input_workspaces";
+import { COMPUTER_TOOLKIT_ID } from "../constants";
+import { readFeatureFlags, subscribeFeatureFlags } from "../../../SERVICEs/feature_flags";
+
+/* Catalog and selection policy stay in the business renderer. AttachPanel
+   retains its DOM, imperative keyboard, arrange and selector-open lifecycle. */
+const useAttachPanelController = ({
+  selectedModelId,
+  selectedToolkits,
+  onToolkitsChange,
+  selectedWorkspaceIds,
+  onWorkspaceIdsChange,
+  selectedRecipeName,
+  onSelectRecipe,
+  onSelectModel,
+}) => {
+  /* Optimistic mirrors for the multi-selects: the checkbox flips against
+     LOCAL state instantly (re-rendering just this panel), while the real
+     update — which lives at the top of the chat page and re-renders the
+     whole message tree — rides a startTransition in the background. */
+  const [localToolkits, setLocalToolkits] = useState(selectedToolkits);
+  useEffect(() => {
+    setLocalToolkits(selectedToolkits);
+  }, [selectedToolkits]);
+  const handleToolkitsValueChange = useCallback(
+    (next) => {
+      setLocalToolkits(next);
+      startTransition(() => {
+        (onToolkitsChange || (() => {}))(next);
+      });
+    },
+    [onToolkitsChange],
+  );
+
+  const [localWorkspaceIds, setLocalWorkspaceIds] = useState(
+    selectedWorkspaceIds,
+  );
+  useEffect(() => {
+    setLocalWorkspaceIds(selectedWorkspaceIds);
+  }, [selectedWorkspaceIds]);
+  const handleWorkspaceIdsValueChange = useCallback(
+    (next) => {
+      setLocalWorkspaceIds(next);
+      startTransition(() => {
+        (onWorkspaceIdsChange || (() => {}))(next);
+      });
+    },
+    [onWorkspaceIdsChange],
+  );
+  const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
+  const {
+    toolkitOptions,
+    refreshToolkits,
+    computerAvailable,
+    computerResolutionKnown,
+  } = useChatInputToolkits({ selectedModelId });
+
+  /* Reconcile a residual selection: once computer use is DEFINITIVELY not
+     selectable for this chat (master switch off, bridge unavailable, or the
+     current model unsupported), strip "builtin.computer" from the selection
+     through the normal setter — otherwise the entry sits disabled with the id
+     stuck in the payload and the user can only clear ALL tools to remove it.
+     Server truth still gates real mounting; this is a selection-consistency
+     fix. Switching to a supported model + on again simply re-checks the box. */
+  useEffect(() => {
+    if (!computerResolutionKnown || computerAvailable) return;
+    if (!Array.isArray(selectedToolkits)) return;
+    if (!selectedToolkits.includes(COMPUTER_TOOLKIT_ID)) return;
+    handleToolkitsValueChange(
+      selectedToolkits.filter((value) => value !== COMPUTER_TOOLKIT_ID),
+    );
+  }, [
+    computerAvailable,
+    computerResolutionKnown,
+    selectedToolkits,
+    handleToolkitsValueChange,
+  ]);
+  const { workspaceOptions } = useChatInputWorkspaces();
+  const isAgentsFeatureEnabled =
+    featureFlags.enable_user_access_to_agents === true;
+  const hasActiveAgentRecipe =
+    isAgentsFeatureEnabled &&
+    Boolean(selectedRecipeName && selectedRecipeName !== "Default");
+
+  useEffect(() => {
+    setFeatureFlags(readFeatureFlags());
+    return subscribeFeatureFlags(setFeatureFlags);
+  }, []);
+
+  useEffect(() => {
+    if (
+      !isAgentsFeatureEnabled &&
+      selectedRecipeName &&
+      selectedRecipeName !== "Default" &&
+      onSelectRecipe
+    ) {
+      onSelectRecipe("Default");
+    }
+  }, [isAgentsFeatureEnabled, onSelectRecipe, selectedRecipeName]);
+
+  const handleSelectValueChange = useCallback(
+    (next) => {
+      if (onSelectRecipe && hasActiveAgentRecipe) {
+        onSelectRecipe("Default");
+      }
+      if (onSelectModel) onSelectModel(next);
+    },
+    [hasActiveAgentRecipe, onSelectModel, onSelectRecipe],
+  );
+
+  return {
+    localToolkits,
+    handleToolkitsValueChange,
+    localWorkspaceIds,
+    handleWorkspaceIdsValueChange,
+    toolkitOptions,
+    refreshToolkits,
+    workspaceOptions,
+    hasActiveAgentRecipe,
+    handleSelectValueChange,
+  };
+};
+
+export default useAttachPanelController;

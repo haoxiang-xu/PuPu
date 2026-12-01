@@ -1,0 +1,274 @@
+"""#214 AC-214-04: an FYI sent during a live Default-graph run across a real
+sidecar restart.
+
+The run pauses for the user, the sidecar process is killed with SIGKILL, a new
+sidecar process records the answer from the durable store and resumes the task
+over HTTP.  Under the interim contract the legacy recipe graph path refuses an
+FYI with ``legacy_graph_runtime`` in both request shapes, in the first run and
+again in the run the restarted sidecar resumes, and no refused FYI may reach
+any request.  The FYI assertions are the in-process chain tests' own.
+``_interject_graph_process_fixture.py`` lists what the sidecar process
+substitutes.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+import pytest
+
+import test_interject_graph_production_chain as chain
+from test_durable_interaction_process_recovery import (
+    _free_port,
+    _http_request,
+    _json_request,
+    _parse_sse,
+)
+
+
+SERVER_ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = Path(__file__).with_name("_interject_graph_process_fixture.py")
+
+
+class _Sidecars:
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.data_dir = root / "data"
+        self.home_dir = root / "home"
+        self.log_dir = root / "sidecar-logs"
+        self.model_log = root / "model_requests.jsonl"
+        self.interject_log = root / "interject_answers.jsonl"
+        self.processes: list[tuple[subprocess.Popen[str], Path]] = []
+
+    def start(self, *, phase: str, token: str) -> int:
+        for directory in (self.data_dir, self.home_dir, self.log_dir):
+            directory.mkdir(parents=True, exist_ok=True)
+        for attempt in range(3):
+            port = _free_port()
+            env = os.environ.copy()
+            env.update(
+                {
+                    "HOME": str(self.home_dir),
+                    "USERPROFILE": str(self.home_dir),
+                    "UNCHAIN_HOST": "127.0.0.1",
+                    "UNCHAIN_PORT": str(port),
+                    "UNCHAIN_AUTH_TOKEN": token,
+                    "UNCHAIN_VERSION": "ticket-214-test",
+                    "UNCHAIN_DATA_DIR": str(self.data_dir),
+                    "UNCHAIN_PARENT_PID": str(os.getpid()),
+                    "UNCHAIN_PROVIDER": "openai",
+                    "UNCHAIN_MODEL": "graph-base",
+                    "PUPU_214_PHASE": phase,
+                    "PUPU_214_MODEL_LOG": str(self.model_log),
+                    "PUPU_214_INTERJECT_LOG": str(self.interject_log),
+                    "PYTHONDONTWRITEBYTECODE": "1",
+                    "PYTHONIOENCODING": "utf-8",
+                    "PYTHONUTF8": "1",
+                    "PYTHONUNBUFFERED": "1",
+                }
+            )
+            log_path = self.log_dir / f"{phase}-{attempt}-{port}.log"
+            log_handle = log_path.open("w+", encoding="utf-8")
+            process = subprocess.Popen(
+                [sys.executable, str(FIXTURE)],
+                cwd=SERVER_ROOT,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                stdout=log_handle,
+                stderr=subprocess.STDOUT,
+                text=True,
+            )
+            self.processes.append((process, log_path))
+            try:
+                self._wait_until_ready(process, log_path, port=port, token=token)
+                return port
+            except AssertionError as exc:
+                self._stop(process, crash=True)
+                if "address already in use" not in str(exc).lower():
+                    raise
+        raise AssertionError("sidecar could not claim a free port after retries")
+
+    def _wait_until_ready(self, process, log_path: Path, *, port: int, token: str) -> None:
+        deadline = time.monotonic() + 30.0
+        last_error: BaseException | None = None
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError(
+                    f"sidecar exited during startup ({process.returncode}):\n"
+                    + log_path.read_text(encoding="utf-8", errors="replace")
+                )
+            try:
+                health = _json_request(
+                    port=port, auth_token=token, method="GET", path="/health", timeout=1.0
+                )
+                if health.get("status") == "ok":
+                    return
+            except Exception as exc:  # noqa: BLE001 - retried until the deadline
+                last_error = exc
+            time.sleep(0.05)
+        raise AssertionError(
+            f"sidecar did not become ready: {last_error}\n"
+            + log_path.read_text(encoding="utf-8", errors="replace")
+        )
+
+    def wait_for_pending(self, *, port: int, token: str, expected: str) -> dict[str, Any]:
+        deadline = time.monotonic() + 30.0
+        last: dict[str, Any] | None = None
+        while time.monotonic() < deadline:
+            last = _json_request(
+                port=port,
+                auth_token=token,
+                method="GET",
+                path="/chat/interactions/pending?session_id="
+                + quote(chain.EXECUTION_ID, safe=""),
+                timeout=2.0,
+            )
+            if last.get("status") == expected:
+                return last
+            time.sleep(0.05)
+        raise AssertionError(f"pending interaction did not reach {expected!r}: {last!r}")
+
+    def kill_latest(self) -> None:
+        process, _log_path = self.processes[-1]
+        self._stop(process, crash=True)
+
+    def logs(self) -> str:
+        return "\n".join(
+            f"--- {path.name} ---\n" + path.read_text(encoding="utf-8", errors="replace")
+            for _process, path in self.processes
+            if path.exists()
+        )
+
+    @staticmethod
+    def _stop(process, *, crash: bool) -> None:
+        if process.poll() is None:
+            if crash:
+                process.kill()
+            else:
+                process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+
+    def stop_all(self) -> None:
+        for process, _log_path in reversed(self.processes):
+            self._stop(process, crash=False)
+
+
+def _jsonl(path: Path) -> list[dict[str, Any]]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+@pytest.fixture()
+def sidecars(tmp_path):
+    managed = _Sidecars(tmp_path)
+    yield managed
+    managed.stop_all()
+
+
+def test_legacy_graph_fyi_across_a_sidecar_restart_is_refused_and_not_carried(sidecars):
+    first_token = "ticket-214-first"
+    first_port = sidecars.start(phase="initial", token=first_token)
+    status, body = _http_request(
+        port=first_port,
+        auth_token=first_token,
+        method="POST",
+        path="/chat/stream/v4",
+        payload={
+            "message": "ask me which framework",
+            "attempt_id": chain.ATTEMPT_ID,
+            "threadId": chain.EXECUTION_ID,
+            "owner_chat_id": chain.OWNER_CHAT_ID,
+            "memory_v2_requested": True,
+            "history": [],
+            "options": {
+                "modelId": "openai:graph-base",
+                "agent_orchestration": {"mode": "default"},
+                "memory_enabled": True,
+                "durable_interactions_required": True,
+            },
+        },
+        timeout=60.0,
+    )
+    assert status == 200, body.decode("utf-8", errors="replace") + sidecars.logs()
+    pending = sidecars.wait_for_pending(
+        port=first_port, token=first_token, expected="awaiting_response"
+    )
+
+    # Abrupt process death: no shutdown handler runs.
+    sidecars.kill_latest()
+
+    s[REDACTED]
+    second_port = sidecars.start(phase="resume", token=second_token)
+    restarted = sidecars.wait_for_pending(
+        port=second_port, token=second_token, expected="awaiting_response"
+    )
+    assert restarted["interaction_id"] == pending["interaction_id"], restarted
+    receipt = _json_request(
+        port=second_port,
+        auth_token=second_token,
+        method="POST",
+        path="/chat/tool/confirmation",
+        payload={
+            "session_id": chain.EXECUTION_ID,
+            "confirmation_id": pending["interaction_id"],
+            "approved": True,
+            "modified_arguments": {"user_response": {"selected_values": ["react"]}},
+        },
+    )
+    assert receipt.get("disposition") == "receipt_recorded", receipt
+    recorded = sidecars.wait_for_pending(
+        port=second_port, token=second_token, expected="receipt_recorded"
+    )
+    status, body = _http_request(
+        port=second_port,
+        auth_token=second_token,
+        method="POST",
+        path="/chat/stream/v4",
+        payload={
+            "mode": "resume_interaction",
+            "attempt_id": chain.RESUME_ATTEMPT_ID,
+            "source_attempt_id": recorded["source_run_id"],
+            "threadId": chain.EXECUTION_ID,
+            "interaction_id": pending["interaction_id"],
+            "owner_chat_id": chain.OWNER_CHAT_ID,
+            "memory_v2_requested": True,
+            "options": {"modelId": "openai:graph-base"},
+        },
+        timeout=60.0,
+    )
+    assert status == 200, body.decode("utf-8", errors="replace") + sidecars.logs()
+    done = [payload for name, payload in _parse_sse(body) if name == "done"]
+    assert len(done) == 1 and "error" not in done[0], (done, sidecars.logs())
+
+    requests = _jsonl(sidecars.model_log)
+    assert [(item["phase"], item["call_count"]) for item in requests] == [
+        ("initial", 1),
+        ("resume", 1),
+    ], requests
+    answers = _jsonl(sidecars.interject_log)
+    # One FYI per request shape in each live run: before the kill, and in the
+    # graph-step resume the restarted sidecar runs.
+    assert [(item["phase"], item["shape"]) for item in answers] == [
+        (phase, shape) for phase in ("initial", "resume") for shape in chain.REQUEST_SHAPES
+    ], answers
+
+    for item in answers:
+        chain.assert_fyi_refused(
+            item["answer"],
+            shape=item["shape"],
+            reason="legacy_graph_runtime",
+            message_id=f"fyi-{item['phase']}-{item['shape']}",
+        )
+    chain.assert_v2_compiled_without_fyi([{"input": item["input"]} for item in requests])

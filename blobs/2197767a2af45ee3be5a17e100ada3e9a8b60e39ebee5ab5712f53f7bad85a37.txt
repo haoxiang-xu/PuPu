@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/dev-ui-modal-standard b/.claude/skills/dev-ui-modal-standard
+new file mode 120000
+index 0000000..c139e51
+--- /dev/null
++++ b/.claude/skills/dev-ui-modal-standard
+@@ -0,0 +1 @@
++../../.agents/skills/dev-ui-modal-standard
+\ No newline at end of file

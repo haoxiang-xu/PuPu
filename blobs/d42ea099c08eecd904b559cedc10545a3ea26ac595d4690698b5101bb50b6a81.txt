@@ -1,0 +1,273 @@
+/* Independent checkpoint review; no candidate implementation is changed. */
+import React from 'react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { ConfigContext } from '../../../CONTAINERs/config/context';
+import { api } from '../../../SERVICEs/api';
+import SkeletonResourcePage from './skeleton_resource_page';
+import useSkeletonResource from './recipes_page/use_skeleton_resource';
+import { admit_resource_aggregate, managed_rows, save_edit, sha256_text, utf8_bytes } from './recipes_page/managed_code_sources';
+
+jest.mock('../../../SERVICEs/api', () => ({ api: { unchain: {} } }));
+const fs = require('fs');
+const crypto = require('crypto');
+const ROOT = '/Users/red/.codex/artifacts/pupu-357/code-g1-ui-independent-review-20261024';
+const fixture = JSON.parse(fs.readFileSync(ROOT + '/out/fixture.json', 'utf8'));
+const copy = x => JSON.parse(JSON.stringify(x));
+const digest = text => crypto.createHash('sha256').update(Buffer.from(text,'utf8')).digest('hex');
+const defer = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((yes,no) => { resolve=yes; reject=no; });
+  return {promise,resolve,reject};
+};
+const outputs = [];
+function note(name,data) { outputs.push({name,...data}); }
+function replaceText(doc, address, text) {
+  const next=copy(doc);
+  let target=next;
+  address.forEach(key => { target=target[key]; });
+  const sha=digest(text);
+  target.config.code.source={kind:'file',path:'__pupu_code__/sha256/'+sha+'.py'};
+  return [next,{[sha]:text}];
+}
+function at(hook,address,text) {
+  const [doc,sources]=replaceText(hook.result.current.session.document,address,text);
+  act(() => hook.result.current.edit(doc,sources));
+}
+function extract(session) {
+  const built=save_edit(session.document,session.edit_token,session.sources);
+  expect(built.ok).toBe(true);
+  return built.edit;
+}
+function install() {
+  api.unchain.getManagedSkeletonResource=jest.fn(async id => {
+    const value=Object.values(fixture.replies).find(r => r.resource.id===id);
+    if (!value) throw Object.assign(new Error('missing'),{code:'resource_missing'});
+    return copy(value);
+  });
+  api.unchain.listSkeletonResources=jest.fn().mockResolvedValue({resources:[]});
+  api.unchain.listSkeletonKernelProfiles=jest.fn().mockResolvedValue({profiles:[],unavailable:[]});
+  api.unchain.listSkeletonPythonProfiles=jest.fn().mockResolvedValue({profiles:[]});
+}
+beforeEach(() => {
+  localStorage.clear();
+  Object.keys(api.unchain).forEach(k => delete api.unchain[k]);
+  install();
+});
+async function opened() {
+  const hook=renderHook(() => useSkeletonResource());
+  await act(async () => { await hook.result.current.load('review-parent'); });
+  expect(hook.result.current.session.document.id).toBe('review-parent');
+  return hook;
+}
+
+test('independent UTF-8/SHA oracle: block boundaries and 300 deterministic Unicode texts in native and fallback encoders', () => {
+  let seed=1234567;
+  const sample=['','a'.repeat(55),'b'.repeat(56),'c'.repeat(63),'d'.repeat(64),'e'.repeat(65),'é'.repeat(56),'\u0000\r\n\t\ufeff\uffff'];
+  for (let round=0;round<300;round++) {
+    let text='';
+    for (let i=0;i<round%93;i++) {
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      let point=seed%0x110000;
+      if (point>=0xd800&&point<=0xdfff) point=0x20;
+      text+=String.fromCodePoint(point);
+    }
+    sample.push(text);
+  }
+  const encoder=global.TextEncoder;
+  for (const mode of ['native','fallback']) {
+    global.TextEncoder=mode==='native' ? require('util').TextEncoder : undefined;
+    try {
+      sample.forEach(text => {
+        expect(sha256_text(text)).toBe(digest(text));
+        expect(Array.from(utf8_bytes(text))).toEqual(Array.from(Buffer.from(text,'utf8')));
+      });
+      ['\ud800','\udfff','a\ud800b','\udc00\udc01','\ud800\ud800\udc00'].forEach(x => expect(sha256_text(x)).toBeNull());
+    } finally { global.TextEncoder=encoder; }
+  }
+  note('hash-oracle',{samples:sample.length,encoder_modes:2});
+});
+
+test('own real Store responses are admitted and the exact complete source sets are rebuilt', () => {
+  for (const [name,reply] of Object.entries(fixture.replies)) {
+    const admitted=admit_resource_aggregate(reply);
+    expect(admitted.ok).toBe(true);
+    expect(managed_rows(admitted.resource.document,admitted.sources).rows).toEqual(fixture.creates[name].managed_sources);
+    reply.contents.forEach(body => expect(body.sha256).toBe(digest(body.text)));
+  }
+});
+
+test('undo/redo retains all three different versions; editing after undo drops only the abandoned future', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'first\n');
+  await act(async () => { await Promise.resolve(); });
+  at(hook,['nodes',1],'second\n');
+  act(() => hook.result.current.undo());
+  expect(extract(hook.result.current.session).managed_sources[0].text).toBe('first\n');
+  act(() => hook.result.current.redo());
+  expect(extract(hook.result.current.session).managed_sources[0].text).toBe('second\n');
+  act(() => hook.result.current.undo());
+  await act(async () => { await Promise.resolve(); });
+  at(hook,['nodes',2],'independent sibling\n');
+  const edit=extract(hook.result.current.session);
+  expect(edit.managed_sources.map(x => x.text)).toEqual(['first\n','independent sibling\n',fixture.texts.embedded]);
+  expect(hook.result.current.session.sources[digest('second\n')]).toBeUndefined();
+  note('branch-after-undo',{edit});
+});
+
+test('source edited then deleted and undone is sent at its restored position with its exact bytes', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'unsaved deletion survivor\n');
+  await act(async () => { await Promise.resolve(); });
+  const next=copy(hook.result.current.session.document);
+  next.nodes.splice(1,1);
+  act(() => hook.result.current.edit(next));
+  expect(extract(hook.result.current.session).managed_sources.map(x=>x.text)).not.toContain('unsaved deletion survivor\n');
+  act(() => hook.result.current.undo());
+  const edit=extract(hook.result.current.session);
+  expect(edit.managed_sources[0]).toEqual({node_path:['nodes',1],text:'unsaved deletion survivor\n'});
+});
+
+test('move and duplicate carry digest identity; identical IDs still bind separately by typed address', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'distinct alpha\n');
+  at(hook,['nodes',2],'distinct beta\n');
+  const next=copy(hook.result.current.session.document);
+  [next.nodes[1],next.nodes[2]]=[next.nodes[2],next.nodes[1]];
+  next.nodes.splice(3,0,copy(next.nodes[1]));
+  act(() => hook.result.current.edit(next));
+  const edit=extract(hook.result.current.session);
+  expect(edit.managed_sources.slice(0,3)).toEqual([
+    {node_path:['nodes',1],text:'distinct beta\n'},
+    {node_path:['nodes',2],text:'distinct alpha\n'},
+    {node_path:['nodes',3],text:'distinct beta\n'},
+  ]);
+  expect(edit.managed_sources[3].node_path).toEqual(['nodes',6,'config','subagents',0,'source','document','nodes',1]);
+  note('move-duplicate',{edit});
+});
+
+test('referenced navigation stashes the complete unsaved source table and source history, never peer bytes', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'parent pending\n');
+  at(hook,fixture.child_path,'embedded pending\n');
+  let result;
+  await act(async () => { result=await hook.result.current.openAnother('review-peer'); });
+  expect(result.ok).toBe(true);
+  at(hook,['nodes',1],'peer pending\n');
+  expect(extract(hook.result.current.session).managed_sources).toEqual([{node_path:['nodes',1],text:'peer pending\n'}]);
+  act(() => hook.result.current.restore(result.left));
+  const edit=extract(hook.result.current.session);
+  expect(edit.managed_sources.map(r=>r.text)).toEqual(['parent pending\n',fixture.texts.beta,'embedded pending\n']);
+  expect(Object.values(hook.result.current.session.sources)).not.toContain('peer pending\n');
+});
+
+test('take-theirs read cannot erase new text typed after that choice; choosing again adopts only their sources', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'my first version');
+  api.unchain.saveManagedSkeletonResource=jest.fn().mockRejectedValue(Object.assign(new Error('conflict'),{code:'edit_conflict'}));
+  await act(async () => { await hook.result.current.save(); });
+  const landing=defer();
+  api.unchain.getManagedSkeletonResource=jest.fn().mockReturnValue(landing.promise);
+  let reading;
+  act(() => { reading=hook.result.current.takeTheirs(); });
+  at(hook,['nodes',1],'my newer version after choice');
+  await act(async () => { landing.resolve(copy(fixture.replies.parent)); await reading; });
+  expect(hook.result.current.session.conflict.stale_choice).toBe(true);
+  expect(extract(hook.result.current.session).managed_sources[0].text).toBe('my newer version after choice');
+  api.unchain.getManagedSkeletonResource=jest.fn().mockResolvedValue(copy(fixture.replies.parent));
+  await act(async () => { await hook.result.current.takeTheirs(); });
+  expect(extract(hook.result.current.session).managed_sources[0].text).toBe(fixture.texts.alpha);
+  expect(Object.values(hook.result.current.session.sources)).not.toContain('my newer version after choice');
+});
+
+test('save echo after 60 newer edits cannot overwrite the current text; all reachable undo versions remain saveable', async () => {
+  const hook=await opened();
+  at(hook,['nodes',1],'sent before long typing');
+  const landing=defer();
+  api.unchain.saveManagedSkeletonResource=jest.fn().mockReturnValue(landing.promise);
+  let writing;
+  act(() => { writing=hook.result.current.save(); });
+  for (let i=0;i<60;i++) {
+    at(hook,['nodes',1],'long typing '+i);
+    await act(async () => { await Promise.resolve(); });
+  }
+  const echo=copy(fixture.replies.parent);
+  echo.resource.edit_token='edit-2-after-long-typing';
+  await act(async () => { landing.resolve(echo); await writing; });
+  expect(extract(hook.result.current.session).managed_sources[0].text).toBe('long typing 59');
+  for (let i=58;i>=9;i--) {
+    act(() => hook.result.current.undo());
+    expect(extract(hook.result.current.session).managed_sources[0].text).toBe('long typing '+i);
+  }
+  expect(hook.result.current.session.edit_token).toBe('edit-2-after-long-typing');
+});
+
+const press = id => {
+  fireEvent.mouseDown(screen.getByTestId('skeleton-node-'+id),{button:0});
+  fireEvent.mouseUp(window,{button:0});
+};
+const row = index => fireEvent.doubleClick(within(screen.getByTestId('skeleton-node-pool')).getByTestId('pool-node-row-'+index));
+const box = () => screen.getByRole('textbox',{name:'Code of alpha'});
+async function openPage() {
+  const view=render(<ConfigContext.Provider value={{theme:{}}}><SkeletonResourcePage resourceId="review-parent" /></ConfigContext.Provider>);
+  await screen.findByTestId('skeleton-node-alpha');
+  press('alpha');
+  await screen.findByRole('textbox',{name:'Code of alpha'});
+  return view;
+}
+test('real page: unsaved parent + embedded + unsaved peer round trip saves only the parent and all owned text', async () => {
+  api.unchain.saveManagedSkeletonResource=jest.fn().mockReturnValue(new Promise(()=>{}));
+  await openPage();
+  fireEvent.change(box(),{target:{value:'page parent α\n'}});
+  row(0);
+  await waitFor(()=>expect(screen.queryByTestId('skeleton-node-beta')).toBeNull());
+  press('alpha');
+  await screen.findByRole('textbox',{name:'Code of alpha'});
+  expect(box().value).toBe(fixture.texts.embedded);
+  fireEvent.change(box(),{target:{value:'page embedded 子\n'}});
+  fireEvent.keyDown(document,{key:'Escape'});
+  await screen.findByTestId('skeleton-node-beta');
+  row(1);
+  await waitFor(()=>expect(screen.queryByTestId('skeleton-node-beta')).toBeNull());
+  press('alpha');
+  await screen.findByRole('textbox',{name:'Code of alpha'});
+  expect(box().value).toBe(fixture.texts.peer);
+  fireEvent.change(box(),{target:{value:'page peer stays separate\n'}});
+  fireEvent.keyDown(document,{key:'Escape'});
+  await screen.findByTestId('skeleton-node-beta');
+  press('alpha');
+  await screen.findByRole('textbox',{name:'Code of alpha'});
+  expect(box().value).toBe('page parent α\n');
+  fireEvent.click(screen.getByRole('button',{name:'Save',exact:true}));
+  await waitFor(()=>expect(api.unchain.saveManagedSkeletonResource).toHaveBeenCalledTimes(1));
+  const edit=api.unchain.saveManagedSkeletonResource.mock.calls[0][0];
+  expect(edit.document.id).toBe('review-parent');
+  expect(edit.managed_sources.map(r=>r.text)).toEqual(['page parent α\n',fixture.texts.beta,'page embedded 子\n']);
+  note('page-owned-sources',{edit});
+});
+
+test('real page: keep caret/text after save echo, then delete/undo restores source bytes', async () => {
+  const landing=defer();
+  api.unchain.saveManagedSkeletonResource=jest.fn().mockReturnValue(landing.promise);
+  await openPage();
+  fireEvent.change(box(),{target:{value:'sent text'}});
+  fireEvent.click(screen.getByRole('button',{name:'Save',exact:true}));
+  fireEvent.change(box(),{target:{value:'newer text'}});
+  act(()=>box().focus());
+  box().setSelectionRange(3,3);
+  await act(async ()=>{ landing.resolve(copy(fixture.replies.parent)); });
+  expect(box().value).toBe('newer text');
+  expect(document.activeElement).toBe(box());
+  expect(box().selectionStart).toBe(3);
+  act(()=>box().blur());
+  press('alpha');
+  fireEvent.keyDown(window,{key:'Delete',code:'Delete'});
+  await waitFor(()=>expect(screen.queryByTestId('skeleton-node-alpha')).toBeNull());
+  fireEvent.keyDown(window,{key:'z',code:'KeyZ',ctrlKey:true});
+  await screen.findByTestId('skeleton-node-alpha');
+  press('alpha');
+  await screen.findByRole('textbox',{name:'Code of alpha'});
+  expect(box().value).toBe('newer text');
+});
+
+afterAll(()=>fs.writeFileSync(ROOT+'/out/independent-observations.json',JSON.stringify(outputs,null,2)+'\n'));

@@ -1,0 +1,135 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+index aa554a32..3d9995b9 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+@@ -170,6 +170,23 @@ export function loading(session, resource_id) {
+   };
+ }
+ 
++/* A new, locally composed Agent has an identity but no stored version yet.
++ * It is a new sitting just like an open, so replies from an earlier visit
++ * (even to this same id) cannot reach it. It has NOT been diagnosed: an empty
++ * list here is deliberately unchecked until its first successful save. */
++export function draft_created(session, document) {
++  return {
++    ...empty_session(),
++    version: next_version(session),
++    open_id: next_open_id(session),
++    document_revision: next_document_revision(session),
++    status: SESSION_STATUS.READY,
++    resource_id: document.id,
++    document,
++    dirty: true,
++  };
++}
++
+ /* `data` is a store result: {id, kind, name, document, edit_token, diagnostics,
+    archived, description, draft_digest, source_identity}. */
+ export function loaded(session, data, issued) {
+@@ -266,16 +283,105 @@ export function load_failed(session, result, issued) {
+    rule: they still describe the version they were checked against, the
+    version number moves, and `diagnostics_are_current` is false from here
+    until the store answers about this draft. */
+-export function edited(session, document) {
++export function edited(session, document, { coalesce = false } = {}) {
++  const history = history_of(session);
+   return {
+     ...session,
+     version: next_version(session),
+     document,
+     dirty: true,
+     preflight: null,
++    /* One step back per gesture. A later edit in the same gesture folds into
++       the step the first one recorded, which is what the hook's `coalesce`
++       says. Either way an edit drops what was undone. */
++    history: {
++      past: coalesce ? history.past : bounded([...history.past, session.document]),
++      future: [],
++    },
+   };
+ }
+ 
++/* ── Undo and redo ────────────────────────────────────────────────────────
++ *
++ * Part of the sitting, so they go wherever the sitting goes: a drill frame
++ * stashes the whole session and `restored` brings it back with its history.
++ * A document the store hands over (`loaded`, and `conflict_discarded`, which
++ * is a load) is built from `empty_session`, which has none: there is nothing
++ * to step back to in somebody else's version.
++ *
++ * Stepping is an edit like any other — the draft is unsaved, the last check is
++ * gone, the diagnostics stop being current — with two differences.
++ * `document_revision` does NOT move: it counts documents handed over, and a
++ * drill step taken by position stays valid across the author's own edits.
++ * `history_epoch` DOES move, so a control holding text it was typing can let
++ * go of it: the document under it was replaced, not typed into.
++ *
++ * Bounded at the legacy canvas's own limit. Not offered while a save is in
++ * flight, while a conflict waits for a choice, or while the store is
++ * rewriting the stored document. */
++const HISTORY_LIMIT = 50;
++const NO_HISTORY = Object.freeze({ past: Object.freeze([]), future: Object.freeze([]) });
++
++function bounded(list) {
++  return list.length > HISTORY_LIMIT ? list.slice(list.length - HISTORY_LIMIT) : list;
++}
++
++function history_of(session) {
++  const history = session && session.history;
++  return history && Array.isArray(history.past) && Array.isArray(history.future)
++    ? history
++    : NO_HISTORY;
++}
++
++function can_step(session) {
++  return Boolean(
++    session &&
++      session.status === SESSION_STATUS.READY &&
++      session.document &&
++      !session.saving &&
++      !session.converting &&
++      !session.conflict,
++  );
++}
++
++export function can_undo(session) {
++  return can_step(session) && history_of(session).past.length > 0;
++}
++
++export function can_redo(session) {
++  return can_step(session) && history_of(session).future.length > 0;
++}
++
++function stepped(session, document, history) {
++  return {
++    ...session,
++    version: next_version(session),
++    document,
++    dirty: true,
++    preflight: null,
++    history,
++    history_epoch: ((session && session.history_epoch) || 0) + 1,
++  };
++}
++
++export function undone(session) {
++  if (!can_undo(session)) return session;
++  const { past, future } = history_of(session);
++  return stepped(session, past[past.length - 1], {
++    past: past.slice(0, -1),
++    future: [...future, session.document],
++  });
++}
++
++export function redone(session) {
++  if (!can_redo(session)) return session;
++  const { past, future } = history_of(session);
++  return stepped(session, future[future.length - 1], {
++    past: bounded([...past, session.document]),
++    future: future.slice(0, -1),
++  });
++}
++
+ export function save_started(session) {
+   return { ...session, saving: true, error: null };
+ }

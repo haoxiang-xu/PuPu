@@ -1,0 +1,13 @@
+diff --git a/src/electron/tests/main/memory_vault_sink_executor.test.js b/src/electron/tests/main/memory_vault_sink_executor.test.js
+new file mode 100644
+index 0000000..d2e7a3b
+--- /dev/null
++++ b/src/electron/tests/main/memory_vault_sink_executor.test.js
+@@ -0,0 +1,7 @@
++// jsdom does not provide Node's setImmediate, which the shared Electron suite
++// uses to deliver the supervisor control frame after the spawn event.
++if (typeof global.setImmediate !== "function") {
++  global.setImmediate = (callback, ...args) => setTimeout(callback, 0, ...args);
++}
++
++require("../../../../electron/tests/main/memory_vault_sink_executor.test.cjs");

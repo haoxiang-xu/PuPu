@@ -1,0 +1,52 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
+index 7f94ac2..0b3eca4 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
+@@ -99,7 +99,7 @@ function useWorkflowLibrary() {
+   return [state, read];
+ }
+ 
+-export default function WorkflowCallSection({ document, node, rowDiagnostics, isDark, onChange }) {
++export default function WorkflowCallSection({ document, node, rowDiagnostics, isDark, onChange, onOpenPinned }) {
+   const [library, reloadLibrary] = useWorkflowLibrary();
+   const pin = pinned_reference(node);
+   const stored = workflow_reference(node);
+@@ -136,6 +136,19 @@ export default function WorkflowCallSection({ document, node, rowDiagnostics, is
+   }, []);
+   const [pinState, setPinState] = useState({ status: "idle", message: null });
+   const [typedRevision, setTypedRevision] = useState("");
++  /* Opening the pinned graph is the page's: it reads the revision and decides,
++     when the answer comes, whether it is still about this node's pin. This
++     only says that a read is under way. */
++  const [opening, setOpening] = useState(false);
++  const openPinned = async () => {
++    if (!pin || typeof onOpenPinned !== "function") return;
++    setOpening(true);
++    try {
++      await onOpenPinned({ node_id: node.id, workflow_id: pin.workflow_id, revision_id: pin.revision_id });
++    } finally {
++      if (intent.current.mounted) setOpening(false);
++    }
++  };
+ 
+   const settle = (ticket, workflow_id, revision) => {
+     if (intent.current.pending !== ticket) return false;
+@@ -293,6 +306,18 @@ export default function WorkflowCallSection({ document, node, rowDiagnostics, is
+             <Button label="Read it again" onClick={() => request_workflow_version(pin.workflow_id, pin.revision_id)} style={SMALL} />
+           </span>
+         )}
++        {/* Offered whatever this node's own settings allow: looking at the
++            pinned graph writes nothing. */}
++        {pin && typeof onOpenPinned === "function" && (
++          <span style={ROW}>
++            <Button
++              label={opening ? "Opening…" : "Open the pinned graph (read-only)"}
++              ariaLabel="Open the pinned graph (read-only)"
++              onClick={openPinned}
++              style={SMALL}
++            />
++          </span>
++        )}
+         {chosen && editable && (
+           <>
+             <div style={ROW}>

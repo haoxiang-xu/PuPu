@@ -1,0 +1,94 @@
+const { LIQUID_GLASS_CHANNELS: C } = require("../../shared/liquid_glass_channels");
+const protocol = require("../../shared/liquid_glass_protocol");
+const activeProtocol = require("../../shared/liquid_glass_active_protocol");
+
+const createLiquidGlassRejection = (code) => Object.freeze({
+  code: protocol.PROTOCOL_ERROR_CODES.includes(code) ? code : "NATIVE_FAILURE",
+  message: "Liquid Glass request rejected.",
+});
+
+const classifyLiquidGlassInvocationError = (error, channel) => {
+  try {
+    const message = typeof error?.message === "string" ? error.message : "";
+    if (protocol.PROTOCOL_ERROR_CODES.includes(message)) return message;
+    const prefix = `Error invoking remote method '${channel}': Error: `;
+    if (message.startsWith(prefix) && protocol.PROTOCOL_ERROR_CODES.includes(message.slice(prefix.length))) return message.slice(prefix.length);
+  } catch (_error) { /* Unknown exceptions never cross the bridge unchanged. */ }
+  return "NATIVE_FAILURE";
+};
+
+const isLiquidGlassPreloadEligible = (processObject = process) => {
+  if (processObject.platform !== "darwin" || !["shadow", "native"].includes(processObject.env?.PUPU_LIQUID_GLASS) || processObject.isMainFrame !== true) return false;
+  if (!["arm64", "x64"].includes(processObject.arch)) return false;
+  try {
+    const version = processObject.getSystemVersion();
+    return typeof version === "string" && /^\d+\.\d+(?:\.\d+)?$/.test(version) && Number(version.split(".")[0]) >= 26;
+  } catch (_error) { return false; }
+};
+
+const createLiquidGlassBridge = (ipcRenderer, webFrame) => {
+  const invoke = async (channel, value, validateRequest, validateReply) => {
+    let identity = {};
+    try {
+      if (validateRequest) {
+        validateRequest(value);
+        identity = Object.fromEntries(["windowEpoch", "chatId", "actionId", "queryId", "requestId", "nativeEditSequence"].filter((key) => Object.prototype.hasOwnProperty.call(value, key)).map((key) => [key, value[key]]));
+      }
+    } catch (_error) { throw createLiquidGlassRejection("INVALID_PROTOCOL"); }
+    let reply;
+    try {
+      reply = await (validateRequest ? ipcRenderer.invoke(channel, value) : ipcRenderer.invoke(channel));
+    } catch (error) { throw createLiquidGlassRejection(classifyLiquidGlassInvocationError(error, channel)); }
+    try {
+      validateReply(reply);
+      for (const [key, expected] of Object.entries(identity)) {
+        if (reply[key] !== expected) throw Error("INVALID_PROTOCOL");
+      }
+    } catch (_error) { throw createLiquidGlassRejection("INVALID_PROTOCOL"); }
+    return reply;
+  };
+  return Object.freeze({
+    open: () => invoke(C.HANDSHAKE, undefined, null, protocol.validateStatus),
+    publish: (snapshot) => invoke(C.SNAPSHOT, snapshot, protocol.validateSnapshot, protocol.validateStatus),
+    layout: (layout) => invoke(C.LAYOUT, layout, protocol.validateLayout, protocol.validateStatus),
+    action: (intent) => invoke(C.ACTION, intent, protocol.validateAction, protocol.validateActionReceipt),
+    receipt: (query) => invoke(C.RECEIPT_QUERY, query, protocol.validateReceiptQuery, protocol.validateReceiptReply),
+    resync: (request) => invoke(C.RESYNC, request, protocol.validateResyncRequest, protocol.validateResyncReply),
+    blocker: (envelope) => invoke(C.BLOCKER, envelope, protocol.validateBlocker, protocol.validateStatus),
+    complete: (envelope) => invoke(C.COMPLETE, envelope, activeProtocol.validateNativeCompletion, activeProtocol.validateNativeCompletion),
+    activate: (request) => invoke(C.ACTIVATE, request, (value) => activeProtocol.validateNativeRequest(value, true), activeProtocol.validateNativeReply),
+    prepare: (request) => invoke(C.PREPARE, request, activeProtocol.validateNativeRequest, activeProtocol.validateNativeReply),
+    onIntent: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const listener = (_event, payload) => {
+        try { activeProtocol.validateNativeIntent(payload); } catch (_error) { return; }
+        callback(payload);
+      };
+      ipcRenderer.on(C.NATIVE_INTENT, listener);
+      let subscribed = true;
+      return () => { if (subscribed) { subscribed = false; ipcRenderer.removeListener(C.NATIVE_INTENT, listener); } };
+    },
+    getZoomFactor: () => {
+      let zoom;
+      try { zoom = webFrame.getZoomFactor(); } catch (_error) { throw Error("NATIVE_FAILURE"); }
+      if (typeof zoom !== "number" || !Number.isFinite(zoom) || zoom <= 0 || zoom > 10) throw Error("INVALID_PROTOCOL");
+      return zoom;
+    },
+    onResync: (callback) => {
+      if (typeof callback !== "function") return () => {};
+      const listener = (_event, payload) => {
+        try { protocol.validateResyncRequest(payload); } catch (_error) { return; }
+        callback(payload);
+      };
+      ipcRenderer.on(C.RESYNC_REQUESTED, listener);
+      let subscribed = true;
+      return () => {
+        if (!subscribed) return;
+        subscribed = false;
+        ipcRenderer.removeListener(C.RESYNC_REQUESTED, listener);
+      };
+    },
+  });
+};
+
+module.exports = { createLiquidGlassBridge, isLiquidGlassPreloadEligible };

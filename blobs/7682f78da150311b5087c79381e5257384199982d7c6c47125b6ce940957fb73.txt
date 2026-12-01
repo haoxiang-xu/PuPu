@@ -1,0 +1,20 @@
+diff --git a/unchain_runtime/server/tests/test_memory_v2_unchain_active_stream.py b/unchain_runtime/server/tests/test_memory_v2_unchain_active_stream.py
+index 3d075657..638373db 100644
+--- a/unchain_runtime/server/tests/test_memory_v2_unchain_active_stream.py
++++ b/unchain_runtime/server/tests/test_memory_v2_unchain_active_stream.py
+@@ -4,6 +4,7 @@ from types import SimpleNamespace
+ from unittest import mock
+ 
+ import unchain_adapter as adapter
++from interaction_channels import FyiCapability
+ from memory_v2_unchain_run_binding import PupuMemoryV2TextInputDraft
+ from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
+ from unchain.memory import (
+@@ -107,6 +108,7 @@ def test_active_normal_stream_uses_canonical_host_without_legacy_double_write()
+         register.return_value = SimpleNamespace(
+             fyi=object(),
+             digest=lambda event: None,
++            fyi_capability=FyiCapability(),
+         )
+         events = list(
+             adapter.stream_chat_events(

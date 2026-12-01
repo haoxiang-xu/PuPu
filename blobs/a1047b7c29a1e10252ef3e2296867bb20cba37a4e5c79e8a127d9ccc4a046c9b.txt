@@ -1,0 +1,12 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas_context_menu_items.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas_context_menu_items.js
+index cb945c91..9b6023f1 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas_context_menu_items.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas_context_menu_items.js
+@@ -104,7 +104,6 @@ export function buildRecipeNodeContextMenuItems({
+       id: "open_detail",
+       label: "Open detail",
+       icon: "eye_open",
+-      trail: "⏎",
+       onClick: onOpenDetail,
+     },
+   ];

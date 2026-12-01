@@ -1,0 +1,43 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_hook_tool_sets.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_hook_tool_sets.test.js
+index e6419f2..28fa712 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_hook_tool_sets.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_hook_tool_sets.test.js
+@@ -209,3 +209,38 @@ test("without the tool-set contract nothing is guessed: no set mode, the stored
+   expect(hooksOf(edit.document)[0]).toEqual({ ...hooksOf(row("set_get").reply.resource.document)[0], enabled: false });
+   expect(screen.getByRole("button", { name: "Move guard earlier on kernel" })).toBeInTheDocument();
+ });
++
++/* R-HTS-01: a stored single name the runtime refuses (U+0085 is blank by
++   Python's str.strip()) is not carried into a set; opening and switching
++   modes still write nothing. */
++test("an invalid old single name is replaced by the first pick, not kept in the set", async () => {
++  const store = makeStore(["single_python_space"]);
++  await open("agent-tool-single-python-space");
++  await openHook();
++  await waitFor(() => expect(tool().getByText("A set of tools")).toBeInTheDocument());
++  saved();
++  fireEvent.click(tool().getByText("A set of tools"));
++  saved();
++  expect(screen.queryByTestId("hook-0-tool-set-names")).toBeNull();
++  toggle(0, "read");
++  const edit = await save(store);
++  expect(hooksOf(edit.document)[0].tool_name).toEqual(["read"]);
++  expect(hooksOf(edit.document)[0]).toEqual({ ...hooksOf(row("single_python_space_get").reply.resource.document)[0], tool_name: ["read"] });
++  exportPayload("06-repair-invalid-single", "single_python_space_get", edit);
++});
++
++/* R-HTS-02: U+FEFF is a valid exact name for the runtime; One tool shows it
++   as the stored choice, says it is not in the library, and writes nothing. */
++test("a valid U+FEFF single name is shown as the stored choice in One tool", async () => {
++  const store = makeStore(["single_bom"]);
++  await open("agent-tool-single-bom");
++  await openHook();
++  await waitFor(() => expect(tool().getByText("A set of tools")).toBeInTheDocument());
++  const picker = screen.getByTestId("hook-0-tool-picker");
++  expect(picker).toHaveTextContent("(not in the tool library now)");
++  expect(within(picker).queryByText("the tool's exact name")).toBeNull();
++  expect(screen.queryByTestId("hook-0-problems")).toBeNull();
++  saved();
++  expect(store.save).not.toHaveBeenCalled();
++  expect(hooksOf(row("single_bom_get").reply.resource.document)[0].tool_name).toBe("﻿");
++});

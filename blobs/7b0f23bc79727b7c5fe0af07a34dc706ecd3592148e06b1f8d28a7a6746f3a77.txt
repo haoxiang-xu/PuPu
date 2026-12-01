@@ -1,0 +1,17 @@
+diff --git a/electron/main/services/unchain/service.js b/electron/main/services/unchain/service.js
+index e045e66..6007729 100644
+--- a/electron/main/services/unchain/service.js
++++ b/electron/main/services/unchain/service.js
+@@ -81,6 +81,12 @@ const UNCHAIN_CUSTOM_PROVIDER_TEST_ENDPOINT =
+   "/models/custom-providers/test";
+ 
+ const buildSkeletonResourceRequest = (action, payload = {}) => {
++  if (action === "hook_capabilities") {
++    if (payload === null || typeof payload !== "object" || Array.isArray(payload) || Object.keys(payload).length !== 0) {
++      throw new Error("Hook capability reads accept no payload fields");
++    }
++    return { method: "GET", path: "/skeleton_hooks/capabilities" };
++  }
+   const managed = buildManagedCodeRequest(action, payload);
+   if (managed) return managed;
+   const body =

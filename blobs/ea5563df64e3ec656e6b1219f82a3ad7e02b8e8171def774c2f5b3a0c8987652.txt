@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/main/settings_storage_provider_credentials.test.js b/src/electron/tests/main/settings_storage_provider_credentials.test.js
+new file mode 100644
+index 0000000..cc074ae
+--- /dev/null
++++ b/src/electron/tests/main/settings_storage_provider_credentials.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/main/settings_storage_provider_credentials.test.cjs");

@@ -1,0 +1,132 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas.js
+index a8603c8e..f4a40118 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_canvas.js
+@@ -6,10 +6,10 @@ import ToolPoolNode from "./nodes/tool_pool_node";
+ import SubagentPoolNode from "./nodes/subagent_pool_node";
+ import StartNode from "./nodes/start_node";
+ import EndNode from "./nodes/end_node";
+-import Button from "../../../../BUILTIN_COMPONENTs/input/button";
+ import ContextMenu from "../../../../BUILTIN_COMPONENTs/context_menu/context_menu";
+ import { buildRecipeContextMenuItems } from "./recipe_canvas_context_menu_items";
+ import RecipeNodePalette from "./recipe_node_palette";
++import { CanvasControlCenter } from "./canvas_chrome";
+ import {
+   edge_is_attach,
+   insert_node_after,
+@@ -376,17 +376,6 @@ export default function RecipeCanvas({
+     return null;
+   };
+ 
+-  const undoHint = isMac ? "Undo (⌘Z)" : "Undo (Ctrl+Z)";
+-  const redoHint = isMac ? "Redo (⌘⇧Z)" : "Redo (Ctrl+Y)";
+-
+-  const overlayBg = isDark
+-    ? "rgba(20, 20, 20, 0.72)"
+-    : "rgba(255, 255, 255, 0.78)";
+-  const overlayBorder = isDark
+-    ? "1px solid rgba(255,255,255,0.08)"
+-    : "1px solid rgba(0,0,0,0.08)";
+-  const overlayBackdrop = "blur(16px) saturate(1.4)";
+-
+   return (
+     <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+       <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
+@@ -436,86 +425,17 @@ export default function RecipeCanvas({
+           reset_focus_node_id={startNodeId}
+         />
+ 
+-        <div
+-          style={{
+-            position: "absolute",
+-            bottom: 16,
+-            left: "50%",
+-            transform: "translateX(-50%)",
+-            zIndex: 3,
+-            display: "flex",
+-            alignItems: "center",
+-            gap: 8,
+-            padding: 6,
+-            borderRadius: 12,
+-            backgroundColor: overlayBg,
+-            border: overlayBorder,
+-            backdropFilter: overlayBackdrop,
+-            WebkitBackdropFilter: overlayBackdrop,
+-            boxShadow: isDark
+-              ? "0 4px 24px rgba(0,0,0,0.4)"
+-              : "0 4px 24px rgba(0,0,0,0.08)",
+-          }}
+-        >
+-          <span title={undoHint} style={{ display: "inline-flex" }}>
+-            <Button
+-              prefix_icon="arrow_left"
+-              onClick={onUndo}
+-              disabled={!canUndo}
+-              style={{
+-                fontSize: 12,
+-                paddingVertical: 5,
+-                paddingHorizontal: 8,
+-                borderRadius: 7,
+-                opacity: canUndo ? 0.85 : 0.35,
+-                content: { icon: { width: 13, height: 13 } },
+-              }}
+-            />
+-          </span>
+-          <span title={redoHint} style={{ display: "inline-flex" }}>
+-            <Button
+-              prefix_icon="arrow_right"
+-              onClick={onRedo}
+-              disabled={!canRedo}
+-              style={{
+-                fontSize: 12,
+-                paddingVertical: 5,
+-                paddingHorizontal: 8,
+-                borderRadius: 7,
+-                opacity: canRedo ? 0.85 : 0.35,
+-                content: { icon: { width: 13, height: 13 } },
+-              }}
+-            />
+-          </span>
+-          <span title="Center" style={{ display: "inline-flex" }}>
+-            <Button
+-              prefix_icon="home"
+-              onClick={() => setResetToken((t) => t + 1)}
+-              style={{
+-                fontSize: 12,
+-                paddingVertical: 5,
+-                paddingHorizontal: 8,
+-                borderRadius: 7,
+-                opacity: 0.7,
+-                content: { icon: { width: 13, height: 13 } },
+-              }}
+-            />
+-          </span>
+-          <Button
+-            label="Save"
+-            onClick={onSave}
+-            disabled={!dirty}
+-            style={{
+-              fontSize: 12,
+-              paddingVertical: 5,
+-              paddingHorizontal: 14,
+-              borderRadius: 7,
+-              backgroundColor: dirty ? "#4a5bd8" : "transparent",
+-              color: dirty ? "#fff" : isDark ? "#ddd" : "#333",
+-              opacity: dirty ? 1 : 0.5,
+-            }}
+-          />
+-        </div>
++        <CanvasControlCenter
++          isDark={isDark}
++          onUndo={onUndo}
++          onRedo={onRedo}
++          canUndo={canUndo}
++          canRedo={canRedo}
++          onHome={() => setResetToken((t) => t + 1)}
++          onSave={onSave}
++          saveDisabled={!dirty}
++          saveActive={dirty}
++        />
+ 
+         <RecipeNodePalette
+           visible={palette.visible}

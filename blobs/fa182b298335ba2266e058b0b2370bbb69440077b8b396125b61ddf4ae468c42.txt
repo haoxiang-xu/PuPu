@@ -1,0 +1,68 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js b/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
+index f431c92..9af7fb6 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
+@@ -179,7 +179,7 @@ export function text_problem(text) {
+ /* Every Code node this resource owns, with its full typed address: the
+    resource's own nodes and the nodes of every embedded graph inside it, at
+    any depth. The host's own walk (`_code_sources`) visits the same places —
+-   only a Subagent Pool's `embedded` entries are part of this resource. */
++   embedded Subagent entries and Hook Workflows are part of this resource. */
+ export function owned_code_nodes(document) {
+   const found = [];
+   const walk = (body, prefix) => {
+@@ -196,6 +196,13 @@ export function owned_code_nodes(document) {
+             walk(source.document, [...address, "config", "subagents", offset, "source", "document"]);
+           }
+         });
++      } else if (node.type === "hooks_pool" && Array.isArray(node.config.hooks)) {
++        node.config.hooks.forEach((entry, offset) => {
++          const source = record(entry) ? entry.workflow : null;
++          if (record(source) && source.kind === "embedded") {
++            walk(source.document, [...address, "config", "hooks", offset, "workflow", "document"]);
++          }
++        });
+       }
+     });
+   };
+@@ -207,8 +214,8 @@ const source_of = (node) => (record(node.config.code) ? node.config.code.source
+ 
+ /* The node a manifest row addresses, read exactly as the host reads it
+    (`_code_at`): a step is `nodes, i` and, between graphs, `config,
+-   subagents, j, source, document` through an embedded entry of a Subagent
+-   Pool. Anything else addresses nothing. */
++   subagents, j, source, document` or `config, hooks, j, workflow, document`
++   through the corresponding embedded pool entry. Anything else addresses nothing. */
+ export function code_node_at(document, address) {
+   if (!Array.isArray(address) || address.length < 2 || address.length > 256) return null;
+   const index_ok = (value) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+@@ -221,21 +228,22 @@ export function code_node_at(document, address) {
+     if (!record(node) || !record(node.config)) return null;
+     offset += 2;
+     if (offset === address.length) return node.type === "code" ? node : null;
++    const subagent = node.type === "subagent_pool" && address[offset + 1] === "subagents" && address[offset + 3] === "source";
++    const hook = node.type === "hooks_pool" && address[offset + 1] === "hooks" && address[offset + 3] === "workflow";
++    const entries = subagent ? node.config.subagents : hook ? node.config.hooks : null;
+     if (
+       offset + 5 >= address.length ||
+       address[offset] !== "config" ||
+-      address[offset + 1] !== "subagents" ||
+       !index_ok(address[offset + 2]) ||
+-      address[offset + 3] !== "source" ||
+       address[offset + 4] !== "document" ||
+-      node.type !== "subagent_pool" ||
+-      !Array.isArray(node.config.subagents) ||
+-      address[offset + 2] >= node.config.subagents.length
++      (!subagent && !hook) ||
++      !Array.isArray(entries) ||
++      address[offset + 2] >= entries.length
+     ) {
+       return null;
+     }
+-    const entry = node.config.subagents[address[offset + 2]];
+-    const source = record(entry) ? entry.source : null;
++    const entry = entries[address[offset + 2]];
++    const source = record(entry) ? (subagent ? entry.source : entry.workflow) : null;
+     if (!record(source) || source.kind !== "embedded") return null;
+     body = source.document;
+     offset += 5;

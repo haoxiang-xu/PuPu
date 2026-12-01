@@ -1,0 +1,449 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+new file mode 100644
+index 00000000..15ce115e
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+@@ -0,0 +1,443 @@
++import React, { useCallback, useEffect, useRef, useState } from "react";
++import Button from "../../../../../BUILTIN_COMPONENTs/input/button";
++import Input from "../../../../../BUILTIN_COMPONENTs/input/input";
++import Select from "../../../../../BUILTIN_COMPONENTs/select/select";
++import SegmentedControl from "../../../../toolkit/components/segmented_control";
++import { api } from "../../../../../SERVICEs/api";
++import { subscribeToolkitCatalogRefresh } from "../../../../../SERVICEs/toolkit_catalog_refresh";
++import usePendingText from "./pending_text";
++import WorkflowPinControl from "./workflow_pin_control";
++import { safe_text } from "../document_values";
++import { read_toolkit_catalog } from "../toolkit_pool_config";
++import { cached_workflow_version, useWorkflowVersions } from "../workflow_versions";
++import {
++  DECISION_SHAPES,
++  EVENT_INPUT_KEYS,
++  HOOK_EVENTS,
++  HOOK_KEYS,
++  MAX_ORDER,
++  attached_agents,
++  free_hook_id,
++  hook_entry_problems,
++  hook_pin,
++  hook_workflow_shape,
++  hooks_list,
++  kernel_hook_order,
++  pool_problems,
++  remove_hook,
++  scope_duplicate_ids,
++  with_hook,
++  with_hooks,
++} from "../hooks_pool_config";
++
++/* A Hooks Pool (#357): the hooks one Agent runs around its tool calls. Every
++ * rule is the fixed runtime's (see `hooks_pool_config`):
++ *
++ *   - each hook is an id, an order, an event (before or after the tool call),
++ *     a tool matcher (one tool's exact name, or every tool), one pinned
++ *     published Workflow revision, and whether it always asks for approval;
++ *     there is no on/off switch, name or failure policy — it fails closed
++ *     (`hooks_runtime`: a wrong before answer blocks the call; a child that
++ *     does not complete, or a wrong after answer, is raised);
++ *   - the run calls every hook of every pool attached to the Agent, by
++ *     (order, id), and the panel says that order;
++ *   - the pinned Workflow's End exports ARE the hook's decision, so the
++ *     returns are read from it and checked against what the event accepts;
++ *   - nothing is written the author did not choose: a new hook carries only
++ *     its id, and each control writes its own key. A stored value the runtime
++ *     refuses is shown as stored, with what is wrong and how to fix it. */
++
++const LABEL = { fontSize: 11, fontWeight: 600, color: "#86868b", textTransform: "uppercase", letterSpacing: 0.4 };
++const NOTE = { fontSize: 10.5, color: "#86868b", lineHeight: 1.45 };
++const MONO = { fontFamily: "ui-monospace, Menlo, monospace" };
++const ROW = { display: "flex", alignItems: "center", gap: 6 };
++const FIELD = { width: "100%", fontSize: 11.5, paddingVertical: 4, paddingHorizontal: 6, borderRadius: 5 };
++const SMALL = { fontSize: 10.5, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 5 };
++const problem_style = (isDark) => ({ fontSize: 10.5, lineHeight: 1.45, color: isDark ? "rgba(255,140,140,0.95)" : "rgba(176,32,32,0.95)" });
++const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
++const has = (value, key) => record(value) && Object.prototype.hasOwnProperty.call(value, key);
++const EVENT_LABEL = { before_tool_call: "Before the tool call", after_tool_call: "After the tool call" };
++const raw = (value) => {
++  try {
++    const text = JSON.stringify(value);
++    return text === undefined ? String(value) : text;
++  } catch (_error) {
++    return "(unreadable)";
++  }
++};
++
++function Divider({ isDark }) {
++  return <div style={{ height: 1, margin: "2px 0", background: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)" }} />;
++}
++
++/* Tool names from the same library the Toolkit Pool and Tool Call read. */
++function useToolNames() {
++  const [state, setState] = useState({ status: "loading", names: [] });
++  const ticket = useRef(0);
++  const read = useCallback(async () => {
++    const mine = ++ticket.current;
++    try {
++      const kits = read_toolkit_catalog(await api.unchain.listToolModalCatalog({ strict: true }));
++      const names = [];
++      kits.filter((kit) => kit.hidden !== true).forEach((kit) => kit.tools.forEach((tool) => {
++        if (tool.hidden !== true && !names.includes(tool.name)) names.push(tool.name);
++      }));
++      if (mine === ticket.current) setState({ status: "ready", names });
++    } catch (_error) {
++      if (mine === ticket.current) setState({ status: "error", names: [] });
++    }
++  }, []);
++  useEffect(() => {
++    read();
++    const off = subscribeToolkitCatalogRefresh(read);
++    return () => {
++      ticket.current += 1;
++      off();
++    };
++  }, [read]);
++  return state;
++}
++
++function OrderInput({ entry, editable, isDark, testid, onWrite }) {
++  const stored = has(entry, "order") && Number.isSafeInteger(entry.order) && typeof entry.order === "number" ? String(entry.order) : "";
++  const pending = usePendingText(stored, testid);
++  const text = pending.text !== null ? pending.text : stored;
++  const check = (value) => {
++    const trimmed = value.trim();
++    if (!/^\d+$/.test(trimmed)) return { ok: false, problem: "Enter a whole number from 0 to 1,000,000." };
++    const number = Number(trimmed);
++    return number <= MAX_ORDER ? { ok: true, value: number } : { ok: false, problem: "Enter a whole number from 0 to 1,000,000." };
++  };
++  return (
++    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
++      <Input
++        value={text}
++        disabled={!editable}
++        placeholder={has(entry, "order") && !stored ? `stored: ${raw(entry.order)}` : "0 … 1,000,000"}
++        set_value={(next) => {
++          const parsed = check(next);
++          if (!parsed.ok) {
++            pending.hold(next);
++            return;
++          }
++          pending.release();
++          onWrite(parsed.value);
++        }}
++        style={{ ...FIELD, width: 140, ...MONO }}
++      />
++      {pending.text !== null && <span data-testid={`${testid}-problem`} style={problem_style(isDark)}>{check(pending.text).problem} Nothing is stored until it is one.</span>}
++    </span>
++  );
++}
++
++function IdInput({ entry, editable, isDark, testid, onWrite }) {
++  const stored = has(entry, "id") && typeof entry.id === "string" ? entry.id : "";
++  const pending = usePendingText(stored, testid);
++  const text = pending.text !== null ? pending.text : stored;
++  return (
++    <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
++      <Input
++        value={text}
++        disabled={!editable}
++        placeholder={has(entry, "id") && typeof entry.id !== "string" ? `stored: ${raw(entry.id)}` : "hook id"}
++        set_value={(next) => {
++          if (next.trim() === "") {
++            pending.hold(next);
++            return;
++          }
++          pending.release();
++          onWrite(next);
++        }}
++        style={{ ...FIELD, width: 180, ...MONO }}
++      />
++      {pending.text !== null && <span data-testid={`${testid}-problem`} style={problem_style(isDark)}>A hook needs an id. Nothing is stored until it has one.</span>}
++    </span>
++  );
++}
++
++function HookEditor({ entry, index, siblings, scopeDuplicates, toolNames, editable, isDark, write, remove }) {
++  const set = (key, value) => write({ ...entry, [key]: value });
++  const tool_mode = !has(entry, "tool_name") ? null : entry.tool_name === null ? "every" : "one";
++  const [toolMode, setToolMode] = useState(tool_mode);
++  useEffect(() => {
++    if (tool_mode) setToolMode(tool_mode);
++  }, [tool_mode]);
++  const pin = hook_pin(entry);
++  const version = pin ? cached_workflow_version(pin.workflow_id, pin.revision_id) : null;
++  const shape = version ? hook_workflow_shape(version.document) : null;
++  const event_ok = HOOK_EVENTS.includes(entry.event);
++  const problems = hook_entry_problems(entry, { siblings, scope_duplicates: scopeDuplicates });
++  const extras = Object.keys(entry).filter((key) => !HOOK_KEYS.includes(key));
++  const stored_tool = typeof entry.tool_name === "string" ? entry.tool_name : null;
++  const tool_options = [
++    ...(stored_tool && !toolNames.names.includes(stored_tool) ? [{ value: stored_tool, label: `${safe_text(stored_tool)} (not in the tool library now)` }] : []),
++    ...toolNames.names.map((name) => ({ value: name, label: name })),
++  ];
++  const testid = `hook-${index}`;
++
++  return (
++    <div data-testid={`${testid}-editor`} style={{ display: "flex", flexDirection: "column", gap: 10, padding: "8px 10px", borderRadius: 7, background: isDark ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.02)" }}>
++      <div style={ROW}>
++        <span style={{ ...NOTE, width: 64, flexShrink: 0 }}>Id</span>
++        <IdInput entry={entry} editable={editable} isDark={isDark} testid={`${testid}-id`} onWrite={(value) => set("id", value)} />
++      </div>
++      <div style={ROW}>
++        <span style={{ ...NOTE, width: 64, flexShrink: 0 }}>Order</span>
++        <OrderInput entry={entry} editable={editable} isDark={isDark} testid={`${testid}-order`} onWrite={(value) => set("order", value)} />
++        <span style={NOTE}>lower runs first; ties by id</span>
++      </div>
++      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>When</span>
++        <span data-testid={`${testid}-event`}>
++          <Select
++            options={[
++              ...(has(entry, "event") && !event_ok ? [{ value: "\u0000stored", label: `stored: ${safe_text(raw(entry.event))}` }] : []),
++              ...HOOK_EVENTS.map((event) => ({ value: event, label: EVENT_LABEL[event] })),
++            ]}
++            value={event_ok ? entry.event : has(entry, "event") ? "\u0000stored" : null}
++            set_value={(value) => {
++              if (HOOK_EVENTS.includes(value) && value !== entry.event) set("event", value);
++            }}
++            filterable={false}
++            placeholder="choose when it runs"
++            disabled={!editable}
++            style={FIELD}
++          />
++        </span>
++      </div>
++      <div data-testid={`${testid}-tool`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>Tool calls it sees</span>
++        <span style={{ opacity: editable ? 1 : 0.5, pointerEvents: editable ? "auto" : "none" }}>
++          <SegmentedControl
++            size="compact"
++            isDark={isDark}
++            buttonFontWeight={500}
++            sections={[{ key: "every", label: "Every tool" }, { key: "one", label: "One tool" }]}
++            selected={toolMode}
++            onChange={(next) => {
++              setToolMode(next);
++              if (next === "every" && entry.tool_name !== null) set("tool_name", null);
++            }}
++          />
++        </span>
++        {toolMode === "one" && (
++          <span data-testid={`${testid}-tool-picker`}>
++            <Select
++              options={tool_options}
++              value={stored_tool && stored_tool.trim() ? stored_tool : null}
++              set_value={(value) => {
++                if (typeof value === "string" && value && value !== entry.tool_name) set("tool_name", value);
++              }}
++              filterable
++              placeholder={toolNames.status === "loading" ? "reading the tool library…" : "the tool's exact name"}
++              disabled={!editable}
++              style={FIELD}
++            />
++          </span>
++        )}
++        {has(entry, "tool_name") && entry.tool_name !== null && typeof entry.tool_name !== "string" && (
++          <span style={problem_style(isDark)}>Stored: <span style={MONO}>{safe_text(raw(entry.tool_name))}</span>. Choose every tool or one by name to replace it.</span>
++        )}
++        <span style={NOTE}>A named tool matches only a call to exactly that name.</span>
++      </div>
++      <div data-testid={`${testid}-approval`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>Approval</span>
++        <span style={{ opacity: editable ? 1 : 0.5, pointerEvents: editable ? "auto" : "none" }}>
++          <SegmentedControl
++            size="compact"
++            isDark={isDark}
++            buttonFontWeight={500}
++            sections={[{ key: "ask", label: "Always ask" }, { key: "decide", label: "Let the Workflow decide" }]}
++            selected={entry.force_approval === true ? "ask" : entry.force_approval === false ? "decide" : null}
++            onChange={(next) => set("force_approval", next === "ask")}
++          />
++        </span>
++        {has(entry, "force_approval") && typeof entry.force_approval !== "boolean" && (
++          <span style={problem_style(isDark)}>Stored: <span style={MONO}>{safe_text(raw(entry.force_approval))}</span>. Choose one to replace it.</span>
++        )}
++        <span style={NOTE}>Always ask adds an approval to every call this hook sees, whatever its Workflow returns.</span>
++      </div>
++      <WorkflowPinControl
++        pin={pin}
++        stored={has(entry, "workflow") ? entry.workflow : undefined}
++        editable={editable}
++        isDark={isDark}
++        testid={`${testid}-workflow`}
++        onPin={(workflow_id, revision_id) => set("workflow", { workflow_id, revision_id })}
++      />
++      <div data-testid={`${testid}-contract`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>What it is given and returns</span>
++        {event_ok ? (
++          <>
++            <span style={NOTE}>Its Start is given <span style={MONO}>{EVENT_INPUT_KEYS[entry.event].join(", ")}</span>.</span>
++            <span style={NOTE}>
++              Its End's exports are the decision: {DECISION_SHAPES[entry.event].map((item) => `${item.label} — ${item.keys.join(", ")}`).join("; ")}.
++              {entry.event === "before_tool_call"
++                ? " Any other answer blocks the tool call (hook_<code>)."
++                : " Any other answer is an error for the Agent step (hook_invalid_decision). After a replace, later hooks are given an empty raw_result."}
++            </span>
++            {shape && shape.readable && (
++              <span data-testid={`${testid}-exports`} style={NOTE}>The pinned revision's End exports <span style={MONO}>{shape.exports.join(", ") || "nothing"}</span>.</span>
++            )}
++          </>
++        ) : (
++          <span style={NOTE}>Choose when it runs to see what it is given and must return.</span>
++        )}
++      </div>
++      {extras.map((key) => (
++        <div key={key} data-testid={`${testid}-extra-${key}`} style={{ ...ROW, justifyContent: "space-between" }}>
++          <span style={problem_style(isDark)}><span style={MONO}>{safe_text(key)}</span> · <span style={MONO}>{safe_text(raw(entry[key]))}</span> is stored; the runtime does not read it.</span>
++          <Button
++            label="Remove"
++            ariaLabel={`Remove stored setting ${key}`}
++            disabled={!editable}
++            onClick={() => {
++              const next = { ...entry };
++              delete next[key];
++              write(next);
++            }}
++            style={SMALL}
++          />
++        </div>
++      ))}
++      {problems.length > 0 && (
++        <div data-testid={`${testid}-problems`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++          {problems.map((problem, at) => <span key={`${problem.code}-${at}`} style={problem_style(isDark)}>{problem.message}</span>)}
++        </div>
++      )}
++      <span>
++        <Button label="Remove this hook" ariaLabel={`Remove hook ${safe_text(raw(entry.id))}`} disabled={!editable} onClick={remove} style={{ ...SMALL, opacity: 0.8 }} />
++      </span>
++    </div>
++  );
++}
++
++export default function HooksPoolSection({ document, node, isDark, onChange }) {
++  const list = hooks_list(node);
++  const entries = Array.isArray(list) ? list : [];
++  const toolNames = useToolNames();
++  useWorkflowVersions(entries.map((entry) => hook_pin(entry)).filter(Boolean));
++  const unique = Array.isArray(document && document.nodes) && document.nodes.filter((item) => item && item.id === node.id).length === 1;
++  const editable = unique && document.kind === "agent" && document.schema_version === 1 && typeof onChange === "function";
++  /* Pins answer later than the click; they write against the document as it
++     is then (see WorkflowPinControl). */
++  const latest = useRef({ document, onChange });
++  latest.current = { document, onChange };
++  const commit = (next) => {
++    if (editable && next !== latest.current.document) latest.current.onChange(next);
++  };
++  const [open, setOpen] = useState(null);
++  const scopeDuplicates = scope_duplicate_ids(document, node.id);
++  const agents = attached_agents(document, node.id);
++  const problems = pool_problems(node, document);
++
++  const row_label = (entry) => {
++    if (!record(entry)) return { title: raw(entry), detail: "not an entry" };
++    const pin = hook_pin(entry);
++    const version = pin ? cached_workflow_version(pin.workflow_id, pin.revision_id) : null;
++    const when = entry.event === "before_tool_call" ? "before" : entry.event === "after_tool_call" ? "after" : "?";
++    const tool = !has(entry, "tool_name") ? "?" : entry.tool_name === null ? "every tool" : typeof entry.tool_name === "string" ? entry.tool_name : "?";
++    const workflow = version ? `${version.document.name || pin.workflow_id} · rev ${version.ordinal}` : pin ? `${pin.workflow_id} · ${pin.revision_id}` : "no Workflow";
++    return { title: typeof entry.id === "string" && entry.id ? entry.id : "(no id)", detail: `${when} · ${tool} · ${workflow}${entry.force_approval === true ? " · always asks" : ""}` };
++  };
++
++  return (
++    <section data-testid="hooks-pool-section" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
++      {!editable && (
++        <div style={problem_style(isDark)}>{!unique ? "Duplicate node ids prevent editing this pool." : "These stored settings are read-only here."}</div>
++      )}
++      {!Array.isArray(list) && (
++        <div data-testid="hooks-pool-stored-invalid" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++          <span style={problem_style(isDark)}>Stored hooks: <span style={MONO}>{safe_text(raw(list))}</span></span>
++          <span>
++            <Button label="Start a new list" ariaLabel="Replace the stored hooks with an empty list" disabled={!editable} onClick={() => commit(with_hooks(latest.current.document, node.id, []))} style={SMALL} />
++          </span>
++        </div>
++      )}
++      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
++        <div style={{ ...ROW, justifyContent: "space-between" }}>
++          <span style={LABEL}>Hooks</span>
++          {Array.isArray(list) && (
++            <Button
++              label="+ Add hook"
++              disabled={!editable}
++              onClick={() => {
++                const taken = entries.filter((entry) => record(entry) && typeof entry.id === "string").map((entry) => entry.id);
++                commit(with_hooks(latest.current.document, node.id, [...entries, { id: free_hook_id(taken) }]));
++                setOpen(entries.length);
++              }}
++              style={{ fontSize: 11, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 5, color: "#4a5bd8" }}
++            />
++          )}
++        </div>
++        {entries.map((entry, index) => {
++          const label = row_label(entry);
++          const count = hook_entry_problems(entry, { siblings: entries, scope_duplicates: scopeDuplicates }).length;
++          return (
++            <div key={index} data-testid={`hook-row-${index}`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
++              <div style={{ ...ROW, justifyContent: "space-between" }}>
++                <span style={{ minWidth: 0 }}>
++                  <span style={{ ...MONO, fontSize: 11.5 }}>{safe_text(label.title)}</span>
++                  <span style={{ ...NOTE, marginLeft: 6 }}>{safe_text(label.detail)}</span>
++                  {count > 0 && <span style={{ ...problem_style(isDark), marginLeft: 6 }}>{count} to fix</span>}
++                </span>
++                {record(entry) ? (
++                  <Button label={open === index ? "Close" : "Edit"} ariaLabel={`${open === index ? "Close" : "Edit"} hook ${index + 1}`} onClick={() => setOpen(open === index ? null : index)} style={SMALL} />
++                ) : (
++                  <Button label="Remove" ariaLabel={`Remove stored entry ${index + 1}`} disabled={!editable} onClick={() => commit(remove_hook(latest.current.document, node.id, index))} style={SMALL} />
++                )}
++              </div>
++              {!record(entry) && <span style={problem_style(isDark)}>{hook_entry_problems(entry)[0].message}</span>}
++              {record(entry) && open === index && (
++                <HookEditor
++                  entry={entry}
++                  index={index}
++                  siblings={entries}
++                  scopeDuplicates={scopeDuplicates}
++                  toolNames={toolNames}
++                  editable={editable}
++                  isDark={isDark}
++                  write={(next) => {
++                    const now = latest.current.document;
++                    const current = now.nodes.find((item) => item && item.id === node.id);
++                    const now_list = hooks_list(current);
++                    /* Against the list as it is now: an answer may land after
++                       another edit to this pool. */
++                    if (!Array.isArray(now_list) || index >= now_list.length) return;
++                    commit(with_hook(now, node.id, index, next));
++                  }}
++                  remove={() => {
++                    setOpen(null);
++                    commit(remove_hook(latest.current.document, node.id, index));
++                  }}
++                />
++              )}
++            </div>
++          );
++        })}
++      </div>
++
++      <Divider isDark={isDark} />
++
++      <div data-testid="hooks-pool-order" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>Run order</span>
++        {agents.length === 0 && <span style={NOTE}>Not attached to an Agent, so nothing runs.</span>}
++        {agents.map((agent_id) => {
++          const order = kernel_hook_order(document, agent_id);
++          return (
++            <span key={agent_id} data-testid={`hooks-pool-order-${agent_id}`} style={NOTE}>
++              On <span style={MONO}>{safe_text(agent_id)}</span>, every attached pool's hooks run by order, then id: {order.length ? order.map((item) => `${safe_text(item.id)}${item.pool_id !== node.id ? ` (${safe_text(item.pool_id)})` : ""}`).join(" → ") : "none yet"}.
++            </span>
++          );
++        })}
++        <span style={NOTE}>A hook is never skipped. A before hook that answers wrongly blocks the call; a hook whose Workflow does not complete, or an after hook that answers wrongly, is an error for the Agent step.</span>
++      </div>
++
++      {problems.length > 0 && (
++        <div data-testid="hooks-pool-problems" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++          {problems.map((problem, at) => <span key={`${problem.code}-${at}`} style={problem_style(isDark)}>{problem.message}</span>)}
++        </div>
++      )}
++    </section>
++  );
++}

@@ -1,0 +1,101 @@
+from pathlib import Path
+import hashlib
+import json
+import os
+import shutil
+import signal
+import sqlite3
+import subprocess
+import time
+
+root = Path(__file__).resolve().parents[1]
+evidence = root / "evidence"
+processes = json.loads((evidence / "process-identity.json").read_text())
+
+def save_json(name, result):
+    (evidence / name).write_text(json.dumps(result, indent=2) + "\n")
+
+def command(pid):
+    return subprocess.run(
+        ["ps", "-p", str(pid), "-o", "command="],
+        capture_output=True, text=True,
+    ).stdout.strip()
+
+def stop(role):
+    pid = processes[role]["pid"]
+    args = command(pid)
+    if not args:
+        return None
+    identity = subprocess.check_output(
+        ["ps", "-p", str(pid), "-o", "pid=,ppid=,lstart=,command="],
+        text=True,
+    ).strip()
+    # PPID can become 1 after the Electron parent exits. Start time and args
+    # still must match the captured process, and the command must be ours.
+    assert identity.split(maxsplit=2)[2] == processes[role]["process"].split(maxsplit=2)[2], identity
+    assert str(root / "app") in args, args
+    os.kill(pid, signal.SIGTERM)
+    expires = time.monotonic() + 7
+    while time.monotonic() < expires and command(pid):
+        time.sleep(.1)
+    assert not command(pid), (role, pid)
+    return pid
+
+def connect(path):
+    return sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
+
+def archive(source, output_name):
+    with connect(source) as con, sqlite3.connect(evidence / output_name) as dst:
+        con.backup(dst)
+        assert dst.execute("PRAGMA quick_check").fetchone() == ("ok",)
+
+with connect(root / "profile/chats.db") as con:
+    no_runs = {
+        "generating_chat_ids": [row[0] for row in con.execute(
+            "SELECT id FROM chats WHERE json_extract(meta,'$.isGenerating')=1"
+        )],
+        "message_count": con.execute("SELECT count(*) FROM messages").fetchone()[0],
+        "chat_count": con.execute("SELECT count(*) FROM chats").fetchone()[0],
+    }
+save_json("no-model-execution.json", no_runs)
+assert not no_runs["generating_chat_ids"] and no_runs["message_count"] == 0, no_runs
+
+archive(root / "home/.pupu/skeletons/resources.sqlite3", "resources-final.sqlite3")
+archive(root / "profile/settings.db", "settings-final.sqlite3")
+source = root / "profile/theme-prefs.json"
+if source.is_file():
+    shutil.copy2(source, evidence / "theme-prefs-final.json")
+
+stopped = {role: stop(role) for role in ("electron", "web", "sidecar")}
+all_processes = subprocess.check_output(["ps", "-ax", "-o", "pid=,command="], text=True)
+owned_left = [
+    line.strip() for line in all_processes.splitlines()
+    if str(root / "app") in line
+    and ("Electron" in line or "react-scripts" in line or "unchain_runtime/server/main.py" in line)
+]
+web_listener = subprocess.run(
+    ["lsof", "-nP", "-iTCP:2912", "-sTCP:LISTEN"], capture_output=True, text=True
+).stdout.strip()
+assert not owned_left and not web_listener, (owned_left, web_listener)
+status = {
+    "stopped_primary_pids": stopped,
+    "task_process_leftovers": owned_left,
+    "web_port_2912_listeners": web_listener,
+    "preexisting_processes": {str(pid): command(pid) for pid in (51206, 51250)},
+    "deleted_disposable_directories": [],
+}
+for name in ("home", "profile", "temp", "workspace"):
+    path = root / name
+    if path.exists():
+        assert not path.is_symlink() and path.resolve().parent == root
+        shutil.rmtree(path)
+        status["deleted_disposable_directories"].append(name)
+save_json("teardown.json", status)
+
+files = []
+for folder in ("src", "public", "electron", "scripts", "unchain_runtime/server", "unchain_runtime/scripts"):
+    for path in sorted((root / "app" / folder).rglob("*")):
+        if path.is_file() and not path.is_symlink() and "__pycache__" not in path.parts:
+            files.append({"path": str(path.relative_to(root / "app")), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+save_json("snapshot-final-files.json", files)
+print(json.dumps({"no_model_execution": no_runs, "teardown": status}, indent=2))

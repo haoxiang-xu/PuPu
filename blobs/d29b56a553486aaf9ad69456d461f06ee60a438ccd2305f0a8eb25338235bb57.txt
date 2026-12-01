@@ -1,0 +1,8 @@
+diff --git a/docs/implementation/ticket-224-evidence/224-runtime-extended.txt b/docs/implementation/ticket-224-evidence/224-runtime-extended.txt
+new file mode 100644
+index 0000000..bba01de
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/224-runtime-extended.txt
+@@ -0,0 +1,2 @@
++...............................................................          [100%]
++63 passed in 5.50s

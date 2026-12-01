@@ -1,0 +1,21 @@
+diff --git a/docs/implementation/ticket-357-managed-import-ui.md b/docs/implementation/ticket-357-managed-import-ui.md
+index 6bda866..757047d 100644
+--- a/docs/implementation/ticket-357-managed-import-ui.md
++++ b/docs/implementation/ticket-357-managed-import-ui.md
+@@ -46,3 +46,16 @@ The candidate above (d6d98668) was composed onto c5c01351, the combination that
+ Tests use `owned_import_producer_capture.json`, a verbatim copy of managed-import-execution-01-20261030 `out/owned-producer.json`. It has three real cases: root Code, Code owned by a Hook, and two embedded Agents each holding a Hook step with the same id. Red runs on the composed d6d98668 source and green runs on this increment.
+ 
+ Support for Hook Code is claimed only on c5c01351; it is not claimed on the older f0292e80 pair.
++
++## Increment: reply ownership (R-IUI-01 / R-IUI-02), base 3b3ad33e
++
++- **R-IUI-01:** a Python registration belongs to the form that sent it, as it stood when sent. Opening the form, cancelling it, or editing either field voids that pending intent. A stale reply therefore never closes, clears or labels the current form; this holds even when the same values are typed again.
++  - Any registration success refreshes the list, since the store kept that Python.
++  - Nothing is ever selected for the author.
++  - The current registration still closes its own form on success and still says its own failure.
++- **R-IUI-02:** reads of the Python list are numbered, and only the newest read asked may set the list. An earlier success or failure that answers late is dropped.
++
++Tests:
++- The independent probe (`managed-import-ui-independent-01-20261030/tools/independent_import_lifecycle.test.js`) is run as an unmodified copy. It is not part of this patch.
++- Five own controls were added, including old-failure-after-Cancel and old-failure-after-edit.
++- One existing case ("an import answering after another file…") raced the new file's read. It now waits for the preview.

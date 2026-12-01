@@ -1,0 +1,97 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index b43d0aa2..f41177f2 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -44,6 +44,8 @@ import { mergePendingConfirmationTraceState } from "../../../COMPONENTs/chat-bub
+ import observedBatchFixture from "../../../SERVICEs/runtime_events/fixtures/ticket_384_observed_batch.json";
+ 
+ import observedNativeApproval from "./fixtures/skeleton_approval_observed.json";
++import settlementFixture from "../../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_subagent_settlement.json";
++import { collectSubagentSettlements } from "../../../SERVICEs/runtime_events/subagent_settlement";
+ 
+ const pendingToolInteraction = (sessionId, attemptId, interactionId) => {
+   const toolCall = {
+@@ -714,6 +716,83 @@ describe("Memory V2 P0 payload seams", () => {
+     expect(cancelledFrames()).toHaveLength(0);
+   });
+ 
++  /* #357 cold child settlement: the producer's real V4 child run.completed,
++     with only its execution id rebound to this test chat (constructed). */
++  const settlementEventFor = (chatId) => {
++    const event = JSON.parse(JSON.stringify(settlementFixture.reprojection.v4_event));
++    event.session_id = chatId;
++    const { settlement } = event.payload;
++    settlement.consumer_attempt.generation.execution_id = chatId;
++    settlement.source_attempt.generation.execution_id = chatId;
++    return event;
++  };
++
++  test("#357: a child settlement is stored with the message and survives a cold reopen", async () => {
++    startRuntimeV4("attempt-settlement-357");
++    renderChat();
++    await waitForReady();
++    sendText("resume the reviewer");
++    await waitForRuntimeRun();
++    const chatId = getChatsStore().activeChatId;
++    const event = settlementEventFor(chatId);
++    await act(async () => {
++      streamHandlers.onRuntimeEvent(event);
++      await new Promise((resolve) => setTimeout(resolve, 80));
++      streamHandlers.onDone({ status: "completed" });
++      await new Promise((resolve) => setTimeout(resolve, 80));
++    });
++    const storedSettlement = () => {
++      const assistant = getChatMessages(chatId).find((message) => message.role === "assistant");
++      return Object.values(assistant?.subagentFrames || {})
++        .flat()
++        .filter((frame) => frame?.payload?.settlement);
++    };
++    await waitFor(() => expect(storedSettlement()).toHaveLength(1));
++    expect(storedSettlement()[0]).toEqual(expect.objectContaining({
++      type: "subagent_completed",
++      run_id: event.run_id,
++      session_id: chatId,
++      links: expect.objectContaining({
++        parent_run_id: event.links.parent_run_id,
++        tool_call_id: event.links.tool_call_id,
++      }),
++    }));
++    expect(storedSettlement()[0].payload.settlement).toEqual(event.payload.settlement);
++    // Cold reopen reads the same chat store and admits the same settlement.
++    const reopened = getChatMessages(chatId).find((message) => message.role === "assistant");
++    const settlements = collectSubagentSettlements([
++      reopened.traceFrames || [],
++      ...Object.values(reopened.subagentFrames || {}),
++    ]);
++    expect([...settlements.values()].map((entry) => entry.status)).toEqual(["completed"]);
++  });
++
++  test("#357: a late settlement from an earlier stream does not reach the successor turn", async () => {
++    startRuntimeV4("attempt-settlement-first-357");
++    renderChat();
++    await waitForReady();
++    sendText("first turn");
++    await waitForRuntimeRun();
++    const chatId = getChatsStore().activeChatId;
++    const firstHandlers = streamHandlers;
++    await act(async () => {
++      firstHandlers.onDone({ status: "completed" });
++      await new Promise((resolve) => setTimeout(resolve, 40));
++    });
++    window.unchainAPI.startStreamV4.mockClear();
++    startRuntimeV4("attempt-settlement-second-357");
++    sendText("second turn");
++    await waitFor(() => expect(window.unchainAPI.startStreamV4).toHaveBeenCalledTimes(1));
++    await act(async () => {
++      firstHandlers.onRuntimeEvent(settlementEventFor(chatId));
++      await new Promise((resolve) => setTimeout(resolve, 80));
++    });
++    const assistants = getChatMessages(chatId).filter((message) => message.role === "assistant");
++    const successor = assistants[assistants.length - 1];
++    expect(Object.values(successor?.subagentFrames || {}).flat()
++      .some((frame) => frame?.payload?.settlement)).toBe(false);
++  });
++
+   test("#384: stop preserves two V4 calls when one result was projected before stop", async () => {
+     startRuntimeV4("attempt-visible-384");
+     renderChat();

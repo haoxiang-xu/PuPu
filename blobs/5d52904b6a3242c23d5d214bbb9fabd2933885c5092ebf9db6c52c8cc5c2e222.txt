@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/_shared-release-macos-restart-update.yml b/.github/workflows/_shared-release-macos-restart-update.yml
+index 45d13b84..57d33114 100644
+--- a/.github/workflows/_shared-release-macos-restart-update.yml
++++ b/.github/workflows/_shared-release-macos-restart-update.yml
+@@ -63,7 +63,7 @@ jobs:
+       - name: Set up native Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+           cache-dependency-path: pupu/package-lock.json
+ 

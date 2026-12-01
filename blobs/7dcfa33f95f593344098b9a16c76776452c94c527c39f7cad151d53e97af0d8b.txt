@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
+index 135cced..f3b53ee 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_menu_items.js
+@@ -13,6 +13,7 @@ export function buildAgentExplorerMenuItems({
+   onNewAgent,
+   onNewWorkflow,
+   onNewFolder,
++  onImport,
+   onStartRename,
+   onDuplicate,
+   onArchive,
+@@ -25,6 +26,7 @@ export function buildAgentExplorerMenuItems({
+       { icon: "add", label: "New Agent", onClick: () => onNewAgent(null) },
+       ...(onNewWorkflow ? [{ icon: "flow_chart", label: "New Workflow", onClick: () => onNewWorkflow(null) }] : []),
+       { icon: "folder_new", label: "New Folder", onClick: () => onNewFolder(null) },
++      ...(onImport ? [{ type: "separator" }, { icon: "upload", label: "Import…", onClick: () => onImport() }] : []),
+     ];
+   }
+ 

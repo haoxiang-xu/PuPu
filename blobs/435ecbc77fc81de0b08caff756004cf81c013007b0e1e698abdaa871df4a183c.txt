@@ -1,0 +1,32 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas_test_helpers.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas_test_helpers.js
+new file mode 100644
+index 0000000..e3c600f
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas_test_helpers.js
+@@ -0,0 +1,26 @@
++import { fireEvent, screen } from "@testing-library/react";
++
++/* How tests reach the native canvas the way an author does (test code only;
++ * nothing in the product imports this).
++ *
++ * The page used to list every node in a row under the canvas, and tests opened
++ * a node by clicking that row. The unified design has no such row: a node is
++ * opened on the canvas, or found by name with Find node. So a test presses the
++ * drawn node itself — a press and a release that never moves, which is what
++ * the editor reads as a click — and opens the add palette the way the canvas
++ * offers it, by double-clicking empty space. */
++
++export function pressCanvasNode(nodeOrId) {
++  const element =
++    typeof nodeOrId === "string" ? screen.getByTestId(`skeleton-node-${nodeOrId}`) : nodeOrId;
++  fireEvent.mouseDown(element, { button: 0 });
++  fireEvent.mouseUp(window, { button: 0 });
++}
++
++export function openAddNode() {
++  fireEvent.doubleClick(screen.getByTestId("skeleton-canvas"));
++}
++
++export function openRunMenu() {
++  fireEvent.click(screen.getByRole("button", { name: "Open the run menu" }));
++}

@@ -1,0 +1,7 @@
+diff --git a/src/SERVICEs/runtime_events/runtime_event_stream_gate.js b/src/SERVICEs/runtime_events/runtime_event_stream_gate.js
+new file mode 100644
+index 0000000..41e9e00
+--- /dev/null
++++ b/src/SERVICEs/runtime_events/runtime_event_stream_gate.js
+@@ -0,0 +1 @@
++export const isRuntimeEventStreamEnabled = () => true;

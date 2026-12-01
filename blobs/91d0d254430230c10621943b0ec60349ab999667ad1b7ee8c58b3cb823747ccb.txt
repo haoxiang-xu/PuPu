@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/memory_vault_worker_entrypoint.test.js b/electron/tests/main/memory_vault_worker_entrypoint.test.js
+new file mode 100644
+index 0000000..5b76a5b
+--- /dev/null
++++ b/electron/tests/main/memory_vault_worker_entrypoint.test.js
+@@ -0,0 +1 @@
++require("./memory_vault_worker_entrypoint.test.cjs");

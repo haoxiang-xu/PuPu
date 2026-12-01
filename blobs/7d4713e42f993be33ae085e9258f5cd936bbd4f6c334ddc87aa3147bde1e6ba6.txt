@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/ipc_channels.test.js b/electron/tests/main/ipc_channels.test.js
+new file mode 100644
+index 0000000..e6fe804
+--- /dev/null
++++ b/electron/tests/main/ipc_channels.test.js
+@@ -0,0 +1 @@
++require("./ipc_channels.test.cjs");

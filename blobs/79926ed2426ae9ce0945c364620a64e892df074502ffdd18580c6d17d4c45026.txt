@@ -1,0 +1,99 @@
+// Manual macOS build only. Embed the original font bytes; never register fonts or read paths at runtime.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+const PUPU_FONT_ASSETS = Object.freeze([
+  Object.freeze({
+    id: 'jost', symbol: 'LGPupuFontJostBytes', lengthSymbol: 'LGPupuFontJostLength',
+    nameSymbol: 'LGPupuFontJostPostScriptName', postScriptName: 'Jost-Regular',
+    sourcePath: 'src/BUILTIN_COMPONENTs/fonts/Jost/Jost-VariableFont_wght.ttf',
+    bytes: 134476, sourceSHA256: '8d3141b6b4793c691c3647c602372c836577bf0c48a6b66674bbd558a95c1b57'
+  }),
+  Object.freeze({
+    id: 'wenkai', symbol: 'LGPupuFontWenKaiBytes', lengthSymbol: 'LGPupuFontWenKaiLength',
+    nameSymbol: 'LGPupuFontWenKaiPostScriptName', postScriptName: 'LXGWWenKai-Regular',
+    sourcePath: 'src/BUILTIN_COMPONENTs/fonts/KleeOne/LXGWWenKai_Chinese/LXGWWenKai-Regular.ttf',
+    bytes: 25575676, sourceSHA256: '39ad71264b588165b469e35e6afb162a378dacd1f95348160240ba9038ac3009'
+  })
+]);
+
+function generatePupuFonts(options = {}) {
+  if (process.platform !== 'darwin') throw new Error('PuPu native fonts build only on macOS');
+  if (!options || typeof options !== 'object' || Array.isArray(options) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(options)) ||
+      Reflect.ownKeys(options).some(key => !['outputDir', 'arch', 'sdkPath', 'deploymentTarget'].includes(key))) {
+    throw new Error('Unsupported PuPu font build options');
+  }
+  for (const key of ['outputDir', 'sdkPath']) {
+    if (typeof options[key] !== 'string' || !options[key].length || options[key].length > 4096 ||
+        /[\0\r\n]/.test(options[key])) throw new Error(`A valid ${key} is required`);
+  }
+  const requestedArch = options.arch === undefined ? process.arch : options.arch;
+  if (!['arm64', 'x64', 'x86_64'].includes(requestedArch)) throw new Error('Unsupported PuPu native font architecture');
+  const arch = requestedArch === 'x64' ? 'x86_64' : requestedArch;
+  const deploymentTarget = options.deploymentTarget === undefined ? '12.0' : options.deploymentTarget;
+  if (deploymentTarget !== '12.0') throw new Error('PuPu native fonts require deploymentTarget 12.0');
+  const sdkPath = path.resolve(options.sdkPath);
+  if (!fs.statSync(sdkPath).isDirectory()) throw new Error('sdkPath must be a macOS SDK directory');
+  const outputDir = path.resolve(options.outputDir);
+  const repositoryRoot = path.resolve(__dirname, '../..');
+  const digest = value => crypto.createHash('sha256').update(value).digest('hex');
+  const readCanonical = asset => {
+    const sourcePath = path.join(repositoryRoot, asset.sourcePath);
+    const bytes = fs.readFileSync(sourcePath);
+    if (bytes.length !== asset.bytes || digest(bytes) !== asset.sourceSHA256 ||
+        bytes.readUInt32BE(0) !== 0x00010000) throw new Error(`Canonical PuPu font changed: ${asset.id}`);
+    if (/[\0\r\n]/.test(sourcePath)) throw new Error('Unsupported canonical font path');
+    return sourcePath;
+  };
+  const sourcePaths = PUPU_FONT_ASSETS.map(readCanonical);
+  const header = [
+    '// Generated from the closed original PuPu font manifest. Do not edit.',
+    '#pragma once', '#include <stddef.h>', '#ifdef __cplusplus', 'extern "C" {', '#endif',
+    ...PUPU_FONT_ASSETS.map(asset => `extern const unsigned char ${asset.symbol}[];`),
+    '#ifdef __cplusplus', '}', '#endif',
+    ...PUPU_FONT_ASSETS.flatMap(asset => [
+      `// ${asset.sourcePath}; SHA256 ${asset.sourceSHA256}`,
+      `static const size_t ${asset.lengthSymbol} = ${asset.bytes};`,
+      `static const char *const ${asset.nameSymbol} = "${asset.postScriptName}";`
+    ]), ''
+  ].join('\n');
+  fs.mkdirSync(outputDir, { recursive: true });
+  const temporary = fs.mkdtempSync(path.join(outputDir, '.pupu-fonts-'));
+  const objectPaths = PUPU_FONT_ASSETS.map(asset => path.join(outputDir, `pupu-font-${asset.id}.o`));
+  const headerPath = path.join(outputDir, 'pupu-fonts.generated.h');
+  const fonts = [];
+  try {
+    for (let index = 0; index < PUPU_FONT_ASSETS.length; index += 1) {
+      const asset = PUPU_FONT_ASSETS[index];
+      const sourcePath = sourcePaths[index];
+      const assemblyPath = path.join(temporary, `pupu-font-${asset.id}.S`);
+      const objectPath = path.join(temporary, `pupu-font-${asset.id}.o`);
+      const quotedPath = sourcePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const assembly = `.section __DATA_CONST,__const\n.p2align 4\n.globl _${asset.symbol}\n.private_extern _${asset.symbol}\n_${asset.symbol}:\n.incbin "${quotedPath}"\n`;
+      fs.writeFileSync(assemblyPath, assembly);
+      execFileSync('xcrun', ['--sdk', 'macosx', 'clang', '-arch', arch, '-isysroot', sdkPath,
+        `-mmacosx-version-min=${deploymentTarget}`, '-x', 'assembler', '-c', assemblyPath, '-o', objectPath],
+      { stdio: 'pipe' });
+      // Reject an asset changed between fingerprinting and the assembler's file read.
+      readCanonical(asset);
+      fonts.push({ ...asset, objectSHA256: digest(fs.readFileSync(objectPath)) });
+    }
+    for (let index = 0; index < objectPaths.length; index += 1) {
+      fs.renameSync(path.join(temporary, path.basename(objectPaths[index])), objectPaths[index]);
+    }
+    fs.writeFileSync(path.join(temporary, path.basename(headerPath)), header);
+    fs.renameSync(path.join(temporary, path.basename(headerPath)), headerPath);
+  } finally {
+    fs.rmSync(temporary, { recursive: true, force: true });
+  }
+  return {
+    headerPath, objectPaths,
+    metadata: { arch, deploymentTarget, fonts,
+      generatorSHA256: digest(fs.readFileSync(__filename)), headerSHA256: digest(header) }
+  };
+}
+
+module.exports = { PUPU_FONT_ASSETS, generatePupuFonts };

@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/settings_storage_computer_use.test.js b/electron/tests/main/settings_storage_computer_use.test.js
+new file mode 100644
+index 0000000..d5227c0
+--- /dev/null
++++ b/electron/tests/main/settings_storage_computer_use.test.js
+@@ -0,0 +1 @@
++require("./settings_storage_computer_use.test.cjs");

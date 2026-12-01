@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/test-evaluate-long-run b/.claude/skills/test-evaluate-long-run
+new file mode 120000
+index 0000000..709cd1b
+--- /dev/null
++++ b/.claude/skills/test-evaluate-long-run
+@@ -0,0 +1 @@
++../../.agents/skills/test-evaluate-long-run
+\ No newline at end of file

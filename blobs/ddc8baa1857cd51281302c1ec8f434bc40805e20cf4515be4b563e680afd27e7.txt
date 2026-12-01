@@ -1,0 +1,7 @@
+diff --git a/public/electron.js b/public/electron.js
+new file mode 100644
+index 0000000..bd445eb
+--- /dev/null
++++ b/public/electron.js
+@@ -0,0 +1 @@
++require("../electron/main/index");

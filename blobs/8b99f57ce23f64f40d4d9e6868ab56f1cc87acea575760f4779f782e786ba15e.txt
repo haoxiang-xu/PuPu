@@ -1,0 +1,499 @@
+/* Closed, main-independent presentation protocol. DOM remains the authority in
+   P3; structural admission here does not authorize an action or an epoch. */
+const PROTOCOL_VERSION = 1;
+const MAX_WIRE_BYTES = 1024 * 1024;
+const PROTOCOL_ERROR_CODES = Object.freeze([
+  "UNSUPPORTED_PLATFORM", "FEATURE_OFF", "UNSUPPORTED_ARCH", "UNSUPPORTED_OS",
+  "NATIVE_MISSING", "NATIVE_LOAD_FAILED", "INCOMPATIBLE_NATIVE", "NATIVE_UNAVAILABLE",
+  "UNTRUSTED_SENDER", "INVALID_PROTOCOL", "STALE_EPOCH", "STALE_CHAT", "STALE_REVISION",
+  "STALE_VIEWPORT", "STALE_GEOMETRY", "VIEWPORT_MISMATCH", "NATIVE_FAILURE", "SHADOW_ONLY",
+  "ACTION_ID_CONFLICT", "RECEIPT_EXPIRED", "SNAPSHOT_REQUIRED", "SESSION_CLOSED", "BLOCKER_LIMIT",
+  "NOT_READY", "BLOCKED", "EDIT_PENDING", "COMPOSING", "BUSINESS_REJECTED", "ACTION_TIMEOUT",
+]);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CONTROL_PATTERN = /[\u0000-\u001f\u007f]/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const ATTACH_IDS = ["context_composition", "attach", "screenshot", "tools", "workspace", "link"];
+// Versioned, explicit IDs from LogoSVGs and UISVGs in the product manifest.
+// No dynamic React module, arbitrary plugin code, or URL is a wire icon.
+const ICON_IDS = Object.freeze([
+  "apple", "Anthropic", "apple_filled", "deepseek", "gemini", "github", "google", "kimi",
+  "linkedin", "linkedin_box", "linux", "material_ui", "mcp", "mini_ui", "notion", "ollama",
+  "open_ai", "slack", "unchain", "pupu", "windows", "add", "anchor", "arrow_down", "arrow_left",
+  "arrow_right", "arrow_up", "arrow_right_s", "at", "attachment", "book_open", "bot", "brain",
+  "branch", "btw", "calendar", "calendar_check", "chat", "chat_new", "check", "check_box_blank",
+  "check_box_checked", "check_box_indeterminate", "check_list", "circle", "close", "code", "command",
+  "color", "copy", "discover", "list_settings", "storefront", "bar_chart", "corner_down_left", "data",
+  "delete", "delete_input", "reset", "import_tray", "export_tray", "download", "download_cloud",
+  "draggable", "draft", "edit", "edit_box", "edit_pen", "education", "enter_key", "email", "error",
+  "eye_open", "eye_closed", "eyedropper", "file_edit", "flag", "forbid", "folder", "folder_2",
+  "folder_keyhole", "folder_new", "folder_open", "fullscreen", "fullscreen_exit", "fyi", "global",
+  "globe", "hammer", "hand", "heart", "heart_outline", "home", "information", "key", "link", "unlink",
+  "loader", "lock", "logout", "markdown", "marker", "map", "moon", "more", "mouse", "notification_on",
+  "notification_off", "pause", "passport", "paste", "pentagon", "phone", "play", "plug", "pin",
+  "poker_clubs", "poker_diamonds", "poker_hearts", "poker_spades", "puzzle_2", "question_mark", "redo",
+  "refresh", "rename", "route", "satisfied", "screenshot", "search", "server", "settings", "shape",
+  "shapes", "shield", "side_menu_bottom", "side_menu_close", "side_menu_left", "side_menu_right",
+  "side_menu_top", "skip_down", "skip_left", "skip_right", "skip_up", "queue_arrow", "stop", "stop_mini",
+  "stop_mini_filled", "subagent_pool", "subtract", "sun", "switch_case", "tab_key", "target", "terminal",
+  "text", "tool", "toolkit_pool", "undo", "upload_file", "cloud_upload", "user", "update", "upload",
+  "verified", "warning", "linux_close_button", "linux_maximize_button", "linux_minimize_button",
+  "linux_restore_button", "windows_close_button", "windows_maximize_button", "windows_minimize_button",
+  "windows_restore_button", "flow_chart",
+]);
+
+function invalidProtocol() {
+  const error = new Error("Invalid Liquid Glass protocol message");
+  error.code = "INVALID_PROTOCOL";
+  throw error;
+}
+
+function protocolRecord(fields) { return { type: "record", fields }; }
+function protocolText(max, min = 0, pattern = null, noControls = false) { return { type: "text", max, min, pattern, noControls }; }
+function protocolNumber(min = 0, max = Number.MAX_SAFE_INTEGER, integer = true) { return { type: "number", min, max, integer }; }
+function protocolArray(item, max, unique = null) { return { type: "array", item, max, unique }; }
+function protocolNullable(item) { return { type: "nullable", item }; }
+function protocolEnum(values) { return { type: "enum", values }; }
+function protocolVariant(key, variants) { return { type: "variant", key, variants }; }
+
+const ID = protocolText(512, 1, null, true);
+const LABEL = protocolText(512);
+const DETAIL = protocolText(4096);
+const DRAFT = protocolText(65536);
+const UUID = protocolText(36, 36, UUID_PATTERN);
+const BOOL = protocolEnum([true, false]);
+const COUNT = protocolNumber();
+const TOKENS = protocolNumber(1);
+const N_ID = protocolNullable(ID);
+const ICON_ID = protocolEnum(ICON_IDS);
+const N_ICON_ID = protocolNullable(ICON_ID);
+const N_COUNT = protocolNullable(COUNT);
+const N_TOKENS = protocolNullable(TOKENS);
+const COLOR = { type: "color" };
+const PRESSURE = protocolNullable(protocolNumber(0, Number.MAX_SAFE_INTEGER, false));
+const MOTION = protocolRecord({ reduceMotion: BOOL });
+const ERROR = protocolRecord({ code: protocolEnum(PROTOCOL_ERROR_CODES), message: DETAIL });
+const N_ERROR = protocolNullable(ERROR);
+const REASON = protocolEnum(["extension_missing", "extension_invalid"]);
+const N_REASON = protocolNullable(REASON);
+const COVERAGE_STATUS = protocolEnum(["complete", "partial"]);
+const QUALITY = protocolEnum(["reconciled_estimate", "estimated", "partial"]);
+const PROVIDER_QUALITY = protocolEnum(["reported", "unavailable"]);
+const ATTACH_LAYOUT = protocolRecord({
+  version: protocolEnum([1]), order: protocolArray(protocolEnum(ATTACH_IDS), 6, true),
+  hidden: protocolArray(protocolEnum(ATTACH_IDS), 6, true),
+});
+const ICON = protocolVariant("kind", {
+  none: protocolRecord({ kind: protocolEnum(["none"]) }),
+  builtin: protocolRecord({ kind: protocolEnum(["builtin"]), iconId: ICON_ID, color: protocolNullable(COLOR), backgroundColor: protocolNullable(COLOR) }),
+  emoji: protocolRecord({ kind: protocolEnum(["emoji"]), emoji: protocolText(64, 1, null, true) }),
+  asset: protocolRecord({ kind: protocolEnum(["asset"]), assetToken: UUID, mimeType: protocolEnum(["image/svg+xml", "image/png", "image/jpeg"]), displayScale: protocolNumber(0.5, 1, false) }),
+});
+const MODEL = protocolRecord({ id: ID, label: LABEL, triggerLabel: LABEL, disabled: BOOL });
+const MODEL_GROUP = protocolRecord({
+  id: ID, label: LABEL, iconId: N_ICON_ID, isCustom: BOOL, badge: protocolNullable(LABEL),
+  collapsed: BOOL, items: protocolArray(MODEL, 4096, "id"),
+});
+const TOOLKIT = protocolRecord({
+  id: ID, label: LABEL, description: protocolNullable(DETAIL), search: protocolNullable(DETAIL), icon: ICON,
+  disabled: BOOL, capabilityRequirements: protocolArray(ID, 64, true), settingsKind: N_ID,
+});
+const WORKSPACE = protocolRecord({ id: ID, label: LABEL, description: protocolNullable(DETAIL), search: protocolNullable(DETAIL) });
+const COMMAND = protocolRecord({ id: ID, description: DETAIL, iconId: N_ICON_ID, sourceLabel: protocolNullable(LABEL), sourceToolkitId: N_ID });
+const COMMAND_NODE = protocolVariant("kind", {
+  folder: protocolRecord({ kind: protocolEnum(["folder"]), id: ID, label: LABEL, parentId: N_ID, childIds: protocolArray(ID, 4096, true) }),
+  command: protocolRecord({ kind: protocolEnum(["command"]), id: ID, commandId: ID, parentId: N_ID }),
+});
+const SUBTYPE = protocolRecord({ id: ID, categoryId: ID, tokens: COUNT, sourceCount: COUNT });
+const CONTEXT_GROUP = protocolRecord({
+  id: ID, label: LABEL, color: COLOR, tokens: COUNT, sourceCount: COUNT,
+  share: protocolNullable(protocolNumber(0, 1, false)), subtypes: protocolArray(SUBTYPE, 4096, "id"),
+});
+const CONTEXT_COMMON = {
+  available: protocolEnum([true]), reason: N_REASON, providerTotalQuality: PROVIDER_QUALITY,
+  compositionQuality: QUALITY, attributedTokens: COUNT, residualTokens: N_COUNT,
+  groups: protocolArray(CONTEXT_GROUP, 64, "id"),
+};
+const UNAVAILABLE_VIEW = protocolRecord({ available: protocolEnum([false]), reason: REASON });
+const MODEL_VIEW = protocolVariant("available", {
+  false: UNAVAILABLE_VIEW,
+  true: protocolRecord({
+    ...CONTEXT_COMMON, providerInputTokens: N_COUNT,
+    coverage: protocolRecord({ status: COVERAGE_STATUS, manifest_items: COUNT, matched_items: COUNT, wire_surfaces: COUNT, matched_surfaces: COUNT }),
+    contextWindowTokens: N_TOKENS, percentageAvailable: BOOL, windowPressure: PRESSURE,
+  }),
+});
+const RUN_TREE_VIEW = protocolVariant("available", {
+  false: UNAVAILABLE_VIEW,
+  true: protocolRecord({ ...CONTEXT_COMMON, callCount: COUNT, agentCount: COUNT, deliveredInputTokens: N_COUNT, coverageStatus: COVERAGE_STATUS }),
+});
+const SNAPSHOT = protocolRecord({
+  protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, revision: COUNT,
+  value: protocolRecord({
+    draft: protocolRecord({ text: DRAFT, confirmedEditRevision: COUNT }),
+    status: protocolRecord({
+      canStop: BOOL, sendDisabled: BOOL, modelSelectDisabled: BOOL, toolSelectDisabled: BOOL,
+      attachmentsEnabled: BOOL, attachmentsDisabledReason: DETAIL, showAttachments: BOOL,
+      showModelSelector: BOOL, showToolSelector: BOOL, showWorkspaceSelector: BOOL, hasActiveAgentRecipe: BOOL,
+    }),
+    selections: protocolRecord({ modelId: N_ID, reasoningEffort: N_ID, contextWindowTokens: N_TOKENS,
+      toolkitIds: protocolArray(ID, 256, true), workspaceIds: protocolArray(ID, 256, true), recipeName: ID }),
+    options: protocolRecord({
+      models: protocolArray(MODEL_GROUP, 128, "id"), reasoningEfforts: protocolArray(ID, 64, true),
+      defaultReasoningEffort: N_ID, contextWindowPresets: protocolArray(TOKENS, 128, true),
+      defaultContextWindow: N_TOKENS, maxContextWindow: N_TOKENS,
+      toolkits: protocolArray(TOOLKIT, 1024, "id"), workspaces: protocolArray(WORKSPACE, 1024, "id"),
+      commands: protocolArray(COMMAND, 4096, "id"),
+      commandFolders: protocolRecord({ roots: protocolArray(ID, 4096, true), nodes: protocolArray(COMMAND_NODE, 4096, "id") }),
+    }),
+    attachments: protocolRecord({
+      items: protocolArray(protocolRecord({ id: ID, name: LABEL, removable: BOOL }), 5, "id"),
+      queue: protocolArray(protocolRecord({ id: ID, text: DRAFT, status: protocolEnum(["queued", "relayed"]), undoAllowed: BOOL }), 256, "id"),
+    }),
+    context: protocolRecord({
+      usage: protocolNullable(protocolRecord({ inputTokens: COUNT, cacheReadTokens: N_COUNT, cacheWriteTokens: N_COUNT,
+        uncachedTokens: N_COUNT, callCount: COUNT, provider: protocolText(512, 0, null, true), model: protocolText(512, 0, null, true), contextWindowTokens: N_TOKENS,
+        windowPressure: PRESSURE, percentageAvailable: BOOL })),
+      modelCalls: protocolArray(protocolRecord({ id: ID, provider: ID, model: ID, iteration: COUNT, retryOrdinal: COUNT,
+        status: protocolEnum(["completed", "failed", "uncertain"]), view: MODEL_VIEW }), 1024, "id"),
+      runTree: protocolNullable(RUN_TREE_VIEW),
+    }),
+    hold: protocolNullable(protocolRecord({ operationId: ID, message: DETAIL, canDiscard: BOOL })),
+    presentation: protocolRecord({
+      placeholder: DETAIL, disclaimer: protocolNullable(DETAIL), locale: ID, appearance: protocolEnum(["dark", "light"]),
+      font: protocolRecord({ family: protocolText(512, 1, null, true) }),
+      colors: protocolRecord({ text: COLOR, highlight: COLOR, surface: COLOR, background: COLOR, border: COLOR }),
+      attachLayout: ATTACH_LAYOUT, motion: MOTION,
+    }),
+  }),
+});
+const ACTION_PAYLOADS = {
+  "draft.edit": protocolRecord({ editRevision: COUNT, text: DRAFT, selectionStart: COUNT, selectionEnd: COUNT, isComposing: BOOL }),
+  "turn.send": protocolRecord({ requiredEditRevision: COUNT }),
+  "turn.stop": protocolRecord({}), "attachment.pick": protocolRecord({}),
+  "attachment.screenshot": protocolRecord({}), "attachment.link": protocolRecord({}),
+  "attachment.drop": protocolRecord({ fileTokens: protocolArray(UUID, 5, true) }),
+  "attachment.remove": protocolRecord({ attachmentId: ID }),
+  "model.select": protocolRecord({ modelId: ID }), "model.group-toggle": protocolRecord({ groupId: ID }),
+  "reasoning.select": protocolRecord({ effort: N_ID }), "context-window.select": protocolRecord({ tokens: N_TOKENS }),
+  "toolkits.select": protocolRecord({ toolkitIds: protocolArray(ID, 256, true) }),
+  "workspaces.select": protocolRecord({ workspaceIds: protocolArray(ID, 256, true) }),
+  "workspaces.manage.open": protocolRecord({}), "recipe.select": protocolRecord({ recipeName: ID }),
+  "catalog.refresh": protocolRecord({ catalog: protocolEnum(["models", "toolkits"]), reason: protocolEnum(["selector_opened", "catalog_changed"]) }),
+  "organizer.open": protocolRecord({}), "context-composition.open": protocolRecord({}),
+  "interject.undo": protocolRecord({ queueItemId: ID }),
+  "turn-mutation.retry": protocolRecord({ operationId: ID }), "turn-mutation.discard": protocolRecord({ operationId: ID }),
+  "attach-layout.replace": ATTACH_LAYOUT, "focus.request": protocolRecord({ target: protocolEnum(["composer"]) }),
+};
+const ACTION_ENVELOPE = { protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, actionId: UUID, baseRevision: COUNT };
+const ACTION_VARIANTS = {};
+for (const kind of Object.keys(ACTION_PAYLOADS)) {
+  ACTION_VARIANTS[kind] = protocolRecord({ ...ACTION_ENVELOPE, kind: protocolEnum([kind]), payload: ACTION_PAYLOADS[kind] });
+}
+const ACTION = protocolVariant("kind", ACTION_VARIANTS);
+const RECEIPT_QUERY = protocolRecord({ protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, queryId: UUID, actionId: UUID });
+const RESYNC_REQUEST = protocolRecord({ protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, requestId: UUID, lastSeenRevision: COUNT, latestEditRevision: COUNT });
+const XY = protocolNumber(-16384, 16384, false);
+const DIMENSION = protocolNumber(0, 16384, false);
+const RECT_FIELDS = { x: XY, y: XY, width: DIMENSION, height: DIMENSION };
+const LAYOUT = protocolRecord({
+  protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, viewportRevision: COUNT, geometryRevision: COUNT,
+  units: protocolEnum(["dip"]),
+  anchor: protocolRecord({ kind: protocolEnum(["home", "conversation"]), viewportWidth: DIMENSION, viewportHeight: DIMENSION,
+    zoom: protocolNumber(0.25, 5, false), scale: protocolNumber(0.5, 4, false), leftInset: DIMENSION, rightInset: DIMENSION,
+    bottomInset: DIMENSION, minWidth: DIMENSION, maxWidth: DIMENSION, composerHeight: DIMENSION,
+    attachWidth: DIMENSION, attachHeight: DIMENSION, gap: DIMENSION }),
+  surfaces: protocolArray(protocolRecord({ id: protocolEnum(["composer", "attach-panel"]), ...RECT_FIELDS,
+    cornerRadius: DIMENSION, style: protocolEnum(["clear", "regular"]), tint: protocolNullable(COLOR), groupId: ID }), 2, "id"),
+  foreground: protocolRecord({ bounds: protocolRecord(RECT_FIELDS), hitRegions: protocolArray(protocolRecord({ id: ID, ...RECT_FIELDS }), 64, "id") }),
+  appearance: protocolEnum(["dark", "light"]), motion: MOTION,
+});
+const BLOCKER = protocolRecord({ protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, token: UUID, kind: protocolEnum(["modal"]), blocked: BOOL });
+const RECEIPT_IDENTITY = { protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, actionId: UUID };
+const EDIT_ACK = protocolRecord({ ...RECEIPT_IDENTITY, editRevision: COUNT, status: protocolEnum(["applied", "rejected"]), committedRevision: COUNT, error: N_ERROR });
+// P3 has no business result producer; null is the only admitted result in v1.
+const ACTION_RECEIPT = protocolRecord({ ...RECEIPT_IDENTITY, status: protocolEnum(["pending", "completed", "rejected"]), committedRevision: COUNT, result: protocolEnum([null]), error: N_ERROR });
+const RECEIPT_REPLY = protocolRecord({ ...RECEIPT_IDENTITY, queryId: UUID, status: protocolEnum(["known", "unknown", "expired"]), receipt: protocolNullable(ACTION_RECEIPT) });
+const RESYNC_REPLY = protocolRecord({ protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: UUID, chatId: ID, requestId: UUID,
+  status: protocolEnum(["ready", "rejected"]), snapshot: protocolNullable(SNAPSHOT), error: N_ERROR });
+const STATUS = protocolRecord({ protocolVersion: protocolEnum([PROTOCOL_VERSION]), windowEpoch: protocolNullable(UUID),
+  status: protocolEnum(["shadow", "dom", "native"]), reason: protocolNullable(protocolEnum(PROTOCOL_ERROR_CODES)), chatId: N_ID,
+  revision: COUNT, viewportRevision: COUNT, geometryRevision: COUNT, foregroundControls: BOOL });
+
+function assertProtocolPlainObject(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) invalidProtocol();
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) invalidProtocol();
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (typeof key !== "string" || FORBIDDEN_KEYS.has(key) || !descriptor.enumerable || !("value" in descriptor)) invalidProtocol();
+  }
+}
+
+function assertProtocolWireValue(value, depth = 0, ancestors = new Set(), budget = { nodes: 0, bytes: 0 }) {
+  if (depth > 32 || ++budget.nodes > 100000) invalidProtocol();
+  if (value === null || typeof value === "boolean") return;
+  if (typeof value === "number") { if (!Number.isFinite(value)) invalidProtocol(); return; }
+  if (typeof value === "string") {
+    if (value.length > MAX_WIRE_BYTES) invalidProtocol();
+    budget.bytes += Buffer.byteLength(value, "utf8");
+    if (budget.bytes > MAX_WIRE_BYTES) invalidProtocol();
+    return;
+  }
+  if (typeof value !== "object" || ancestors.has(value)) invalidProtocol();
+  ancestors.add(value);
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype || value.length > 65536) invalidProtocol();
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== value.length + 1) invalidProtocol();
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !descriptor.enumerable || !("value" in descriptor)) invalidProtocol();
+      assertProtocolWireValue(descriptor.value, depth + 1, ancestors, budget);
+    }
+  } else {
+    assertProtocolPlainObject(value);
+    for (const key of Object.keys(value)) {
+      budget.bytes += Buffer.byteLength(key, "utf8");
+      if (budget.bytes > MAX_WIRE_BYTES) invalidProtocol();
+      assertProtocolWireValue(Object.getOwnPropertyDescriptor(value, key).value, depth + 1, ancestors, budget);
+    }
+  }
+  ancestors.delete(value);
+}
+
+function assertWireSize(value) {
+  try {
+    assertProtocolWireValue(value);
+    if (Buffer.byteLength(JSON.stringify(value), "utf8") > MAX_WIRE_BYTES) invalidProtocol();
+    return value;
+  } catch (_error) { invalidProtocol(); }
+}
+
+function assertProtocolUnique(values, key = true) {
+  const seen = new Set();
+  for (const value of values) {
+    const id = key === true ? value : value[key];
+    if (seen.has(id)) invalidProtocol();
+    seen.add(id);
+  }
+}
+
+function assertProtocolColor(value) {
+  if (typeof value !== "string" || value.length > 256) invalidProtocol();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value)) return;
+  const match = /^(rgb|rgba)\(([^()]*)\)$/.exec(value);
+  if (!match) invalidProtocol();
+  const components = match[2].split(",");
+  if (components.length !== (match[1] === "rgba" ? 4 : 3)) invalidProtocol();
+  for (let index = 0; index < components.length; index += 1) {
+    const component = components[index].trim();
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(component)) invalidProtocol();
+    const number = Number(component);
+    if (!Number.isFinite(number) || number < 0 || number > (index === 3 ? 1 : 255)) invalidProtocol();
+  }
+}
+
+function assertProtocolShape(value, schema) {
+  if (schema.type === "color") { assertProtocolColor(value); return; }
+  if (schema.type === "nullable") { if (value !== null) assertProtocolShape(value, schema.item); return; }
+  if (schema.type === "enum") { if (!schema.values.includes(value)) invalidProtocol(); return; }
+  if (schema.type === "text") {
+    if (typeof value !== "string" || value.length < schema.min || value.length > schema.max ||
+        (schema.pattern && !schema.pattern.test(value)) || (schema.noControls && CONTROL_PATTERN.test(value))) invalidProtocol();
+    return;
+  }
+  if (schema.type === "number") {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < schema.min || value > schema.max ||
+        (schema.integer && !Number.isSafeInteger(value))) invalidProtocol();
+    return;
+  }
+  if (schema.type === "array") {
+    if (!Array.isArray(value) || value.length > schema.max) invalidProtocol();
+    for (const item of value) assertProtocolShape(item, schema.item);
+    if (schema.unique) assertProtocolUnique(value, schema.unique);
+    return;
+  }
+  assertProtocolPlainObject(value);
+  if (schema.type === "variant") {
+    const discriminator = value[schema.key];
+    if ((typeof discriminator !== "string" && typeof discriminator !== "boolean") ||
+        !Object.prototype.hasOwnProperty.call(schema.variants, String(discriminator))) invalidProtocol();
+    assertProtocolShape(value, schema.variants[String(discriminator)]);
+    return;
+  }
+  const expected = Object.keys(schema.fields);
+  if (Object.keys(value).length !== expected.length) invalidProtocol();
+  for (const key of expected) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) invalidProtocol();
+    assertProtocolShape(value[key], schema.fields[key]);
+  }
+}
+
+function validateProtocolEnvelope(value, schema) {
+  try { assertWireSize(value); assertProtocolShape(value, schema); return value; }
+  catch (_error) { invalidProtocol(); }
+}
+
+function assertProtocolAttachLayout(layout) {
+  if (layout.order.length !== ATTACH_IDS.length) invalidProtocol();
+}
+
+function assertProtocolCommandTree(commands, tree) {
+  const nodes = new Map(tree.nodes.map((node) => [node.id, node]));
+  const commandsById = new Set(commands.map((command) => command.id));
+  const expectedParents = new Map(tree.roots.map((id) => [id, null]));
+  for (const node of tree.nodes) {
+    if (node.kind === "command" && !commandsById.has(node.commandId)) invalidProtocol();
+    if (node.kind === "folder") for (const id of node.childIds) {
+      if (expectedParents.has(id)) invalidProtocol();
+      expectedParents.set(id, node.id);
+    }
+  }
+  if (nodes.size !== expectedParents.size) invalidProtocol();
+  for (const [id, parentId] of expectedParents) {
+    if (!nodes.has(id) || nodes.get(id).parentId !== parentId) invalidProtocol();
+  }
+  const visited = new Set();
+  const stack = [...tree.roots];
+  while (stack.length) {
+    const id = stack.pop();
+    if (visited.has(id)) invalidProtocol();
+    visited.add(id);
+    const node = nodes.get(id);
+    if (node.kind === "folder") stack.push(...node.childIds);
+  }
+  if (visited.size !== nodes.size) invalidProtocol();
+}
+
+function assertProtocolContextGroups(groups) {
+  let tokens = 0;
+  let sources = 0;
+  for (const group of groups) {
+    let subtypeTokens = 0;
+    let subtypeSources = 0;
+    if (group.tokens === 0 || group.sourceCount === 0 || group.subtypes.length === 0) invalidProtocol();
+    for (const subtype of group.subtypes) {
+      if (subtype.tokens === 0 || subtype.sourceCount === 0) invalidProtocol();
+      subtypeTokens += subtype.tokens;
+      subtypeSources += subtype.sourceCount;
+      if (!Number.isSafeInteger(subtypeTokens) || !Number.isSafeInteger(subtypeSources)) invalidProtocol();
+    }
+    if (subtypeTokens !== group.tokens || subtypeSources !== group.sourceCount) invalidProtocol();
+    tokens += group.tokens;
+    sources += group.sourceCount;
+    if (!Number.isSafeInteger(tokens) || !Number.isSafeInteger(sources)) invalidProtocol();
+  }
+  return { tokens, sources };
+}
+
+function assertProtocolModelView(view) {
+  if (!view.available) return;
+  const totals = assertProtocolContextGroups(view.groups);
+  const coverage = view.coverage;
+  if (view.reason !== null || totals.tokens !== view.attributedTokens || totals.sources !== coverage.matched_items ||
+      coverage.wire_surfaces > 4 || coverage.matched_surfaces > 4 ||
+      coverage.matched_items > coverage.manifest_items || coverage.matched_surfaces > coverage.wire_surfaces) invalidProtocol();
+  const complete = coverage.matched_items === coverage.manifest_items && coverage.matched_surfaces === coverage.wire_surfaces;
+  if ((coverage.status === "complete") !== complete ||
+      (view.providerTotalQuality === "reported") !== (view.providerInputTokens !== null)) invalidProtocol();
+  if (view.compositionQuality === "reconciled_estimate") {
+    if (!complete || view.residualTokens === null || view.providerInputTokens === null ||
+        view.attributedTokens > view.providerInputTokens || view.residualTokens !== view.providerInputTokens - view.attributedTokens) invalidProtocol();
+  } else if (view.residualTokens !== null || (view.compositionQuality === "estimated") !== complete) invalidProtocol();
+  const percentageAvailable = view.compositionQuality === "reconciled_estimate" && view.contextWindowTokens !== null;
+  if (view.percentageAvailable !== percentageAvailable) invalidProtocol();
+  const pressure = view.providerInputTokens !== null && view.contextWindowTokens !== null
+    ? view.providerInputTokens / view.contextWindowTokens : null;
+  if (view.windowPressure !== pressure) invalidProtocol();
+  for (const group of view.groups) {
+    const share = percentageAvailable && view.providerInputTokens > 0 ? group.tokens / view.providerInputTokens : null;
+    if (group.share !== share) invalidProtocol();
+  }
+}
+
+function assertProtocolRunTree(view) {
+  if (!view || !view.available) return;
+  const totals = assertProtocolContextGroups(view.groups);
+  if (totals.tokens !== view.attributedTokens || view.callCount === 0 || view.agentCount === 0 || view.agentCount > view.callCount ||
+      (view.providerTotalQuality === "reported") !== (view.deliveredInputTokens !== null)) invalidProtocol();
+  for (const group of view.groups) if (group.share !== null) invalidProtocol();
+  const complete = view.coverageStatus === "complete";
+  if (complete && view.reason !== null) invalidProtocol();
+  if (view.compositionQuality === "reconciled_estimate") {
+    if (!complete || view.deliveredInputTokens === null || view.residualTokens === null ||
+        view.attributedTokens > view.deliveredInputTokens || view.residualTokens !== view.deliveredInputTokens - view.attributedTokens) invalidProtocol();
+  } else if (view.residualTokens !== null || (view.compositionQuality === "estimated") !== complete) invalidProtocol();
+}
+
+function assertProtocolSnapshotSemantics(value) {
+  const models = value.options.models.flatMap((group) => group.items);
+  if (models.length > 4096) invalidProtocol();
+  assertProtocolUnique(models, "id");
+  assertProtocolAttachLayout(value.presentation.attachLayout);
+  assertProtocolCommandTree(value.options.commands, value.options.commandFolders);
+  for (const item of value.attachments.queue) if (item.status === "relayed" && item.undoAllowed) invalidProtocol();
+  for (const call of value.context.modelCalls) assertProtocolModelView(call.view);
+  assertProtocolRunTree(value.context.runTree);
+}
+
+function validateSnapshot(value) {
+  validateProtocolEnvelope(value, SNAPSHOT);
+  assertProtocolSnapshotSemantics(value.value);
+  return value;
+}
+function validateAction(value) {
+  validateProtocolEnvelope(value, ACTION);
+  if (value.kind === "draft.edit" && (value.payload.selectionStart > value.payload.selectionEnd || value.payload.selectionEnd > value.payload.text.length)) invalidProtocol();
+  if (value.kind === "attach-layout.replace") assertProtocolAttachLayout(value.payload);
+  return value;
+}
+function validateReceiptQuery(value) { return validateProtocolEnvelope(value, RECEIPT_QUERY); }
+function validateResyncRequest(value) { return validateProtocolEnvelope(value, RESYNC_REQUEST); }
+function validateLayout(value) {
+  validateProtocolEnvelope(value, LAYOUT);
+  if (value.anchor.minWidth > value.anchor.maxWidth) invalidProtocol();
+  return value;
+}
+function validateBlocker(value) { return validateProtocolEnvelope(value, BLOCKER); }
+function validateEditAck(value) {
+  validateProtocolEnvelope(value, EDIT_ACK);
+  if ((value.status === "rejected") !== (value.error !== null)) invalidProtocol();
+  return value;
+}
+function validateActionReceipt(value) {
+  validateProtocolEnvelope(value, ACTION_RECEIPT);
+  if ((value.status === "rejected") !== (value.error !== null)) invalidProtocol();
+  return value;
+}
+function validateReceiptReply(value) {
+  validateProtocolEnvelope(value, RECEIPT_REPLY);
+  if ((value.status === "known") !== (value.receipt !== null)) invalidProtocol();
+  if (value.receipt) {
+    validateActionReceipt(value.receipt);
+    if (value.receipt.windowEpoch !== value.windowEpoch || value.receipt.chatId !== value.chatId || value.receipt.actionId !== value.actionId) invalidProtocol();
+  }
+  return value;
+}
+function validateResyncReply(value) {
+  validateProtocolEnvelope(value, RESYNC_REPLY);
+  if (value.status === "ready") {
+    if (value.snapshot === null || value.error !== null) invalidProtocol();
+    validateSnapshot(value.snapshot);
+    if (value.snapshot.windowEpoch !== value.windowEpoch || value.snapshot.chatId !== value.chatId) invalidProtocol();
+  } else if (value.snapshot !== null || value.error === null) invalidProtocol();
+  return value;
+}
+function validateStatus(value) {
+  validateProtocolEnvelope(value, STATUS);
+  if (value.status !== "dom" && value.windowEpoch === null) invalidProtocol();
+  if ((value.status === "native" && (!value.foregroundControls || value.reason !== null)) ||
+    (value.status === "dom" && value.foregroundControls)) invalidProtocol();
+  return value;
+}
+
+module.exports = {
+  PROTOCOL_VERSION, MAX_WIRE_BYTES, PROTOCOL_ERROR_CODES, assertWireSize,
+  validateSnapshot, validateAction, validateReceiptQuery, validateResyncRequest, validateLayout,
+  validateBlocker, validateEditAck, validateActionReceipt, validateReceiptReply, validateResyncReply, validateStatus,
+};

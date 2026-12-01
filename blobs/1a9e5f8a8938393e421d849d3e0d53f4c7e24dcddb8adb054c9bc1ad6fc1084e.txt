@@ -1,0 +1,21 @@
+diff --git a/electron/preload/bridges/ollama_library_bridge.js b/electron/preload/bridges/ollama_library_bridge.js
+new file mode 100644
+index 0000000..3120348
+--- /dev/null
++++ b/electron/preload/bridges/ollama_library_bridge.js
+@@ -0,0 +1,15 @@
++const { CHANNELS } = require("../../shared/channels");
++
++const createOllamaLibraryBridge = (ipcRenderer) => ({
++  search: (query, category, sort) =>
++    ipcRenderer.invoke(CHANNELS.OLLAMA.LIBRARY_SEARCH, {
++      query,
++      category,
++      sort,
++    }),
++  tags: (name) => ipcRenderer.invoke(CHANNELS.OLLAMA.LIBRARY_TAGS, { name }),
++});
++
++module.exports = {
++  createOllamaLibraryBridge,
++};

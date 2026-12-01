@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/release-qa.yml b/.github/workflows/release-qa.yml
+index 79d70e74..3275e958 100644
+--- a/.github/workflows/release-qa.yml
++++ b/.github/workflows/release-qa.yml
+@@ -71,7 +71,7 @@ jobs:
+         if: env.QA_MODE == 'release-candidate'
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+ 
+       - name: Checkout release environment verifier
+         if: env.QA_MODE == 'release-candidate'

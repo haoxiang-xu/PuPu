@@ -1,0 +1,11 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-stopped.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-stopped.json
+new file mode 100644
+index 0000000..7a06a0a
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-stopped.json
+@@ -0,0 +1,4 @@
++{
++  "session_id": "chat-1789171864596-0b9fbabf860b48",
++  "status": "none"
++}
+\ No newline at end of file

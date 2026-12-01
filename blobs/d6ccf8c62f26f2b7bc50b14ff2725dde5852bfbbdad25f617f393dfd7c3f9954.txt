@@ -1,0 +1,25 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+index 030b0df..b2e55b1 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+@@ -6,7 +6,7 @@ import {
+   save_draft,
+ } from "./skeleton_resources";
+ import { legacy_conversion_plan } from "./legacy_conversion";
+-import { new_agent_document } from "./skeleton_graph_edits";
++import { new_agent_document, new_workflow_document } from "./skeleton_graph_edits";
+ import {
+   can_save,
+   can_convert_legacy_pools,
+@@ -74,8 +74,10 @@ export default function useSkeletonResource() {
+     [apply],
+   );
+ 
++  /* A new draft is an Agent unless the caller asks for a Workflow (#357 G7). */
+   const create = useCallback((args) => {
+-    const result = new_agent_document(args);
++    const { kind, ...named } = args && typeof args === "object" ? args : {};
++    const result = kind === "workflow" ? new_workflow_document(named) : new_agent_document(args);
+     if (result.ok) apply((current) => draft_created(current, result.document));
+     return result;
+   }, [apply]);

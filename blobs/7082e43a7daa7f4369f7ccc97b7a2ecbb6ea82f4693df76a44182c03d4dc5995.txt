@@ -1,0 +1,33 @@
+diff --git a/src/BUILTIN_COMPONENTs/mini_react/use_reduced_motion.js b/src/BUILTIN_COMPONENTs/mini_react/use_reduced_motion.js
+new file mode 100644
+index 0000000..ea09d0f
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/mini_react/use_reduced_motion.js
+@@ -0,0 +1,27 @@
++import { useEffect, useState } from "react";
++
++const QUERY = "(prefers-reduced-motion: reduce)";
++
++const useReducedMotion = () => {
++  const [reduced, setReduced] = useState(() =>
++    typeof window !== "undefined" && window.matchMedia
++      ? window.matchMedia(QUERY).matches
++      : false,
++  );
++
++  useEffect(() => {
++    if (typeof window === "undefined" || !window.matchMedia) return;
++    const mql = window.matchMedia(QUERY);
++    const onChange = (e) => setReduced(e.matches);
++    if (mql.addEventListener) mql.addEventListener("change", onChange);
++    else mql.addListener(onChange);
++    return () => {
++      if (mql.removeEventListener) mql.removeEventListener("change", onChange);
++      else mql.removeListener(onChange);
++    };
++  }, []);
++
++  return reduced;
++};
++
++export default useReducedMotion;

@@ -1,0 +1,93 @@
+diff --git a/unchain_runtime/server/skeleton_code_closure.py b/unchain_runtime/server/skeleton_code_closure.py
+index fcac3fd..2f178cd 100644
+--- a/unchain_runtime/server/skeleton_code_closure.py
++++ b/unchain_runtime/server/skeleton_code_closure.py
+@@ -46,15 +46,17 @@ def _at_document(document, path):
+     for offset in range(0, len(path), 7):
+         part = path[offset:offset + 7]
+         if (part[0] != 'nodes' or type(part[1]) is not int or part[1] < 0
+-                or part[2:4] != ['config', 'subagents'] or type(part[4]) is not int or part[4] < 0
+-                or part[5:] != ['source', 'document']):
++                or part[2] != 'config' or type(part[4]) is not int or part[4] < 0
++                or (part[3], part[5], part[6]) not in [
++                    ('subagents', 'source', 'document'), ('hooks', 'workflow', 'document')]):
+             _fail()
+         try:
+             pool = current['nodes'][part[1]]
+-            entry = pool['config']['subagents'][part[4]]
+-            if pool['type'] != 'subagent_pool' or entry['source']['kind'] != 'embedded':
++            entry = pool['config'][part[3]][part[4]]
++            expected = 'subagent_pool' if part[3] == 'subagents' else 'hooks_pool'
++            if pool['type'] != expected or entry[part[5]]['kind'] != 'embedded':
+                 _fail()
+-            current = entry['source']['document']
++            current = entry[part[5]]['document']
+         except (KeyError, IndexError, TypeError):
+             _fail()
+     return current
+@@ -70,6 +72,14 @@ def _locations(selection, workflows, owners):
+                 _fail('managed_source_owner_mismatch')
+             result.append({'document_id': document['id'], 'definition_digest': value['definition_digest'],
+                            'owner_index': index[key], 'document_path': prefix})
++        from skeleton_embedded_hooks import embedded_hook_bodies
++        for address, body in embedded_hook_bodies(document, include_disabled=True):
++            if _code_nodes(body):
++                if prefix is None:
++                    _fail('managed_source_owner_mismatch')
++                body_plan = prepare_workflow(body)
++                result.append({'document_id': body['id'], 'definition_digest': execution_definition_digest(body_plan),
++                    'owner_index': index[key], 'document_path': prefix + address})
+         for child in value['subagents']:
+             if child['source_kind'] == 'agent_ref':
+                 visit(child, ('resource', child['agent_id'], child['edit_token']), [])
+@@ -99,20 +109,41 @@ def _locations(selection, workflows, owners):
+ 
+ def _documents(selection, workflows):
+     result = {}
++    def owned_hooks(body):
++        from skeleton_embedded_hooks import embedded_hook_bodies
++        for _address, child in embedded_hook_bodies(body, include_disabled=True):
++            plan = prepare_workflow(child)
++            key = (plan.document_id, execution_definition_digest(plan))
++            if key in result and result[key] != child:
++                _fail('managed_source_owner_mismatch')
++            result[key] = child
+     def visit(value):
+         key = (value['document']['id'], value['definition_digest'])
+         prior = result.get(key)
+         if prior is not None and prior != value['document']:
+             _fail('managed_source_owner_mismatch')
+         result[key] = value['document']
++        owned_hooks(value['document'])
+         for child in value['subagents']:
+             visit(child)
+     visit(selection.to_dict())
+     for row in workflows.to_dict()['workflows']:
+         result[(row['document']['id'], row['definition_digest'])] = row['document']
++        owned_hooks(row['document'])
+     return result
+ 
+ 
++def _active_owned_path(document, path):
++    """Disabled owned bodies are retained but acquire no execution capability."""
++    current = document
++    for offset in range(0, len(path), 7):
++        part = path[offset:offset + 7]
++        if part[3] == 'hooks' and current['nodes'][part[1]]['config']['hooks'][part[4]].get('enabled') is False:
++            return False
++        current = _at_document(current, part)
++    return True
++
++
+ @dataclass(frozen=True)
+ class FrozenSkeletonCodeClosure:
+     _canonical: bytes
+@@ -224,6 +255,8 @@ class FrozenSkeletonCodeClosure:
+         for binding in value['bindings']:
+             owner = value['owners'][binding['owner_index']]
+             prefix = binding['document_path']
++            if not _active_owned_path(owner['document'], prefix):
++                continue
+             document = _at_document(owner['document'], prefix)
+             by_path = {tuple(row['node_path']): row['sha256'] for row in owner['sources_manifest']['entries']}
+             for index, node in _code_nodes(document):

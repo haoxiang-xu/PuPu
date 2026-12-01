@@ -1,0 +1,12 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-stale.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-stale.json
+new file mode 100644
+index 0000000..852504a
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-stale.json
+@@ -0,0 +1,5 @@
++{
++  "rejected": true,
++  "message": "Error invoking remote method 'unchain:tool-confirmation': Error: session_guard_graph_owner_missing: Graph interaction has no authoritative coordinator binding",
++  "code": ""
++}
+\ No newline at end of file

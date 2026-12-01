@@ -1,0 +1,24 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
+index 93ddc755..a3549c7d 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.test.js
+@@ -328,8 +328,8 @@ describe("add_node", () => {
+   test("offers exactly the native types with business editors", () => {
+     /* #351 adds If / Else and Switch / Case together with their editors
+        (branch_section.js); the list stays exact. */
+-    /* #352 adds Tool Call and Skill Read, #357 adds Code and Workflow Call; the list stays exact. */
+-    expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool", "if_else", "switch_case", "tool_call", "skill_read", "code", "workflow_call"]);
++    /* #352 adds Tool Call and Skill Read, #357 adds Code, Workflow Call and Hooks Pool; the list stays exact. */
++    expect([...ADDABLE_NODE_TYPES]).toEqual(["toolkit_pool", "agent", "subagent_pool", "if_else", "switch_case", "tool_call", "skill_read", "code", "workflow_call", "hooks_pool"]);
+     expect(Object.isFrozen(ADDABLE_NODE_TYPES)).toBe(true);
+   });
+ 
+@@ -347,7 +347,7 @@ describe("add_node", () => {
+     const base = seed();
+     refused(add_node(base, { type: "start" }), base, "protected_node_type");
+     refused(add_node(base, { type: "end" }), base, "protected_node_type");
+-    ["workflow", "hooks_pool", "branch", "__proto__", "constructor", ""].forEach(
++    ["workflow", "branch", "some_future_step", "__proto__", "constructor", ""].forEach(
+       (type) => refused(add_node(base, { type }), base, "unsupported_node_type"),
+     );
+     refused(add_node(base, { type: { toString: null } }), base, "invalid_command");

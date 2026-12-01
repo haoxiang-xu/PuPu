@@ -1,0 +1,14 @@
+{
+  "windowUrl": "http://localhost:49747/#",
+  "windowTitle": "PuPu",
+  "ready": true,
+  "status": "ready",
+  "reason": "",
+  "argonAvailable": true,
+  "argonThinkingLevels": [
+    "low",
+    "medium",
+    "high"
+  ],
+  "runtimeDigest": "sha256:b163345c68666cc2dbe766a3a8e75da0246748def8fa9b1be75f446d9148da3f"
+}

@@ -1,0 +1,14 @@
+{
+  "ticket": 411,
+  "state": "CLOSED",
+  "projectStatus": "Done",
+  "releaseParent": 318,
+  "releaseParentState": "OPEN",
+  "pupuMerge": "1cf5853aaf451c1d54cd7bead2f8584d10e7e2b4",
+  "unchainMerge": "a9df3fe9d34a9453898458dc8223a919de1f284c",
+  "pupuGreenRun": 39546071668,
+  "unchainGreenRun": 39544323773,
+  "candidate_digest": "sha256:7744e70e429e5bebe9b6b2638159dd76db4a337f19d030d52bc1f1d2436082e6",
+  "restoredCloneRemoved": true,
+  "privateArchiveRetained": true
+}

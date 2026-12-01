@@ -1,0 +1,9 @@
+diff --git a/docs/implementation/ticket-278-evidence/browser-check.txt b/docs/implementation/ticket-278-evidence/browser-check.txt
+new file mode 100644
+index 0000000..4874031
+--- /dev/null
++++ b/docs/implementation/ticket-278-evidence/browser-check.txt
+@@ -0,0 +1,3 @@
++rows navigation PuPu plugin labels — component QA
++detail root overflow false
++errors []

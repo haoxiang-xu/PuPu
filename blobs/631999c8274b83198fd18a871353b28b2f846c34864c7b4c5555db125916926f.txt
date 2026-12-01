@@ -1,0 +1,9 @@
+Ticket #411 archive. PRIVATE: encrypted provider/MCP credentials and user acceptance chat are included. Never upload this archive. Access restricted to its owner.
+
+Source, tests and public audit evidence are pushed to PuPu PR #412 and Unchain PR #51. Git bundles provide an additional local recovery copy.
+
+The exact unchanged wheel and frozen development sidecar are retained in development-artifacts-and-private-acceptance/. Their identities are in public-evidence/candidate.json.
+
+The acceptance user-data directory was originally /Users/red/Desktop/GITRepo/pupu-411/.release-qa/ticket-411/manual-acceptance/user-data. Restoring to that exact path preserves the original profile-dependent credential lookup identity; a different path requires native MCP credential transfer/re-encryption. Do not overwrite the ordinary PuPu profile. The launch wrapper references the removed clone and needs a recreated candidate venv.
+
+The owner Gemini conversation is retained; only the disposable OpenAI audit probe was removed using the canonical chat-storage operation (deletion outbox retained). Original PuPu profile is unchanged.

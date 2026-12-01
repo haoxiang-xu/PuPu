@@ -1,0 +1,16 @@
+diff --git a/src/COMPONENTs/settings/memory/__fixtures__/service_status.json b/src/COMPONENTs/settings/memory/__fixtures__/service_status.json
+new file mode 100644
+index 0000000..30972c2
+--- /dev/null
++++ b/src/COMPONENTs/settings/memory/__fixtures__/service_status.json
+@@ -0,0 +1,10 @@
++{
++  "available": true,
++  "schemaVersion": 7,
++  "journalMode": "wal",
++  "lexicalBackend": "fts5",
++  "vectorStatus": "degraded",
++  "featureCeiling": "all",
++  "rolloutMode": "canary",
++  "readOnlyDegraded": false
++}

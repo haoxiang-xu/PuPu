@@ -1,0 +1,20 @@
+diff --git a/src/SERVICEs/api.unchain.js b/src/SERVICEs/api.unchain.js
+index af8b800..77259d4 100644
+--- a/src/SERVICEs/api.unchain.js
++++ b/src/SERVICEs/api.unchain.js
+@@ -14,6 +14,7 @@ import { invokeSkeletonBridge } from "./skeleton_resource_errors";
+ import { createManagedCodeApi } from "./managed_code_api";
+ import { createSkeletonHookApi } from "./skeleton_hook_capabilities";
+ import { createSkeletonHookToolSetApi } from "./skeleton_hook_tool_set_capabilities";
++import { createSkeletonHookWorkflowApi } from "./skeleton_hook_workflow_capabilities";
+ import { readMemorySettings } from "../COMPONENTs/settings/memory/storage";
+ import { sanitizeSystemPromptSections } from "./system_prompt_sections";
+ import { DEFAULT_SYSTEM_PROMPT_V2_SECTIONS } from "./prompts/defaults";
+@@ -1360,6 +1361,7 @@ export const createUnchainApi = () => {
+     ...createManagedCodeApi(assertBridgeMethod, withTimeout),
+     ...createSkeletonHookApi(assertBridgeMethod, withTimeout),
+     ...createSkeletonHookToolSetApi(assertBridgeMethod, withTimeout),
++    ...createSkeletonHookWorkflowApi(assertBridgeMethod, withTimeout),
+     isBridgeAvailable: () =>
+       hasBridgeMethod("unchainAPI", "getStatus") &&
+       hasBridgeMethod("unchainAPI", "startStream") &&

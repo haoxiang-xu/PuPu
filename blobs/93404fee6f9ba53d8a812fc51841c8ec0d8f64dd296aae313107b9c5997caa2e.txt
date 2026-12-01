@@ -1,0 +1,39 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index c9c357b1..4f2782de 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -12685,6 +12685,7 @@ export const useChatStream = ({
+         interjectRequest = Promise.resolve(
+           api.unchain.interject({
+           threadId,
++          attemptId: executionAttemptId,
+           text: body,
+           channel,
+           ...(messageId ? { messageId } : {}),
+@@ -12967,12 +12968,20 @@ export const useChatStream = ({
+               : true;
+           }
+ 
+-          // resolved_channel === "new_run": graph-recipe runs never register
+-          // an interject channel, so the server can (and will) report
+-          // new_run even while the stream is still active — that must be
+-          // treated as a queued turn, never a concurrent send. Only fall back
+-          // to an actual new send once the stream is genuinely no longer
+-          // active.
++          if (resolvedChannel === "unsupported") {
++            // #214 D3: this run cannot take an in-run message (legacy recipe
++            // graph, or Context V2 owning the run). The input is kept: it
++            // continues below as a queued turn for after the run.
++            toast.info(tRef.current("chat.interject.unsupported_kept"), {
++              dedupeKey: `interject-unsupported-${targetChatId}`,
++            });
++          }
++
++          // resolved_channel === "new_run" (or "unsupported" above): the run
++          // is not registered, or it refused the message, possibly while the
++          // stream is still active — that must be treated as a queued turn,
++          // never a concurrent send. Only fall back to an actual new send
++          // once the stream is genuinely no longer active.
+           const stillActive = Boolean(
+             streamingChatIdsRef.current.has(targetChatId) &&
+               streamHandlesRef.current.has(targetChatId),

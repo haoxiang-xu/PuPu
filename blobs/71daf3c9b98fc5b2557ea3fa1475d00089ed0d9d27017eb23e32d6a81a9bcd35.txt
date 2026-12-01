@@ -1,0 +1,63 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+index 93b99b48..58228f53 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.test.js
+@@ -93,9 +93,10 @@ describe("the graph is drawn from the document plus a separate layout", () => {
+ 
+   test("a node type this build cannot draw still appears", () => {
+     const d = doc();
+-    d.nodes.push({ id: "c1", type: "code", config: {} });
++    /* Code and Workflow Call gained drawings with #357; a Hooks Pool has none yet. */
++    d.nodes.push({ id: "c1", type: "hooks_pool", config: {} });
+     show(d);
+-    expect(screen.getByTestId("node-c1").textContent).toMatch(/code/);
++    expect(screen.getByTestId("node-c1").textContent).toMatch(/hooks_pool/);
+   });
+ });
+ 
+@@ -404,7 +405,7 @@ describe("the drawing is given the node, not everything beside it", () => {
+     );
+   });
+ 
+-  test("a toolkit count is a count, whatever was stored where it was read", () => {
++  test("an unreadable native toolkit list is not reported as an empty one", () => {
+     const document = doc();
+     document.nodes.push({
+       id: "tools",
+@@ -413,7 +414,17 @@ describe("the drawing is given the node, not everything beside it", () => {
+       config: {},
+     });
+     show(document);
+-    expect(within(screen.getByTestId("node-tools")).getByText(/0 toolkits/)).toBeInTheDocument();
++    expect(within(screen.getByTestId("node-tools")).getByText("Tool settings incomplete")).toBeInTheDocument();
++  });
++
++  test("the toolkit count comes from native config rather than legacy sibling fields", () => {
++    const document = doc();
++    document.nodes.push({
++      id: "tools", type: "toolkit_pool", toolkits: { length: { toString: null } },
++      config: { toolkits: [{ id: "core", enabled_tools: [] }], merge_with_user_selected: false },
++    });
++    show(document);
++    expect(within(screen.getByTestId("node-tools")).getByText("1 toolkit")).toBeInTheDocument();
+   });
+ 
+   test("a type the schema does not name is given no ports rather than a prototype", () => {
+@@ -473,10 +484,14 @@ describe("Home centers this graph's own Start", () => {
+     expect(lastProps.reset_focus_node_id).toBe("entry");
+   });
+ 
+-  test("the control asks for it", () => {
+-    show(sub());
++  test("the page's Home control asks for it, and opening the canvas does not", () => {
++    /* Home lives in the control center now (the unified design), so the page
++       bumps a token; the canvas centers on each new value, never on mount. */
++    const view = show(sub());
+     const before = lastProps.reset_token;
+-    fireEvent.click(screen.getByLabelText("Center this graph"));
++    view.rerender(<ConfigContext.Provider value={cfg}><SkeletonCanvas resourceId="r" document={sub()} onSelectNode={() => {}} isDark={false} homeToken={1} /></ConfigContext.Provider>);
++    expect(lastProps.reset_token).toBe(before + 1);
++    view.rerender(<ConfigContext.Provider value={cfg}><SkeletonCanvas resourceId="r" document={sub()} onSelectNode={() => {}} isDark={false} homeToken={1} /></ConfigContext.Provider>);
+     expect(lastProps.reset_token).toBe(before + 1);
+   });
+ 

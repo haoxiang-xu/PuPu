@@ -1,0 +1,15 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.test.js b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.test.js
+index 9fd0cd8..4509b8c 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.test.js
+@@ -61,7 +61,9 @@ describe("every stored shape the runtime refuses is named, and only those", () =
+     ["force_string", "invalid_type", ["force_invalid"]],
+     ["workflow_no_revision", "missing_field", ["workflow_invalid"]],
+     ["workflow_extra", "unknown_field", ["workflow_invalid"]],
+-    ["entry_extra_enabled", "unknown_field", ["unknown_field"]],
++    /* #357 Hook on/off: this capture is the old wheel, which refuses `enabled`.
++       Without a confirmed Hook contract the panel does not guess either way. */
++    ["entry_extra_enabled", "unknown_field", ["enabled_unconfirmed"]],
+     ["entry_missing_force", "missing_field", ["force_missing"]],
+     ["entry_not_object", "invalid_type", ["entry_invalid"]],
+   ])("%s: preflight refuses it (%s); the panel says %j", (name, code, expected) => {

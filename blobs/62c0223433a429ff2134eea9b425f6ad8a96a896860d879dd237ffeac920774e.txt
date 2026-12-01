@@ -1,0 +1,10 @@
+diff --git a/.agents/skills/community-growth-analyst/agents/openai.yaml b/.agents/skills/community-growth-analyst/agents/openai.yaml
+new file mode 100644
+index 0000000..714e1d3
+--- /dev/null
++++ b/.agents/skills/community-growth-analyst/agents/openai.yaml
+@@ -0,0 +1,4 @@
++interface:
++  display_name: "Community: Growth Analyst"
++  short_description: "Open-source COO growth analysis for PuPu"
++  default_prompt: "Use $community-growth-analyst to produce a founder-ready weekly COO growth report for PuPu."

@@ -1,0 +1,173 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+index 4ef641c..6a24b24 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+@@ -32,6 +32,8 @@ import {
+   remove_hook,
+   scope_duplicate_ids,
+   scope_hook_ids,
++  tool_matcher_kind,
++  tool_set_supported,
+   with_hook,
+   with_hook_enabled,
+   with_hooks,
+@@ -129,6 +131,26 @@ function useHookCapability() {
+   return state;
+ }
+ 
++/* The tool-set extension of the same runtime, read once per panel and kept
++   apart from the on/off contract: an older host simply has no set. */
++function useToolSetCapability() {
++  const [state, setState] = useState({ status: "loading" });
++  useEffect(() => {
++    let live = true;
++    const read = api?.unchain?.getSkeletonHookToolSetCapabilities;
++    if (typeof read !== "function") {
++      setState({ status: "unavailable", reason: "this app has no tool-set contract read" });
++      return undefined;
++    }
++    read().then(
++      (value) => { if (live) setState({ status: "ready", contract: value.tool_matcher }); },
++      (error) => { if (live) setState({ status: "unavailable", reason: safe_text(error?.code || error?.message || "the host did not answer") }); },
++    );
++    return () => { live = false; };
++  }, []);
++  return state;
++}
++
+ function OrderInput({ entry, editable, isDark, testid, about, onWrite }) {
+   const stored = has(entry, "order") && Number.isSafeInteger(entry.order) && typeof entry.order === "number" ? String(entry.order) : "";
+   /* Held against the row's identity, not its position (R-HP-04). */
+@@ -187,9 +209,11 @@ function IdInput({ entry, editable, isDark, testid, about, onWrite }) {
+   );
+ }
+ 
+-function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames, capability, editable, isDark, write, writeEnabled, remove }) {
++function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames, capability, toolSetCapability, editable, isDark, write, writeEnabled, remove }) {
+   const set = (key, value) => write({ ...entry, [key]: value });
+-  const tool_mode = !has(entry, "tool_name") ? null : entry.tool_name === null ? "every" : "one";
++  const stored_kind = tool_matcher_kind(entry);
++  const sets_ok = tool_set_supported(toolSetCapability);
++  const tool_mode = stored_kind === "every" ? "every" : stored_kind === "one" ? "one" : stored_kind === "set" && sets_ok ? "set" : null;
+   const [toolMode, setToolMode] = useState(tool_mode);
+   useEffect(() => {
+     if (tool_mode) setToolMode(tool_mode);
+@@ -198,7 +222,20 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+   const version = pin ? cached_workflow_version(pin.workflow_id, pin.revision_id) : null;
+   const shape = version ? hook_workflow_shape(version.document) : null;
+   const event_ok = HOOK_EVENTS.includes(entry.event);
+-  const problems = hook_entry_problems(entry, { siblings, scope_duplicates: scopeDuplicates, capability });
++  const problems = hook_entry_problems(entry, { siblings, scope_duplicates: scopeDuplicates, capability, toolSetCapability });
++  /* A set held here only while it is empty: removing the last tool writes
++     nothing, it never quietly becomes "every tool". */
++  const [setHeld, setSetHeld] = useState(null);
++  const stored_set = Array.isArray(entry.tool_name) ? entry.tool_name : null;
++  const stored_set_clean = stored_set && stored_set.length > 0 && stored_set.every((name) => typeof name === "string") &&
++    new Set(stored_set).size === stored_set.length && problems.every((p) => !p.code.startsWith("tool_set_"));
++  /* What the set picker starts from: a clean stored set as stored; a single
++     stored name as a one-name set (shown, not written); anything else, empty. */
++  const set_value = setHeld !== null ? setHeld : stored_set_clean ? stored_set : stored_kind === "one" && typeof entry.tool_name === "string" ? [entry.tool_name] : [];
++  const set_options = [
++    ...set_value.filter((name) => !toolNames.names.includes(name)).map((name) => ({ value: name, label: `${safe_text(name)} (not in the tool library now)` })),
++    ...toolNames.names.map((name) => ({ value: name, label: name })),
++  ];
+   const supported = enable_supported(capability);
+   /* `enabled` is the on/off control's once the contract is known; before
+      that, and on a runtime without it, a stored value is shown as stored. */
+@@ -248,10 +285,11 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+             size="compact"
+             isDark={isDark}
+             buttonFontWeight={500}
+-            sections={[{ key: "every", label: "Every tool" }, { key: "one", label: "One tool" }]}
++            sections={[{ key: "every", label: "Every tool" }, { key: "one", label: "One tool" }, ...(sets_ok ? [{ key: "set", label: "A set of tools" }] : [])]}
+             selected={toolMode}
+             onChange={(next) => {
+               setToolMode(next);
++              setSetHeld(null);
+               if (next === "every" && entry.tool_name !== null) set("tool_name", null);
+             }}
+           />
+@@ -271,8 +309,46 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+             />
+           </span>
+         )}
+-        {has(entry, "tool_name") && entry.tool_name !== null && typeof entry.tool_name !== "string" && (
+-          <span style={problem_style(isDark)}>Stored: <span style={MONO}>{safe_text(raw(entry.tool_name))}</span>. Choose every tool or one by name to replace it.</span>
++        {toolMode === "set" && sets_ok && (
++          <span data-testid={`${testid}-tool-set-picker`}>
++            <Select
++              multi
++              options={set_options}
++              value={set_value}
++              set_value={(next) => {
++                if (!Array.isArray(next)) return;
++                if (next.length === 0) {
++                  setSetHeld([]);
++                  return;
++                }
++                setSetHeld(null);
++                if (JSON.stringify(next) !== JSON.stringify(entry.tool_name)) set("tool_name", next);
++              }}
++              multi_label={(count) => `${count} tool${count === 1 ? "" : "s"}`}
++              filterable
++              placeholder={toolNames.status === "loading" ? "reading the tool library…" : "pick the tools"}
++              disabled={!editable}
++              style={FIELD}
++            />
++          </span>
++        )}
++        {toolMode === "set" && sets_ok && setHeld !== null && setHeld.length === 0 && (
++          <span data-testid={`${testid}-tool-set-held`} style={problem_style(isDark)}>A set needs at least one tool. Nothing is stored until you pick one; choose Every tool to match every call.</span>
++        )}
++        {toolMode === "set" && sets_ok && set_value.length > 0 && (
++          <span data-testid={`${testid}-tool-set-names`} style={NOTE}>
++            Matches exactly: <span style={MONO}>{set_value.map((name) => safe_text(name)).join(", ")}</span>.
++            {set_value.filter((name) => !toolNames.names.includes(name)).map((name) => ` “${safe_text(name)}” is not in the tool library now; it is kept as stored.`).join("")}
++            {stored_kind === "one" && setHeld === null ? " Nothing is stored as a set until you change the picks." : ""}
++          </span>
++        )}
++        {has(entry, "tool_name") && entry.tool_name !== null && typeof entry.tool_name !== "string" && !(stored_set_clean && sets_ok) && (
++          <span data-testid={`${testid}-tool-stored`} style={problem_style(isDark)}>Stored: <span style={MONO}>{safe_text(raw(entry.tool_name))}</span>. {sets_ok ? "Choose every tool, one by name or a set to replace it." : "Choose every tool or one by name to replace it."}</span>
++        )}
++        {!sets_ok && (
++          <span data-testid={`${testid}-tool-set-note`} style={NOTE}>
++            {toolSetCapability.status === "loading" ? "Checking whether this runtime takes a set of tools…" : `A set of tools is not offered: this runtime has not confirmed it reads one${toolSetCapability.reason ? ` (${safe_text(toolSetCapability.reason)})` : ""}.`}
++          </span>
+         )}
+         <span style={NOTE}>A named tool matches only a call to exactly that name.</span>
+       </div>
+@@ -383,6 +459,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+   const entries = Array.isArray(list) ? list : [];
+   const toolNames = useToolNames();
+   const capability = useHookCapability();
++  const toolSetCapability = useToolSetCapability();
+   const [moveProblem, setMoveProblem] = useState(null);
+   const [dragging, setDragging] = useState(null);
+   useWorkflowVersions(entries.map((entry) => hook_pin(entry)).filter(Boolean));
+@@ -424,7 +501,8 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+     const pin = hook_pin(entry);
+     const version = pin ? cached_workflow_version(pin.workflow_id, pin.revision_id) : null;
+     const when = entry.event === "before_tool_call" ? "before" : entry.event === "after_tool_call" ? "after" : "?";
+-    const tool = !has(entry, "tool_name") ? "?" : entry.tool_name === null ? "every tool" : typeof entry.tool_name === "string" ? entry.tool_name : "?";
++    const tool = !has(entry, "tool_name") ? "?" : entry.tool_name === null ? "every tool" : typeof entry.tool_name === "string" ? entry.tool_name
++      : Array.isArray(entry.tool_name) && entry.tool_name.length > 0 && entry.tool_name.every((name) => typeof name === "string") ? `tools: ${entry.tool_name.join(", ")}` : "?";
+     const workflow = version ? `${version.document.name || pin.workflow_id} · rev ${version.ordinal}` : pin ? `${pin.workflow_id} · ${pin.revision_id}` : "no Workflow";
+     return { title: typeof entry.id === "string" && entry.id ? entry.id : "(no id)", detail: `${when} · ${tool} · ${workflow}${entry.force_approval === true ? " · always asks" : ""}${hook_runs(entry) ? "" : " · off"}` };
+   };
+@@ -464,7 +542,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+         {entries.map((entry, index) => {
+           const rowId = rows.ids[index];
+           const label = row_label(entry);
+-          const count = hook_entry_problems(entry, { siblings: entries, scope_duplicates: scopeDuplicates, capability }).length;
++          const count = hook_entry_problems(entry, { siblings: entries, scope_duplicates: scopeDuplicates, capability, toolSetCapability }).length;
+           return (
+             <div key={rowId} data-testid={`hook-row-${index}`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+               <div style={{ ...ROW, justifyContent: "space-between" }}>
+@@ -498,6 +576,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+                   scopeDuplicates={scopeDuplicates}
+                   toolNames={toolNames}
+                   capability={capability}
++                  toolSetCapability={toolSetCapability}
+                   editable={editable}
+                   isDark={isDark}
+                   write={(next) => {

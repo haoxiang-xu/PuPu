@@ -1,0 +1,13 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/subagent_pool_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/subagent_pool_panel.js
+index a92e7669..2b4d5136 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/subagent_pool_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/subagent_pool_panel.js
+@@ -48,7 +48,7 @@ export default function SubagentPoolPanel({ node, recipe, onChange, isDark }) {
+             flexShrink: 0,
+           }}
+         >
+-          <Icon src="shapes" color="#fff" style={{ width: 14, height: 14 }} />
++          <Icon src="subagent_pool" color="#fff" style={{ width: 14, height: 14 }} />
+         </div>
+         <div style={{ fontSize: 14, fontWeight: 600 }}>Subagent Pool</div>
+       </div>

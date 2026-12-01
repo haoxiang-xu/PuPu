@@ -1,0 +1,18 @@
+diff --git a/unchain_runtime/server/skeleton_code_source_store.py b/unchain_runtime/server/skeleton_code_source_store.py
+index fb8d0b5..7e29b48 100644
+--- a/unchain_runtime/server/skeleton_code_source_store.py
++++ b/unchain_runtime/server/skeleton_code_source_store.py
+@@ -177,6 +177,13 @@ def _code_sources(document):
+                     if type(source) is dict and source.get('kind') == 'embedded':
+                         stack.append((source.get('document'), address +
+                                       ('config', 'subagents', offset, 'source', 'document')))
++            elif node.get('type') == 'hooks_pool':
++                entries = node['config'].get('hooks')
++                for offset, entry in enumerate(entries if type(entries) is list else []):
++                    source = entry.get('workflow') if type(entry) is dict else None
++                    if type(source) is dict and source.get('kind') == 'embedded':
++                        stack.append((source.get('document'), address +
++                                      ('config', 'hooks', offset, 'workflow', 'document')))
+ 
+ 
+ def _require_retained_bindings(previous, current):

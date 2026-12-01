@@ -1,0 +1,58 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.test.js
+index 76c1e9eb..c2d72101 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.test.js
+@@ -354,3 +354,53 @@ describe("the Kernel profiles this build can offer", () => {
+     expect(result).toEqual({ ok: true, data: { profiles: [], unavailable: [] } });
+   });
+ });
++
++describe("the Python profiles a Code node can run with (#357)", () => {
++  const { python_profiles, save_python_profile, probe_python_profile, PROFILES_MALFORMED } = require("./skeleton_resources");
++  const capture = require("./code_capture.json");
++
++  test("a build with no bridge method says it could not ask", async () => {
++    expect(is_unavailable(await python_profiles())).toBe(true);
++  });
++
++  test("the store's own list arrives as it was sent", async () => {
++    api.unchain.listSkeletonPythonProfiles = jest.fn(async () => ({ profiles: capture.profiles.list_after }));
++    const result = await python_profiles();
++    expect(result.ok).toBe(true);
++    expect(result.data.profiles).toEqual(capture.profiles.list_after);
++    expect(result.data.profiles.map((profile) => profile.id)).toEqual(["builtin", "pupu-tools"]);
++  });
++
++  test("an answer that is not a list of profiles is refused, never emptied", async () => {
++    for (const answer of [{ profiles: "none" }, { profiles: [{ kind: "venv" }] }, [], null]) {
++      api.unchain.listSkeletonPythonProfiles = jest.fn(async () => answer);
++      const result = await python_profiles();
++      expect(result.ok).toBe(false);
++      expect(result.error.code).toBe(PROFILES_MALFORMED);
++    }
++  });
++
++  test("a refusal is a refusal", async () => {
++    api.unchain.listSkeletonPythonProfiles = jest.fn(async () => ({ error: { code: "unauthorized", message: "no" } }));
++    const result = await python_profiles();
++    expect(result).toMatchObject({ ok: false, error: { code: "unauthorized" } });
++  });
++
++  test("naming a Python sends exactly the id and the executable; the store's refusals come back as they are", async () => {
++    api.unchain.saveSkeletonPythonProfile = jest.fn(async (payload) => ({ ...capture.profiles.save_venv, requested: payload }));
++    const saved = await save_python_profile("pupu-tools", "/Users/someone/.venvs/pupu-tools/bin/python");
++    expect(api.unchain.saveSkeletonPythonProfile).toHaveBeenCalledWith({ profile_id: "pupu-tools", executable: "/Users/someone/.venvs/pupu-tools/bin/python" });
++    expect(saved.ok).toBe(true);
++    expect(saved.data.probe).toEqual(capture.profiles.save_venv.probe);
++    api.unchain.saveSkeletonPythonProfile = jest.fn(async () => ({ error: capture.profiles.save_relative.refusal }));
++    const refused = await save_python_profile("rel", "bin/python");
++    expect(refused).toMatchObject({ ok: false, error: { code: "invalid_path" } });
++  });
++
++  test("a probe answers with the version the interpreter reported", async () => {
++    api.unchain.probeSkeletonPythonProfile = jest.fn(async () => capture.profiles.probe_venv);
++    const result = await probe_python_profile("pupu-tools");
++    expect(api.unchain.probeSkeletonPythonProfile).toHaveBeenCalledWith("pupu-tools");
++    expect(result.data).toMatchObject({ ok: true, version: "3.12.10", implementation: "cpython" });
++  });
++});

@@ -1,0 +1,32 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+index ce5103f4..b50f2375 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+@@ -93,7 +93,7 @@ function renderNode(node, isDark, onOpenSubagent, view = {}) {
+   /* A Code node (#357) reads the canvas's zoom — below half it falls back to
+      its header — and its viewer hands editing to the panel, which is what
+      selecting the node opens. */
+-  if (node.type === "code") return <CodeNode node={node} isDark={isDark} lowZoom={view.lowZoom === true} onOpenNode={view.onOpenNode} />;
++  if (node.type === "code") return <CodeNode node={node} isDark={isDark} lowZoom={view.lowZoom === true} onOpenNode={view.onOpenNode} sources={view.sources} />;
+   if (node.type === "start") return <StartNode isDark={isDark} />;
+   if (node.type === "end") return <EndNode isDark={isDark} />;
+   /* A type this build has no drawing for still has to appear: a graph that
+@@ -171,6 +171,9 @@ function GraphDrawing({
+   homeToken,
+   /* Where a refused edit is said. Without it the canvas says it itself. */
+   onProblem,
++  /* The session's Code text, keyed by digest, for a Code node's preview and
++     viewer (#357 G1). Read only: the canvas never writes text. */
++  managedSources,
+   isDark,
+ }) {
+   const canEdit = typeof onGraphCommand === "function" && graph?.kind === "agent" && graph?.schema_version === 1;
+@@ -454,7 +457,7 @@ function GraphDrawing({
+            adds no box and the editor measures the node exactly as before. */
+         render_node={(node) => (
+           <div data-testid={`skeleton-node-${node.id}`} style={{ display: "contents" }}>
+-            {renderNode(node, isDark, onOpenSubagent, { lowZoom, onOpenNode: onSelectNode })}
++            {renderNode(node, isDark, onOpenSubagent, { lowZoom, onOpenNode: onSelectNode, sources: managedSources })}
+           </div>
+         )}
+         viewport_out_ref={viewportRef}

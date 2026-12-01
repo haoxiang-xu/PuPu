@@ -1,0 +1,36 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
+index a5f5802e..ff6c313e 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
+@@ -1,5 +1,6 @@
+ /* eslint-disable testing-library/no-container, testing-library/no-node-access -- Ports and edges are driven on the actual shared editor. */
+ import React from "react";
++import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
+ import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+ import { ConfigContext } from "../../../CONTAINERs/config/context";
+ import SkeletonResourcePage from "./skeleton_resource_page";
+@@ -18,6 +19,8 @@ import { openAddNode, pressCanvasNode } from "./recipes_page/skeleton_canvas_tes
+  * is written out for the strict store + runtime consumer. */
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
++/* The editor speaks v2 only (#357 G1); these mocks are graph-only. */
++install_legacy_store_bridge(api.unchain);
+ 
+ const profile = capture.rows[1].document.nodes[1].config.kernel.profile;
+ const PROFILES = codeCapture.profiles.list_after;
+@@ -112,6 +115,7 @@ test("Code: add, wire, choose the runtime, name the file, set the limits, declar
+ 
+   choose(screen.getByTestId("code-runtime-picker"), "builtin · built-in Python");
+   expect(screen.getByTestId("code-runtime-executable")).toHaveTextContent("the built-in interpreter");
++  fireEvent.click(within(screen.getByTestId("code-source")).getByText("Use a workspace file"));
+   fireEvent.change(within(screen.getByTestId("code-source")).getByPlaceholderText("tools/score.py"), { target: { value: "tools/score.py" } });
+   fireEvent.change(within(limits()).getByPlaceholderText("seconds"), { target: { value: "30" } });
+   const [resultBytes, logBytes] = within(limits()).getAllByPlaceholderText("bytes");
+@@ -197,6 +201,7 @@ test("R-357-01: a Python registered late never rewrites an edit made while it wa
+   await open(baseRecord());
+   await add("code");
+   await screen.findByTestId("code-section");
++  fireEvent.click(within(screen.getByTestId("code-source")).getByText("Use a workspace file"));
+   fireEvent.change(within(screen.getByTestId("code-source")).getByPlaceholderText("tools/score.py"), { target: { value: "tools/before.py" } });
+   fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
+   fireEvent.change(screen.getByPlaceholderText("profile name, e.g. pupu-tools"), { target: { value: "review-python" } });

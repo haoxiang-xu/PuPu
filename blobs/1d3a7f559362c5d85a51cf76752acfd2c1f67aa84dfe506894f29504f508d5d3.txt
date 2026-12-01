@@ -1,0 +1,15 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index e1b43ca..7ab000e 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -300,6 +300,10 @@ class SkeletonResourceStore:
+                    for node in checked['nodes']):
+                 from skeleton_hook_capability import hook_enable_capabilities
+                 hook_enable_capabilities()
++            if any(node['type'] == 'hooks_pool' and any(type(hook['tool_name']) is list
++                   for hook in node['config']['hooks']) for node in checked['nodes']):
++                from skeleton_hook_capability import hook_tool_set_capabilities
++                hook_tool_set_capabilities()
+         except SkeletonRuntimeCompatibilityError as exc:
+             raise SkeletonResourceError(
+                 exc.code, ("runtime_protocol_manifest",), str(exc), status=409,

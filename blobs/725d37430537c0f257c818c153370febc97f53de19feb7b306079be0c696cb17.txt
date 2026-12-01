@@ -1,0 +1,114 @@
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import Modal from "./modal";
+import { ConfigContext } from "../../CONTAINERs/config/context";
+import { registerNativePresenter, subscribeModalBlockers } from "../../SERVICEs/liquid_glass_presentation";
+
+function deferredP4Presentation() {
+  let resolve; let reject;
+  const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+  return { promise, resolve, reject };
+}
+
+let releases;
+beforeEach(() => {
+  jest.useFakeTimers();
+  window.runtime = { platform: "darwin" };
+  window.liquidGlassAPI = {};
+  let next = 0;
+  Object.defineProperty(window.crypto, "randomUUID", { configurable: true, value: () => `00000000-0000-4000-8000-${String(++next).padStart(12, "0")}` });
+  releases = [];
+});
+afterEach(() => {
+  releases.forEach((release) => release());
+  delete window.runtime; delete window.liquidGlassAPI;
+  jest.useRealTimers();
+});
+
+test("first modal frame waits for final-edit/native-hide acknowledgement and exit retains the token", async () => {
+  const pending = deferredP4Presentation();
+  const updates = [];
+  releases.push(subscribeModalBlockers((tokens) => updates.push(tokens)));
+  const prepareDOM = jest.fn(() => {
+    expect(updates[updates.length - 1]).toHaveLength(1);
+    return pending.promise;
+  });
+  releases.push(registerNativePresenter({ prepareDOM }));
+  const element = (open) => <ConfigContext.Provider value={{ theme: {} }}><Modal open={open}>Native handoff modal</Modal></ConfigContext.Provider>;
+  const view = render(element(true));
+  expect(prepareDOM).toHaveBeenCalledWith(false);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => { pending.resolve(); });
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  view.rerender(element(false));
+  act(() => { jest.advanceTimersByTime(259); });
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(updates[updates.length - 1]).toHaveLength(1);
+  act(() => { jest.advanceTimersByTime(1); });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(updates[updates.length - 1]).toEqual([]);
+  view.unmount();
+});
+
+test("nested modals independently acquire before mount and release only their own exit token", async () => {
+  const first = deferredP4Presentation(); const second = deferredP4Presentation();
+  const prepareDOM = jest.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const updates = [];
+  releases.push(subscribeModalBlockers((tokens) => updates.push(tokens)));
+  releases.push(registerNativePresenter({ prepareDOM }));
+  const closeLower = jest.fn(); const closeUpper = jest.fn();
+  const element = (upper) => <ConfigContext.Provider value={{ theme: {} }}>
+    <Modal open onClose={closeLower}>lower native</Modal>
+    <Modal open={upper} onClose={closeUpper}>upper native</Modal>
+  </ConfigContext.Provider>;
+  const view = render(element(true));
+  expect(updates[updates.length - 1]).toHaveLength(2);
+  expect(screen.queryAllByRole("dialog")).toHaveLength(0);
+  await act(async () => { first.resolve(); second.resolve(); });
+  expect(screen.getAllByRole("dialog")).toHaveLength(2);
+  fireEvent.keyDown(window, { key: "Escape" });
+  expect(closeUpper).toHaveBeenCalledTimes(1); expect(closeLower).not.toHaveBeenCalled();
+  view.rerender(element(false));
+  act(() => { jest.advanceTimersByTime(260); });
+  expect(updates[updates.length - 1]).toHaveLength(1);
+  view.unmount();
+  expect(updates[updates.length - 1]).toEqual([]);
+});
+
+test("failed preparation never mounts behind native and releases its token on close/unmount", async () => {
+  const pending = deferredP4Presentation();
+  const updates = [];
+  releases.push(subscribeModalBlockers((tokens) => updates.push(tokens)));
+  releases.push(registerNativePresenter({ prepareDOM: () => pending.promise }));
+  const view = render(<ConfigContext.Provider value={{ theme: {} }}><Modal open>blocked modal</Modal></ConfigContext.Provider>);
+  await act(async () => { pending.reject(Error("native final edit was not acknowledged")); });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(updates[updates.length - 1]).toHaveLength(1);
+  view.unmount();
+  expect(updates[updates.length - 1]).toEqual([]);
+});
+
+test("closing during prepare prevents late mount; reopening a fresh generation reacquires readiness", async () => {
+  const old = deferredP4Presentation(); const fresh = deferredP4Presentation();
+  const prepareDOM = jest.fn().mockReturnValueOnce(old.promise).mockReturnValueOnce(fresh.promise);
+  releases.push(registerNativePresenter({ prepareDOM }));
+  const element = (open) => <ConfigContext.Provider value={{ theme: {} }}><Modal open={open}>generation modal</Modal></ConfigContext.Provider>;
+  const view = render(element(true));
+  view.rerender(element(false));
+  act(() => { jest.advanceTimersByTime(260); });
+  view.rerender(element(true));
+  expect(prepareDOM).toHaveBeenCalledTimes(2);
+  await act(async () => { old.resolve(); });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => { fresh.resolve(); });
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  view.unmount();
+});
+
+test.each(["win32", "linux", "darwin"])("%s without admitted presenter retains original immediate modal path", (platform) => {
+  window.runtime.platform = platform;
+  delete window.liquidGlassAPI;
+  const view = render(<ConfigContext.Provider value={{ theme: {} }}><Modal open>original DOM modal</Modal></ConfigContext.Provider>);
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  view.unmount();
+});

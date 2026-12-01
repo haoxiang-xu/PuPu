@@ -1,0 +1,27 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette.js
+index 22a0194c..d5a50f26 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette.js
+@@ -32,6 +32,9 @@ export default function RecipeNodePalette({
+   /* True when the pick will be wired into the flow (insert after a node,
+    * insert into a connection): only nodes with an in and an out port apply. */
+   flowOnly = false,
++  /* Optional admission list for a caller with a narrower native contract.
++     The palette only displays choices; creation stays with that caller. */
++  allowedTypes,
+   onPick,
+   onClose,
+   isDark,
+@@ -43,9 +46,10 @@ export default function RecipeNodePalette({
+ 
+   const results = useMemo(() => {
+     if (!visible) return [];
+-    const entries = search_nodes(query, graphKind);
++    const entries = search_nodes(query, graphKind).filter((entry) =>
++      !Array.isArray(allowedTypes) || allowedTypes.includes(entry.type));
+     return flowOnly ? entries.filter((e) => is_flow_step_type(e.type)) : entries;
+-  }, [visible, query, graphKind, flowOnly]);
++  }, [visible, query, graphKind, flowOnly, allowedTypes]);
+   const excluded = useMemo(
+     () => (visible ? excluded_nodes(graphKind) : []),
+     [visible, graphKind],

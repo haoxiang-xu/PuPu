@@ -1,0 +1,12 @@
+diff --git a/src/SERVICEs/ollama_featured_models.json b/src/SERVICEs/ollama_featured_models.json
+new file mode 100644
+index 0000000..fa83ca6
+--- /dev/null
++++ b/src/SERVICEs/ollama_featured_models.json
+@@ -0,0 +1,6 @@
++[
++  { "name": "qwen3", "why_key": "model_providers.store.featured_qwen3" },
++  { "name": "gemma3", "why_key": "model_providers.store.featured_gemma3" },
++  { "name": "deepseek-r1", "why_key": "model_providers.store.featured_deepseek_r1" },
++  { "name": "nomic-embed-text", "why_key": "model_providers.store.featured_nomic_embed_text" }
++]

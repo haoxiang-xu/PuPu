@@ -1,0 +1,83 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index 338518a9..b43d0aa2 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -642,6 +642,78 @@ describe("Memory V2 P0 payload seams", () => {
+     expect(window.unchainAPI.respondToolConfirmation).not.toHaveBeenCalled();
+   });
+ 
++  const stopPendingApproval357 = async (durable, label) => {
++    const attemptId = `attempt-cancelled-approval-357-${label}`;
++    startRuntimeV4(attemptId);
++    window.unchainAPI.cancelExecution = jest.fn(async (payload) => ({
++      status: "ok",
++      execution_id: payload.session_id,
++      attempt_id: payload.attempt_id,
++      source_attempt_id: payload.attempt_id,
++      state: "cancelled",
++      disposition: "cancelled",
++      durable_interaction_cancelled: durable,
++      cancellation: { reason: "user_stop" },
++    }));
++    renderChat();
++    await waitForReady();
++    sendText("write the file");
++    await waitForRuntimeRun();
++    const chatId = getChatsStore().activeChatId;
++    const interactionId = `interaction-stop-357-${label}`;
++    const callId = `call-stop-357-${label}`;
++    await act(async () => {
++      streamHandlers.onRuntimeEvent({
++        schema_version: "v4",
++        event_id: `event-stop-approval-357-${label}`,
++        type: "interaction.requested",
++        timestamp: "2026-10-26T00:00:00.000Z",
++        session_id: chatId,
++        run_id: attemptId,
++        agent_id: "developer",
++        turn_id: `${attemptId}:turn-0`,
++        seq: 1,
++        links: { interaction_id: interactionId, tool_call_id: callId },
++        surface: { slot: "trace_inline", scope: "turn" },
++        visibility: "user",
++        metadata: {},
++        payload: {
++          interaction_id: interactionId,
++          kind: "confirmation",
++          title: "Write",
++          prompt: "Allow write?",
++          target: { tool_call_id: callId, tool_name: "write" },
++          config: {},
++        },
++      });
++    });
++    fireEvent.click(screen.getByTestId("stop-button"));
++    await waitFor(() => expect(window.unchainAPI.cancelExecution).toHaveBeenCalled());
++    const cancelledFrames = () => getChatMessages(chatId)
++      .find((message) => message.role === "assistant")
++      .traceFrames.filter((frame) => frame.type === "interaction_cancelled");
++    return { attemptId, interactionId, callId, cancelledFrames };
++  };
++
++  test("#357: stop records cancelled-before-run when the backend proves the durable interaction was cancelled", async () => {
++    const { attemptId, interactionId, callId, cancelledFrames } = await stopPendingApproval357(true, "proved");
++    await waitFor(() => expect(cancelledFrames()).toHaveLength(1));
++    expect(cancelledFrames()[0].payload).toEqual(expect.objectContaining({
++      call_id: callId, confirmation_id: interactionId, attempt_id: attemptId,
++      durable_interaction_cancelled: true,
++    }));
++    await waitFor(() => {
++      const shown = lastChatMessagesProps.messages.find((message) => message.role === "assistant");
++      expect(shown.traceFrames.some((frame) => frame.type === "interaction_cancelled")).toBe(true);
++    });
++  });
++
++  test("#357: stop records nothing when the backend only reports the run cancelled", async () => {
++    const { cancelledFrames } = await stopPendingApproval357(false, "unproved");
++    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
++    expect(cancelledFrames()).toHaveLength(0);
++  });
++
+   test("#384: stop preserves two V4 calls when one result was projected before stop", async () => {
+     startRuntimeV4("attempt-visible-384");
+     renderChat();

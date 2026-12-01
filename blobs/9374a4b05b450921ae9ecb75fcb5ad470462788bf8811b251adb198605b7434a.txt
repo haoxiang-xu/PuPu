@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/main_window.test.js b/electron/tests/main/main_window.test.js
+new file mode 100644
+index 0000000..f9174c2
+--- /dev/null
++++ b/electron/tests/main/main_window.test.js
+@@ -0,0 +1 @@
++require("./main_window.test.cjs");

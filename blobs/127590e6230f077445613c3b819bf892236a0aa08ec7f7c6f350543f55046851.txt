@@ -1,0 +1,13 @@
+diff --git a/src/BUILTIN_COMPONENTs/carousel/carousel.js b/src/BUILTIN_COMPONENTs/carousel/carousel.js
+index d83a7154..cad527af 100644
+--- a/src/BUILTIN_COMPONENTs/carousel/carousel.js
++++ b/src/BUILTIN_COMPONENTs/carousel/carousel.js
+@@ -6,7 +6,7 @@ import {
+   useRef,
+   useState,
+ } from "react";
+-import { useSprings, animated, to as interpolate } from "react-spring";
++import { useSprings, animated, to as interpolate } from "@react-spring/web";
+ import { ConfigContext } from "../../CONTAINERs/config/context";
+ 
+ /* ============================================================================================================================ */

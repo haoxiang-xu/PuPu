@@ -1,0 +1,14 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-submission.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-submission.json
+new file mode 100644
+index 0000000..6cc0b16
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final2-submission.json
+@@ -0,0 +1,7 @@
++{
++  "initial": "",
++  "blank": "awaiting_response",
++  "composing": "awaiting_response",
++  "interaction": "interaction_1171f1ec91661b12961a918cdddd2127",
++  "answer": "/private/tmp/ticket-224-live-qwen/workspace/中文 最终"
++}
+\ No newline at end of file

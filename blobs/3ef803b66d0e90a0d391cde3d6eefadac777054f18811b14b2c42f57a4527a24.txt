@@ -1,0 +1,14 @@
+diff --git a/docs/implementation/ticket-224-evidence/live-8b/pending.json b/docs/implementation/ticket-224-evidence/live-8b/pending.json
+new file mode 100644
+index 0000000..e0acc93
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/live-8b/pending.json
+@@ -0,0 +1,7 @@
++{
++  "ok": true,
++  "value": {
++    "session_id": "chat-1789159308605-10e760c63c40e8",
++    "status": "none"
++  }
++}
+\ No newline at end of file

@@ -1,0 +1,386 @@
+"""POST /chat/interject — mid-run interject endpoint (fyi/btw/auto routing).
+
+Routes a client-side interject into one of:
+- fyi: queued into the run's FyiChannel, drained at the next before_model
+  boundary.
+- btw: answered immediately by a tiny side-agent call, and the Q/A pair is
+  posted back into the FyiChannel as a system-origin note so the main run
+  stays consistent with what the user was told.
+- queue / clarify: server does nothing; execution is entirely client-side.
+- new_run: no active interject channel is registered for this thread_id
+  (no run in flight, or it already finished) — caller should start a new run.
+
+A live run whose model context never sees the FyiChannel (the legacy recipe
+graph, or a flat run owned by Context V2) refuses an FYI with its reason and
+never posts the BTW note, while BTW itself still answers (#214 D3).  Requests
+come in the legacy shape or as ``pupu.interject_request.v2``, which is answered
+with ``pupu.interject_response.v2``.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib
+import re
+import threading
+import time
+import uuid
+from concurrent.futures import TimeoutError as FutureTimeoutError
+from typing import Any, Callable, TypeVar
+
+from flask import Response, jsonify, request
+
+from route_blueprint import api_blueprint
+from interaction_channels import InterjectChannels, get_interject_channels
+from interject_router import classify_interject
+
+_VALID_CHANNELS = {"auto", "btw", "fyi", "queue"}
+
+V2_REQUEST_SCHEMA = "pupu.interject_request.v2"
+V2_RESPONSE_SCHEMA = "pupu.interject_response.v2"
+_V2_REQUIRED_KEYS = frozenset(
+    {
+        "schema",
+        "execution_id",
+        "attempt_id",
+        "message_id",
+        "channel",
+        "text",
+        "content_sha256",
+        "client_submitted_at_ms",
+    }
+)
+_V2_OPTIONAL_KEYS = frozenset({"options"})
+_V2_CHANNELS = {"auto", "btw", "fyi"}
+_V2_MESSAGE_ID = re.compile(r"[A-Za-z0-9._:-]{1,200}")
+
+# A flat run learns whether Context V2 owns it only once its agent exists.
+RUN_STARTING = "run_starting"
+RUN_RELEASED = "run_released"
+_UNSUPPORTED_MESSAGE = (
+    "This run cannot take messages while it works. The input is kept for the next turn."
+)
+
+# Side-call budgets. Module-level so tests can monkeypatch them down.
+BTW_TIMEOUT_S = 30.0
+CLASSIFY_TIMEOUT_S = 10.0
+CAPABILITY_TIMEOUT_S = 30.0
+RETRY_AFTER_MS = 1000
+
+_T = TypeVar("_T")
+
+
+def _call_with_timeout(fn: Callable[[], _T], seconds: float) -> _T:
+    """Run fn() with a wall-clock timeout, raising TimeoutError on expiry.
+
+    NOTE: on timeout the worker thread is NOT cancelled — it keeps running to
+    completion in the background. This is acceptable here because fn is a
+    one-shot side-call (btw answer / auto-classify) with no caller-visible
+    state to clean up beyond the return value we're discarding.
+
+    Runs on a DAEMON thread (not a ThreadPoolExecutor): executor workers are
+    non-daemon and are joined at interpreter exit, so a provider call hung
+    past its timeout would block the whole sidecar from shutting down.
+    """
+    result: list[Any] = []
+    error: list[BaseException] = []
+    done = threading.Event()
+
+    def _worker() -> None:
+        try:
+            result.append(fn())
+        except BaseException as exc:  # noqa: BLE001 — relayed to caller below
+            error.append(exc)
+        finally:
+            done.set()
+
+    thread = threading.Thread(
+        target=_worker, name="interject-side-call", daemon=True
+    )
+    thread.start()
+    if not done.wait(seconds):
+        raise FutureTimeoutError()
+    if error:
+        raise error[0]
+    return result[0]
+
+
+def _root():
+    return importlib.import_module("routes")
+
+
+def _run_side_answer(messages: list[dict[str, Any]], options: dict[str, Any]) -> str:
+    import unchain_adapter as adapter
+    from unchain.kernel.lifecycle_events import last_assistant_text
+
+    # C1/C9: same cfg-aware construction as the classifier — a custom-provider
+    # run's btw side answer must hit the user's endpoint, never the official one.
+    agent = adapter.build_interject_agent(options or {}, name="interject_side")
+    result = agent.run(messages, max_iterations=1)
+    return last_assistant_text(result.messages)
+
+
+def _side_answer_model(options: dict[str, Any]) -> tuple[str, str]:
+    import unchain_adapter as adapter
+
+    return adapter.interject_side_model(options or {})
+
+
+def _public_options(options: Any) -> dict[str, Any]:
+    import unchain_adapter as adapter
+
+    return adapter._public_interject_options(options)
+
+
+def _classify(text: str, channels: InterjectChannels, options: dict[str, Any]) -> str:
+    try:
+        return _call_with_timeout(
+            lambda: classify_interject(text, channels.digest.summary(), options),
+            CLASSIFY_TIMEOUT_S,
+        )
+    except FutureTimeoutError:
+        return "clarify"
+
+
+def _post_btw_feedback(
+    thread_id: str,
+    channels: InterjectChannels,
+    text: str,
+    answer: str,
+    *,
+    started_at: float,
+) -> dict[str, Any]:
+    """Post the Q/A note only where the run's model context will read it.
+
+    The side answer and this wait share one bound that started with the
+    request, so a BTW sent during agent setup still settles within it.
+    """
+
+    remaining = max(0.0, CAPABILITY_TIMEOUT_S - (time.monotonic() - started_at))
+    state, reason = channels.fyi_capability.wait(remaining)
+    if state == "pending":
+        reason = RUN_STARTING
+    elif state == "released" or get_interject_channels(thread_id) is not channels:
+        # The run already ended/released; skip the now-orphaned system note,
+        # but the answer itself is still valid to show.
+        reason = RUN_RELEASED
+    if reason is not None:
+        return {"state": "unsupported", "message_id": None, "reason": reason}
+    note_id = channels.fyi.post(f"Q: {text}\nA: {answer}", origin="system")
+    return {"state": "accepted_volatile", "message_id": note_id, "reason": None}
+
+
+@api_blueprint.post("/chat/interject")
+def chat_interject() -> Response:
+    root = _root()
+    if not root._is_authorized():
+        return root._json_error("unauthorized", "Invalid auth token", 401)
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        payload = {}
+    if "schema" in payload:
+        return _interject_v2(root, payload)
+    return _interject_legacy(root, payload)
+
+
+def _unsupported_legacy(reason: str):
+    return (
+        jsonify(
+            {
+                "error": {
+                    "code": "interjection_unsupported",
+                    "message": _UNSUPPORTED_MESSAGE,
+                    "reason": reason,
+                }
+            }
+        ),
+        409,
+    )
+
+
+def _interject_legacy(root, payload: dict[str, Any]):
+    thread_id = str(payload.get("thread_id") or "").strip()
+    text = str(payload.get("text") or "").strip()
+    channel = str(payload.get("channel") or "auto").strip().lower()
+    raw_message_id = payload.get("message_id")
+    if raw_message_id is not None and not isinstance(raw_message_id, str):
+        return root._json_error("invalid_request", "message_id must be a string", 400)
+    client_message_id = str(raw_message_id or "").strip()
+    if len(client_message_id) > 200:
+        return root._json_error(
+            "invalid_request",
+            "message_id must be at most 200 characters",
+            400,
+        )
+    if channel == "steer":  # legacy client compat: pre-rename clients send "steer"
+        channel = "queue"
+    if not thread_id or not text:
+        return root._json_error("invalid_request", "thread_id and text are required", 400)
+    if channel not in _VALID_CHANNELS:
+        return root._json_error("invalid_request", f"channel must be one of {sorted(_VALID_CHANNELS)}", 400)
+
+    started_at = time.monotonic()
+    channels = get_interject_channels(thread_id)
+    if channels is None:
+        return jsonify({"resolved_channel": "new_run"})
+
+    request_options = payload.get("options") if isinstance(payload.get("options"), dict) else {}
+    # Request-payload options override the run's snapshot (taken at run
+    # start); the snapshot keeps side-calls on the run's actual
+    # provider/model instead of falling back to server env defaults.
+    options = {**channels.options, **request_options}
+
+    if channel == "auto":
+        channel = _classify(text, channels, options)
+        if channel in ("queue", "clarify"):
+            return jsonify({"resolved_channel": channel})
+
+    if channel == "fyi":
+        state, reason = channels.fyi_capability.wait(CAPABILITY_TIMEOUT_S)
+        if state == "released":
+            return jsonify({"resolved_channel": "new_run"})
+        if state == "pending":
+            return _unsupported_legacy(RUN_STARTING)
+        if reason is not None:
+            return _unsupported_legacy(reason)
+        message_id = channels.fyi.post(
+            text,
+            message_id=client_message_id or None,
+        )
+        if get_interject_channels(thread_id) is not channels:
+            # The run released (and possibly re-registered) this entry
+            # between our lookup and the post above — the queued message
+            # will never be drained by anything. Tell the caller to retry.
+            return jsonify({"resolved_channel": "new_run"})
+        return jsonify({"resolved_channel": "fyi", "message_id": message_id})
+
+    if channel == "btw":
+        from unchain.interaction import build_btw_prompt
+
+        messages = build_btw_prompt(channels.original_task, channels.digest.summary(), text)
+        try:
+            answer = _call_with_timeout(
+                lambda: _run_side_answer(messages, options), BTW_TIMEOUT_S
+            )
+        except FutureTimeoutError:
+            return root._json_error("btw_timeout", "Side answer timed out", 504)
+        except Exception as error:  # noqa: BLE001
+            return root._json_error("btw_failed", str(error), 502)
+        # The legacy shape has no feedback field; the note is posted only
+        # where the run reads it.
+        _post_btw_feedback(thread_id, channels, text, answer, started_at=started_at)
+        return jsonify({"resolved_channel": "btw", "answer": answer})
+
+    # explicit queue: server does nothing, execution is client-side
+    return jsonify({"resolved_channel": "queue"})
+
+
+def _v2_answer(keyed: dict[str, str], outcome: str, status: int = 200, **extra: Any):
+    body = {
+        "schema": V2_RESPONSE_SCHEMA,
+        "outcome": outcome,
+        "execution_id": keyed["execution_id"],
+        "message_id": keyed["message_id"],
+        # The interim paths do not resolve the root attempt for the client.
+        "identity": None,
+        "identity_state": "unresolved",
+        **extra,
+    }
+    return jsonify(body), status
+
+
+def _v2_shape_is_valid(payload: dict[str, Any]) -> bool:
+    keys = set(payload)
+    if not _V2_REQUIRED_KEYS <= keys or keys - _V2_REQUIRED_KEYS - _V2_OPTIONAL_KEYS:
+        return False
+    text = payload["text"]
+    submitted_at = payload["client_submitted_at_ms"]
+    try:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest() if isinstance(text, str) else None
+    except UnicodeEncodeError:  # e.g. a lone surrogate
+        return False
+    return (
+        isinstance(payload["attempt_id"], str)
+        and payload["channel"] in _V2_CHANNELS
+        and isinstance(text, str)
+        and bool(text.strip())
+        and isinstance(payload["content_sha256"], str)
+        and payload["content_sha256"] == digest
+        and isinstance(submitted_at, int)
+        and not isinstance(submitted_at, bool)
+        and submitted_at >= 0
+        and isinstance(payload.get("options", {}), dict)
+    )
+
+
+def _interject_v2(root, payload: dict[str, Any]):
+    if payload.get("schema") != V2_REQUEST_SCHEMA:
+        return root._json_error("invalid_request", "unsupported interject request schema", 400)
+    execution_id = payload.get("execution_id")
+    message_id = payload.get("message_id")
+    if not (
+        isinstance(execution_id, str)
+        and execution_id.strip()
+        and isinstance(message_id, str)
+        and _V2_MESSAGE_ID.fullmatch(message_id)
+    ):
+        return root._json_error(
+            "invalid_request", "execution_id and a valid message_id are required", 400
+        )
+    keyed = {"execution_id": execution_id.strip(), "message_id": message_id}
+    if not _v2_shape_is_valid(payload):
+        return _v2_answer(keyed, "rejected", reason="invalid_request")
+
+    started_at = time.monotonic()
+    thread_id = keyed["execution_id"]
+    text = payload["text"].strip()
+    channel = payload["channel"]
+    channels = get_interject_channels(thread_id)
+    if channels is None:
+        return _v2_answer(keyed, "no_active_run", reason="no_registration")
+    options = {**channels.options, **_public_options(payload.get("options", {}))}
+
+    if channel == "auto":
+        channel = _classify(text, channels, options)
+        if channel in ("queue", "clarify"):
+            return _v2_answer(keyed, channel)
+
+    if channel == "fyi":
+        state, reason = channels.fyi_capability.wait(CAPABILITY_TIMEOUT_S)
+        if state == "released":
+            return _v2_answer(keyed, "no_active_run", reason="no_registration")
+        if state == "pending":
+            return _v2_answer(
+                keyed, "retryable", 503, reason=RUN_STARTING, retry_after_ms=RETRY_AFTER_MS
+            )
+        if reason is not None:
+            return _v2_answer(keyed, "unsupported", reason=reason, retained=True)
+        channels.fyi.post(text, message_id=message_id)
+        if get_interject_channels(thread_id) is not channels:
+            return _v2_answer(keyed, "no_active_run", reason="no_registration")
+        return _v2_answer(keyed, "accepted_volatile", durability="in_memory")
+
+    from unchain.interaction import build_btw_prompt
+
+    messages = build_btw_prompt(channels.original_task, channels.digest.summary(), text)
+    try:
+        provider, model = _side_answer_model(options)
+        answer = _call_with_timeout(
+            lambda: _run_side_answer(messages, options), BTW_TIMEOUT_S
+        )
+    except FutureTimeoutError:
+        return _v2_answer(keyed, "btw_failed", reason="timeout")
+    except Exception:  # noqa: BLE001
+        return _v2_answer(keyed, "btw_failed", reason="provider_error")
+    feedback = _post_btw_feedback(thread_id, channels, text, answer, started_at=started_at)
+    return _v2_answer(
+        keyed,
+        "btw_answered",
+        btw={
+            "btw_call_id": "btw_" + uuid.uuid4().hex,
+            "answer": answer,
+            "provider": provider,
+            "model": model,
+        },
+        feedback=feedback,
+    )

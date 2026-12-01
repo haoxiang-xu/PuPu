@@ -1,0 +1,36 @@
+import origin from './review_settlement_origin.json';
+import { createRuntimeEventStore } from './SERVICEs/runtime_events/event_store';
+import { reduceActivityTree } from './SERVICEs/runtime_events/activity_tree';
+import { admitSubagentSettlementFrame, collectSubagentSettlements, settlementForToolCall } from './SERVICEs/runtime_events/subagent_settlement';
+const clone = x => JSON.parse(JSON.stringify(x));
+const frame = (event) => {
+ const store=createRuntimeEventStore(); store.appendMany([event]);
+ return Object.values(reduceActivityTree(null,store.getSnapshot()).framesByRunId).flat()[0];
+};
+const original=()=>clone(origin.v4_event);
+const reverse=(obj)=>Object.fromEntries(Object.entries(obj).reverse());
+const call=origin.persisted_message.traceFrames.find(f=>f.type==='tool_call'&&f.payload.call_id===origin.v4_event.payload.settlement.call_id);
+const owners=origin.persisted_message.traceFrames;
+test('review: real original packet binds, without inferring from the message attempt',()=>{
+ const result=settlementForToolCall(collectSubagentSettlements([[frame(original())]]),call,owners);
+ expect(result.status).toBe('completed');
+ expect(origin.persisted_message.meta.attemptId).not.toBe(result.consumerAttemptId);
+ expect(result.body.error).toBe('');
+});
+test('review: typed generation identity is independent of object key insertion order',()=>{
+ const event=original();
+ event.payload.settlement.source_attempt.generation=reverse(event.payload.settlement.source_attempt.generation);
+ expect(admitSubagentSettlementFrame(frame(event))).not.toBeNull();
+});
+test('review: replay of the same semantic receipt with different JSON key order remains one settlement',()=>{
+ const event=original();
+ event.event_id='review-reordered-transport';
+ event.payload.settlement=reverse(event.payload.settlement);
+ const result=settlementForToolCall(collectSubagentSettlements([[frame(original()),frame(event)]]),call,owners);
+ expect(result?.status).toBe('completed');
+});
+test('review: a real different receipt is still ambiguous',()=>{
+ const event=original(); event.event_id='review-conflicting-transport';
+ event.payload.settlement.cursor.store_seq++;
+ expect(settlementForToolCall(collectSubagentSettlements([[frame(original()),frame(event)]]),call,owners)).toBeNull();
+});

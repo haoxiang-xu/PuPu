@@ -1,0 +1,177 @@
+diff --git a/electron/tests/main/unchain_service.test.cjs b/electron/tests/main/unchain_service.test.cjs
+index 6f1da352..0528a97b 100644
+--- a/electron/tests/main/unchain_service.test.cjs
++++ b/electron/tests/main/unchain_service.test.cjs
+@@ -1381,6 +1381,172 @@ describe("unchain service session memory replacement", () => {
+     });
+   });
+ 
++  describe("submitMisoInterject with a v2 request (#214)", () => {
++    const nodeCrypto = require("crypto");
++    const V2_REQUEST = {
++      schema: "pupu.interject_request.v2",
++      execution_id: "chat-1",
++      attempt_id: "",
++      message_id: "fyi-1",
++      channel: "fyi",
++      text: "please pause here",
++      client_submitted_at_ms: 0,
++    };
++    const v2Answer = (outcome, extra = {}) => ({
++      schema: "pupu.interject_response.v2",
++      outcome,
++      execution_id: "chat-1",
++      message_id: "fyi-1",
++      identity: null,
++      identity_state: "unresolved",
++      ...extra,
++    });
++
++    const startedService = async (interjectResponse) => {
++      global.fetch = jest
++        .fn()
++        .mockResolvedValueOnce(createCompatibleHealthResponse())
++        .mockResolvedValueOnce(interjectResponse);
++      process.env.UNCHAIN_PYTHON_BIN = "/usr/bin/python3.12";
++      const service = createUnchainService({
++        app: {
++          isPackaged: false,
++          getAppPath: jest.fn(() => "/app"),
++          getPath: jest.fn(() => "/tmp/pupu"),
++          getVersion: jest.fn(() => "0.1.1"),
++        },
++        fs: { existsSync: jest.fn(() => true) },
++        path,
++        spawn: jest.fn(() => createFakeSpawnProcess()),
++        spawnSync: jest.fn(() => ({
++          status: 0,
++          stdout: JSON.stringify({ version: "3.12.2", major: 3, minor: 12, missing: [] }),
++        })),
++        crypto: {
++          randomBytes: jest.fn(() => ({ toString: () => "auth-token-123" })),
++          createHash: nodeCrypto.createHash,
++        },
++        net: createAvailableNet(),
++        webContents: {
++          fromId: jest.fn(() => null),
++          getAllWebContents: jest.fn(() => []),
++        },
++        runtimeService: {},
++        getAppIsQuitting: () => false,
++      });
++      await service.startMiso();
++      return service;
++    };
++
++    test("adds the content digest the sidecar recomputes", async () => {
++      const answer = v2Answer("accepted_volatile", { durability: "in_memory" });
++      const service = await startedService({
++        ok: true,
++        status: 200,
++        text: async () => JSON.stringify(answer),
++      });
++
++      const result = await service.submitMisoInterject(V2_REQUEST);
++
++      const [, init] = global.fetch.mock.calls[1];
++      expect(JSON.parse(init.body)).toEqual({
++        ...V2_REQUEST,
++        content_sha256: nodeCrypto
++          .createHash("sha256")
++          .update("please pause here", "utf8")
++          .digest("hex"),
++      });
++      expect(result).toEqual(answer);
++    });
++
++    test("returns a retryable answer instead of throwing on HTTP 503", async () => {
++      const answer = v2Answer("retryable", { reason: "run_starting", retry_after_ms: 1000 });
++      const service = await startedService({
++        ok: false,
++        status: 503,
++        text: async () => JSON.stringify(answer),
++      });
++
++      await expect(service.submitMisoInterject(V2_REQUEST)).resolves.toEqual(answer);
++    });
++
++    test("still throws the error envelope of a request that cannot be keyed", async () => {
++      const service = await startedService({
++        ok: false,
++        status: 400,
++        text: async () =>
++          JSON.stringify({ error: { code: "invalid_request", message: "bad request" } }),
++      });
++
++      await expect(service.submitMisoInterject(V2_REQUEST)).rejects.toMatchObject({
++        code: "invalid_request",
++      });
++    });
++
++    test("digests non-ASCII text exactly as the sidecar does", async () => {
++      const text = "当前任务暂不支持接收 ✓ café 🙂";
++      const answer = v2Answer("accepted_volatile", { durability: "in_memory" });
++      const service = await startedService({
++        ok: true,
++        status: 200,
++        text: async () => JSON.stringify(answer),
++      });
++
++      await service.submitMisoInterject({ ...V2_REQUEST, text });
++
++      const [, init] = global.fetch.mock.calls[1];
++      // Python: hashlib.sha256(text.encode("utf-8")).hexdigest()
++      expect(JSON.parse(init.body).content_sha256).toBe(
++        "4d94f25e645af8aef0489d6a80b76c29b04e1350fef5c2c05985782e8b656dac",
++      );
++    });
++
++    test("passes a legacy-shaped request through without a digest", async () => {
++      const legacy = { thread_id: "chat-1", text: "please pause here", channel: "fyi" };
++      const service = await startedService({
++        ok: true,
++        status: 200,
++        text: async () => JSON.stringify({ resolved_channel: "fyi", message_id: "m1" }),
++      });
++
++      await expect(service.submitMisoInterject(legacy)).resolves.toEqual({
++        resolved_channel: "fyi",
++        message_id: "m1",
++      });
++      const [, init] = global.fetch.mock.calls[1];
++      expect(JSON.parse(init.body)).toEqual(legacy);
++    });
++
++    test("throws a non-v2 error body on a v2 request", async () => {
++      const service = await startedService({
++        ok: false,
++        status: 500,
++        text: async () => "<html>internal error</html>",
++      });
++
++      await expect(service.submitMisoInterject(V2_REQUEST)).rejects.toBeInstanceOf(Error);
++    });
++
++    test("throws the legacy 409 envelope on a v2 request with its code", async () => {
++      const service = await startedService({
++        ok: false,
++        status: 409,
++        text: async () =>
++          JSON.stringify({
++            error: {
++              code: "interjection_unsupported",
++              message: "kept for the next turn",
++              reason: "legacy_graph_runtime",
++            },
++          }),
++      });
++
++      await expect(service.submitMisoInterject(V2_REQUEST)).rejects.toMatchObject({
++        code: "interjection_unsupported",
++      });
++    });
++  });
++
+   test("startup catalog reads return empty payloads while Miso is starting", async () => {
+     const fakeProcess = createFakeSpawnProcess();
+     const spawn = jest.fn(() => fakeProcess);

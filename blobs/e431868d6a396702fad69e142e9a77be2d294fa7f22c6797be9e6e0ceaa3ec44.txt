@@ -1,0 +1,579 @@
+"""Bounded, probe-only worker and independent Python wire consumer for #426.
+
+The parent sends credentials on a private pipe.  Nothing in this module reads
+provider credentials or imports the Flask application.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import importlib.metadata
+import json
+import math
+import os
+from pathlib import Path
+import re
+import struct
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from functools import lru_cache
+from typing import Any, BinaryIO, Mapping
+
+from jsonschema import Draft202012Validator
+
+
+FRAME_BYTES = 262144
+SAFE_INTEGER = 9007199254740991
+BOOTSTRAP_SCHEMA = "pupu.probe_bootstrap.v1"
+BOOTSTRAP_FIELDS = frozenset({
+    "schema", "endpoint", "credential", "profileDigest", "epoch",
+    "workspaceTarget", "resource", "foreignTarget", "scenario", "queryKey",
+    "mode", "runId",
+})
+SCENARIOS = frozenset({
+    "normal_twice", "cancel_before_commit", "cancel_after_commit",
+    "reply_drop_query", "broker_restart_query", "duplicate_conflict",
+    "stale_scope", "strict_admission", "worker_frame_identity",
+    "worker_environment", "unsupported_modes",
+})
+HASH_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
+UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+MANIFEST_DOMAIN = b"unchain.runtime_protocol_manifest.v1\\u0000"
+
+
+class ProbeError(RuntimeError):
+    def __init__(self, code: str) -> None:
+        self.code = code
+        super().__init__(code)
+
+
+class FrameBoundaryEOF(ProbeError):
+    """No bytes of a new frame arrived; still an error to public callers."""
+
+    def __init__(self) -> None:
+        super().__init__("FRAME_EOF")
+
+
+def _pairs(values: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in values:
+        if key in result:
+            raise ProbeError("DUPLICATE_JSON_KEY")
+        result[key] = value
+    return result
+
+
+def _json_value(value: Any, depth: int = 0) -> None:
+    if depth > 32:
+        raise ProbeError("JSON_DEPTH")
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8", "strict")
+        except UnicodeError:
+            raise ProbeError("JSON_UNICODE") from None
+    elif isinstance(value, bool) or value is None:
+        return
+    elif isinstance(value, (int, float)):
+        if not math.isfinite(value) or abs(value) > SAFE_INTEGER:
+            raise ProbeError("JSON_NUMBER")
+    elif isinstance(value, (dict, list)):
+        if len(value) > 1024:
+            raise ProbeError("JSON_MEMBERS")
+        for key, member in value.items() if isinstance(value, dict) else enumerate(value):
+            if isinstance(value, dict):
+                if not isinstance(key, str):
+                    raise ProbeError("JSON_KEY")
+                _json_value(key, depth + 1)
+            _json_value(member, depth + 1)
+    else:
+        raise ProbeError("JSON_TYPE")
+
+
+def decode_json(raw: bytes) -> Any:
+    if not isinstance(raw, bytes) or len(raw) > FRAME_BYTES:
+        raise ProbeError("FRAME_SIZE")
+    try:
+        value = json.loads(
+            raw.decode("utf-8", "strict"), object_pairs_hook=_pairs,
+            parse_constant=lambda _: (_ for _ in ()).throw(ProbeError("JSON_NUMBER")),
+        )
+        _json_value(value)
+        return value
+    except (UnicodeError, ValueError, RecursionError):
+        raise ProbeError("INVALID_JSON") from None
+
+
+def json_bytes(value: Any) -> bytes:
+    _json_value(value)
+    try:
+        raw = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    except (UnicodeError, ValueError, TypeError):
+        raise ProbeError("INVALID_JSON") from None
+    if len(raw) > FRAME_BYTES:
+        raise ProbeError("FRAME_SIZE")
+    return raw
+
+
+def encode_frame(value: Any) -> bytes:
+    raw = json_bytes(value)
+    return struct.pack("!I", len(raw)) + raw
+
+
+def _read_exact(stream: BinaryIO, length: int) -> bytes:
+    chunks: list[bytes] = []
+    remaining = length
+    while remaining:
+        value = stream.read(remaining)
+        if not value:
+            raise ProbeError("FRAME_EOF")
+        chunks.append(value)
+        remaining -= len(value)
+    return b"".join(chunks)
+
+
+def read_frame(stream: BinaryIO) -> Any:
+    first = stream.read(1)
+    if not first:
+        raise FrameBoundaryEOF()
+    length = struct.unpack("!I", first + _read_exact(stream, 3))[0]
+    if not 1 <= length <= FRAME_BYTES:
+        raise ProbeError("FRAME_SIZE")
+    return decode_json(_read_exact(stream, length))
+
+
+def write_frame(stream: BinaryIO, value: Any) -> None:
+    stream.write(encode_frame(value))
+    stream.flush()
+
+
+def _resource(name: str) -> Path:
+    if getattr(sys, "frozen", False):
+        root = Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
+        target = root / name
+    elif name == "plugin_host_contract_v1.json":
+        target = Path(__file__).resolve().parents[2] / "electron/shared" / name
+    else:
+        target = Path(__file__).resolve().parents[2] / ".release-qa/plugin-probe-wheel/unchain-artifact.json"
+    if not target.is_file():
+        raise ProbeError("PROBE_RESOURCE_UNAVAILABLE")
+    return target
+
+
+@lru_cache(maxsize=1)
+def contract() -> dict[str, Any]:
+    # Bundled data, not a plugin-selected path or schema URI.
+    value = json.loads(_resource("plugin_host_contract_v1.json").read_text(encoding="utf-8"), object_pairs_hook=_pairs)
+    if not isinstance(value, dict) or value.get("$id") != "urn:pupu:plugin-host:1.0.0":
+        raise ProbeError("CONTRACT_UNAVAILABLE")
+    Draft202012Validator.check_schema(value)
+    return value
+
+
+def profile_digest() -> str:
+    # This artifact has ASCII member names and integral schema bounds, so its
+    # sorted compact encoding is identical to the selected JS canonicalizer.
+    raw = json.dumps(contract(), sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return "sha256:" + hashlib.sha256(raw).hexdigest()
+
+
+def validate_definition(name: str, value: Any) -> None:
+    schema = {"$schema": "https://json-schema.org/draft/2020-12/schema", "$defs": contract()["$defs"], "$ref": f"#/$defs/{name}"}
+    if not Draft202012Validator(schema).is_valid(value):
+        raise ProbeError("CONTRACT_VALIDATION")
+    if name in {"InitializeParams", "host.initializeRequest"}:
+        parameters = value if name == "InitializeParams" else value["params"]
+        for offer in parameters["profiles"]:
+            if any(int(part) > 65535 for part in offer["version"].split(".")):
+                raise ProbeError("CONTRACT_VERSION")
+
+
+def validate_bootstrap(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != BOOTSTRAP_FIELDS or value.get("schema") != BOOTSTRAP_SCHEMA:
+        raise ProbeError("BOOTSTRAP_INVALID")
+    for name in ("epoch", "runId"):
+        if not isinstance(value[name], str) or UUID_RE.fullmatch(value[name]) is None:
+            raise ProbeError("BOOTSTRAP_INVALID")
+    if value["scenario"] not in SCENARIOS or value["mode"] not in {"normal", "graph", "subagent", "durable_resume"}:
+        raise ProbeError("BOOTSTRAP_INVALID")
+    if not isinstance(value["credential"], str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", value["credential"]):
+        raise ProbeError("BOOTSTRAP_INVALID")
+    if value["profileDigest"] != profile_digest():
+        raise ProbeError("CONTRACT_MISMATCH")
+    for name in ("workspaceTarget", "resource"):
+        validate_definition("Handle", value[name])
+    if value["foreignTarget"] is not None:
+        validate_definition("Handle", value["foreignTarget"])
+    if value["queryKey"] is not None:
+        validate_definition("OperationKey", value["queryKey"])
+    _endpoint(value["endpoint"])
+    return value
+
+
+def worker_environment(source: Mapping[str, str] | None = None) -> dict[str, str]:
+    source = os.environ if source is None else source
+    raw_home = source.get("HOME", "")
+    home = Path(raw_home)
+    marker = home.parent / ".pupu-plugin-probe.json"
+    try:
+        owner = decode_json(marker.read_bytes())
+        valid_home = home.is_absolute() and home.is_dir() and not home.is_symlink() and marker.is_file() and not marker.is_symlink() and isinstance(owner, dict) and set(owner) == {"schema", "runId"} and owner["schema"] == "pupu.plugin_probe_root.v1" and UUID_RE.fullmatch(owner["runId"]) is not None
+    except (OSError, ProbeError, TypeError):
+        valid_home = False
+    if not valid_home:
+        raise ProbeError("WORKER_HOME_UNAVAILABLE")
+    allowed = {
+        "PATH", "SYSTEMROOT", "WINDIR", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
+        "_PYI_ARCHIVE_FILE", "_PYI_APPLICATION_HOME_DIR", "_PYI_PARENT_PROCESS_LEVEL", "_PYI_SPLASH_IPC",
+    }
+    result = {key: value for key, value in source.items() if key in allowed}
+    result["HOME"] = str(home.resolve())
+    result.update({"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONNOUSERSITE": "1", "PYTHONDONTWRITEBYTECODE": "1"})
+    return result
+
+
+def runtime_provenance() -> dict[str, str]:
+    import unchain
+    from unchain.runtime.runtime_protocol import runtime_protocol_manifest
+
+    actual = runtime_protocol_manifest()
+    if not isinstance(actual, dict) or set(actual) != {"schema", "runtime", "protocols", "manifest_digest"}:
+        raise ProbeError("RUNTIME_MANIFEST_INVALID")
+    body = {key: actual[key] for key in ("protocols", "runtime", "schema")}
+    encoded = json.dumps(body, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    computed = "sha256:" + hashlib.sha256(MANIFEST_DOMAIN + encoded).hexdigest()
+    evidence_path = _resource("plugin_probe_wheel_evidence.json")
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"), object_pairs_hook=_pairs)
+    wheel_hash = evidence.get("artifact", {}).get("sha256")
+    if actual["manifest_digest"] != computed or computed != evidence.get("runtime_manifest", {}).get("manifest_digest"):
+        raise ProbeError("RUNTIME_MANIFEST_MISMATCH")
+    if not isinstance(wheel_hash, str) or HASH_RE.fullmatch(wheel_hash) is None:
+        raise ProbeError("WHEEL_EVIDENCE_INVALID")
+    wheel_path = evidence_path.parent / evidence.get("artifact", {}).get("name", "")
+    if wheel_path.is_file() and "sha256:" + hashlib.sha256(wheel_path.read_bytes()).hexdigest() != wheel_hash:
+        raise ProbeError("WHEEL_EVIDENCE_MISMATCH")
+    try:
+        version = importlib.metadata.version("unchain")
+    except importlib.metadata.PackageNotFoundError:
+        version = getattr(unchain, "__version__", None)
+    if not isinstance(version, str) or not version or len(version) > 64:
+        raise ProbeError("RUNTIME_VERSION_UNAVAILABLE")
+    return {"importedUnchainVersion": version, "wheelSha256": wheel_hash, "runtimeManifestDigest": computed}
+
+
+def _endpoint(value: Any) -> str:
+    if not isinstance(value, str):
+        raise ProbeError("HOST_ENDPOINT_INVALID")
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        port = parsed.port
+    except ValueError:
+        raise ProbeError("HOST_ENDPOINT_INVALID") from None
+    if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or port is None or not 1 <= port <= 65535 or parsed.username is not None or parsed.password is not None or parsed.path not in {"", "/"} or parsed.query or parsed.fragment:
+        raise ProbeError("HOST_ENDPOINT_INVALID")
+    return f"http://127.0.0.1:{port}"
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def validate_status(status: Any) -> None:
+    validate_definition("OperationStatus", status)
+    state, outcome, effect = status["state"], status["outcome"], status["effectStatus"]
+    if (state == "reconciling") != (effect == "unknown"):
+        raise ProbeError("OPERATION_STATE_INVALID")
+    allowed = {"succeeded": {"none", "applied"}, "rejected": {"not_dispatched"}, "cancelled": {"none", "not_applied"}, "failed": {"none", "applied", "not_applied"}}
+    if state == "finished":
+        if outcome not in allowed or effect not in allowed[outcome]:
+            raise ProbeError("OPERATION_STATE_INVALID")
+    elif outcome is not None:
+        raise ProbeError("OPERATION_STATE_INVALID")
+    if state == "queued" and effect not in {"none", "not_dispatched"}:
+        raise ProbeError("OPERATION_STATE_INVALID")
+
+
+def validate_snapshot(snapshot: Any) -> None:
+    validate_definition("OperationSnapshot", snapshot)
+    status = snapshot["status"]
+    validate_status(status)
+    state, outcome, effect = status["state"], status["outcome"], status["effectStatus"]
+    if state != "finished":
+        if outcome is not None or snapshot["result"] is not None or snapshot["error"] is not None or snapshot["resultAccess"] != "pending":
+            raise ProbeError("OPERATION_STATE_INVALID")
+    elif outcome is None or effect in {"unknown", "in_flight"}:
+        raise ProbeError("OPERATION_STATE_INVALID")
+    elif outcome == "succeeded":
+        if effect not in {"none", "applied"} or snapshot["error"] is not None:
+            raise ProbeError("OPERATION_STATE_INVALID")
+        if snapshot["resultAccess"] == "available":
+            if snapshot["result"] is None:
+                raise ProbeError("OPERATION_STATE_INVALID")
+            name = status["method"].replace(".", "_") + "Result"
+            validate_definition(name, snapshot["result"])
+        elif snapshot["resultAccess"] not in {"redacted", "expired"} or snapshot["result"] is not None:
+            raise ProbeError("OPERATION_STATE_INVALID")
+    else:
+        if snapshot["result"] is not None or snapshot["error"] is None or snapshot["resultAccess"] != "available":
+            raise ProbeError("OPERATION_STATE_INVALID")
+        allowed = {"rejected": {"not_dispatched"}, "cancelled": {"none", "not_applied"}, "failed": {"none", "applied", "not_applied"}}
+        if effect not in allowed[outcome]:
+            raise ProbeError("OPERATION_STATE_INVALID")
+    if state == "queued" and effect not in {"none", "not_dispatched"}:
+        raise ProbeError("OPERATION_STATE_INVALID")
+
+
+class HostClient:
+    def __init__(self, bootstrap: dict[str, Any]) -> None:
+        self.bootstrap = validate_bootstrap(bootstrap)
+        self.endpoint = _endpoint(bootstrap["endpoint"])
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+    def raw(self, raw: bytes, *, lane: str = "work") -> tuple[int, Any]:
+        request = urllib.request.Request(self.endpoint + "/rpc", data=raw, method="POST", headers={"authorization": "Bearer " + self.bootstrap["credential"], "content-type": "application/json", "x-pupu-lane": lane})
+        try:
+            try:
+                response = self.opener.open(request, timeout=6)
+            except urllib.error.HTTPError as error:
+                response = error
+            with response:
+                body = response.read(FRAME_BYTES + 1)
+                return response.status, decode_json(body) if body else None
+        except (OSError, urllib.error.URLError, ValueError):
+            raise ProbeError("HOST_TRANSPORT_UNKNOWN") from None
+
+    def rpc(self, method: str, params: dict[str, Any], *, profile: str = "1.0.0") -> dict[str, Any]:
+        request = {"kind": "request", "profile": profile, "id": str(uuid.uuid4()), "method": method, "params": params}
+        validate_definition(method + "Request", request)
+        _, response = self.raw(json_bytes(request), lane="control" if method.startswith("host.operation.") else "work")
+        validate_definition(method + "Response", response)
+        if response["id"] != request["id"]:
+            raise ProbeError("HOST_RESPONSE_IDENTITY")
+        if response["ok"] and method in {"host.call", "host.operation.get", "host.operation.cancel"}:
+            validate_status(response["result"]["status"])
+            key = params["key"]
+            if response["result"]["status"]["key"] != key:
+                raise ProbeError("HOST_RESPONSE_IDENTITY")
+            if method == "host.call" and response["result"]["status"]["method"] != params["method"]:
+                raise ProbeError("HOST_RESPONSE_IDENTITY")
+            if method == "host.operation.cancel":
+                result = response["result"]
+                if (result["disposition"] == "already_finished") != (result["status"]["state"] == "finished"):
+                    raise ProbeError("CANCEL_STATE_INVALID")
+                if result["disposition"] == "requested" and not result["status"]["cancelRequested"]:
+                    raise ProbeError("CANCEL_STATE_INVALID")
+            else:
+                validate_snapshot(response["result"])
+        return response
+
+    def initialize(self) -> None:
+        response = self.rpc("host.initialize", {
+            "client": {"sdk": "probe", "version": "probe-1"},
+            "profiles": [{"version": "1.0.0", "digest": self.bootstrap["profileDigest"]}],
+            "features": ["operation-status.v1", "storage-cas.v1", "workspace-read.v1"],
+            "requiredFeatures": ["operation-status.v1"],
+        }, profile="bootstrap/1")
+        if not response["ok"] or response["result"]["selected"] != {"version": "1.0.0", "digest": self.bootstrap["profileDigest"]} or response["result"]["admissionEpoch"] != self.bootstrap["epoch"]:
+            raise ProbeError("HOST_INITIALIZE_FAILED")
+
+    def key(self) -> dict[str, str]:
+        return {"epoch": self.bootstrap["epoch"], "nonce": str(uuid.uuid4())}
+
+    def call(self, method: str, args: dict[str, Any], *, key: dict[str, str] | None = None, target: str | None = None) -> tuple[dict[str, str], dict[str, Any]]:
+        key = self.key() if key is None else key
+        return key, self.rpc("host.call", {"key": key, "method": method, "target": target, "args": args, "timeoutMs": 5000})
+
+    def finish(self, key: dict[str, str]) -> dict[str, Any]:
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            response = self.rpc("host.operation.get", {"key": key})
+            if not response["ok"]:
+                raise ProbeError("OPERATION_LOOKUP_FAILED")
+            snapshot = response["result"]
+            if snapshot["status"]["state"] == "finished":
+                return snapshot
+            if snapshot["status"]["state"] == "reconciling":
+                raise ProbeError("OPERATION_UNRESOLVED")
+            time.sleep(0.01)
+        raise ProbeError("OPERATION_DEADLINE")
+
+    def completed_call(self, method: str, args: dict[str, Any], *, target: str | None = None) -> tuple[dict[str, str], dict[str, Any]]:
+        key, response = self.call(method, args, target=target)
+        if not response["ok"]:
+            raise ProbeError("HOST_CALL_REJECTED")
+        result = self.finish(key)
+        if result["status"]["outcome"] != "succeeded":
+            raise ProbeError("HOST_CALL_UNSUCCESSFUL")
+        return key, result
+
+
+class Checks:
+    def __init__(self) -> None:
+        self.count = 0
+
+    def expect(self, condition: Any, code: str) -> None:
+        self.count += 1
+        if not condition:
+            raise ProbeError(code)
+
+
+def execute_scenario(bootstrap: dict[str, Any], sequence: int, *, client: HostClient | None = None) -> dict[str, Any]:
+    checks = Checks()
+    scenario = bootstrap["scenario"]
+    if client is None:
+        client = HostClient(bootstrap)
+        client.initialize()
+    checks.expect(True, "INITIALIZE")
+    detail: dict[str, Any] = {"workerPid": os.getpid(), "parentPid": os.getppid(), "sequence": sequence}
+    name = f"probe.{bootstrap['runId']}.{scenario}.{sequence}"
+    value = {"count": sequence}
+
+    if scenario == "normal_twice":
+        _, read = client.completed_call("workspace.read", {"resource": bootstrap["resource"], "revision": None, "offset": 0, "limit": 128}, target=bootstrap["workspaceTarget"])
+        result = read["result"]
+        try:
+            content = base64.b64decode(result["base64"], validate=True)
+        except ValueError:
+            raise ProbeError("READ_BASE64") from None
+        checks.expect(content == "original 中文 🧪 evidence\n".encode("utf-8"), "READ_CONTENT")
+        checks.expect(result["offset"] == 0, "READ_OFFSET")
+        checks.expect("sha256:" + hashlib.sha256(content).hexdigest() == result["chunkSha256"], "READ_HASH")
+        checks.expect(result["eof"] is True and result["nextOffset"] is None and result["revision"] == result["chunkSha256"], "READ_SINGLE_CHUNK")
+        value["readSha256"] = result["chunkSha256"]
+        detail.update({"readSha256": result["chunkSha256"], "readRevision": result["revision"], "readBytes": len(content)})
+
+    if scenario in {"normal_twice", "cancel_after_commit", "duplicate_conflict", "reply_drop_query", "cancel_before_commit"}:
+        key = client.key()
+        args = {"key": name, "value": value, "expectedRevision": "0"}
+        lost = False
+        try:
+            _, first = client.call("storage.put", args, key=key)
+            checks.expect(first["ok"], "PUT_REJECTED")
+        except ProbeError as error:
+            if scenario != "reply_drop_query" or error.code != "HOST_TRANSPORT_UNKNOWN":
+                raise
+            lost = True
+        if scenario == "reply_drop_query":
+            checks.expect(lost, "REPLY_NOT_DROPPED")
+        if scenario == "cancel_before_commit":
+            cancel = client.rpc("host.operation.cancel", {"key": key, "reason": "user"})
+            checks.expect(cancel["ok"] and cancel["result"]["disposition"] == "requested", "CANCEL_NOT_REQUESTED")
+        snapshot = client.finish(key)
+        detail.update({"queryKey": key, "operationId": snapshot["status"]["operationId"], "outcome": snapshot["status"]["outcome"], "effectStatus": snapshot["status"]["effectStatus"]})
+        if scenario == "cancel_before_commit":
+            checks.expect(snapshot["status"]["outcome"] == "cancelled" and snapshot["status"]["effectStatus"] == "not_applied", "CANCEL_NOT_CONFIRMED")
+            # The test hook only gates writes; a scoped read must still work.
+            _, read = client.completed_call("storage.get", {"key": name})
+            checks.expect(read["result"] == {"found": False, "revision": "0"}, "CANCEL_MUTATED_STORAGE")
+        else:
+            checks.expect(snapshot["status"]["outcome"] == "succeeded" and snapshot["status"]["effectStatus"] == "applied", "PUT_NOT_APPLIED")
+            checks.expect(snapshot["result"] == {"revision": "1"}, "PUT_DUPLICATED")
+            if scenario == "cancel_after_commit":
+                cancel = client.rpc("host.operation.cancel", {"key": key, "reason": "user"})
+                checks.expect(cancel["ok"] and cancel["result"]["disposition"] == "already_finished", "COMMIT_CANCEL_RACE")
+                checks.expect(cancel["result"]["status"]["outcome"] == "succeeded", "COMMITTED_SUCCESS_CHANGED")
+            if scenario == "duplicate_conflict":
+                _, repeated = client.call("storage.put", args, key=key)
+                checks.expect(repeated["ok"] and repeated["result"]["status"]["operationId"] == snapshot["status"]["operationId"], "DUPLICATE_EXECUTED")
+                _, conflict = client.call("storage.put", {**args, "value": {"count": 999}}, key=key)
+                checks.expect(not conflict["ok"] and conflict["error"]["code"] == "IDEMPOTENCY_CONFLICT", "CONFLICT_ACCEPTED")
+            _, read = client.completed_call("storage.get", {"key": name})
+            checks.expect(read["result"] == {"found": True, "revision": "1", "value": value}, "STORAGE_VALUE_MISMATCH")
+    elif scenario == "broker_restart_query":
+        if bootstrap["queryKey"] is None:
+            raise ProbeError("QUERY_KEY_REQUIRED")
+        snapshot = client.finish(bootstrap["queryKey"])
+        checks.expect(snapshot["status"]["outcome"] == "succeeded", "RESTART_LOST_RECEIPT")
+        checks.expect(snapshot["result"] == {"revision": "1"}, "RESTART_CHANGED_RECEIPT")
+        detail.update({"queryKey": bootstrap["queryKey"], "operationId": snapshot["status"]["operationId"], "effectStatus": snapshot["status"]["effectStatus"]})
+    elif scenario == "stale_scope":
+        if bootstrap["foreignTarget"] is None:
+            raise ProbeError("FOREIGN_TARGET_REQUIRED")
+        _, response = client.call("workspace.read", {"resource": bootstrap["resource"], "revision": None, "offset": 0, "limit": 128}, target=bootstrap["foreignTarget"])
+        checks.expect(not response["ok"] and response["error"]["code"] in {"INVALID_HANDLE", "STALE_TARGET"}, "FOREIGN_TARGET_ACCEPTED")
+        detail["code"] = response["error"]["code"]
+    elif scenario == "strict_admission":
+        good = {"kind": "request", "profile": "1.0.0", "id": str(uuid.uuid4()), "method": "host.call", "params": {"key": client.key(), "method": "storage.put", "target": None, "args": {"key": name, "value": value, "expectedRevision": "0"}, "timeoutMs": 1000}}
+        extra = json.loads(json.dumps(good))
+        extra["params"]["pluginId"] = "forged"
+        wrong_type = json.loads(json.dumps(good))
+        wrong_type["params"]["args"]["expectedRevision"] = 0
+        duplicate = json_bytes(good).replace(b'"kind":"request"', b'"kind":"request","kind":"request"', 1)
+        for raw in (json_bytes(extra), json_bytes(wrong_type)):
+            _, response = client.raw(raw)
+            checks.expect(isinstance(response, dict) and response.get("ok") is False and isinstance(response.get("error"), dict), "STRICT_INPUT_ACCEPTED")
+            checks.expect(response["error"].get("code") in {"INVALID_JSON", "INVALID_REQUEST", "INVALID_PARAMS"}, "STRICT_INPUT_WRONG_ERROR")
+        for raw in (duplicate, b'{"x":"\\ud800"}', b'\xff'):
+            status, response = client.raw(raw)
+            checks.expect(status == 400 and response is None, "INVALID_RAW_BINDING_ACCEPTED")
+        detail["rejectedInputs"] = 5
+    elif scenario == "worker_environment":
+        prohibited = [key for key in os.environ if key in {"USERPROFILE", "PYTHONPATH", "PYTHONHOME", "UNCHAIN_AUTH_TOKEN"} or "API_KEY" in key or key.startswith("PUPU_VAULT_")]
+        checks.expect(not prohibited, "WORKER_ENVIRONMENT_LEAK")
+        checks.expect(Path.home().parent.joinpath(".pupu-plugin-probe.json").is_file(), "WORKER_HOME_UNAVAILABLE")
+        checks.expect(bootstrap["credential"] not in " ".join(sys.argv), "WORKER_ARGV_LEAK")
+        detail.update({"credentialInArgv": False, "prohibitedEnvironmentKeys": [], "environmentKeyCount": len(os.environ)})
+    else:
+        raise ProbeError("WORKER_SCENARIO_UNSUPPORTED")
+    return {"passed": True, "assertions": checks.count, "detail": detail}
+
+
+def validate_worker_return(record: Any, call_id: str, invocation_id: str) -> dict[str, Any]:
+    validate_definition("WorkerReturn", record)
+    if record["callId"] != call_id or record["invocationId"] != invocation_id:
+        raise ProbeError("WORKER_RESPONSE_IDENTITY")
+    if record["outcome"]["status"] != "succeeded":
+        raise ProbeError("WORKER_REPORTED_FAILURE")
+    value = record["outcome"]["value"]
+    if not isinstance(value, dict):
+        raise ProbeError("WORKER_RESULT_INVALID")
+    return value
+
+
+def main() -> int:
+    started = time.monotonic()
+    invocation = None
+    try:
+        bootstrap = validate_bootstrap(read_frame(sys.stdin.buffer))
+        client = None
+        count = 2 if bootstrap["scenario"] == "normal_twice" else 1
+        for expected in range(1, count + 1):
+            invocation = read_frame(sys.stdin.buffer)
+            validate_definition("WorkerInvoke", invocation)
+            if invocation["contributionId"] != "probe.tool" or not isinstance(invocation["arguments"], dict) or set(invocation["arguments"]) != {"sequence"}:
+                raise ProbeError("WORKER_INVOCATION_INVALID")
+            sequence = invocation["arguments"]["sequence"]
+            if type(sequence) is not int or sequence != expected:
+                raise ProbeError("WORKER_INVOCATION_INVALID")
+            if invocation["deadlineAtMs"] < int(time.time() * 1000):
+                raise ProbeError("WORKER_DEADLINE")
+            if client is None:
+                client = HostClient(bootstrap)
+                client.initialize()
+            result = execute_scenario(bootstrap, sequence, client=client)
+            result["detail"].update({"callId": invocation["callId"], "invocationId": invocation["invocationId"]})
+            response = {"profile": "pupu.worker/1.0", "kind": "return", "callId": invocation["callId"], "invocationId": invocation["invocationId"], "outcome": {"status": "succeeded", "value": result, "artifacts": []}}
+            validate_definition("WorkerReturn", response)
+            time.sleep(max(0.0, 0.15 - (time.monotonic() - started)))
+            write_frame(sys.stdout.buffer, response)
+        # Keep the real Python worker alive until the controller has checked its
+        # OS identity, then require a clean pipe close without trailing input.
+        if sys.stdin.buffer.read(1):
+            raise ProbeError("WORKER_TRAILING_FRAME")
+        return 0
+    except Exception as error:
+        # A malformed/foreign invocation has no safe correlation identity. Do
+        # not invent one, serialize attacker data, or turn it into tool success.
+        time.sleep(max(0.0, 0.15 - (time.monotonic() - started)))
+        code = error.code if isinstance(error, ProbeError) else "WORKER_INTERNAL"
+        print("plugin_contract_worker_failed code=" + code, file=sys.stderr, flush=True)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

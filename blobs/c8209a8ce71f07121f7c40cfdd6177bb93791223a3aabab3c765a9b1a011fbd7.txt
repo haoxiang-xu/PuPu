@@ -1,0 +1,361 @@
+// Independent hidden-window consumer of the actual P3 addon. Never loads PuPu's entry/profile.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+
+const snapshotKeys = ['attached', 'hostCount', 'liveHostCount', 'windowEpoch', 'geometryRevision',
+  'hidden', 'rootBounds', 'hostFrame', 'composerFrame', 'attachFrame', 'layoutCount', 'rootResizeCount'].sort();
+
+function P3OpaqueFacts(observer, handle) {
+  const encoded = observer.inspect(handle);
+  assert.equal(typeof encoded, 'string');
+  assert.ok(encoded.length <= 4096);
+  const facts = JSON.parse(encoded);
+  assert.deepEqual(Reflect.ownKeys(facts).sort(), ['nativeWindowOpaque', 'nativeWindowAlpha', 'nativeBackgroundAlpha',
+    'nativeBackgroundRGB', 'rootViewOpaque', 'nativeStyleMask', 'titlebarAppearsTransparent', 'titleVisibility', 'rootBounds'].sort());
+  for (const key of ['nativeWindowOpaque', 'rootViewOpaque', 'titlebarAppearsTransparent']) assert.equal(typeof facts[key], 'boolean');
+  assert.ok(Number.isFinite(facts.nativeWindowAlpha));
+  assert.ok(Number.isSafeInteger(facts.nativeStyleMask));
+  assert.ok(Number.isSafeInteger(facts.titleVisibility));
+  assert.ok(facts.nativeBackgroundAlpha === null || Number.isFinite(facts.nativeBackgroundAlpha));
+  if (facts.nativeBackgroundRGB !== null) {
+    assert.deepEqual(Reflect.ownKeys(facts.nativeBackgroundRGB).sort(), ['a', 'b', 'g', 'r']);
+    for (const value of Object.values(facts.nativeBackgroundRGB)) assert.ok(Number.isFinite(value));
+  }
+  assert.deepEqual(Reflect.ownKeys(facts.rootBounds).sort(), ['height', 'width', 'x', 'y']);
+  for (const value of Object.values(facts.rootBounds)) assert.ok(Number.isFinite(value));
+  return facts;
+}
+
+function P3VerifySnapshot(snapshot) {
+  assert.deepEqual(Reflect.ownKeys(snapshot).sort(), snapshotKeys);
+  assert.equal(typeof snapshot.attached, 'boolean');
+  assert.equal(snapshot.hidden, true);
+  assert.equal(snapshot.hostCount, snapshot.attached ? 1 : 0);
+  for (const key of ['hostCount', 'liveHostCount', 'layoutCount', 'rootResizeCount']) {
+    assert.ok(Number.isSafeInteger(snapshot[key]) && snapshot[key] >= 0, key);
+  }
+  assert.equal(snapshot.windowEpoch === null, !snapshot.attached);
+  if (snapshot.attached) assert.match(snapshot.windowEpoch, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+  assert.ok(snapshot.geometryRevision === null ||
+    (Number.isSafeInteger(snapshot.geometryRevision) && snapshot.geometryRevision >= 0));
+  for (const key of ['rootBounds', 'hostFrame', 'composerFrame', 'attachFrame']) {
+    const rect = snapshot[key];
+    if (!snapshot.attached && key !== 'rootBounds') { assert.equal(rect, null); continue; }
+    assert.deepEqual(Reflect.ownKeys(rect).sort(), ['height', 'width', 'x', 'y']);
+    for (const value of Object.values(rect)) assert.ok(Number.isFinite(value));
+    assert.ok(rect.width >= 0 && rect.height >= 0);
+  }
+  if (snapshot.attached) {
+    assert.deepEqual(snapshot.hostFrame, snapshot.rootBounds);
+    for (const rect of [snapshot.composerFrame, snapshot.attachFrame]) {
+      assert.ok(rect.x >= 0 && rect.y >= 0);
+      assert.ok(rect.x + rect.width <= snapshot.rootBounds.width + 0.001);
+      assert.ok(rect.y + rect.height <= snapshot.rootBounds.height + 0.001);
+    }
+  }
+  return snapshot;
+}
+
+function P3AssertRejected(addon, handle, identity, operation, cases, name) {
+  const before = P3VerifySnapshot(addon.inspect(handle, identity));
+  assert.throws(operation, TypeError, name);
+  assert.deepEqual(P3VerifySnapshot(addon.inspect(handle, identity)), before, `${name}: no native mutation`);
+  cases.push(name);
+}
+
+async function P3WaitBounds(addon, win, identity) {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
+    const value = P3VerifySnapshot(addon.inspect(win.getNativeWindowHandle(), identity));
+    const [width, height] = win.getContentSize();
+    if (value.rootBounds.width === width && value.rootBounds.height === height) return value;
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error('Native root did not reach the actual content size');
+}
+
+function P3WorkerNegative(addonPath) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(__filename, { workerData: { addonPath } });
+    const timeout = setTimeout(() => { worker.terminate(); reject(new Error('Worker guard test timed out')); }, 5000);
+    worker.once('message', result => { clearTimeout(timeout); resolve(result); });
+    worker.once('error', error => { clearTimeout(timeout); reject(error); });
+    worker.once('exit', code => { if (code) { clearTimeout(timeout); reject(new Error(`Worker exited ${code}`)); } });
+  });
+}
+
+async function runLiquidGlassNativeSmoke() {
+  const { app, BrowserWindow, screen } = require('electron');
+  if (process.platform !== 'darwin') throw new Error('The native smoke runs only on macOS');
+  const root = path.resolve(__dirname, '../..');
+  const addonPath = path.join(root, 'native/liquid-glass/build', `darwin-${process.arch}`, 'liquid_glass.node');
+  const addon = require(addonPath);
+  const observerPath = process.env.PUPU_LIQUID_GLASS_OPACITY_PROBE;
+  const observer = observerPath ? require(path.resolve(observerPath)) : null;
+  if (process.env.PUPU_LIQUID_GLASS_SMOKE_TRACE) process.stderr.write('P3 addon imported\n');
+  const cases = [];
+  const fixtureTitleBarStyle = process.env.PUPU_LIQUID_GLASS_SMOKE_TITLEBAR || 'hidden';
+  assert.ok(['hidden', 'normal'].includes(fixtureTitleBarStyle));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-398-p3-native-'));
+  app.setPath('userData', profile);
+  app.setActivationPolicy('accessory');
+  if (process.env.PUPU_LIQUID_GLASS_SMOKE_TRACE) process.stderr.write(`P3 waiting app ready (${app.isReady()})\n`);
+  await app.whenReady();
+  if (process.env.PUPU_LIQUID_GLASS_SMOKE_TRACE) process.stderr.write('P3 app ready\n');
+  const windows = [];
+  try {
+    assert.deepEqual(Reflect.ownKeys(addon).sort(), ['attach', 'detach', 'inspect', 'manifest', 'probe', 'updateLayout']);
+    assert.deepEqual(addon.manifest, {
+      name: 'pupu-liquid-glass', protocolVersion: 3, napiVersion: 8,
+      features: { nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true, foregroundControls: false }
+    });
+    assert.ok(Object.isFrozen(addon.manifest) && Object.isFrozen(addon.manifest.features));
+    cases.push('actual closed frozen manifest and exact exports');
+    const probe = addon.probe();
+    assert.deepEqual(Reflect.ownKeys(probe).sort(), ['available', 'reason']);
+    assert.deepEqual(probe, { available: true, reason: null });
+    assert.throws(() => addon.probe(1), TypeError);
+    cases.push('actual available probe and arity rejection');
+    const win = new BrowserWindow({ width: 1000, height: 720, useContentSize: true, show: false,
+      frame: true, titleBarStyle: fixtureTitleBarStyle,
+      transparent: false, backgroundColor: '#111111', webPreferences: { sandbox: true, contextIsolation: true } });
+    windows.push(win);
+    const handle = win.getNativeWindowHandle();
+    if (process.env.PUPU_LIQUID_GLASS_SMOKE_TRACE) process.stderr.write('P3 hidden window created\n');
+    const identity = { protocolVersion: 3, windowEpoch: crypto.randomUUID() };
+    const initial = P3VerifySnapshot(addon.inspect(handle, identity));
+    const initialOpaque = observer ? P3OpaqueFacts(observer, handle) : null;
+    if (initialOpaque) {
+      assert.equal(initialOpaque.nativeWindowOpaque, fixtureTitleBarStyle === 'normal');
+      assert.equal(initialOpaque.rootViewOpaque, true);
+      assert.equal(initialOpaque.nativeBackgroundRGB.a, 1);
+      assert.equal(initialOpaque.nativeWindowAlpha, 1);
+    }
+    assert.equal(initial.attached, false);
+    assert.equal(initial.liveHostCount, 0);
+    const attached = P3VerifySnapshot(addon.attach(handle, identity));
+    assert.equal(attached.attached, true);
+    assert.equal(attached.geometryRevision, null);
+    assert.equal(attached.liveHostCount, 1);
+    if (observer) assert.equal(P3OpaqueFacts(observer, handle).nativeWindowOpaque, true);
+    assert.deepEqual(addon.attach(handle, identity), attached);
+    assert.deepEqual(addon.attach(handle, Object.assign(Object.create(null), identity)), attached);
+    cases.push('one hidden host and same epoch attach reuse');
+    if (process.env.PUPU_LIQUID_GLASS_SMOKE_TRACE) process.stderr.write('P3 host attached\n');
+    for (const [name, operation] of [
+      ['attach arity', () => addon.attach(handle)], ['inspect arity', () => addon.inspect(handle, identity, true)],
+      ['layout arity', () => addon.updateLayout(handle)], ['detach arity', () => addon.detach(handle, identity, true)]
+    ]) P3AssertRejected(addon, handle, identity, operation, cases, name);
+    for (const [name, invalid] of [
+      ['non-buffer handle', 1], ['null handle', null], ['zero forged handle', Buffer.alloc(handle.length)],
+      ['arbitrary forged handle', Buffer.alloc(handle.length, 0x7f)], ['wrong pointer width', Buffer.alloc(handle.length + 1)],
+      ['typed array handle', new Uint8Array(handle)]
+    ]) P3AssertRejected(addon, handle, identity, () => addon.attach(invalid, identity), cases, name);
+    for (const [name, invalid] of [
+      ['unknown identity field', { ...identity, extra: 1 }],
+      ['wrong native protocol', { ...identity, protocolVersion: 2 }],
+      ['invalid epoch', { ...identity, windowEpoch: 'not-a-uuid' }],
+      ['wrong epoch', { ...identity, windowEpoch: crypto.randomUUID() }],
+      ['custom identity prototype', Object.assign(Object.create({ inherited: true }), identity)],
+      ['Date identity prototype', Object.assign(new Date(), identity)],
+      ['symbol identity field', { ...identity, [Symbol('extra')]: true }],
+      ['hidden unknown identity field', Object.defineProperty({ ...identity }, 'extra', { value: 1 })]
+    ]) P3AssertRejected(addon, handle, identity, () => addon.attach(handle, invalid), cases, name);
+    let getterCalls = 0;
+    const accessor = Object.defineProperty({ ...identity }, 'protocolVersion', { get: () => { getterCalls += 1; return 3; } });
+    P3AssertRejected(addon, handle, identity, () => addon.attach(handle, accessor), cases, 'identity accessor without getter execution');
+    assert.equal(getterCalls, 0);
+    const originalDescriptor = Object.getOwnPropertyDescriptor;
+    const originalIsBuffer = Buffer.isBuffer;
+    try {
+      Object.getOwnPropertyDescriptor = () => { throw new Error('Caller descriptor replacement ran'); };
+      Buffer.isBuffer = () => true;
+      P3AssertRejected(addon, handle, identity, () => addon.attach(new Uint8Array(handle), identity), cases, 'captured Buffer brand ignores caller monkeypatch');
+      P3AssertRejected(addon, handle, identity, () => addon.attach(handle, accessor), cases, 'captured descriptor ignores caller monkeypatch');
+    } finally {
+      Object.getOwnPropertyDescriptor = originalDescriptor;
+      Buffer.isBuffer = originalIsBuffer;
+    }
+    assert.equal(getterCalls, 0);
+    let reentrantRejected = false;
+    const proxy = new Proxy({ ...identity }, { getOwnPropertyDescriptor: (target, key) => {
+      try { addon.detach(handle, identity); } catch (error) { reentrantRejected = /Reentrant/.test(error.message); }
+      return Object.getOwnPropertyDescriptor(target, key);
+    } });
+    assert.equal(P3VerifySnapshot(addon.attach(handle, proxy)).attached, true);
+    assert.equal(reentrantRejected, true);
+    assert.deepEqual(addon.inspect(handle, identity), attached);
+    cases.push('descriptor reentrancy cannot mutate native host');
+    const bounds = addon.inspect(handle, identity).rootBounds;
+    const anchor = { kind: 'conversation', viewportWidth: bounds.width, viewportHeight: bounds.height,
+      zoom: 1, scale: screen.getDisplayMatching(win.getBounds()).scaleFactor,
+      leftInset: 260, rightInset: 24, bottomInset: 32, minWidth: 180, maxWidth: 780,
+      composerHeight: 176, attachWidth: 350, attachHeight: 46, gap: 18 };
+    const layout = { ...identity, geometryRevision: 1,
+      anchor: Object.assign(Object.create(null), anchor), appearance: 'dark', reduceMotion: false };
+    const laidOut = P3VerifySnapshot(addon.updateLayout(handle, layout));
+    assert.equal(laidOut.geometryRevision, 1);
+    assert.equal(laidOut.composerFrame.width, 716);
+    assert.equal(laidOut.composerFrame.y, 512);
+    cases.push('actual accepted native constraints and geometry');
+    for (const [name, patch] of [
+      ['duplicate geometry revision', { geometryRevision: 1 }], ['older geometry revision', { geometryRevision: 0 }],
+      ['fractional geometry revision', { geometryRevision: 1.5 }], ['unsafe geometry revision', { geometryRevision: Number.MAX_SAFE_INTEGER + 1 }],
+      ['infinite geometry revision', { geometryRevision: Infinity }], ['wrong layout epoch', { windowEpoch: crypto.randomUUID() }],
+      ['wrong layout protocol', { protocolVersion: 1 }], ['unknown layout field', { extra: true }],
+      ['symbol layout field', { [Symbol('extra')]: true }], ['unknown appearance', { appearance: 'system' }],
+      ['wrong motion type', { reduceMotion: 0 }]
+    ]) P3AssertRejected(addon, handle, identity, () => addon.updateLayout(handle, { ...layout, geometryRevision: 2, ...patch }), cases, name);
+    for (const [name, patch] of [
+      ['unknown anchor field', { extra: true }], ['symbol anchor field', { [Symbol('extra')]: true }],
+      ['unknown anchor kind', { kind: 'absolute' }], ['non-finite anchor', { gap: NaN }],
+      ['negative inset', { leftInset: -1 }], ['inverted width limits', { minWidth: 800 }],
+      ['zero composer height', { composerHeight: 0 }], ['stale viewport', { viewportWidth: bounds.width + 20 }],
+      ['wrong display scale', { scale: anchor.scale === 2 ? 1 : 2 }], ['invalid zoom', { zoom: 0 }]
+    ]) P3AssertRejected(addon, handle, identity, () => addon.updateLayout(handle, { ...layout, geometryRevision: 2, anchor: { ...anchor, ...patch } }), cases, name);
+    const anchorAccessor = Object.defineProperty({ ...anchor }, 'gap', { get: () => { getterCalls += 1; return 18; } });
+    P3AssertRejected(addon, handle, identity, () => addon.updateLayout(handle, { ...layout, geometryRevision: 2,
+      anchor: Object.assign(Object.create({ inherited: true }), anchor) }), cases, 'custom anchor prototype');
+    P3AssertRejected(addon, handle, identity, () => addon.updateLayout(handle, { ...layout, geometryRevision: 2, anchor: anchorAccessor }), cases, 'anchor accessor without getter execution');
+    assert.equal(getterCalls, 0);
+    win.setContentSize(620, 400);
+    const resized = await P3WaitBounds(addon, win, identity);
+    assert.equal(resized.geometryRevision, 1);
+    assert.ok(resized.rootResizeCount > laidOut.rootResizeCount);
+    assert.ok(resized.layoutCount > laidOut.layoutCount);
+    assert.equal(resized.composerFrame.width, 336);
+    assert.equal(resized.composerFrame.y, 192);
+    cases.push('native root autoresize without updateLayout or IPC');
+    win.setContentSize(200, 120);
+    const tiny = await P3WaitBounds(addon, win, identity);
+    assert.equal(tiny.composerFrame.width, 0);
+    assert.equal(tiny.composerFrame.height, 120);
+    cases.push('tiny root remains contained below preferred minimum');
+    win.setContentSize(1000, 720);
+    const restored = await P3WaitBounds(addon, win, identity);
+    const home = P3VerifySnapshot(addon.updateLayout(handle, { ...layout, geometryRevision: 2,
+      anchor: { ...anchor, kind: 'home', viewportWidth: restored.rootBounds.width, viewportHeight: restored.rootBounds.height },
+      appearance: 'light', reduceMotion: true }));
+    assert.equal(home.composerFrame.y, 304);
+    cases.push('home constraints and motion-free appearance update');
+    const transparent = new BrowserWindow({ width: 300, height: 200, show: false, frame: false, transparent: true });
+    windows.push(transparent);
+    P3AssertRejected(addon, handle, identity, () => addon.attach(transparent.getNativeWindowHandle(), identity), cases, 'transparent window rejection');
+    transparent.destroy();
+    const frameless = new BrowserWindow({ width: 300, height: 200, show: false, frame: false, transparent: false, backgroundColor: '#111111' });
+    windows.push(frameless);
+    const framelessHandle = frameless.getNativeWindowHandle();
+    const framelessBefore = observer ? P3OpaqueFacts(observer, framelessHandle) : null;
+    if (observer) {
+      assert.equal(framelessBefore.nativeWindowOpaque, false);
+      assert.equal(framelessBefore.rootViewOpaque, true);
+      assert.equal(framelessBefore.nativeBackgroundAlpha, 1);
+      assert.equal(framelessBefore.titlebarAppearsTransparent, true);
+      assert.equal(framelessBefore.titleVisibility, 1);
+    }
+    assert.equal(P3VerifySnapshot(addon.attach(framelessHandle, identity)).liveHostCount, 2);
+    assert.equal(P3VerifySnapshot(addon.detach(framelessHandle, identity)).liveHostCount, 1);
+    if (observer) assert.deepEqual(P3OpaqueFacts(observer, framelessHandle), framelessBefore);
+    cases.push('opaque frameless AppKit equivalence requires main-origin product-window binding');
+    frameless.destroy();
+    win.setOpacity(0.5);
+    assert.deepEqual(P3VerifySnapshot(addon.inspect(handle, identity)), home);
+    assert.throws(() => addon.updateLayout(handle, { ...layout, geometryRevision: 3 }), /opaque/);
+    assert.equal(P3VerifySnapshot(addon.detach(handle, identity)).liveHostCount, 0);
+    if (observer) assert.equal(P3OpaqueFacts(observer, handle).nativeWindowOpaque, initialOpaque.nativeWindowOpaque);
+    win.setOpacity(1);
+    addon.attach(handle, identity);
+    addon.updateLayout(handle, { ...layout, geometryRevision: 2 });
+    cases.push('opacity change rejects layout but permits read-only inspect and cleanup');
+    const thread = await P3WorkerNegative(addonPath);
+    assert.deepEqual(thread, { rejected: ['probe', 'attach', 'updateLayout', 'inspect', 'detach'] });
+    cases.push('all exported operations reject worker thread before UI');
+    const second = new BrowserWindow({ width: 300, height: 200, show: false, frame: true,
+      titleBarStyle: 'hidden', backgroundColor: '#111111' });
+    windows.push(second);
+    const secondHandle = second.getNativeWindowHandle();
+    const secondIdentity = { protocolVersion: 3, windowEpoch: crypto.randomUUID() };
+    if (observer) assert.equal(P3OpaqueFacts(observer, secondHandle).nativeWindowOpaque, false);
+    assert.equal(P3VerifySnapshot(addon.attach(secondHandle, secondIdentity)).liveHostCount, 2);
+    if (observer) assert.equal(P3OpaqueFacts(observer, secondHandle).nativeWindowOpaque, true);
+    second.on('close', event => event.preventDefault());
+    second.close();
+    assert.equal(second.isDestroyed(), false);
+    assert.equal(P3VerifySnapshot(addon.inspect(secondHandle, secondIdentity)).attached, true);
+    cases.push('cancelled close retains live native session');
+    second.destroy();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(P3VerifySnapshot(addon.inspect(handle, identity)).liveHostCount, 1);
+    assert.throws(() => addon.inspect(secondHandle, secondIdentity), /live AppKit/);
+    cases.push('actual destroyed normalized hidden-titlebar window tears down host and rejects stale handle');
+    const rejectedWindow = new BrowserWindow({ width: 300, height: 200, show: false, frame: true,
+      titleBarStyle: 'hidden', backgroundColor: '#111111' });
+    windows.push(rejectedWindow);
+    const rejectedHandle = rejectedWindow.getNativeWindowHandle();
+    const rejectedIdentity = { protocolVersion: 3, windowEpoch: crypto.randomUUID() };
+    const rejectedBefore = observer ? P3OpaqueFacts(observer, rejectedHandle) : null;
+    assert.throws(() => addon.attach(rejectedHandle, { ...rejectedIdentity, extra: true }), TypeError);
+    assert.equal(addon.inspect(rejectedHandle, rejectedIdentity).attached, false);
+    if (observer) assert.deepEqual(P3OpaqueFacts(observer, rejectedHandle), rejectedBefore);
+    rejectedWindow.setOpacity(0.5);
+    assert.throws(() => addon.attach(rejectedHandle, rejectedIdentity), /opaque/);
+    assert.equal(addon.inspect(rejectedHandle, rejectedIdentity).attached, false);
+    if (observer) assert.equal(P3OpaqueFacts(observer, rejectedHandle).nativeWindowOpaque, false);
+    rejectedWindow.setOpacity(1);
+    rejectedWindow.destroy();
+    cases.push('rejected admission and reduced alpha leave hidden-titlebar flag untouched');
+    const detached = P3VerifySnapshot(addon.detach(handle, identity));
+    assert.equal(detached.attached, false);
+    assert.equal(detached.liveHostCount, 0);
+    assert.deepEqual(addon.detach(handle, identity), detached);
+    assert.deepEqual(addon.inspect(handle, identity), detached);
+    if (observer) assert.equal(P3OpaqueFacts(observer, handle).nativeWindowOpaque, initialOpaque.nativeWindowOpaque);
+    cases.push('idempotent detach leaves no native host residue');
+    if (observer) cases.push('read-only diagnostic observer verifies normalization and original-flag restoration');
+    const newIdentity = { protocolVersion: 3, windowEpoch: crypto.randomUUID() };
+    assert.equal(P3VerifySnapshot(addon.attach(handle, newIdentity)).attached, true);
+    P3AssertRejected(addon, handle, newIdentity, () => addon.detach(handle, identity), cases, 'old epoch cannot detach replacement host');
+    addon.detach(handle, newIdentity);
+    const result = { status: 'PASS', scope: 'P3 hidden native development addon only', cases, caseCount: cases.length,
+      actualManifest: addon.manifest, importedAddon: addonPath,
+      addonSHA256: crypto.createHash('sha256').update(fs.readFileSync(addonPath)).digest('hex'),
+      electronVersion: process.versions.electron, nodeVersion: process.versions.node, arch: process.arch,
+      fixtureTitleBarStyle,
+      diagnosticObserver: observerPath ? { path: path.resolve(observerPath),
+        SHA256: crypto.createHash('sha256').update(fs.readFileSync(path.resolve(observerPath))).digest('hex') } : null,
+      constructionFaultInjection: 'NOT_RUN',
+      framelessConstructorAdmission: 'APPKIT_EQUIVALENT_REQUIRES_MAIN_PRODUCT_WINDOW_BINDING',
+      macOSVersion: process.getSystemVersion(), rootResizeCount: restored.rootResizeCount,
+      signedPackageQualification: 'NOT_RUN', nativeForegroundQualification: 'NOT_APPLICABLE_P3',
+      completedAt: new Date().toISOString() };
+    const reportPath = process.env.PUPU_LIQUID_GLASS_SMOKE_REPORT || path.join(root, '.local/liquid-glass-p3/native-smoke.json');
+    fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+    fs.writeFileSync(reportPath, `${JSON.stringify(result, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    return result;
+  } finally {
+    for (const window of windows) if (!window.isDestroyed()) window.destroy();
+    fs.rmSync(profile, { recursive: true, force: true });
+  }
+}
+
+if (!isMainThread) {
+  const addon = require(workerData.addonPath);
+  const rejected = [];
+  for (const name of ['probe', 'attach', 'updateLayout', 'inspect', 'detach']) {
+    try { addon[name](); } catch (error) { if (/AppKit main thread/.test(error.message)) rejected.push(name); }
+  }
+  parentPort.postMessage({ rejected });
+} else if (require.main === module ||
+    (process.versions.electron && path.resolve(process.argv[1] || '') === __filename)) {
+  runLiquidGlassNativeSmoke().then(() => require('electron').app.exit(0), error => {
+    process.stderr.write(`${error.stack}\n`);
+    require('electron').app.exit(1);
+  });
+}
+
+module.exports = { runLiquidGlassNativeSmoke };

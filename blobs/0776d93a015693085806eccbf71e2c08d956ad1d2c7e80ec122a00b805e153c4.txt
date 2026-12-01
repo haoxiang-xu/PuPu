@@ -1,0 +1,34 @@
+diff --git a/unchain_runtime/server/skeleton_hook_capability.py b/unchain_runtime/server/skeleton_hook_capability.py
+index 2680039..9788a75 100644
+--- a/unchain_runtime/server/skeleton_hook_capability.py
++++ b/unchain_runtime/server/skeleton_hook_capability.py
+@@ -66,3 +66,29 @@ def hook_tool_set_capabilities():
+         ) from None
+     return {'schema': 'pupu.skeleton_hook_tool_set_capabilities.v1',
+             'runtime_manifest_digest': manifest['manifest_digest'], 'tool_matcher': deepcopy(contract)}
++
++
++def hook_workflow_capabilities():
++    """Admit the separate owned-Workflow source contract from the real runtime."""
++    manifest = require_skeleton_runtime()
++    protocol = next(item for item in manifest['protocols'] if item['id'] == 'skeleton_execution')
++    try:
++        if protocol['minor'] < 4 or 'hook_embedded_workflow_v1' not in protocol['features']:
++            raise ValueError('unsupported')
++        producer = getattr(importlib.import_module('unchain.skeleton.hooks_config'),
++                           'hook_workflow_contract', None)
++        contract = producer() if callable(producer) else None
++        expected = {'schema': 'unchain.skeleton_hook_workflow.v1', 'field': 'workflow',
++                    'reference_fields': ['revision_id', 'workflow_id'],
++                    'embedded_fields': ['document', 'kind'], 'embedded_kind': 'embedded',
++                    'document_kind': 'workflow', 'identity': 'embedded-sha256'}
++        if (type(contract) is not dict or set(contract) != set(expected)
++                or any(type(contract[key]) is not type(value) or contract[key] != value
++                       for key, value in expected.items())):
++            raise ValueError('unsupported')
++    except Exception:
++        raise SkeletonRuntimeCompatibilityError(
++            'skeleton_hook_workflow_unavailable', 'This runtime does not support owned Hook Workflows.',
++        ) from None
++    return {'schema': 'pupu.skeleton_hook_workflow_capabilities.v1',
++            'runtime_manifest_digest': manifest['manifest_digest'], 'workflow_source': deepcopy(contract)}

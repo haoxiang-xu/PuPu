@@ -1,0 +1,26 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+index 8df60360..88bbb59e 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+@@ -91,6 +91,10 @@ const ADDABLE = new Map([
+      the node then fails at run start. No runtime, source, limit or schema is
+      chosen here; the panel says what is missing. */
+   ["code", { id_base: "code", config: () => ({ execution: { inputs: [], outputs: [] } }) }],
++  /* Workflow Call (#357): the same unfinished seed, refused by preflight with
++     `missing_field` at `config.workflow` (workflow-call-01, "caller_seed")
++     until a published revision is pinned. Nothing is pinned here. */
++  ["workflow_call", { id_base: "call", config: () => ({ execution: { inputs: [], outputs: [] } }) }],
+ ]);
+ 
+ export const ADDABLE_NODE_TYPES = Object.freeze([...ADDABLE.keys()]);
+@@ -113,8 +117,8 @@ const BRANCH_IF = "if_else";
+ const BRANCH_SWITCH = "switch_case";
+ const IF_OUTLETS = Object.freeze(["true", "false"]);
+ const SWITCH_DEFAULT_OUTLET = "default";
+-const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent", BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code"]);
+-const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END, BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code"]);
++const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent", BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code", "workflow_call"]);
++const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END, BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code", "workflow_call"]);
+ 
+ /* Attach joins one Agent and one Subagent Pool through attach_top /
+  * attach_bot. Top and bottom are placement, not execution order, so the

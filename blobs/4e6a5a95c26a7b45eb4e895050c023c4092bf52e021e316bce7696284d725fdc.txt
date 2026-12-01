@@ -1,0 +1,19 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page_agent_explorer.test.js b/src/COMPONENTs/agents/pages/recipes_page_agent_explorer.test.js
+index 9ee6841d..6bbd8f17 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page_agent_explorer.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page_agent_explorer.test.js
+@@ -1,4 +1,5 @@
+ import React from "react";
++import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
+ import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+ import RecipesPage from "./recipes_page";
+ import { ConfigContext } from "../../../CONTAINERs/config/context";
+@@ -15,6 +16,8 @@ import { openAddNode } from "./recipes_page/skeleton_canvas_test_helpers";
+  * canvas drawing is stubbed. */
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
++/* The editor speaks v2 only (#357 G1); these mocks are graph-only. */
++install_legacy_store_bridge(api.unchain);
+ jest.mock("../../side-menu/side_menu_utils", () => ({ getRuntimePlatform: () => "darwin" }));
+ jest.mock("../../../SERVICEs/bridges/window_state_bridge", () => ({
+   windowStateBridge: { isListenerAvailable: () => false, onWindowStateChange: () => () => {} },

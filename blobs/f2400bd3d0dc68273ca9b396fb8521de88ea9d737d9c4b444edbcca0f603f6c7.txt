@@ -1,0 +1,65 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+index f950f218..09062560 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+@@ -17,6 +17,8 @@ import {
+   conflict_overridden,
+   draft_created,
+   edited,
++  redone,
++  undone,
+   empty_session,
+   load_failed,
+   loaded,
+@@ -156,11 +158,29 @@ export default function useSkeletonResource() {
+     [apply],
+   );
+ 
++  /* One gesture is one step back: edits after the first in the same tick fold
++     into the step it recorded — the rule the legacy history uses, so a canvas
++     command that touches several things undoes as one. */
++  const gestureRef = useRef(false);
++  const record = useCallback(() => {
++    const coalesce = gestureRef.current;
++    if (!coalesce) {
++      gestureRef.current = true;
++      queueMicrotask(() => {
++        gestureRef.current = false;
++      });
++    }
++    return { coalesce };
++  }, []);
++
+   const edit = useCallback(
+-    (document) => apply((current) => edited(current, document)),
+-    [apply],
++    (document) => apply((current) => edited(current, document, record())),
++    [apply, record],
+   );
+ 
++  const undo = useCallback(() => apply((current) => undone(current)), [apply]);
++  const redo = useCallback(() => apply((current) => redone(current)), [apply]);
++
+   /* A semantic canvas command must be evaluated against the current ref,
+      including earlier commands in the same React batch. The issued sitting
+      belongs to the view that offered the command; a late view cannot edit a
+@@ -168,8 +188,8 @@ export default function useSkeletonResource() {
+   const editCurrent = useCallback((issued, transform) => apply((current) => {
+     if (!same_open(current, issued) || current.status !== "ready" || !current.document) return current;
+     const next = transform(current);
+-    return next && next !== current.document ? edited(current, next) : current;
+-  }), [apply]);
++    return next && next !== current.document ? edited(current, next, record()) : current;
++  }), [apply, record]);
+ 
+   const save = useCallback(async () => {
+     const current = ref.current;
+@@ -269,6 +289,8 @@ export default function useSkeletonResource() {
+     restore,
+     edit,
+     editCurrent,
++    undo,
++    redo,
+     save,
+     keepMine: () => resolve_conflict("mine"),
+     takeTheirs: () => resolve_conflict("theirs"),

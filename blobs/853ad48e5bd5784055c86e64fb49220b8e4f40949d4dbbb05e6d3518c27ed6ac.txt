@@ -1,0 +1,9 @@
+#!/bin/zsh
+# PuPu dev 实例（ticket #484，分支 issue/484-agent-builder-ui）
+# 前端：/Users/red/Desktop/GITRepo/PuPu-484（react-scripts 热更新，端口自动从 2907 往后找空闲的）
+# 后端 unchain 源码：/Users/red/Desktop/GITRepo/unchain-484（origin/dev 的 detached worktree）
+cd /Users/red/Desktop/GITRepo/PuPu-484 || exit 1
+export UNCHAIN_SOURCE_PATH=/Users/red/Desktop/GITRepo/unchain-484
+export UNCHAIN_PYTHON_BIN=/Users/red/Desktop/GITRepo/PuPu/.venv/bin/python
+export PUPU_VERIFY_RUNTIME_IMPORTS=1  # sidecar 在 Test 面板读取 capabilities 时记录实际 import 的 unchain 路径
+npm start 2>&1 | tee /Users/red/Desktop/GITRepo/pupu-484-dev.log

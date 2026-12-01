@@ -1,0 +1,27 @@
+diff --git a/unchain_runtime/server/skeleton_code_sources.py b/unchain_runtime/server/skeleton_code_sources.py
+index 79f6cad..dfa9bd8 100644
+--- a/unchain_runtime/server/skeleton_code_sources.py
++++ b/unchain_runtime/server/skeleton_code_sources.py
+@@ -96,16 +96,17 @@ def _code_at(document, address, path):
+                     and type(node['config']['code']) is not dict):
+                 _fail('invalid_target', path, 'Source must address a Code settings object.')
+             return node
+-        if (offset + 5 >= len(address) or address[offset:offset + 2] != ['config', 'subagents']
++        if (offset + 5 >= len(address) or address[offset] != 'config'
+                 or type(address[offset + 2]) is not int or address[offset + 2] < 0
+-                or address[offset + 3:offset + 5] != ['source', 'document']
+-                or node.get('type') != 'subagent_pool'):
++                or (node.get('type'), address[offset + 1], address[offset + 3], address[offset + 4]) not in [
++                    ('subagent_pool', 'subagents', 'source', 'document'),
++                    ('hooks_pool', 'hooks', 'workflow', 'document')]):
+             _fail('invalid_target', path, 'Only owned embedded graphs can be source targets.')
+-        entries = node['config'].get('subagents')
++        entries = node['config'].get(address[offset + 1])
+         if type(entries) is not list or address[offset + 2] >= len(entries):
+             _fail('invalid_target', path, 'Embedded source target is not present.')
+         entry = entries[address[offset + 2]]
+-        source = entry.get('source') if type(entry) is dict else None
++        source = entry.get(address[offset + 3]) if type(entry) is dict else None
+         if type(source) is not dict or source.get('kind') != 'embedded':
+             _fail('invalid_target', path, 'Referenced Agent source belongs to another resource.')
+         current = source.get('document')

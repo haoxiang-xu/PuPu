@@ -1,0 +1,26 @@
+{
+  "allDecryptable": true,
+  "count": 5,
+  "credentials": [
+    {
+      "owner": "anthropic",
+      "decryptable": true
+    },
+    {
+      "owner": "custom.deepseek",
+      "decryptable": true
+    },
+    {
+      "owner": "custom.kimi",
+      "decryptable": true
+    },
+    {
+      "owner": "gemini",
+      "decryptable": true
+    },
+    {
+      "owner": "openai",
+      "decryptable": true
+    }
+  ]
+}

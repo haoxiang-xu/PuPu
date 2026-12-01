@@ -1,0 +1,61 @@
+// Manual development build. No install/package/product hook imports this file.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { generatePupuIcons } = require('./pupu_icons.cjs');
+const { generatePupuFonts } = require('./pupu_fonts.cjs');
+
+function buildLiquidGlassDevelopment() {
+  if (process.platform !== 'darwin') throw new Error('Liquid Glass builds only on macOS');
+  const targetArch = { arm64: 'arm64', x64: 'x86_64' }[process.arch];
+  if (!targetArch) throw new Error(`Unsupported macOS architecture ${process.arch}`);
+  const sdk = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim();
+  const sdkVersion = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-version'], { encoding: 'utf8' }).trim();
+  if (Number(sdkVersion.split('.')[0]) < 26) throw new Error(`macOS SDK 26+ is required; found ${sdkVersion}`);
+  const candidates = [
+    process.env.PUPU_LIQUID_GLASS_NODE_INCLUDE,
+    path.join(os.homedir(), 'Library/Caches/node-gyp', process.versions.node, 'include/node'),
+    path.resolve(path.dirname(process.execPath), '../include/node'),
+    '/usr/local/include/node',
+    '/opt/homebrew/include/node'
+  ].filter(Boolean);
+  const include = candidates.find(candidate => fs.existsSync(path.join(candidate, 'node_api.h')));
+  if (!include) throw new Error('Provide system Node headers with PUPU_LIQUID_GLASS_NODE_INCLUDE');
+  const outputDirectory = process.env.PUPU_LIQUID_GLASS_BUILD_DIRECTORY
+    ? path.resolve(process.env.PUPU_LIQUID_GLASS_BUILD_DIRECTORY)
+    : path.join(__dirname, 'build', `darwin-${process.arch}`);
+  const source = path.join(__dirname, 'liquid_glass.mm');
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const icons = generatePupuIcons({ outputPath: path.join(outputDirectory, 'pupu-icons.generated.h') });
+  const fonts = generatePupuFonts({ outputDir: outputDirectory, arch: targetArch, sdkPath: sdk, deploymentTarget: '12.0' });
+  const output = path.join(outputDirectory, 'liquid_glass.node');
+  const temporary = path.join(outputDirectory, `liquid_glass.${process.pid}.node`);
+  try {
+    execFileSync('xcrun', ['--sdk', 'macosx', 'clang++', '-std=c++17', '-fobjc-arc', '-fblocks',
+      '-DNAPI_VERSION=8', '-mmacosx-version-min=12.0', '-arch', targetArch, '-isysroot', sdk,
+      '-I', include, '-I', outputDirectory, '-dynamiclib', '-undefined', 'dynamic_lookup',
+      '-framework', 'AppKit', '-framework', 'QuartzCore', '-framework', 'CoreText', source, ...fonts.objectPaths, '-o', temporary], { stdio: 'inherit' });
+    execFileSync('codesign', ['--force', '--sign', '-', temporary], { stdio: 'inherit' });
+    fs.renameSync(temporary, output);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+  const evidence = {
+    output, source, sdk, sdkVersion, arch: process.arch, nodeVersion: process.versions.node,
+    nodeHeaders: include, napiVersion: 8, protocolVersion: 5,
+    minimumMacOS: '12.0', availabilityGuard: '26.0', developmentAdHocSignature: true,
+    addonSHA256: crypto.createHash('sha256').update(fs.readFileSync(output)).digest('hex'),
+    sourceSHA256: crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex'),
+    iconGeneratorSHA256: crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, 'pupu_icons.cjs'))).digest('hex'),
+    icons,
+    fonts: fonts.metadata,
+    builtAt: new Date().toISOString()
+  };
+  fs.writeFileSync(path.join(outputDirectory, 'build.json'), `${JSON.stringify(evidence, null, 2)}\n`);
+  return evidence;
+}
+
+if (require.main === module) process.stdout.write(`${JSON.stringify(buildLiquidGlassDevelopment(), null, 2)}\n`);
+module.exports = { buildLiquidGlassDevelopment };

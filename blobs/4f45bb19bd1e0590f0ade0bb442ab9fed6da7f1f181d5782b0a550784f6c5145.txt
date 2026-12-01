@@ -1,0 +1,196 @@
+import { buildCommandTree } from "../../../SERVICEs/skill_folder_storage";
+import { selectContextCompositionView } from "../../../SERVICEs/context_composition_v1";
+
+export function projectModelOptions(groups) {
+  return groups.map((group) => ({
+    id: group.group_key || group.group, label: group.label || group.group, iconId: group.icon || null,
+    isCustom: Boolean(group.is_custom), badge: group.badge || null,
+    collapsed: Boolean(group.collapsed),
+    items: group.options.map((item) => ({
+      id: item.value, label: item.label, triggerLabel: item.trigger_label || item.label,
+      disabled: item.disabled === true,
+    })),
+  }));
+}
+
+export function projectCommandFolders(commands, folderState) {
+  const { root, data } = buildCommandTree({ commands, state: folderState });
+  const parentById = new Map();
+  root.forEach((id) => parentById.set(id, null));
+  Object.values(data).forEach((node) => {
+    (node.children || []).forEach((id) => parentById.set(id, node.id));
+  });
+  return {
+    roots: root,
+    nodes: [...parentById].map(([id, parentId]) => {
+      const node = data[id];
+      return node.kind === "folder"
+        ? { kind: "folder", id, label: node.label, parentId, childIds: node.children }
+        : { kind: "command", id, commandId: node.commandName, parentId };
+    }),
+  };
+}
+
+export function projectContextGroups(groups) {
+  return groups.map((group) => ({
+    id: group.id, label: group.label, color: group.color, tokens: group.tokens,
+    sourceCount: group.sourceCount, share: group.share,
+    subtypes: group.subtypes.map((item) => ({
+      id: item.id, categoryId: item.categoryId, tokens: item.tokens, sourceCount: item.sourceCount,
+    })),
+  }));
+}
+
+export function projectContextView(view, runTree = false) {
+  if (!view) return null;
+  if (!view.available) return { available: false, reason: view.reason };
+  const common = {
+    available: true, reason: view.reason, providerTotalQuality: view.providerTotalQuality,
+    compositionQuality: view.compositionQuality, attributedTokens: view.attributedTokens,
+    residualTokens: view.residualTokens, groups: projectContextGroups(view.groups),
+  };
+  if (runTree) return {
+    ...common, callCount: view.callCount, agentCount: view.agentCount,
+    deliveredInputTokens: view.deliveredInputTokens, coverageStatus: view.coverage.status,
+  };
+  return {
+    ...common, providerInputTokens: view.providerInputTokens,
+    coverage: {
+      status: view.coverage.status, manifest_items: view.coverage.manifest_items,
+      matched_items: view.coverage.matched_items, wire_surfaces: view.coverage.wire_surfaces,
+      matched_surfaces: view.coverage.matched_surfaces,
+    },
+    contextWindowTokens: view.contextWindowTokens,
+    percentageAvailable: view.percentageAvailable, windowPressure: view.windowPressure,
+  };
+}
+
+export function projectUsage(usage) {
+  if (!usage) return null;
+  return {
+    inputTokens: usage.inputTokens, cacheReadTokens: usage.cacheReadTokens,
+    cacheWriteTokens: usage.cacheWriteTokens, uncachedTokens: usage.uncachedTokens,
+    callCount: usage.callCount, provider: usage.provider, model: usage.model,
+    contextWindowTokens: usage.contextWindowTokens, windowPressure: usage.windowPressure,
+    percentageAvailable: usage.percentageAvailable,
+  };
+}
+
+export function projectContext(bundle, usage) {
+  const latest = selectContextCompositionView(bundle);
+  return {
+    usage: projectUsage(usage),
+    modelCalls: (latest?.calls || []).map((call) => ({
+      id: call.key, provider: call.provider, model: call.model, iteration: call.iteration,
+      retryOrdinal: call.retryOrdinal, status: call.status,
+      view: projectContextView(selectContextCompositionView(bundle, { callKey: call.key })),
+    })),
+    runTree: projectContextView(selectContextCompositionView(bundle, { scope: "run_tree" }), true),
+  };
+}
+
+export function projectToolkits(options) {
+  return options.map((item) => ({
+    id: item.value, label: item.label, description: item.description ?? null,
+    search: item.search ?? null, icon: { kind: "none" }, disabled: item.disabled === true,
+    capabilityRequirements: item.capabilityRequirements || [], settingsKind: item.settingsKind ?? null,
+  }));
+}
+
+export function projectWorkspaces(options) {
+  return options.map((item) => ({
+    id: item.value, label: item.label, description: item.description ?? null, search: item.search ?? null,
+  }));
+}
+
+/* Explicit DTO creation. React icons intentionally have no shadow descriptor;
+   P4 must provide registered descriptors before claiming foreground parity. */
+export function createComposerProjection({ inputProps: p, state: s, source, identity, tokens, locale, reduceMotion, hold }) {
+  const commands = s.commandItems.map((item) => ({
+    id: item.name, description: item.description || "", iconId: item.icon || null,
+    sourceLabel: item.sourceLabel || null, sourceToolkitId: item.sourceToolkitId || null,
+  }));
+  return {
+    protocolVersion: 1, windowEpoch: identity.windowEpoch, chatId: identity.chatId, revision: identity.revision,
+    value: {
+      draft: { text: p.value, confirmedEditRevision: identity.editRevision },
+      status: {
+        canStop: Boolean(p.isStreaming), sendDisabled: Boolean(p.sendDisabled),
+        modelSelectDisabled: Boolean(p.modelSelectDisabled), toolSelectDisabled: Boolean(p.toolSelectDisabled),
+        attachmentsEnabled: Boolean(p.attachmentsEnabled), attachmentsDisabledReason: p.attachmentsDisabledReason,
+        showAttachments: Boolean(p.showAttachments), showModelSelector: Boolean(p.showModelSelector),
+        showToolSelector: Boolean(p.showToolSelector), showWorkspaceSelector: Boolean(p.showWorkspaceSelector),
+        hasActiveAgentRecipe: source.hasActiveAgentRecipe,
+      },
+      selections: {
+        modelId: p.selectedModelId || null, reasoningEffort: p.selectedReasoningEffort,
+        contextWindowTokens: p.selectedContextWindow, toolkitIds: p.selectedToolkits,
+        workspaceIds: p.selectedWorkspaceIds, recipeName: p.selectedRecipeName,
+      },
+      options: {
+        models: projectModelOptions(s.modelOptions), reasoningEfforts: p.reasoningEffortOptions,
+        defaultReasoningEffort: p.defaultReasoningEffort, contextWindowPresets: p.contextWindowPresets,
+        defaultContextWindow: p.defaultContextWindow, maxContextWindow: p.maxContextWindow,
+        toolkits: projectToolkits(source.toolkitOptions), workspaces: projectWorkspaces(source.workspaceOptions),
+        commands, commandFolders: projectCommandFolders(s.commandItems, s.skillFolderState),
+      },
+      attachments: {
+        items: p.attachments.map((item) => ({ id: item.id, name: item.name, removable: !p.isStreaming })),
+        queue: (p.interjectState?.queueItems || []).map((item) => ({
+          id: item.id, text: item.text, status: item.status === "relayed" ? "relayed" : "queued",
+          undoAllowed: item.status !== "relayed",
+        })),
+      },
+      context: projectContext(p.contextCompositionBundle, p.contextUsageView),
+      hold: hold ? {
+        operationId: hold.operationId, message: hold.message,
+        canDiscard: Boolean(hold.canDiscard),
+      } : null,
+      presentation: {
+        placeholder: s.placeholder, disclaimer: p.disclaimer || null, locale,
+        appearance: s.isDark ? "dark" : "light", font: { family: s.theme?.font?.fontFamily || "Jost, sans-serif" },
+        colors: tokens, attachLayout: { version: source.layout.version, order: source.layout.order, hidden: source.layout.hidden },
+        motion: { reduceMotion },
+      },
+    },
+  };
+}
+
+export function geometryRect(rect, zoom) {
+  return { x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom };
+}
+
+export function measureLiquidGlassLayout(root, input, status, geometryRevision, zoom, reduceMotion, isDark, kind = "conversation") {
+  if (!root || !input) return null;
+  const composer = input.parentElement.getBoundingClientRect();
+  const panel = root.querySelector('[data-testid="attach-row"]')?.getBoundingClientRect();
+  if (!panel || composer.width <= 0 || composer.height <= 0) return null;
+  const column = root.closest('[data-chat-id]')?.getBoundingClientRect() || root.getBoundingClientRect();
+  const c = geometryRect(composer, zoom);
+  const a = geometryRect(panel, zoom);
+  const visualViewport = window.visualViewport;
+  const fractionalViewport = visualViewport?.scale === 1 && visualViewport.offsetLeft === 0 && visualViewport.offsetTop === 0
+    && Number.isFinite(visualViewport.width) && visualViewport.width > 0
+    && Number.isFinite(visualViewport.height) && visualViewport.height > 0;
+  const viewportWidth = (fractionalViewport ? visualViewport.width : window.innerWidth) * zoom;
+  const viewportHeight = (fractionalViewport ? visualViewport.height : window.innerHeight) * zoom;
+  const gap = Math.max(0, c.y - a.y - a.height);
+  const surfaces = [
+    { id: "composer", ...c, cornerRadius: 22 * zoom, style: "regular", tint: null, groupId: "composer-controls" },
+    { id: "attach-panel", ...a, cornerRadius: Math.min(a.height / 2, 22 * zoom), style: "regular", tint: null, groupId: "composer-controls" },
+  ];
+  const top = Math.min(c.y, a.y);
+  return {
+    protocolVersion: 1, windowEpoch: status.windowEpoch, viewportRevision: status.viewportRevision,
+    geometryRevision, units: "dip",
+    anchor: {
+      kind, viewportWidth, viewportHeight, zoom,
+      scale: window.devicePixelRatio / zoom, leftInset: Math.max(0, column.left * zoom + 40 * zoom),
+      rightInset: Math.max(0, viewportWidth - column.right * zoom + 40 * zoom),
+      bottomInset: Math.max(0, viewportHeight - c.y - c.height), minWidth: 0, maxWidth: 740 * zoom,
+      composerHeight: c.height, attachWidth: a.width, attachHeight: a.height, gap,
+    },
+    surfaces, foreground: { bounds: { x: c.x, y: top, width: c.width, height: c.y + c.height - top }, hitRegions: [] },
+    appearance: isDark ? "dark" : "light", motion: { reduceMotion },
+  };
+}

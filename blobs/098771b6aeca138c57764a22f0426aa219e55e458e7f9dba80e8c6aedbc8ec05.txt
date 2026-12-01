@@ -1,0 +1,10 @@
+diff --git a/.agents/skills/release-open-sprint/agents/openai.yaml b/.agents/skills/release-open-sprint/agents/openai.yaml
+new file mode 100644
+index 0000000..ab90ed0
+--- /dev/null
++++ b/.agents/skills/release-open-sprint/agents/openai.yaml
+@@ -0,0 +1,4 @@
++interface:
++  display_name: "PuPu Open Release"
++  short_description: "Open and scope a GitHub Project release parent"
++  default_prompt: "Use $release-open-sprint to open and scope the next PuPu release with me."

@@ -1,0 +1,140 @@
+"""Actual packaged-Python descendants; no model/client and no ps substitution."""
+from copy import deepcopy
+import ctypes
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import threading
+import time
+
+from unchain.journal import AttemptRef, GenerationRef
+from unchain.persistence import SQLiteContextV2Store
+from unchain.skeleton import FileCodeSourceResolver, PythonEnvironmentProfile, SkeletonCodeRuntime, prepare_workflow
+from unchain.skeleton.durable_execution import DurableWorkflowRunner
+from unchain.skeleton.durable_store import WorkflowExecutionStore
+
+
+def process_alive(pid):
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except ProcessLookupError:
+            return False
+    # os.kill(pid, 0) is not a non-mutating liveness probe on Windows.
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.OpenProcess.argtypes = [ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong]
+    kernel.OpenProcess.restype = ctypes.c_void_p
+    kernel.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    handle = kernel.OpenProcess(0x1000, False, pid)
+    if not handle:
+        error = ctypes.get_last_error()
+        assert error == 87, ("process_identity_unreadable", pid, error)
+        return False
+    try:
+        code = ctypes.c_ulong()
+        assert kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+        return code.value == 259
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def execute_worker_lifecycle(out, worker, template):
+    root = out / "smoke" / "lifecycle space 中文"
+    root.mkdir()
+    # Establish that the independent observer distinguishes live/dead processes.
+    control = subprocess.Popen([str(worker), "-I", "-B", "-c", "import time;time.sleep(30)"])
+    assert process_alive(control.pid)
+    control.kill(); control.wait(timeout=5)
+    assert not process_alive(control.pid)
+    rows = []
+    for mode in ("success", "timeout", "cancel"):
+        case = root / mode
+        source = case / "source"
+        source.mkdir(parents=True)
+        pid_file = case / "child.pid"
+        dispatch_file = case / "dispatches.txt"
+        child_code = ("import os,signal,sys,time;from pathlib import Path;"
+            "signal.signal(signal.SIGTERM,signal.SIG_IGN);"
+            "Path(sys.argv[1]).write_text(str(os.getpid()));time.sleep(60)")
+        body = ("import subprocess,sys,time\nfrom pathlib import Path\ndef main(input,context):\n"
+            " p=Path(input['text']);d=p.with_name('dispatches.txt')\n"
+            " with d.open('a') as f: f.write('one\\n')\n"
+            " print('separate-user-log')\n"
+            f" subprocess.Popen([sys.executable,'-I','-B','-c',{child_code!r},str(p)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)\n"
+            " while not p.exists(): time.sleep(.01)\n"
+            + (" time.sleep(60)\n" if mode != "success" else "")
+            + " return {'answer':'done 中文'}\n")
+        (source / "main.py").write_text(body, encoding="utf-8")
+        document = deepcopy(template)
+        document["id"] = "native-" + mode
+        document["nodes"][1]["config"]["code"]["timeout_ms"] = 3000 if mode == "timeout" else 15000
+        plan = prepare_workflow(document)
+        identity = "native-" + mode
+        journal = SQLiteContextV2Store(database_path=case / "context.sqlite3", object_directory=case / "objects").bind_execution(identity)
+        store = WorkflowExecutionStore(journal, plan, graph_id=identity,
+            attempt=AttemptRef(GenerationRef(identity, "generation"), "root"))
+        profile = PythonEnvironmentProfile.bundled("builtin", (str(worker),))
+        runtime = SkeletonCodeRuntime(plan, source_resolver=FileCodeSourceResolver(source),
+            profile_resolver=lambda name: profile if name == "builtin" else None,
+            staging_root=case / "staging", poll_interval_s=.01)
+        runner = DurableWorkflowRunner(store, {"code": runtime})
+        runner.create({"text": str(pid_file)})
+        thread = None
+        results = []
+        child_pid = None
+        row = {"mode": mode, "source": body, "worker": str(worker)}
+        rows.append(row)
+        try:
+            if mode == "cancel":
+                def run():
+                    try: results.append(runner.run())
+                    except BaseException as error: results.append({"exception": type(error).__name__, "message": str(error)})
+                thread = threading.Thread(target=run)
+                thread.start()
+                deadline = time.monotonic() + 8
+                while not pid_file.exists() and time.monotonic() < deadline: time.sleep(.02)
+                assert pid_file.exists(), "worker_did_not_start_child"
+                child_pid = int(pid_file.read_text())
+                assert process_alive(child_pid), "cancel_child_not_live_before_cancel"
+                assert runner.cancel().status == "cancelled"
+                thread.join(timeout=8)
+                assert not thread.is_alive(), "cancelled_worker_thread_survived"
+            else:
+                result = runner.run()
+                row["returned_status"] = result.status
+                child_pid = int(pid_file.read_text())
+            row["child_pid"] = child_pid
+            deadline = time.monotonic() + 5
+            while process_alive(child_pid) and time.monotonic() < deadline: time.sleep(.02)
+            row["child_alive_after_terminal"] = process_alive(child_pid)
+            state = store.load().state
+            row["state"] = state
+            (out / "worker-lifecycle.json").write_text(json.dumps(rows, indent=2) + "\n")
+            assert row["child_alive_after_terminal"] is False, "packaged_worker_descendant_survived"
+            expected = {"success": "completed", "timeout": "outcome_unknown", "cancel": "cancelled"}[mode]
+            assert state["status"] == expected, state
+            if mode == "success":
+                assert result.outputs == {"answer": "done 中文"}
+                completed = next(item for item in state["completed"] if item["node_id"] == "code")
+                receipt = store.read_json(completed["result_ref"])["_skeleton_code"]
+                assert receipt["logs"]["stdout"] == "separate-user-log\n"
+            else:
+                assert not any(item["node_id"] == "end" for item in state["completed"])
+            assert runner.run().status == expected
+            assert dispatch_file.read_text() == "one\n", "terminal_retry_redispatched_code"
+            row["verdict"] = "ACCEPTED"
+        finally:
+            if thread is not None and thread.is_alive():
+                runner.cancel(); thread.join(timeout=5)
+            if child_pid is None and pid_file.exists(): child_pid = int(pid_file.read_text())
+            if child_pid and process_alive(child_pid):
+                row["supervisor_cleanup_required"] = True
+                if os.name == "nt":
+                    subprocess.run(["taskkill", "/PID", str(child_pid), "/T", "/F"], capture_output=True, timeout=10)
+                else: os.kill(child_pid, signal.SIGKILL)
+            (out / "worker-lifecycle.json").write_text(json.dumps(rows, indent=2) + "\n")
+    return rows

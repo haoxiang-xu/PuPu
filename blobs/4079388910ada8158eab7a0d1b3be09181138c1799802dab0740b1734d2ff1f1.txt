@@ -1,0 +1,21 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.test.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.test.js
+index 66ceb60d1..ecd378f18 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.test.js
+@@ -62,7 +62,7 @@ jest.mock("../../../../../BUILTIN_COMPONENTs/input/button", () => {
+ });
+ 
+ jest.mock("../../../../../BUILTIN_COMPONENTs/input/switch", () => {
+-  return function MockSwitch({ on, set_on }) {
++  const MockSwitch = function MockSwitch({ on, set_on }) {
+     return (
+       <button
+         type="button"
+@@ -74,6 +74,7 @@ jest.mock("../../../../../BUILTIN_COMPONENTs/input/switch", () => {
+       </button>
+     );
+   };
++  return { __esModule: true, default: MockSwitch, SemiSwitch: MockSwitch };
+ });
+ 
+ const KERNEL = {

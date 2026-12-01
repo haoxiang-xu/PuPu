@@ -1,0 +1,14 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
+index a3afcdd5..c4eab71a 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
+@@ -21,7 +21,8 @@ const PENDING_AGENT_ID = "__new_agent__";
+ const ROOT_ORDER_KEY = "__root__";
+ const FOLDER_NODE_PREFIX = "folder:";
+ 
+-const RenameRow = ({ isDark, prefixIcon, initialValue, onConfirm, onCancel }) => {
++/* Exported so the native Agents explorer renames inline exactly the same way. */
++export const RenameRow = ({ isDark, prefixIcon, initialValue, onConfirm, onCancel }) => {
+   const inputRef = useRef(null);
+ 
+   useEffect(() => {

@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/unchain_service_loader.test.js b/electron/tests/main/unchain_service_loader.test.js
+new file mode 100644
+index 0000000..23f22f6
+--- /dev/null
++++ b/electron/tests/main/unchain_service_loader.test.js
+@@ -0,0 +1 @@
++require("./unchain_service.test.cjs");

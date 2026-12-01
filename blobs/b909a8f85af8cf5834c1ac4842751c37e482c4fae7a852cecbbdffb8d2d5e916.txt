@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /Users/red/Desktop/GITRepo/ticket-459-ui-20261124/app/.venv/bin/python "$@"

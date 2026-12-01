@@ -1,0 +1,30 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.interject_channel.test.js b/src/PAGEs/chat/hooks/use_chat_stream.interject_channel.test.js
+index b1e95ec7..4c80f9cd 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.interject_channel.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.interject_channel.test.js
+@@ -53,4 +53,25 @@ describe("use_chat_stream interject queue channel wiring", () => {
+     expect(source).toMatch(/value: "queue"/);
+     expect(source).not.toMatch(/value: "steer"/);
+   });
++
++  test("the interject request carries the run's attempt hint", () => {
++    const call = source.match(/api\.unchain\.interject\(\{[\s\S]*?\}\)/);
++    expect(call).not.toBeNull();
++    expect(call[0]).toMatch(/attemptId: executionAttemptId/);
++  });
++
++  /* #214 D3: the behaviour (copy, queued, relayed after the run) is pinned in
++     chat.test.js; the copy itself must exist in every locale. */
++  test("every locale has the kept-for-next-turn copy, and zh-CN uses the owner's wording", () => {
++    const localeDir = path.join(__dirname, "..", "..", "..", "locales");
++    const locales = fs.readdirSync(localeDir).filter((name) => name.endsWith(".json"));
++    expect(locales).toHaveLength(11);
++    for (const name of locales) {
++      const copy = JSON.parse(fs.readFileSync(path.join(localeDir, name), "utf8"))
++        ?.chat?.interject?.unsupported_kept;
++      expect(typeof copy === "string" && copy.trim()).toBeTruthy();
++    }
++    const zhCN = JSON.parse(fs.readFileSync(path.join(localeDir, "zh-CN.json"), "utf8"));
++    expect(zhCN.chat.interject.unsupported_kept).toBe("当前任务暂不支持接收，已保留到下一轮");
++  });
+ });

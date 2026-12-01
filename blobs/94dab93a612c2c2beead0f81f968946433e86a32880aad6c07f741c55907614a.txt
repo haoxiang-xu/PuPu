@@ -1,0 +1,60 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+index 81316ee9..75ad7b30 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+@@ -46,6 +46,55 @@ const IDENTITY = {
+     title: () => "Subagent Pool",
+     subtitle: (node) => count_label(node?.subagents, "subagent"),
+   },
++  /* The two branch steps (#351) exist only in native Skeleton graphs; a legacy
++     recipe has no such type, so these entries never answer for one. The panel
++     header replaces the subtitle with what the stored branch holds. */
++  if_else: {
++    icon: "branch",
++    gradient: "linear-gradient(135deg, #2fb2c4, #1d8798)",
++    title: () => "If / Else",
++    subtitle: () => "Branch",
++  },
++  switch_case: {
++    icon: "switch_case",
++    gradient: "linear-gradient(135deg, #2fb2c4, #1d8798)",
++    title: () => "Switch / Case",
++    subtitle: () => "Branch",
++  },
++  /* The deterministic steps (#352), native only like the branches. */
++  tool_call: {
++    icon: "tool",
++    gradient: "linear-gradient(135deg, #f6a341, #ea7547)",
++    title: () => "Tool call",
++    subtitle: () => "Run one tool, no model",
++  },
++  skill_read: {
++    icon: "book_open",
++    gradient: "linear-gradient(135deg, #4fbf87, #2e9a63)",
++    title: () => "Skill read",
++    subtitle: () => "Read one skill when the run gets here",
++  },
++  /* Code (#357): graphite, the one step that does nothing clever (design
++     canvas, "Code, Workflow call and Hooks Pool"). The panel header replaces
++     the subtitle with the runtime the node runs with. */
++  code: {
++    icon: "code",
++    gradient: "linear-gradient(135deg, #949cad, #5b6475)",
++    title: () => "Code",
++    subtitle: () => "Python in its own process",
++  },
++  hooks_pool: {
++    icon: "anchor",
++    gradient: "linear-gradient(135deg, #e0759a, #b94a74)",
++    title: () => "Hooks Pool",
++    subtitle: () => "Workflows around this Agent's tool calls",
++  },
++  workflow_call: {
++    icon: "flow_chart",
++    gradient: "linear-gradient(135deg, #7c8cf5, #4f5fd6)",
++    title: () => "Workflow call",
++    subtitle: () => "Run one published Workflow revision",
++  },
+ };
+ 
+ function count_label(list, noun) {

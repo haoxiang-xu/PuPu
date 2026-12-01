@@ -1,0 +1,14 @@
+diff --git a/src/locales/de.json b/src/locales/de.json
+index 03cca3c8..f1394d55 100644
+--- a/src/locales/de.json
++++ b/src/locales/de.json
+@@ -572,6 +572,9 @@
+     "no_results": "Keine Ergebnisse"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "Diese Aufgabe kann noch keine Nachrichten annehmen. Deine Nachricht wird für die nächste Runde aufbewahrt."
++    },
+     "placeholder": "Nachricht an PuPu...",
+     "minimap": {
+       "top": "Anfang",

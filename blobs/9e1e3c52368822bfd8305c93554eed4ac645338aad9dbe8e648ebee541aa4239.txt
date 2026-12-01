@@ -1,0 +1,18 @@
+diff --git a/docs/implementation/ticket-349-evidence/closeout-package-smoke-2026-09-27.json b/docs/implementation/ticket-349-evidence/closeout-package-smoke-2026-09-27.json
+new file mode 100644
+index 0000000..efdea22
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/closeout-package-smoke-2026-09-27.json
+@@ -0,0 +1,11 @@
++{
++  "schema": "pupu.release.packaged-sidecar-smoke.v1",
++  "started": true,
++  "unauthenticated_rejected": true,
++  "authenticated_health": true,
++  "authenticated_context_status": true,
++  "runtime_manifest_digest": "sha256:84bc5ed2b528ad4d36d4798837834b8539b951287406b0c3ae6a7ba2e943643e",
++  "snapshot_fingerprint": "30715567f98d5463f6e9a08ad8799a20474895efece0371836401b6227607057",
++  "rollout_fingerprint": "c1b938696d24cbc1fe3d48652651277616f3a051e275f5dcf29ae60789365dcc",
++  "executed_tests": 5
++}
+\ No newline at end of file

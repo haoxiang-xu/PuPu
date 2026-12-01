@@ -1,0 +1,7 @@
+diff --git a/public/preload.js b/public/preload.js
+new file mode 100644
+index 0000000..1e41141
+--- /dev/null
++++ b/public/preload.js
+@@ -0,0 +1 @@
++require("../electron/preload/index");

@@ -1,0 +1,8 @@
+diff --git a/docs/security/official-plugins-2026-09-13/environment.json b/docs/security/official-plugins-2026-09-13/environment.json
+new file mode 100644
+index 0000000..ab198fe
+--- /dev/null
++++ b/docs/security/official-plugins-2026-09-13/environment.json
+@@ -0,0 +1 @@
++{"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/private/tmp/pupu-official-verify-mj1zxup1/sandbox/home", "TMPDIR": "/private/tmp/pupu-official-verify-mj1zxup1/sandbox/tmp", "PYTHONPATH": "/private/tmp/pupu-official-verify-mj1zxup1/unchain/src:/private/tmp/pupu-official-verify-mj1zxup1/pupu/unchain_runtime/server", "PYTHONDONTWRITEBYTECODE": "1", "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1", "UNCHAIN_DATA_DIR": "/private/tmp/pupu-official-verify-mj1zxup1/sandbox/data", "PYTHONNOUSERSITE": "1", "VERIFY_WORK": "/private/tmp/pupu-official-verify-mj1zxup1"}
+\ No newline at end of file

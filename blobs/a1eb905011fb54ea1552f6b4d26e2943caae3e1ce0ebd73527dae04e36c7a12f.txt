@@ -1,0 +1,63 @@
+diff --git a/docs/implementation/ticket-357-advanced-nodes.md b/docs/implementation/ticket-357-advanced-nodes.md
+index 721d2ea7..b200c824 100644
+--- a/docs/implementation/ticket-357-advanced-nodes.md
++++ b/docs/implementation/ticket-357-advanced-nodes.md
+@@ -166,6 +166,58 @@ explicitly; an externally replaced document remounts the section. R-357-04 a non
+ is shown raw with one "Remove artifacts" action that deletes the key; unreadable items inside a real
+ list are shown raw and removable alone; nothing is normalized on the way in.
+ 
++### 4c. G1 source editing UI (code-g1-ui-01)
++
++Baseline: frozen Code UI `3e19bcef` + the host's cumulative G1 patch
++(`host-cumulative-from-411.patch`) = tree `ceef8c6b`; host contract
++`docs/implementation/managed-code-interface-v2.md`; fixed pair sidecar `98e3cdc8…`, wheel
++`a166988a…`, runtime manifest `sha256:f6daf389…a28101`. No new protocol, field or file route.
++
++Design. The editor keeps the host's own representation: a Code node written here has
++`source = {kind:"file", path:"__pupu_code__/sha256/<sha>.py"}` where `<sha>` is the SHA-256 of the
++text's strict UTF-8, and the text sits in the session's table keyed by that digest
++(`managed_code_sources.js`). The node carries its text identity through moves, reorders,
++deletion, duplication, undo and embedded graphs; which node a text belongs to is computed only when
++Save is built, from the node's typed position in the document being sent. Open, Save, conflict
++re-read and preflight use only the v2 methods; no v1 fallback, no empty-string substitute.
++
++**BC-357-004** renderer ⇄ Main ⇄ host managed-Code aggregate. Producer: host
++`save_managed_draft` / `get_managed_resource` (real); consumers: Main `managed_code_transport`
++(host's) and, independently, the UI's `admit_resource_aggregate`. Admission CLOSED on both sides:
++exact five keys, schema tags, manifest rows `{node_path, sha256}` in canonical order at typed
++addresses reaching a Code node whose source is exactly that digest's path, bodies sorted/unique and
++re-hashed, and no owned Code node naming host-kept text the manifest does not bind; refusal is
++`managed_source_protocol_error`. The edit is exactly `{schema, document, expected_edit_token
++(null on create), managed_sources}` with the complete owned set (root + embedded, never
++`agent_ref`). Identity/version: the host capability is rechecked by Main before every call; the UI
++treats `content_digest` as opaque.
++
++**SEQ-357-002** keyed by resource id + sitting (`open_id`): open → type → Save (CAS) → reopen;
++type during an in-flight Save; switch resource with a read/save in flight; reopen the same id with
++a save in flight; conflict → keep mine / take theirs; undo after typing; drill into embedded
++(parent owns) and referenced (own resource) graphs; delete/reorder nodes; cold restart of the
++sidecar between Save and reopen.
++
++AC (evidence in `code-g1-ui-01`): AC-G1-01 real replies admitted and texts byte-identical
++(`managed_code_sources.test.js`, 28 captured rows); AC-G1-02 tampered replies refused (23
++mutations of a real reply); AC-G1-03 Save rows equal the producer's rows for every captured
++success, after reorder and after deletion; AC-G1-04 referenced Agent never walked, its own Save
++sends only its rows; AC-G1-05 missing text refused before sending; AC-G1-06 late read / old
++sitting / typing during Save / conflict / undo (`use_skeleton_resource_g1.test.js`); AC-G1-07 real
++controls on the page: edit, three-line preview, viewer, embedded and referenced drill, delete, CRLF
++read-only, switch to a workspace file, new node, conflict, old host, tampered reply
++(`skeleton_resource_page_code_g1.test.js`); AC-G1-08 the page's exact Save requests stored by the
++real store and reopened byte-identical through the UI consumer, with stale-token and unbound-text
++refusals (`replay_g1_store.py`, 7/7); AC-G1-09 the same on the fixed sidecar through the real Main
++service and preload bridge, across a cold restart (`replay_g1_binary.py`); AC-G1-10 restore-red
++mutations 12/12.
++
++Cells NOT_RUN: desktop Electron app with the swapped sidecar (the replay drives the real Main and
++preload modules against the binary, not the packaged app); a Code run's outcome (saving source is
++not a run — runtime behaviour is the host checkpoint's); Explorer rename/duplicate/archive of a
++managed resource and the legacy-pool conversion on one (v1 write paths the host refuses for managed
++rows; not wired here); portable import/export.
++
+ ## 5. Delegation assessment
+ 
+ Slice 1: **not suitable** for a weaker model — the contract gaps above require judgement at every

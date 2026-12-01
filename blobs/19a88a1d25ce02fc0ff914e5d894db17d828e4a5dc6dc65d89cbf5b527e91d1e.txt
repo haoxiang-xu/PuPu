@@ -1,0 +1,17 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+index b1ef6551..4f6b888c 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+@@ -83,6 +83,12 @@ const IDENTITY = {
+     title: () => "Code",
+     subtitle: () => "Python in its own process",
+   },
++  workflow_call: {
++    icon: "flow_chart",
++    gradient: "linear-gradient(135deg, #7c8cf5, #4f5fd6)",
++    title: () => "Workflow call",
++    subtitle: () => "Run one published Workflow revision",
++  },
+ };
+ 
+ function count_label(list, noun) {

@@ -1,0 +1,1 @@
+const list=await window.unchainAPI.listSkeletonResources(true);const rows=[];for(const r of list.resources.filter(r=>r.name.startsWith('QA459'))){rows.push(await window.unchainAPI.getManagedSkeletonResource(r.id));}return rows;

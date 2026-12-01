@@ -1,0 +1,85 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js b/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
+index 1d0ce4e2..f431c926 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/managed_code_sources.js
+@@ -29,6 +29,8 @@
+ 
+ export const EDIT_SCHEMA = "pupu.skeleton-edit.v2";
+ export const RESOURCE_SCHEMA = "pupu.skeleton-resource.v2";
++export const VERSION_SCHEMA = "pupu.skeleton-workflow-version.v2";
++export const PUBLISH_SCHEMA = "pupu.skeleton-publish.v2";
+ export const PREFLIGHT_SCHEMA = "pupu.skeleton-preflight.v2";
+ export const MANIFEST_SCHEMA = "pupu.skeleton-code-sources.v1";
+ export const MANAGED_PREFIX = "__pupu_code__/";
+@@ -286,8 +288,43 @@ export function admit_resource_aggregate(value) {
+   if (typeof resource.edit_token !== "string" || !resource.edit_token) {
+     return protocol("The resource reply carries no edit token.");
+   }
++  const admitted = admit_sources(resource.document, value);
++  return admitted.ok ? { ok: true, resource, sources: admitted.sources } : admitted;
++}
++
++/* A published Workflow revision, as `getManagedSkeletonWorkflowVersion` and
++ * `publishManagedSkeletonWorkflow` answer it (#357 Workflow Call): the same
++ * aggregate with `version` in place of `resource`, and `version` exactly the
++ * host's six fields. Its document must be a Workflow and name its own id, and
++ * its text is admitted by the same rules as a resource's. A revision is
++ * immutable on the host (its rows refuse update and delete), which is what
++ * lets a caller keep the admitted answer. */
++export function admit_version_aggregate(value) {
++  if (!closed(value, ["schema", "version", "sources_manifest", "contents", "content_digest"])) {
++    return protocol("The version reply is not a v2 aggregate.");
++  }
++  if (value.schema !== VERSION_SCHEMA) return protocol("The version reply has an unsupported schema.");
++  const version = value.version;
++  if (!closed(version, ["workflow_id", "revision_id", "ordinal", "definition_digest", "document", "dependencies"])) {
++    return protocol("The version reply does not carry a Workflow revision.");
++  }
++  if (typeof version.workflow_id !== "string" || !version.workflow_id || typeof version.revision_id !== "string" || !version.revision_id
++      || !Number.isSafeInteger(version.ordinal) || version.ordinal < 1 || typeof version.definition_digest !== "string"
++      || !DIGEST.test(version.definition_digest) || !Array.isArray(version.dependencies)) {
++    return protocol("The Workflow revision's identity is malformed.");
++  }
++  if (!record(version.document) || version.document.id !== version.workflow_id || version.document.kind !== "workflow") {
++    return protocol("The Workflow revision does not carry its own Workflow document.");
++  }
++  const admitted = admit_sources(version.document, value);
++  return admitted.ok ? { ok: true, version, sources: admitted.sources } : admitted;
++}
++
++/* The manifest and bodies of one aggregate, against the document they
++   describe. */
++function admit_sources(document, value) {
+   if (typeof value.content_digest !== "string" || !DIGEST.test(value.content_digest)) {
+-    return protocol("The resource reply carries no aggregate digest.");
++    return protocol("The reply carries no aggregate digest.");
+   }
+   const manifest = value.sources_manifest;
+   if (!closed(manifest, ["schema", "entries"]) || manifest.schema !== MANIFEST_SCHEMA || !Array.isArray(manifest.entries)) {
+@@ -303,7 +340,7 @@ export function admit_resource_aggregate(value) {
+     if (!closed(entry, ["node_path", "sha256"]) || typeof entry.sha256 !== "string" || !DIGEST.test(entry.sha256)) {
+       return protocol("A source binding is malformed.");
+     }
+-    const node = code_node_at(resource.document, entry.node_path);
++    const node = code_node_at(document, entry.node_path);
+     if (!node || managed_sha(source_of(node)) !== entry.sha256) {
+       return protocol("A source binding does not match the Code node at its address.");
+     }
+@@ -334,7 +371,7 @@ export function admit_resource_aggregate(value) {
+     sources[row.sha256] = row.text;
+   }
+   if (Object.keys(sources).length !== needed.size) return protocol("A bound source has no body.");
+-  for (const { node_path, node } of owned_code_nodes(resource.document)) {
++  for (const { node_path, node } of owned_code_nodes(document)) {
+     const source = source_of(node);
+     const path = record(source) ? source.path : undefined;
+     if (!is_reserved_path(path)) continue;
+@@ -342,7 +379,7 @@ export function admit_resource_aggregate(value) {
+       return protocol("A Code node names host-kept text that the reply does not carry.");
+     }
+   }
+-  return { ok: true, resource, sources };
++  return { ok: true, sources };
+ }
+ 
+ /* ── The save ──────────────────────────────────────────────────────────── */

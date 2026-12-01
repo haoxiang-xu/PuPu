@@ -1,0 +1,50 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+index 6e0bb169..a4df9418 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+@@ -17,6 +17,9 @@ import BranchSection from "./branch_section";
+ import ToolCallSection from "./tool_call_section";
+ import SkillReadSection from "./skill_read_section";
+ import CodeSection from "./code_section";
++import WorkflowCallSection from "./workflow_call_section";
++import { pinned_reference } from "../workflow_call_config";
++import { useWorkflowVersions } from "../workflow_versions";
+ import { code_settings } from "../code_config";
+ import { branch_summary, is_branch_type } from "../skeleton_branch_config";
+ import { node_toolkit_refs } from "../toolkit_pool_config";
+@@ -92,6 +95,11 @@ export default function DetailPanel({
+           return is_skeleton_node(candidate) ? candidate : null;
+         })()
+       : null;
++  /* A Workflow Call's Output Variables pick from its pinned revision's End
++     exports, which arrive after the panel renders; this re-renders the panel
++     when that revision is read (#357). */
++  const call_pin = skeleton_node && skeleton_node.type === "workflow_call" ? pinned_reference(skeleton_node) : null;
++  useWorkflowVersions(call_pin ? [call_pin] : []);
+ 
+   /* A Skeleton page has no legacy recipe at all, so the panel takes its node
+      from whichever model it was handed. Deriving it only from the recipe left
+@@ -177,7 +185,9 @@ export default function DetailPanel({
+   /* A Tool Call's or a Skill Read's inputs are not drawn as Input Variables
+      rows — their own sections take that place and carry no row diagnostics —
+      so none is counted, and a store diagnostic about one of them lands in the
+-     node notice instead of on a row nobody draws (R-352-04). */
++     node notice instead of on a row nobody draws (R-352-04). A Workflow Call's
++     section draws every stored input row and takes their diagnostics by
++     position, so its rows are counted (R-WFC-04). */
+   const input_rows_drawn = skeleton_node && !["tool_call", "skill_read"].includes(skeleton_node.type);
+   const routed = skeleton_node
+     ? route_diagnostics(diagnostics, document, {
+@@ -313,6 +323,12 @@ export default function DetailPanel({
+             {skeleton_node.type === "tool_call" ? (
+               <ToolCallSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
+                 document={document} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
++            ) : skeleton_node.type === "workflow_call" ? (
++              /* A Workflow Call's inputs are the called revision's run input,
++                 one per key its Start reads (#357), so its section takes the
++                 place of Input Variables as the Tool Call's does. */
++              <WorkflowCallSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
++                document={document} node={skeleton_node} rowDiagnostics={routed.rows.inputs} isDark={isDark} onChange={onDocumentChange} />
+             ) : skeleton_node.type === "skill_read" ? (
+               /* A Skill Read takes no inputs; its section says so and holds
+                  the skill picker and the runtime-read preview instead. */

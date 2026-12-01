@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/macos-signing-qualification.yml b/.github/workflows/macos-signing-qualification.yml
+index 4b45a575..1d075fe1 100644
+--- a/.github/workflows/macos-signing-qualification.yml
++++ b/.github/workflows/macos-signing-qualification.yml
+@@ -95,7 +95,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+ 
+       - name: Set up Python

@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/skeleton_workflow_snapshot.py b/unchain_runtime/server/skeleton_workflow_snapshot.py
+index 7749da4..325baf9 100644
+--- a/unchain_runtime/server/skeleton_workflow_snapshot.py
++++ b/unchain_runtime/server/skeleton_workflow_snapshot.py
+@@ -72,7 +72,8 @@ def _workflow_references(document: dict) -> set[tuple[str, str]]:
+         if node["type"] == "workflow_call":
+             references.append(node["config"]["workflow"])
+         elif node["type"] == "hooks_pool":
+-            references.extend(hook["workflow"] for hook in node["config"]["hooks"])
++            references.extend(hook["workflow"] for hook in node["config"]["hooks"]
++                              if hook.get("enabled") is not False)
+         result.update((ref["workflow_id"], ref["revision_id"]) for ref in references)
+     return result
+ 

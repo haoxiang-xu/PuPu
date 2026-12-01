@@ -1,0 +1,24 @@
+diff --git a/unchain_runtime/scripts/build_unchain_server.sh b/unchain_runtime/scripts/build_unchain_server.sh
+index 93ea59e4..3f0c883d 100755
+--- a/unchain_runtime/scripts/build_unchain_server.sh
++++ b/unchain_runtime/scripts/build_unchain_server.sh
+@@ -241,6 +241,7 @@ BUILD_DIR="$ROOT_DIR/unchain_runtime/build/pyinstaller-$TARGET_OS"
+ SPEC_DIR="$ROOT_DIR/unchain_runtime/build/spec-$TARGET_OS"
+ 
+ mkdir -p "$DIST_DIR" "$BUILD_DIR" "$SPEC_DIR"
++cp "$UNCHAIN_ARTIFACT_EVIDENCE_PATH" "$BUILD_DIR/plugin_probe_wheel_evidence.json"
+ rm -f "$DIST_DIR/unchain-server" "$DIST_DIR/unchain-server.exe"
+ 
+ ENTRYPOINT="$ROOT_DIR/unchain_runtime/server/main.py"
+@@ -266,6 +267,11 @@ PYINSTALLER_ARGS=(
+   --collect-submodules anthropic
+   --collect-data unchain
+   --add-data "${MCP_REGISTRY_JSON}${PYI_DATA_SEP}resources"
++  --add-data "${ROOT_DIR}/electron/shared/plugin_host_contract_v1.json${PYI_DATA_SEP}."
++  --add-data "${BUILD_DIR}/plugin_probe_wheel_evidence.json${PYI_DATA_SEP}."
++  --hidden-import plugin_contract_probe
++  --hidden-import plugin_contract_worker
++  --hidden-import jsonschema
+   --hidden-import unchain
+   --hidden-import unchain.runtime
+   --hidden-import unchain.runtime.engine

@@ -1,0 +1,10 @@
+# PuPu #459 fixes and offline desktop retest
+
+Target: current PuPu working tree with existing local UI edits. Test in a separate candidate snapshot with the already retained phase B Unchain wheel. Computer Use exercises the product UI. Model and tool execution are excluded.
+
+- D01: the Agent list asks before replacing a dirty editor. Cancel preserves its draft, selection and history. Confirming discard loads the requested target. Clicking the current row while dirty preserves the editor. The same switch guard applies to selecting a new draft.
+- D02: the Hook card displays its embedded workflow's name or the localized unnamed fallback. The pinned and missing cases retain their own display.
+- BC-459-001 (existing CLOSED contract): UI Save sends the existing resource document, managed sources and compare-and-set edit token through IPC and the local sidecar into SQLite. Acceptance checks compare the exact saved payload readback and token and show that cancelling/discarding an editor transition does not call this write path. Neither fix adds wire fields or changes admission.
+- BC-459-002 (existing VERSIONED contract): actual Electron child sidecar must import the wheel already retained for the original retest, with matching loaded file hashes and manifest. Record candidate source hashes and runtime process identities.
+- SEQ-459-005 / AC-459-005: save A, edit A, click B, cancel, verify original working text and history; click A again; click B and discard; reopen A and verify last saved text. Also verify save then switch without intervention. Read back persisted A and B through the existing contract. Runtime resume and replay are not applicable because the editor does not execute a run.
+- SEQ-459-006 / AC-459-006: add a disabled Before Hook with its own Workflow, save, close details and reopen the Agent. Verify the actual canvas summary matches the embedded document in the store, and confirm unchanged stored identity before and after read-only navigation.

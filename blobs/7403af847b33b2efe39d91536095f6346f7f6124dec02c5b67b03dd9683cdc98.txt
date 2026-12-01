@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/skeleton_credential_registry.test.js b/electron/tests/main/skeleton_credential_registry.test.js
+new file mode 100644
+index 0000000..24ec6fe
+--- /dev/null
++++ b/electron/tests/main/skeleton_credential_registry.test.js
+@@ -0,0 +1 @@
++require("./skeleton_credential_registry.test.cjs");

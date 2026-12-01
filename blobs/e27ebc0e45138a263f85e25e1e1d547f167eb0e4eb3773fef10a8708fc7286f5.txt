@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/_shared-windows-upgrade-diagnostic.yml b/.github/workflows/_shared-windows-upgrade-diagnostic.yml
+index addf3745..5fa10e11 100644
+--- a/.github/workflows/_shared-windows-upgrade-diagnostic.yml
++++ b/.github/workflows/_shared-windows-upgrade-diagnostic.yml
+@@ -67,7 +67,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+           cache-dependency-path: |
+             pupu/package-lock.json

@@ -1,0 +1,144 @@
+import {
+  SESSION_STATUS,
+  can_redo,
+  can_undo,
+  conflict_discarded,
+  conflict_overridden,
+  edited,
+  empty_session,
+  loaded,
+  redone,
+  restored,
+  save_refused,
+  save_started,
+  save_succeeded,
+  session_token,
+  undone,
+} from "./skeleton_resource_session";
+
+/* Undo and redo on the native editor (owner decision 2026-10-22: the control
+ * center's undo / redo / home are part of the unified design, and the native
+ * page never had them). The history is part of the sitting, so it goes
+ * wherever the sitting goes — into a drill frame and back — and a document
+ * handed over from the store starts a new one. */
+
+const doc = (name) => ({ schema_version: 1, kind: "agent", id: "a", name, nodes: [], edges: [] });
+const open = () => loaded(empty_session(), { id: "a", document: doc("v0"), edit_token: "t0", diagnostics: [] });
+
+describe("recording", () => {
+  test("each edit is one step back, and a new edit drops what was undone", () => {
+    let s = open();
+    s = edited(s, doc("v1"));
+    s = edited(s, doc("v2"));
+    expect(can_undo(s)).toBe(true);
+    expect(can_redo(s)).toBe(false);
+    s = undone(s);
+    expect(s.document.name).toBe("v1");
+    expect(can_redo(s)).toBe(true);
+    s = edited(s, doc("v1b"));
+    expect(can_redo(s)).toBe(false);
+    s = undone(s);
+    expect(s.document.name).toBe("v1");
+    s = undone(s);
+    expect(s.document.name).toBe("v0");
+    expect(can_undo(s)).toBe(false);
+  });
+
+  test("edits made in one gesture can be folded into the step before them", () => {
+    let s = open();
+    s = edited(s, doc("v1"));
+    s = edited(s, doc("v2"), { coalesce: true });
+    s = undone(s);
+    expect(s.document.name).toBe("v0");
+  });
+
+  test("the history is bounded the way the legacy canvas bounds it", () => {
+    let s = open();
+    for (let i = 1; i <= 60; i += 1) s = edited(s, doc(`v${i}`));
+    let steps = 0;
+    /* Capped, so an undo that stops moving fails here instead of spinning. */
+    while (can_undo(s) && steps < 100) {
+      s = undone(s);
+      steps += 1;
+    }
+    expect(steps).toBe(50);
+    expect(s.document.name).toBe("v10");
+  });
+});
+
+describe("what an undo is", () => {
+  test("an edit: the draft is unsaved, the last check is gone, the diagnostics stop being current", () => {
+    let s = open();
+    s = edited(s, doc("v1"));
+    s = save_succeeded(save_started(s), { document: doc("v1"), edit_token: "t1", diagnostics: [] }, session_token(s));
+    expect(s.dirty).toBe(false);
+    s = { ...s, preflight: { ok: true } };
+    const before = s.version;
+    s = undone(s);
+    expect(s.document.name).toBe("v0");
+    expect(s.dirty).toBe(true);
+    expect(s.preflight).toBeNull();
+    expect(s.version).toBeGreaterThan(before);
+    expect(s.edit_token).toBe("t1");
+  });
+
+  test("it does not hand over a new document: drill positions taken in this one stay valid", () => {
+    let s = edited(open(), doc("v1"));
+    const revision = s.document_revision;
+    s = redone(undone(s));
+    expect(s.document.name).toBe("v1");
+    expect(s.document_revision).toBe(revision);
+  });
+
+  test("each undo or redo moves the epoch, so controls holding typed text let go of it", () => {
+    let s = edited(open(), doc("v1"));
+    const epoch = s.history_epoch || 0;
+    s = undone(s);
+    expect(s.history_epoch).toBe(epoch + 1);
+    s = redone(s);
+    expect(s.history_epoch).toBe(epoch + 2);
+  });
+});
+
+describe("when it is not offered", () => {
+  test("not while saving, while a conflict waits for a choice, or with nothing to undo", () => {
+    const s = edited(open(), doc("v1"));
+    expect(can_undo(save_started(s))).toBe(false);
+    expect(undone(save_started(s)).document.name).toBe("v1");
+    const conflicted = save_refused(save_started(s), { error: { code: "edit_conflict" } }, session_token(s));
+    expect(conflicted.conflict).not.toBeNull();
+    expect(can_undo(conflicted)).toBe(false);
+    expect(can_undo(open())).toBe(false);
+    expect(undone(open())).toStrictEqual(open());
+    expect(can_undo(empty_session())).toBe(false);
+    expect(can_undo({ ...s, status: SESSION_STATUS.LOAD_FAILED })).toBe(false);
+  });
+});
+
+describe("where the history goes", () => {
+  test("a document handed over by the store starts a new history", () => {
+    const s = edited(open(), doc("v1"));
+    const reloaded = loaded(s, { id: "a", document: doc("stored"), edit_token: "t9", diagnostics: [] });
+    expect(can_undo(reloaded)).toBe(false);
+    const conflicted = save_refused(save_started(s), { error: { code: "edit_conflict" } }, session_token(s));
+    const theirs = conflict_discarded(conflicted, { id: "a", document: doc("theirs"), edit_token: "t9", diagnostics: [] });
+    expect(theirs.document.name).toBe("theirs");
+    expect(can_undo(theirs)).toBe(false);
+  });
+
+  test("keeping your own version keeps your history", () => {
+    const s = edited(open(), doc("v1"));
+    const conflicted = save_refused(save_started(s), { error: { code: "edit_conflict" } }, session_token(s));
+    const mine = conflict_overridden(conflicted, { edit_token: "t9", diagnostics: [] });
+    expect(can_undo(mine)).toBe(true);
+    expect(undone(mine).document.name).toBe("v0");
+  });
+
+  test("a sitting put back after a drill comes back with its history", () => {
+    const parent = edited(open(), doc("v1"));
+    const elsewhere = loaded(parent, { id: "b", document: { ...doc("child"), id: "b" }, edit_token: "tb", diagnostics: [] });
+    const back = restored(elsewhere, parent);
+    expect(can_undo(back)).toBe(true);
+    expect(undone(back).document.name).toBe("v0");
+  });
+});

@@ -1,0 +1,8 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-fix-contract-path-retry.txt b/docs/implementation/ticket-349-evidence/step3-fix-contract-path-retry.txt
+new file mode 100644
+index 0000000..4dc2de0
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-fix-contract-path-retry.txt
+@@ -0,0 +1,2 @@
++.                                                                        [100%]
++1 passed in 0.55s

@@ -1,0 +1,13 @@
+diff --git a/unchain_runtime/server/route_skeleton_resources.py b/unchain_runtime/server/route_skeleton_resources.py
+index 7cb10d11..0a224206 100644
+--- a/unchain_runtime/server/route_skeleton_resources.py
++++ b/unchain_runtime/server/route_skeleton_resources.py
+@@ -401,4 +401,8 @@ def delete_skeleton_python_profile(profile_id: str):
+     return _run(operation)
+ 
+ 
++# Register the explicitly versioned source API; the v1 graph-only routes above
++# keep their original field sets and refuse aggregates they cannot preserve.
++import route_skeleton_code_sources  # noqa: E402,F401
++
+ __all__ = []

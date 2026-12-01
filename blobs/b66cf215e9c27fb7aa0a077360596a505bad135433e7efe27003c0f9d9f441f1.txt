@@ -1,0 +1,26 @@
+require('./node_guard.cjs');
+const fs = require('node:fs');
+const path = require('node:path');
+const { app } = require('electron');
+const root = '/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124';
+app.setName('PuPu459Offline');
+// Disposable credential-free profile: avoid accessing the user's login keychain.
+app.commandLine.appendSwitch('use-mock-keychain');
+app.setPath('appData', path.join(root, 'home', 'Library', 'Application Support'));
+app.setPath('userData', path.join(root, 'profile'));
+app.setPath('sessionData', path.join(root, 'profile', 'session'));
+app.setPath('temp', path.join(root, 'temp'));
+app.setAppPath(path.join(root, 'app'));
+app.whenReady().then(() => {
+  const { session } = require('electron');
+  session.defaultSession.webRequest.onBeforeRequest({ urls: ['<all_urls>'] }, (details, callback) => {
+    const url = new URL(details.url);
+    const permitted = ['file:', 'data:', 'blob:', 'devtools:'].includes(url.protocol) ||
+      (['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol) &&
+       ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) && url.port !== '11434');
+    if (!permitted) fs.appendFileSync(path.join(root, 'evidence', 'denials.ndjson'), JSON.stringify({ source: 'chromium_web_request_guard', pid: process.pid, url: details.url, time: Date.now() })+'\n');
+    callback({ cancel: !permitted });
+  });
+});
+fs.writeFileSync(path.join(root, 'evidence', 'electron-profile.json'), JSON.stringify({pid: process.pid, appPath: app.getAppPath(), userData: app.getPath('userData'), appData: app.getPath('appData'), home: process.env.HOME, cwd: process.cwd()}, null, 2));
+require(path.join(root, 'app', 'public', 'electron.js'));

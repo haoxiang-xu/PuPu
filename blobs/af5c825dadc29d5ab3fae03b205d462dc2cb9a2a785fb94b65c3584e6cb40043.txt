@@ -1,0 +1,7 @@
+diff --git a/unchain_runtime/server/prompts/agents/__init__.py b/unchain_runtime/server/prompts/agents/__init__.py
+new file mode 100644
+index 0000000..7624ced
+--- /dev/null
++++ b/unchain_runtime/server/prompts/agents/__init__.py
+@@ -0,0 +1 @@
++from .developer import DEVELOPER_PROMPT_SECTIONS

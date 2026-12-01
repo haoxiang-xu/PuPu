@@ -1,0 +1,36 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+index 6a24b24..5f655c5 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+@@ -33,6 +33,7 @@ import {
+   scope_duplicate_ids,
+   scope_hook_ids,
+   tool_matcher_kind,
++  tool_name_ok,
+   tool_set_supported,
+   with_hook,
+   with_hook_enabled,
+@@ -229,9 +230,11 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+   const stored_set = Array.isArray(entry.tool_name) ? entry.tool_name : null;
+   const stored_set_clean = stored_set && stored_set.length > 0 && stored_set.every((name) => typeof name === "string") &&
+     new Set(stored_set).size === stored_set.length && problems.every((p) => !p.code.startsWith("tool_set_"));
+-  /* What the set picker starts from: a clean stored set as stored; a single
+-     stored name as a one-name set (shown, not written); anything else, empty. */
+-  const set_value = setHeld !== null ? setHeld : stored_set_clean ? stored_set : stored_kind === "one" && typeof entry.tool_name === "string" ? [entry.tool_name] : [];
++  /* What the set picker starts from: a clean stored set as stored; a valid
++     single stored name (the runtime's rule, so "\ufeff" counts and "\x85"
++     does not) as a one-name set, shown and not written; anything else, empty,
++     so a pick replaces it. */
++  const set_value = setHeld !== null ? setHeld : stored_set_clean ? stored_set : stored_kind === "one" && tool_name_ok(entry.tool_name) ? [entry.tool_name] : [];
+   const set_options = [
+     ...set_value.filter((name) => !toolNames.names.includes(name)).map((name) => ({ value: name, label: `${safe_text(name)} (not in the tool library now)` })),
+     ...toolNames.names.map((name) => ({ value: name, label: name })),
+@@ -298,7 +301,7 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+           <span data-testid={`${testid}-tool-picker`}>
+             <Select
+               options={tool_options}
+-              value={stored_tool && stored_tool.trim() ? stored_tool : null}
++              value={stored_tool !== null && tool_name_ok(stored_tool) ? stored_tool : null}
+               set_value={(value) => {
+                 if (typeof value === "string" && value && value !== entry.tool_name) set("tool_name", value);
+               }}

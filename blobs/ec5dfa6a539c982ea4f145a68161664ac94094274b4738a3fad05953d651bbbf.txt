@@ -1,0 +1,645 @@
+#!/usr/bin/env python3
+"""Analyze private P0 lossless ROI evidence; never export captured pixels."""
+
+import argparse
+import copy
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+import numpy as np
+
+PHASES = ("red1", "blue", "red2", "checker", "red3")
+EXPECTED_COLORS = {"red1": "red", "blue": "blue", "red2": "red", "checker": "checker", "red3": "red"}
+
+
+def pixel_metrics(first, second, mask):
+    if first.shape != second.shape or mask.shape != first.shape[:2] or not np.any(mask):
+        raise ValueError("Pixel comparison shape or mask contract failed")
+    delta = second.astype(np.float32)[mask] - first.astype(np.float32)[mask]
+    absolute = np.abs(delta)
+    return {"pixels": int(mask.sum()), "mae": float(absolute.mean()),
+            "p99": float(np.percentile(absolute, 99)),
+            "mean_rgb_drift": [float(value) for value in delta.mean(axis=0)],
+            "changed_fraction_gt8": float(np.any(absolute > 8, axis=1).mean())}
+
+
+def external_thresholds(noise):
+    return {"mae": max(0.5, 3 * noise["mae"]), "p99": max(2.0, 3 * noise["p99"]),
+            "mean_rgb_drift": max(0.5, 3 * max(abs(v) for v in noise["mean_rgb_drift"])),
+            "changed_fraction_gt8": 0.001}
+
+
+def passes_external_thresholds(metrics, noise):
+    limits = external_thresholds(noise)
+    return (metrics["mae"] <= limits["mae"] and metrics["p99"] <= limits["p99"]
+            and max(abs(v) for v in metrics["mean_rgb_drift"]) <= limits["mean_rgb_drift"]
+            and metrics["changed_fraction_gt8"] <= limits["changed_fraction_gt8"])
+
+
+def passes_positive_control(metrics, noise):
+    return metrics["mae"] >= max(3.0, 10 * noise["mae"]) and metrics["changed_fraction_gt8"] >= 0.05
+
+
+def rounded_mask(roi, rect, radius, inset=0):
+    x = np.arange(int(roi["width"])) + float(roi["x"]) + 0.5
+    y = np.arange(int(roi["height"])) + float(roi["y"]) + 0.5
+    xx, yy = np.meshgrid(x, y)
+    left, top = float(rect["x"]) + inset, float(rect["y"]) + inset
+    width, height = float(rect["width"]) - 2 * inset, float(rect["height"]) - 2 * inset
+    if width <= 0 or height <= 0:
+        return np.zeros(xx.shape, dtype=bool)
+    r = min(max(0.0, radius - inset), width / 2, height / 2)
+    dx = np.maximum(np.abs(xx - (left + width / 2)) - (width / 2 - r), 0)
+    dy = np.maximum(np.abs(yy - (top + height / 2)) - (height / 2 - r), 0)
+    return ((xx >= left) & (xx < left + width) & (yy >= top) & (yy < top + height)
+            & (dx * dx + dy * dy <= r * r))
+
+
+def valid_rect(value):
+    return (isinstance(value, dict) and all(isinstance(value.get(k), (int, float))
+            and not isinstance(value[k], bool) and math.isfinite(value[k]) for k in ("x", "y", "width", "height"))
+            and value["width"] > 0 and value["height"] > 0)
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def recording_data(directory):
+    recording = read_json(directory / "recording.json")
+    config = recording.get("configuration") or read_json(directory / "configuration.json")
+    if not isinstance(config, dict) or config.get("rawPixelFormat") != "BGRA" or config.get("rawPixelsAreLossless") is not True:
+        raise ValueError("Recording lacks the lossless BGRA contract")
+    if config.get("filter") not in ("display", "display-isolation") or config.get("fixedCanvas") is not True or config.get("fixtureIncluded") is not True:
+        raise ValueError("External isolation requires a fixed display capture including the fixture")
+    if recording.get("state") != "stopped" or recording.get("error"):
+        raise ValueError("Recording did not finish cleanly")
+    if config.get("pixelsPerDisplayPoint") != 1:
+        raise ValueError("This analyzer requires the declared 1 capture pixel per DIP configuration")
+    display, source = config.get("displayFrame"), config.get("sourceRect")
+    if not valid_rect(display) or not valid_rect(source):
+        raise ValueError("Recording lacks display/source geometry")
+    if any(abs(display[k] - source[k]) > 1.01 for k in ("width", "height")):
+        raise ValueError("Actual display/source ratio does not establish 1 capture pixel per DIP")
+    expected_offset = 0
+    roles = set()
+    for roi in config.get("rois", []):
+        if not valid_rect(roi) or any(int(roi[k]) != roi[k] for k in ("x", "y", "width", "height")):
+            raise ValueError("ROI geometry must be an integral capture rectangle")
+        if roi.get("rowStride") != roi["width"] * 4 or roi.get("byteLength") != roi["rowStride"] * roi["height"]:
+            raise ValueError("ROI BGRA byte layout failed")
+        if roi.get("offsetBytes") != expected_offset or roi.get("role") in roles:
+            raise ValueError("ROI byte layout overlaps, has gaps or duplicates a role")
+        if roi["x"] < 0 or roi["y"] < 0 or roi["x"] + roi["width"] > source["width"] or roi["y"] + roi["height"] > source["height"]:
+            raise ValueError("ROI escapes the fixed capture canvas")
+        expected_offset += roi["byteLength"]
+        roles.add(roi.get("role"))
+    if "glass-and-panel" not in roles or not roles.intersection({"right-window-edge", "bottom-window-edge"}):
+        raise ValueError("Required glass and fixture control ROIs are missing")
+    frames = [f for f in recording.get("frames", []) if isinstance(f, dict) and "rawFile" in f and f.get("rawSaved") is not False]
+    if not frames:
+        raise ValueError("Recording contains no saved complete frames")
+    for frame in frames:
+        if frame.get("canvasWidth") != source["width"] or frame.get("canvasHeight") != source["height"]:
+            raise ValueError("Capture canvas changed within the recording")
+        if frame.get("rawBytes") != expected_offset or ("rois" in frame and frame["rois"] != config["rois"]):
+            raise ValueError("Saved frame differs from the declared ROI byte layout")
+    return recording, config, frames
+
+
+def frame_time(frame):
+    value = frame.get("displayHostSeconds")
+    if not isinstance(value, (int, float)) or not math.isfinite(value) or value <= 0:
+        raise ValueError("A complete frame lacks display-time host clock evidence")
+    return float(value)
+
+
+def sample_phases(recording, frames, labels, settle, samples, spacing):
+    marks = [mark for mark in recording.get("marks", []) if mark.get("kind") == "phase"]
+    phase_marks = {}
+    for mark in marks:
+        if mark.get("label") in labels:
+            if mark["label"] in phase_marks:
+                raise ValueError("Duplicate requested phase marker")
+            phase_marks[mark["label"]] = mark
+    if set(phase_marks) != set(labels):
+        raise ValueError("Requested phase markers are missing")
+    starts = [float(phase_marks[label]["hostSeconds"]) for label in labels]
+    if len(set(starts)) != len(starts) or any(not math.isfinite(start) for start in starts):
+        raise ValueError("Requested phase host clock contract failed")
+    all_marks = [float(mark["hostSeconds"]) for mark in recording.get("marks", []) if "hostSeconds" in mark]
+    ordered = sorted(frames, key=frame_time)
+    result = {}
+    for label, start in zip(labels, starts):
+        later = [value for value in all_marks if value > start]
+        end = min(later) if later else max(frame_time(f) for f in ordered) + 0.001
+        candidates = [f for f in ordered if start + settle <= frame_time(f) < end - 0.05]
+        chosen = []
+        for frame in candidates:
+            if not chosen or frame_time(frame) - frame_time(chosen[-1]) >= spacing - 0.001:
+                chosen.append(frame)
+            if len(chosen) == samples:
+                break
+        if len(chosen) != samples:
+            raise ValueError("Insufficient settled complete frames in phase " + label)
+        result[label] = chosen
+    return result
+
+
+def load_rgb(directory, frame, roi, opaque_mask=None):
+    filename = frame.get("rawFile")
+    if not isinstance(filename, str):
+        raise ValueError("Raw file reference is missing")
+    raw = (directory / filename).resolve()
+    if not raw.is_relative_to(directory.resolve()):
+        raise ValueError("Raw file escapes the capture directory")
+    size = raw.stat().st_size
+    if size != frame.get("rawBytes") or size < roi["offsetBytes"] + roi["byteLength"]:
+        raise ValueError("Raw frame byte length failed")
+    with open(raw, "rb") as handle:
+        handle.seek(roi["offsetBytes"])
+        bgra = np.frombuffer(handle.read(roi["byteLength"]), dtype=np.uint8).reshape(int(roi["height"]), int(roi["width"]), 4)
+    if opaque_mask is not None and np.any(bgra[:, :, 3][opaque_mask] != 255):
+        raise ValueError("Measured pixels lack opaque final-composite alpha")
+    return bgra[:, :, [2, 1, 0]].copy()
+
+
+def phase_images(directory, selected, roi, opaque_mask=None):
+    return {label: [load_rgb(directory, frame, roi, opaque_mask) for frame in frames] for label, frames in selected.items()}
+
+
+def median_image(images):
+    return np.median(np.stack(images), axis=0).astype(np.float32)
+
+
+def phase_noise(images, mask):
+    median = median_image(images)
+    metrics = [pixel_metrics(median, image, mask) for image in images]
+    return {"pixels": int(mask.sum()), "mae": max(m["mae"] for m in metrics),
+            "p99": max(m["p99"] for m in metrics),
+            "mean_rgb_drift": [max(abs(m["mean_rgb_drift"][i]) for m in metrics) for i in range(3)],
+            "changed_fraction_gt8": max(m["changed_fraction_gt8"] for m in metrics)}
+
+
+def worst_noise(noises):
+    return {"pixels": noises[0]["pixels"], "mae": max(n["mae"] for n in noises),
+            "p99": max(n["p99"] for n in noises),
+            "mean_rgb_drift": [max(abs(n["mean_rgb_drift"][i]) for n in noises) for i in range(3)],
+            "changed_fraction_gt8": max(n["changed_fraction_gt8"] for n in noises)}
+
+
+def flatten_guards(path):
+    raw = read_json(path)
+    entries = raw if isinstance(raw, list) else raw.get("observations", raw.get("phases", raw.get("entries", [])))
+    flattened = []
+    for entry in entries:
+        nested = [(stage, entry[stage]) for stage in ("before", "after", "start", "end") if isinstance(entry.get(stage), dict)]
+        if nested:
+            for stage, value in nested:
+                flattened.append({**value, "label": entry.get("label"), "stage": stage})
+        else:
+            flattened.append(entry)
+    return flattened
+
+
+def scroll_signature(entry):
+    return {key: entry.get(key) for key in ("scrollOffset", "scrollOffsets")}
+
+
+def context_signature(baseline):
+    return {**{key: baseline.get(key) for key in ("theme", "zoom", "windowBounds")},
+            "native": baseline.get("native")}
+
+
+def sampled_state_issues(selected, baseline):
+    issues = []
+    for label, group in selected.items():
+        for frame in group:
+            state = frame.get("mainState", {})
+            if any(state.get(key) is not True for key in ("key", "main", "applicationActive", "visible")) or state.get("inLiveResize") is not False:
+                issues.append("Recorder observed a non-key/non-main target in " + label)
+            if state.get("windowFrame") != baseline["windowBounds"] or state.get("rootBounds") != baseline["native"]["rootBounds"]:
+                issues.append("Recorder geometry differs from phase guards in " + label)
+    return sorted(set(issues))
+
+
+def guard_check(entries, labels, allow_scroll_change=False, require_foreground_hidden=True):
+    issues = []
+    baseline = None
+    required = ["theme", "zoom", "scrollOffset", "windowBounds"]
+    if allow_scroll_change:
+        required.remove("scrollOffset")
+    relevant = []
+    for label in labels:
+        guards = [entry for entry in entries if entry.get("label") == label]
+        if len(guards) < 2:
+            issues.append("Missing before/after context guards for " + label)
+            continue
+        relevant.extend(guards)
+        if any(scroll_signature(entry) != scroll_signature(guards[0]) for entry in guards):
+            issues.append("App scroll changed within phase " + label)
+        for entry in guards:
+            native = entry.get("native", {})
+            if entry.get("focused") is not True:
+                issues.append("Target lost focus in " + label)
+            if any(key not in entry for key in required) or entry.get("theme") not in ("dark", "light"):
+                issues.append("Incomplete context guard in " + label)
+            if (not isinstance(entry.get("zoom"), (int, float)) or not math.isfinite(entry["zoom"]) or entry["zoom"] <= 0
+                    or not isinstance(entry.get("scrollOffset"), (int, float)) or not math.isfinite(entry["scrollOffset"])
+                    or not isinstance(entry.get("scrollOffsets"), list)):
+                issues.append("Zoom or complete app scroll guards missing in " + label)
+            if not valid_rect(entry.get("windowBounds")) or any(not valid_rect(native.get(k)) for k in ("rootBounds", "composerFrame", "panelFrame")):
+                issues.append("Incomplete geometry guard in " + label)
+                continue
+            if native.get("foreground") is not False:
+                issues.append("Native foreground is not hidden in " + label)
+            if native.get("visible") is not True and require_foreground_hidden:
+                issues.append("Glass is not visible in " + label)
+            if native.get("style") not in ("clear", "regular"):
+                issues.append("Material style missing in " + label)
+            if label in EXPECTED_COLORS and entry.get("backdrop", {}).get("color") != EXPECTED_COLORS[label]:
+                issues.append("External fixture declaration differs from phase " + label)
+            stable = {key: entry.get(key) for key in required}
+            stable["native"] = {key: native.get(key) for key in ("rootBounds", "composerFrame", "panelFrame", "style", "foreground")}
+            if "scrollOffsets" in entry and not allow_scroll_change:
+                stable["scrollOffsets"] = entry["scrollOffsets"]
+            if baseline is None:
+                baseline = stable
+            elif stable != baseline:
+                issues.append("Focus-independent scene/geometry/material guard changed in " + label)
+    return {"status": "PASS" if not issues else "INVALID", "issues": sorted(set(issues)),
+            "observations": len(relevant), "baseline": baseline}, relevant
+
+
+def capture_rect(native_rect, config):
+    window = config["initialWindowFrame"]
+    return {**native_rect, "x": window["x"] + native_rect["x"], "y": window["y"] + native_rect["y"]}
+
+
+def make_masks(roi, config, baseline):
+    if not baseline:
+        raise ValueError("No valid context guard available for ROI placement")
+    window, root = baseline["windowBounds"], baseline["native"]["rootBounds"]
+    if abs(window["width"] - root["width"]) > 0.01 or abs(window["height"] - root["height"]) > 0.01:
+        raise ValueError("Root-to-window origin cannot be inferred for this titlebar layout")
+    display = config["displayFrame"]
+    expected = {**window, "x": window["x"] - display["x"], "y": window["y"] - display["y"]}
+    if any(abs(expected[key] - config["initialWindowFrame"][key]) > 0.01 for key in expected):
+        raise ValueError("Capture initial window differs from context guard geometry")
+    masks = {}
+    for name, radius in (("composer", 28), ("panel", 23)):
+        rect = capture_rect(baseline["native"][name + "Frame"], config)
+        full = rounded_mask(roi, rect, radius)
+        core = rounded_mask(roi, rect, radius, 12)
+        if core.sum() < 64 or (full & ~core).sum() < 64:
+            raise ValueError("Glass ROI does not contain enough core/rim pixels")
+        masks[name + "_core"] = core
+        masks[name + "_rim"] = full & ~core
+    return masks
+
+
+def gutter_mask(roi, config):
+    window = config["initialWindowFrame"]
+    xx, yy = np.meshgrid(np.arange(int(roi["width"])) + roi["x"] + 0.5,
+                         np.arange(int(roi["height"])) + roi["y"] + 0.5)
+    # Harness fixture extends 32 DIP; skip 8 DIP beside the real window border.
+    right = ((xx >= window["x"] + window["width"] + 8) & (xx < window["x"] + window["width"] + 24)
+             & (yy >= window["y"] + 8) & (yy < window["y"] + window["height"] - 8))
+    bottom = ((yy >= window["y"] + window["height"] + 8) & (yy < window["y"] + window["height"] + 24)
+              & (xx >= window["x"] + 8) & (xx < window["x"] + window["width"] - 8))
+    return right | bottom
+
+
+def analyze_isolation(directory, guard_path, settle=1.0, samples=5, spacing=0.2):
+    recording, config, frames = recording_data(directory)
+    selected = sample_phases(recording, frames, PHASES, settle, samples, spacing)
+    if not guard_path.is_file():
+        raise ValueError("isolation-guards.json is required for focus/scene/geometry admission")
+    guards, relevant = guard_check(flatten_guards(guard_path), PHASES)
+    report = {"schema_version": 1, "scope": "External-window isolation in private final-composite lossless ROIs",
+              "sampling": {"capture_pixels_per_dip": 1, "samples_per_phase": samples, "settle_seconds": settle,
+                           "sample_spacing_seconds": spacing, "rgb_units": "8-bit captured RGB levels"},
+              "limits": ["One capture pixel per DIP; Retina subpixel/high-frequency changes are not measured",
+                         "Only recorded core/rim and right/bottom gutter ROIs are assessed",
+                         "No theoretical zero desktop contribution or compositor latency is inferred"],
+              "recording_sha256": hashlib.sha256((directory / "recording.json").read_bytes()).hexdigest(),
+              "guards_sha256": hashlib.sha256(guard_path.read_bytes()).hexdigest(),
+              "guards": {key: value for key, value in guards.items() if key != "baseline"},
+              "selected_frames": {label: [{"index": f["completeIndex"], "host_seconds": frame_time(f)} for f in group]
+                                  for label, group in selected.items()}, "regions": {}, "gutter": []}
+    if guards["status"] != "PASS":
+        report["external_isolation_verdict"] = "INVALID_CONTEXT"
+        return report
+    report["material_style"] = guards["baseline"]["native"]["style"]
+    report["context_signature"] = context_signature(guards["baseline"])
+    for label, group in selected.items():
+        times = [entry.get("hostSeconds") for entry in relevant if entry.get("label") == label]
+        if any(not isinstance(t, (int, float)) or not math.isfinite(t) for t in times):
+            raise ValueError("Context guards lack the recorder host-clock timestamps")
+        if min(times) > frame_time(group[0]) + 0.05 or max(times) < frame_time(group[-1]) - 0.05:
+            raise ValueError("Before/after context guards do not bracket sampled frames in " + label)
+    state_issues = sampled_state_issues(selected, guards["baseline"])
+    if state_issues:
+        report["guards"]["issues"].extend(state_issues)
+        report["external_isolation_verdict"] = "INVALID_CONTEXT"
+        return report
+    glass_roi = next((roi for roi in config["rois"] if roi.get("role") == "glass-and-panel"), None)
+    if glass_roi is None:
+        raise ValueError("Combined glass ROI is missing")
+    masks = make_masks(glass_roi, config, guards["baseline"])
+    images = phase_images(directory, selected, glass_roi, np.logical_or.reduce(list(masks.values())))
+    medians = {label: median_image(group) for label, group in images.items()}
+    stable_noise = True
+    comparisons_pass = True
+    pairs = (("red1", "blue"), ("red2", "blue"), ("red2", "checker"), ("red3", "checker"),
+             ("red1", "red2"), ("red1", "red3"))
+    for name, mask in masks.items():
+        noise = worst_noise([phase_noise(group, mask) for group in images.values()])
+        stable = noise["mae"] <= 0.25 and noise["p99"] <= 2
+        stable_noise &= stable
+        comparisons = []
+        for first, second in pairs:
+            metric = pixel_metrics(medians[first], medians[second], mask)
+            passed = passes_external_thresholds(metric, noise)
+            comparisons_pass &= passed
+            comparisons.append({"phases": [first, second], "pass": passed, **metric})
+        report["regions"][name] = {"noise": noise, "stable_noise": stable, "thresholds": external_thresholds(noise),
+                                   "comparisons": comparisons}
+    gutter_pass = False
+    for roi in config["rois"]:
+        if roi.get("role") not in ("right-window-edge", "bottom-window-edge"):
+            continue
+        mask = gutter_mask(roi, config)
+        if mask.sum() < 64:
+            continue
+        gutter_images = phase_images(directory, selected, roi, mask)
+        red = median_image(gutter_images["red1"])
+        blue = median_image(gutter_images["blue"])
+        checker = median_image(gutter_images["checker"])
+        delta = pixel_metrics(red, blue, mask)
+        rv, bv, cv = red[mask], blue[mask], checker[mask]
+        red_fraction = float(((rv[:, 0] >= 200) & (rv[:, 1] <= 30) & (rv[:, 2] <= 30)).mean())
+        blue_fraction = float(((bv[:, 2] >= 200) & (bv[:, 0] <= 30) & (bv[:, 1] <= 30)).mean())
+        black = float(np.all(cv < 30, axis=1).mean())
+        white = float(np.all(cv > 220, axis=1).mean())
+        passed = delta["mae"] >= 80 and red_fraction >= 0.8 and blue_fraction >= 0.8 and black >= 0.1 and white >= 0.1
+        gutter_pass |= passed
+        report["gutter"].append({"role": roi["role"], "pass": passed, "red_blue_difference": delta,
+                                  "red_fraction": red_fraction, "blue_fraction": blue_fraction,
+                                  "checker_black_fraction": black, "checker_white_fraction": white})
+    report["external_isolation_verdict"] = ("INVALID_NOISE" if not stable_noise else "INVALID_FIXTURE" if not gutter_pass
+                                            else "PASS_AT_CAPTURE_RESOLUTION" if comparisons_pass else "FAIL_EXTERNAL_DEPENDENCE")
+    report["positive_control"] = {"status": "NOT_RUN", "reason": "A separate app-background positive-control recording is required"}
+    report["verdict"] = "INCONCLUSIVE_POSITIVE_CONTROL" if report["external_isolation_verdict"] == "PASS_AT_CAPTURE_RESOLUTION" else report["external_isolation_verdict"]
+    return report
+
+
+def analyze_positive_control(directory, guard_path, report, settle, samples, spacing):
+    labels = ("app-a", "app-b", "app-a-hidden", "app-b-hidden")
+    recording, config, frames = recording_data(directory)
+    selected = sample_phases(recording, frames, labels, settle, samples, spacing)
+    guards, entries = guard_check(flatten_guards(guard_path), labels, allow_scroll_change=True,
+                                  require_foreground_hidden=False)
+    if guards["status"] != "PASS":
+        return {"status": "INVALID_CONTEXT", "issues": guards["issues"]}
+    if context_signature(guards["baseline"]) != report.get("context_signature"):
+        return {"status": "INVALID_CONTEXT", "issues": ["Positive and external control scene/geometry/material differ"]}
+    state_issues = sampled_state_issues(selected, guards["baseline"])
+    if state_issues:
+        return {"status": "INVALID_CONTEXT", "issues": state_issues}
+    for label, group in selected.items():
+        phase_guards = [entry for entry in entries if entry.get("label") == label]
+        visible = not label.endswith("-hidden")
+        if any(entry.get("native", {}).get("visible") is not visible for entry in phase_guards):
+            return {"status": "INVALID_CONTEXT", "issues": ["Positive control visibility differs from phase"]}
+        times = [entry.get("hostSeconds") for entry in phase_guards]
+        if any(not isinstance(t, (int, float)) or not math.isfinite(t) for t in times):
+            return {"status": "INVALID_CONTEXT", "issues": ["Positive control guard host clock missing"]}
+        if min(times) > frame_time(group[0]) + 0.05 or max(times) < frame_time(group[-1]) - 0.05:
+            return {"status": "INVALID_CONTEXT", "issues": ["Positive control guards do not bracket samples"]}
+    by_label = {label: next(entry for entry in entries if entry.get("label") == label) for label in labels}
+    if any(scroll_signature(by_label[label]) != scroll_signature(by_label[label + "-hidden"]) for label in ("app-a", "app-b")):
+        return {"status": "INVALID_CONTEXT", "issues": ["Visible/hidden controls do not share exactly the same app scroll"]}
+    if scroll_signature(by_label["app-a"]) == scroll_signature(by_label["app-b"]):
+        return {"status": "INVALID_CONTEXT", "issues": ["Positive app background scroll did not change"]}
+    material = {entry["native"]["style"] for entry in entries}
+    external_style = report.get("material_style")
+    if external_style and material != {external_style}:
+        return {"status": "INVALID_CONTEXT", "issues": ["Positive and external control materials differ"]}
+    roi = next((roi for roi in config["rois"] if roi.get("role") == "glass-and-panel"), None)
+    if roi is None:
+        raise ValueError("Positive control combined ROI is missing")
+    masks = make_masks(roi, config, guards["baseline"])
+    images = phase_images(directory, selected, roi, np.logical_or.reduce(list(masks.values())))
+    medians = {label: median_image(group) for label, group in images.items()}
+    checks = {}
+    passed = True
+    for name in ("composer_core", "panel_core"):
+        mask = masks[name]
+        visible = pixel_metrics(medians["app-a"], medians["app-b"], mask)
+        hidden = pixel_metrics(medians["app-a-hidden"], medians["app-b-hidden"], mask)
+        noise = worst_noise([phase_noise(group, mask) for group in images.values()])
+        external_noise = report["regions"][name]["noise"]
+        response_noise = {**noise, "mae": max(noise["mae"], external_noise["mae"],
+            max(c["mae"] for c in report["regions"][name]["comparisons"]))}
+        matched_a = pixel_metrics(medians["app-a"], medians["app-a-hidden"], mask)
+        matched_b = pixel_metrics(medians["app-b"], medians["app-b-hidden"], mask)
+        responds = passes_positive_control(visible, response_noise)
+        background_changes = passes_positive_control(hidden, noise)
+        material_changes_pixels = max(matched_a["mae"], matched_b["mae"]) >= max(1, 5 * noise["mae"])
+        stable = noise["mae"] <= 0.25 and noise["p99"] <= 2
+        passed &= responds and background_changes and material_changes_pixels and stable
+        checks[name] = {"visible_background_response": visible, "hidden_background_change": hidden,
+                       "material_effect_same_app_a": matched_a, "material_effect_same_app_b": matched_b,
+                       "noise": noise, "stable_noise": stable, "responds": responds,
+                       "background_changes": background_changes, "material_changes_pixels": material_changes_pixels}
+    return {"status": "PASS" if passed else "INCONCLUSIVE_WEAK_OR_UNSTABLE_POSITIVE_CONTROL", "regions": checks,
+            "recording_sha256": hashlib.sha256((directory / "recording.json").read_bytes()).hexdigest()}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("capture", type=Path, nargs="?")
+    parser.add_argument("--guards", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--positive-capture", type=Path)
+    parser.add_argument("--positive-guards", type=Path)
+    parser.add_argument("--settle", type=float, default=1.0)
+    parser.add_argument("--samples", type=int, default=5)
+    parser.add_argument("--spacing", type=float, default=0.2)
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        run_self_tests()
+        return 0
+    if not args.capture:
+        parser.error("capture directory is required")
+    if args.samples < 5 or args.settle < 1 or args.spacing < 0.19:
+        parser.error("qualification requires at least 5 samples, 1 second settling and 0.19 second spacing")
+    directory = args.capture.resolve()
+    guard_path = args.guards or directory / "isolation-guards.json"
+    output = args.output or directory / "isolation-analysis.json"
+    try:
+        report = analyze_isolation(directory, guard_path, args.settle, args.samples, args.spacing)
+        if args.positive_capture and report.get("external_isolation_verdict") == "PASS_AT_CAPTURE_RESOLUTION":
+            positive_dir = args.positive_capture.resolve()
+            try:
+                report["positive_control"] = analyze_positive_control(positive_dir,
+                    args.positive_guards or positive_dir / "isolation-guards.json", report,
+                    args.settle, args.samples, args.spacing)
+            except (ValueError, OSError, KeyError, TypeError, IndexError) as error:
+                report["positive_control"] = {"status": "INVALID_EVIDENCE", "error": str(error)}
+            report["verdict"] = "PASS_AT_CAPTURE_RESOLUTION" if report["positive_control"]["status"] == "PASS" else "INCONCLUSIVE_POSITIVE_CONTROL"
+        report.setdefault("verdict", report.get("external_isolation_verdict", "INVALID"))
+    except (ValueError, OSError, KeyError, TypeError, IndexError) as error:
+        report = {"schema_version": 1, "verdict": "INVALID_EVIDENCE", "error": str(error)}
+    output.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2, allow_nan=False)
+        handle.write("\n")
+    os.chmod(output, 0o600)
+    print(json.dumps({"verdict": report["verdict"], "external_isolation_verdict": report.get("external_isolation_verdict"),
+                      "report": str(output)}, sort_keys=True))
+    return 0 if report["verdict"] == "PASS_AT_CAPTURE_RESOLUTION" else 1
+
+
+def run_self_tests():
+    """Synthetic evidence must distinguish isolation, bleed, and instability."""
+    dark = np.full((40, 60, 3), 30, dtype=np.uint8)
+    mask = np.ones(dark.shape[:2], dtype=bool)
+    identical = pixel_metrics(dark, dark.copy(), mask)
+    assert identical["mae"] == 0
+    assert passes_external_thresholds(identical, identical)
+    blue_tint = dark.copy()
+    blue_tint[:, :, 2] += 20
+    bleed = pixel_metrics(dark, blue_tint, mask)
+    assert not passes_external_thresholds(bleed, identical)
+    changing_text = dark.copy()
+    changing_text[5:20, 10:45] = 220
+    internal = pixel_metrics(dark, changing_text, mask)
+    assert passes_positive_control(internal, identical)
+    rounded = rounded_mask({"x": 0, "y": 0, "width": 60, "height": 40},
+                           {"x": 0, "y": 0, "width": 60, "height": 40}, 15)
+    assert rounded[20, 30] and not rounded[0, 0]
+    assert not rounded_mask({"x": 0, "y": 0, "width": 60, "height": 40},
+                            {"x": 0, "y": 0, "width": 60, "height": 40}, 15, 12)[2, 30]
+    # Exercise the actual capture/guards path with synthetic RGB; no app data is read.
+    with tempfile.TemporaryDirectory(prefix="p0-isolation-self-test-") as temporary:
+        root = Path(temporary)
+        external, positive = root / "external", root / "positive"
+        synthetic_capture(external, PHASES)
+        report = analyze_isolation(external, external / "isolation-guards.json")
+        assert report["external_isolation_verdict"] == "PASS_AT_CAPTURE_RESOLUTION"
+        assert report["verdict"] == "INCONCLUSIVE_POSITIVE_CONTROL"
+        synthetic_capture(positive, ("app-a", "app-a-hidden", "app-b-hidden", "app-b"))
+        control = analyze_positive_control(positive, positive / "isolation-guards.json", report, 1, 5, .2)
+        assert control["status"] == "PASS", control
+        baseline_guards = read_json(external / "isolation-guards.json")
+        shifted_guards = copy.deepcopy(baseline_guards)
+        shifted_guards[-1]["windowBounds"]["x"] += 1
+        assert guard_check(shifted_guards, PHASES)[0]["status"] == "INVALID"
+        no_focus = copy.deepcopy(baseline_guards)
+        no_focus[0]["focused"] = False
+        assert guard_check(no_focus, PHASES)[0]["status"] == "INVALID"
+        positive_guards = read_json(positive / "isolation-guards.json")
+        for entry in positive_guards:
+            if entry["label"] == "app-b-hidden":
+                entry["scrollOffset"] += 1
+        (positive / "isolation-guards.json").write_text(json.dumps(positive_guards))
+        assert analyze_positive_control(positive, positive / "isolation-guards.json", report, 1, 5, .2)["status"] == "INVALID_CONTEXT"
+        synthetic_capture(external, PHASES, bleed=True)
+        assert analyze_isolation(external, external / "isolation-guards.json")["external_isolation_verdict"] == "FAIL_EXTERNAL_DEPENDENCE"
+        synthetic_capture(external, PHASES, noisy=True)
+        assert analyze_isolation(external, external / "isolation-guards.json")["external_isolation_verdict"] == "INVALID_NOISE"
+        synthetic_capture(external, PHASES, frozen_fixture=True)
+        assert analyze_isolation(external, external / "isolation-guards.json")["external_isolation_verdict"] == "INVALID_FIXTURE"
+        synthetic_capture(external, PHASES)
+        metadata = read_json(external / "recording.json")
+        metadata["frames"][2]["mainState"]["key"] = False
+        (external / "recording.json").write_text(json.dumps(metadata))
+        assert analyze_isolation(external, external / "isolation-guards.json")["external_isolation_verdict"] == "INVALID_CONTEXT"
+        metadata["configuration"]["rois"][1]["offsetBytes"] -= 4
+        (external / "recording.json").write_text(json.dumps(metadata))
+        try:
+            recording_data(external)
+        except ValueError as error:
+            assert "overlap" in str(error)
+        else:
+            raise AssertionError("Overlapping ROI offsets were admitted")
+    print("Synthetic isolation analyzer checks PASS")
+
+
+def synthetic_capture(directory, labels, bleed=False, noisy=False, frozen_fixture=False):
+    directory.mkdir(exist_ok=True)
+    window = {"x": 32, "y": 24, "width": 220, "height": 160}
+    bounds = {"x": 0, "y": 0, "width": 220, "height": 160}
+    native = {"rootBounds": bounds, "composerFrame": {"x": 24, "y": 70, "width": 170, "height": 60},
+              "panelFrame": {"x": 24, "y": 15, "width": 100, "height": 42},
+              "style": "clear", "foreground": False, "visible": True}
+    rois = [{"role": "glass-and-panel", **window},
+            {"role": "right-window-edge", "x": 248, "y": 40, "width": 40, "height": 96},
+            {"role": "bottom-window-edge", "x": 64, "y": 176, "width": 128, "height": 40}]
+    offset = 0
+    for roi in rois:
+        roi.update(rowStride=roi["width"] * 4, offsetBytes=offset, byteLength=roi["width"] * roi["height"] * 4)
+        offset += roi["byteLength"]
+    config = {"filter": "display-isolation", "fixedCanvas": True, "fixtureIncluded": True,
+              "rawPixelFormat": "BGRA", "rawPixelsAreLossless": True, "pixelsPerDisplayPoint": 1,
+              "displayFrame": {"x": 0, "y": 0, "width": 320, "height": 240},
+              "sourceRect": {"x": 0, "y": 0, "width": 320, "height": 240},
+              "initialWindowFrame": window, "rois": rois}
+    marks, frames, guards = [], [], []
+    for phase_index, label in enumerate(labels):
+        start = 100 + 3 * phase_index
+        marks.extend([{"label": label, "hostSeconds": start, "kind": "phase"},
+                      {"label": label + "-end", "hostSeconds": start + 2.2, "kind": "phase"}])
+        hidden = label.endswith("-hidden")
+        app_b = label.startswith("app-b")
+        top = 100 if app_b else 0
+        for edge, timestamp in (("start", start), ("end", start + 2.2)):
+            guards.append({"label": label, "edge": edge, "hostSeconds": timestamp, "focused": True,
+                           "theme": "dark", "zoom": 1, "scrollOffset": top,
+                           "scrollOffsets": [{"top": top, "height": 160, "scrollHeight": 500}],
+                           "windowBounds": window, "native": {**native, "visible": not hidden},
+                           "backdrop": {"color": EXPECTED_COLORS.get(label, "gray")}})
+        for sample in range(5):
+            payload = []
+            for roi in rois:
+                rgb = np.full((roi["height"], roi["width"], 3), 40, dtype=np.uint8)
+                if roi["role"] == "glass-and-panel":
+                    if label.startswith("app-"):
+                        rgb[:] = (120 if hidden else 100) if app_b else (30 if hidden else 40)
+                    if bleed and label == "blue":
+                        rgb[:, :, 2] += 20
+                    if noisy and sample % 2:
+                        rgb += 1
+                else:
+                    color = "red" if frozen_fixture else EXPECTED_COLORS.get(label, "gray")
+                    if color in ("red", "blue"):
+                        rgb[:] = [255, 0, 0] if color == "red" else [0, 0, 255]
+                    elif color == "checker":
+                        xx, yy = np.meshgrid(np.arange(roi["width"]) + roi["x"], np.arange(roi["height"]) + roi["y"])
+                        rgb[:] = (((xx // 24 + yy // 24) % 2) * 255)[:, :, None]
+                bgra = np.concatenate([rgb[:, :, [2, 1, 0]], np.full((*rgb.shape[:2], 1), 255, dtype=np.uint8)], axis=2)
+                payload.append(bgra.tobytes())
+            index = len(frames)
+            filename = "frame-%06d.bgra" % index
+            (directory / filename).write_bytes(b"".join(payload))
+            frames.append({"completeIndex": index, "rawFile": filename, "rawSaved": True, "rawBytes": offset,
+                           "canvasWidth": 320, "canvasHeight": 240, "displayHostSeconds": start + 1 + sample * .2,
+                           "mainState": {"key": True, "main": True, "applicationActive": True, "visible": True,
+                                         "inLiveResize": False, "windowFrame": window, "rootBounds": bounds}})
+    (directory / "recording.json").write_text(json.dumps({"state": "stopped", "error": "", "configuration": config,
+                                                          "frames": frames, "marks": marks}))
+    (directory / "isolation-guards.json").write_text(json.dumps(guards))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

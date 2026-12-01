@@ -1,0 +1,10 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-stale.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-stale.json
+new file mode 100644
+index 0000000..5a73a0b
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-stale.json
+@@ -0,0 +1,3 @@
++{
++  "error": "Error invoking remote method 'unchain:tool-confirmation': Error: interaction_canonical_conflict: Canonical interaction resolution was not accepted: already_accepted_different_answer"
++}
+\ No newline at end of file

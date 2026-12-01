@@ -1,0 +1,16 @@
+diff --git a/electron/preload/index.js b/electron/preload/index.js
+index 06d36c74..5a1fb1d0 100644
+--- a/electron/preload/index.js
++++ b/electron/preload/index.js
+@@ -108,3 +108,11 @@ contextBridge.exposeInMainWorld(
+ 
+ const { install: installTestBridge } = require("./test_bridge_preload");
+ installTestBridge();
++
++// No optional bridge import, subscription or handshake on the default path.
++if (process.platform === "darwin" && ["shadow", "native"].includes(process.env.PUPU_LIQUID_GLASS)) {
++  const { createLiquidGlassBridge, isLiquidGlassPreloadEligible } = require("./bridges/liquid_glass_bridge");
++  if (isLiquidGlassPreloadEligible(process)) {
++    contextBridge.exposeInMainWorld("liquidGlassAPI", createLiquidGlassBridge(ipcRenderer, require("electron").webFrame));
++  }
++}

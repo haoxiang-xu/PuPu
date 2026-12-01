@@ -1,0 +1,58 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette_find.test.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette_find.test.js
+new file mode 100644
+index 0000000..aeb6ab3
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_palette_find.test.js
+@@ -0,0 +1,52 @@
++import { fireEvent, render, screen } from "@testing-library/react";
++import RecipeNodePalette from "./recipe_node_palette";
++
++/* The palette's find mode: the nodes already on a canvas, found by name. It is
++   the keyboard's way to a node now that the row of nodes under the native
++   canvas is gone. */
++
++const entries = [
++  { key: "start", type: "start", label: "start", description: "Start", icon: "flag" },
++  { key: "writer", type: "agent", label: "writer", description: "Agent", icon: "bot" },
++  { key: "editor", type: "agent", label: "editor", description: "Agent", icon: "bot" },
++];
++const show = (props = {}) => {
++  const onPick = jest.fn();
++  const onClose = jest.fn();
++  render(<RecipeNodePalette visible x={10} y={10} mode="find" entries={entries} onPick={onPick} onClose={onClose} isDark={false} {...props} />);
++  return { onPick, onClose };
++};
++
++test("lists each node by its own key, two of one type included, under no type group", () => {
++  show();
++  expect(screen.getByRole("textbox", { name: "Find a node" })).toHaveFocus();
++  expect(screen.getByTestId("palette-node-writer")).toHaveTextContent("writer");
++  expect(screen.getByTestId("palette-node-editor")).toHaveTextContent("editor");
++  expect(screen.queryByText(/^steps$/i)).toBeNull();
++  expect(screen.getByText("Opens it and centers it on the canvas")).toBeInTheDocument();
++});
++
++test("a pick hands back the node's key, by click or by Enter after narrowing", () => {
++  const { onPick } = show();
++  fireEvent.click(screen.getByTestId("palette-node-editor"));
++  expect(onPick).toHaveBeenLastCalledWith("editor");
++  fireEvent.change(screen.getByRole("textbox", { name: "Find a node" }), { target: { value: "writ" } });
++  expect(screen.queryByTestId("palette-node-editor")).toBeNull();
++  fireEvent.keyDown(document, { key: "Enter" });
++  expect(onPick).toHaveBeenLastCalledWith("writer");
++});
++
++test("nothing found says so without the add mode's graph-kind sentence", () => {
++  show({ graphKind: "workflow" });
++  fireEvent.change(screen.getByRole("textbox", { name: "Find a node" }), { target: { value: "zzz" } });
++  expect(screen.getByText("No node matches “zzz”.")).toBeInTheDocument();
++  expect(screen.queryByText(/not offered here/i)).toBeNull();
++});
++
++test("the add mode is untouched: entries are keyed and picked by type", () => {
++  const onPick = jest.fn();
++  render(<RecipeNodePalette visible x={0} y={0} onPick={onPick} onClose={() => {}} isDark={false} />);
++  expect(screen.getByRole("textbox", { name: "Search nodes" })).toBeInTheDocument();
++  fireEvent.click(screen.getByTestId("palette-entry-agent"));
++  expect(onPick).toHaveBeenCalledWith("agent");
++});

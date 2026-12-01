@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/community-repo-issue-polling b/.claude/skills/community-repo-issue-polling
+new file mode 120000
+index 0000000..46c8041
+--- /dev/null
++++ b/.claude/skills/community-repo-issue-polling
+@@ -0,0 +1 @@
++../../.agents/skills/community-repo-issue-polling
+\ No newline at end of file

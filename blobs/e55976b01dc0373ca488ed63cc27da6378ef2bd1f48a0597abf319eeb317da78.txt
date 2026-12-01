@@ -1,0 +1,22 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
+index f241b009..b90c48d5 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
+@@ -91,13 +91,16 @@ describe("a new Code node", () => {
+     expect(screen.getByTestId("code-runtime-executable")).toHaveTextContent("the built-in interpreter");
+     const messages = () => screen.getByTestId("code-problems").textContent;
+     expect(messages()).toContain("Set timeout ms");
+-    expect(messages()).toContain("Name the file");
++    expect(messages()).toContain("name the file");
+     expect(messages()).toContain("Declare the Result");
+     expect(messages()).not.toContain("Choose the Python");
+   });
+ 
+   test("the source is written only as a normalized relative path; other text is held, not stored", async () => {
+     await show(graph(codeNode({ environment_profile_id: "builtin" })));
++    /* A node with no source opens on the text (#357 G1); a file is the
++       author's choice. */
++    fireEvent.click(within(screen.getByTestId("code-source")).getByText("Use a workspace file"));
+     const box = within(screen.getByTestId("code-source")).getByPlaceholderText("tools/score.py");
+     fireEvent.change(box, { target: { value: "/abs/score.py" } });
+     expect(stored()).toStrictEqual({ environment_profile_id: "builtin" });

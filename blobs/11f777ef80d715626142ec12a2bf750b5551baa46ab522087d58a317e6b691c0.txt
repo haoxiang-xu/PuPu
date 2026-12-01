@@ -1,0 +1,26 @@
+diff --git a/docs/implementation/ticket-202-evidence/shipped_provider_wire.json b/docs/implementation/ticket-202-evidence/shipped_provider_wire.json
+index e24957b6..1b3359e4 100644
+--- a/docs/implementation/ticket-202-evidence/shipped_provider_wire.json
++++ b/docs/implementation/ticket-202-evidence/shipped_provider_wire.json
+@@ -15,6 +15,21 @@
+         "key_hint": "Create an API key at platform.deepseek.com."
+       },
+       "models": [
++        {
++          "id": "deepseek-flash",
++          "capabilities": {
++            "supports_tools": true,
++            "supports_vision": true,
++            "max_tokens": 384000,
++            "max_context_window_tokens": 1000000
++          },
++          "default_payload": {
++            "max_tokens": 32768,
++            "thinking": {
++              "type": "disabled"
++            }
++          }
++        },
+         {
+           "id": "deepseek-v4-pro",
+           "capabilities": {

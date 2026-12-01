@@ -1,0 +1,53 @@
+diff --git a/electron/tests/main/settings_quit_coordinator.test.cjs b/electron/tests/main/settings_quit_coordinator.test.cjs
+index ffd99c1d..0c1057ae 100644
+--- a/electron/tests/main/settings_quit_coordinator.test.cjs
++++ b/electron/tests/main/settings_quit_coordinator.test.cjs
+@@ -6,7 +6,7 @@ const { CHANNELS } = require("../../shared/channels");
+ 
+ const makeEvent = () => ({ preventDefault: jest.fn() });
+ 
+-const createHarness = ({ platform = "darwin", windowCount = 1 } = {}) => {
++const createHarness = ({ platform = "darwin", windowCount = 1, beforeDrain, onDrainAbort } = {}) => {
+   const app = new EventEmitter();
+   app.quit = jest.fn();
+   const ipcMain = new EventEmitter();
+@@ -35,6 +35,7 @@ const createHarness = ({ platform = "darwin", windowCount = 1 } = {}) => {
+     clearTimer: jest.fn(),
+     scheduleAfterEvent: (callback) => afterEventTasks.push(callback),
+     logger,
++    beforeDrain, onDrainAbort,
+   });
+   coordinator.start();
+ 
+@@ -262,4 +263,31 @@ describe("settings quit coordinator", () => {
+ 
+     harness.coordinator.dispose({ abortRenderer: false });
+   });
++  test("optional native preparation commits before the original settings drain and rejects premature results", async () => {
++    let finish;
++    const beforeDrain = jest.fn(() => new Promise((resolve) => { finish = resolve; }));
++    const onDrainAbort = jest.fn(); const h = createHarness({ beforeDrain, onDrainAbort });
++    h.app.emit("before-quit", makeEvent());
++    expect(beforeDrain).toHaveBeenCalledWith({ requestId: "request-1" }); expect(h.webContents.send).not.toHaveBeenCalled();
++    h.ipcMain.emit(CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_RESULT, { sender: h.webContents }, { requestId: "request-1", ok: true });
++    expect(h.app.quit).not.toHaveBeenCalled(); finish(); await Promise.resolve();
++    expect(h.webContents.send).toHaveBeenCalledWith(CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_REQUEST, { requestId: "request-1" });
++    h.ipcMain.emit(CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_RESULT, { sender: h.webContents }, { requestId: "request-1", ok: true });
++    h.webContents.emit("will-prevent-unload", makeEvent());
++    expect(onDrainAbort).toHaveBeenCalledTimes(1); expect(onDrainAbort).toHaveBeenCalledWith({ requestId: "request-1" }); h.coordinator.dispose();
++  });
++  test("late preparation after timeout cannot send a drain or replay the hook", async () => {
++    let finish; const beforeDrain = jest.fn(() => new Promise((resolve) => { finish = resolve; })); const onDrainAbort = jest.fn();
++    const h = createHarness({ beforeDrain, onDrainAbort }); h.app.emit("before-quit", makeEvent()); h.timers[0](); finish(); await Promise.resolve();
++    expect(h.webContents.send.mock.calls.filter(([channel]) => channel === CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_REQUEST)).toHaveLength(0);
++    expect(beforeDrain).toHaveBeenCalledTimes(1); expect(onDrainAbort).toHaveBeenCalledTimes(1); expect(h.app.quit).not.toHaveBeenCalled(); h.coordinator.dispose();
++  });
++  test.each(["throw", "reject"])("native preparation %s cancels with content-free error and restores generation", async (kind) => {
++    const onDrainAbort = jest.fn();
++    const beforeDrain = () => { if (kind === "throw") throw Error("private draft"); return Promise.reject(Error("private draft")); };
++    const h = createHarness({ beforeDrain, onDrainAbort }); h.app.emit("before-quit", makeEvent()); await Promise.resolve(); await Promise.resolve();
++    expect(h.coordinator.isDraining()).toBe(false); expect(h.app.quit).not.toHaveBeenCalled();
++    expect(h.logger.warn).toHaveBeenCalledWith("[settings-quit] quit canceled:", "native_quit_prepare_failed");
++    expect(onDrainAbort).toHaveBeenCalledWith({ requestId: "request-1" }); h.coordinator.dispose();
++  });
+ });

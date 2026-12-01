@@ -1,0 +1,34 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page.js b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+index 1af3c1d6..23ff0215 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page.js
+@@ -297,10 +297,11 @@ export default function SkeletonResourcePage({
+      what makes Save write the parent: there is only ever one document on its
+      way to the store. */
+   const edit_shown = useCallback(
+-    (next) => {
+-      if (steps.length === 0) return edit(next);
++    (next, sources = null) => {
++      if (steps.length === 0) return edit(next, sources);
+       return edit(
+         with_embedded_document(session.document, steps, next, revision),
++        sources,
+       );
+     },
+     [edit, revision, session.document, steps],
+@@ -675,6 +676,7 @@ export default function SkeletonResourcePage({
+           onGraphCommand={document?.kind === "agent" && document?.schema_version === 1 ? graphCommand : undefined}
+           onSelectNode={setSelectedNodeId}
+           onOpenSubagent={open_subagent}
++          managedSources={session.sources}
+           homeToken={homeToken}
+           onProblem={setCanvasProblem}
+           isDark={isDark}
+@@ -825,6 +827,7 @@ export default function SkeletonResourcePage({
+             diagnostics={diagnostics}
+             diagnosticsUnchecked={unchecked}
+             onDocumentChange={edit_shown}
++            managedSources={session.sources}
+             onOpenSubagent={open_subagent}
+             onEntryIdRepaired={entry_id_repaired}
+             embedded={steps.length > 0}

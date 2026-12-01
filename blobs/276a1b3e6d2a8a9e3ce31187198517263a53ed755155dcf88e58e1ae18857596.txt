@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/settings_quit_coordinator.test.js b/electron/tests/main/settings_quit_coordinator.test.js
+new file mode 100644
+index 0000000..147ea32
+--- /dev/null
++++ b/electron/tests/main/settings_quit_coordinator.test.js
+@@ -0,0 +1 @@
++require("./settings_quit_coordinator.test.cjs");

@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/main/chat_deletion_outbox.test.js b/src/electron/tests/main/chat_deletion_outbox.test.js
+new file mode 100644
+index 0000000..a642c86
+--- /dev/null
++++ b/src/electron/tests/main/chat_deletion_outbox.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/main/chat_deletion_outbox.test.cjs");

@@ -1,0 +1,258 @@
+// Diagnostic main-process preloader. Electron --require loads this before '.';
+// normal package startup retains product metadata, app paths and preload paths.
+const { app, BrowserWindow, nativeTheme, screen } = require("electron");
+const fs = require("node:fs");
+const path = require("node:path");
+const http = require("node:http");
+const crypto = require("node:crypto");
+const assert = require("node:assert/strict");
+const root = path.resolve(__dirname, "../..");
+const evidenceDir = path.join(root, ".local/liquid-glass-p0");
+const addonPath = path.join(evidenceDir, "addon.node");
+const expectedManifest = { name: "pupu-liquid-glass-p0", protocolVersion: 1, napiVersion: 8 };
+let mainWindow;
+let addon;
+let server;
+let sweeping = false;
+let externalBackdrop;
+let previousMovable;
+let visualProbe;
+let nativeState = { visible: true, foreground: true, style: "regular" };
+const parse = (value) => JSON.parse(value);
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+fs.mkdirSync(evidenceDir, { recursive: true });
+if (process.platform !== "darwin") throw new Error("This isolated P0 entry is macOS-only");
+const expectedProfile = path.join(evidenceDir, "profile");
+if (path.resolve(app.getPath("userData")) !== expectedProfile) {
+  throw new Error("P0 requires its populated isolated --user-data-dir; refusing another profile");
+}
+
+async function p0RunContractSmoke() {
+  const handle = mainWindow.getNativeWindowHandle();
+  const results = [];
+  const rejects = (name, call) => {
+    assert.throws(call);
+    results.push({ name, pass: true });
+  };
+  assert.deepEqual(addon.manifest, expectedManifest);
+  results.push({ name: "actual imported manifest", pass: true });
+  rejects("short Buffer", () => addon.attach(Buffer.alloc(1)));
+  rejects("forged pointer", () => addon.attach(Buffer.alloc(handle.length, 0xa5)));
+  rejects("zero pointer", () => addon.inspect(Buffer.alloc(handle.length)));
+  rejects("non-Buffer", () => addon.attach("not a handle"));
+  rejects("unknown state key", () => addon.setState(handle, { ...nativeState, extra: true }));
+  rejects("non-boolean visible", () => addon.setState(handle, { ...nativeState, visible: 1 }));
+  rejects("unsupported style", () => addon.setState(handle, { ...nativeState, style: "fake" }));
+  parse(addon.attach(handle));
+  parse(addon.attach(handle));
+  results.push({ name: "repeated attach", pass: true });
+  parse(addon.detach(handle));
+  parse(addon.detach(handle));
+  parse(addon.attach(handle));
+  parse(addon.setState(handle, nativeState));
+  results.push({ name: "repeated detach and reattach", pass: true });
+  const temporary = new BrowserWindow({ show: false, width: 400, height: 300 });
+  const stale = temporary.getNativeWindowHandle();
+  parse(addon.attach(stale));
+  temporary.destroy();
+  await wait(50);
+  rejects("closed window handle", () => addon.inspect(stale));
+  const evidence = { at: new Date().toISOString(), results, inspect: parse(addon.inspect(handle)) };
+  fs.writeFileSync(path.join(evidenceDir, "contract-smoke.json"), JSON.stringify(evidence, null, 2));
+  return { pass: true, results };
+}
+
+async function p0RunSizeSweep(monotonic = false) {
+  if (sweeping) throw new Error("Sweep already running");
+  sweeping = true;
+  const original = mainWindow.getBounds();
+  try {
+    const steps = monotonic ? 42 : 100;
+    for (let index = 0; index < steps; index += 1) {
+      const t = (Math.sin(index * Math.PI / 25) + 1) / 2;
+      const width = monotonic ? (index === 41 ? 1240 : 980 + index * 6) : Math.round(980 + t * 260);
+      const height = monotonic ? (index === 41 ? 800 : 620 + index * 4) : Math.round(620 + t * 180);
+      mainWindow.setBounds({ ...original, width, height }, false);
+      await wait(monotonic ? 85 : 16);
+    }
+    mainWindow.setBounds(original, false);
+    await wait(100);
+    const evidence = { at: new Date().toISOString(), source: "scripted setBounds; not live-drag proof", monotonic, steps, inspect: parse(addon.inspect(mainWindow.getNativeWindowHandle())) };
+    fs.writeFileSync(path.join(evidenceDir, monotonic ? "monotonic-resize.json" : "scripted-resize.json"), JSON.stringify(evidence, null, 2));
+    return evidence;
+  } finally {
+    if (!mainWindow.isDestroyed()) mainWindow.setBounds(original, false);
+    sweeping = false;
+  }
+}
+
+// A separate opaque window supplies controlled pixels OUTSIDE the product
+// NSWindow. Its updates never focus, resize or reorder the populated app.
+async function p0SetExternalBackdrop(mode) {
+  if (!["red", "blue", "gray", "checker", "off"].includes(mode)) throw new Error("Unknown backdrop fixture");
+  if (mode === "off") {
+    externalBackdrop?.destroy();
+    externalBackdrop = undefined;
+    if (typeof previousMovable === "boolean") mainWindow.setMovable(previousMovable);
+    previousMovable = undefined;
+    return { mode, focused: mainWindow.isFocused() };
+  }
+  const creating = !externalBackdrop || externalBackdrop.isDestroyed();
+  if (creating) {
+    const bounds = screen.getDisplayMatching(mainWindow.getBounds()).workArea;
+    previousMovable = mainWindow.isMovable();
+    mainWindow.setMovable(false);
+    externalBackdrop = new BrowserWindow({
+      ...bounds,
+      show: false, frame: false, transparent: false, hasShadow: false,
+      focusable: false, resizable: false, skipTaskbar: true, backgroundColor: "#7f7f7f",
+      title: "#398 external backdrop fixture",
+      webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true,
+        partition: "p0-backdrop-fixture", backgroundThrottling: false },
+    });
+    await externalBackdrop.loadURL("data:text/html;charset=utf-8," + encodeURIComponent(
+      '<!doctype html><html><body style="margin:0;min-height:100vh;background:#7f7f7f">' +
+      '<div id="capture-clock" style="position:fixed;left:0;top:64px;width:2px;height:2px"></div>' +
+      '<script>const clock=document.getElementById("capture-clock");function tick(t){' +
+      'clock.style.background="rgb("+(Math.floor(t)%256)+",0,0)";requestAnimationFrame(tick)}' +
+      'requestAnimationFrame(tick)</script></body></html>'));
+    externalBackdrop.showInactive();
+    mainWindow.moveAbove(externalBackdrop.getMediaSourceId());
+    mainWindow.once("closed", () => { externalBackdrop?.destroy(); externalBackdrop = undefined; });
+  }
+  const background = { red: "#ff0000", blue: "#0000ff", gray: "#7f7f7f",
+    checker: "repeating-conic-gradient(#fff 0% 25%,#000 0% 50%) 0 0 / 48px 48px" }[mode];
+  await externalBackdrop.webContents.executeJavaScript(`document.body.style.background = ${JSON.stringify(background)}`);
+  return { mode, creating, focused: mainWindow.isFocused(), windowBounds: mainWindow.getBounds(),
+    fixtureBounds: externalBackdrop.getBounds(), fixtureMediaSourceId: externalBackdrop.getMediaSourceId() };
+}
+
+async function p0ReadOpticalGuards() {
+  const focusedBefore = mainWindow.isFocused();
+  // Read-only diagnostic geometry: no selectors tied to product implementation,
+  // no text/data extraction, no scrolling or style changes in the product page.
+  const scrollOffsets = await mainWindow.webContents.executeJavaScript(`Array.from(document.querySelectorAll('*'))
+    .filter(element => element.scrollHeight > element.clientHeight + 1 && element.clientHeight > 0)
+    .map(element => ({top:element.scrollTop,height:element.clientHeight,scrollHeight:element.scrollHeight}))`);
+  const native = parse(addon.inspect(mainWindow.getNativeWindowHandle()));
+  delete native.telemetry;
+  return { focused: focusedBefore && mainWindow.isFocused(), theme: nativeTheme.shouldUseDarkColors ? "dark" : "light",
+    zoom: mainWindow.webContents.getZoomFactor(), scrollOffset: scrollOffsets.reduce((sum, item) => sum + item.top, 0),
+    scrollOffsets, windowBounds: mainWindow.getBounds(), native };
+}
+
+function p0StartControlServer() {
+  const token = crypto.randomBytes(32).toString("hex");
+  server = http.createServer(async (request, response) => {
+    response.setHeader("Content-Type", "application/json");
+    response.setHeader("Cache-Control", "no-store");
+    if (request.headers.authorization !== `Bearer ${token}` || request.headers.origin) {
+      response.writeHead(403).end(JSON.stringify({ error: "Forbidden" }));
+      return;
+    }
+    try {
+      if (!mainWindow || mainWindow.isDestroyed() || !addon) throw new Error("Probe not ready");
+      const handle = mainWindow.getNativeWindowHandle();
+      let result;
+      if (request.method === "GET" && request.url === "/inspect") {
+        result = { windowBounds: mainWindow.getBounds(), state: nativeState, native: parse(addon.inspect(handle)) };
+      } else if (request.method === "GET" && request.url === "/guards") {
+        result = await p0ReadOpticalGuards();
+      } else if (request.method === "POST" && request.url === "/state") {
+        let body = "";
+        for await (const chunk of request) {
+          body += chunk;
+          if (Buffer.byteLength(body) > 4096) throw new Error("Body too large");
+        }
+        const next = JSON.parse(body);
+        result = parse(addon.setState(handle, next));
+        nativeState = { ...nativeState, ...next };
+      } else if (request.method === "POST" && request.url === "/smoke") {
+        result = await p0RunContractSmoke();
+      } else if (request.method === "POST" && request.url === "/sweep") {
+        result = await p0RunSizeSweep();
+      } else if (request.method === "POST" && request.url === "/sweep-monotonic") {
+        result = await p0RunSizeSweep(true);
+      } else if (request.method === "POST" && request.url === "/save") {
+        result = { at: new Date().toISOString(), windowBounds: mainWindow.getBounds(), state: nativeState, native: parse(addon.inspect(handle)) };
+        fs.writeFileSync(path.join(evidenceDir, "live-resize.json"), JSON.stringify(result, null, 2));
+      } else if (request.method === "POST" && request.url.startsWith("/backdrop/")) {
+        result = await p0SetExternalBackdrop(request.url.slice("/backdrop/".length));
+      } else if (request.url.startsWith("/visual/")) {
+        if (!visualProbe) {
+          const visualPath = path.join(evidenceDir, "visual.node");
+          visualProbe = require(visualPath);
+          assert.deepEqual(visualProbe.manifest, { name: "pupu-liquid-glass-p0-visual", protocolVersion: 1, napiVersion: 8 });
+          fs.writeFileSync(path.join(evidenceDir, "visual-imported.json"), JSON.stringify({
+            binarySha256: crypto.createHash("sha256").update(fs.readFileSync(visualPath)).digest("hex"),
+            manifest: visualProbe.manifest, electron: process.versions.electron, userData: app.getPath("userData"),
+          }, null, 2));
+        }
+        if (request.method === "POST" && request.url.startsWith("/visual/start/")) {
+          const name = request.url.slice("/visual/start/".length);
+          if (!/^[a-z0-9-]{1,64}$/.test(name)) throw new Error("Invalid recording name");
+          const fixtureNumber = externalBackdrop && !externalBackdrop.isDestroyed()
+            ? Number(externalBackdrop.getMediaSourceId().split(":")[1]) : 0;
+          result = parse(visualProbe.begin(parse(addon.inspect(handle)).windowNumber,
+            path.join(evidenceDir, "visual", name), name.startsWith("isolation-") ? "display-isolation" : "display", fixtureNumber));
+        } else if (request.method === "GET" && request.url === "/visual/status") {
+          result = parse(visualProbe.status());
+        } else if (request.method === "POST" && request.url === "/visual/end") {
+          result = parse(visualProbe.end());
+        } else if (request.method === "POST" && request.url.startsWith("/visual/mark/")) {
+          const label = request.url.slice("/visual/mark/".length);
+          if (!/^[a-z0-9-]{1,64}$/.test(label)) throw new Error("Invalid recording label");
+          result = parse(visualProbe.mark(label));
+        } else throw new Error("Unknown visual diagnostic endpoint");
+      } else {
+        response.writeHead(404).end(JSON.stringify({ error: "Unknown diagnostic endpoint" }));
+        return;
+      }
+      response.end(JSON.stringify(result));
+    } catch (error) {
+      response.writeHead(400).end(JSON.stringify({ error: error.message }));
+    }
+  });
+  server.listen(0, "127.0.0.1", () => {
+    fs.writeFileSync(path.join(evidenceDir, "control.json"), JSON.stringify({ port: server.address().port, token }), { mode: 0o600 });
+    console.log("[liquid-glass-p0] Diagnostic control ready; token saved locally");
+  });
+}
+
+function attachP0GlassProbe(window) {
+  if (mainWindow) return;
+  if (path.resolve(app.getAppPath()) !== root) {
+    throw new Error("P0 must preload the clone's normal '.' package entry");
+  }
+  mainWindow = window;
+  window.webContents.once("did-finish-load", () => {
+    addon = require(addonPath);
+    assert.deepEqual(addon.manifest, expectedManifest);
+    const probe = parse(addon.probe());
+    const importedIdentity = {
+      manifest: addon.manifest,
+      binarySha256: crypto.createHash("sha256").update(fs.readFileSync(addonPath)).digest("hex"),
+      electron: process.versions.electron,
+      node: process.versions.node,
+      napi: process.versions.napi,
+      appPath: app.getAppPath(),
+      userData: app.getPath("userData"),
+      probe,
+    };
+    fs.writeFileSync(path.join(evidenceDir, "imported-runtime.json"), JSON.stringify(importedIdentity, null, 2));
+    parse(addon.attach(window.getNativeWindowHandle()));
+    parse(addon.setState(window.getNativeWindowHandle(), nativeState));
+    window.setTitle("PuPu #398 — populated Liquid Glass P0");
+    p0StartControlServer();
+    console.log("[liquid-glass-p0] Native probe attached to normal opaque product window");
+  });
+  // A product close can be vetoed by beforeunload/drain. Native ownership ends
+  // on actual NSWindow close; don't remove the host during a cancellable event.
+  window.on("closed", () => {
+    mainWindow = undefined;
+    server?.close();
+    server = undefined;
+  });
+}
+app.on("browser-window-created", (_event, window) => attachP0GlassProbe(window));
+app.on("will-quit", () => server?.close());

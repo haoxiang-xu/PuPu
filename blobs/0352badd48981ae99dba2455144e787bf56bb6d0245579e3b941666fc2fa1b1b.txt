@@ -1,0 +1,137 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_enable_order.test.js b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_enable_order.test.js
+index 0eacc16..07cdd93 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_enable_order.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_enable_order.test.js
+@@ -1,6 +1,7 @@
+ import capture from "./hooks_enable_order_capture.json";
+ import capabilityCapture from "../../../../SERVICEs/skeleton_hook_capabilities_capture.json";
+ import {
++  code_point_compare,
+   hook_entry_problems,
+   hook_runs,
+   hook_scope_entries,
+@@ -176,3 +177,124 @@ describe("moving a hook in the run order writes its order", () => {
+     expect(result.document).toBe(bad);
+   });
+ });
++
++/* R-HUI-02: ids are ordered as the runtime orders them — by Unicode code point
++   (hooks_unicode_order_capture.json: the new fixed pair's attached_hooks and
++   admission on documents the real store saved, reopened and preflighted). */
++describe("R-HUI-02: ids in code-point order, as the runtime", () => {
++  // eslint-disable-next-line global-require
++  const unicode = require("./hooks_unicode_order_capture.json");
++  const cases = unicode.rows.map((item) => [item.case, item]);
++
++  test.each(cases)("%s: the panel's order is the runtime's", (_name, item) => {
++    expect(item.preflight_ok).toBe(true);
++    expect(item.run_order).toEqual(item.admission);
++    expect(kernel_hook_order(item.document, "kernel").map((entry) => entry.id)).toEqual(item.run_order);
++  });
++
++  test("code-point comparison, not UTF-16 units and not locale", () => {
++    expect(code_point_compare("", "\u{1F600}")).toBe(-1);
++    expect(code_point_compare("￿", "\u{10000}")).toBe(-1);
++    expect(code_point_compare("\u{1F600}", "\u{1F601}")).toBe(-1);
++    expect(code_point_compare("a", "ab")).toBe(-1);
++    expect(code_point_compare("ab", "a")).toBe(1);
++    expect(code_point_compare("\u{1F600}", "\u{1F600}")).toBe(0);
++    /* UTF-16 `<` says the opposite for the first two. */
++    expect("\u{1F600}" < "").toBe(true);
++  });
++
++  test("moving U+E000 to the end takes effect, and writes only its order", () => {
++    const item = unicode.rows.find((entry) => entry.case === "private_use_vs_emoji");
++    const before = item.document;
++    const index = pool(before).findIndex((entry) => entry.id === "");
++    const result = move_hook(before, "hooks", "kernel", index, 1);
++    expect(result.ok).toBe(true);
++    expect(result.document).not.toBe(before);
++    expect(kernel_hook_order(result.document, "kernel").map((entry) => entry.id)).toEqual(["\u{1F600}", ""]);
++    expect(pool(result.document).map((entry) => entry.id)).toEqual(pool(before).map((entry) => entry.id));
++    expect(pool(result.document)[index]).toEqual({ ...pool(before)[index], order: 1 });
++    const other = 1 - index;
++    expect(pool(result.document)[other]).toBe(pool(before)[other]);
++  });
++
++  test("the emoji between U+E000 and z keeps every id as stored", () => {
++    const item = unicode.rows.find((entry) => entry.case === "mixed_orders");
++    const before = item.document;
++    const index = pool(before).findIndex((entry) => entry.id === "\u{1F600}");
++    const result = move_hook(before, "hooks", "kernel", index, 0);
++    expect(result.ok).toBe(true);
++    expect(kernel_hook_order(result.document, "kernel").map((entry) => entry.id)).toEqual(["\u{1F600}", "", "z"]);
++    expect(pool(result.document).map((entry) => entry.id)).toEqual(pool(before).map((entry) => entry.id));
++  });
++});
++
++/* R-HUI-01: a place in the run is 0 … (number of other hooks); anything else,
++   such as a drop on the hook itself, writes nothing. */
++describe("R-HUI-01: only a real place is a move", () => {
++  test.each([[-1], [1.5], [3], [Number.NaN], [undefined]])("position %p is refused and nothing is written", (position) => {
++    const before = stored("enabled_missing");
++    const result = move_hook(before, "hooks", "kernel", 1, position);
++    expect(result.ok).toBe(false);
++    expect(result.document).toBe(before);
++    expect(result.problem.code).toBe("not_a_place");
++  });
++
++  test("the ends are places", () => {
++    const before = stored("enabled_missing");
++    expect(kernel_hook_order(move_hook(before, "hooks", "kernel", 1, 0).document, "kernel").map((entry) => entry.id)).toEqual(["audit", "guard"]);
++    expect(move_hook(before, "hooks", "kernel", 1, 1).document).toBe(before);
++  });
++});
++
++/* R-HUI-02 in the renumbering path: a sibling pool's hook must be compared by
++   code point too. Constructed from the producer's own saved document (its
++   pinned Workflow and Kernel kept): this pool holds U+E000 and U+1F600 at
++   order 1, a second attached pool holds U+E001 at order 1. Putting U+1F600
++   between U+E000 and U+E001 needs this pool's orders lowered; the runtime's
++   order of the result is checked by the replay (07-unicode-sibling). */
++describe("R-HUI-02: renumbering against a sibling pool", () => {
++  // eslint-disable-next-line global-require
++  const unicode = require("./hooks_unicode_order_capture.json");
++  const fs = require("fs");
++  const base = () => {
++    const document = copy(unicode.rows.find((entry) => entry.case === "private_use_vs_emoji").document);
++    const hooks = document.nodes.find((node) => node.id === "hooks").config.hooks;
++    const template = hooks[0];
++    document.id = "agent-unicode-siblings";
++    document.name = "agent-unicode-siblings";
++    document.nodes.find((node) => node.id === "hooks").config.hooks = [
++      { ...template, id: "", order: 1 }, { ...template, id: "\u{1F600}", order: 1 }];
++    document.nodes.push({ id: "more", type: "hooks_pool", config: { hooks: [{ ...template, id: "", order: 1 }] } });
++    document.edges.push({ id: "attach-more", kind: "attach", source_node_id: "kernel", source_port_id: "attach_bot", target_node_id: "more", target_port_id: "attach_top" });
++    return document;
++  };
++
++  test("U+1F600 goes between U+E000 and U+E001; only this pool's orders are written", () => {
++    const before = base();
++    expect(kernel_hook_order(before, "kernel").map((entry) => entry.id)).toEqual(["", "", "\u{1F600}"]);
++    const result = move_hook(before, "hooks", "kernel", 1, 1);
++    expect(result.ok).toBe(true);
++    expect(kernel_hook_order(result.document, "kernel").map((entry) => entry.id)).toEqual(["", "\u{1F600}", ""]);
++    expect(pool(result.document).map((entry) => [entry.id, entry.order])).toEqual([["", 0], ["\u{1F600}", 0]]);
++    expect(pool(result.document, "more")).toBe(pool(before, "more"));
++    if (process.env.HOOKS_UI_PAYLOAD_DIR) {
++      fs.writeFileSync(`${process.env.HOOKS_UI_PAYLOAD_DIR}/07-unicode-sibling.json`, JSON.stringify({
++        base_document: before, workflow_document: unicode.workflow_version.version.document,
++        edit: { schema: "pupu.skeleton-edit.v2", document: result.document, expected_edit_token: null, managed_sources: [] },
++        ui_run_order: kernel_hook_order(result.document, "kernel").map((entry) => entry.id) }, null, 2) + "\n");
++    }
++  });
++
++  test("U+E000 to the end of the producer's own document, for the replay", () => {
++    const before = copy(unicode.rows.find((entry) => entry.case === "private_use_vs_emoji").document);
++    const index = pool(before).findIndex((entry) => entry.id === "");
++    const result = move_hook(before, "hooks", "kernel", index, 1);
++    expect(result.ok).toBe(true);
++    if (process.env.HOOKS_UI_PAYLOAD_DIR) {
++      fs.writeFileSync(`${process.env.HOOKS_UI_PAYLOAD_DIR}/06-unicode-move-end.json`, JSON.stringify({
++        base_document: before, workflow_document: unicode.workflow_version.version.document,
++        edit: { schema: "pupu.skeleton-edit.v2", document: result.document, expected_edit_token: null, managed_sources: [] },
++        ui_run_order: kernel_hook_order(result.document, "kernel").map((entry) => entry.id) }, null, 2) + "\n");
++    }
++  });
++});

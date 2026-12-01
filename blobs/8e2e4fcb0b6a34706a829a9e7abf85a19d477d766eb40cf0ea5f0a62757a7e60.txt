@@ -1,0 +1,165 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index 17924706..b43d0aa2 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -33,6 +33,7 @@ import {
+   openCharacterChat,
+   setChatMessages,
+   setChatModel,
++  setChatSessionBundle,
+ } from "../../../SERVICEs/chat_storage";
+ import { writeFeatureFlags } from "../../../SERVICEs/feature_flags";
+ import { enqueueExecutionCancel, readExecutionCancelOutbox } from "./execution_cancel_outbox";
+@@ -42,6 +43,8 @@ import { resolveToolCallOwnerForRequest } from "../../../SERVICEs/runtime_events
+ import { mergePendingConfirmationTraceState } from "../../../COMPONENTs/chat-bubble/pending_confirmation_trace_frames";
+ import observedBatchFixture from "../../../SERVICEs/runtime_events/fixtures/ticket_384_observed_batch.json";
+ 
++import observedNativeApproval from "./fixtures/skeleton_approval_observed.json";
++
+ const pendingToolInteraction = (sessionId, attemptId, interactionId) => {
+   const toolCall = {
+     call_id: "pending-call", confirmation_id: interactionId, requires_confirmation: true,
+@@ -639,6 +642,78 @@ describe("Memory V2 P0 payload seams", () => {
+     expect(window.unchainAPI.respondToolConfirmation).not.toHaveBeenCalled();
+   });
+ 
++  const stopPendingApproval357 = async (durable, label) => {
++    const attemptId = `attempt-cancelled-approval-357-${label}`;
++    startRuntimeV4(attemptId);
++    window.unchainAPI.cancelExecution = jest.fn(async (payload) => ({
++      status: "ok",
++      execution_id: payload.session_id,
++      attempt_id: payload.attempt_id,
++      source_attempt_id: payload.attempt_id,
++      state: "cancelled",
++      disposition: "cancelled",
++      durable_interaction_cancelled: durable,
++      cancellation: { reason: "user_stop" },
++    }));
++    renderChat();
++    await waitForReady();
++    sendText("write the file");
++    await waitForRuntimeRun();
++    const chatId = getChatsStore().activeChatId;
++    const interactionId = `interaction-stop-357-${label}`;
++    const callId = `call-stop-357-${label}`;
++    await act(async () => {
++      streamHandlers.onRuntimeEvent({
++        schema_version: "v4",
++        event_id: `event-stop-approval-357-${label}`,
++        type: "interaction.requested",
++        timestamp: "2026-10-26T00:00:00.000Z",
++        session_id: chatId,
++        run_id: attemptId,
++        agent_id: "developer",
++        turn_id: `${attemptId}:turn-0`,
++        seq: 1,
++        links: { interaction_id: interactionId, tool_call_id: callId },
++        surface: { slot: "trace_inline", scope: "turn" },
++        visibility: "user",
++        metadata: {},
++        payload: {
++          interaction_id: interactionId,
++          kind: "confirmation",
++          title: "Write",
++          prompt: "Allow write?",
++          target: { tool_call_id: callId, tool_name: "write" },
++          config: {},
++        },
++      });
++    });
++    fireEvent.click(screen.getByTestId("stop-button"));
++    await waitFor(() => expect(window.unchainAPI.cancelExecution).toHaveBeenCalled());
++    const cancelledFrames = () => getChatMessages(chatId)
++      .find((message) => message.role === "assistant")
++      .traceFrames.filter((frame) => frame.type === "interaction_cancelled");
++    return { attemptId, interactionId, callId, cancelledFrames };
++  };
++
++  test("#357: stop records cancelled-before-run when the backend proves the durable interaction was cancelled", async () => {
++    const { attemptId, interactionId, callId, cancelledFrames } = await stopPendingApproval357(true, "proved");
++    await waitFor(() => expect(cancelledFrames()).toHaveLength(1));
++    expect(cancelledFrames()[0].payload).toEqual(expect.objectContaining({
++      call_id: callId, confirmation_id: interactionId, attempt_id: attemptId,
++      durable_interaction_cancelled: true,
++    }));
++    await waitFor(() => {
++      const shown = lastChatMessagesProps.messages.find((message) => message.role === "assistant");
++      expect(shown.traceFrames.some((frame) => frame.type === "interaction_cancelled")).toBe(true);
++    });
++  });
++
++  test("#357: stop records nothing when the backend only reports the run cancelled", async () => {
++    const { cancelledFrames } = await stopPendingApproval357(false, "unproved");
++    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
++    expect(cancelledFrames()).toHaveLength(0);
++  });
++
+   test("#384: stop preserves two V4 calls when one result was projected before stop", async () => {
+     startRuntimeV4("attempt-visible-384");
+     renderChat();
+@@ -1624,4 +1699,64 @@ describe("Memory V2 P0 payload seams", () => {
+     await waitFor(() => expect(window.unchainAPI.startStreamV2).toHaveBeenCalledTimes(1));
+     expect(window.unchainAPI.startStreamV2.mock.calls[0][0].options).not.toHaveProperty("contextWindow");
+   });
++  const prepareObservedSkeletonTool = async ({ recorded = false, mismatch = false } = {}) => {
++    const chatId = getChatsStore().activeChatId;
++    writeFeatureFlags({ enable_user_access_to_agents: true });
++    setChatSessionBundle(chatId, { selectedSkeletonAgentId: "desktop-dhi-approve" });
++    setChatMessages(chatId, [{ id: "native-user", role: "user", content: "approve", createdAt: 1, updatedAt: 1 }], { source: "test" });
++    const native = JSON.parse(JSON.stringify(observedNativeApproval));
++    for (const row of [native.awaiting, native.recorded]) {
++      row.session_id = chatId;
++      row.interaction_session_id = chatId;
++    }
++    native.receipt.session_id = chatId;
++    let pending = recorded ? native.recorded : native.awaiting;
++    window.unchainAPI.getPendingInteraction = jest.fn(async () => pending);
++    window.unchainAPI.cancelExecution = jest.fn(async () => {
++      pending = { status: "none", session_id: chatId };
++      return { status: "ok", attempt_id: native.recorded.active_attempt_id, source_attempt_id: native.recorded.source_run_id };
++    });
++    window.unchainAPI.startStreamV4 = jest.fn(() => ({ requestId: "native-resume", attemptId: "native-resume", disconnect: jest.fn(), cancel: jest.fn() }));
++    window.unchainAPI.respondToolConfirmation = jest.fn(async ({ approved }) => {
++      pending = JSON.parse(JSON.stringify(native.recorded));
++      pending.resolution.outcome = approved ? "approved" : "denied";
++      pending.resolution.response.approved = approved;
++      return { ...native.receipt, ...(mismatch ? { receipt_id: "foreign-receipt" } : {}) };
++    });
++    renderChat();
++    await waitFor(() => expect(window.unchainAPI.getPendingInteraction).toHaveBeenCalled());
++    if (!recorded) await waitFor(() => expect(lastChatMessagesProps?.pendingToolConfirmationRequests[native.awaiting.interaction_id]).toBeDefined());
++    return { native, chatId };
++  };
++
++  test.each([true, false])("native Skeleton explicit tool decision %s resumes its original graph once", async (approved) => {
++    const { native, chatId } = await prepareObservedSkeletonTool();
++    const decision = { confirmationId: native.awaiting.interaction_id, approved };
++    await act(async () => {
++      await lastChatMessagesProps.onToolConfirmationDecision(decision);
++      await lastChatMessagesProps.onToolConfirmationDecision(decision);
++    });
++    await waitFor(() => expect(window.unchainAPI.startStreamV4).toHaveBeenCalledTimes(1));
++    expect(window.unchainAPI.cancelExecution).not.toHaveBeenCalled();
++    expect(window.unchainAPI.startStreamV4.mock.calls[0][0]).toEqual(expect.objectContaining({
++      mode: "resume_interaction", threadId: chatId, owner_chat_id: chatId,
++      interaction_id: native.awaiting.interaction_id, source_attempt_id: native.awaiting.source_run_id,
++    }));
++    expect(window.unchainAPI.respondToolConfirmation).toHaveBeenCalledTimes(1);
++  });
++
++  test("native Skeleton passive recorded tool receipt stays parked", async () => {
++    await prepareObservedSkeletonTool({ recorded: true });
++    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 100)); });
++    expect(window.unchainAPI.startStreamV4).not.toHaveBeenCalled();
++    expect(window.unchainAPI.cancelExecution).not.toHaveBeenCalled();
++  });
++
++  test("native Skeleton foreign receipt cannot resume or cancel", async () => {
++    const { native } = await prepareObservedSkeletonTool({ mismatch: true });
++    await act(async () => lastChatMessagesProps.onToolConfirmationDecision({ confirmationId: native.awaiting.interaction_id, approved: true }));
++    expect(window.unchainAPI.startStreamV4).not.toHaveBeenCalled();
++    expect(window.unchainAPI.cancelExecution).not.toHaveBeenCalled();
++  });
++
+ });

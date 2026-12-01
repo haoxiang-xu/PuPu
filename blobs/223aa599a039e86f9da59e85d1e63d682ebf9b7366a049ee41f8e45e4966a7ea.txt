@@ -1,0 +1,34 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+index d19d200e..b5c64634 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+@@ -6,10 +6,11 @@ import RecipeNodePalette from "./recipe_node_palette";
+ import { ADDABLE_NODE_TYPES } from "./skeleton_graph_edits";
+ import { node_toolkit_refs } from "./toolkit_pool_config";
+ import { branch_ports, branch_summary, is_branch_type } from "./skeleton_branch_config";
+-import { NATIVE_PALETTE_ENTRIES, native_step_ports } from "./skeleton_node_catalog";
++import { NATIVE_PALETTE_ENTRIES, native_pool_ports, native_step_ports } from "./skeleton_node_catalog";
+ import BranchNode from "./nodes/branch_node";
+ import ToolCallNode from "./nodes/tool_call_node";
+ import WorkflowCallNode from "./nodes/workflow_call_node";
++import HooksPoolNode from "./nodes/hooks_pool_node";
+ import SkillReadNode from "./nodes/skill_read_node";
+ import CodeNode, { CODE_LOW_ZOOM } from "./nodes/code_node";
+ import AgentNode from "./nodes/agent_node";
+@@ -91,6 +92,7 @@ function renderNode(node, isDark, onOpenSubagent, view = {}) {
+   }
+   if (node.type === "tool_call") return <ToolCallNode node={node} isDark={isDark} />;
+   if (node.type === "workflow_call") return <WorkflowCallNode node={node} isDark={isDark} />;
++  if (node.type === "hooks_pool") return <HooksPoolNode node={node} isDark={isDark} />;
+   if (node.type === "skill_read") return <SkillReadNode node={node} isDark={isDark} />;
+   /* A Code node (#357) reads the canvas's zoom — below half it falls back to
+      its header — and its viewer hands editing to the panel, which is what
+@@ -245,7 +247,7 @@ function GraphDrawing({
+           /* A deterministic step (#352) has one way in and one way out; the
+              legacy catalog has no entry for it, so its ports come from the
+              native catalog. */
+-          ports: branch ? branch.ports : native_step_ports(node.type) || (NODE_TYPES.includes(node.type) ? ports_for_type(node.type) : []),
++          ports: branch ? branch.ports : native_step_ports(node.type) || native_pool_ports(node.type) || (NODE_TYPES.includes(node.type) ? ports_for_type(node.type) : []),
+           ...(branch ? { branch: { rows: branch.rows, readable: branch.readable, summary: branch_summary(node) } } : {}),
+           deletable: canEdit && node.type !== "start" && node.type !== "end",
+         };

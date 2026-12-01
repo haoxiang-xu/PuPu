@@ -1,0 +1,19 @@
+diff --git a/docs/implementation/ticket-356-trace-integration.md b/docs/implementation/ticket-356-trace-integration.md
+new file mode 100644
+index 0000000..6024e48
+--- /dev/null
++++ b/docs/implementation/ticket-356-trace-integration.md
+@@ -0,0 +1,13 @@
++# #356 packaged trace integration (independent follow-up)
++
++Frozen native baseline: e24e993f plus the exact 57-file patch a61d52b2cf9f51f80cc72819dc0f10e87645312ab38cb23c55b8fcde8d040aa0, copied into this independent clone. No commits, rollout, real credentials or real provider requests. Keep the frozen candidate, main dirty tree and Claude workspace unchanged.
++
++## F-TRACE-02 / BC-DISPLAY-01
++Producer: installed V4 tool-output projection in the frozen sidecar paired with wheel a166988a461f701be57c836264d4ddd546b99fcbede093ea204472d88d61b7ec. Consumer: TraceChain subagent-only card rendering. Current real desktop result is an inline artifact envelope; the card reads it as a direct SubagentResult, losing status and child identity. The envelope is OPEN (extensions preserved), not a newly invented closed schema. A complete UTF-8 inline JSON object may be decoded only for display; non-inline/incomplete/malformed/non-object previews remain untouched, no artifact read/network is initiated. Legacy direct result remains the same object. Original events and durable bytes are unchanged.
++
++SEQ-DISPLAY-01: actual React selection -> first normal send -> real delegated child -> terminal root -> Send enabled -> second normal send -> second terminal root. Child identities stay separate; each completed child card must show completed and its own output, not pending/error. Retry/cold resume bytes remain unchanged; their previous runtime evidence is reused only for the unchanged producer, not claimed as new desktop acceptance.
++
++AC-DISPLAY-01: freeze actual desktop-11 producer envelope with source SHA; real TraceChain test must fail before the fix and pass after. Cover legacy direct, Unicode byte length, rejected partial/malformed/scalar/array previews, failed/cancelled results, worker batch and handoff; normal tools remain on their existing path.
++AC-DISPLAY-02: bounded targeted trace suites, fresh index impact before edit and complete change receipt afterwards, then one serial web build and actual packaged desktop with unchanged frozen sidecar/wheel. Verify raw HTTP/SSE, verified persistent Journal/End, two ordinary sends, proper child card status and strict offline guards.
++
++Graph and tests are lower bounds where index limitations are reported. No full suite or second heavy local task runs alongside Claude. Local package is QA-only with truthful dirty provenance; official release gate must still reject dirty source.

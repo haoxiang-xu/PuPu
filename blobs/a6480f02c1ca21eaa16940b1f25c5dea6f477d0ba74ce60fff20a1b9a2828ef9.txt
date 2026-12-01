@@ -1,0 +1,15 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-selection-audit-impact-selection.json b/docs/implementation/ticket-349-evidence/step3-selection-audit-impact-selection.json
+new file mode 100644
+index 0000000..5b8bf0b
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-selection-audit-impact-selection.json
+@@ -0,0 +1,9 @@
++{
++  "error": "Target 'selection_for_claimed_job' not found",
++  "target": {
++    "name": "selection_for_claimed_job"
++  },
++  "direction": "upstream",
++  "impactedCount": null,
++  "risk": "UNKNOWN"
++}

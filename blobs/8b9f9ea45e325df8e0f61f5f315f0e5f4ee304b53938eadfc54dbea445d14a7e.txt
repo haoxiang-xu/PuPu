@@ -1,0 +1,12 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
+index ca7beccb..a3afcdd5 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_list.js
+@@ -605,6 +605,7 @@ export default function RecipeList({
+         {onCollapse && (
+           <Button
+             prefix_icon="side_menu_close"
++            ariaLabel="Hide workflows"
+             onClick={onCollapse}
+             style={{
+               paddingVertical: 4,

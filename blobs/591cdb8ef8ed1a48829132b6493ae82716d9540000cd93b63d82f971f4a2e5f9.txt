@@ -1,0 +1,25 @@
+diff --git a/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-graph-pupu.txt b/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-graph-pupu.txt
+new file mode 100644
+index 0000000..1b9c513
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-graph-pupu.txt
+@@ -0,0 +1,19 @@
++Changes: 4 files, 14 symbols
++Affected processes: 0
++Risk level: low
++
++Changed symbols:
++  Function normalizeSelectorConfig → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Property question → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Property options → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Property allowOther → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Function MultiSelectInteract → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Function toggle → src/COMPONENTs/chat-bubble/interact/multi_select_interact.js
++  Function normalizeSelectorConfig → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Property question → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Property options → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Property allowOther → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Function SingleSelectInteract → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Function handleSubmit → src/COMPONENTs/chat-bubble/interact/single_select_interact.js
++  Function isCanonicalHumanInputPayload → src/PAGEs/chat/hooks/durable_interaction_recovery.js
++  Function isCanonicalHumanInputPayload → src/SERVICEs/api.unchain.js

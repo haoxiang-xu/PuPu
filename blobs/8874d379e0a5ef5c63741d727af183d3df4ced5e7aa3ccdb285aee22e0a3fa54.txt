@@ -1,0 +1,310 @@
+"use strict";
+
+// Offline instrumentation only. The production/native glass addon is never loaded.
+const fs = require("node:fs");
+const path = require("node:path");
+const crypto = require("node:crypto");
+
+class P0OpticalAnalyzer {
+  constructor(recording, directory, options = {}) {
+    this.recording = recording;
+    this.directory = directory;
+    this.options = { minimumWidth: 980, maximumWidth: 1240, minimumHeight: 620,
+      maximumHeight: 800, toleranceDIP: 1, glassSearchRadius: 64, ...options };
+    this.initial = recording.configuration.initialWindowFrame;
+    this.options.maximumWidth = Math.max(this.options.maximumWidth, this.initial.width);
+    this.options.maximumHeight = Math.max(this.options.maximumHeight, this.initial.height);
+    this.frames = [];
+    this.failures = [];
+  }
+
+  static median(values) {
+    if (!values.length) return null;
+    const ordered = values.slice().sort((a, b) => a - b);
+    const middle = Math.floor(ordered.length / 2);
+    return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+  }
+
+  static percentile(values, probability) {
+    if (!values.length) return null;
+    const ordered = values.slice().sort((a, b) => a - b);
+    return ordered[Math.min(ordered.length - 1, Math.max(0, Math.ceil(ordered.length * probability) - 1))];
+  }
+
+  static expected(width, height) {
+    const composerWidth = Math.max(32, Math.min(780, width - 48));
+    const composerHeight = Math.max(60, Math.min(176, height - 96));
+    const left = Math.max(0, (width - composerWidth) * 0.5);
+    const top = Math.max(48, Math.min(height * 0.5, height - composerHeight - 24));
+    return { left, top, bottom: top + composerHeight, width: composerWidth,
+      height: composerHeight, panelTop: Math.max(0, top - 62) };
+  }
+
+  pixel(frame, bytes, x, y) {
+    x = Math.floor(x); y = Math.floor(y);
+    for (const roi of frame.rois || this.recording.configuration.rois) {
+      if (x < roi.x || x >= roi.x + roi.width || y < roi.y || y >= roi.y + roi.height) continue;
+      const offset = roi.offsetBytes + (y - roi.y) * roi.rowStride + (x - roi.x) * 4;
+      if (offset < 0 || offset + 3 >= bytes.length) return null;
+      // sRGB luma is a segmentation signal, not a claim of linear optical energy.
+      return { luma: bytes[offset] * 0.0722 + bytes[offset + 1] * 0.7152 + bytes[offset + 2] * 0.2126,
+        alpha: bytes[offset + 3] };
+    }
+    return null;
+  }
+
+  profile(frame, bytes, axis, positions, start, end) {
+    const result = [];
+    for (let coordinate = Math.floor(start); coordinate <= Math.ceil(end); coordinate++) {
+      const samples = positions.map(fixed => this.pixel(frame, bytes,
+        axis === "x" ? coordinate : fixed, axis === "y" ? coordinate : fixed));
+      if (samples.some(sample => sample === null)) return { valid: false, reason: "lossless-ROI-coverage", axis,
+        missingCoordinate: coordinate };
+      result.push({ coordinate, value: P0OpticalAnalyzer.median(samples.map(sample => sample.luma)),
+        alpha: Math.min(...samples.map(sample => sample.alpha)) });
+    }
+    return { valid: true, samples: result };
+  }
+
+  step(profile, direction, minimumContrast, maximumPlateauNoise = 5) {
+    if (!profile.valid) return profile;
+    const samples = profile.samples;
+    let best = null;
+    for (let index = 16; index < samples.length - 16; index++) {
+      if (samples.slice(index - 16, index + 16).some(sample => sample.alpha < 250)) continue;
+      const beforeValues = samples.slice(index - 16, index - 6).map(sample => sample.value);
+      const afterValues = samples.slice(index + 6, index + 16).map(sample => sample.value);
+      const before = P0OpticalAnalyzer.median(beforeValues);
+      const after = P0OpticalAnalyzer.median(afterValues);
+      const contrast = direction * (after - before);
+      const noise = Math.max(P0OpticalAnalyzer.median(beforeValues.map(value => Math.abs(value - before))),
+        P0OpticalAnalyzer.median(afterValues.map(value => Math.abs(value - after))));
+      const score = contrast - noise * 3;
+      if (!best || score > best.score) best = { index, before, after, contrast, noise, score };
+    }
+    if (!best || best.contrast < minimumContrast || best.noise > maximumPlateauNoise) {
+      return { valid: false, reason: "insufficient-independent-edge-contrast", best };
+    }
+    const midpoint = (best.before + best.after) * 0.5;
+    const crossings = [];
+    for (let index = Math.max(1, best.index - 12); index <= Math.min(samples.length - 1, best.index + 12); index++) {
+      const previous = samples[index - 1]; const current = samples[index];
+      if (direction * (previous.value - midpoint) < 0 && direction * (current.value - midpoint) >= 0) {
+        const fraction = (midpoint - previous.value) / (current.value - previous.value);
+        // Pixel samples are at centers. This returns the interpolated transition boundary.
+        crossings.push(previous.coordinate + 0.5 + fraction);
+      }
+    }
+    if (!crossings.length) return { valid: false, reason: "no-edge-crossing", best };
+    const coordinate = crossings.reduce((closest, value) =>
+      Math.abs(value - samples[best.index].coordinate) < Math.abs(closest - samples[best.index].coordinate) ? value : closest);
+    return { valid: true, coordinate, contrast: best.contrast, plateauMAD: best.noise,
+      uncertaintyDIP: 0.5, crossingCandidates: crossings.length };
+  }
+
+  ridges(profile, minimumProminence = 6) {
+    if (!profile.valid) return [];
+    const candidates = [];
+    const samples = profile.samples;
+    for (let index = 12; index < samples.length - 12; index++) {
+      if (samples.slice(index - 12, index + 12).some(sample => sample.alpha < 250)) continue;
+      const beforeValues = samples.slice(index - 12, index - 4).map(sample => sample.value);
+      const afterValues = samples.slice(index + 4, index + 12).map(sample => sample.value);
+      const before = P0OpticalAnalyzer.median(beforeValues);
+      const after = P0OpticalAnalyzer.median(afterValues);
+      const baseline = (before + after) * 0.5;
+      const prominence = samples[index].value - baseline;
+      const noise = Math.max(P0OpticalAnalyzer.median(beforeValues.map(value => Math.abs(value - before))),
+        P0OpticalAnalyzer.median(afterValues.map(value => Math.abs(value - after))));
+      if (prominence < minimumProminence || noise > 4 || samples[index].value < samples[index - 1].value ||
+          samples[index].value < samples[index + 1].value) continue;
+      // A glass edge is a narrow specular ridge over a measured local backdrop.
+      const left = samples[index - 1].value; const center = samples[index].value; const right = samples[index + 1].value;
+      const denominator = left - 2 * center + right;
+      const subpixel = denominator ? Math.max(-0.5, Math.min(0.5, 0.5 * (left - right) / denominator)) : 0;
+      candidates.push({ valid: true, coordinate: samples[index].coordinate + 0.5 + subpixel,
+        contrast: prominence, plateauMAD: noise, uncertaintyDIP: 0.5, method: "native-specular-border-ridge" });
+    }
+    return candidates.sort((a, b) => b.contrast - a.contrast);
+  }
+
+  measure(frame, bytes) {
+    const origin = { x: this.initial.x, y: this.initial.y };
+    const range = this.options;
+    const offsets = [64, 72, 80, 88, 96];
+    const rightROI = (frame.rois || this.recording.configuration.rois).find(roi => roi.role === "right-window-edge");
+    const bottomROI = (frame.rois || this.recording.configuration.rois).find(roi => roi.role === "bottom-window-edge");
+    const right = this.step(this.profile(frame, bytes, "x", offsets.map(value => origin.y + value),
+      rightROI ? rightROI.x : origin.x + range.minimumWidth - 32,
+      rightROI ? rightROI.x + rightROI.width - 1 : origin.x + range.maximumWidth + 32), 1, 40, 10);
+    const bottom = this.step(this.profile(frame, bytes, "y", offsets.map(value => origin.x + value),
+      bottomROI ? bottomROI.y : origin.y + range.minimumHeight - 32,
+      bottomROI ? bottomROI.y + bottomROI.height - 1 : origin.y + range.maximumHeight + 32), 1, 40, 10);
+    const result = { receivedIndex: frame.receivedIndex, completeIndex: frame.completeIndex,
+      displayHostSeconds: frame.displayHostSeconds, rawFile: frame.rawFile, phase: this.phase(frame.displayHostSeconds),
+      edges: { windowRight: right, windowBottom: bottom }, valid: false };
+    if (!right.valid || !bottom.valid) { result.reason = "window-pixel-outline-not-measurable"; return result; }
+    const width = right.coordinate - origin.x;
+    const height = bottom.coordinate - origin.y;
+    result.viewport = { origin, width, height, source: "actual lossless app–fixture outline pixels" };
+    result.expected = P0OpticalAnalyzer.expected(width, height);
+    const expected = result.expected;
+    const radius = range.glassSearchRadius;
+    const leftProfile = this.profile(frame, bytes, "x", [40, 52, 64, 76, 88, 100, 112, 124, 136]
+      .map(value => origin.y + expected.top + value),
+      origin.x + expected.left - radius, origin.x + expected.left + radius);
+    let left = this.step(leftProfile, 1, 7, 4);
+    const interiorColumns = [48, 56, 64, 72, 80, 88, 96, 104, 112, 120, 128]
+      .map(value => origin.x + expected.left + value);
+    const topProfile = this.profile(frame, bytes, "y", interiorColumns,
+      origin.y + expected.top - 44, origin.y + expected.top + 44);
+    const bottomProfile = this.profile(frame, bytes, "y", interiorColumns,
+      origin.y + expected.bottom - 44, origin.y + expected.bottom + 44);
+    let top = this.step(topProfile, 1, 7, 4);
+    let glassBottom = this.step(bottomProfile, -1, 7, 4);
+    if (!left.valid) left = this.ridges(leftProfile)[0] || left;
+    if (!top.valid || !glassBottom.valid) {
+      const pairs = [];
+      for (const candidateTop of this.ridges(topProfile)) {
+        for (const candidateBottom of this.ridges(bottomProfile)) {
+          if (Math.abs(candidateBottom.coordinate - candidateTop.coordinate - expected.height) <= 3)
+            pairs.push({ top: candidateTop, bottom: candidateBottom,
+              score: candidateTop.contrast + candidateBottom.contrast });
+        }
+      }
+      pairs.sort((a, b) => b.score - a.score);
+      if (pairs[0]) { top = pairs[0].top; glassBottom = pairs[0].bottom; }
+    }
+    result.edges.glassLeft = left; result.edges.glassTop = top; result.edges.glassBottom = glassBottom;
+    if (!left.valid || !top.valid || !glassBottom.valid) { result.reason = "actual-glass-edge-not-measurable"; return result; }
+    result.observed = { left: left.coordinate - origin.x, top: top.coordinate - origin.y,
+      bottom: glassBottom.coordinate - origin.y };
+    result.errorDIP = Object.fromEntries(["left", "top", "bottom"].map(edge => [edge, result.observed[edge] - expected[edge]]));
+    result.maximumAbsoluteErrorDIP = Math.max(...Object.values(result.errorDIP).map(Math.abs));
+    if (Math.abs((result.observed.bottom - result.observed.top) - expected.height) > 3) {
+      result.reason = "glass-height-template-mismatch"; return result;
+    }
+    const nativeFrame = frame.mainState && frame.mainState.windowFrame;
+    const display = this.recording.configuration.displayFrame;
+    if (nativeFrame && display && (Math.abs(nativeFrame.x - display.x - origin.x) > 1 ||
+        Math.abs(nativeFrame.y - display.y - origin.y) > 1)) {
+      result.reason = "window-origin-moved-requires-full-outline-calibration"; return result;
+    }
+    result.valid = true;
+    return result;
+  }
+
+  phase(timestamp) {
+    return (this.recording.marks || []).filter(mark => mark.hostSeconds <= timestamp && mark.kind === "phase")
+      .sort((a, b) => b.hostSeconds - a.hostSeconds)[0]?.label || "unmarked";
+  }
+
+  lag(measurement, history) {
+    if (!measurement.valid) return { valid: false, reason: measurement.reason };
+    const tolerance = this.options.toleranceDIP;
+    const candidates = history.filter(previous => previous.viewport &&
+      ["left", "top", "bottom"].every(edge => Math.abs(measurement.observed[edge] - previous.expected[edge]) <= tolerance));
+    if (!candidates.length) return { valid: false, reason: "no-previous-displayed-viewport-matches-actual-glass" };
+    const newest = candidates[candidates.length - 1];
+    return { valid: true, completeCaptureFrames: measurement.completeIndex - newest.completeIndex,
+      displayMilliseconds: (measurement.displayHostSeconds - newest.displayHostSeconds) * 1000,
+      matchedCompleteIndex: newest.completeIndex, ambiguousRepeatedViewport: candidates.length > 1,
+      interpretation: "minimum observed staleness relative to the latest matching captured viewport; capture frames are not display refresh counts" };
+  }
+
+  run() {
+    const configuration = this.recording.configuration;
+    if (!configuration.fixedCanvas || configuration.pixelsPerDisplayPoint !== 1 ||
+        configuration.rawPixelFormat !== "BGRA" || !configuration.rawPixelsAreLossless || !configuration.fixtureIncluded) {
+      throw new Error("Requires fixed 1px/DIP lossless BGRA display capture including the exact opaque fixture");
+    }
+    let previousDisplayTime = -Infinity;
+    for (const frame of this.recording.frames || []) {
+      if (!frame.rawFile) continue;
+      if (!Number.isFinite(frame.displayHostSeconds) || frame.displayHostSeconds <= 0 || frame.displayHostSeconds <= previousDisplayTime) {
+        this.failures.push({ completeIndex: frame.completeIndex, reason: "invalid-or-nonmonotonic-display-time" }); continue;
+      }
+      previousDisplayTime = frame.displayHostSeconds;
+      const rawPath = path.resolve(this.directory, frame.rawFile);
+      if (path.dirname(rawPath) !== path.resolve(this.directory)) throw new Error("Raw evidence must remain inside recording directory");
+      const bytes = fs.readFileSync(rawPath);
+      if (bytes.length !== frame.rawBytes) throw new Error(`Raw length mismatch: ${frame.rawFile}`);
+      const measured = this.measure(frame, bytes);
+      measured.previousCompleteFrameIntervalMilliseconds = this.frames.length ?
+        (measured.displayHostSeconds - this.frames[this.frames.length - 1].displayHostSeconds) * 1000 : null;
+      measured.lag = this.lag(measured, [...this.frames, measured].filter(value =>
+        measured.displayHostSeconds - value.displayHostSeconds <= 0.5));
+      this.frames.push(measured);
+    }
+    const valid = this.frames.filter(frame => frame.valid);
+    const changing = valid.filter((frame, index) => index && Math.max(Math.abs(frame.viewport.width - valid[index - 1].viewport.width),
+      Math.abs(frame.viewport.height - valid[index - 1].viewport.height)) > 0.5);
+    const validLag = changing.filter(frame => frame.lag.valid && !frame.lag.ambiguousRepeatedViewport);
+    const statusCounts = {};
+    for (const frame of this.recording.frames || []) statusCounts[frame.status] = (statusCounts[frame.status] || 0) + 1;
+    const phases = {};
+    for (const frame of this.frames) {
+      const phase = phases[frame.phase] ||= { measured: 0, valid: 0, errorsDIP: [] };
+      phase.measured++; if (frame.valid) { phase.valid++; phase.errorsDIP.push(frame.maximumAbsoluteErrorDIP); }
+    }
+    for (const phase of Object.values(phases)) {
+      phase.maximumErrorDIP = phase.errorsDIP.length ? Math.max(...phase.errorsDIP) : null;
+      phase.p95ErrorDIP = P0OpticalAnalyzer.percentile(phase.errorsDIP, 0.95); delete phase.errorsDIP;
+    }
+    const gateReasons = [];
+    if (this.recording.error) gateReasons.push("recorder-reported-error");
+    if (this.failures.length) gateReasons.push("invalid-display-time");
+    if (valid.length !== this.frames.length) gateReasons.push("some-frames-have-unmeasurable-pixel-boundaries");
+    if (changing.length < 30) gateReasons.push("fewer-than-30-changing-captured-viewports");
+    if (validLag.length !== changing.length) gateReasons.push("ambiguous-or-unmatched-changing-frame-lag");
+    if (changing.some(frame => frame.previousCompleteFrameIntervalMilliseconds > 1000 / 30 + 0.1))
+      gateReasons.push("changing-viewports-have-capture-gaps-longer-than-two-requested-refresh-intervals");
+    const rawMetadata = (this.recording.frames || []).filter(frame => frame.rawFile);
+    const timingSummary = values => ({ minimum: values.length ? Math.min(...values) : null,
+      median: P0OpticalAnalyzer.median(values), p95: P0OpticalAnalyzer.percentile(values, 0.95),
+      maximum: values.length ? Math.max(...values) : null });
+    const p95 = gateReasons.length ? null : P0OpticalAnalyzer.percentile(validLag.map(frame => frame.lag.displayMilliseconds), 0.95);
+    return { schemaVersion: 1, analyzer: "pupu-liquid-glass-p0-optical", generatedAt: new Date().toISOString(),
+      scope: "offline actual WindowServer-composited pixel boundary measurement; no native geometry substituted for pixels",
+      assumptions: ["Frameless opaque PuPu window root bounds equal its outer client dimensions",
+        "Window top-left remains fixed; initial public WindowServer frame anchors origin",
+        "Regular glass with foreground hidden lies over the blank sidebar; fixture is opaque and light",
+        "1 captured pixel per display point gives about 0.5–1 DIP segmentation uncertainty",
+        "Capture displayTime measures WindowServer display, not physical monitor photon arrival"],
+      rawFrames: this.frames.length, validFrames: valid.length, invalidFrames: this.frames.length - valid.length,
+      distinctCapturedSizes: new Set(valid.map(frame => `${frame.viewport.width.toFixed(1)}x${frame.viewport.height.toFixed(1)}`)).size,
+      changingCapturedViewports: changing.length, statusCounts, timestampFailures: this.failures,
+      instrumentation: {
+        completeDisplayIntervalMilliseconds: timingSummary(this.frames.map(frame => frame.previousCompleteFrameIntervalMilliseconds)
+          .filter(value => value !== null)),
+        callbackMilliseconds: timingSummary(rawMetadata.map(frame => frame.callbackDurationMilliseconds).filter(Number.isFinite)),
+        receiptMinusDisplayMilliseconds: timingSummary(rawMetadata.map(frame =>
+          (frame.receiptHostSeconds - frame.displayHostSeconds) * 1000).filter(Number.isFinite)),
+        displayTimestampCaveat: "WindowServer display timestamp can be slightly future-dated relative to callback receipt; no physical display or native-to-photon latency is inferred",
+        captureObserverEffect: "Raw file writes and audit H264 encoding are measurement overhead; production is not instrumented" },
+      maximumPixelAlignmentErrorDIP: valid.length ? Math.max(...valid.map(frame => frame.maximumAbsoluteErrorDIP)) : null,
+      p95PixelAlignmentErrorDIP: P0OpticalAnalyzer.percentile(valid.map(frame => frame.maximumAbsoluteErrorDIP), 0.95),
+      withinOneDIPFrames: valid.filter(frame => frame.maximumAbsoluteErrorDIP <= 1).length,
+      phases, p95VisualFollow: { status: gateReasons.length ? "INCONCLUSIVE" : "MEASURED",
+        milliseconds: p95, completeCaptureFrames: gateReasons.length ? null :
+          P0OpticalAnalyzer.percentile(validLag.map(frame => frame.lag.completeCaptureFrames), 0.95),
+        gateReasons, nativeCallbackToPaintMilliseconds: null,
+        meaning: "minimum optical staleness relative to pixel-derived captured viewport; excludes ambiguous repeated states explicitly",
+        limitation: "Coalesced native intermediate states and unseen display refreshes are not assigned fabricated paint latency" }, frames: this.frames };
+  }
+}
+
+if (require.main === module) {
+  const source = process.argv[2];
+  if (!source) throw new Error("Usage: node analyze-optical.cjs /absolute/recording.json [output.json]");
+  const sourcePath = path.resolve(source);
+  const recordingBytes = fs.readFileSync(sourcePath);
+  const analysis = new P0OpticalAnalyzer(JSON.parse(recordingBytes), path.dirname(sourcePath)).run();
+  analysis.recordingSHA256 = crypto.createHash("sha256").update(recordingBytes).digest("hex");
+  const output = path.resolve(process.argv[3] || path.join(path.dirname(sourcePath), "optical-analysis.json"));
+  fs.writeFileSync(output, `${JSON.stringify(analysis, null, 2)}\n`, { flag: "wx" });
+  console.log(JSON.stringify({ output, rawFrames: analysis.rawFrames, validFrames: analysis.validFrames,
+    maximumPixelAlignmentErrorDIP: analysis.maximumPixelAlignmentErrorDIP, p95VisualFollow: analysis.p95VisualFollow }));
+}
+
+module.exports = { P0OpticalAnalyzer };

@@ -1,0 +1,8 @@
+diff --git a/src/COMPONENTs/chat-bubble/components/assistant_markdown_metrics.js b/src/COMPONENTs/chat-bubble/components/assistant_markdown_metrics.js
+new file mode 100644
+index 0000000..c96880e
+--- /dev/null
++++ b/src/COMPONENTs/chat-bubble/components/assistant_markdown_metrics.js
+@@ -0,0 +1,2 @@
++export const ASSISTANT_MARKDOWN_FONT_SIZE = 14;
++export const ASSISTANT_MARKDOWN_LINE_HEIGHT = 1.6;

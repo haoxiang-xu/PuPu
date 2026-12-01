@@ -1,0 +1,15 @@
+diff --git a/src/SERVICEs/settings_quit_drain.test.js b/src/SERVICEs/settings_quit_drain.test.js
+index b8307d39..375d8c35 100644
+--- a/src/SERVICEs/settings_quit_drain.test.js
++++ b/src/SERVICEs/settings_quit_drain.test.js
+@@ -238,8 +238,8 @@ describe("settings quit drain renderer controller", () => {
+         },
+       ),
+     ).resolves.toMatchObject({
+-      ok: true,
+-      status: "legacy-only",
++      ok: false,
++      status: "session-only",
+     });
+   });
+ 

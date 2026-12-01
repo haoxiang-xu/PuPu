@@ -1,0 +1,583 @@
+// #398 final-compositor test instrumentation. Never a production backdrop source.
+// Only ScreenCaptureKit's current-process enumeration is used; there is no TCC request.
+#import <AppKit/AppKit.h>
+#import <ScreenCaptureKit/ScreenCaptureKit.h>
+#import <AVFoundation/AVFoundation.h>
+#import <CoreMedia/CoreMedia.h>
+#import <CoreVideo/CoreVideo.h>
+#import <QuartzCore/QuartzCore.h>
+#import <node_api.h>
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <unistd.h>
+
+static NSDictionary *P0VisualRect(CGRect rect) {
+  return @{ @"x": @(rect.origin.x), @"y": @(rect.origin.y),
+    @"width": @(rect.size.width), @"height": @(rect.size.height) };
+}
+
+static CGRect P0VisualReadRect(id value) {
+  if ([value isKindOfClass:NSValue.class]) return [value rectValue];
+  if ([value isKindOfClass:NSDictionary.class]) {
+    CGRect result = CGRectZero;
+    CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)value, &result);
+    return result;
+  }
+  return CGRectZero;
+}
+
+static void P0VisualWriteJSON(NSString *file, id value) {
+  NSError *error = nil;
+  NSData *data = [NSJSONSerialization dataWithJSONObject:value options:NSJSONWritingPrettyPrinted error:&error];
+  if (!data || ![data writeToFile:file options:NSDataWritingAtomic error:&error])
+    NSLog(@"P0 visual evidence write failed: %@", error.localizedDescription);
+}
+
+@interface P0VisualRecorder : NSObject <SCStreamOutput, SCStreamDelegate>
+@property(nonatomic, strong) dispatch_queue_t queue;
+@property(nonatomic, strong) SCStream *stream;
+@property(nonatomic, strong) AVAssetWriter *writer;
+@property(nonatomic, strong) AVAssetWriterInput *videoInput;
+@property(nonatomic, strong) AVAssetWriterInputPixelBufferAdaptor *adaptor;
+@property(atomic, copy) NSString *state;
+@property(nonatomic, copy) NSString *outputDirectory;
+@property(nonatomic, copy) NSString *mode;
+@property(atomic, copy) NSString *errorText;
+@property(nonatomic, strong) NSMutableArray *frames;
+@property(nonatomic, strong) NSMutableArray *marks;
+@property(nonatomic, strong) NSArray *rois;
+@property(atomic, strong) NSDictionary *configurationEvidence;
+@property(atomic, strong) NSDictionary *mainState;
+@property(nonatomic, strong) NSMutableArray *observers;
+@property(nonatomic) NSInteger targetWindowNumber;
+@property(nonatomic) NSInteger fixtureWindowNumber;
+@property(atomic) NSUInteger width;
+@property(atomic) NSUInteger height;
+@property(atomic) NSUInteger completeFrames;
+@property(atomic) NSUInteger receivedFrames;
+@property(atomic) NSUInteger videoDrops;
+@property(atomic) NSUInteger rawBytes;
+@property(nonatomic) BOOL writerSessionStarted;
+@property(atomic) BOOL stopRequested;
+@property(nonatomic) BOOL finishRequested;
+@property(nonatomic) double beganHostSeconds;
+@property(nonatomic) CGRect initialAppFrame;
+@property(nonatomic) CGRect initialGlassFrame;
+- (NSDictionary *)snapshot;
+- (void)prepare;
+- (void)requestStop:(NSString *)reason;
+- (void)finish;
+- (void)observeOwnWindow:(NSWindow *)window;
+@end
+
+static P0VisualRecorder *P0VisualActive;
+
+@implementation P0VisualRecorder
+- (instancetype)init {
+  if ((self = [super init])) {
+    _queue = dispatch_queue_create("pupu.p0.visual.recorder", DISPATCH_QUEUE_SERIAL);
+    _frames = [NSMutableArray array];
+    _marks = [NSMutableArray array];
+    _observers = [NSMutableArray array];
+    _state = @"starting";
+    _errorText = @"";
+    _beganHostSeconds = CACurrentMediaTime();
+  }
+  return self;
+}
+
+- (void)observeOwnWindow:(NSWindow *)window {
+  __weak P0VisualRecorder *weakSelf = self;
+  __weak NSWindow *weakWindow = window;
+  void (^update)(void) = ^{
+    P0VisualRecorder *recorder = weakSelf;
+    NSWindow *target = weakWindow;
+    if (!recorder || !target) return;
+    NSRect frame = target.frame;
+    CGFloat primaryHeight = NSScreen.screens.firstObject.frame.size.height;
+    recorder.mainState = @{ @"observedHostSeconds": @(CACurrentMediaTime()),
+      @"key": @(target.isKeyWindow), @"main": @(target.isMainWindow),
+      @"applicationActive": @(NSApp.isActive), @"visible": @(target.isVisible),
+      @"inLiveResize": @(target.inLiveResize),
+      @"windowFrame": P0VisualRect(CGRectMake(frame.origin.x, primaryHeight-NSMaxY(frame), frame.size.width, frame.size.height)),
+      @"rootBounds": P0VisualRect(target.contentView.bounds) };
+  };
+  update();
+  NSArray *names = @[NSWindowDidResizeNotification, NSWindowDidMoveNotification,
+    NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification,
+    NSWindowDidBecomeMainNotification, NSWindowDidResignMainNotification,
+    NSWindowWillStartLiveResizeNotification, NSWindowDidEndLiveResizeNotification];
+  for (NSString *name in names) {
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:name object:window queue:nil
+      usingBlock:^(NSNotification *notification) { update(); }];
+    [self.observers addObject:observer];
+  }
+  for (NSString *name in @[NSApplicationDidBecomeActiveNotification, NSApplicationDidResignActiveNotification]) {
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:name object:NSApp queue:nil
+      usingBlock:^(NSNotification *notification) { update(); }];
+    [self.observers addObject:observer];
+  }
+}
+
+- (void)dealloc {
+  for (id observer in _observers) [NSNotificationCenter.defaultCenter removeObserver:observer];
+}
+
+- (NSDictionary *)snapshot {
+  @synchronized (self) {
+    return @{ @"state": self.state ?: @"failed", @"mode": self.mode ?: @"",
+      @"outputDirectory": self.outputDirectory ?: @"", @"error": self.errorText ?: @"",
+      @"targetWindowNumber": @(self.targetWindowNumber),
+      @"fixtureWindowNumber": @(self.fixtureWindowNumber),
+      @"canvasWidth": @(self.width), @"canvasHeight": @(self.height),
+      @"receivedFrames": @(self.receivedFrames), @"completeFrames": @(self.completeFrames),
+      @"videoDrops": @(self.videoDrops), @"rawBytes": @(self.rawBytes),
+      @"marks": [self.marks copy], @"configuration": self.configurationEvidence ?: @{},
+      @"mainState": self.mainState ?: @{},
+      @"captureScope": @"current-process windows only", @"desktopPixelsCaptured": @NO,
+      @"isProductionBackdropSource": @NO };
+  }
+}
+
+- (void)prepare {
+  [SCShareableContent getCurrentProcessShareableContentWithCompletionHandler:
+    ^(SCShareableContent *content, NSError *error) {
+      dispatch_async(self.queue, ^{
+        @autoreleasepool {
+          if (self.stopRequested) { [self finish]; return; }
+          if (error || !content) {
+            self.errorText = error.localizedDescription ?: @"No current-process shareable content";
+            [self finish]; return;
+          }
+          SCWindow *target = nil;
+          SCWindow *fixture = nil;
+          for (SCWindow *window in content.windows) {
+            if (window.owningApplication.processID != getpid()) continue;
+            if (window.windowID == self.targetWindowNumber) target = window;
+            if (self.fixtureWindowNumber && window.windowID == self.fixtureWindowNumber) fixture = window;
+          }
+          if (!target || (self.fixtureWindowNumber && !fixture)) {
+            self.errorText = @"Requested own window is absent from current-process shareable content";
+            [self finish]; return;
+          }
+          SCDisplay *display = nil;
+          CGFloat intersectionArea = 0;
+          for (SCDisplay *candidate in content.displays) {
+            CGRect intersection = CGRectIntersection(candidate.frame, target.frame);
+            CGFloat area = intersection.size.width * intersection.size.height;
+            if (!CGRectIsNull(intersection) && area > intersectionArea) {
+              display = candidate; intersectionArea = area;
+            }
+          }
+          SCContentFilter *filter = nil;
+          CGRect source;
+          BOOL displayMode = [@[@"display", @"display-isolation"] containsObject:self.mode];
+          if (displayMode && display) {
+            NSArray *included = fixture ? @[target, fixture] : @[target];
+            filter = [[SCContentFilter alloc] initWithDisplay:display includingWindows:included];
+            // Fixed display origin and 1 pixel per point; a resize never rescales the canvas.
+            self.width = (NSUInteger)display.width & ~1UL;
+            self.height = (NSUInteger)display.height & ~1UL;
+            source = CGRectMake(0, 0, self.width, self.height);
+            self.initialAppFrame = CGRectOffset(target.frame, -display.frame.origin.x, -display.frame.origin.y);
+            self.initialGlassFrame = CGRectOffset(self.initialGlassFrame, -display.frame.origin.x, -display.frame.origin.y);
+          } else if ([self.mode isEqualToString:@"window"] && !fixture) {
+            filter = [[SCContentFilter alloc] initWithDesktopIndependentWindow:target];
+            self.width = ((NSUInteger)std::ceil(target.frame.size.width) + 1) & ~1UL;
+            self.height = ((NSUInteger)std::ceil(target.frame.size.height) + 1) & ~1UL;
+            source = CGRectMake(0, 0, target.frame.size.width, target.frame.size.height);
+            self.initialGlassFrame = CGRectOffset(self.initialGlassFrame, -target.frame.origin.x, -target.frame.origin.y);
+            self.initialAppFrame = CGRectMake(0, 0, target.frame.size.width, target.frame.size.height);
+          } else {
+            self.errorText = @"Fixed-display current-process capture unavailable; no broader permission fallback";
+            [self finish]; return;
+          }
+          filter.includeMenuBar = NO;
+          SCStreamConfiguration *configuration = [SCStreamConfiguration new];
+          configuration.width = self.width;
+          configuration.height = self.height;
+          configuration.sourceRect = source;
+          configuration.destinationRect = CGRectMake(0, 0, self.width, self.height);
+          configuration.minimumFrameInterval = CMTimeMake(1, 60);
+          configuration.pixelFormat = kCVPixelFormatType_32BGRA;
+          configuration.queueDepth = 6;
+          configuration.scalesToFit = NO;
+          configuration.preservesAspectRatio = YES;
+          configuration.showsCursor = NO;
+          configuration.capturesAudio = NO;
+          if (@available(macOS 15.0, *)) configuration.captureMicrophone = NO;
+          configuration.includeChildWindows = NO;
+          configuration.ignoreShadowsDisplay = YES;
+          configuration.ignoreShadowsSingleWindow = YES;
+          configuration.captureResolution = SCCaptureResolutionNominal;
+          configuration.colorSpaceName = kCGColorSpaceSRGB;
+          if (@available(macOS 15.0, *)) configuration.captureDynamicRange = SCCaptureDynamicRangeSDR;
+
+          CGRect canvas = CGRectMake(0, 0, self.width, self.height);
+          // Fixed lossless regions surround both observed glass and real window borders.
+          // A result outside these regions is explicitly unmeasured, never inferred from a model.
+          NSArray *candidateRects = @[
+            @{ @"role": @"glass-and-panel", @"rect": [NSValue valueWithRect:CGRectInset(self.initialGlassFrame, -170, -170)] },
+            @{ @"role": @"right-window-edge", @"rect": [NSValue valueWithRect:CGRectMake(CGRectGetMaxX(self.initialAppFrame)-256,
+              CGRectGetMinY(self.initialAppFrame)+56, 384, 48)] },
+            @{ @"role": @"bottom-window-edge", @"rect": [NSValue valueWithRect:CGRectMake(CGRectGetMinX(self.initialAppFrame)+56,
+              CGRectGetMaxY(self.initialAppFrame)-256, 48, 384)] }
+          ];
+          NSMutableArray *rois = [NSMutableArray array];
+          NSUInteger offset = 0;
+          for (NSDictionary *candidate in candidateRects) {
+            CGRect crop = CGRectIntersection(CGRectIntegral([candidate[@"rect"] rectValue]), canvas);
+            if (CGRectIsNull(crop) || CGRectIsEmpty(crop)) continue;
+            NSUInteger rowStride = (NSUInteger)crop.size.width * 4;
+            NSUInteger bytes = rowStride * (NSUInteger)crop.size.height;
+            NSMutableDictionary *roi = [P0VisualRect(crop) mutableCopy];
+            [roi addEntriesFromDictionary:@{ @"role": candidate[@"role"], @"rowStride": @(rowStride),
+              @"offsetBytes": @(offset), @"byteLength": @(bytes) }];
+            [rois addObject:roi]; offset += bytes;
+          }
+          self.rois = rois;
+          self.configurationEvidence = @{ @"filter": self.mode,
+            @"fixedCanvas": @(displayMode),
+            @"pixelsPerDisplayPoint": @1, @"requestedHz": @60, @"queueDepth": @6,
+            @"sourceRect": P0VisualRect(source), @"displayFrame": display ? P0VisualRect(display.frame) : @{},
+            @"displayID": display ? @(display.displayID) : @0,
+            @"initialWindowFrame": P0VisualRect(self.initialAppFrame),
+            @"initialGlassAndPanelFrame": P0VisualRect(self.initialGlassFrame),
+            @"rois": rois, @"rawPixelFormat": @"BGRA", @"rawLayout": @"concatenated top-down tightly packed ROI rows",
+            @"windowEdgeProbeLocalBand": @{ @"minimum": @56, @"maximum": @104 },
+            @"rawPixelsAreLossless": @YES, @"videoIsMeasurementSource": @NO,
+            @"rawSampleEveryNCompleteFrames": @([self.mode isEqualToString:@"display-isolation"] ? 6 : 1),
+            @"rawRequestedHz": @([self.mode isEqualToString:@"display-isolation"] ? 10 : 60),
+            @"videoCodec": @"H264", @"videoBitrate": @80000000,
+            @"maximumCompleteFrames": @([self.mode isEqualToString:@"display-isolation"] ? 3600 : 900),
+            @"maximumReceivedFrames": @([self.mode isEqualToString:@"display-isolation"] ? 6000 : 2000),
+            @"maximumDurationSeconds": @120,
+            @"maximumRawBytes": @3000000000ULL, @"audio": @NO, @"microphone": @NO,
+            @"cursor": @NO, @"desktop": @NO, @"dock": @NO,
+            @"fixtureIncluded": @(fixture != nil), @"currentProcessEnumerationOnly": @YES };
+          NSError *writerError = nil;
+          self.writer = [[AVAssetWriter alloc] initWithURL:
+            [NSURL fileURLWithPath:[self.outputDirectory stringByAppendingPathComponent:@"composite.mp4"]]
+            fileType:AVFileTypeMPEG4 error:&writerError];
+          self.videoInput = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:@{
+            AVVideoCodecKey: AVVideoCodecTypeH264, AVVideoWidthKey: @(self.width), AVVideoHeightKey: @(self.height),
+            AVVideoCompressionPropertiesKey: @{ AVVideoAverageBitRateKey: @80000000,
+              AVVideoExpectedSourceFrameRateKey: @60, AVVideoMaxKeyFrameIntervalKey: @60,
+              AVVideoAllowFrameReorderingKey: @NO } }];
+          self.videoInput.expectsMediaDataInRealTime = YES;
+          self.adaptor = [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:self.videoInput
+            sourcePixelBufferAttributes:@{ (NSString *)kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA),
+              (NSString *)kCVPixelBufferWidthKey: @(self.width), (NSString *)kCVPixelBufferHeightKey: @(self.height) }];
+          if (!self.writer || ![self.writer canAddInput:self.videoInput]) {
+            self.errorText = writerError.localizedDescription ?: @"Video input unavailable";
+            [self finish]; return;
+          }
+          [self.writer addInput:self.videoInput];
+          if (![self.writer startWriting]) {
+            self.errorText = self.writer.error.localizedDescription ?: @"Video writer failed to start";
+            [self finish]; return;
+          }
+          self.stream = [[SCStream alloc] initWithFilter:filter configuration:configuration delegate:self];
+          NSError *streamError = nil;
+          if (![self.stream addStreamOutput:self type:SCStreamOutputTypeScreen sampleHandlerQueue:self.queue error:&streamError]) {
+            self.errorText = streamError.localizedDescription ?: @"Unable to add screen output";
+            [self finish]; return;
+          }
+          [self.stream startCaptureWithCompletionHandler:^(NSError *startError) {
+            dispatch_async(self.queue, ^{
+              if (startError) {
+                self.errorText = startError.localizedDescription;
+                [self finish];
+              } else {
+                @synchronized(self) { if (!self.stopRequested) self.state = @"recording"; }
+                if (self.stopRequested) [self requestStop:@"stop-during-start"];
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120*NSEC_PER_SEC), self.queue, ^{
+                  if ([self.state isEqualToString:@"recording"]) [self requestStop:@"duration-cap"];
+                });
+              }
+            });
+          }];
+          P0VisualWriteJSON([self.outputDirectory stringByAppendingPathComponent:@"configuration.json"], self.configurationEvidence);
+        }
+      });
+    }];
+}
+
+- (void)stream:(SCStream *)stream didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer ofType:(SCStreamOutputType)type {
+  @autoreleasepool {
+    if (type != SCStreamOutputTypeScreen || self.stopRequested || !CMSampleBufferIsValid(sampleBuffer)) return;
+    double receipt = CACurrentMediaTime();
+    NSArray *attachments = (__bridge NSArray *)CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, NO);
+    NSDictionary *info = attachments.firstObject ?: @{};
+    NSInteger frameStatus = [info[SCStreamFrameInfoStatus] isKindOfClass:NSNumber.class]
+      ? [info[SCStreamFrameInfoStatus] integerValue] : -1;
+    uint64_t displayTicks = [info[SCStreamFrameInfoDisplayTime] unsignedLongLongValue];
+    CMTime pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
+    double ptsSeconds = CMTimeGetSeconds(pts);
+    NSMutableDictionary *frame = [@{ @"receivedIndex": @(self.receivedFrames++), @"status": @(frameStatus),
+      @"samplePTSSeconds": @(std::isfinite(ptsSeconds) ? ptsSeconds : 0),
+      @"samplePTSValid": @(CMTIME_IS_NUMERIC(pts) && std::isfinite(ptsSeconds)), @"displayMachTicks": @(displayTicks),
+      @"displayHostSeconds": @(displayTicks ? CMTimeGetSeconds(CMClockMakeHostTimeFromSystemUnits(displayTicks)) : 0),
+      @"receiptHostSeconds": @(receipt), @"scaleFactor": info[SCStreamFrameInfoScaleFactor] ?: @0,
+      @"contentScale": info[SCStreamFrameInfoContentScale] ?: @0,
+      @"contentRect": P0VisualRect(P0VisualReadRect(info[SCStreamFrameInfoContentRect])),
+      @"boundingRect": P0VisualRect(P0VisualReadRect(info[SCStreamFrameInfoBoundingRect])),
+      @"screenRect": P0VisualRect(P0VisualReadRect(info[SCStreamFrameInfoScreenRect])) } mutableCopy];
+    frame[@"mainState"] = self.mainState ?: @{};
+    CVPixelBufferRef pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer);
+    if (frameStatus == SCFrameStatusComplete && pixelBuffer) {
+      NSUInteger completeIndex = self.completeFrames;
+      BOOL rawSaved = ![self.mode isEqualToString:@"display-isolation"] || completeIndex % 6 == 0;
+      NSUInteger frameBytes = 0;
+      for (NSDictionary *roi in self.rois) frameBytes += [roi[@"byteLength"] unsignedIntegerValue];
+      if (rawSaved && self.rawBytes + frameBytes > 3000000000ULL) {
+        [self requestStop:@"raw-byte-cap"]; return;
+      }
+      if (CVPixelBufferGetWidth(pixelBuffer) != self.width || CVPixelBufferGetHeight(pixelBuffer) != self.height ||
+          CVPixelBufferGetPixelFormatType(pixelBuffer) != kCVPixelFormatType_32BGRA ||
+          !CMTIME_IS_NUMERIC(pts) || !std::isfinite(ptsSeconds)) {
+        self.errorText = @"Unexpected capture buffer dimensions or pixel format";
+        [self requestStop:@"buffer-contract-failure"]; return;
+      }
+      NSUInteger writtenBytes = 0;
+      if (rawSaved) {
+        NSString *rawFile = [NSString stringWithFormat:@"frame-%06lu.bgra", (unsigned long)completeIndex];
+        NSString *rawPath = [self.outputDirectory stringByAppendingPathComponent:rawFile];
+        CVReturn locked = CVPixelBufferLockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
+        FILE *file = locked == kCVReturnSuccess ? fopen(rawPath.fileSystemRepresentation, "wbx") : nullptr;
+        BOOL writeSucceeded = file != nullptr;
+        if (file) {
+          const uint8_t *base = (const uint8_t *)CVPixelBufferGetBaseAddress(pixelBuffer);
+          size_t sourceStride = CVPixelBufferGetBytesPerRow(pixelBuffer);
+          for (NSDictionary *roi in self.rois) {
+            NSUInteger x = [roi[@"x"] unsignedIntegerValue], y = [roi[@"y"] unsignedIntegerValue];
+            NSUInteger rowStride = [roi[@"rowStride"] unsignedIntegerValue], rows = [roi[@"height"] unsignedIntegerValue];
+            for (NSUInteger row = 0; row < rows; ++row) {
+              size_t written = fwrite(base + (y+row)*sourceStride + x*4, 1, rowStride, file);
+              writtenBytes += written;
+              if (written != rowStride) { writeSucceeded = NO; break; }
+            }
+            if (!writeSucceeded) break;
+          }
+          if (fclose(file) != 0) writeSucceeded = NO;
+        }
+        if (locked == kCVReturnSuccess) CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
+        if (!writeSucceeded) {
+          self.errorText = @"Lossless ROI evidence could not be written";
+          [self requestStop:@"raw-write-failure"]; return;
+        }
+        self.rawBytes += writtenBytes;
+        frame[@"rawFile"] = rawFile;
+      }
+      if (!self.writerSessionStarted) {
+        [self.writer startSessionAtSourceTime:pts];
+        self.writerSessionStarted = YES;
+      }
+      BOOL videoWritten = self.videoInput.readyForMoreMediaData && [self.adaptor appendPixelBuffer:pixelBuffer withPresentationTime:pts];
+      if (!videoWritten) ++self.videoDrops;
+      frame[@"completeIndex"] = @(completeIndex);
+      frame[@"canvasWidth"] = @(self.width); frame[@"canvasHeight"] = @(self.height);
+      frame[@"rawSaved"] = @(rawSaved); frame[@"rawBytes"] = @(writtenBytes);
+      frame[@"rois"] = self.rois; frame[@"videoWritten"] = @(videoWritten);
+      ++self.completeFrames;
+    }
+    frame[@"callbackDurationMilliseconds"] = @((CACurrentMediaTime()-receipt)*1000);
+    @synchronized(self) { [self.frames addObject:frame]; }
+    NSUInteger completeLimit = [self.mode isEqualToString:@"display-isolation"] ? 3600 : 900;
+    NSUInteger receivedLimit = [self.mode isEqualToString:@"display-isolation"] ? 6000 : 2000;
+    if (self.completeFrames >= completeLimit || self.receivedFrames >= receivedLimit || self.rawBytes >= 3000000000ULL)
+      [self requestStop:@"bounded-evidence-cap"];
+  }
+}
+
+- (void)stream:(SCStream *)stream didStopWithError:(NSError *)error {
+  dispatch_async(self.queue, ^{
+    self.errorText = error.localizedDescription ?: @"Capture stopped unexpectedly";
+    [self requestStop:@"capture-error"];
+  });
+}
+
+- (void)requestStop:(NSString *)reason {
+  @synchronized(self) {
+    if ([self.state isEqualToString:@"stopped"] || [self.state isEqualToString:@"failed"] || self.stopRequested) return;
+    self.stopRequested = YES;
+    self.state = @"stopping";
+    [self.marks addObject:@{ @"label": reason, @"hostSeconds": @(CACurrentMediaTime()), @"kind": @"stop" }];
+  }
+  if (self.stream) {
+    [self.stream stopCaptureWithCompletionHandler:^(NSError *error) {
+      dispatch_async(self.queue, ^{
+        if (error && !self.errorText.length) self.errorText = error.localizedDescription;
+        [self finish];
+      });
+    }];
+  } else [self finish];
+}
+
+- (void)finish {
+  if (self.finishRequested) return;
+  self.finishRequested = YES;
+  if ([self.state isEqualToString:@"stopped"] || [self.state isEqualToString:@"failed"]) return;
+  if (self.writer && self.writer.status == AVAssetWriterStatusWriting && self.writerSessionStarted) {
+    [self.videoInput markAsFinished];
+    [self.writer finishWritingWithCompletionHandler:^{
+      dispatch_async(self.queue, ^{
+        if (self.writer.status == AVAssetWriterStatusFailed && !self.errorText.length)
+          self.errorText = self.writer.error.localizedDescription ?: @"Video finish failed";
+        @synchronized(self) { self.state = self.errorText.length ? @"failed" : @"stopped"; }
+        NSMutableDictionary *evidence = [[self snapshot] mutableCopy];
+        @synchronized(self) { evidence[@"frames"] = [self.frames copy]; }
+        evidence[@"finishedHostSeconds"] = @(CACurrentMediaTime());
+        P0VisualWriteJSON([self.outputDirectory stringByAppendingPathComponent:@"recording.json"], evidence);
+        self.stream = nil;
+      });
+    }];
+  } else {
+    if (self.writer.status == AVAssetWriterStatusWriting) [self.writer cancelWriting];
+    @synchronized(self) { self.state = self.errorText.length ? @"failed" : @"stopped"; }
+    NSMutableDictionary *evidence = [[self snapshot] mutableCopy];
+    @synchronized(self) { evidence[@"frames"] = [self.frames copy]; }
+    evidence[@"finishedHostSeconds"] = @(CACurrentMediaTime());
+    P0VisualWriteJSON([self.outputDirectory stringByAppendingPathComponent:@"recording.json"], evidence);
+    self.stream = nil;
+  }
+}
+@end
+
+static napi_value P0VisualJSON(napi_env env, id object) {
+  NSError *error = nil;
+  NSData *data = [NSJSONSerialization dataWithJSONObject:object options:0 error:&error];
+  if (!data) { napi_throw_error(env, nullptr, "Visual status JSON serialization failed"); return nullptr; }
+  napi_value result;
+  napi_create_string_utf8(env, (const char *)data.bytes, data.length, &result);
+  return result;
+}
+
+static NSString *P0VisualString(napi_env env, napi_value value, size_t maximum) {
+  napi_valuetype type;
+  size_t length = 0;
+  if (napi_typeof(env, value, &type) != napi_ok || type != napi_string ||
+      napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok || length > maximum) return nil;
+  char *bytes = (char *)calloc(length+1, 1);
+  if (!bytes) return nil;
+  napi_get_value_string_utf8(env, value, bytes, length+1, &length);
+  NSString *result = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
+  free(bytes);
+  return result;
+}
+
+static NSWindow *P0VisualOwnWindow(int64_t number) {
+  if (number <= 0 || number > UINT32_MAX) return nil;
+  for (NSWindow *window in NSApp.windows) if (window.windowNumber == number) return window;
+  return nil;
+}
+
+static napi_value P0VisualBegin(napi_env env, napi_callback_info info) {
+  @autoreleasepool {
+    if (!NSThread.isMainThread) { napi_throw_error(env, nullptr, "Begin requires AppKit main thread"); return nullptr; }
+    napi_value arguments[4]; size_t count = 4;
+    napi_get_cb_info(env, info, &count, arguments, nullptr, nullptr);
+    int64_t windowNumber = 0, fixtureNumber = 0;
+    if (count < 3 || napi_get_value_int64(env, arguments[0], &windowNumber) != napi_ok ||
+        (count == 4 && napi_get_value_int64(env, arguments[3], &fixtureNumber) != napi_ok)) {
+      napi_throw_type_error(env, nullptr, "begin(windowNumber, outputDirectory, mode, fixtureWindowNumber=0)"); return nullptr;
+    }
+    NSWindow *window = P0VisualOwnWindow(windowNumber);
+    NSWindow *fixture = fixtureNumber ? P0VisualOwnWindow(fixtureNumber) : nil;
+    if (!window || (fixtureNumber && (!fixture || fixture == window))) {
+      napi_throw_range_error(env, nullptr, "Only distinct currently owned NSWindow numbers are accepted"); return nullptr;
+    }
+    NSString *directory = P0VisualString(env, arguments[1], 4096);
+    NSString *mode = P0VisualString(env, arguments[2], 24);
+    if (!directory || !directory.isAbsolutePath ||
+        (![@[@"display", @"display-isolation", @"window"] containsObject:mode]) ||
+        ([mode isEqualToString:@"window"] && fixtureNumber)) {
+      napi_throw_type_error(env, nullptr, "Absolute evidence directory and display/display-isolation/window mode required"); return nullptr;
+    }
+    NSString *allowed = [@P0_VISUAL_ALLOWED_ROOT stringByResolvingSymlinksInPath];
+    NSString *resolved = [directory.stringByStandardizingPath stringByResolvingSymlinksInPath];
+    if (![resolved hasPrefix:[allowed stringByAppendingString:@"/"]] ||
+        [NSFileManager.defaultManager fileExistsAtPath:resolved]) {
+      napi_throw_range_error(env, nullptr, "A new evidence directory inside the compiled P0 evidence root is required"); return nullptr;
+    }
+    if (P0VisualActive && ![@[@"stopped", @"failed"] containsObject:P0VisualActive.state]) {
+      napi_throw_error(env, nullptr, "An own-window recording is already active"); return nullptr;
+    }
+    NSError *error = nil;
+    if (![NSFileManager.defaultManager createDirectoryAtPath:resolved withIntermediateDirectories:YES
+       attributes:@{NSFilePosixPermissions: @0700} error:&error]) {
+      napi_throw_error(env, nullptr, "Cannot create evidence directory"); return nullptr;
+    }
+    P0VisualRecorder *recorder = [P0VisualRecorder new];
+    recorder.targetWindowNumber = windowNumber; recorder.fixtureWindowNumber = fixtureNumber;
+    recorder.outputDirectory = resolved; recorder.mode = mode;
+    NSView *root = window.contentView;
+    CGFloat width = root.bounds.size.width, height = root.bounds.size.height;
+    CGFloat glassWidth = std::max((CGFloat)32, std::min((CGFloat)780, width-48));
+    CGFloat glassHeight = std::max((CGFloat)60, std::min((CGFloat)176, height-96));
+    CGFloat x = std::max((CGFloat)0, (width-glassWidth)/2);
+    CGFloat y = std::max((CGFloat)48, std::min(height*0.5, height-glassHeight-24));
+    // P0 host coordinates are flipped. This only defines a generous fixed ROI,
+    // never a substitute for detecting the actual glass contour from pixels.
+    NSRect local = NSMakeRect(x, height-(y+glassHeight), glassWidth, glassHeight+62);
+    NSRect windowRect = [root convertRect:local toView:nil];
+    NSRect onScreen = [window convertRectToScreen:windowRect];
+    CGFloat primaryHeight = NSScreen.screens.firstObject.frame.size.height;
+    recorder.initialGlassFrame = CGRectMake(onScreen.origin.x,
+      primaryHeight-NSMaxY(onScreen), onScreen.size.width, onScreen.size.height);
+    P0VisualActive = recorder;
+    [recorder observeOwnWindow:window];
+    [recorder prepare];
+    return P0VisualJSON(env, [recorder snapshot]);
+  }
+}
+
+static napi_value P0VisualStatus(napi_env env, napi_callback_info info) {
+  return P0VisualJSON(env, P0VisualActive ? [P0VisualActive snapshot] : @{ @"state": @"idle" });
+}
+
+static napi_value P0VisualEnd(napi_env env, napi_callback_info info) {
+  P0VisualRecorder *recorder = P0VisualActive;
+  if (!recorder) return P0VisualJSON(env, @{ @"state": @"idle" });
+  dispatch_async(recorder.queue, ^{ [recorder requestStop:@"explicit-end"]; });
+  return P0VisualJSON(env, [recorder snapshot]);
+}
+
+static napi_value P0VisualMark(napi_env env, napi_callback_info info) {
+  napi_value argument; size_t count = 1;
+  napi_get_cb_info(env, info, &count, &argument, nullptr, nullptr);
+  NSString *label = count == 1 ? P0VisualString(env, argument, 64) : nil;
+  NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:
+    @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"];
+  if (!label.length || [label rangeOfCharacterFromSet:allowed.invertedSet].location != NSNotFound) {
+    napi_throw_type_error(env, nullptr, "A bounded ASCII diagnostic phase label is required"); return nullptr;
+  }
+  if (!P0VisualActive) { napi_throw_error(env, nullptr, "No recording exists"); return nullptr; }
+  @synchronized(P0VisualActive) {
+    if (P0VisualActive.marks.count >= 128 || ![@[@"starting", @"recording"] containsObject:P0VisualActive.state]) {
+      napi_throw_error(env, nullptr, "Recording does not accept more phase marks"); return nullptr;
+    }
+    [P0VisualActive.marks addObject:@{ @"label": label, @"hostSeconds": @(CACurrentMediaTime()), @"kind": @"phase" }];
+  }
+  return P0VisualJSON(env, [P0VisualActive snapshot]);
+}
+
+NAPI_MODULE_INIT() {
+  napi_property_descriptor methods[] = {
+    {"begin", nullptr, P0VisualBegin, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"status", nullptr, P0VisualStatus, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"end", nullptr, P0VisualEnd, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"mark", nullptr, P0VisualMark, nullptr, nullptr, nullptr, napi_default, nullptr}
+  };
+  napi_define_properties(env, exports, sizeof(methods)/sizeof(methods[0]), methods);
+  napi_value manifest, name, protocol, napi;
+  napi_create_object(env, &manifest);
+  napi_create_string_utf8(env, "pupu-liquid-glass-p0-visual", NAPI_AUTO_LENGTH, &name);
+  napi_create_int32(env, 1, &protocol); napi_create_int32(env, 8, &napi);
+  napi_set_named_property(env, manifest, "name", name);
+  napi_set_named_property(env, manifest, "protocolVersion", protocol);
+  napi_set_named_property(env, manifest, "napiVersion", napi);
+  napi_set_named_property(env, exports, "manifest", manifest);
+  return exports;
+}

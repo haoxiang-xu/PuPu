@@ -1,0 +1,240 @@
+diff --git a/electron/main/services/plugin_contract_probe/broker.js b/electron/main/services/plugin_contract_probe/broker.js
+new file mode 100644
+index 00000000..4b2c1533
+--- /dev/null
++++ b/electron/main/services/plugin_contract_probe/broker.js
+@@ -0,0 +1,234 @@
++const fs = require("node:fs");
++const path = require("node:path");
++const http = require("node:http");
++const { randomBytes, randomUUID } = require("node:crypto");
++const { bundle, PROFILE_LIMITS, profileDigest, parseStrictJson, validateRequest, validateResponse, canonicalJson, hash, publicError } = require("./contract");
++
++const opaque = () => randomBytes(24).toString("base64url");
++const copyDto = (value) => JSON.parse(JSON.stringify(value));
++const keyOf = (key) => `${key.epoch}:${key.nonce}`;
++const isWrite = (method) => ["storage.put", "storage.delete"].includes(method);
++const readGrant = (method) => method.startsWith("storage.") ? "storage.read" : "workspace.read";
++
++async function createProbeBroker({ root, fixturePath }) {
++  const realRoot = fs.realpathSync(root);
++  if (fs.lstatSync(fixturePath).isSymbolicLink() || !fs.statSync(fixturePath).isFile()
++      || path.dirname(fs.realpathSync(fixturePath)) !== realRoot) throw new Error("probe_fixture_scope");
++  const fixture = fs.readFileSync(fixturePath);
++  if (fixture.length > 10485760) throw new Error("probe_fixture_size");
++  const fixtureHash = hash(fixture);
++  const statePath = path.join(realRoot, "host-state.json");
++  let state = fs.existsSync(statePath) ? parseStrictState(fs.readFileSync(statePath)) : {
++    schema: "pupu.probe_host_store.v1", epoch: randomUUID(), storage: {}, operations: {},
++  };
++  const sessions = new Map(), jobs = new Map(), controllers = new Map();
++  const hooks = { beforeCommit: null, dropResponse: null };
++  let endpoint = null, closing = false;
++
++  function persist() {
++    const bytes = Buffer.from(JSON.stringify(state));
++    if (bytes.length > 64 * 1024 * 1024) throw new Error("probe_ledger_full");
++    const temporary = path.join(realRoot, `.host-state-${randomUUID()}.tmp`);
++    const fd = fs.openSync(temporary, "wx", 0o600);
++    try { fs.writeFileSync(fd, bytes); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
++    try {
++      fs.renameSync(temporary, statePath);
++      const dir = fs.openSync(realRoot, "r");
++      try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
++    } finally { fs.rmSync(temporary, { force: true }); }
++  }
++  // This probe owns both storage state and receipt in one atomic file. An
++  // interrupted precommit record therefore has no unrecorded external effect.
++  for (const record of Object.values(state.operations)) {
++    if (record.status.state !== "finished") {
++      record.status = { ...record.status, state: "finished", outcome: "failed", effectStatus: isWrite(record.status.method) ? "not_applied" : "none", revision: String(BigInt(record.status.revision) + 1n) };
++      record.error = publicError("SERVICE_FAILED"); record.resultAccess = "available";
++    }
++  }
++  persist();
++  function snapshot(record, session) {
++    const { status, result, error, resultAccess } = record;
++    const redacted = status.state === "finished" && status.outcome === "succeeded" && !session.grants.has(readGrant(status.method));
++    return copyDto({ status, result: redacted ? null : result, error, resultAccess: redacted ? "redacted" : resultAccess });
++  }
++  function finish(record, outcome, result, error = null) {
++    record.status = { ...record.status, state: "finished", outcome, effectStatus: isWrite(record.status.method) ? (outcome === "succeeded" ? "applied" : "not_applied") : "none", revision: String(BigInt(record.status.revision) + 1n) };
++    record.result = result; record.error = error; record.resultAccess = "available";
++  }
++  function authorized(session, p) {
++    const meta = bundle.registry[p.method];
++    if (!meta?.probeImplemented) return publicError("UNSUPPORTED_CAPABILITY");
++    if (!session.grants.has(meta.grant)) return publicError("FORBIDDEN");
++    if (meta.targetKind === "workspace") {
++      if (p.target !== session.workspaceTarget || p.args.resource !== session.resource || Date.now() > session.expiresAtMs) return publicError("INVALID_HANDLE");
++    } else if (p.target !== null) return publicError("INVALID_HANDLE");
++    return null;
++  }
++  function ownedRecord(key) { return state.operations[keyOf(key)] || null; }
++  async function execute(record, session, params, controller) {
++    const s = record.status;
++    s.state = "running"; s.revision = String(BigInt(s.revision) + 1n); persist();
++    const timer = setTimeout(() => controller.abort("deadline"), Math.max(1, record.deadlineAtMs - Date.now()));
++    try {
++      if (hooks.beforeCommit) await hooks.beforeCommit(record, controller.signal);
++      if (Date.now() >= record.deadlineAtMs) controller.abort("deadline");
++      const revoked = authorized(session, params);
++      // There is no async gap between this final gate, local mutation and the
++      // atomic state+receipt write. Cancel after it preserves the receipt.
++      if (controller.signal.aborted || revoked || closing) {
++        finish(record, "cancelled", null, publicError(controller.signal.reason === "deadline" ? "DEADLINE_EXCEEDED" : "CANCELLED")); persist(); return;
++      }
++      let result;
++      if (params.method === "workspace.read") {
++        const { revision, offset, limit } = params.args;
++        if ((revision === null && offset !== 0) || (revision !== null && revision !== fixtureHash) || offset > fixture.length) {
++          finish(record, "failed", null, publicError(revision !== null && revision !== fixtureHash ? "SNAPSHOT_MISMATCH" : "INVALID_PARAMS", revision !== null && revision !== fixtureHash ? {} : { pointer: "/args/offset" })); persist(); return;
++        }
++        const chunk = fixture.subarray(offset, offset + limit), next = offset + chunk.length;
++        result = { revision: fixtureHash, base64: chunk.toString("base64"), offset, nextOffset: next < fixture.length ? next : null, eof: next >= fixture.length, chunkSha256: hash(chunk) };
++      } else {
++        const args = params.args;
++        const stored = Object.hasOwn(state.storage, args.key) ? state.storage[args.key] : { revision: "0", found: false };
++        if (params.method === "storage.get") result = stored.found ? { found: true, revision: stored.revision, value: stored.value } : { found: false, revision: stored.revision };
++        else {
++          if (stored.revision !== args.expectedRevision) {
++            finish(record, "failed", null, publicError("REVISION_CONFLICT", { currentRevision: stored.revision })); persist(); return;
++          }
++          const revision = params.method === "storage.delete" && !stored.found ? stored.revision : String(BigInt(stored.revision) + 1n);
++          if (revision.length > 20) throw new Error("probe_revision_exhausted");
++          const next = params.method === "storage.put" ? { found: true, revision, value: args.value } : { found: false, revision };
++          const keys = Object.keys(state.storage);
++          if ((!Object.hasOwn(state.storage, args.key) && keys.length >= 1000)
++              || Buffer.byteLength(JSON.stringify({ ...state.storage, [args.key]: next })) > 5 * 1024 * 1024) {
++            finish(record, "failed", null, publicError("RESOURCE_EXHAUSTED", { retryAfterMs: null })); persist(); return;
++          }
++          Object.defineProperty(state.storage, args.key, { value: next, enumerable: true, writable: true, configurable: true });
++          result = { revision };
++        }
++      }
++      finish(record, "succeeded", result);
++      persist();
++    } finally { clearTimeout(timer); }
++  }
++  async function dispatch(session, request) {
++    const p = request.params;
++    if (request.method === "host.initialize") {
++      if (session.initialized) return { error: publicError("ALREADY_INITIALIZED") };
++      const selected = p.profiles.find((v) => v.version === "1.0.0");
++      if (!selected) return { error: publicError("UNSUPPORTED_PROFILE", { supported: ["1.0.0"] }) };
++      if (selected.digest !== profileDigest) return { error: publicError("CONTRACT_MISMATCH", { version: "1.0.0" }) };
++      if (p.requiredFeatures.some((f) => !bundle.probeFeatures.includes(f))) return { error: publicError("UNSUPPORTED_CAPABILITY") };
++      session.initialized = true;
++      return { result: { selected: { version: "1.0.0", digest: profileDigest }, session: session.id, admissionEpoch: state.epoch,
++        features: p.features.filter((f) => bundle.probeFeatures.includes(f)), methods: Object.entries(bundle.registry).filter(([, v]) => v.probeImplemented).map(([name, v]) => ({ name, grant: v.grant, targetKind: v.targetKind, portability: v.portability, durability: v.durability })),
++        targets: [{ handle: session.workspaceTarget, kind: "workspace", expiresAtMs: session.expiresAtMs }], limits: PROFILE_LIMITS } };
++    }
++    if (!session.initialized) return { error: publicError("NOT_INITIALIZED") };
++    if (["host.operation.subscribe", "host.operation.unsubscribe"].includes(request.method)) return { error: publicError("UNSUPPORTED_CAPABILITY") };
++    if (request.method !== "host.call") {
++      const record = ownedRecord(p.key);
++      if (!record) return { error: publicError("OPERATION_UNAVAILABLE") };
++      if (request.method === "host.operation.get") return { result: snapshot(record, session) };
++      if (record.status.state === "finished") return { result: { disposition: "already_finished", status: copyDto(record.status) } };
++      record.status.cancelRequested = true;
++      record.status.revision = String(BigInt(record.status.revision) + 1n); persist();
++      controllers.get(keyOf(p.key))?.abort(p.reason);
++      return { result: { disposition: "requested", status: copyDto(record.status) } };
++    }
++    if (p.key.epoch !== state.epoch) return { error: publicError("STALE_TARGET") };
++    const denied = authorized(session, p);
++    if (denied) return { error: denied };
++    const intent = hash(canonicalJson({ profile: profileDigest, method: p.method, args: p.args, target: p.target === null ? null : { resource: fixtureHash, generation: session.workspaceTarget }, package: "probe-fixture-v1" }));
++    const existing = ownedRecord(p.key);
++    if (existing) return existing.intent === intent ? { result: snapshot(existing, session) } : { error: publicError("IDEMPOTENCY_CONFLICT") };
++    if (jobs.size >= PROFILE_LIMITS.pendingRequests) return { error: publicError("OVERLOADED", { retryAfterMs: 10 }) };
++    // Reserve durable metadata before dispatch. Probe retains every key/receipt;
++    // there is no eviction or result-based permission to resend.
++    if (Buffer.byteLength(JSON.stringify(state)) > 63 * 1024 * 1024) return { error: publicError("RESOURCE_EXHAUSTED", { retryAfterMs: null }) };
++    const record = { intent, deadlineAtMs: Date.now() + p.timeoutMs,
++      status: { operationId: randomUUID(), key: p.key, revision: "0", method: p.method, state: "queued", outcome: null, effectStatus: isWrite(p.method) ? "not_dispatched" : "none", cancelRequested: false, durability: bundle.registry[p.method].durability },
++      result: null, error: null, resultAccess: "pending" };
++    state.operations[keyOf(p.key)] = record;
++    try { persist(); } catch { delete state.operations[keyOf(p.key)]; return { error: publicError("SERVICE_FAILED") }; }
++    const initial = snapshot(record, session), controller = new AbortController();
++    controllers.set(keyOf(p.key), controller);
++    const job = new Promise((resolve) => setImmediate(resolve)).then(() => execute(record, session, p, controller))
++      .catch(() => { closing = true; }) // A ledger failure cannot assert a known outcome.
++      .finally(() => { jobs.delete(keyOf(p.key)); controllers.delete(keyOf(p.key)); });
++    jobs.set(keyOf(p.key), job);
++    if (hooks.dropResponse?.(p)) { await job; return { drop: true }; }
++    return { result: initial };
++  }
++  let workRequests = 0, controlRequests = 0, workBytes = 0, controlBytes = 0;
++  const server = http.createServer(async (req, res) => {
++    if (closing || req.method !== "POST" || req.url !== "/rpc" || req.headers.origin
++        || req.headers["content-type"] !== "application/json" || !/^127\.0\.0\.1:\d+$/.test(req.headers.host || "")) { res.writeHead(403).end(); return; }
++    const session = sessions.get((req.headers.authorization || "").replace(/^Bearer /, ""));
++    if (!session) { res.writeHead(401).end(); return; }
++    let request, lane = null, idClaimed = false;
++    let heldBytes = 0;
++    try {
++      const claim = req.headers["x-pupu-lane"];
++      if (!["work", "control"].includes(claim)) { res.writeHead(400).end(); return; }
++      const control = claim === "control";
++      if ((control ? controlRequests : workRequests) >= (control ? PROFILE_LIMITS.controlRequests : PROFILE_LIMITS.pendingRequests)) { res.writeHead(429).end(); return; }
++      lane = claim; if (control) controlRequests++; else workRequests++;
++      const chunks = []; let bytes = 0;
++      for await (const chunk of req) {
++        bytes += chunk.length;
++        if (bytes > PROFILE_LIMITS.frameBytes) { res.writeHead(413).end(); return; }
++        // Half of the aggregate byte budget is reserved for the two control
++        // frames. An unparsed work body cannot consume that reservation.
++        if ((control ? controlBytes : workBytes) + chunk.length > PROFILE_LIMITS.queueBytes / 2) { res.writeHead(429).end(); return; }
++        if (control) controlBytes += chunk.length; else workBytes += chunk.length;
++        heldBytes += chunk.length; chunks.push(chunk);
++      }
++      try { request = parseStrictJson(Buffer.concat(chunks)); } catch { res.writeHead(400).end(); return; }
++      if (!request || typeof request.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(request.id)) { res.writeHead(400).end(); return; }
++      const respond = (payload) => {
++        const value = { kind: "response", profile: request.method === "host.initialize" ? "bootstrap/1" : "1.0.0", id: request.id, ok: !payload.error, ...payload };
++        if (validateRequest(request) && !validateResponse(value, request, request.method === "host.call" ? request.params.method : null)) throw new Error("probe_invalid_producer");
++        const body = Buffer.from(JSON.stringify(value));
++        if (body.length > PROFILE_LIMITS.frameBytes) throw new Error("probe_response_size");
++        res.writeHead(200, { "content-type": "application/json", "content-length": body.length, "cache-control": "no-store" }).end(body);
++      };
++      if (!validateRequest(request)) { respond({ error: publicError("INVALID_REQUEST", { pointer: "" }) }); return; }
++      if (request.method.startsWith("host.operation.") !== control) { respond({ error: publicError("INVALID_REQUEST", { pointer: "/method" }) }); return; }
++      if (session.ids.has(request.id)) { respond({ error: publicError("INVALID_REQUEST", { pointer: "/id" }) }); return; }
++      session.ids.add(request.id);
++      idClaimed = true;
++      const payload = await dispatch(session, request);
++      if (payload.drop) { req.socket.destroy(); return; }
++      respond(payload);
++    } catch { if (!res.headersSent) res.writeHead(500).end(); else res.destroy(); }
++    finally {
++      if (lane) {
++        if (idClaimed) session.ids.delete(request.id);
++        if (lane === "control") { controlRequests--; controlBytes -= heldBytes; } else { workRequests--; workBytes -= heldBytes; }
++      }
++    }
++  });
++  server.headersTimeout = 5000; server.requestTimeout = 5000; server.maxHeadersCount = 16;
++  return {
++    hooks,
++    async listen() { await new Promise((resolve, reject) => { server.once("error", reject); server.listen(0, "127.0.0.1", resolve); }); endpoint = `http://127.0.0.1:${server.address().port}`; },
++    createSession() {
++      if (!endpoint || closing) throw new Error("probe_broker_not_ready");
++      const credential = opaque(), session = { id: randomUUID(), initialized: false, ids: new Set(), grants: new Set(["workspace.read", "storage.read", "storage.write"]), workspaceTarget: opaque(), resource: opaque(), expiresAtMs: Date.now() + PROFILE_LIMITS.handleTtlMs };
++      sessions.set(credential, session);
++      return { endpoint, credential, epoch: state.epoch, workspaceTarget: session.workspaceTarget, resource: session.resource };
++    },
++    revoke(credential, grant) { sessions.get(credential)?.grants.delete(grant); for (const c of controllers.values()) c.abort("revoke"); },
++    async close() { closing = true; sessions.clear(); for (const c of controllers.values()) c.abort("shutdown"); await Promise.allSettled(jobs.values()); server.closeAllConnections(); if (server.listening) await new Promise((resolve) => server.close(resolve)); },
++  };
++}
++
++function parseStrictState(bytes) {
++  // State is host-owned, not a wire frame. Keep the same raw rules while
++  // permitting the explicitly reserved ledger budget.
++  if (bytes.length > 64 * 1024 * 1024) throw new Error("probe_store_size");
++  const value = JSON.parse(bytes.toString("utf8"));
++  if (value.schema !== "pupu.probe_host_store.v1" || !value.epoch || !value.storage || !value.operations) throw new Error("probe_store_invalid");
++  return value;
++}
++module.exports = { createProbeBroker };

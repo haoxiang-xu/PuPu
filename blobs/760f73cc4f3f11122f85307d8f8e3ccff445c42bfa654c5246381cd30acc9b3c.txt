@@ -1,0 +1,119 @@
+const protocol = require("./liquid_glass_protocol");
+
+const VERSION = 2;
+const MESSAGE = "Liquid Glass request rejected.";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const NATIVE_KINDS = Object.freeze(["edit", "send", "stop", "model.select", "toolkit.toggle", "workspace.toggle", "reasoning.select", "context-window.select", "attachment", "screenshot", "link", "dom"]);
+function invalid() { throw Object.assign(Error("INVALID_PROTOCOL"), { code: "INVALID_PROTOCOL" }); }
+function closed(value, keys) {
+  protocol.assertWireSize(value);
+  if (!value || Array.isArray(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) invalid();
+  const own = Reflect.ownKeys(value);
+  if (own.some((key) => typeof key !== "string") || own.slice().sort().join(",") !== keys.slice().sort().join(",")) invalid();
+  for (const key of own) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor.enumerable || !("value" in descriptor)) invalid();
+  }
+}
+function count(value) { if (!Number.isSafeInteger(value) || value < 0) invalid(); }
+function text(value, max = 512, nonempty = true) {
+  if (typeof value !== "string" || value.length > max || (nonempty && !value.length)) invalid();
+}
+function identity(value, version = VERSION) {
+  if (value.protocolVersion !== version || !UUID.test(value.windowEpoch)) invalid();
+  text(value.chatId); if (/[\u0000-\u001f\u007f]/.test(value.chatId)) invalid();
+}
+function validateNativeIntent(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "actionId", "baseRevision", "nativeEditSequence", "kind", "payload"]);
+  identity(value); count(value.nativeEditSequence);
+  if (!UUID.test(value.actionId)) invalid(); count(value.baseRevision);
+  if (value.kind === "presenter.dom") {
+    closed(value.payload, ["target"]);
+    if (!["more", "model", "tools", "workspace", "context_composition", "organizer", "composer"].includes(value.payload.target)) invalid();
+  } else {
+    protocol.validateAction({ protocolVersion: 1, windowEpoch: value.windowEpoch, chatId: value.chatId,
+      actionId: value.actionId, baseRevision: value.baseRevision, kind: value.kind, payload: value.payload });
+    if (value.kind === "draft.edit" && (value.payload.editRevision !== value.nativeEditSequence || value.nativeEditSequence === 0)) invalid();
+    if (value.kind === "turn.send" && value.payload.requiredEditRevision !== value.nativeEditSequence) invalid();
+  }
+  return value;
+}
+function validateNativeCompletion(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "actionId", "nativeEditSequence", "composerRevision", "status", "error"]);
+  identity(value); if (!UUID.test(value.actionId)) invalid();
+  count(value.nativeEditSequence); count(value.composerRevision);
+  if (!["completed", "rejected"].includes(value.status)) invalid();
+  if (value.status === "completed") { if (value.error !== null) invalid(); }
+  else {
+    closed(value.error, ["code", "message"]);
+    if (!protocol.PROTOCOL_ERROR_CODES.includes(value.error.code) || value.error.message !== MESSAGE) invalid();
+  }
+  return value;
+}
+function validateNativeRequest(value, activating = false) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "requestId", ...(activating ? ["focus"] : [])]);
+  identity(value); if (!UUID.test(value.requestId) || (activating && typeof value.focus !== "boolean")) invalid();
+  return value;
+}
+function validateNativeReply(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "requestId", "status"]);
+  identity(value); if (!UUID.test(value.requestId)) invalid();
+  protocol.validateStatus(value.status);
+  if (value.status.windowEpoch !== value.windowEpoch || value.status.chatId !== value.chatId) invalid();
+  return value;
+}
+function validateNativeEvent(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "revision", "nativeEditSequence", "kind", "value", "selectionStart", "selectionEnd", "isComposing"]);
+  identity(value, 5); count(value.revision); count(value.nativeEditSequence);
+  count(value.selectionStart); count(value.selectionEnd);
+  if (!NATIVE_KINDS.includes(value.kind) || typeof value.isComposing !== "boolean") invalid();
+  text(value.value, value.kind === "edit" ? 65536 : 2048, false);
+  if (value.selectionStart > value.selectionEnd || (value.kind === "edit" && (value.selectionEnd > value.value.length || value.nativeEditSequence === 0))) invalid();
+  return value;
+}
+function validateNativeFinal(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "nativeEditSequence", "isComposing", "text", "selectionStart", "selectionEnd"]);
+  identity(value, 5); count(value.nativeEditSequence); count(value.selectionStart); count(value.selectionEnd);
+  text(value.text, 65536, false);
+  if (typeof value.isComposing !== "boolean" || value.selectionStart > value.selectionEnd || value.selectionEnd > value.text.length) invalid();
+  return value;
+}
+function validateNativeColor(value) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length !== 4 || Reflect.ownKeys(value).sort().join(",") !== "0,1,2,3,length") invalid();
+  for (let index = 0; index < 4; index += 1) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+    if (!descriptor?.enumerable || !("value" in descriptor)) invalid();
+    const component = descriptor.value;
+    if (typeof component !== "number" || !Number.isFinite(component) || component < 0 || component > 1) invalid();
+  }
+}
+function validateNativePresentation(value) {
+  closed(value, ["protocolVersion", "windowEpoch", "chatId", "revision", "composerRevision", "acknowledgedEditSequence", "draft", "appearance", "fontSize", "send", "buttons", "visual"]);
+  identity(value, 5); count(value.revision); count(value.composerRevision); count(value.acknowledgedEditSequence);
+  closed(value.draft, ["text", "placeholder"]); text(value.draft.text, 65536, false); text(value.draft.placeholder, 2048, false);
+  if (!["dark", "light"].includes(value.appearance) || typeof value.fontSize !== "number" || !Number.isFinite(value.fontSize) || value.fontSize < 8 || value.fontSize > 64) invalid();
+  closed(value.send, ["canStop", "disabled"]);
+  closed(value.visual, ["fontId", "textColor", "accentColor", "contextPressure"]);
+  if (!["jost", "wenkai"].includes(value.visual.fontId)) invalid();
+  validateNativeColor(value.visual.textColor); validateNativeColor(value.visual.accentColor);
+  if (value.visual.contextPressure !== null && (typeof value.visual.contextPressure !== "number" || !Number.isFinite(value.visual.contextPressure) || value.visual.contextPressure < 0 || value.visual.contextPressure > 1000000)) invalid();
+  if (typeof value.send.canStop !== "boolean" || typeof value.send.disabled !== "boolean" || !Array.isArray(value.buttons) || value.buttons.length > 8) invalid();
+  const ids = new Set(); let menuCount = 0;
+  for (const button of value.buttons) {
+    closed(button, ["id", "title", "enabled", "menu", "badgeCount"]);
+    if (!["models", "context", "toolkits", "workspaces", "attachment", "screenshot", "link", "more"].includes(button.id) || ids.has(button.id)) invalid(); ids.add(button.id);
+    count(button.badgeCount);
+    if (button.badgeCount > 32768 || (!["toolkits", "workspaces"].includes(button.id) && button.badgeCount !== 0)) invalid();
+    text(button.title, 1024, false); if (typeof button.enabled !== "boolean" || !Array.isArray(button.menu)) invalid();
+    const entries = new Set(); menuCount += button.menu.length; if (menuCount > 32768) invalid();
+    for (const item of button.menu) {
+      closed(item, ["id", "title", "enabled", "selected", "kind", "value"]);
+      text(item.id, 2048); text(item.title, 1024, false); text(item.value, 2048, false);
+      if (entries.has(item.id) || typeof item.enabled !== "boolean" || typeof item.selected !== "boolean" || !["label", "model.select", "toolkit.toggle", "workspace.toggle", "reasoning.select", "context-window.select", "dom"].includes(item.kind)) invalid();
+      entries.add(item.id);
+      if (item.kind === "context-window.select" && (!/^[1-9]\d*$/.test(item.value) || !Number.isSafeInteger(Number(item.value)))) invalid();
+    }
+  }
+  return value;
+}
+module.exports = { VERSION, MESSAGE, validateNativeIntent, validateNativeCompletion, validateNativeRequest, validateNativeReply, validateNativeEvent, validateNativeFinal, validateNativePresentation };

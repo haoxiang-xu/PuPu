@@ -1,0 +1,156 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { PUPU_FONT_ASSETS, generatePupuFonts } = require('../../native/liquid-glass/pupu_fonts.cjs');
+
+const repositoryRoot = path.resolve(__dirname, '../..');
+const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const expectedFonts = [
+  ['jost', 'Jost-Regular', 134476, '8d3141b6b4793c691c3647c602372c836577bf0c48a6b66674bbd558a95c1b57'],
+  ['wenkai', 'LXGWWenKai-Regular', 25575676, '39ad71264b588165b469e35e6afb162a378dacd1f95348160240ba9038ac3009']
+];
+
+test('the closed font manifest contains the two unchanged original regular assets', () => {
+  assert.ok(Object.isFrozen(PUPU_FONT_ASSETS));
+  assert.deepEqual(PUPU_FONT_ASSETS.map(asset => [asset.id, asset.postScriptName, asset.bytes, asset.sourceSHA256]), expectedFonts);
+  for (const asset of PUPU_FONT_ASSETS) {
+    assert.ok(Object.isFrozen(asset));
+    const bytes = fs.readFileSync(path.join(repositoryRoot, asset.sourcePath));
+    assert.equal(bytes.length, asset.bytes);
+    assert.equal(hash(bytes), asset.sourceSHA256);
+  }
+});
+
+test('non-macOS consumers can import the build module without touching assets or invoking a compiler', () => {
+  const modulePath = path.join(repositoryRoot, 'native/liquid-glass/pupu_fonts.cjs');
+  const script = `Object.defineProperty(process, 'platform', {value:'win32'}); const {generatePupuFonts}=require(${JSON.stringify(modulePath)}); try {generatePupuFonts({}); process.exit(1);} catch(error) {if (!/only on macOS/.test(error.message)) throw error;}`;
+  execFileSync(process.execPath, ['-e', script], { stdio: 'pipe' });
+});
+
+test('caller-selected sources, fonts, invalid architectures and deployment changes are rejected before output', { skip: process.platform !== 'darwin' }, () => {
+  const sdkPath = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim();
+  const outputDir = path.join(os.tmpdir(), `pupu-font-invalid-${process.pid}-${Date.now()}`);
+  const options = { sdkPath, outputDir };
+  for (const extra of [{ fonts: [] }, { sourcePath: '/tmp/font.ttf' }, { manifestPath: '/tmp/fonts.json' },
+    { arch: 'toString' }, { arch: 'arm' }, { arch: 0 }, { deploymentTarget: '11.0' }, { deploymentTarget: false },
+    { outputDir: '' }, { outputDir: `${outputDir}\n` }, { sdkPath: '' }, { sdkPath: `${sdkPath}\0` }]) {
+    assert.throws(() => generatePupuFonts({ ...options, ...extra }));
+    assert.equal(fs.existsSync(outputDir), false);
+  }
+  assert.throws(() => generatePupuFonts(null));
+  assert.throws(() => generatePupuFonts([]));
+  assert.throws(() => generatePupuFonts({ ...options, [Symbol('fonts')]: [] }));
+  assert.throws(() => generatePupuFonts(Object.assign(Object.create({ fonts: [] }), options)));
+});
+
+test('Mach-O embedding, exact CoreText face selection and AppKit controls use the canonical bytes', { skip: process.platform !== 'darwin' }, t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-fonts exact-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const sdkPath = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim();
+  const arch = process.arch === 'x64' ? 'x86_64' : process.arch;
+  const generated = generatePupuFonts({ outputDir: temporary, arch, sdkPath, deploymentTarget: '12.0' });
+  const header = fs.readFileSync(generated.headerPath, 'utf8');
+  assert.ok(Buffer.byteLength(header) < 4096, 'the header declares arrays instead of emitting 25 MB as C++ tokens');
+  assert.equal(generated.metadata.headerSHA256, hash(header));
+  assert.equal(generated.metadata.generatorSHA256, hash(fs.readFileSync(path.join(repositoryRoot, 'native/liquid-glass/pupu_fonts.cjs'))));
+  assert.deepEqual(generated.metadata.fonts.map(asset => [asset.id, asset.postScriptName, asset.bytes, asset.sourceSHA256]), expectedFonts);
+  assert.equal(generated.objectPaths.length, 2);
+  for (let index = 0; index < generated.objectPaths.length; index += 1) {
+    const object = fs.readFileSync(generated.objectPaths[index]);
+    assert.equal(object.readUInt32LE(0), 0xfeedfacf);
+    assert.equal(generated.metadata.fonts[index].objectSHA256, hash(object));
+  }
+  assert.equal(fs.readdirSync(temporary).some(name => name.startsWith('.pupu-fonts-') || name.endsWith('.S')), false);
+
+  const fixturePath = path.join(temporary, 'font-fixture.mm');
+  const fixtureOutput = path.join(temporary, 'font-fixture');
+  fs.writeFileSync(fixturePath, `#import <AppKit/AppKit.h>
+#import <CoreText/CoreText.h>
+#import <CommonCrypto/CommonDigest.h>
+#include "pupu-fonts.generated.h"
+int main() {
+  @autoreleasepool {
+    const unsigned char *bytes[] = {LGPupuFontJostBytes, LGPupuFontWenKaiBytes};
+    const size_t lengths[] = {LGPupuFontJostLength, LGPupuFontWenKaiLength};
+    const char *names[] = {LGPupuFontJostPostScriptName, LGPupuFontWenKaiPostScriptName};
+    NSMutableArray *result = [NSMutableArray array];
+    for (int index = 0; index < 2; index++) {
+      unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+      CC_SHA256(bytes[index], (CC_LONG)lengths[index], digest);
+      NSMutableString *fingerprint = [NSMutableString string];
+      for (int j = 0; j < CC_SHA256_DIGEST_LENGTH; j++) [fingerprint appendFormat:@"%02x", digest[j]];
+      CFDataRef data = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, bytes[index], (CFIndex)lengths[index], kCFAllocatorNull);
+      NSArray *descriptors = CFBridgingRelease(CTFontManagerCreateFontDescriptorsFromData(data));
+      CFRelease(data);
+      NSString *wanted = [NSString stringWithUTF8String:names[index]];
+      CTFontDescriptorRef selected = NULL;
+      for (id value in descriptors) {
+        NSString *name = CFBridgingRelease(CTFontDescriptorCopyAttribute((__bridge CTFontDescriptorRef)value, kCTFontNameAttribute));
+        if ([name isEqualToString:wanted]) selected = (__bridge CTFontDescriptorRef)value;
+      }
+      if (!selected) return 2;
+      NSMutableArray *sizes = [NSMutableArray array];
+      for (NSNumber *size in @[@12, @14]) {
+        CTFontRef font = CTFontCreateWithFontDescriptor(selected, size.doubleValue, NULL);
+        NSFont *nativeFont = (__bridge NSFont *)font;
+        NSTextView *input = [[NSTextView alloc] initWithFrame:NSZeroRect];
+        input.font = nativeFont;
+        NSButton *button = [[NSButton alloc] initWithFrame:NSZeroRect];
+        button.font = nativeFont;
+        if (![input.font.fontName isEqualToString:wanted] || ![button.font.fontName isEqualToString:wanted] ||
+            input.font.pointSize != size.doubleValue || button.font.pointSize != size.doubleValue) return 3;
+        [sizes addObject:@{ @"size": size, @"inputName": input.font.fontName, @"buttonName": button.font.fontName }];
+        CFRelease(font);
+      }
+      CTFontRef font = CTFontCreateWithFontDescriptor(selected, 14, NULL);
+      UniChar characters[] = {0x41, 0x4e2d}; CGGlyph glyphs[2] = {0, 0};
+      CTFontGetGlyphsForCharacters(font, characters, glyphs, 2);
+      CTFontRef chinese = CTFontCreateForString(font, CFSTR("中文"), CFRangeMake(0, 2));
+      NSString *fallbackName = CFBridgingRelease(CTFontCopyPostScriptName(chinese));
+      NSString *style = CFBridgingRelease(CTFontCopyName(font, kCTFontStyleNameKey));
+      NSDictionary *variation = CFBridgingRelease(CTFontCopyVariation(font));
+      NSArray *axes = CFBridgingRelease(CTFontCopyVariationAxes(font));
+      NSNumber *weight = @0;
+      for (NSDictionary *axis in axes) {
+        NSNumber *identifier = axis[(__bridge NSString *)kCTFontVariationAxisIdentifierKey];
+        if (identifier.unsignedLongLongValue == 2003265652) {
+          weight = variation[identifier] ?: axis[(__bridge NSString *)kCTFontVariationAxisDefaultValueKey];
+        }
+      }
+      [result addObject:@{ @"postScriptName": wanted, @"sha256": fingerprint, @"bytes": @(lengths[index]),
+        @"descriptorCount": @(descriptors.count), @"regularStyle": style ?: @"", @"weight": weight,
+        @"latinGlyph": @(glyphs[0]), @"chineseGlyph": @(glyphs[1]), @"chineseFallback": fallbackName, @"sizes": sizes }];
+      CFRelease(chinese); CFRelease(font);
+    }
+    NSData *json = [NSJSONSerialization dataWithJSONObject:result options:0 error:nil];
+    fwrite(json.bytes, 1, json.length, stdout); fputc('\\n', stdout);
+  }
+  return 0;
+}
+`);
+  execFileSync('xcrun', ['--sdk', 'macosx', 'clang++', '-std=c++17', '-fobjc-arc', '-Werror',
+    '-arch', arch, '-isysroot', sdkPath, '-mmacosx-version-min=12.0', '-I', temporary,
+    fixturePath, ...generated.objectPaths, '-framework', 'AppKit', '-framework', 'CoreText', '-o', fixtureOutput], { stdio: 'pipe' });
+  const actual = JSON.parse(execFileSync(fixtureOutput, [], { encoding: 'utf8' }));
+  for (let index = 0; index < actual.length; index += 1) {
+    assert.equal(actual[index].postScriptName, expectedFonts[index][1]);
+    assert.equal(actual[index].bytes, expectedFonts[index][2]);
+    assert.equal(actual[index].sha256, expectedFonts[index][3]);
+    assert.equal(actual[index].regularStyle, 'Regular');
+    assert.ok(actual[index].latinGlyph > 0);
+    assert.deepEqual(actual[index].sizes.map(item => item.size), [12, 14]);
+  }
+  assert.equal(actual.length, 2);
+  assert.equal(actual[0].descriptorCount, 9);
+  assert.equal(actual[0].weight, 400, 'Jost must select the regular wght=400 face rather than the first Thin descriptor');
+  assert.equal(actual[0].chineseGlyph, 0);
+  assert.notEqual(actual[0].chineseFallback, 'LXGWWenKai-Regular', 'the English font retains its system Chinese fallback');
+  assert.ok(actual[1].chineseGlyph > 0);
+  assert.equal(actual[1].chineseFallback, 'LXGWWenKai-Regular');
+  assert.deepEqual(generatePupuFonts({ outputDir: temporary, arch, sdkPath, deploymentTarget: '12.0' }), generated,
+    'unchanged font data produces identical headers and Mach-O object fingerprints');
+});

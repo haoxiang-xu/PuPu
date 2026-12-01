@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/chat-bubble/trace_chain.js b/src/COMPONENTs/chat-bubble/trace_chain.js
+index 4db3325f..8b7886ae 100644
+--- a/src/COMPONENTs/chat-bubble/trace_chain.js
++++ b/src/COMPONENTs/chat-bubble/trace_chain.js
+@@ -62,6 +62,7 @@ import {
+   groupToolTimelineItems,
+ } from "./trace_tool_grouping";
+ import { projectToolCallLifecycle } from "../../SERVICEs/runtime_events/tool_call_projection";
++import { subagentDisplayResult } from "./subagent_display_result";
+ 
+ const coalesceToolCallProjectionFrames = (frames, projection) => {
+   if (!projection?.calls?.length) return frames;
+@@ -1588,6 +1589,7 @@ const TraceChain = ({
+ 
+         /* ── subagent tool calls get special rendering ── */
+         if (SUBAGENT_TOOLS.has(frame.payload?.tool_name)) {
++          const result = subagentDisplayResult(resultFrame?.payload?.result);
+           const isDelegate = frame.payload.tool_name === "delegate_to_subagent";
+           const isBatch = frame.payload.tool_name === "spawn_worker_batch";
+           const isHandoff = frame.payload.tool_name === "handoff_to_subagent";

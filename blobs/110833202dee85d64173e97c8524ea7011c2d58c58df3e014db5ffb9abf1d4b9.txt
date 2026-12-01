@@ -1,0 +1,40 @@
+diff --git a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
+index 796a243c..4e1d8cf5 100644
+--- a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
++++ b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
+@@ -78,24 +78,31 @@ export const settleCancelledInteraction = (messages, evidence, now = Date.now())
+   if (!evidence) {
+     return { changed: false, messages: list };
+   }
++  /* The owning call belongs to the verified attempts either through its
++     message (meta.attemptId) or through its own frame (run_id). After a cold
++     resume the message carries the later resume attempt while the waiting
++     call, the Stop target and the reply all stay on the original root; the
++     frame binding covers that without trusting any other attempt. */
++  const verified = [evidence.attemptId, evidence.sourceAttemptId];
+   const owners = [];
+   list.forEach((message, messageIndex) => {
+     if (
+       message?.role !== "assistant" ||
+-      ![evidence.attemptId, evidence.sourceAttemptId].includes(
+-        text(message?.meta?.attemptId),
+-      ) ||
+       (text(message?.meta?.executionSessionId) &&
+         text(message.meta.executionSessionId) !== evidence.executionId)
+     ) {
+       return;
+     }
++    const messageOwned = verified.includes(text(message?.meta?.attemptId));
+     frameContainers(message).forEach(([container, branchId, frames]) => {
+       frames.forEach((frame) => {
+         if (
+           frame?.type === "tool_call" &&
+           frame.payload?.requires_confirmation === true &&
+-          text(frame.payload?.confirmation_id) === evidence.interactionId
++          text(frame.payload?.confirmation_id) === evidence.interactionId &&
++          (messageOwned || verified.includes(text(frame.run_id))) &&
++          (frame.session_id === undefined ||
++            text(frame.session_id) === evidence.executionId)
+         ) {
+           owners.push({ messageIndex, container, branchId, frames, frame });
+         }

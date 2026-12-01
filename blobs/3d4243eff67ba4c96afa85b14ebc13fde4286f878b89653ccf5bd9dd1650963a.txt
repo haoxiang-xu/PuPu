@@ -1,0 +1,17 @@
+diff --git a/docs/implementation/ticket-290-evidence/live-uninstall.json b/docs/implementation/ticket-290-evidence/live-uninstall.json
+new file mode 100644
+index 0000000..e078b59
+--- /dev/null
++++ b/docs/implementation/ticket-290-evidence/live-uninstall.json
+@@ -0,0 +1,10 @@
++{
++  "delete": {
++    "ok": true,
++    "toolkitId": "mcp.workspace.zotero-readonly"
++  },
++  "after": {
++    "count": 0,
++    "toolkits": []
++  }
++}
+\ No newline at end of file

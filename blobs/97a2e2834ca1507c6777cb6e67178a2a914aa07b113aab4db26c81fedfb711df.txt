@@ -1,0 +1,53 @@
+diff --git a/.github/workflows/release-qa.yml b/.github/workflows/release-qa.yml
+index 25948275..289b2b71 100644
+--- a/.github/workflows/release-qa.yml
++++ b/.github/workflows/release-qa.yml
+@@ -5,7 +5,7 @@ on:
+       qa_scope:
+         description: Full Linux pair, unfinished Host/App cells, or serial native package smoke
+         type: choice
+-        options: [pair, host-pair, platforms, windows-guard]
++        options: [pair, host-pair, platforms, windows-guard, windows-wfp]
+         default: pair
+       candidate_sha:
+         required: true
+@@ -31,7 +31,7 @@ permissions:
+   actions: read
+ jobs:
+   windows-guard:
+-    if: inputs.qa_scope == 'windows-guard'
++    if: inputs.qa_scope == 'windows-guard' || inputs.qa_scope == 'windows-wfp'
+     runs-on: windows-latest
+     timeout-minutes: 8
+     steps:
+@@ -42,12 +42,29 @@ jobs:
+         with:
+           python-version: '3.12'
+       - name: Diagnose the exact native QA rule without starting product processes
++        if: inputs.qa_scope == 'windows-guard'
+         run: python -B tools/qa356/windows_guard_diagnostic.py
++      - name: Compile a temporary SDK-based connection filter without product changes
++        if: inputs.qa_scope == 'windows-wfp'
++        shell: pwsh
++        run: |
++          New-Item -ItemType Directory -Force test-results/windows-wfp | Out-Null
++          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
++          if (-not $vs) { throw 'Existing Windows SDK/compiler unavailable' }
++          $compile = 'call "' + $vs + '\Common7\Tools\VsDevCmd.bat" -arch=amd64 >nul && cl /nologo /W4 /WX /std:c17 /O2 /DUNICODE /D_UNICODE tools\qa356\windows_wfp_guard.c /Fe:test-results\windows-wfp\windows_wfp_guard.exe /Fo:test-results\windows-wfp\windows_wfp_guard.obj /link fwpuclnt.lib rpcrt4.lib'
++          & cmd.exe /d /c $compile
++          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
++      - name: Qualify exact-port permit, IPv4/IPv6 denial and dynamic cleanup on owned listeners
++        if: inputs.qa_scope == 'windows-wfp'
++        run: python -B tools/qa356/windows_wfp_probe.py
+       - uses: actions/upload-artifact@v4
+         if: always()
+         with:
+           name: 356-windows-guard-diagnostic
+-          path: test-results/windows-guard.json
++          path: |
++            test-results/windows-guard.json
++            test-results/windows-wfp/**
++            tools/qa356/windows_wfp_*
+           if-no-files-found: error
+   pair:
+     if: inputs.qa_scope == 'pair' || inputs.qa_scope == 'host-pair'

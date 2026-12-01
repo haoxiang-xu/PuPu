@@ -1,0 +1,14 @@
+diff --git a/src/COMPONENTs/ui-testing/test_dock_context.js b/src/COMPONENTs/ui-testing/test_dock_context.js
+new file mode 100644
+index 0000000..9bdf357
+--- /dev/null
++++ b/src/COMPONENTs/ui-testing/test_dock_context.js
+@@ -0,0 +1,8 @@
++import { createContext } from "react";
++
++/**
++ * Value: { dockEl: HTMLElement|null, registerControls: (on:boolean)=>void } | null
++ * The modal provides the dock's portal target + a registration counter so it
++ * can hide the dock when the selected runner declares no controls.
++ */
++export const TestDockContext = createContext(null);

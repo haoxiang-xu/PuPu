@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/issue-refine-ticket b/.claude/skills/issue-refine-ticket
+new file mode 120000
+index 0000000..d3cce3a
+--- /dev/null
++++ b/.claude/skills/issue-refine-ticket
+@@ -0,0 +1 @@
++../../.agents/skills/issue-refine-ticket
+\ No newline at end of file

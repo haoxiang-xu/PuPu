@@ -1,0 +1,20 @@
+import capture from './independent_resume_cancel.json';
+import original from './COMPONENTs/chat-bubble/__fixtures__/ticket_357_cancelled_approval.json';
+import {admitDurableInteractionCancellation} from './SERVICEs/runtime_events/cancelled_interaction_settlement';
+
+test('a real resumed-attempt cancellation preserves its different original source identity',()=>{
+ expect(capture.cancel_response.durable_interaction_cancelled).toBe(true);
+ expect(capture.cancel_response.attempt_id).not.toBe(capture.cancel_response.source_attempt_id);
+ expect(capture.cancel_response.attempt_id).toBe(capture.target.attemptId);
+ expect(capture.cancel_response.source_attempt_id).toBe(capture.target.sourceAttemptId);
+ expect(admitDurableInteractionCancellation(capture.cancel_response,capture.target)).not.toBeNull();
+});
+test('the first-attempt cancellation remains an admitted control',()=>{
+ expect(admitDurableInteractionCancellation(original.cancel_response,{
+  sessionId:original.cancel_request.execution_id,attemptId:original.cancel_request.attempt_id,
+  sourceAttemptId:original.cancel_request.source_attempt_id,interactionId:original.cancel_request.interaction_id,
+ })).not.toBeNull();
+});
+test('a conflicting original source remains refused',()=>{
+ expect(admitDurableInteractionCancellation({...capture.cancel_response,source_attempt_id:'another-root'},capture.target)).toBeNull();
+});

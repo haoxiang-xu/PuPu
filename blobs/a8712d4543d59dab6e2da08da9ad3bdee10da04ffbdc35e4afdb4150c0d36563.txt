@@ -1,0 +1,15 @@
+diff --git a/src/BUILTIN_COMPONENTs/theme/shell_background_allowlist.js b/src/BUILTIN_COMPONENTs/theme/shell_background_allowlist.js
+index 0d7f0aeb..198783c6 100644
+--- a/src/BUILTIN_COMPONENTs/theme/shell_background_allowlist.js
++++ b/src/BUILTIN_COMPONENTs/theme/shell_background_allowlist.js
+@@ -13,10 +13,6 @@ export const SHELL_BACKGROUND_ALLOWLIST = [
+     file: "src/COMPONENTs/agents/pages/characters_page.js",
+     anchor: 'background: "#22c55e"',
+   }, // green status badge
+-  {
+-    file: "src/COMPONENTs/agents/pages/recipes_page/recipe_canvas.js",
+-    anchor: 'dirty ? "#4a5bd8"',
+-  }, // dirty-save button
+   {
+     file: "src/COMPONENTs/agents/pages/recipes_page/subagent_picker.js",
+     anchor: 'inlineName.trim() ? "#4a5bd8"',

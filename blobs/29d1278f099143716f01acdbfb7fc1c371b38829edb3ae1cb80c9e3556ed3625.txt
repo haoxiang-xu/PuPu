@@ -1,0 +1,343 @@
+import { FloatingTextField } from "../../../BUILTIN_COMPONENTs/input/textfield";
+import AttachPanel from "./attach_panel";
+import TurnMutationQuarantine from "../../chat-messages/components/turn_mutation_quarantine";
+import CommandPalettePanel from "./command_palette_panel";
+import InputActionButtons from "./input_action_buttons";
+import SkillOrganizerModal from "../../command-organizer/skill_organizer_modal";
+
+function ChatInputView({ inputProps, state, presentation }) {
+  const {
+    value,
+    onSend,
+    onStop,
+    isStreaming,
+    sendDisabled,
+    disclaimer,
+    showAttachments,
+    onAttachFile,
+    onAttachLink,
+    onAttachScreenshot,
+    selectedModelId,
+    onSelectModel,
+    reasoningEffortOptions,
+    selectedReasoningEffort,
+    defaultReasoningEffort,
+    onSelectReasoningEffort,
+    contextWindowPresets,
+    selectedContextWindow,
+    defaultContextWindow,
+    maxContextWindow,
+    onSelectContextWindow,
+    modelSelectDisabled,
+    showModelSelector,
+    attachments,
+    onRemoveAttachment,
+    attachmentsEnabled,
+    attachmentsDisabledReason,
+    showToolSelector,
+    toolSelectDisabled,
+    selectedToolkits,
+    onToolkitsChange,
+    showWorkspaceSelector,
+    selectedWorkspaceIds,
+    onWorkspaceIdsChange,
+    selectedRecipeName,
+    onSelectRecipe,
+    recipeOptions,
+    interjectState,
+    onQueueUndo,
+    contextCompositionBundle,
+    contextUsageView,
+    onTurnMutationRetry,
+    onTurnMutationDiscard
+  } = inputProps;
+  const {
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    isDragging,
+    isDark,
+    inputRef,
+    placeholder,
+    handleValueChange,
+    renderCommandOverlay,
+    setFocused,
+    setSlashTrigger,
+    attachPanelRef,
+    handleKeyDown,
+    commandMenuOpen,
+    slashTrigger,
+    commandItems,
+    commandMenuActiveIndex,
+    handleCommandPick,
+    setCommandMenuActiveIndex,
+    commandRowIds,
+    setCommandVisibleIds,
+    skillFolderState,
+    commandExpandRef,
+    setCommandMenuDismissed,
+    setOrganizerOpen,
+    t,
+    commandVisibleIds,
+    setPanelKbActive,
+    setPanelSelectorOpen,
+    color,
+    chatActive,
+    focused,
+    panelFocusBg,
+    panelFocusShadow,
+    modelOptions,
+    handleGroupToggle,
+    retainedHold,
+    holdOpen,
+    strippedBody,
+    handleClear,
+    composerTopDocked,
+    theme,
+    onThemeMode,
+    organizerOpen
+  } = state;
+
+  return (
+    <div
+      ref={presentation?.rootRef}
+      style={{
+        flexShrink: 0,
+        padding: "0px 20px 16px",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: 780,
+          padding: "0 20px",
+          boxSizing: "border-box",
+        }}
+      >
+        <div
+          style={{ position: "relative", ...(presentation?.domHidden ? {
+            visibility: "hidden", pointerEvents: "none",
+          } : {}) }}
+          aria-hidden={presentation?.domHidden ? true : undefined}
+          inert={presentation?.domHidden ? true : undefined}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          {isDragging && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                borderRadius: 22,
+                border: `2px dashed ${
+                  isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.22)"
+                }`,
+                backgroundColor: isDark
+                  ? "rgba(0,0,0,0.5)"
+                  : "rgba(255,255,255,0.80)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                zIndex: 20,
+                pointerEvents: "none",
+              }}
+            >
+              <span
+                style={{
+                  fontSize: 13,
+                  color: isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.42)",
+                  userSelect: "none",
+                  WebkitUserSelect: "none",
+                }}
+              >
+                Drop files to attach
+              </span>
+            </div>
+          )}
+          <FloatingTextField
+            textarea_ref={inputRef}
+            aria_label={placeholder}
+            value={value}
+            min_rows={5}
+            max_display_rows={9}
+            set_value={handleValueChange}
+            placeholder={placeholder}
+            overlay_render={renderCommandOverlay}
+            on_focus={() => setFocused(true)}
+            on_blur={() => {
+              setFocused(false);
+              setSlashTrigger(null);
+              attachPanelRef.current?.exitKeyboard?.();
+            }}
+            on_key_down={handleKeyDown}
+            content_section={
+              showAttachments || commandMenuOpen ? (
+                <CommandPalettePanel
+                  open={commandMenuOpen && !presentation?.domHidden}
+                  query={slashTrigger?.query || "/"}
+                  items={commandItems}
+                  activeIndex={commandMenuActiveIndex}
+                  onPick={handleCommandPick}
+                  onHoverId={(nodeId) =>
+                    setCommandMenuActiveIndex(
+                      Math.max(0, commandRowIds.indexOf(nodeId)),
+                    )
+                  }
+                  onVisibleChange={setCommandVisibleIds}
+                  folderState={skillFolderState}
+                  expandRef={commandExpandRef}
+                  onOrganize={() => {
+                    setCommandMenuDismissed(true);
+                    setOrganizerOpen(true);
+                  }}
+                  organizeLabel={t("commands.organize_action")}
+                  visibleRowCount={commandVisibleIds.length}
+                  isDark={isDark}
+                >
+                  {showAttachments ? (
+                    <AttachPanel
+                      onPresentationSource={presentation?.onAttachSource}
+                      ref={attachPanelRef}
+                      onKeyboardActiveChange={setPanelKbActive}
+                      onSelectorOpenChange={setPanelSelectorOpen}
+                      onRequestInputFocus={() => inputRef.current?.focus()}
+                      color={color}
+                      active={chatActive}
+                      focused={focused}
+                      focusBg={panelFocusBg}
+                      focusShadow={panelFocusShadow}
+                      onAttachFile={onAttachFile}
+                      onAttachLink={onAttachLink}
+                      onAttachScreenshot={onAttachScreenshot}
+                      modelOptions={modelOptions}
+                      showModelSelector={showModelSelector}
+                      selectedModelId={selectedModelId}
+                      onSelectModel={onSelectModel}
+                      reasoningEffortOptions={reasoningEffortOptions}
+                      selectedReasoningEffort={selectedReasoningEffort}
+                      defaultReasoningEffort={defaultReasoningEffort}
+                      onSelectReasoningEffort={onSelectReasoningEffort}
+                      contextWindowPresets={contextWindowPresets}
+                      selectedContextWindow={selectedContextWindow}
+                      defaultContextWindow={defaultContextWindow}
+                      maxContextWindow={maxContextWindow}
+                      onSelectContextWindow={onSelectContextWindow}
+                      onGroupToggle={handleGroupToggle}
+                      modelSelectDisabled={modelSelectDisabled}
+                      isDark={isDark}
+                      attachmentsEnabled={attachmentsEnabled}
+                      attachmentsDisabledReason={attachmentsDisabledReason}
+                      attachments={attachments}
+                      onRemoveAttachment={onRemoveAttachment}
+                      isStreaming={isStreaming}
+                      showToolSelector={showToolSelector}
+                      toolSelectDisabled={toolSelectDisabled}
+                      selectedToolkits={selectedToolkits}
+                      onToolkitsChange={onToolkitsChange}
+                      showWorkspaceSelector={showWorkspaceSelector}
+                      selectedWorkspaceIds={selectedWorkspaceIds}
+                      onWorkspaceIdsChange={onWorkspaceIdsChange}
+                      selectedRecipeName={selectedRecipeName}
+                      onSelectRecipe={onSelectRecipe}
+                      recipeOptions={recipeOptions}
+                      queueItems={interjectState?.queueItems || []}
+                      onQueueUndo={onQueueUndo}
+                      contextCompositionBundle={contextCompositionBundle}
+                      contextUsageView={contextUsageView}
+                    />
+                  ) : null}
+                </CommandPalettePanel>
+              ) : null
+            }
+            above_section={
+              retainedHold ? (
+                <TurnMutationQuarantine
+                  hold={retainedHold}
+                  open={holdOpen}
+                  isDark={isDark}
+                  onRetry={onTurnMutationRetry}
+                  onDiscard={onTurnMutationDiscard}
+                />
+              ) : null
+            }
+            force_content_active={chatActive}
+            functional_section={
+              <InputActionButtons
+                value={strippedBody}
+                color={color}
+                isDark={isDark}
+                isStreaming={isStreaming}
+                sendDisabled={sendDisabled}
+                onClear={handleClear}
+                onSend={onSend}
+                onStop={onStop}
+              />
+            }
+            style={{
+              width: "100%",
+              margin: 0,
+              borderRadius: composerTopDocked ? "0px 0px 22px 22px" : 22,
+              /* border: textfield's own default (theme-aware); softness
+                 comes from the wider, lower-alpha shadow */
+              boxShadow: isDark
+                ? "0 8px 32px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.18)"
+                : "0 8px 32px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04)",
+              boxShadowFocus: isDark
+                ? "0 14px 44px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.2)"
+                : "0 14px 44px rgba(0,0,0,0.08), 0 4px 10px rgba(0,0,0,0.05)",
+              position: "relative",
+              zIndex: 2,
+              /* frosted: the themed surface at ~palette-family alpha, with
+                 the same blur the palette panels use */
+              backgroundColor: isDark
+                ? "color-mix(in srgb, var(--pupu-surface, rgb(30, 30, 30)) 60%, transparent)"
+                : "color-mix(in srgb, var(--pupu-surface, rgb(255, 255, 255)) 72%, transparent)",
+              backdropFilter: "blur(20px) saturate(130%)",
+            }}
+          />
+        </div>
+
+        {disclaimer && (
+          <div
+            style={{
+              textAlign: "center",
+              fontSize: 11,
+              fontFamily: theme?.font?.fontFamily || "inherit",
+              color: theme?.color || "#222",
+              opacity: onThemeMode === "dark_mode" ? 0.3 : 0.4,
+              paddingTop: 8,
+              userSelect: "none",
+              WebkitUserSelect: "none",
+            }}
+          >
+            {disclaimer}
+          </div>
+        )}
+        {presentation?.nativeCapable && !presentation.domHidden && (
+          <div style={{ display: "flex", justifyContent: "center", paddingTop: 6 }}>
+            <button type="button" onClick={presentation.resumeNative}
+              style={{ border: "none", background: "transparent", padding: "3px 8px",
+                color: theme?.color || color, opacity: 0.55, fontSize: 11,
+                fontFamily: theme?.font?.fontFamily || "inherit", cursor: "pointer" }}>
+              {presentation?.locale?.startsWith("zh") ? "恢复玻璃效果" : "Restore glass"}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* The organizer is opened from the palette's foot and portals to body,
+          so it outlives the overlay that launched it. */}
+      <SkillOrganizerModal
+        open={organizerOpen}
+        onClose={() => setOrganizerOpen(false)}
+        isDark={isDark}
+      />
+    </div>
+  );
+}
+
+export default ChatInputView;

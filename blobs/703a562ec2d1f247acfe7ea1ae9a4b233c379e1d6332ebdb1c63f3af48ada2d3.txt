@@ -1,0 +1,195 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+index 5ae212d..3ec9dc4 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+@@ -10,6 +10,12 @@ import { cached_workflow_version } from "./workflow_versions";
+  *   config       CLOSED {hooks}; `hooks` a NON-EMPTY list
+  *                (`hooks_config.validate_hooks_pool_config`)
+  *   entry        CLOSED {id, order, event, tool_name, workflow, force_approval}
++ *                plus, on a runtime whose Hook contract says so, the optional
++ *                `enabled` (a boolean). It is read from
++ *                getSkeletonHookCapabilities(), never assumed: missing runs
++ *                as before and is not written, false is stored but does not
++ *                run, anything else preflight refuses
++ *                (hooks_enable_order_capture.json, new fixed pair)
+  *     id         non-empty text, unique in the pool — and in every pool
+  *                attached to the same Kernel (the run's own admission,
+  *                `SkeletonHookRuntime`; preflight does NOT check this one)
+@@ -19,8 +25,11 @@ import { cached_workflow_version } from "./workflow_versions";
+  *     workflow   CLOSED {workflow_id, revision_id}: one published revision,
+  *                pinned
+  *     force_approval  a boolean; ORed into the tool's approval requirement
+- *   order of runs  every entry of every pool attached to one Kernel, sorted
+- *                by (order, id) (`attached_hooks`)
++ *   order of runs  every entry of every pool attached to one Kernel that is
++ *                not off, sorted by (order, id) (`attached_hooks`); where the
++ *                pools are attached does not matter. An off hook is not in
++ *                the run and is not counted for the Kernel-wide id check, but
++ *                still counts for its own pool's.
+  *   attachment   a pool runs only when an attach edge joins it to an Agent;
+  *                the draft check reports `pool_attachment_required` otherwise
+  *
+@@ -32,6 +41,16 @@ import { cached_workflow_version } from "./workflow_versions";
+ export const HOOK_EVENTS = Object.freeze(["before_tool_call", "after_tool_call"]);
+ export const MAX_ORDER = 1000000;
+ export const HOOK_KEYS = Object.freeze(["id", "order", "event", "tool_name", "workflow", "force_approval"]);
++export const HOOK_OPTIONAL_KEYS = Object.freeze(["enabled"]);
++
++/* A capability is `{status: "ready", contract}` only after the host answered
++   with the closed Hook contract; anything else is "not known". */
++export const enable_supported = (capability) =>
++  Boolean(capability && capability.status === "ready" && capability.contract &&
++    Array.isArray(capability.contract.optional_fields) && capability.contract.optional_fields.includes("enabled"));
++
++/* Whether the run calls this entry: everything but an explicit false. */
++export const hook_runs = (entry) => !(record(entry) && entry.enabled === false);
+ 
+ const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+ const has = (value, key) => record(value) && Object.prototype.hasOwnProperty.call(value, key);
+@@ -51,6 +70,15 @@ export function with_hooks(document, node_id, hooks) {
+   return { ...document, nodes: document.nodes.map((node) => (node === target ? { ...node, config: { ...node.config, hooks } } : node)) };
+ }
+ 
++/* One hook turned on or off: only its `enabled`, only to a boolean. */
++export function with_hook_enabled(document, node_id, index, enabled) {
++  if (typeof enabled !== "boolean") return document;
++  const node = record(document) && Array.isArray(document.nodes) ? document.nodes.find((item) => record(item) && item.id === node_id) : null;
++  const list = node ? hooks_list(node) : undefined;
++  if (!Array.isArray(list) || !Number.isSafeInteger(index) || index < 0 || index >= list.length || !record(list[index])) return document;
++  return with_hook(document, node_id, index, { ...list[index], enabled });
++}
++
+ /* One entry replaced by position, the rest of the list as it was. Only when
+    the stored list IS a list: a non-list is shown raw and replaced only by the
+    explicit "Start a new list" action. */
+@@ -96,10 +124,10 @@ export function attached_agents(document, pool_id) {
+   return agents;
+ }
+ 
+-/* Every hook that runs on one Agent, in the order the run calls them:
+-   every entry of every attached pool, by (order, id). Entries the run
+-   would refuse are left out of the order, and said elsewhere. */
+-export function kernel_hook_order(document, agent_id) {
++/* Every hook in one Agent's scope, on or off, by (order, id): every entry of
++   every attached pool with a usable id and order. Entries the run would
++   refuse are left out, and said elsewhere. */
++export function hook_scope_entries(document, agent_id) {
+   const pools = [];
+   attach_edges(document).forEach((edge) => {
+     const other = edge.source_node_id === agent_id ? edge.target_node_id : edge.target_node_id === agent_id ? edge.source_node_id : null;
+@@ -111,11 +139,75 @@ export function kernel_hook_order(document, agent_id) {
+     const list = hooks_list(pool);
+     (Array.isArray(list) ? list : []).forEach((entry, index) => {
+       if (record(entry) && typeof entry.id === "string" && Number.isSafeInteger(entry.order) && typeof entry.order !== "boolean") {
+-        entries.push({ pool_id: pool.id, index, id: entry.id, order: entry.order, event: entry.event });
++        entries.push({ pool_id: pool.id, index, id: entry.id, order: entry.order, event: entry.event, runs: hook_runs(entry) });
+       }
+     });
+   });
+-  return entries.sort((a, b) => (a.order - b.order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
++  return entries.sort(by_run_key);
++}
++
++const by_run_key = (a, b) => (a.order - b.order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
++
++/* Every hook that runs on one Agent, in the order the run calls them. */
++export function kernel_hook_order(document, agent_id) {
++  return hook_scope_entries(document, agent_id).filter((item) => item.runs);
++}
++
++/* Move one hook of this pool to `position` in the Agent's scope (on and off
++   hooks, by (order, id); `position` counts the scope without the hook). The
++   move is made by writing real `order` values, never by reordering the stored
++   list: first the moved hook's own order, if one fits between its new
++   neighbours; otherwise this pool's hooks are given the orders the new
++   sequence needs, keeping a stored order wherever it still fits. A hook of
++   another pool is never written; when it is in the way the move is refused. */
++export function move_hook(document, pool_id, agent_id, index, position) {
++  const refuse = (code, message) => ({ ok: false, document, problem: { code, message } });
++  const scope = hook_scope_entries(document, agent_id);
++  const moving = scope.find((item) => item.pool_id === pool_id && item.index === index);
++  if (!moving) return refuse("not_movable", "Give this hook an id and a whole-number order first; only then does it have a place in the run.");
++  const rest = scope.filter((item) => item !== moving);
++  const at = Math.max(0, Math.min(Number.isSafeInteger(position) ? position : rest.length, rest.length));
++  const wanted = [...rest.slice(0, at), moving, ...rest.slice(at)];
++  if (wanted.every((item, i) => item === scope[i])) return { ok: true, document, problem: null };
++  const after = (key, prev) => !prev || key.order > prev.order || (key.order === prev.order && key.id > prev.id);
++  const assign = (keep) => {
++    const orders = new Map();
++    let prev = null;
++    for (let i = 0; i < wanted.length; i += 1) {
++      const item = wanted[i];
++      if (item.pool_id !== pool_id) {
++        if (!after(item, prev)) return null;
++        prev = item;
++        continue;
++      }
++      const least = !prev ? 0 : item.id > prev.id ? prev.order : prev.order + 1;
++      const order = keep && item.order >= least && after(item, prev) ? item.order : least;
++      if (order > MAX_ORDER) return null;
++      orders.set(item.index, order);
++      prev = { order, id: item.id };
++    }
++    return orders;
++  };
++  /* The moved hook alone, between its new neighbours. */
++  const before = wanted[at - 1] || null;
++  const next = wanted[at + 1] || null;
++  const low = !before ? 0 : moving.id > before.id ? before.order : before.order + 1;
++  const high = !next ? MAX_ORDER : moving.id < next.id ? next.order : next.order - 1;
++  let orders = null;
++  if (low <= high) orders = new Map([[moving.index, Math.min(Math.max(moving.order, low), high)]]);
++  if (!orders) orders = assign(true) || assign(false);
++  if (!orders) {
++    return refuse("order_does_not_fit", "A hook from another pool on this Agent sits where this one would go, and only this pool's hooks are written here. Change that pool's order, or move this one elsewhere.");
++  }
++  const node = node_by_id(document, pool_id);
++  const list = hooks_list(node);
++  const next_list = list.map((entry, i) => (orders.has(i) && entry.order !== orders.get(i) ? { ...entry, order: orders.get(i) } : entry));
++  const next_document = with_hooks(document, pool_id, next_list);
++  const check = hook_scope_entries(next_document, agent_id);
++  if (check.length !== wanted.length || check.some((item, i) => item.pool_id !== wanted[i].pool_id || item.index !== wanted[i].index)) {
++    return refuse("order_does_not_fit", "These orders cannot put the hook there. Nothing was changed.");
++  }
++  return { ok: true, document: next_document, problem: null };
+ }
+ 
+ /* ── What the pinned Workflow takes and returns ────────────────────────── */
+@@ -186,15 +278,23 @@ export function decision_fit(event, shape) {
+    this event does not hand it, and End exports that cannot be this event's
+    decision (the run then blocks the tool, or fails with
+    hook_invalid_decision after it). */
+-export function hook_entry_problems(entry, { siblings = [], scope_duplicates = new Set() } = {}) {
++export function hook_entry_problems(entry, { siblings = [], scope_duplicates = new Set(), capability } = {}) {
+   const problems = [];
+   if (!record(entry)) {
+     problems.push({ code: "entry_invalid", message: "This entry is not an object; the run refuses the whole pool. Remove it." });
+     return problems;
+   }
+-  Object.keys(entry).filter((key) => !HOOK_KEYS.includes(key)).forEach((key) => {
+-    problems.push({ code: "unknown_field", setting: key, message: `The runtime does not read “${safe_text(key)}” (there is no on/off switch, name or failure policy for a hook); the run refuses it. Remove it.` });
++  const supported = enable_supported(capability);
++  Object.keys(entry).filter((key) => !HOOK_KEYS.includes(key) && !HOOK_OPTIONAL_KEYS.includes(key)).forEach((key) => {
++    problems.push({ code: "unknown_field", setting: key, message: `The runtime does not read “${safe_text(key)}” (a hook has no name or failure policy); the run refuses it. Remove it.` });
+   });
++  if (has(entry, "enabled")) {
++    if (!supported) {
++      problems.push({ code: "enabled_unconfirmed", setting: "enabled", message: `On/off is stored as ${safe_text(JSON.stringify(entry.enabled) ?? String(entry.enabled))}, but this runtime has not confirmed it can turn hooks on or off${capability && capability.reason ? ` (${safe_text(capability.reason)})` : ""}. Whether the run accepts it cannot be checked here.` });
++    } else if (typeof entry.enabled !== "boolean") {
++      problems.push({ code: "enabled_invalid", setting: "enabled", message: `On/off is stored as ${safe_text(JSON.stringify(entry.enabled) ?? String(entry.enabled))}; it must be on or off. Preflight refuses it. Choose one to replace it.` });
++    }
++  }
+   if (!has(entry, "id") || !text_ok(entry.id)) {
+     problems.push({ code: "id_invalid", message: "Name this hook: a non-empty id." });
+   } else {
+@@ -308,8 +408,9 @@ export function scope_duplicate_ids(document, pool_id) {
+       if (!pool || pool.type !== "hooks_pool" || seen.has(pool.id)) return;
+       seen.add(pool.id);
+       const list = hooks_list(pool);
++      /* Only hooks that run: the run checks ids after leaving off hooks out. */
+       (Array.isArray(list) ? list : []).forEach((entry) => {
+-        if (record(entry) && typeof entry.id === "string") counts.set(entry.id, (counts.get(entry.id) || 0) + 1);
++        if (record(entry) && typeof entry.id === "string" && hook_runs(entry)) counts.set(entry.id, (counts.get(entry.id) || 0) + 1);
+       });
+     });
+     counts.forEach((count, id) => { if (count > 1) duplicated.add(id); });

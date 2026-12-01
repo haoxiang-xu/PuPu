@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/_shared-release-report.yml b/.github/workflows/_shared-release-report.yml
+index 101e6533..9d2a6489 100644
+--- a/.github/workflows/_shared-release-report.yml
++++ b/.github/workflows/_shared-release-report.yml
+@@ -87,7 +87,7 @@ jobs:
+       - name: Set up Node for final candidate assembly
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+           cache-dependency-path: pupu/package-lock.json
+ 

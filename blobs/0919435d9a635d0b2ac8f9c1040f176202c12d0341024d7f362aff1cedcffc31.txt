@@ -1,0 +1,25 @@
+{
+  "source_profile": "/Users/red/Library/Application Support/PuPu",
+  "target_profile": "/Users/red/Desktop/GITRepo/pupu-411/.release-qa/ticket-411/manual-acceptance/user-data",
+  "previous_target_backup": "/Users/red/Desktop/GITRepo/pupu-411/.release-qa/ticket-411/manual-acceptance/user-data-before-inherit-1792556308383295000",
+  "provider_credentials_copied": 5,
+  "ciphertexts_equal": true,
+  "settings_rows": 11,
+  "mcp_stores": [
+    {
+      "store": "mcp_secrets.json",
+      "records": 1,
+      "roundtrip_equal": true
+    },
+    {
+      "store": "mcp_oauth_tokens.json",
+      "records": 0,
+      "roundtrip_equal": true
+    },
+    {
+      "store": "mcp_oauth_apps.json",
+      "records": 0,
+      "roundtrip_equal": true
+    }
+  ]
+}

@@ -1,0 +1,87 @@
+diff --git a/docs/implementation/ticket-426-evidence.md b/docs/implementation/ticket-426-evidence.md
+new file mode 100644
+index 00000000..359b1701
+--- /dev/null
++++ b/docs/implementation/ticket-426-evidence.md
+@@ -0,0 +1,81 @@
++# #426 packaged probe evidence and #429 handoff
++
++2026-10-30 — **IMPLEMENTATION_READY for the bounded probe**. #426 stays open/In Progress under `issue-start-ticket`; no commit, push, PR, formal feature audit or closure has occurred. #429 production implementation has not started.
++
++## Result and exact candidate
++
++An unsigned macOS arm64 DMG was mounted read-only, copied with `ditto` into a new temporary installed directory, and launched there with an isolated profile/HOME. The installed application ran the official Unchain Agent/ToolsModule/Tool Harness, a trusted proxy, a separately spawned same-executable worker and actual main-owned Host HTTP operations. Scripted ModelIO proposed tools only; it did not execute them or contact a model.
++
++- Final run: `72ac3e6f-5e7d-4638-b494-22c250cf63d2` (`installed-04`, using DMG03).
++- App report, independent JS installed runner and independent Python report consumer: PASS.
++- 11 cases / 100 assertions; 9 real Agent runs; 11 controller and 10 worker PIDs; 35 processes independently observed in the app descendant tree. Zero model API calls.
++- Owned children reaped, installed copy removed, exact mounted volume detached. No normal PuPu UI or provider/Vault credential bootstrap is used by this route.
++- PuPu build version remains `0.1.13` from the selected dev base; this diagnostic does not publish/change Release v0.2.3.
++- PuPu base `50ddb4b866c56dedaa446edf863e6a9b12c9e7ce`; branch `codex/ticket-426-packaged-worker-probe`.
++- Clean Unchain source `d2aa98f54a9daa4862ba4cf529fe12406e380e34`; one wheel built once and reused across every source/frozen/installed test and rebuild.
++
++| Artifact | SHA-256 |
++| --- | --- |
++| app.asar | `1271850cc7faef660498f64e924260dbee3851e0a8b495b5aec565d25ac9d218` |
++| App executable | `ee0d4823da4e482e9eebf84c71831c94d3be0a2e5ebbe306cd191d9ca9f8d6b9` |
++| Packaged sidecar | `7157533fe9eb10da0c76d636d1d223113040dcd55f9573683075f0193d468674` |
++| Unchain wheel | `8360b40bf44435b50c34190293efef03cf25596621fecc374f006fcf58c69f55` |
++| Imported runtime manifest | `f96b620fca6dc3e26f84cac47c4bbd8ce5e5d43505bf63759b88a15ec5234077` |
++| Host schema/registry profile | `a1d0ca0113d3e8716f7cc3c285517eb8fe652cbbb50d4e91d89ef79b9f0ea9e2` |
++
++Complete local evidence root: `/Users/red/.codex/artifacts/ticket-426-20261030/`. Final authoritative files are `installed-04/runner-report.json`, `expected.json`, `probe-root/report.json`, `probe-root/host-state.json`, `python-consumer.log` and `semantic-evidence.json`. `payload/` preserves the final DMG, wheel and build evidence outside the implementation clone; `source.patch` preserves the uncommitted implementation for this base. Earlier `installed-01..03` failures remain available and are not promoted to acceptance.
++
++## Selected wire binding
++
++The probe-only entry is explicit `--plugin-contract-probe`. It requires a packaged darwin-arm64 app and a fresh private marker directory. Normal application startup still goes through its original main module. Sidecar controller/worker flags dispatch before Flask and normal store/credential initialization.
++
++1. Main starts a Host on an ephemeral `127.0.0.1` port and issues a dedicated fixture session, scoped target/resource handles and credential. A private BE32 JSON bootstrap pipe delivers it to the controller/worker; credentials are absent from argv, inherited ambient environment, reports and ledger.
++2. Official `Agent.run` invokes the proxy via the real Tool Harness. A normal run makes two tool calls in the same worker and initialized session. Official callId remains unchanged in Invoke/Return; a fresh invocationId distinguishes each invocation.
++3. Private worker pipes carry one 4-byte big-endian length followed by UTF-8 JSON, capped at 262144 bytes. Protocol stdout is separate from stderr. Exact schemas, identities, duplicate keys, unsafe numbers, Unicode and frame termination are checked. Only clean EOF between frames can complete a worker normally.
++4. Worker Host requests use canonical JSON over `POST /rpc`, Bearer authentication and `x-pupu-lane: work|control`. Eight work requests and two reserved controls have bounded aggregate buffers; a work body cannot consume the control reservation. Claimed lane and semantic method must agree.
++5. Host assigns operationId and admits the pre-created OperationKey before dispatch. Fixture storage and its outcome receipt commit in one fsync/rename state file. Lost HTTP replies do not resend writes. A newly authenticated session can query a saved key after broker reconstruction.
++
++The schema contains the foundation method reference registry; only `workspace.read`, `storage.get`, `storage.put`, `storage.delete` are advertised/implemented here. Probe availability metadata is not production installation authority. #429 must preserve exact profile/digest rules when introducing a production registry or additional adapters.
++
++## Observed behavior
++
++| Case | Observed installed result |
++| --- | --- |
++| normal_twice | Two official tool calls, one worker, exact 30-byte Unicode fixture, correct hashes and two distinct committed storage keys |
++| cancel_before_commit | Worker sends Host cancel; outcome cancelled/not_applied; storage remains absent |
++| cancel_after_commit | already_finished; original success/applied is preserved |
++| reply_drop_query | Host destroys the actual HTTP socket after commit; worker queries the original key without replay |
++| broker_restart_query | Main closes/recreates its broker from the same file; new session/worker obtains the same key and operationId |
++| duplicate_conflict | Same intent/key returns the same receipt; changed intent rejects |
++| strict_admission | Forged authority field, wrong type, duplicate key, invalid Unicode/UTF-8 reject |
++| stale_scope | Foreign session workspace target rejects before a read/effect |
++| worker_frame_identity | Actual worker rejects an Invoke with an undeclared authority field and exits nonzero |
++| worker_environment | Isolated marked HOME and allowlist; no provider/Vault/global sidecar credential or credential in argv |
++| unsupported_modes | Shared admission gate actually rejects graph/subagent/durable-resume before a worker or Agent run |
++
++Independent saved-state cross-check: exactly 14 operations (6 put, 6 get, 2 workspace read); 13 succeeded and one cancelled; five applied writes plus one not_applied; five live storage keys, all revision `1`. Rejected inputs add no ledger records. Lost-reply and broker-reconstruction cases retain equal key and operationId. Both normal calls have distinct official callId/invocationId, the same worker and the exact expected content hash.
++
++## Failures caught before acceptance
++
++- A delayed event-loop timer could permit an expired write. Final commit now checks the wall clock deadline directly; the regression blocks the event loop past a 1ms deadline.
++- Duplicate request rejection could release another request's ID claim. Claims are now released only by the request that acquired them; a held HTTP request plus repeated duplicates is tested.
++- Valid Return followed by a partial/oversize/invalid JSON or UTF-8 tail could pass worker cleanup. Six real subprocess negatives first failed; only complete frame-boundary EOF is now accepted. An extra complete frame and exit7 after a valid Return also reject.
++- Installed01 finished the business scenarios but failed while hashing app.asar through Electron's virtual fs. A real Electron repro confirmed ENOENT; hashing now uses [Electron's documented original-fs API](https://www.electronjs.org/docs/latest/tutorial/asar-archives).
++- Installed02/03 app reports passed, but the independent runner rejected PID evidence overwritten by a transient zombie display (`<defunct>` / `(unchain-server)`). Sampling now reads the OS `stat` column and skips Z snapshots. It preserves earlier real image/start-time evidence; a zombie-only observation still cannot qualify a PID.
++- The initial dispatch RED test accidentally reached normal startup and the occupied default port. Subsequent dispatch tests explicitly forbid `create_app`, and private dispatch precedes normal initialization. Installed qualification always uses the isolated probe entry.
++
++## Verification
++
++- Full Electron: 58 suites, 1025 passed / 5 skipped. Paired `.js` / `.cjs` files match.
++- Python probe/strict evidence/dispatch plus existing private-worker and runtime-health regressions: 83 passed, including 31 worker/controller cases.
++- Independent installed-runner and adjacent artifact/macOS lifecycle tests: 37 passed.
++- Production web build, sidecar PyInstaller rebuild, MCP runtime staging, license gate and whitespace checks passed. Changed Python is effective in the rebuilt sidecar shipped in the tested DMG.
++- GitNexus index refreshed; complete all-scope reports include additions via intent-to-add, not staged content. The earlier snapshot reported **CRITICAL** (501 symbols / 40 flows); the final refreshed report is **HIGH** (24 files / 256 symbols / 15 flows), with partial=false and truncated=false. Both reports remain risk evidence, not an all-clear. Single-point impact checks for modified startup/worker helpers were LOW or explicitly unresolved UNKNOWN with source confirmation. The initial tracked-only report was incomplete and is not acceptance evidence. Large-file, callback, cross-language and flow-budget limits remain.
++
++## #429 handoff and limits
++
++Reuse the measured binding, canonical DTOs, two independent schema consumers, strict pipe behavior, original-key recovery, reserved control lane and local atomic-CAS/receipt semantics. Keep Host control ownership separate from business grants and recheck sensitive result access. Use existing first-party service adapters in production.
++
++The fixture has **one trusted owner**, fixed package identity and a disposable namespace. Foreign-handle rejection does not demonstrate multi-package isolation. #427's trusted installation/digest/activation identity is still required for production admission. Direct filesystem access here is only the owned test fixture; it is not the production workspace/composer adapter.
++
++The following remain **NOT_RUN / not implemented**: Agent cancellation signal to WorkerCancel propagation; SIGKILL/OS crash recovery of Electron/sidecar during an effect; nontransactional renderer/remote effects and Unknown reconciliation; production grants and multiple owners/packages; actual event streaming/gap/replay; the remaining business methods, SDK/export paths and durable Agent resume; actual graph/subagent tool execution; live model APIs; Windows/Linux/Intel, signing/notarization and full release certification. Packaged wrong-Return-ID/oversized/truncated-worker fault injection is also NOT_RUN; corresponding source parser/process tests pass. Broker reconstruction above is an object/service restart, not a hard process crash.

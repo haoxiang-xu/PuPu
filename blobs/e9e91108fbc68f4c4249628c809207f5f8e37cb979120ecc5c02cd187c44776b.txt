@@ -1,0 +1,7 @@
+diff --git a/electron/tests/preload/chat_storage_bridge.test.js b/electron/tests/preload/chat_storage_bridge.test.js
+new file mode 100644
+index 0000000..c0057d1
+--- /dev/null
++++ b/electron/tests/preload/chat_storage_bridge.test.js
+@@ -0,0 +1 @@
++require("./chat_storage_bridge.test.cjs");

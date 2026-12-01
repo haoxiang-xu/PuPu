@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
+index a60366ad..725e307a 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_variables_section.test.js
+@@ -404,11 +404,13 @@ describe("a result root the producer does not have", () => {
+     );
+   });
+ 
+-  test("a called Workflow's result is not second-guessed, and says why", () => {
++  test("a called Workflow's result is not second-guessed before a revision is pinned, and says why", () => {
++    /* #357: once a pinned revision has been read its End's exports are the
++       closed list (workflow_call_config.test.js); with none pinned, a reason. */
+     show(node("workflow_call", { outputs: [mapping("a", "result", ["whatever"])] }));
+     expect(screen.queryByTestId("output-row-0-problem-0")).not.toBeInTheDocument();
+     expect(screen.getByTestId("output-row-0-result-unknown").textContent).toMatch(
+-      /declared in its own document/i,
++      /pin a published workflow revision/i,
+     );
+   });
+ 

@@ -1,0 +1,21 @@
+diff --git a/src/electron/tests/main/unchain_service_loader.test.js b/src/electron/tests/main/unchain_service_loader.test.js
+new file mode 100644
+index 0000000..8be57c8
+--- /dev/null
++++ b/src/electron/tests/main/unchain_service_loader.test.js
+@@ -0,0 +1,15 @@
++const { TextDecoder, TextEncoder } = require("util");
++
++if (typeof global.setImmediate !== "function") {
++  global.setImmediate = (callback, ...args) => setTimeout(callback, 0, ...args);
++}
++
++if (typeof global.TextEncoder !== "function") {
++  global.TextEncoder = TextEncoder;
++}
++
++if (typeof global.TextDecoder !== "function") {
++  global.TextDecoder = TextDecoder;
++}
++
++require("../../../../electron/tests/main/unchain_service.test.cjs");

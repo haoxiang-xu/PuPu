@@ -1,0 +1,19 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index 5f45b7d..02c3e5e 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -226,6 +226,14 @@ class SkeletonResourceStore:
+         from skeleton_code_source_store import get_managed_resource
+         return get_managed_resource(self, resource_id)
+ 
++    def export_managed_resource(self, resource_id: str) -> dict[str, Any]:
++        from skeleton_source_transfer import export_managed_resource
++        return export_managed_resource(self, resource_id)
++
++    def import_managed_resource(self, value: Any) -> dict[str, Any]:
++        from skeleton_source_transfer import import_managed_resource
++        return import_managed_resource(self, value)
++
+     def publish_managed_workflow(self, resource_id, value):
+         from skeleton_code_publication import publish_managed_workflow
+         return publish_managed_workflow(self, resource_id, value)

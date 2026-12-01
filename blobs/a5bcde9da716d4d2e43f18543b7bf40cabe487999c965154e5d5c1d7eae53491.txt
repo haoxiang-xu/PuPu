@@ -1,0 +1,9 @@
+if (process.argv.includes("--plugin-contract-probe")) {
+  const { app } = require("electron");
+  require("../electron/main/services/plugin_contract_probe/entry").launchProbe({ app }).catch(() => {
+    process.stderr.write("plugin_contract_probe_failed\n");
+    app.exit(1);
+  });
+} else {
+  require("../electron/main/index");
+}

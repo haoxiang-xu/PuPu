@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/tests/test_skeleton_runtime_capability.py b/unchain_runtime/server/tests/test_skeleton_runtime_capability.py
+index 8e896c4..71be197 100644
+--- a/unchain_runtime/server/tests/test_skeleton_runtime_capability.py
++++ b/unchain_runtime/server/tests/test_skeleton_runtime_capability.py
+@@ -322,7 +322,8 @@ def test_actual_producer_is_admitted_by_independent_consumer_without_parser(monk
+     manifest = runtime_protocol.runtime_protocol_manifest()
+     assert "skeleton_execution" in {item["id"] for item in manifest["protocols"]}
+     assert _skeleton_protocol(manifest) == {
+-        "id": "skeleton_execution", "major": 1, "minor": 1, "features": list(BASELINE_FEATURES)}
++        "id": "skeleton_execution", "major": 1, "minor": 2,
++        "features": sorted([*BASELINE_FEATURES, "hook_enable_v1"])}
+     assert _signed(manifest) == manifest
+     parser_calls = []
+ 

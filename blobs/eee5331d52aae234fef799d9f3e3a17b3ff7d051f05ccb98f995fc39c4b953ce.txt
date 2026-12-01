@@ -1,0 +1,94 @@
+diff --git a/src/SERVICEs/runtime_events/cancelled_subagent_settlement.test.js b/src/SERVICEs/runtime_events/cancelled_subagent_settlement.test.js
+index 9eafb941..29a54189 100644
+--- a/src/SERVICEs/runtime_events/cancelled_subagent_settlement.test.js
++++ b/src/SERVICEs/runtime_events/cancelled_subagent_settlement.test.js
+@@ -201,6 +201,89 @@ describe("constructed refusals: nothing is inferred", () => {
+   });
+ });
+ 
++describe("R-DC-01: one reply is judged per call before anything is written", () => {
++  const row = rows[0];
++  const base = row.response.subagent_settlements[0];
++  const replyWith = (list) => ({ ...copy(row.response), subagent_settlements: list });
++  const reorder = (value) => {
++    if (Array.isArray(value)) return value.map(reorder);
++    if (value === null || typeof value !== "object") return value;
++    return Object.fromEntries(Object.keys(value).reverse().map((key) => [key, reorder(value[key])]));
++  };
++  const variant = (mutate) => { const next = copy(base); mutate(next); return next; };
++  // Constructed: a second original delegate call in the same message, made
++  // by the same consumer node attempt, with its own child run.
++  const withSecondCall = (message) => {
++    const call = copy(message.traceFrames[0]);
++    call.seq = 20; call.event_id = "evt-second-call";
++    call.links = { tool_call_id: "second-delegate" };
++    call.payload = { ...call.payload, call_id: "second-delegate" };
++    message.traceFrames = [...message.traceFrames, call];
++    message.subagentMetaByRunId = { ...message.subagentMetaByRunId,
++      "second-child-run": { subagentId: "model.reviewer.2", status: "running" } };
++    return message;
++  };
++  const second = variant((s) => { s.call_id = "second-delegate"; s.source_attempt.attempt_id = "second-child-run"; });
++  const readBack = (message, callId) => {
++    const call = message.traceFrames.find((frame) => frame.type === "tool_call" && frame.payload.call_id === callId);
++    return settlementForToolCall(collectSubagentSettlements([message.traceFrames]), call, message.traceFrames);
++  };
++
++  test("an identical receipt listed twice is recorded once", () => {
++    const { changed, messages } = recordCancelledSubagentSettlements([ownerFor(row)], replyWith([copy(base), copy(base)]), targetOf(row));
++    expect(changed).toBe(true);
++    expect(settledFrames(messages[0])).toHaveLength(1);
++    expect(readBack(messages[0], base.call_id)).toEqual(expect.objectContaining({ status: "cancelled" }));
++  });
++
++  test("the same receipt with its keys in another order is the same receipt", () => {
++    const { changed, messages } = recordCancelledSubagentSettlements([ownerFor(row)], replyWith([copy(base), reorder(base)]), targetOf(row));
++    expect(changed).toBe(true);
++    expect(settledFrames(messages[0])).toHaveLength(1);
++  });
++
++  test.each([
++    ["child run", (s) => { s.source_attempt.attempt_id = "different-child-run"; }],
++    ["cursor", (s) => { s.cursor.event_id = "different-settlement-event"; s.cursor.store_seq += 1; }],
++  ])("conflicting %s receipts for one call settle nothing, in either order", (_label, mutate) => {
++    const other = variant(mutate);
++    for (const list of [[copy(base), other], [other, copy(base)]]) {
++      const before = [ownerFor(row)];
++      const { changed, messages } = recordCancelledSubagentSettlements(before, replyWith(list), targetOf(row));
++      expect(changed).toBe(false);
++      expect(messages).toBe(before);
++      expect(readBack(messages[0], base.call_id)).toBeNull();
++    }
++  });
++
++  test("a conflicting group does not stop an independent healthy call from settling", () => {
++    const conflicting = variant((s) => { s.source_attempt.attempt_id = "different-child-run"; });
++    for (const list of [[copy(base), copy(second), conflicting], [conflicting, copy(second), copy(base)]]) {
++      const before = [withSecondCall(ownerFor(row))];
++      const { changed, messages } = recordCancelledSubagentSettlements(before, replyWith(list), targetOf(row));
++      expect(changed).toBe(true);
++      const owner = messages[0];
++      expect(settledFrames(owner)).toHaveLength(1);
++      expect(readBack(owner, "second-delegate")).toEqual(expect.objectContaining({ status: "cancelled", sourceAttemptId: "second-child-run" }));
++      expect(readBack(owner, base.call_id)).toBeNull();
++      const child = base.source_attempt.attempt_id;
++      expect(owner.subagentMetaByRunId[child]).toEqual(before[0].subagentMetaByRunId[child]);
++      expect(owner.subagentMetaByRunId["second-child-run"].status).toBe("cancelled");
++      expect(owner.subagentFrames).toEqual(before[0].subagentFrames);
++      expect(owner.traceFrames.slice(0, before[0].traceFrames.length)).toEqual(before[0].traceFrames);
++    }
++  });
++
++  test("an already recorded receipt survives a later reply that conflicts with it", () => {
++    const once = recordCancelledSubagentSettlements([ownerFor(row)], replyWith([copy(base)]), targetOf(row)).messages;
++    const conflicting = variant((s) => { s.cursor.event_id = "different-settlement-event"; });
++    const later = recordCancelledSubagentSettlements(once, replyWith([conflicting]), targetOf(row));
++    expect(later.changed).toBe(false);
++    expect(later.messages).toBe(once);
++    expect(readBack(later.messages[0], base.call_id)).toEqual(expect.objectContaining({ status: "cancelled" }));
++  });
++});
++
+ describe("constructed stored-record forgeries are not read back", () => {
+   const row = rows[0];
+   const recorded = () => recordCancelledSubagentSettlements([ownerFor(row)], row.response, targetOf(row)).messages[0];

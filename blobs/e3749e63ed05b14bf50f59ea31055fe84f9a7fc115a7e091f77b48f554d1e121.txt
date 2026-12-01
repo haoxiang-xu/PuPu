@@ -1,0 +1,99 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# testing
+/coverage
+/playwright-report
+/test-results
+/.release-qa
+
+# production
+/build
+/dist
+
+# misc
+.DS_Store
+/.local/
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Local signing credentials (never version these files).
+*.p12
+*.pfx
+AuthKey_*.p8
+apple-signing-password.txt
+codesign-password.txt
+notarization-password.txt
+p12-password.txt
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── Python ────────────────────────────────────────────────────────────────────
+
+# bytecode / caches
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# virtual environments
+.venv/
+.venv
+.venv-miso-build/
+.venv-unchain-build/
+venv/
+env/
+ENV/
+.env/
+
+# distribution / packaging
+dist/
+build/
+*.egg-info/
+*.egg
+*.whl
+MANIFEST
+
+# test & coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+
+# type checkers
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pytype/
+.pyre/
+
+# jupyter
+.ipynb_checkpoints/
+
+# pyinstaller / frozen builds
+*.spec
+
+# generated at build time by scripts/generate-third-party-notices.cjs
+/THIRD_PARTY_NOTICES.txt
+
+# generated at build time from unchain_runtime/mcp_runtime_pins.json
+/unchain_runtime/mcp_runtime/
+
+.gitnexus
+# superpowers — skill runtime cache (.superpowers/) + design docs (docs/superpowers/)
+.superpowers/
+superpowers/
+
+# worktrees
+.worktrees/

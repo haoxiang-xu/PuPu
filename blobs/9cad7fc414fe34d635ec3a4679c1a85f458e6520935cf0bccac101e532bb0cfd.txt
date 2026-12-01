@@ -1,0 +1,14 @@
+diff --git a/src/locales/zh-TW.json b/src/locales/zh-TW.json
+index c792206e..8377680a 100644
+--- a/src/locales/zh-TW.json
++++ b/src/locales/zh-TW.json
+@@ -572,6 +572,9 @@
+     "no_results": "無結果"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "目前任務暫不支援接收，已保留到下一輪"
++    },
+     "placeholder": "傳送訊息給 PuPu...",
+     "minimap": {
+       "top": "頂部",

@@ -1,0 +1,222 @@
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+const { createLiquidGlassBridge, isLiquidGlassPreloadEligible } = require("../../preload/bridges/liquid_glass_bridge");
+const { LIQUID_GLASS_CHANNELS: C } = require("../../shared/liquid_glass_channels");
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const ACTION = "22222222-2222-4222-8222-222222222222";
+const OTHER = "33333333-3333-4333-8333-333333333333";
+const status = { protocolVersion: 1, windowEpoch: EPOCH, status: "shadow", reason: null, chatId: "chat", revision: 1, viewportRevision: 0, geometryRevision: 0, foregroundControls: false };
+const action = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, baseRevision: 1, kind: "turn.send", payload: { requiredEditRevision: 1 } };
+const receipt = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, status: "rejected", committedRevision: 1, result: null, error: { code: "SHADOW_ONLY", message: "Liquid Glass request rejected." } };
+const query = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", queryId: OTHER, actionId: ACTION };
+const resync = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", requestId: OTHER, lastSeenRevision: 1, latestEditRevision: 1 };
+const resyncReply = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", requestId: OTHER, status: "rejected", snapshot: null, error: { code: "SNAPSHOT_REQUIRED", message: "Liquid Glass request rejected." } };
+const blocker = { protocolVersion: 1, windowEpoch: EPOCH, token: ACTION, kind: "modal", blocked: true };
+const harness = () => {
+  const ipc = { invoke: jest.fn(), on: jest.fn(), removeListener: jest.fn() };
+  const webFrame = { getZoomFactor: jest.fn(() => 1.5) };
+  return { ipc, webFrame, bridge: createLiquidGlassBridge(ipc, webFrame) };
+};
+
+// Independent model of Electron's documented boundary: Error custom fields
+// disappear; plain Promise rejection data is cloned into the calling context.
+const publicContextBridgeMethod = (method) => (...args) => {
+  let result;
+  try { result = method(...args); } catch (error) { throw new Error(error.message); }
+  return Promise.resolve(result).then((value) => JSON.parse(JSON.stringify(value)), (reason) => {
+    throw reason instanceof Error ? new Error(reason.message) : JSON.parse(JSON.stringify(reason));
+  });
+};
+
+describe("public asynchronous failure data contract", () => {
+  test("malformed action rejects closed data after Error properties are lost across contextBridge", async () => {
+    const { bridge, ipc } = harness();
+    const call = publicContextBridgeMethod(bridge.action);
+    await expect(Promise.resolve().then(() => call({ ...action, extra: true }))).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+
+  test.each(["UNTRUSTED_SENDER", "SESSION_CLOSED", "INVALID_PROTOCOL"])("exact IPC prefix preserves approved %s without custom Error fields", async (code) => {
+    const { bridge, ipc } = harness();
+    ipc.invoke.mockRejectedValue(new Error(`Error invoking remote method '${C.ACTION}': Error: ${code}`));
+    await expect(publicContextBridgeMethod(bridge.action)(action)).rejects.toEqual({ code, message: "Liquid Glass request rejected." });
+  });
+
+  test.each([
+    "private /credentials/path and raw provider payload",
+    `Error invoking remote method '${C.RESYNC}': Error: UNTRUSTED_SENDER`,
+    `Error invoking remote method '${C.ACTION}': Error: UNTRUSTED_SENDER\nprivate payload`,
+    `Error invoking remote method '${C.ACTION}': Error: FUTURE_CODE`,
+  ])("unknown or unrelated IPC failure is redacted to fixed closed data", async (message) => {
+    const { bridge, ipc } = harness();
+    ipc.invoke.mockRejectedValue(Object.assign(new Error(message), { code: "UNTRUSTED_SENDER", secret: "private" }));
+    await expect(publicContextBridgeMethod(bridge.action)(action)).rejects.toEqual({ code: "NATIVE_FAILURE", message: "Liquid Glass request rejected." });
+  });
+
+  test("malformed reply and correlation failures also reject cloned plain data", async () => {
+    const { bridge, ipc } = harness();
+    ipc.invoke.mockResolvedValue({ ...receipt, actionId: OTHER });
+    await expect(publicContextBridgeMethod(bridge.action)(action)).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    ipc.invoke.mockResolvedValue({ ...status, extra: true });
+    await expect(publicContextBridgeMethod(bridge.open)()).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+  });
+
+  test("request validation returns a Promise; synchronous zoom throws fixed finite message", async () => {
+    const { bridge, webFrame } = harness();
+    const rejected = bridge.action({ ...action, extra: true });
+    expect(rejected).toBeInstanceOf(Promise);
+    await expect(rejected).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    webFrame.getZoomFactor.mockReturnValue(NaN);
+    expect(() => publicContextBridgeMethod(bridge.getZoomFactor)()).toThrow("INVALID_PROTOCOL");
+    webFrame.getZoomFactor.mockImplementation(() => { throw Error("private zoom failure"); });
+    expect(() => publicContextBridgeMethod(bridge.getZoomFactor)()).toThrow("NATIVE_FAILURE");
+  });
+
+  test.each(["publish", "layout", "action", "receipt", "resync", "blocker"])("%s malformed request returns Promise rejection with exactly two plain keys", async (method) => {
+    const { bridge, ipc } = harness();
+    const promise = publicContextBridgeMethod(bridge[method])({});
+    expect(promise).toBeInstanceOf(Promise);
+    const reason = await promise.catch((value) => value);
+    expect(Object.getPrototypeOf(reason)).toBe(Object.prototype);
+    expect(Reflect.ownKeys(reason).sort()).toEqual(["code", "message"]);
+    expect(reason).toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+
+  test("bare finite invocation code and synchronous IPC throw share the safe Promise contract", async () => {
+    const { bridge, ipc } = harness();
+    ipc.invoke.mockRejectedValue(new Error("SESSION_CLOSED"));
+    await expect(publicContextBridgeMethod(bridge.open)()).rejects.toEqual({ code: "SESSION_CLOSED", message: "Liquid Glass request rejected." });
+    ipc.invoke.mockImplementation(() => { throw Error("private transport failure"); });
+    await expect(publicContextBridgeMethod(bridge.open)()).rejects.toEqual({ code: "NATIVE_FAILURE", message: "Liquid Glass request rejected." });
+  });
+});
+
+describe("restricted liquid glass preload bridge", () => {
+  test("exact method surface never exposes IPC event, generic channel or disposal", () => {
+    const { bridge, ipc, webFrame } = harness();
+    expect(Object.keys(bridge).sort()).toEqual(["action", "activate", "blocker", "complete", "getZoomFactor", "layout", "onIntent", "onResync", "open", "prepare", "publish", "receipt", "resync"]);
+    expect(Object.isFrozen(bridge)).toBe(true);
+    expect(bridge.getZoomFactor()).toBe(1.5);
+    expect(webFrame.getZoomFactor).toHaveBeenCalledTimes(1);
+    expect(ipc.invoke).not.toHaveBeenCalled();
+    webFrame.getZoomFactor.mockReturnValue(NaN);
+    expect(() => bridge.getZoomFactor()).toThrow("INVALID_PROTOCOL");
+  });
+
+  test("open has no payload and validates the exact main status", async () => {
+    const { bridge, ipc } = harness(); ipc.invoke.mockResolvedValue(status);
+    expect(await bridge.open()).toBe(status);
+    expect(ipc.invoke).toHaveBeenCalledWith(C.HANDSHAKE);
+    ipc.invoke.mockResolvedValue({ ...status, status: "dom", foregroundControls: true });
+    await expect(bridge.open()).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+  });
+
+  test("action/query/resync use only closed channels and correlated replies", async () => {
+    const { bridge, ipc } = harness(); ipc.invoke.mockResolvedValue(receipt);
+    expect(await bridge.action(action)).toBe(receipt);
+    expect(ipc.invoke).toHaveBeenLastCalledWith(C.ACTION, action);
+    const queryReply = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", queryId: OTHER, actionId: ACTION, status: "known", receipt };
+    ipc.invoke.mockResolvedValue(queryReply); expect(await bridge.receipt(query)).toBe(queryReply);
+    expect(ipc.invoke).toHaveBeenLastCalledWith(C.RECEIPT_QUERY, query);
+    ipc.invoke.mockResolvedValue(resyncReply); expect(await bridge.resync(resync)).toBe(resyncReply);
+    expect(ipc.invoke).toHaveBeenLastCalledWith(C.RESYNC, resync);
+    ipc.invoke.mockResolvedValue(status); expect(await bridge.blocker(blocker)).toBe(status);
+    expect(ipc.invoke).toHaveBeenLastCalledWith(C.BLOCKER, blocker);
+  });
+
+  test.each(["windowEpoch", "chatId", "actionId"])("valid but unrelated action %s reply is rejected", async (key) => {
+    const { bridge, ipc } = harness(); ipc.invoke.mockResolvedValue({ ...receipt, [key]: key === "chatId" ? "other-chat" : OTHER });
+    await expect(bridge.action(action)).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+  });
+
+  test("valid but unrelated query/request/epoch replies cannot satisfy callers", async () => {
+    const { bridge, ipc } = harness();
+    ipc.invoke.mockResolvedValue({ protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", queryId: ACTION, actionId: ACTION, status: "known", receipt });
+    await expect(bridge.receipt(query)).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+    ipc.invoke.mockResolvedValue({ ...resyncReply, requestId: ACTION });
+    await expect(bridge.resync(resync)).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+    ipc.invoke.mockResolvedValue({ ...status, windowEpoch: OTHER });
+    await expect(bridge.blocker(blocker)).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+  });
+
+  test("extra keys and malformed intents never reach main", async () => {
+    const { bridge, ipc } = harness();
+    await expect(bridge.action({ ...action, channel: "storage:write" })).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    await expect(bridge.action({ ...action, payload: { requiredEditRevision: 1, text: "secret" } })).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    await expect(bridge.blocker({ ...blocker, blocked: 1 })).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+
+  test("resync listener passes strict data only, ignores malformed push and unsubscribes once", () => {
+    const { bridge, ipc } = harness(); const callback = jest.fn();
+    const unsubscribe = bridge.onResync(callback);
+    expect(ipc.on).toHaveBeenCalledWith(C.RESYNC_REQUESTED, expect.any(Function));
+    const listener = ipc.on.mock.calls[0][1];
+    const event = { sender: { invoke: jest.fn() } };
+    listener(event, resync); expect(callback).toHaveBeenCalledWith(resync);
+    expect(callback.mock.calls[0]).toHaveLength(1);
+    listener(event, { ...resync, extra: event }); expect(callback).toHaveBeenCalledTimes(1);
+    unsubscribe(); unsubscribe(); expect(ipc.removeListener).toHaveBeenCalledTimes(1);
+    expect(ipc.removeListener).toHaveBeenCalledWith(C.RESYNC_REQUESTED, listener);
+  });
+  test("native intent listener independently admits closed v2 data and exposes no Electron event", () => {
+    const { bridge, ipc } = harness(); const callback = jest.fn(); const dispose = bridge.onIntent(callback);
+    const listener = ipc.on.mock.calls[0][1];
+    const intent = { protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, baseRevision: 1, nativeEditSequence: 0, kind: "presenter.dom", payload: { target: "more" } };
+    listener({ sender: "private" }, intent); expect(callback).toHaveBeenCalledWith(intent); expect(callback.mock.calls[0]).toHaveLength(1);
+    listener({}, { ...intent, payload: { target: "settings.write" } }); listener({}, { ...intent, raw: true }); listener({}, { ...intent, protocolVersion: 1 });
+    expect(callback).toHaveBeenCalledTimes(1); dispose(); dispose(); expect(ipc.removeListener).toHaveBeenCalledTimes(1);
+  });
+  test.each(["activate", "prepare"])("%s requires a closed correlated wrapper and matching inner status", async (method) => {
+    const { bridge, ipc } = harness(); const request = { protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", requestId: OTHER, ...(method === "activate" ? { focus: false } : {}) };
+    const reply = { protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", requestId: OTHER, status: { ...status, foregroundControls: true } };
+    ipc.invoke.mockResolvedValue(reply); expect(await bridge[method](request)).toBe(reply);
+    for (const bad of [{ ...reply, requestId: ACTION }, { ...reply, extra: true }, { ...reply, status: { ...reply.status, chatId: "other" } }, { ...reply, protocolVersion: 1 }]) {
+      ipc.invoke.mockResolvedValue(bad); await expect(bridge[method](request)).rejects.toEqual({ code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." });
+    }
+    ipc.invoke.mockClear(); await expect(bridge[method]({ ...request, callback: "invoke" })).rejects.toHaveProperty("code", "INVALID_PROTOCOL"); expect(ipc.invoke).not.toHaveBeenCalled();
+  });
+  test("completion echo requires exact action identity and native sequence with fixed errors", async () => {
+    const { bridge, ipc } = harness(); const envelope = { protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, nativeEditSequence: 1, composerRevision: 22, status: "completed", error: null };
+    ipc.invoke.mockResolvedValue(envelope); expect(await bridge.complete(envelope)).toBe(envelope);
+    ipc.invoke.mockResolvedValue({ ...envelope, nativeEditSequence: 2 }); await expect(bridge.complete(envelope)).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+    await expect(bridge.complete({ ...envelope, status: "rejected", error: { code: "BLOCKED", message: "private text" } })).rejects.toHaveProperty("code", "INVALID_PROTOCOL");
+  });
+});
+
+describe("actual entrypoint optional gates", () => {
+  test.each(["win32", "linux"])("%s opt-in never imports either optional entry module", (platform) => {
+    const main = fs.readFileSync(path.join(__dirname, "../../main/index.js"), "utf8");
+    const mainGate = main.slice(main.indexOf('  let liquidGlassService = null;'), main.indexOf("  const runtimeService ="));
+    const preload = fs.readFileSync(path.join(__dirname, "../../preload/index.js"), "utf8");
+    const preloadGate = preload.slice(preload.indexOf('if (process.platform === "darwin" && ["shadow", "native"].includes'));
+    expect(mainGate).toContain('require("./services/liquid_glass/service")'); expect(preloadGate).toContain('require("./bridges/liquid_glass_bridge")');
+    for (const flag of [undefined, "1", "shadow", "native"]) {
+      const requireModule = jest.fn(() => { throw Error("unexpected optional import"); });
+      const context = { process: { platform, env: { PUPU_LIQUID_GLASS: flag } }, require: requireModule };
+      vm.runInNewContext(mainGate, context); vm.runInNewContext(preloadGate, context);
+      expect(requireModule).not.toHaveBeenCalled();
+    }
+  });
+
+  test("default mac entrypoints do not import optional modules", () => {
+    const main = fs.readFileSync(path.join(__dirname, "../../main/index.js"), "utf8");
+    const preload = fs.readFileSync(path.join(__dirname, "../../preload/index.js"), "utf8");
+    const requireModule = jest.fn(() => { throw Error("unexpected optional import"); });
+    const context = { process: { platform: "darwin", env: {} }, require: requireModule };
+    vm.runInNewContext(main.slice(main.indexOf('  let liquidGlassService = null;'), main.indexOf("  const runtimeService =")), context);
+    vm.runInNewContext(preload.slice(preload.indexOf('if (process.platform === "darwin" && ["shadow", "native"].includes')), context);
+    expect(requireModule).not.toHaveBeenCalled();
+  });
+
+  test("preload requires actual Darwin main frame, precise shadow opt-in and supported OS/arch", () => {
+    const processObject = { platform: "darwin", arch: "arm64", isMainFrame: true, env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: jest.fn(() => "26.0") };
+    expect(isLiquidGlassPreloadEligible(processObject)).toBe(true);
+    expect(isLiquidGlassPreloadEligible({ ...processObject, env: { PUPU_LIQUID_GLASS: "native" } })).toBe(true);
+    for (const bad of [{ isMainFrame: false }, { arch: "ia32" }, { env: { PUPU_LIQUID_GLASS: "1" } }, { platform: "linux" }, { getSystemVersion: () => "25.9" }, { getSystemVersion: () => "26garbage" }]) {
+      expect(isLiquidGlassPreloadEligible({ ...processObject, ...bad })).toBe(false);
+    }
+  });
+});

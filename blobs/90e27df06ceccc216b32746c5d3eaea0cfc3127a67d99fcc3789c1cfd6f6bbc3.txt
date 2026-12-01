@@ -1,0 +1,71 @@
+diff --git a/docs/implementation/ticket-357-g1-desktop.md b/docs/implementation/ticket-357-g1-desktop.md
+new file mode 100644
+index 00000000..25e6d7c0
+--- /dev/null
++++ b/docs/implementation/ticket-357-g1-desktop.md
+@@ -0,0 +1,65 @@
++# G1 desktop integration, offline qualification
++
++Base: immutable source UI tree ea74bf3c + the already qualified four-file native
++approval continuation patch 35e12e10… from desktop checkpoint 1321ce80. Both
++inputs and all frozen evidence remain read-only. This is an isolated composition,
++not a new edit to either input, not a signed installer or real-provider rollout.
++
++## BC-G1D-01 — editor to persisted source aggregate
++
++Producer: actual CodeSection/TextField + current resource session. Consumer:
++existing facade/preload/Main v2 strict admission, fixed binary 98e3cdc8 and wheel
++a166988a. CLOSED edit/resource schemas and opaque aggregate digest follow
++managed-code-interface-v2.md. CDP mouse/keyboard input only; inspect is read-only.
++Store HTTP may seed the graph and Python profile but must not stand in for the
++measured editor source writes. AC-G1D-01: UI edit/save, exact emitted UTF-8 source
++at full node path/token, readback/manifest/body equality and cold reopen.
++
++## BC-G1D-02 — actual Code worker and retained launch
++
++Producer: saved managed aggregate captured by production admission/launch v2.
++Consumer: actual registered Python worker, native Ollama adapter over an owned
++nonforwarding numeric-loopback fixture, canonical Journal and End/SSE/UI. No
++SDK factory replacement, inline source field or external API/key. AC-G1D-02:
++actual Code result equals source-specific marker and bound Kernel input; worker
++completion, End, root final and terminal identities/digests agree. Graph/profile
++authority must differ from environment decoys.
++
++## SEQ-G1D-01 — normal edit and execute
++
++Seed an incomplete placeholder Code graph/profile with real Store HTTP; edit
++source A in Builder through actual input; Save; send in Chat; End returns A.
++Edit B through Builder; Save; a new same-chat run returns B. Reopen code after
++a process restart and independently verify exact stored body. Source Save does
++not execute Code. Applicable cells: first and second normal turns, root graph,
++retry/resume as below, exact binary/wheel/manifest pairing. Subagents/published
++Workflow/Hook source owners are NOT_RUN here (host qualification is separate).
++
++## SEQ-G1D-02 — old source retained through edit and cold process
++
++Start with A, stop durably at actual Core write approval before Code; edit that
++resource to B via Builder and Save; stop the QA app/sidecar without changing the
++stored graph/state; cold restart on the same dedicated profile/HOME. The same
++pending interaction/source root survives. Explicit UI approval resumes original
++root once, real Core write occurs once, actual Code worker returns A, while the
++editor/library still reads B. A new root uses B. AC-G1D-03: launch source blob and
++body SHA stay A; current library is B; exact pending/receipt/source identities,
++unique tool effect and root/End receipts are checked from raw records. Passive
++pending lookup is not relabeled an approval or continuation. If a UI seam is
++unreachable, report NOT_RUN rather than synthesize success.
++
++## Isolation, scheduling and graph
++
++Single heavy lane on the 18 GiB machine, busy check before build/index/test/app.
++Private copied Electron dependencies and full app inventory; native Chromium
++sandbox flags remain enabled, renderer preferences disclosed unchanged. Main
++guard and sidecar OS policy remain fail-closed; unchanged frozen guards copied
++or imported, qualification controls run before product startup. Dedicated profile,
++HOME, workspace and temporary directories; real keychain/API data never supplied.
++
++Before applying the inherited four-file patch, GitNexus impact in the identical
++ea74bf3c review index returned UNKNOWN/not-found for useChatStream and its internal
++lookupDurableInteraction closure. This is unresolved graph coverage, not low risk.
++Text confirms the one production Chat consumer and the two internal lookup sites;
++the inherited patch and exact regression tests are unchanged. No new product
++function is authored in this integration. Do not commit, push, merge or close.

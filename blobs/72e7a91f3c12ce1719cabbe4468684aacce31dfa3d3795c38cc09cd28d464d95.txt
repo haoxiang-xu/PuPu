@@ -1,0 +1,62 @@
+diff --git a/unchain_runtime/server/skeleton_code_source_store.py b/unchain_runtime/server/skeleton_code_source_store.py
+index 5befe7a4..fb8d0b5c 100644
+--- a/unchain_runtime/server/skeleton_code_source_store.py
++++ b/unchain_runtime/server/skeleton_code_source_store.py
+@@ -13,7 +13,7 @@ from skeleton_resource_store import (
+ )
+ 
+ 
+-_STORE_SCHEMA = 'pupu.skeleton_resource_store.v2'
++_STORE_SCHEMA = 'pupu.skeleton_resource_store.v3'
+ _RESPONSE_SCHEMA = 'pupu.skeleton-resource.v2'
+ _MANIFEST_SCHEMA = 'pupu.skeleton-code-sources.v1'
+ _SNAPSHOT_SCHEMA = 'pupu.skeleton-code-snapshot.v1'
+@@ -30,6 +30,28 @@ def validate_managed_store_schema(connection):
+             or blob_columns != {'sha256', 'content'}):
+         _fail('managed_source_corrupt', ('store', 'schema'),
+               'Managed source storage schema is incomplete.')
++    version = connection.execute("SELECT value FROM store_meta WHERE key='schema'").fetchone()['value']
++    if version == _STORE_SCHEMA:
++        published = {row['name'] for row in connection.execute('PRAGMA table_info(workflow_versions)')}
++        if not {'code_sources_manifest', 'code_content_digest'} <= published:
++            _fail('managed_source_corrupt', ('store', 'schema'), 'Published source schema is incomplete.')
++
++
++def _upgrade_published_schema(connection):
++    connection.execute('ALTER TABLE workflow_versions ADD COLUMN code_sources_manifest TEXT')
++    connection.execute('ALTER TABLE workflow_versions ADD COLUMN code_content_digest TEXT')
++    connection.execute("""CREATE TRIGGER managed_version_update BEFORE UPDATE ON workflow_versions
++        WHEN OLD.code_sources_manifest IS NOT NULL OR NEW.code_sources_manifest IS NOT NULL
++        BEGIN SELECT RAISE(ABORT, 'immutable source version'); END""")
++    connection.execute("""CREATE TRIGGER managed_version_delete BEFORE DELETE ON workflow_versions
++        WHEN OLD.code_sources_manifest IS NOT NULL
++        BEGIN SELECT RAISE(ABORT, 'retained source version'); END""")
++    connection.execute("""CREATE TRIGGER managed_version_insert BEFORE INSERT ON workflow_versions
++        WHEN EXISTS(SELECT 1 FROM workflow_versions WHERE workflow_id=NEW.workflow_id
++            AND revision_id=NEW.revision_id AND code_sources_manifest IS NOT NULL)
++            OR (NEW.code_sources_manifest IS NOT NULL AND pupu_managed_write() != 1)
++        BEGIN SELECT RAISE(ABORT, 'managed source API required'); END""")
++    connection.execute("UPDATE store_meta SET value=? WHERE key='schema'", (_STORE_SCHEMA,))
+ 
+ 
+ def _ensure_schema(connection):
+@@ -37,6 +59,10 @@ def _ensure_schema(connection):
+     if version == _STORE_SCHEMA:
+         validate_managed_store_schema(connection)
+         return
++    if version == 'pupu.skeleton_resource_store.v2':
++        validate_managed_store_schema(connection)
++        _upgrade_published_schema(connection)
++        return
+     if version != 'pupu.skeleton_resource_store.v1':
+         _fail('unknown_version', ('store', 'schema'), 'Resource store schema is unsupported.')
+     # execute(), not executescript(): DDL must share the caller's CAS transaction.
+@@ -69,7 +95,7 @@ def _ensure_schema(connection):
+     connection.execute("""CREATE TRIGGER managed_resource_shape_update BEFORE UPDATE ON resources
+         WHEN (NEW.code_sources_manifest IS NULL) != (NEW.code_content_digest IS NULL)
+         BEGIN SELECT RAISE(ABORT, 'incomplete managed aggregate'); END""")
+-    connection.execute("UPDATE store_meta SET value=? WHERE key='schema'", (_STORE_SCHEMA,))
++    _upgrade_published_schema(connection)
+ 
+ 
+ def _frame(connection, row):

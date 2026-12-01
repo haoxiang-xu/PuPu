@@ -1,0 +1,192 @@
+diff --git a/src/COMPONENTs/chat-input/components/attach_panel.js b/src/COMPONENTs/chat-input/components/attach_panel.js
+index eb43a4a7..12282e4f 100644
+--- a/src/COMPONENTs/chat-input/components/attach_panel.js
++++ b/src/COMPONENTs/chat-input/components/attach_panel.js
+@@ -1,6 +1,5 @@
+ import {
+   forwardRef,
+-  startTransition,
+   useCallback,
+   useContext,
+   useEffect,
+@@ -23,9 +22,7 @@ import { Select } from "../../../BUILTIN_COMPONENTs/select/select";
+ import AttachmentChipList from "./attachment_chip_list";
+ import { QueueAttachSection } from "./queue_pile";
+ import { WorkspaceModal } from "../../workspace/workspace_modal";
+-import useChatInputToolkits from "../hooks/use_chat_input_toolkits";
+-import { COMPUTER_TOOLKIT_ID } from "../constants";
+-import useChatInputWorkspaces from "../hooks/use_chat_input_workspaces";
++import useAttachPanelController from "../hooks/use_attach_panel_controller";
+ import useAttachPanelLayout from "../hooks/use_attach_panel_layout";
+ import {
+   MOVABLE_ATTACH_WIDGETS,
+@@ -35,10 +32,6 @@ import {
+ } from "../../../SERVICEs/attach_panel_layout";
+ import { emitModelCatalogRefresh } from "../../../SERVICEs/model_catalog_refresh";
+ import { hasContextCompositionEvidence } from "../../../SERVICEs/context_composition_v1";
+-import {
+-  readFeatureFlags,
+-  subscribeFeatureFlags,
+-} from "../../../SERVICEs/feature_flags";
+ import ContextCompositionProgress from "./context_composition_progress";
+ 
+ const MOVABLE_ATTACH_WIDGET_SET = new Set(MOVABLE_ATTACH_WIDGETS);
+@@ -589,6 +582,7 @@ const AttachPanel = forwardRef(({
+   onKeyboardActiveChange = () => {},
+   onRequestInputFocus = () => {},
+   onSelectorOpenChange = () => {},
++  onPresentationSource,
+ }, ref) => {
+   const { theme } = useContext(ConfigContext);
+   const { t } = useTranslation();
+@@ -603,90 +597,27 @@ const AttachPanel = forwardRef(({
+     hasContextCompositionEvidence(contextCompositionBundle) ||
+     Boolean(contextUsageView);
+ 
+-  /* Optimistic mirrors for the multi-selects: the checkbox flips against
+-     LOCAL state instantly (re-rendering just this panel), while the real
+-     update — which lives at the top of the chat page and re-renders the
+-     whole message tree — rides a startTransition in the background. */
+-  const [localToolkits, setLocalToolkits] = useState(selectedToolkits);
+-  useEffect(() => {
+-    setLocalToolkits(selectedToolkits);
+-  }, [selectedToolkits]);
+-  const handleToolkitsValueChange = useCallback(
+-    (next) => {
+-      setLocalToolkits(next);
+-      startTransition(() => {
+-        (onToolkitsChange || (() => {}))(next);
+-      });
+-    },
+-    [onToolkitsChange],
+-  );
+-
+-  const [localWorkspaceIds, setLocalWorkspaceIds] = useState(
+-    selectedWorkspaceIds,
+-  );
+-  useEffect(() => {
+-    setLocalWorkspaceIds(selectedWorkspaceIds);
+-  }, [selectedWorkspaceIds]);
+-  const handleWorkspaceIdsValueChange = useCallback(
+-    (next) => {
+-      setLocalWorkspaceIds(next);
+-      startTransition(() => {
+-        (onWorkspaceIdsChange || (() => {}))(next);
+-      });
+-    },
+-    [onWorkspaceIdsChange],
+-  );
+-  const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
+-  const lastModelSelectorRefreshAt = useRef(0);
+   const {
++    localToolkits,
++    handleToolkitsValueChange,
++    localWorkspaceIds,
++    handleWorkspaceIdsValueChange,
+     toolkitOptions,
+     refreshToolkits,
+-    computerAvailable,
+-    computerResolutionKnown,
+-  } = useChatInputToolkits({ selectedModelId });
+-
+-  /* Reconcile a residual selection: once computer use is DEFINITIVELY not
+-     selectable for this chat (master switch off, bridge unavailable, or the
+-     current model unsupported), strip "builtin.computer" from the selection
+-     through the normal setter — otherwise the entry sits disabled with the id
+-     stuck in the payload and the user can only clear ALL tools to remove it.
+-     Server truth still gates real mounting; this is a selection-consistency
+-     fix. Switching to a supported model + on again simply re-checks the box. */
+-  useEffect(() => {
+-    if (!computerResolutionKnown || computerAvailable) return;
+-    if (!Array.isArray(selectedToolkits)) return;
+-    if (!selectedToolkits.includes(COMPUTER_TOOLKIT_ID)) return;
+-    handleToolkitsValueChange(
+-      selectedToolkits.filter((value) => value !== COMPUTER_TOOLKIT_ID),
+-    );
+-  }, [
+-    computerAvailable,
+-    computerResolutionKnown,
++    workspaceOptions,
++    hasActiveAgentRecipe,
++    handleSelectValueChange,
++  } = useAttachPanelController({
++    selectedModelId,
+     selectedToolkits,
+-    handleToolkitsValueChange,
+-  ]);
+-  const { workspaceOptions } = useChatInputWorkspaces();
+-  const isAgentsFeatureEnabled =
+-    featureFlags.enable_user_access_to_agents === true;
+-  const hasActiveAgentRecipe =
+-    isAgentsFeatureEnabled &&
+-    Boolean(selectedRecipeName && selectedRecipeName !== "Default");
+-
+-  useEffect(() => {
+-    setFeatureFlags(readFeatureFlags());
+-    return subscribeFeatureFlags(setFeatureFlags);
+-  }, []);
+-
+-  useEffect(() => {
+-    if (
+-      !isAgentsFeatureEnabled &&
+-      selectedRecipeName &&
+-      selectedRecipeName !== "Default" &&
+-      onSelectRecipe
+-    ) {
+-      onSelectRecipe("Default");
+-    }
+-  }, [isAgentsFeatureEnabled, onSelectRecipe, selectedRecipeName]);
++    onToolkitsChange,
++    selectedWorkspaceIds,
++    onWorkspaceIdsChange,
++    selectedRecipeName,
++    onSelectRecipe,
++    onSelectModel,
++  });
++  const lastModelSelectorRefreshAt = useRef(0);
+ 
+   const modelSelectOptions = modelOptions || [];
+   /* Footer rows belong to the current selection, not to the list: the effort
+@@ -732,15 +663,6 @@ const AttachPanel = forwardRef(({
+ 
+   const modelSelectValue = selectedModelId || null;
+ 
+-  const handleSelectValueChange = useCallback(
+-    (next) => {
+-      if (onSelectRecipe && hasActiveAgentRecipe) {
+-        onSelectRecipe("Default");
+-      }
+-      if (onSelectModel) onSelectModel(next);
+-    },
+-    [hasActiveAgentRecipe, onSelectModel, onSelectRecipe],
+-  );
+ 
+   /* ── keyboard control (driven by chat_input via ref) ──
+      kbIndex highlights one control in the row; a selector opened via
+@@ -2432,6 +2354,26 @@ const AttachPanel = forwardRef(({
+     </div>
+   );
+ 
++  useEffect(() => {
++    onPresentationSource?.({
++      toolkitOptions, workspaceOptions, hasActiveAgentRecipe, layout,
++      arranging, moreOpen, openSelector, workspaceModalOpen,
++      handleSelectValueChange, handleToolkitsValueChange, handleWorkspaceIdsValueChange,
++      requestDOM: (target) => {
++        if (target === "composer") { onRequestInputFocus(); return; }
++        if (target === "model") handleModelSelectorOpenChange(true);
++        else if (target === "tools") handleToolsOpenChange(true);
++        else if (target === "workspace") handleWorkspaceOpenChange(true);
++        else if (target === "context_composition") contextCompositionProgressRef.current?.open?.();
++        else if (target === "more") handleMoreOpenChange(true);
++      },
++    });
++  }, [onPresentationSource, toolkitOptions, workspaceOptions, hasActiveAgentRecipe,
++    layout, arranging, moreOpen, openSelector, workspaceModalOpen,
++    handleSelectValueChange, handleToolkitsValueChange, handleWorkspaceIdsValueChange,
++    onRequestInputFocus, handleModelSelectorOpenChange, handleToolsOpenChange,
++    handleWorkspaceOpenChange, handleMoreOpenChange]);
++
+   return (
+     <div
+       onPointerDownCapture={(e) => {

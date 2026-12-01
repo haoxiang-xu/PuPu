@@ -1,0 +1,101 @@
+diff --git a/unchain_runtime/server/skeleton_production_chat.py b/unchain_runtime/server/skeleton_production_chat.py
+index 62ff2a00..d22d58c6 100644
+--- a/unchain_runtime/server/skeleton_production_chat.py
++++ b/unchain_runtime/server/skeleton_production_chat.py
+@@ -17,7 +17,8 @@ from skeleton_chat_selection import prepare_skeleton_chat_selection
+ from skeleton_production_bindings import SkeletonProductionBindings
+ from skeleton_production_state import load_active_launch, save_launch, assert_launch_current
+ from skeleton_production_interactions import (resolve_pending_skeleton_interaction,
+-    get_pending_skeleton_interaction, cancel_skeleton_execution)
++    get_pending_skeleton_interaction, cancel_skeleton_execution, publish_skeleton_tool_presentation,
++    recover_skeleton_transport_takeover, recover_skeleton_before_start)
+ from skeleton_resource_store import SkeletonResourceError
+ from skeleton_workflow_snapshot import freeze_skeleton_workflow_dependencies
+ from skeleton_credential_requirements import assert_credential_scope
+@@ -27,6 +28,17 @@ def _fail(code, message, status=409):
+     raise DurableInteractionHostError(code, message, status_code=status, retryable=False)
+ 
+ 
++def _raise_execution_failure(result):
++    """Keep the checked runner's failure identity, without exposing tool data."""
++    failure = result.error
++    code = failure["code"] if failure is not None else "skeleton_execution_" + result.status
++    error = DurableInteractionHostError(code, "Skeleton execution did not complete safely.",
++        status_code=409, retryable=False)
++    if failure is not None:
++        error.path = tuple(failure["path"])
++    raise error
++
++
+ def _identifiers(session_id, attempt_id):
+     if any(type(value) is not str or not value or value != value.strip() or "\0" in value
+            for value in (session_id, attempt_id)):
+@@ -184,7 +196,7 @@ def _stream_worker(*, host, bridge, durability, bindings, plan, selection, workf
+                 save_launch(bridge=bridge, store=execution.store, selection=selection, workflows=workflows,
+                     workspace_root=bindings.workspace_root, inputs=inputs, attachments=[row.to_dict() for row in resolved],
+                     capabilities={"toolkits": list(bindings._user_toolkit_ids), "include_user_dirs": bindings._include_user_dirs,
+-                        "workspace_roots": list(bindings.workspace_roots)})
++                        "workspace_roots": list(bindings.workspace_roots)}, code_snapshot=bindings._code_snapshot)
+                 result, _receipt = execution.run(original_task=inputs["message"])
+             else:
+                 assert_launch_current(launch)
+@@ -194,8 +206,11 @@ def _stream_worker(*, host, bridge, durability, bindings, plan, selection, workf
+                     node_invocation_id=pending.root_node_invocation_id, original_task=launch.descriptor["inputs"]["message"])
+             host._execution_raise_if_cancelled(token)
+             if result.status == "waiting":
+-                public = get_pending_skeleton_interaction(session_id)
+                 actual = resolve_pending_skeleton_interaction(session_id)
++                if actual is not None and actual.leaf_node_type == "tool_call":
++                    publish_skeleton_tool_presentation(actual,
++                        bindings.tool_presentation(actual.request.payload["tool_name"]))
++                public = get_pending_skeleton_interaction(session_id)
+                 if public is None or actual is None: _fail("skeleton_interaction_missing", "Graph wait has no approved interaction contract.")
+                 host._session_execution_guard_transition("park_session_guard", session_id=session_id,
+                     interaction_id=actual.request.interaction_id, source_attempt_id=root_run_id, owner_attempt_id=attempt_id)
+@@ -208,7 +223,7 @@ def _stream_worker(*, host, bridge, durability, bindings, plan, selection, workf
+                 host._execution_control_call("mark_completed", session_id, attempt_id)
+                 events.put({"type": "run_completed", "run_id": root_run_id, "status": "completed"})
+             else:
+-                _fail("skeleton_execution_" + result.status, "Skeleton execution did not complete safely.")
++                _raise_execution_failure(result)
+         except BaseException as error:
+             holder["error"] = error
+             durable_cancelled = guard is not None and ExecutionRuntime(durability.store).load_cancellation(session_id, attempt_id) is not None
+@@ -262,6 +277,8 @@ def stream_skeleton_chat_events(*, message, history, attachments, options, sessi
+     if not host._memory_v2_active_graph_candidate(options):
+         _fail("skeleton_active_context_required", "Skeleton chat requires the active Context V2 host.", 422)
+     _identifiers(session_id, attempt_id)
++    recover_skeleton_before_start(session_id=session_id, attempt_id=attempt_id,
++        owner_chat_id=options.get("_memory_v2_owner_chat_id"))
+     registration = host._execution_control_call("register", session_id, attempt_id)
+     token = host._execution_cancellation_token(session_id, attempt_id)
+     if host._execution_result_is_terminal(registration):
+@@ -275,11 +292,16 @@ def stream_skeleton_chat_events(*, message, history, attachments, options, sessi
+         try:
+             bindings = SkeletonProductionBindings(selection, workflows, options, session_id=session_id,
+                 workspace_root=workspace, workspace_roots=roots)
++            recover_skeleton_transport_takeover(session_id=session_id, attempt_id=attempt_id,
++                owner_chat_id=options.get("_memory_v2_owner_chat_id"), registration=registration, running=running)
+             takeover = host._memory_v2_guard_reclaimed_execution(options=options, session_id=session_id,
+                 attempt_id=attempt_id, registration=registration, running=running)
+             if takeover is not None:
+-                yield takeover
+-                return
++                # The shared guard's raw error is not a V4 runtime event.
++                # Use the typed terminal path without changing its safety fence.
++                _fail(takeover["code"],
++                    "This Skeleton attempt was not restarted because prior effects cannot be proven safe. "
++                    "Review Trace. If its execution is still active, explicitly cancel it before starting a new attempt.")
+             old = load_active_launch(session_id, allow_terminal_stale=True)
+             if old and old.store.load().state["status"] not in {"completed", "failed", "cancelled", "outcome_unknown"}:
+                 _fail("skeleton_execution_already_active", "Resume or cancel the current Skeleton execution first.")
+@@ -361,7 +383,8 @@ def resume_skeleton_chat_events(*, session_id, interaction_id, options=None, att
+         worker_started = False
+         try:
+             bindings = SkeletonProductionBindings(selection, workflows, options, session_id=session_id,
+-                workspace_root=launch.descriptor["workspace_root"], workspace_roots=options["workspace_roots"])
++                workspace_root=launch.descriptor["workspace_root"], workspace_roots=options["workspace_roots"],
++                code_snapshot=launch.descriptor.get("code_sources"))
+             bridge, durability = _bridge(selection, options=options, session_id=session_id, root_run_id=root_run_id,
+                 message="", history=(), attachments=(), launch=launch)
+             worker_started = True

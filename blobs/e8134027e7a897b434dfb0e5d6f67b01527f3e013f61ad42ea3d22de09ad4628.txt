@@ -1,0 +1,11 @@
+diff --git a/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul b/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul
+new file mode 100644
+index 0000000..6689d0b
+--- /dev/null
++++ b/scripts/test-api/fixtures/deterministic_workspace/.pupu/subagents/soak-explore-b.soul
+@@ -0,0 +1,5 @@
++---
++name: soak-explore-b
++description: Deterministic worker B for release soak coverage
++---
++Return exactly the deterministic result requested by the soak coordinator. Do not call tools or ask the user questions.

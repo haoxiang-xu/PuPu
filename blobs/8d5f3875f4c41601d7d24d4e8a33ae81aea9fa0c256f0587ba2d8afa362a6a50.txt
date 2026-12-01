@@ -1,0 +1,63 @@
+diff --git a/src/SERVICEs/runtime_events/subagent_settlement.test.js b/src/SERVICEs/runtime_events/subagent_settlement.test.js
+index 2176cc0a..d2685cc4 100644
+--- a/src/SERVICEs/runtime_events/subagent_settlement.test.js
++++ b/src/SERVICEs/runtime_events/subagent_settlement.test.js
+@@ -244,3 +244,58 @@ describe("binding a settlement to exactly one call", () => {
+     expect(settlementForToolCall(settlements, delegateCall, message.traceFrames)).toBeNull();
+   });
+ });
++
++/* R-SETTLE-02: JSON key insertion order is not identity. The installed Python
++   producer accepts a reordered generation; the same receipt with reordered
++   keys is one settlement. Constructed reorderings of the real packet. */
++describe("identity does not depend on JSON key order", () => {
++  const reversed = (value) => Object.fromEntries(Object.entries(value).reverse());
++  const deepReversed = (value) => (
++    value !== null && typeof value === "object" && !Array.isArray(value)
++      ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, deepReversed(item)]))
++      : value
++  );
++  const message = fixture.reprojection.persisted_message;
++  const delegateCall = message.traceFrames.find(
++    (frame) => frame.type === "tool_call" && frame.payload?.call_id === "qa-retention-parked-old-delegate",
++  );
++
++  test("a reordered source generation is admitted", () => {
++    const event = realEvent();
++    const source = event.payload.settlement.source_attempt;
++    source.generation = reversed(source.generation);
++    expect(admitSubagentSettlementFrame(frameOf(event))).not.toBeNull();
++  });
++
++  test("a reordered consumer attempt and cursor are admitted", () => {
++    const event = realEvent();
++    const s = event.payload.settlement;
++    s.consumer_attempt = deepReversed(s.consumer_attempt);
++    s.cursor = reversed(s.cursor);
++    expect(admitSubagentSettlementFrame(frameOf(event))).not.toBeNull();
++  });
++
++  test("the same receipt replayed with reordered keys is one settlement", () => {
++    const again = realEvent();
++    again.event_id = "evt_reordered_transport";
++    again.payload.settlement = deepReversed(again.payload.settlement);
++    const settlements = collectSubagentSettlements([message.traceFrames, [frameOf(realEvent()), frameOf(again)]]);
++    expect(settlementForToolCall(settlements, delegateCall, message.traceFrames)?.status).toBe("completed");
++  });
++
++  test("a genuinely different generation value is still refused", () => {
++    const event = realEvent();
++    const source = event.payload.settlement.source_attempt;
++    source.generation = reversed({ ...source.generation, generation_id: "pupu-bootstrap-generation-other" });
++    expect(admitSubagentSettlementFrame(frameOf(event))).toBeNull();
++  });
++
++  test("a reordered receipt with a different digest is still a conflict", () => {
++    const again = realEvent();
++    again.event_id = "evt_reordered_conflict";
++    again.payload.settlement.result.full_output_ref.revision = 2;
++    again.payload.settlement = deepReversed(again.payload.settlement);
++    const settlements = collectSubagentSettlements([message.traceFrames, [frameOf(realEvent()), frameOf(again)]]);
++    expect(settlementForToolCall(settlements, delegateCall, message.traceFrames)).toBeNull();
++  });
++});

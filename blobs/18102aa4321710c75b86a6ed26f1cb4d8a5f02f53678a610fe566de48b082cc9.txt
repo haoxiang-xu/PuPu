@@ -1,0 +1,300 @@
+diff --git a/unchain_runtime/server/plugin_contract_probe.py b/unchain_runtime/server/plugin_contract_probe.py
+new file mode 100644
+index 00000000..ce0934cd
+--- /dev/null
++++ b/unchain_runtime/server/plugin_contract_probe.py
+@@ -0,0 +1,294 @@
++"""Probe controller: the actual installed Unchain Agent executes worker Tools."""
++
++from __future__ import annotations
++
++import os
++from pathlib import Path
++import queue
++import re
++import subprocess
++import sys
++import threading
++import time
++from typing import Any
++import uuid
++
++from plugin_contract_worker import (
++    FrameBoundaryEOF,
++    ProbeError,
++    encode_frame,
++    read_frame,
++    runtime_provenance,
++    validate_bootstrap,
++    validate_definition,
++    validate_worker_return,
++    worker_environment,
++    write_frame,
++)
++
++
++def _worker_command() -> list[str]:
++    if getattr(sys, "frozen", False):
++        return [sys.executable, "--plugin-contract-probe-worker"]
++    return [sys.executable, str(Path(__file__).with_name("main.py")), "--plugin-contract-probe-worker"]
++
++
++def _admit_mode(mode: str) -> None:
++    if mode != "normal":
++        raise ProbeError("UNSUPPORTED_EXECUTION_MODE")
++
++
++def _verify_worker_identity(launcher_pid: int, detail: dict[str, Any]) -> None:
++    actual_pid, reported_parent = detail.get("workerPid"), detail.get("parentPid")
++    if type(actual_pid) is not int or actual_pid <= 0 or type(reported_parent) is not int or reported_parent <= 0:
++        raise ProbeError("WORKER_PROCESS_IDENTITY")
++    if actual_pid == launcher_pid:
++        if reported_parent != os.getpid():
++            raise ProbeError("WORKER_PROCESS_IDENTITY")
++        return
++    # PyInstaller onefile may insert a bootloader process.  The worker's own
++    # report is only a claim: confirm its real parent chain from the OS.
++    try:
++        observed = subprocess.run(["/bin/ps", "-A", "-o", "pid=,ppid="], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2, check=True)
++        if len(observed.stdout) > 2097152:
++            raise ProbeError("WORKER_PROCESS_IDENTITY")
++        parents = {int(pid): int(parent) for line in observed.stdout.splitlines() for pid, parent in [line.split()]}
++        if parents.get(actual_pid) != reported_parent or parents.get(launcher_pid) != os.getpid():
++            raise ProbeError("WORKER_PROCESS_IDENTITY")
++        cursor = actual_pid
++        for _ in range(32):
++            if cursor == launcher_pid:
++                detail["workerLauncherPid"] = launcher_pid
++                return
++            cursor = parents.get(cursor, 0)
++            if cursor <= 1:
++                break
++    except (OSError, ValueError, subprocess.SubprocessError):
++        raise ProbeError("WORKER_PROCESS_IDENTITY") from None
++    raise ProbeError("WORKER_PROCESS_IDENTITY")
++
++
++class _WorkerSession:
++    def __init__(self, bootstrap: dict[str, Any], command: list[str], pids: list[int]) -> None:
++        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=worker_environment(), close_fds=True)
++        pids.append(self.process.pid)
++        self.responses: queue.Queue = queue.Queue(maxsize=3)
++        self.diagnostics = bytearray()
++        self.received = 0
++        self.sent = 0
++        self.allowed_rejection = False
++        self.clean_eof = False
++        self.error: ProbeError | None = None
++
++        def read_responses() -> None:
++            try:
++                while True:
++                    record = read_frame(self.process.stdout)
++                    self.received += 1
++                    self.responses.put_nowait(record)
++            except (ProbeError, queue.Full) as error:
++                failure = error if isinstance(error, ProbeError) else ProbeError("WORKER_OUTPUT_LIMIT")
++                if isinstance(error, FrameBoundaryEOF):
++                    self.clean_eof = True
++                elif self.error is None:
++                    self.error = failure
++                try:
++                    self.responses.put_nowait(failure)
++                except queue.Full:
++                    if self.error is None:
++                        self.error = ProbeError("WORKER_OUTPUT_LIMIT")
++                    self.process.kill()
++
++        def read_diagnostics() -> None:
++            while True:
++                chunk = self.process.stderr.read(4096)
++                if not chunk:
++                    return
++                if len(self.diagnostics) + len(chunk) > 65536:
++                    self.error = ProbeError("WORKER_OUTPUT_LIMIT")
++                    self.process.kill()
++                    return
++                self.diagnostics.extend(chunk)
++
++        self.threads = [threading.Thread(target=read_responses, daemon=True), threading.Thread(target=read_diagnostics, daemon=True)]
++        for thread in self.threads:
++            thread.start()
++        try:
++            self.process.stdin.write(encode_frame(bootstrap))
++            self.process.stdin.flush()
++        except (BrokenPipeError, OSError):
++            self.process.kill()
++            self.process.wait(timeout=5)
++            for pipe in (self.process.stdin, self.process.stdout, self.process.stderr):
++                pipe.close()
++            raise ProbeError("WORKER_PIPE_FAILURE") from None
++
++    def invoke(self, sequence: int, *, call_id: str, invalid_frame: bool = False) -> dict[str, Any]:
++        invocation_id = str(uuid.uuid4())
++        invoke = {"profile": "pupu.worker/1.0", "kind": "invoke", "callId": call_id, "invocationId": invocation_id, "contributionId": "probe.tool", "arguments": {"sequence": sequence}, "deadlineAtMs": int(time.time() * 1000) + 20000}
++        validate_definition("WorkerInvoke", invoke)
++        if invalid_frame:
++            invoke["extraAuthority"] = "forged"
++        try:
++            self.process.stdin.write(encode_frame(invoke))
++            self.process.stdin.flush()
++            self.sent += 1
++            record = self.responses.get(timeout=25)
++        except (BrokenPipeError, OSError, queue.Empty):
++            raise ProbeError("WORKER_PIPE_FAILURE") from None
++        if invalid_frame:
++            self.process.wait(timeout=5)
++            if self.process.returncode == 0 or not isinstance(record, ProbeError) or self.received:
++                raise ProbeError("INVALID_WORKER_FRAME_ACCEPTED")
++            self.allowed_rejection = True
++            return {"passed": True, "assertions": 2, "detail": {"workerPid": self.process.pid, "invalidFrameRejected": True, "exitCode": self.process.returncode}}
++        if isinstance(record, ProbeError):
++            self.process.wait(timeout=5)
++            for thread in self.threads:
++                thread.join(timeout=1)
++            coded = re.fullmatch(rb"plugin_contract_worker_failed code=([A-Z_]{1,64})\n", bytes(self.diagnostics))
++            raise ProbeError("WORKER_EXIT_" + coded[1].decode("ascii") if coded else record.code)
++        value = validate_worker_return(record, call_id, invocation_id)
++        detail = value.get("detail")
++        if not isinstance(detail, dict):
++            raise ProbeError("WORKER_PROCESS_IDENTITY")
++        _verify_worker_identity(self.process.pid, detail)
++        if detail.get("callId") != call_id or detail.get("invocationId") != invocation_id:
++            raise ProbeError("WORKER_RESPONSE_IDENTITY")
++        if value.get("passed") is not True or isinstance(value.get("assertions"), bool) or not isinstance(value.get("assertions"), int) or value["assertions"] <= 0:
++            raise ProbeError("WORKER_ASSERTIONS_INVALID")
++        return value
++
++    def close(self) -> None:
++        self.process.stdin.close()
++        try:
++            self.process.wait(timeout=3)
++        except subprocess.TimeoutExpired:
++            self.process.kill()
++            self.process.wait(timeout=5)
++        for thread in self.threads:
++            thread.join(timeout=2)
++        for pipe in (self.process.stdout, self.process.stderr):
++            pipe.close()
++        if any(thread.is_alive() for thread in self.threads):
++            raise ProbeError("WORKER_PIPE_DRAIN")
++        if self.error is not None:
++            raise self.error
++        if not self.clean_eof:
++            raise ProbeError("WORKER_PIPE_DRAIN")
++        if not self.allowed_rejection and self.process.returncode != 0:
++            raise ProbeError("WORKER_ABNORMAL_EXIT")
++        if self.received != (0 if self.allowed_rejection else self.sent):
++            raise ProbeError("WORKER_TRAILING_FRAME")
++
++
++def run_probe(bootstrap: dict[str, Any], *, worker_command: list[str] | None = None) -> dict[str, Any]:
++    bootstrap = validate_bootstrap(bootstrap)
++    provenance = runtime_provenance()
++    worker_pids: list[int] = []
++    report = {"schema": "pupu.probe_controller_result.v1", "scenario": bootstrap["scenario"], "passed": False, "assertions": 0, "detail": {}, "controllerPid": os.getpid(), "workerPids": worker_pids, "agentRuns": 0, "modelApiCalls": 0, **provenance}
++    try:
++        _admit_mode(bootstrap["mode"])
++    except ProbeError:
++        report.update({"passed": True, "assertions": 2, "detail": {"code": "UNSUPPORTED_EXECUTION_MODE", "mode": bootstrap["mode"], "predispatch": True}})
++        return report
++    if bootstrap["scenario"] == "unsupported_modes":
++        rejected = []
++        for mode in ("graph", "subagent", "durable_resume"):
++            try:
++                _admit_mode(mode)
++            except ProbeError as error:
++                if error.code == "UNSUPPORTED_EXECUTION_MODE":
++                    rejected.append(mode)
++        report.update({"passed": len(rejected) == 3, "assertions": 3, "detail": {"rejectedModes": rejected, "predispatch": True}})
++        return report
++    command = _worker_command() if worker_command is None else worker_command
++    worker_session = None
++    try:
++        if bootstrap["scenario"] == "worker_frame_identity":
++            worker_session = _WorkerSession(bootstrap, command, worker_pids)
++            value = worker_session.invoke(1, call_id="malformed-probe-call", invalid_frame=True)
++            report.update({"passed": True, "assertions": value["assertions"], "detail": value["detail"]})
++            return report
++
++        from unchain.agent import Agent, ToolsModule
++        from unchain.capabilities import CapabilityOutcome
++        from unchain.kernel import ModelTurnResult, ToolCall
++        from unchain.tools import Tool, Toolkit
++
++        expected_calls = 2 if bootstrap["scenario"] == "normal_twice" else 1
++        outcomes: list[dict[str, Any]] = []
++        tool_events: list[dict[str, Any]] = []
++
++        class ProxyTool(Tool):
++            def __init__(self) -> None:
++                super().__init__(name="plugin_contract_probe", description="Execute the bounded private plugin contract probe.", parameters=[{"name": "sequence", "type_": "integer", "required": True}])
++
++            def invoke(self, call, context=None):
++                nonlocal worker_session
++                if not isinstance(call, dict) or set(call) != {"tool_name", "call_id", "arguments"} or call["tool_name"] != self.name:
++                    raise ProbeError("OFFICIAL_TOOL_CALL_INVALID")
++                arguments = call["arguments"]
++                if not isinstance(arguments, dict) or set(arguments) != {"sequence"} or type(arguments["sequence"]) is not int or arguments["sequence"] != len(outcomes) + 1:
++                    raise ProbeError("OFFICIAL_TOOL_ARGUMENTS_INVALID")
++                execution_context = getattr(context, "event", {}).get("execution_context")
++                if execution_context is None or execution_context.run_id != bootstrap["runId"] or execution_context.call_id != call["call_id"]:
++                    raise ProbeError("OFFICIAL_TOOL_IDENTITY_INVALID")
++                if worker_session is None:
++                    worker_session = _WorkerSession(bootstrap, command, worker_pids)
++                result = worker_session.invoke(arguments["sequence"], call_id=call["call_id"])
++                outcomes.append(result)
++                return CapabilityOutcome(value={"probePassed": True, "sequence": arguments["sequence"], "workerPid": result["detail"]["workerPid"]})
++
++        class ScriptedModelIO:
++            provider = "ollama"
++            model = "llama3"
++
++            def __init__(self) -> None:
++                self.count = 0
++
++            def fetch_turn(self, request):
++                self.count += 1
++                if self.count <= expected_calls:
++                    number = self.count
++                    name = "plugin_contract_probe"
++                    call_id = f"official-call-{number}"
++                    return ModelTurnResult(assistant_messages=[{"role": "assistant", "content": "", "tool_calls": [{"id": call_id, "type": "function", "function": {"name": name, "arguments": '{"sequence":' + str(number) + '}'}}]}], tool_calls=[ToolCall(call_id=call_id, name=name, arguments={"sequence": number})], final_text="")
++                if self.count != expected_calls + 1 or len(outcomes) != expected_calls:
++                    raise ProbeError("OFFICIAL_TOOL_NOT_EXECUTED")
++                return ModelTurnResult(assistant_messages=[{"role": "assistant", "content": "probe complete"}], tool_calls=[], final_text="probe complete")
++
++        toolkit = Toolkit()
++        toolkit.register(ProxyTool())
++        model = ScriptedModelIO()
++        agent = Agent(name="plugin_contract_probe", provider="ollama", model="llama3", modules=(ToolsModule(tools=(toolkit,)),), model_io_factory=lambda spec, context: model)
++        report["agentRuns"] = 1
++        result = agent.run("Execute the scoped plugin probe.", session_id="probe-" + bootstrap["runId"], run_id=bootstrap["runId"], max_iterations=expected_calls + 1, callback=tool_events.append)
++        if result.status != "completed" or len(outcomes) != expected_calls or len(worker_pids) != 1:
++            raise ProbeError("OFFICIAL_AGENT_INCOMPLETE")
++        report.update({"passed": True, "assertions": sum(item["assertions"] for item in outcomes) + 4, "detail": {"toolInvocations": len(outcomes), "invocations": [item["detail"] for item in outcomes], "scriptedModelTurns": model.count, "officialAgentStatus": result.status, "queryKey": outcomes[-1]["detail"].get("queryKey"), "operationId": outcomes[-1]["detail"].get("operationId")}})
++    except Exception as error:
++        report["assertions"] = max(1, report["assertions"])
++        report["detail"] = {"code": error.code if isinstance(error, ProbeError) else "PROBE_CONTROLLER_FAILED"}
++    finally:
++        if worker_session is not None:
++            try:
++                worker_session.close()
++            except Exception:
++                report.update({"passed": False, "detail": {"code": "WORKER_CLEANUP_FAILED"}})
++    return report
++
++
++def main() -> int:
++    try:
++        bootstrap = read_frame(sys.stdin.buffer)
++        report = run_probe(bootstrap)
++        write_frame(sys.stdout.buffer, report)
++        return 0 if report["passed"] else 2
++    except Exception:
++        print("plugin_contract_probe_failed", file=sys.stderr, flush=True)
++        return 2
++
++
++if __name__ == "__main__":
++    raise SystemExit(main())

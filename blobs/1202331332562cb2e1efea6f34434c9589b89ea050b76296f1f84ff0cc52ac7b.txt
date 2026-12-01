@@ -1,0 +1,28 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+index f1a815f..43d8875 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+@@ -339,6 +339,23 @@ export async function read_workflow_version(workflow_id, revision_id) {
+   );
+ }
+ 
++/* The whole pinned revision, for opening it read-only from its Workflow Call:
++   the same v2 read and admission as `read_workflow_version`, and the same
++   refusal of an answer about another revision, kept together with the Code
++   text its aggregate carries — which the shared revision table does not hold,
++   and without which a host-kept Code node could not be drawn. */
++export async function read_workflow_revision_view(workflow_id, revision_id) {
++  const result = await call("getManagedSkeletonWorkflowVersion", (method) => method(workflow_id, revision_id));
++  if (!result.ok) return result;
++  const aggregate = admit_version_aggregate(result.data);
++  if (!aggregate.ok) return refused(aggregate.error);
++  const version = aggregate.version;
++  if (version.workflow_id !== workflow_id || version.revision_id !== revision_id) {
++    return refused({ code: "identity_mismatch", message: "The host answered about another Workflow revision than the one asked for." });
++  }
++  return { ok: true, data: { version, sources: aggregate.sources } };
++}
++
+ export async function publish_workflow(workflow_id, expected_edit_token) {
+   const result = admitted_version(
+     await call("publishManagedSkeletonWorkflow", (method) => method(workflow_id, expected_edit_token)),

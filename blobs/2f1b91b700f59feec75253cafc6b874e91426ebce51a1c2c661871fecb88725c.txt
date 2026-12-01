@@ -1,0 +1,14 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_result_roots.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_result_roots.test.js
+index dde078a5..1f9f4f21 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_result_roots.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_result_roots.test.js
+@@ -67,7 +67,8 @@ describe("what is genuinely not knowable, and why", () => {
+     /* #357: a Code node's roots are its declared Result; without one the
+        reason says what to declare rather than that nothing can be known. */
+     ["code", /declare the fields .* in result/i],
+-    ["workflow_call", /its own document/i],
++    /* #357: unknowable only until a revision is pinned and read. */
++    ["workflow_call", /pin a published workflow revision/i],
+     ["start", /called from different places/i],
+   ])("%s gives a reason rather than a shrug", (type, pattern) => {
+     const roots = result_roots_for(node(type));

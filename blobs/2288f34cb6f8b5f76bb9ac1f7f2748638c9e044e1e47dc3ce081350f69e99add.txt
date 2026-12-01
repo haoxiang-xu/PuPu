@@ -1,0 +1,1 @@
+return {status:await window.unchainAPI.getStatus(), controls:await Promise.all(['/manifest.json','http://198.51.100.1:443/qa459-negative-control','http://127.0.0.1:11434/qa459-negative-control'].map(async url=>{try{const r=await fetch(url);return {url,status:r.status}}catch(e){return {url,blocked:true,error:String(e)}}}))};

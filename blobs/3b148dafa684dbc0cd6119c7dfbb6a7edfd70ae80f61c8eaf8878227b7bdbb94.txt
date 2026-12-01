@@ -1,0 +1,111 @@
+diff --git a/src/SERVICEs/api.unchain.js b/src/SERVICEs/api.unchain.js
+index 418c7c46..e5296814 100644
+--- a/src/SERVICEs/api.unchain.js
++++ b/src/SERVICEs/api.unchain.js
+@@ -35,8 +35,74 @@ import {
+ import {
+   markSecretStorageUnavailableForSession,
+ } from "./bridges/settings_storage_bridge";
++import { generateId } from "./chat_storage/chat_storage_constants";
+ 
+ const SUPPORTED_REMOTE_PROVIDERS = new Set(["openai", "anthropic", "gemini"]);
++
++const INTERJECT_REQUEST_V2 = "pupu.interject_request.v2";
++const INTERJECT_RESPONSE_V2 = "pupu.interject_response.v2";
++const INTERJECT_V2_CHANNELS = new Set(["auto", "btw", "fyi"]);
++
++/* Map a pupu.interject_response.v2 answer onto the resolved_channel results the
++   chat dispatch already handles. A legacy server's answer passes through. */
++const normalizeInterjectResponse = (response) => {
++  if (!isObject(response)) {
++    return { resolved_channel: "new_run" };
++  }
++  if (response.schema !== INTERJECT_RESPONSE_V2) {
++    return response;
++  }
++  const reason = typeof response.reason === "string" ? response.reason : "";
++  switch (response.outcome) {
++    case "accepted_volatile":
++      return { resolved_channel: "fyi", message_id: response.message_id };
++    case "unsupported":
++      return {
++        resolved_channel: "unsupported",
++        message_id: response.message_id,
++        reason,
++        retained: response.retained === true,
++      };
++    case "btw_answered":
++      return {
++        resolved_channel: "btw",
++        answer: typeof response.btw?.answer === "string" ? response.btw.answer : "",
++        btw_feedback: isObject(response.feedback) ? response.feedback : null,
++      };
++    case "no_active_run":
++      return { resolved_channel: "new_run" };
++    case "queue":
++    case "clarify":
++      return { resolved_channel: response.outcome };
++    case "btw_failed":
++      throw new FrontendApiError(
++        reason === "timeout" ? "btw_timeout" : "btw_failed",
++        reason === "timeout" ? "Side answer timed out" : "Side answer failed",
++      );
++    case "rejected":
++      throw new FrontendApiError(
++        "interject_rejected",
++        `The runtime rejected this message (${reason || "invalid_request"})`,
++        null,
++        { reason },
++      );
++    case "retryable":
++      throw new FrontendApiError(
++        "interject_retryable",
++        "The runtime could not take this message yet",
++        null,
++        {
++          reason,
++          retryAfterMs: Number.isFinite(response.retry_after_ms) ? response.retry_after_ms : null,
++        },
++      );
++    default:
++      throw new FrontendApiError(
++        "interject_unknown_outcome",
++        `Unknown interject outcome: ${String(response.outcome)}`,
++      );
++  }
++};
+ const MEMORY_EMBEDDING_PROVIDERS = new Set(["auto", "openai", "ollama"]);
+ const DEFAULT_LONG_TERM_MEMORY_NAMESPACE = "pupu:default";
+ 
+@@ -2272,15 +2338,27 @@ export const createUnchainApi = () => {
+             "messageId must be a non-empty string when provided",
+           );
+         }
++        const channel =
++          typeof payload.channel === "string" && payload.channel ? payload.channel : "auto";
++        if (!INTERJECT_V2_CHANNELS.has(channel)) {
++          throw new FrontendApiError(
++            "invalid_interject_payload",
++            "channel must be one of auto, btw, fyi",
++          );
++        }
++        // #214 contract section 8. The main process adds content_sha256.
+         const requestPayload = {
+-          thread_id: threadId,
++          schema: INTERJECT_REQUEST_V2,
++          execution_id: threadId,
++          attempt_id: typeof payload.attemptId === "string" ? payload.attemptId.trim() : "",
++          message_id: messageId || generateId("interject"),
++          channel,
+           text,
+-          channel: typeof payload.channel === "string" && payload.channel ? payload.channel : "auto",
+-          ...(messageId ? { message_id: messageId } : {}),
++          client_submitted_at_ms: Date.now(),
+           ...(isObject(payload.options) ? { options: payload.options } : {}),
+         };
+         const response = await method(requestPayload);
+-        return isObject(response) ? response : { resolved_channel: "new_run" };
++        return normalizeInterjectResponse(response);
+       } catch (error) {
+         throw toFrontendApiError(error, "unchain_interject_failed", "Failed to send interject message");
+       }

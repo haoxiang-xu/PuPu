@@ -1,0 +1,21 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/block_folded.md b/src/SERVICEs/__fixtures__/skills/block_folded.md
+new file mode 100644
+index 0000000..e6ce7d8
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/block_folded.md
+@@ -0,0 +1,15 @@
++---
++name: folded-demo
++clip: >
++  Line one.
++  continues here.
++
++  New paragraph.
++strip: >-
++  Only one line here.
++keep: >+
++  Folded line.
++
++next: value
++---
++Body.

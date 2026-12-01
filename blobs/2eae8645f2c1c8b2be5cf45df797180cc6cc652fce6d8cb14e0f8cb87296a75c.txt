@@ -1,0 +1,77 @@
+const fs = require("fs");
+const path = require("path");
+
+const HOOK_PATH = path.join(__dirname, "use_chat_stream.js");
+
+/* Source-level contract tests for the interject "queue" channel wiring
+ * (steer → queue rename). Same style as use_chat_stream.streaming_chunks:
+ * the hook is too heavy to render in jsdom, so we pin the load-bearing
+ * source patterns instead. */
+describe("use_chat_stream interject queue channel wiring", () => {
+  let source;
+
+  beforeAll(() => {
+    source = fs.readFileSync(HOOK_PATH, "utf8");
+  });
+
+  test("channel resolution reads the registry channel field, never a hardcoded command-name list", () => {
+    // the old pattern: ["/btw", "/fyi", "/steer"].includes(...) + slice(1)
+    expect(source).not.toMatch(/\[\s*"\/btw"/);
+    expect(source).not.toMatch(/\/steer/);
+    const handleBlock = source.match(
+      /const handleInterject = useCallback\([\s\S]*?\n {2}\);/,
+    );
+    expect(handleBlock).not.toBeNull();
+    expect(handleBlock[0]).toMatch(/\.channel\b/);
+    expect(handleBlock[0]).not.toMatch(/slice\(1\)/);
+  });
+
+  test("local queue dispatch and wire channel use 'queue'", () => {
+    expect(source).toMatch(/channel === "queue"/);
+    expect(source).toMatch(/resolvedChannel === "queue"/);
+  });
+
+  test("legacy resolved_channel 'steer' from older servers is normalized to 'queue' at exactly one read point", () => {
+    const quotedSteer = source.match(/"steer"/g) || [];
+    expect(quotedSteer).toHaveLength(1);
+    expect(source).toMatch(/=== "steer" \? "queue"/);
+  });
+
+  test("queued-turns identifiers replaced the steer ones", () => {
+    expect(source).toMatch(/queuedTurnsByChatIdRef/);
+    expect(source).toMatch(/onQueueUndo/);
+    expect(source).toMatch(/queueItems/);
+    expect(source).toMatch(/createQueuedTurnBuffer/);
+    expect(source).not.toMatch(/steerQueueByChatIdRef/);
+    expect(source).not.toMatch(/onSteerUndo/);
+    expect(source).not.toMatch(/steerItems/);
+    expect(source).not.toMatch(/createSteerQueue/);
+    expect(source).not.toMatch(/pushSteer/);
+  });
+
+  test("clarify options offer the queue channel, not steer", () => {
+    expect(source).toMatch(/value: "queue"/);
+    expect(source).not.toMatch(/value: "steer"/);
+  });
+
+  test("the interject request carries the run's attempt hint", () => {
+    const call = source.match(/api\.unchain\.interject\(\{[\s\S]*?\}\)/);
+    expect(call).not.toBeNull();
+    expect(call[0]).toMatch(/attemptId: executionAttemptId/);
+  });
+
+  /* #214 D3: the behaviour (copy, queued, relayed after the run) is pinned in
+     chat.test.js; the copy itself must exist in every locale. */
+  test("every locale has the kept-for-next-turn copy, and zh-CN uses the owner's wording", () => {
+    const localeDir = path.join(__dirname, "..", "..", "..", "locales");
+    const locales = fs.readdirSync(localeDir).filter((name) => name.endsWith(".json"));
+    expect(locales).toHaveLength(11);
+    for (const name of locales) {
+      const copy = JSON.parse(fs.readFileSync(path.join(localeDir, name), "utf8"))
+        ?.chat?.interject?.unsupported_kept;
+      expect(typeof copy === "string" && copy.trim()).toBeTruthy();
+    }
+    const zhCN = JSON.parse(fs.readFileSync(path.join(localeDir, "zh-CN.json"), "utf8"));
+    expect(zhCN.chat.interject.unsupported_kept).toBe("当前任务暂不支持接收，已保留到下一轮");
+  });
+});

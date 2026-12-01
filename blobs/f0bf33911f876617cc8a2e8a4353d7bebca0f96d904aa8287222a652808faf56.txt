@@ -1,0 +1,378 @@
+diff --git a/scripts/release-qa/verify_plugin_contract_probe.py b/scripts/release-qa/verify_plugin_contract_probe.py
+new file mode 100644
+index 00000000..25e6b48d
+--- /dev/null
++++ b/scripts/release-qa/verify_plugin_contract_probe.py
+@@ -0,0 +1,372 @@
++#!/usr/bin/env python3
++"""Strict, independent consumer for packaged plugin contract probe evidence."""
++
++import argparse
++import json
++import math
++import re
++import sys
++import uuid
++from pathlib import Path
++
++
++MAX_INPUT_BYTES = 1024 * 1024
++MAX_DETAIL_BYTES = 16 * 1024
++MAX_DETAIL_DEPTH = 32
++MAX_COLLECTION_ITEMS = 256
++MAX_SAFE_INTEGER = (2**53) - 1
++HASH_PATTERN = re.compile(r"sha256:([0-9a-f]{64})\Z")
++UUID_PATTERN = re.compile(
++    r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z"
++)
++
++CASE_NAMES = (
++    "normal_twice",
++    "cancel_before_commit",
++    "cancel_after_commit",
++    "reply_drop_query",
++    "broker_restart_query",
++    "duplicate_conflict",
++    "strict_admission",
++    "stale_scope",
++    "worker_frame_identity",
++    "worker_environment",
++    "unsupported_modes",
++)
++
++EXPECTED_KEYS = {
++    "runId",
++    "appPid",
++    "appVersion",
++    "appAsarSha256",
++    "appExecutableSha256",
++    "sidecarSha256",
++    "wheelSha256",
++    "runtimeManifestDigest",
++    "profileDigest",
++}
++ARTIFACT_HASH_KEYS = (
++    "appAsarSha256",
++    "appExecutableSha256",
++    "sidecarSha256",
++    "wheelSha256",
++    "runtimeManifestDigest",
++)
++
++
++class ReportValidationError(Exception):
++    """Validation failure with a static, non-sensitive code for CLI output."""
++
++    def __init__(self, code):
++        self.code = code
++        super().__init__(code)
++
++
++def _fail(code):
++    raise ReportValidationError(code)
++
++
++def _parse_integer(value):
++    parsed = int(value)
++    if abs(parsed) > MAX_SAFE_INTEGER:
++        _fail("UNSAFE_INTEGER")
++    return parsed
++
++
++def _parse_float(value):
++    parsed = float(value)
++    if not math.isfinite(parsed):
++        _fail("NONFINITE_NUMBER")
++    if parsed.is_integer() and abs(parsed) > MAX_SAFE_INTEGER:
++        _fail("UNSAFE_INTEGER")
++    return parsed
++
++
++def _parse_constant(_value):
++    _fail("NONSTANDARD_NUMBER")
++
++
++def _object_without_duplicates(pairs):
++    result = {}
++    for key, value in pairs:
++        if key in result:
++            _fail("DUPLICATE_KEY")
++        result[key] = value
++    return result
++
++
++def _check_json_value(value):
++    """Reject values json accepts that cannot be represented as safe JSON text."""
++    stack = [value]
++    while stack:
++        current = stack.pop()
++        if isinstance(current, str):
++            try:
++                current.encode("utf-8", errors="strict")
++            except UnicodeEncodeError:
++                _fail("INVALID_UNICODE")
++        elif isinstance(current, float):
++            if not math.isfinite(current):
++                _fail("NONFINITE_NUMBER")
++            if current.is_integer() and abs(current) > MAX_SAFE_INTEGER:
++                _fail("UNSAFE_INTEGER")
++        elif isinstance(current, int) and type(current) is not bool:
++            if abs(current) > MAX_SAFE_INTEGER:
++                _fail("UNSAFE_INTEGER")
++        elif isinstance(current, list):
++            stack.extend(current)
++        elif isinstance(current, dict):
++            for key, item in current.items():
++                if not isinstance(key, str):
++                    _fail("INVALID_OBJECT_KEY")
++                stack.extend((key, item))
++
++
++def load_json(path):
++    """Read one bounded UTF-8 JSON document, rejecting duplicate keys."""
++    try:
++        with Path(path).open("rb") as source:
++            raw = source.read(MAX_INPUT_BYTES + 1)
++    except OSError:
++        _fail("INPUT_READ_FAILED")
++    if len(raw) > MAX_INPUT_BYTES:
++        _fail("INPUT_TOO_LARGE")
++    try:
++        document = raw.decode("utf-8", errors="strict")
++        value = json.loads(
++            document,
++            object_pairs_hook=_object_without_duplicates,
++            parse_int=_parse_integer,
++            parse_float=_parse_float,
++            parse_constant=_parse_constant,
++        )
++    except ReportValidationError:
++        raise
++    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError):
++        _fail("INVALID_JSON")
++    _check_json_value(value)
++    return value
++
++
++def _exact_object(value, keys, code="INVALID_OBJECT"):
++    if not isinstance(value, dict) or set(value) != set(keys):
++        _fail(code)
++    return value
++
++
++def _string(value, code="INVALID_STRING"):
++    if not isinstance(value, str) or not value:
++        _fail(code)
++    return value
++
++
++def _positive_integer(value, code="INVALID_INTEGER"):
++    if type(value) is not int or not 0 < value <= MAX_SAFE_INTEGER:
++        _fail(code)
++    return value
++
++
++def _nonnegative_integer(value, code="INVALID_INTEGER"):
++    if type(value) is not int or not 0 <= value <= MAX_SAFE_INTEGER:
++        _fail(code)
++    return value
++
++
++def _hash(value, code="INVALID_HASH"):
++    if not isinstance(value, str) or HASH_PATTERN.fullmatch(value) is None:
++        _fail(code)
++    return value
++
++
++def _run_id(value, code="INVALID_RUN_ID"):
++    if not isinstance(value, str) or UUID_PATTERN.fullmatch(value) is None:
++        _fail(code)
++    try:
++        if str(uuid.UUID(value)) != value:
++            _fail(code)
++    except ValueError:
++        _fail(code)
++    return value
++
++
++def _validate_expected(expected):
++    _exact_object(expected, EXPECTED_KEYS, "INVALID_EXPECTED")
++    _run_id(expected["runId"], "INVALID_EXPECTED")
++    _positive_integer(expected["appPid"], "INVALID_EXPECTED")
++    _string(expected["appVersion"], "INVALID_EXPECTED")
++    for key in ARTIFACT_HASH_KEYS:
++        _hash(expected[key], "INVALID_EXPECTED")
++    _hash(expected["profileDigest"], "INVALID_EXPECTED")
++
++
++def _validate_detail(detail):
++    try:
++        encoded = json.dumps(
++            detail,
++            ensure_ascii=False,
++            allow_nan=False,
++            separators=(",", ":"),
++        ).encode("utf-8", errors="strict")
++    except (TypeError, ValueError, UnicodeEncodeError, RecursionError):
++        _fail("INVALID_DETAIL")
++    if len(encoded) > MAX_DETAIL_BYTES:
++        _fail("DETAIL_TOO_LARGE")
++
++    stack = [(detail, 1)]
++    while stack:
++        value, depth = stack.pop()
++        if depth > MAX_DETAIL_DEPTH:
++            _fail("DETAIL_TOO_DEEP")
++        if value is None or type(value) is bool:
++            continue
++        if type(value) is int:
++            if abs(value) > MAX_SAFE_INTEGER:
++                _fail("UNSAFE_INTEGER")
++            continue
++        if type(value) is float:
++            if not math.isfinite(value):
++                _fail("NONFINITE_NUMBER")
++            if value.is_integer() and abs(value) > MAX_SAFE_INTEGER:
++                _fail("UNSAFE_INTEGER")
++            continue
++        if isinstance(value, str):
++            try:
++                value.encode("utf-8", errors="strict")
++            except UnicodeEncodeError:
++                _fail("INVALID_UNICODE")
++            continue
++        if isinstance(value, (dict, list)):
++            if len(value) > MAX_COLLECTION_ITEMS:
++                _fail("DETAIL_COLLECTION_TOO_LARGE")
++            if isinstance(value, dict):
++                for key, child in value.items():
++                    if not isinstance(key, str):
++                        _fail("INVALID_DETAIL")
++                    try:
++                        key.encode("utf-8", errors="strict")
++                    except UnicodeEncodeError:
++                        _fail("INVALID_UNICODE")
++                    stack.append((child, depth + 1))
++            else:
++                stack.extend((child, depth + 1) for child in value)
++            continue
++        _fail("INVALID_DETAIL")
++
++
++def validate_report(report, expected):
++    """Validate a report independently against runner-supplied artifact evidence."""
++    _validate_expected(expected)
++    root = _exact_object(
++        report,
++        {"schema", "runId", "platform", "mode", "profile", "artifacts",
++         "transport", "runtime", "cases", "cleanup", "status"},
++    )
++    if root["schema"] != "pupu.plugin_contract_probe.v1":
++        _fail("INVALID_SCHEMA")
++    if _run_id(root["runId"]) != expected["runId"]:
++        _fail("RUN_ID_MISMATCH")
++    if root["platform"] != "darwin-arm64" or root["mode"] != "packaged":
++        _fail("INVALID_TARGET")
++
++    profile = _exact_object(root["profile"], {"version", "digest"})
++    if profile["version"] != "1.0.0":
++        _fail("INVALID_PROFILE")
++    if _hash(profile["digest"]) != expected["profileDigest"]:
++        _fail("PROFILE_DIGEST_MISMATCH")
++
++    artifacts = _exact_object(
++        root["artifacts"], {"appVersion", *ARTIFACT_HASH_KEYS}
++    )
++    if _string(artifacts["appVersion"]) != expected["appVersion"]:
++        _fail("APP_VERSION_MISMATCH")
++    for key in ARTIFACT_HASH_KEYS:
++        if _hash(artifacts[key]) != expected[key]:
++            _fail("ARTIFACT_HASH_MISMATCH")
++
++    transport = _exact_object(
++        root["transport"],
++        {"hostBinding", "workerBinding", "loopbackOnly", "frameBytes"},
++    )
++    if (transport["hostBinding"] != "http-loopback-v1"
++            or transport["workerBinding"] != "be32-json-pipe-v1"
++            or transport["loopbackOnly"] is not True
++            or type(transport["frameBytes"]) is not int
++            or transport["frameBytes"] != 262144):
++        _fail("INVALID_TRANSPORT")
++
++    runtime = _exact_object(
++        root["runtime"],
++        {"appPid", "controllerPids", "workerPids", "modelApiCalls",
++         "agentRuns", "importedUnchainVersion"},
++    )
++    if _positive_integer(runtime["appPid"]) != expected["appPid"]:
++        _fail("APP_PID_MISMATCH")
++    for key in ("controllerPids", "workerPids"):
++        pids = runtime[key]
++        if not isinstance(pids, list) or not 1 <= len(pids) <= MAX_COLLECTION_ITEMS:
++            _fail("INVALID_PID_LIST")
++        for pid in pids:
++            _positive_integer(pid, "INVALID_PID_LIST")
++        if len(set(pids)) != len(pids) or runtime["appPid"] in pids:
++            _fail("INVALID_PID_LIST")
++    controller_pids = set(runtime["controllerPids"])
++    worker_pids = set(runtime["workerPids"])
++    if controller_pids.intersection(worker_pids):
++        _fail("INVALID_PID_LIST")
++    if _nonnegative_integer(runtime["modelApiCalls"]) != 0:
++        _fail("MODEL_API_CALLS")
++    _positive_integer(runtime["agentRuns"])
++    _string(runtime["importedUnchainVersion"])
++
++    cases = root["cases"]
++    if not isinstance(cases, list) or len(cases) != len(CASE_NAMES):
++        _fail("INVALID_CASE_SET")
++    seen = set()
++    for case in cases:
++        case = _exact_object(case, {"name", "passed", "assertions", "detail"},
++                             "INVALID_CASE")
++        name = _string(case["name"], "INVALID_CASE")
++        if name not in CASE_NAMES or name in seen:
++            _fail("INVALID_CASE_SET")
++        seen.add(name)
++        if case["passed"] is not True:
++            _fail("CASE_FAILED")
++        _positive_integer(case["assertions"], "INVALID_CASE")
++        _validate_detail(case["detail"])
++    if seen != set(CASE_NAMES):
++        _fail("INVALID_CASE_SET")
++
++    cleanup = _exact_object(root["cleanup"], {"brokersClosed", "childrenReaped"})
++    if cleanup["brokersClosed"] is not True or cleanup["childrenReaped"] is not True:
++        _fail("CLEANUP_INCOMPLETE")
++    if root["status"] != "PASS":
++        _fail("REPORT_NOT_PASS")
++
++    return {
++        "status": "PASS",
++        "runId": expected["runId"],
++        "caseCount": len(CASE_NAMES),
++        "artifactCount": len(ARTIFACT_HASH_KEYS),
++    }
++
++
++def main(argv=None):
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--report", required=True)
++    parser.add_argument("--expected", required=True)
++    args = parser.parse_args(argv)
++
++    try:
++        summary = validate_report(
++            load_json(args.report),
++            load_json(args.expected),
++        )
++    except ReportValidationError as error:
++        print(f"FAIL {error.code}")
++        return 1
++    print(json.dumps(summary, separators=(",", ":")))
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())

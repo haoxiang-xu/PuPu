@@ -1,0 +1,22 @@
+diff --git a/.github/workflows/release-rc-qualification.yml b/.github/workflows/release-rc-qualification.yml
+index 03b57a14..e28e036c 100644
+--- a/.github/workflows/release-rc-qualification.yml
++++ b/.github/workflows/release-rc-qualification.yml
+@@ -39,7 +39,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+ 
+       - name: Install verification dependencies
+@@ -152,7 +152,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+ 
+       - name: Install receipt dependencies

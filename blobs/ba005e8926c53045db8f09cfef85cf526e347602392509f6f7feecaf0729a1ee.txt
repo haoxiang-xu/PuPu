@@ -1,0 +1,411 @@
+// #398 P0 only. Public AppKit views above the unchanged Chromium view.
+#define NAPI_VERSION 8
+#include <node_api.h>
+#include <cstring>
+#import <AppKit/AppKit.h>
+#import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
+
+static char P0HostAssociation;
+static const NSUInteger P0TelemetryLimit = 1024;
+static NSHashTable<NSView *> *P0ClosedRoots;
+
+static NSDictionary *P0Rect(NSRect rect) {
+  return @{ @"x": @(rect.origin.x), @"y": @(rect.origin.y),
+    @"width": @(rect.size.width), @"height": @(rect.size.height) };
+}
+
+@interface PupuGlassP0Content : NSView
+@end
+@implementation PupuGlassP0Content
+- (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return NO; }
+@end
+
+API_AVAILABLE(macos(26.0))
+@interface PupuGlassP0Host : NSView
+@property(nonatomic, weak) NSView *ownerRoot;
+@property(nonatomic, strong) NSGlassEffectContainerView *glassContainer;
+@property(nonatomic, strong) PupuGlassP0Content *coordinates;
+@property(nonatomic, strong) NSGlassEffectView *composer;
+@property(nonatomic, strong) NSGlassEffectView *panel;
+@property(nonatomic, strong) NSScrollView *textScroll;
+@property(nonatomic, strong) NSTextView *textInput;
+@property(nonatomic, strong) NSButton *composerButton;
+@property(nonatomic, strong) NSButton *panelButton;
+@property(nonatomic, strong) NSTextField *label;
+@property(nonatomic, strong) NSMutableArray<NSDictionary *> *telemetry;
+@property(nonatomic, strong) id closeObserver;
+@property(nonatomic) NSUInteger sequence;
+@property(nonatomic) NSUInteger droppedEvents;
+@property(nonatomic) NSUInteger buttonCount;
+@property(nonatomic) BOOL foregroundEnabled;
+@property(nonatomic) BOOL tornDown;
+- (void)applyLayout:(NSString *)reason;
+- (void)record:(NSString *)reason;
+- (NSDictionary *)snapshot;
+- (void)tearDown;
+@end
+
+@implementation PupuGlassP0Host
+- (instancetype)initWithFrame:(NSRect)frame {
+  if ((self = [super initWithFrame:frame])) {
+    _telemetry = [NSMutableArray array];
+    _foregroundEnabled = YES;
+    self.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    _glassContainer = [[NSGlassEffectContainerView alloc] initWithFrame:self.bounds];
+    _glassContainer.spacing = 18;
+    _coordinates = [[PupuGlassP0Content alloc] initWithFrame:self.bounds];
+    _glassContainer.contentView = _coordinates;
+    [self addSubview:_glassContainer];
+
+    _composer = [[NSGlassEffectView alloc] initWithFrame:NSZeroRect];
+    _composer.style = NSGlassEffectViewStyleRegular;
+    _composer.cornerRadius = 28;
+    _composer.contentView = [[PupuGlassP0Content alloc] initWithFrame:NSZeroRect];
+    [_coordinates addSubview:_composer];
+    _panel = [[NSGlassEffectView alloc] initWithFrame:NSZeroRect];
+    _panel.style = NSGlassEffectViewStyleRegular;
+    _panel.cornerRadius = 23;
+    _panel.contentView = [[PupuGlassP0Content alloc] initWithFrame:NSZeroRect];
+    [_coordinates addSubview:_panel];
+
+    _label = [NSTextField labelWithString:@"P0 native foreground — not a chat send control"];
+    _label.font = [NSFont systemFontOfSize:12];
+    _label.textColor = NSColor.secondaryLabelColor;
+    [_composer.contentView addSubview:_label];
+    _textScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    _textScroll.drawsBackground = NO;
+    _textScroll.borderType = NSNoBorder;
+    _textScroll.hasVerticalScroller = YES;
+    _textScroll.autohidesScrollers = YES;
+    _textInput = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 500, 100)];
+    _textInput.drawsBackground = NO;
+    _textInput.richText = NO;
+    _textInput.importsGraphics = NO;
+    _textInput.font = [NSFont systemFontOfSize:17];
+    _textInput.textColor = NSColor.labelColor;
+    _textInput.string = @"P0: type here / 在此测试输入";
+    _textInput.verticallyResizable = YES;
+    _textInput.horizontallyResizable = NO;
+    _textInput.autoresizingMask = NSViewWidthSizable;
+    _textInput.textContainer.widthTracksTextView = YES;
+    _textScroll.documentView = _textInput;
+    [_composer.contentView addSubview:_textScroll];
+    _composerButton = [NSButton buttonWithTitle:@"P0 action" target:self action:@selector(clicked:)];
+    [_composer.contentView addSubview:_composerButton];
+    _panelButton = [NSButton buttonWithTitle:@"Attach P0 • native contentView" target:self action:@selector(clicked:)];
+    [_panel.contentView addSubview:_panelButton];
+    [self applyLayout:@"initial"];
+  }
+  return self;
+}
+- (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return NO; }
+- (NSView *)hitTest:(NSPoint)point {
+  if (self.hidden || self.tornDown) return nil;
+  NSView *hit = [super hitTest:point];
+  // Preserve genuine input/button hits; never capture the transparent host/gaps.
+  if (!hit || hit == self || hit == self.glassContainer || hit == self.coordinates) return nil;
+  return hit;
+}
+- (void)setFrameSize:(NSSize)size {
+  [super setFrameSize:size];
+  if (self.glassContainer && !self.tornDown) [self applyLayout:@"frame-size"];
+}
+- (void)layout {
+  [super layout];
+  if (self.glassContainer && !self.tornDown) [self applyLayout:@"layout"];
+}
+- (void)viewWillStartLiveResize {
+  [super viewWillStartLiveResize];
+  [self record:@"live-resize-start"];
+}
+- (void)viewDidEndLiveResize {
+  [super viewDidEndLiveResize];
+  [self applyLayout:@"live-resize-end"];
+}
+- (void)applyLayout:(NSString *)reason {
+  if (!self.glassContainer || self.tornDown) return;
+  CGFloat width = self.bounds.size.width;
+  CGFloat height = self.bounds.size.height;
+  CGFloat surfaceWidth = MAX(32, MIN(780, width - 48));
+  CGFloat surfaceHeight = MAX(60, MIN(176, height - 96));
+  CGFloat x = MAX(0, (width - surfaceWidth) * 0.5);
+  CGFloat y = MAX(48, MIN(height * 0.5, height - surfaceHeight - 24));
+  CGFloat panelWidth = MIN(350, surfaceWidth);
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  [NSAnimationContext beginGrouping];
+  NSAnimationContext.currentContext.duration = 0;
+  NSAnimationContext.currentContext.allowsImplicitAnimation = NO;
+  self.glassContainer.frame = self.bounds;
+  self.coordinates.frame = self.glassContainer.bounds;
+  self.composer.frame = NSMakeRect(x, y, surfaceWidth, surfaceHeight);
+  self.panel.frame = NSMakeRect(x, MAX(0, y - 62), panelWidth, 46);
+  self.composer.contentView.frame = self.composer.bounds;
+  self.panel.contentView.frame = self.panel.bounds;
+  self.label.frame = NSMakeRect(20, 12, MAX(0, surfaceWidth - 40), 20);
+  self.textScroll.frame = NSMakeRect(20, 40, MAX(0, surfaceWidth - 40), MAX(0, surfaceHeight - 88));
+  self.textInput.frame = NSMakeRect(0, 0, self.textScroll.contentSize.width,
+    MAX(self.textScroll.contentSize.height, self.textInput.frame.size.height));
+  self.composerButton.frame = NSMakeRect(MAX(12, surfaceWidth - 130), MAX(8, surfaceHeight - 40), 108, 28);
+  self.panelButton.frame = NSMakeRect(14, 9, MAX(0, panelWidth - 28), 28);
+  [NSAnimationContext endGrouping];
+  [CATransaction commit];
+  [self record:reason];
+}
+- (void)record:(NSString *)reason {
+  if (!self.telemetry || self.tornDown) return;
+  self.sequence += 1;
+  NSDictionary *event = @{ @"sequence": @(self.sequence), @"timestampSeconds": @(CACurrentMediaTime()),
+    @"reason": reason, @"inLiveResize": @(self.inLiveResize || self.ownerRoot.inLiveResize),
+    @"rootBounds": P0Rect(self.ownerRoot.bounds), @"hostFrame": P0Rect(self.frame),
+    @"hostBounds": P0Rect(self.bounds), @"composerFrame": P0Rect(self.composer.frame),
+    @"panelFrame": P0Rect(self.panel.frame), @"visible": @(!self.hidden) };
+  if (self.telemetry.count == P0TelemetryLimit) {
+    [self.telemetry removeObjectAtIndex:0];
+    self.droppedEvents += 1;
+  }
+  [self.telemetry addObject:event];
+}
+- (void)clicked:(NSButton *)sender {
+  (void)sender;
+  self.buttonCount += 1;
+  self.label.stringValue = [NSString stringWithFormat:@"P0 native action count: %lu", (unsigned long)self.buttonCount];
+  [self record:@"native-button"];
+}
+- (NSDictionary *)snapshot {
+  return @{ @"attached": @YES, @"hostCount": @1,
+    @"windowNumber": @(self.window.windowNumber), @"rootBounds": P0Rect(self.ownerRoot.bounds),
+    @"hostFrame": P0Rect(self.frame), @"hostBounds": P0Rect(self.bounds),
+    @"composerFrame": P0Rect(self.composer.frame), @"panelFrame": P0Rect(self.panel.frame),
+    @"visible": @(!self.hidden), @"foreground": @(self.foregroundEnabled),
+    @"style": self.composer.style == NSGlassEffectViewStyleClear ? @"clear" : @"regular",
+    @"buttonCount": @(self.buttonCount), @"textLength": @(self.textInput.string.length),
+    @"inLiveResize": @(self.inLiveResize || self.ownerRoot.inLiveResize),
+    @"telemetryLimit": @(P0TelemetryLimit), @"droppedEvents": @(self.droppedEvents),
+    @"totalEvents": @(self.sequence), @"telemetry": [self.telemetry copy] };
+}
+- (void)tearDown {
+  if (self.tornDown) return;
+  self.tornDown = YES;
+  if (self.closeObserver) {
+    [NSNotificationCenter.defaultCenter removeObserver:self.closeObserver];
+    self.closeObserver = nil;
+  }
+  [self removeFromSuperview];
+}
+- (void)dealloc {
+  if (_closeObserver) [NSNotificationCenter.defaultCenter removeObserver:_closeObserver];
+}
+@end
+
+static napi_value P0Throw(napi_env env, const char *message) {
+  napi_throw_type_error(env, nullptr, message);
+  return nullptr;
+}
+static napi_value P0JSON(napi_env env, NSDictionary *object) {
+  NSError *error = nil;
+  NSData *data = [NSJSONSerialization dataWithJSONObject:object options:NSJSONWritingSortedKeys error:&error];
+  if (!data) return P0Throw(env, error.localizedDescription.UTF8String ?: "Cannot encode native diagnostics");
+  napi_value result;
+  if (napi_create_string_utf8(env, (const char *)data.bytes, data.length, &result) != napi_ok) return nullptr;
+  return result;
+}
+template <typename Callback>
+static napi_value P0Guard(napi_env env, Callback callback) {
+  if (![NSThread isMainThread]) return P0Throw(env, "P0 requires the AppKit main thread");
+  @try { return callback(); }
+  @catch (NSException *exception) { return P0Throw(env, exception.reason.UTF8String ?: "AppKit exception"); }
+}
+static bool P0Args(napi_env env, napi_callback_info info, size_t expected, napi_value *args) {
+  size_t count = 0;
+  if (napi_get_cb_info(env, info, &count, nullptr, nullptr, nullptr) != napi_ok) return false;
+  if (count != expected) { P0Throw(env, "Unexpected P0 argument count"); return false; }
+  return napi_get_cb_info(env, info, &count, args, nullptr, nullptr) == napi_ok;
+}
+static NSView *P0Resolve(napi_env env, napi_value handle) {
+  if (!NSApp) { P0Throw(env, "AppKit application is not ready"); return nil; }
+  bool isBuffer = false;
+  void *bytes = nullptr;
+  size_t length = 0;
+  uintptr_t address = 0;
+  if (napi_is_buffer(env, handle, &isBuffer) != napi_ok || !isBuffer ||
+      napi_get_buffer_info(env, handle, &bytes, &length) != napi_ok || length != sizeof(void *)) {
+    P0Throw(env, "Expected a pointer-sized native window handle Buffer"); return nil;
+  }
+  std::memcpy(&address, bytes, sizeof(address));
+  for (NSWindow *window in NSApp.windows) {
+    NSView *root = window.contentView;
+    // Compare bytes to objects owned by AppKit; never dereference the supplied address.
+    if (address && address == (uintptr_t)(__bridge void *)root && ![P0ClosedRoots containsObject:root]) return root;
+  }
+  P0Throw(env, "Handle does not belong to a live AppKit content view");
+  return nil;
+}
+static NSDictionary *P0Capabilities(void) {
+  BOOL available = NO;
+  if (@available(macOS 26.0, *)) available = YES;
+  BOOL reduced = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency;
+  return @{ @"supported": @(available && NSApp != nil && !reduced), @"macOS26Available": @(available),
+    @"mainThread": @([NSThread isMainThread]), @"hasApplication": @(NSApp != nil),
+    @"reduceTransparency": @(reduced),
+    @"reduceMotion": @(NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion),
+    @"osVersion": NSProcessInfo.processInfo.operatingSystemVersionString };
+}
+static bool P0Boolean(napi_env env, napi_value object, const char *key, bool *result) {
+  napi_value value;
+  napi_valuetype type;
+  return napi_get_named_property(env, object, key, &value) == napi_ok &&
+    napi_typeof(env, value, &type) == napi_ok && type == napi_boolean &&
+    napi_get_value_bool(env, value, result) == napi_ok;
+}
+static NSString *P0Style(napi_env env, napi_value object) {
+  napi_value value;
+  napi_valuetype type;
+  size_t length = 0;
+  if (napi_get_named_property(env, object, "style", &value) != napi_ok ||
+      napi_typeof(env, value, &type) != napi_ok || type != napi_string ||
+      napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok || length > 16) return nil;
+  char bytes[17];
+  if (napi_get_value_string_utf8(env, value, bytes, sizeof(bytes), &length) != napi_ok) return nil;
+  NSString *style = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
+  return [@[@"regular", @"clear"] containsObject:style ?: @""] ? style : nil;
+}
+static bool P0State(napi_env env, napi_value state, bool *visible, bool *foreground, NSString **style) {
+  napi_valuetype type;
+  napi_value keys;
+  uint32_t count = 0;
+  if (napi_typeof(env, state, &type) != napi_ok || type != napi_object ||
+      napi_get_all_property_names(env, state, napi_key_own_only, napi_key_all_properties,
+        napi_key_keep_numbers, &keys) != napi_ok ||
+      napi_get_array_length(env, keys, &count) != napi_ok || count != 3) return false;
+  NSSet *expected = [NSSet setWithArray:@[@"visible", @"foreground", @"style"]];
+  for (uint32_t i = 0; i < count; i++) {
+    napi_value key;
+    size_t length = 0;
+    char bytes[17];
+    if (napi_get_element(env, keys, i, &key) != napi_ok || napi_typeof(env, key, &type) != napi_ok ||
+        type != napi_string || napi_get_value_string_utf8(env, key, nullptr, 0, &length) != napi_ok || length > 16 ||
+        napi_get_value_string_utf8(env, key, bytes, sizeof(bytes), &length) != napi_ok) return false;
+    NSString *name = [[NSString alloc] initWithBytes:bytes length:length encoding:NSUTF8StringEncoding];
+    if (![expected containsObject:name ?: @""]) return false;
+  }
+  *style = P0Style(env, state);
+  return *style && P0Boolean(env, state, "visible", visible) && P0Boolean(env, state, "foreground", foreground);
+}
+static napi_value P0Probe(napi_env env, napi_callback_info info) {
+  return P0Guard(env, [&]() -> napi_value {
+    if (!P0Args(env, info, 0, nullptr)) return nullptr;
+    return P0JSON(env, P0Capabilities());
+  });
+}
+static napi_value P0Attach(napi_env env, napi_callback_info info) {
+  return P0Guard(env, [&]() -> napi_value {
+    napi_value args[1];
+    if (!P0Args(env, info, 1, args)) return nullptr;
+    NSView *root = P0Resolve(env, args[0]);
+    if (!root) return nullptr;
+    if (![P0Capabilities()[@"supported"] boolValue]) return P0JSON(env, @{ @"attached": @NO, @"capabilities": P0Capabilities() });
+    if (@available(macOS 26.0, *)) {
+      PupuGlassP0Host *host = objc_getAssociatedObject(root, &P0HostAssociation);
+      BOOL reused = host != nil;
+      if (!host) {
+        if (!P0ClosedRoots) P0ClosedRoots = [NSHashTable weakObjectsHashTable];
+        host = [[PupuGlassP0Host alloc] initWithFrame:root.bounds];
+        host.ownerRoot = root;
+        [root addSubview:host positioned:NSWindowAbove relativeTo:nil];
+        objc_setAssociatedObject(root, &P0HostAssociation, host, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak PupuGlassP0Host *weakHost = host;
+        host.closeObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification
+          object:root.window queue:nil usingBlock:^(NSNotification *note) {
+            (void)note;
+            PupuGlassP0Host *strongHost = weakHost;
+            NSView *ownedRoot = strongHost.ownerRoot;
+            if (ownedRoot) [P0ClosedRoots addObject:ownedRoot];
+            [strongHost tearDown];
+            if (ownedRoot) objc_setAssociatedObject(ownedRoot, &P0HostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+          }];
+      }
+      [host applyLayout:@"attach"];
+      NSMutableDictionary *snapshot = [[host snapshot] mutableCopy];
+      snapshot[@"reused"] = @(reused);
+      return P0JSON(env, snapshot);
+    }
+    return P0JSON(env, @{ @"attached": @NO });
+  });
+}
+static napi_value P0SetState(napi_env env, napi_callback_info info) {
+  return P0Guard(env, [&]() -> napi_value {
+    napi_value args[2];
+    if (!P0Args(env, info, 2, args)) return nullptr;
+    NSView *root = P0Resolve(env, args[0]);
+    if (!root) return nullptr;
+    bool visible = false, foreground = false;
+    NSString *style = nil;
+    if (!P0State(env, args[1], &visible, &foreground, &style)) return P0Throw(env, "Expected closed {visible:boolean, foreground:boolean, style:regular|clear} state");
+    if (@available(macOS 26.0, *)) {
+      PupuGlassP0Host *host = objc_getAssociatedObject(root, &P0HostAssociation);
+      if (!host) return P0Throw(env, "P0 host is not attached");
+      host.hidden = !visible;
+      host.foregroundEnabled = foreground;
+      host.composer.contentView.hidden = !foreground;
+      host.panel.contentView.hidden = !foreground;
+      host.composer.style = [style isEqualToString:@"clear"] ? NSGlassEffectViewStyleClear : NSGlassEffectViewStyleRegular;
+      host.panel.style = host.composer.style;
+      [host record:@"state"];
+      return P0JSON(env, [host snapshot]);
+    }
+    return P0Throw(env, "macOS 26 is required");
+  });
+}
+static napi_value P0Inspect(napi_env env, napi_callback_info info) {
+  return P0Guard(env, [&]() -> napi_value {
+    napi_value args[1];
+    if (!P0Args(env, info, 1, args)) return nullptr;
+    NSView *root = P0Resolve(env, args[0]);
+    if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuGlassP0Host *host = objc_getAssociatedObject(root, &P0HostAssociation);
+      if (host) return P0JSON(env, [host snapshot]);
+    }
+    return P0JSON(env, @{ @"attached": @NO, @"hostCount": @0, @"windowNumber": @(root.window.windowNumber), @"rootBounds": P0Rect(root.bounds) });
+  });
+}
+static napi_value P0Detach(napi_env env, napi_callback_info info) {
+  return P0Guard(env, [&]() -> napi_value {
+    napi_value args[1];
+    if (!P0Args(env, info, 1, args)) return nullptr;
+    NSView *root = P0Resolve(env, args[0]);
+    if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuGlassP0Host *host = objc_getAssociatedObject(root, &P0HostAssociation);
+      [host tearDown];
+      objc_setAssociatedObject(root, &P0HostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return P0JSON(env, @{ @"attached": @NO, @"hostCount": @0, @"detached": @YES });
+  });
+}
+static napi_value P0Init(napi_env env, napi_value exports) {
+  napi_value manifest, name, protocol, napiVersion;
+  napi_create_object(env, &manifest);
+  napi_create_string_utf8(env, "pupu-liquid-glass-p0", NAPI_AUTO_LENGTH, &name);
+  napi_create_uint32(env, 1, &protocol);
+  napi_create_uint32(env, 8, &napiVersion);
+  napi_set_named_property(env, manifest, "name", name);
+  napi_set_named_property(env, manifest, "protocolVersion", protocol);
+  napi_set_named_property(env, manifest, "napiVersion", napiVersion);
+  napi_object_freeze(env, manifest);
+  napi_set_named_property(env, exports, "manifest", manifest);
+  napi_property_descriptor methods[] = {
+    {"probe", nullptr, P0Probe, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"attach", nullptr, P0Attach, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"setState", nullptr, P0SetState, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"inspect", nullptr, P0Inspect, nullptr, nullptr, nullptr, napi_default, nullptr},
+    {"detach", nullptr, P0Detach, nullptr, nullptr, nullptr, napi_default, nullptr}
+  };
+  napi_define_properties(env, exports, sizeof(methods) / sizeof(methods[0]), methods);
+  return exports;
+}
+NAPI_MODULE(NODE_GYP_MODULE_NAME, P0Init)

@@ -1,0 +1,15 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.js
+index c89cea89..1dce1055 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/output_schema_section.js
+@@ -227,7 +227,9 @@ function FieldName({ field, taken, revision, onChange }) {
+   );
+ }
+ 
+-function FieldRow({ field, index, taken, revision, isDark, onChange, onRemove }) {
++/* One declared field, as the Agent's JSON Output and the Code node's Result
++   (#357) both draw it: the same row for the same declaration. */
++export function FieldRow({ field, index, taken, revision, isDark, onChange, onRemove }) {
+   const bounds = bounds_for(field.type);
+   return (
+     <div

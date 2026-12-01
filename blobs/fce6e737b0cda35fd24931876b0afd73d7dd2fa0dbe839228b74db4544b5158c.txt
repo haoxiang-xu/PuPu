@@ -1,0 +1,452 @@
+diff --git a/scripts/release-qa/run-plugin-contract-probe.test.mjs b/scripts/release-qa/run-plugin-contract-probe.test.mjs
+new file mode 100644
+index 00000000..6172086f
+--- /dev/null
++++ b/scripts/release-qa/run-plugin-contract-probe.test.mjs
+@@ -0,0 +1,446 @@
++import assert from "node:assert/strict";
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import test from "node:test";
++import asar from "@electron/asar";
++
++import {
++  buildPluginProbeEnvironment,
++  collectOwnedProbePids,
++  computePluginProbeProfileDigest,
++  inspectPid,
++  parsePluginProbeArguments,
++  readPluginProbeJson,
++  runPluginContractProbe,
++  sanitizePluginProbeDiagnostic,
++  validatePluginContractProbeReport,
++  validatePluginProbeProcessEvidence,
++} from "./run-plugin-contract-probe.mjs";
++import {
++  buildUnchainArtifactEvidence,
++  computeRuntimeManifestDigest,
++  REQUIRED_RUNTIME_PROTOCOLS,
++} from "./unchain-artifact.mjs";
++
++const digest = (value) => `sha256:${crypto.createHash("sha256").update(value).digest("hex")}`;
++const runId = "11111111-1111-4111-8111-111111111111";
++const caseNames = [
++  "normal_twice", "cancel_before_commit", "cancel_after_commit", "reply_drop_query",
++  "broker_restart_query", "duplicate_conflict", "strict_admission", "stale_scope",
++  "worker_frame_identity", "worker_environment", "unsupported_modes",
++];
++const expectedIdentity = () => ({
++  runId,
++  appPid: 12345,
++  appVersion: "0.2.3",
++  appAsarSha256: digest("asar"),
++  appExecutableSha256: digest("app"),
++  sidecarSha256: digest("sidecar"),
++  wheelSha256: digest("wheel"),
++  runtimeManifestDigest: digest("manifest"),
++  profileDigest: digest("profile"),
++});
++const reportFor = (expected = expectedIdentity()) => ({
++  schema: "pupu.plugin_contract_probe.v1",
++  runId: expected.runId,
++  platform: "darwin-arm64",
++  mode: "packaged",
++  profile: { version: "1.0.0", digest: expected.profileDigest },
++  artifacts: {
++    appVersion: expected.appVersion,
++    appAsarSha256: expected.appAsarSha256,
++    appExecutableSha256: expected.appExecutableSha256,
++    sidecarSha256: expected.sidecarSha256,
++    wheelSha256: expected.wheelSha256,
++    runtimeManifestDigest: expected.runtimeManifestDigest,
++  },
++  transport: {
++    hostBinding: "http-loopback-v1", workerBinding: "be32-json-pipe-v1",
++    loopbackOnly: true, frameBytes: 262144,
++  },
++  runtime: {
++    appPid: expected.appPid, controllerPids: [12346], workerPids: [12347, 12348],
++    modelApiCalls: 0, agentRuns: 2, importedUnchainVersion: "0.2.0",
++  },
++  cases: caseNames.map((name) => ({ name, passed: true, assertions: 2, detail: { observed: true } })),
++  cleanup: { brokersClosed: true, childrenReaped: true },
++  status: "PASS",
++});
++
++test("CLI requires exactly three unique named inputs", () => {
++  assert.deepEqual(parsePluginProbeArguments([
++    "--dmg", "/candidate.dmg", "--wheel-evidence", "/wheel.json", "--out-dir", "/out",
++  ]), { dmgPath: "/candidate.dmg", wheelEvidencePath: "/wheel.json", outDir: "/out" });
++  assert.throws(() => parsePluginProbeArguments(["--dmg", "/a"]), /required/);
++  assert.throws(() => parsePluginProbeArguments([
++    "--dmg", "/a", "--dmg", "/b", "--wheel-evidence", "/e", "--out-dir", "/o",
++  ]), /duplicate/);
++  assert.throws(() => parsePluginProbeArguments(["--publish", "yes"]), /unknown/);
++});
++
++test("child environment is isolated and never inherits ambient credentials or source overrides", () => {
++  const originalHome = process.env.HOME;
++  const env = buildPluginProbeEnvironment({
++    isolatedHome: "/probe/home", tempDir: "/probe/temp",
++    sourceEnv: {
++      HOME: "/real/home", OPENAI_API_KEY: "[REDACTED]", NODE_OPTIONS: "--require secret",
++      UNCHAIN_SOURCE_PATH: "/mutable/source", ELECTRON_RUN_AS_NODE: "1",
++      ELECTRON_START_URL: "https://unexpected.invalid", PUPU_MCP_RUNTIME_DIR: "/override",
++      PATH: "/untrusted/bin", LANG: "en_US.UTF-8",
++    },
++  });
++  assert.equal(env.HOME, "/probe/home");
++  assert.equal(env.TMPDIR, `/probe/temp${path.sep}`);
++  assert.equal(env.PUPU_TEST_API_DISABLE, "1");
++  assert.equal(env.NODE_ENV, "production");
++  assert.equal(env.PATH, "/usr/bin:/bin:/usr/sbin:/sbin");
++  for (const key of ["OPENAI_API_KEY", "NODE_OPTIONS", "UNCHAIN_SOURCE_PATH", "ELECTRON_RUN_AS_NODE", "ELECTRON_START_URL", "PUPU_MCP_RUNTIME_DIR"])
++    assert.equal(Object.hasOwn(env, key), false, key);
++  assert.equal(process.env.HOME, originalHome);
++});
++
++test("profile digest is taken from canonical contract content, independent of source key ordering", () => {
++  const expected = digest('{"a":{"x":1,"y":2},"z":[3,2,1]}');
++  assert.equal(computePluginProbeProfileDigest({ z: [3, 2, 1], a: { y: 2, x: 1 } }), expected);
++});
++
++test("report validator accepts only the complete fixed producer contract and exact artifact identity", () => {
++  const report = reportFor();
++  assert.equal(validatePluginContractProbeReport(report, expectedIdentity()), report);
++  const mutations = [
++    (r) => { r.extra = true; },
++    (r) => { r.artifacts.extra = "unverified"; },
++    (r) => { r.runtime.appPid += 1; },
++    (r) => { r.artifacts.sidecarSha256 = digest("another sidecar"); },
++    (r) => { r.profile.digest = digest("another contract"); },
++    (r) => { r.runtime.modelApiCalls = 1; },
++    (r) => { r.runtime.agentRuns = 0; },
++    (r) => { r.transport.loopbackOnly = false; },
++    (r) => { r.transport.workerBinding = "source-worker"; },
++    (r) => { r.cases.pop(); },
++    (r) => { r.cases.push({ ...r.cases[0] }); },
++    (r) => { r.cases[1].name = r.cases[0].name; },
++    (r) => { r.cases[0].assertions = 0; },
++    (r) => { r.cases[0].passed = false; },
++    (r) => { r.cases[0].detail = "x".repeat(65537); },
++    (r) => { r.cases[0].detail = { unsafe: Number.MAX_SAFE_INTEGER + 1 }; },
++    (r) => { r.cleanup.childrenReaped = false; },
++    (r) => { r.status = "FAIL"; },
++    (r) => { r.runtime.workerPids = [r.runtime.appPid]; },
++  ];
++  for (const mutate of mutations) {
++    const invalid = structuredClone(report);
++    mutate(invalid);
++    assert.throws(() => validatePluginContractProbeReport(invalid, expectedIdentity()));
++  }
++});
++
++test("case detail permits exactly 16KiB of JSON and rejects one extra byte", () => {
++  const report = reportFor();
++  report.cases[0].detail = "x".repeat(16382);
++  assert.equal(Buffer.byteLength(JSON.stringify(report.cases[0].detail)), 16384);
++  validatePluginContractProbeReport(report, expectedIdentity());
++  report.cases[0].detail += "x";
++  assert.equal(Buffer.byteLength(JSON.stringify(report.cases[0].detail)), 16385);
++  assert.throws(() => validatePluginContractProbeReport(report, expectedIdentity()), /byte limit/);
++});
++
++test("case detail bounds each array and object to 256 members", () => {
++  for (const makeDetail of [
++    (count) => Array.from({ length: count }, () => null),
++    (count) => ({ nested: Object.fromEntries(Array.from({ length: count }, (_, index) => [`k${index}`, null])) }),
++  ]) {
++    const report = reportFor();
++    report.cases[0].detail = makeDetail(256);
++    validatePluginContractProbeReport(report, expectedIdentity());
++    report.cases[0].detail = makeDetail(257);
++    assert.throws(() => validatePluginContractProbeReport(report, expectedIdentity()), /256 members/);
++  }
++});
++
++test("case detail accepts finite fractions while rejecting nonfinite numbers and unsafe integers", () => {
++  const report = reportFor();
++  report.cases[0].detail = { fraction: 0.125, negativeFraction: -2.5, safeInteger: Number.MAX_SAFE_INTEGER };
++  validatePluginContractProbeReport(report, expectedIdentity());
++  for (const invalid of [Infinity, -Infinity, NaN, Number.MAX_SAFE_INTEGER + 1, Number.MIN_SAFE_INTEGER - 1]) {
++    report.cases[0].detail = { invalid };
++    assert.throws(() => validatePluginContractProbeReport(report, expectedIdentity()), /number/);
++  }
++});
++
++test("case detail permits depth 32 and rejects depth 33", () => {
++  const report = reportFor();
++  report.cases[0].detail = null;
++  for (let level = 0; level < 32; level += 1) report.cases[0].detail = [report.cases[0].detail];
++  validatePluginContractProbeReport(report, expectedIdentity());
++  report.cases[0].detail = [report.cases[0].detail];
++  assert.throws(() => validatePluginContractProbeReport(report, expectedIdentity()), /depth/);
++});
++
++test("strict report reader rejects duplicate keys and invalid UTF-8 before accepting JSON", () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-plugin-json-test-"));
++  try {
++    const candidate = path.join(root, "report.json");
++    fs.writeFileSync(candidate, '{"status":"FAIL","status":"PASS"}');
++    assert.throws(() => readPluginProbeJson(candidate), /duplicate/);
++    fs.writeFileSync(candidate, Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x3a, 0x31, 0x7d]));
++    assert.throws(() => readPluginProbeJson(candidate), /UTF-8/);
++  } finally { fs.rmSync(root, { recursive: true, force: true }); }
++});
++
++test("raw report JSON retains the 1024-member ceiling and accepts finite fractions", () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-plugin-json-test-"));
++  try {
++    const candidate = path.join(root, "report.json");
++    const value = Array.from({ length: 1024 }, () => 0.125);
++    fs.writeFileSync(candidate, JSON.stringify(value));
++    assert.deepEqual(readPluginProbeJson(candidate), value);
++    value.push(0.125);
++    fs.writeFileSync(candidate, JSON.stringify(value));
++    assert.throws(() => readPluginProbeJson(candidate), /1024 members/);
++  } finally { fs.rmSync(root, { recursive: true, force: true }); }
++});
++
++test("PID evidence cannot promote a foreign reported process into the owned cleanup tree", () => {
++  const sidecarPath = "/installed/PuPu.app/Contents/Resources/unchain_runtime/dist/macos/unchain-server";
++  const observations = [
++    { pid: 12345, ppid: 10, executable: "/installed/PuPu.app/Contents/MacOS/PuPu" },
++    { pid: 12346, ppid: 12345, executable: sidecarPath },
++    { pid: 12347, ppid: 12346, executable: sidecarPath },
++    { pid: 12348, ppid: 12346, executable: sidecarPath },
++    { pid: 99999, ppid: 1, executable: "/other/app" },
++  ];
++  assert.deepEqual([...collectOwnedProbePids(observations, 12345)].sort((a,b) => a-b), [12345,12346,12347,12348]);
++  validatePluginProbeProcessEvidence(reportFor(), { appPid: 12345, sidecarPath, observations });
++  const foreign = reportFor();
++  foreign.runtime.workerPids = [99999];
++  assert.throws(() => validatePluginProbeProcessEvidence(foreign, { appPid: 12345, sidecarPath, observations }), /observed|owned/);
++  observations[2].executable = "/source/unchain-server";
++  assert.throws(() => validatePluginProbeProcessEvidence(reportFor(), { appPid: 12345, sidecarPath, observations }), /sidecar/);
++});
++
++test("a transient zombie snapshot preserves earlier independently observed worker identity", () => {
++  const sidecarPath = "/installed/PuPu.app/Contents/Resources/unchain_runtime/dist/macos/unchain-server";
++  const startTime = "Fri Oct 30 11:17:32 2026";
++  const observations = new Map([
++    [12345, { pid: 12345, ppid: 10, executable: "/installed/PuPu.app/Contents/MacOS/PuPu" }],
++    [12346, { pid: 12346, ppid: 12345, executable: sidecarPath }],
++    [12348, { pid: 12348, ppid: 12346, executable: sidecarPath }],
++  ]);
++  for (const [state, executable] of [["S", sidecarPath], ["Z", "<defunct>"], ["Z+", "(unchain-server)"]]) {
++    const row = inspectPid(12347, (command, args) => {
++      assert.equal(command, "/bin/ps");
++      assert.deepEqual(args, ["-p", "12347", "-o", "ppid=,stat=,lstart=,comm="]);
++      return { status: 0, stdout: `12346 ${state} ${startTime} ${executable}\n` };
++    });
++    if (row) observations.set(row.pid, row);
++  }
++  assert.deepEqual(observations.get(12347), { pid: 12347, ppid: 12346, startTime, executable: sidecarPath });
++  validatePluginProbeProcessEvidence(reportFor(), { appPid: 12345, sidecarPath, observations: [...observations.values()] });
++});
++
++test("a zombie-only snapshot is neither live process identity nor valid reported worker evidence", () => {
++  const sidecarPath = "/installed/PuPu.app/Contents/Resources/unchain_runtime/dist/macos/unchain-server";
++  const observations = [
++    { pid: 12345, ppid: 10, executable: "/installed/PuPu.app/Contents/MacOS/PuPu" },
++    { pid: 12346, ppid: 12345, executable: sidecarPath },
++    { pid: 12348, ppid: 12346, executable: sidecarPath },
++  ];
++  for (const executable of ["<defunct>", "(unchain-server)"]) {
++    const current = inspectPid(12347, () => ({ status: 0, stdout: `12346 Z Fri Oct 30 11:17:32 2026 ${executable}\n` }));
++    assert.equal(current, null);
++    if (current) observations.push(current);
++  }
++  assert.throws(() => validatePluginProbeProcessEvidence(reportFor(), { appPid: 12345, sidecarPath, observations }), /observed|owned/);
++});
++
++test("OS zombie state takes precedence over an executable-looking process name", () => {
++  const executable = "/installed/PuPu.app/Contents/Resources/unchain_runtime/dist/macos/unchain-server";
++  const startTime = "Fri Oct 30 11:17:32 2026";
++  for (const state of ["Z", "Z+", "Zs"]) {
++    assert.equal(inspectPid(12347, () => ({ status: 0, stdout: `12346 ${state} ${startTime} ${executable}\n` })), null);
++  }
++  assert.deepEqual(inspectPid(12347, () => ({ status: 0, stdout: `12346 S+ ${startTime} ${executable}\n` })),
++    { pid: 12347, ppid: 12346, startTime, executable });
++});
++
++test("bounded diagnostics redact credentials rather than persisting raw stderr", () => {
++  const sanitized = sanitizePluginProbeDiagnostic('Authorization: Bearer private-value\napi_key="[REDACTED]" token=third-private\nnormal diagnostic');
++  for (const value of ["private-value", "another-private", "third-private"]) assert.equal(sanitized.includes(value), false);
++  assert.match(sanitized, /normal diagnostic/);
++});
++
++const createCandidateFixture = async () => {
++  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-installed-probe-test-"));
++  const app = path.join(root, "source", "PuPu.app");
++  const resources = path.join(app, "Contents", "Resources");
++  const executable = path.join(app, "Contents", "MacOS", "PuPu");
++  const sidecar = path.join(resources, "unchain_runtime", "dist", "macos", "unchain-server");
++  for (const file of [executable, sidecar]) {
++    fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, path.basename(file));
++  }
++  fs.writeFileSync(path.join(app, "Contents", "Info.plist"), "fixture plist");
++  const source = path.join(root, "asar-source", "electron", "shared");
++  fs.mkdirSync(source, { recursive: true });
++  const contract = { z: ["contract"], a: { version: "1.0.0" } };
++  fs.writeFileSync(path.join(source, "plugin_host_contract_v1.json"), JSON.stringify(contract));
++  await asar.createPackage(path.join(root, "asar-source"), path.join(resources, "app.asar"));
++  const wheel = path.join(root, "unchain-0.2.0-py3-none-any.whl");
++  fs.writeFileSync(wheel, "immutable fixture wheel");
++  const base = {
++    schema: "unchain.runtime_protocol_manifest.v1", runtime: "unchain",
++    protocols: Object.entries(REQUIRED_RUNTIME_PROTOCOLS).map(([id, features]) => ({ id, major:1, minor:0, features:[...features] })),
++  };
++  const manifest = { ...base, manifest_digest: computeRuntimeManifestDigest(base) };
++  const evidence = buildUnchainArtifactEvidence({ artifactPath:wheel, runtimeManifest:manifest,
++    source:{repository:"haoxiang-xu/unchain",ref:"dev",revision:"a".repeat(40),dirty:false} });
++  const wheelEvidencePath = path.join(root, "unchain-artifact.json");
++  fs.writeFileSync(wheelEvidencePath, JSON.stringify(evidence));
++  const dmgPath = path.join(root, "candidate.dmg"); fs.writeFileSync(dmgPath, "fixture dmg");
++  return { root, app, dmgPath, wheelEvidencePath, evidence, contract,
++    outDir:path.join(root,"out"), commands:[], installedPath:null };
++};
++
++const fixtureDependencies = (fixture, { corruptReport = false } = {}) => ({
++  platform: "darwin",
++  runCommand: (command, args) => {
++    fixture.commands.push([command, args]);
++    if (command.endsWith("hdiutil") && args[0]==="attach") {
++      const mount = args[args.indexOf("-mountpoint")+1];
++      fs.cpSync(fixture.app,path.join(mount,"PuPu.app"),{recursive:true}); return "";
++    }
++    if (command.endsWith("hdiutil") && args[0]==="detach") return "";
++    if (command.endsWith("ditto")) {
++      fs.cpSync(args[0],args[1],{recursive:true}); fixture.installedPath=args[1]; return "";
++    }
++    if (command.endsWith("plutil")) return args[1]==="CFBundleExecutable" ? "PuPu" : "0.2.3";
++    throw new Error(`unexpected boundary ${command}`);
++  },
++  launch: ({ executablePath, args, environment }) => {
++    assert.notEqual(executablePath,path.join(fixture.app,"Contents","MacOS","PuPu"));
++    assert.match(executablePath,/installed/);
++    assert.equal(environment.PUPU_TEST_API_DISABLE,"1");
++    const probeRoot=args[args.indexOf("--plugin-probe-root")+1];
++    const reportPath=args[args.indexOf("--plugin-probe-report")+1];
++    const marker=JSON.parse(fs.readFileSync(path.join(probeRoot,".pupu-plugin-probe.json"),"utf8"));
++    assert.deepEqual(Object.keys(marker).sort(),["runId","schema"]);
++    const resources=path.join(fixture.installedPath,"Contents","Resources");
++    const sidecarPath=path.join(resources,"unchain_runtime","dist","macos","unchain-server");
++    const expected={runId:marker.runId,appPid:12345,appVersion:"0.2.3",
++      appAsarSha256:digest(fs.readFileSync(path.join(resources,"app.asar"))),
++      appExecutableSha256:digest(fs.readFileSync(executablePath)),sidecarSha256:digest(fs.readFileSync(sidecarPath)),
++      wheelSha256:fixture.evidence.artifact.sha256,runtimeManifestDigest:fixture.evidence.runtime_manifest.manifest_digest,
++      profileDigest:digest('{"a":{"version":"1.0.0"},"z":["contract"]}')};
++    const report=reportFor(expected);
++    if(corruptReport) report.cases[0].passed=false;
++    fs.writeFileSync(reportPath,JSON.stringify(report));
++    return {pid:12345,finished:Promise.resolve({exitCode:0,signal:null,stdout:"safe stdout",stderr:"token=do-not-persist",
++      observations:[{pid:12345,ppid:10,executable:executablePath},...[[12346,12345],[12347,12346],[12348,12346]].map(([pid,ppid])=>({pid,ppid,executable:sidecarPath}))],
++      remainingOwnedPids:[]})};
++  },
++});
++
++test("runner verifies copied candidate bytes and leaves evidence while detaching its own volume", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    const report=await runPluginContractProbe(fixture,fixtureDependencies(fixture));
++    assert.equal(report.status,"PASS");
++    const attach=fixture.commands.find(([name,args])=>name.endsWith("hdiutil")&&args[0]==="attach");
++    assert.ok(attach[1].includes("-readonly"));
++    assert.ok(attach[1].includes("-nobrowse"));
++    assert.ok(fixture.commands.some(([name,args])=>name.endsWith("hdiutil")&&args[0]==="detach"));
++    assert.ok(fs.existsSync(path.join(fixture.outDir,"expected.json")));
++    assert.equal(JSON.parse(fs.readFileSync(path.join(fixture.outDir,"runner-report.json"),"utf8")).status,"PASS");
++    assert.equal(fs.existsSync(fixture.installedPath),false);
++    assert.equal(fs.readFileSync(path.join(fixture.outDir,"diagnostics.log"),"utf8").includes("do-not-persist"),false);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("a failed app assertion cannot become an installed PASS and still unmounts only its owned volume", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    await assert.rejects(runPluginContractProbe(fixture,fixtureDependencies(fixture,{corruptReport:true})),/case|passed/);
++    assert.equal(JSON.parse(fs.readFileSync(path.join(fixture.outDir,"runner-report.json"),"utf8")).status,"FAIL");
++    assert.ok(fixture.commands.some(([name,args])=>name.endsWith("hdiutil")&&args[0]==="detach"));
++    assert.equal(fs.existsSync(fixture.installedPath),false);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("wheel name traversal or changed wheel bytes fail before mounting a candidate", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    fs.writeFileSync(path.join(fixture.root,fixture.evidence.artifact.name),"changed bytes");
++    await assert.rejects(runPluginContractProbe(fixture,fixtureDependencies(fixture)),/artifact|wheel|SHA|sha|hash|size/);
++    assert.equal(fixture.commands.length,0);
++    fixture.evidence.artifact.name="../external.whl";
++    fs.writeFileSync(fixture.wheelEvidencePath,JSON.stringify(fixture.evidence));
++    await assert.rejects(runPluginContractProbe(fixture,fixtureDependencies(fixture)),/basename/);
++    assert.equal(fixture.commands.length,0);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("a sidecar reached through an escaping bundle directory is never launched", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    const deps=fixtureDependencies(fixture);
++    const run=deps.runCommand;
++    deps.runCommand=(command,args)=>{
++      const result=run(command,args);
++      if(command.endsWith("ditto")) {
++        const outside=path.join(fixture.root,"outside-runtime");
++        fs.mkdirSync(path.join(outside,"dist","macos"),{recursive:true});
++        fs.writeFileSync(path.join(outside,"dist","macos","unchain-server"),"external source binary");
++        const inside=path.join(fixture.installedPath,"Contents","Resources","unchain_runtime");
++        fs.rmSync(inside,{recursive:true});fs.symlinkSync(outside,inside,"dir");
++      }
++      return result;
++    };
++    await assert.rejects(runPluginContractProbe(fixture,deps),/outside|escape/);
++    assert.equal(fs.existsSync(path.join(fixture.outDir,"expected.json")),false);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("candidate payload mutation during execution fails independent post-run byte verification", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    const deps=fixtureDependencies(fixture);const launch=deps.launch;
++    deps.launch=(input)=>{const started=launch(input);fs.appendFileSync(input.executablePath,"mutated");return started;};
++    await assert.rejects(runPluginContractProbe(fixture,deps),/changed|mutation|bytes/);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("an evidence write failure after spawning still waits for owned process termination", async () => {
++  const fixture=await createCandidateFixture();let stopped=false;
++  try {
++    const deps=fixtureDependencies(fixture);
++    deps.launch=()=>{
++      fs.mkdirSync(path.join(fixture.outDir,"expected.json"));
++      let finish;
++      const finished=new Promise(resolve=>{finish=resolve;});
++      return {pid:12345,finished,abort:async()=>{stopped=true;finish({exitCode:1,signal:null,observations:[],remainingOwnedPids:[],stdout:"",stderr:""});}};
++    };
++    await assert.rejects(runPluginContractProbe(fixture,deps),/directory|EISDIR/);
++    assert.equal(stopped,true);
++  } finally {fs.rmSync(fixture.root,{recursive:true,force:true});}
++});
++
++test("failed unmount retains the owned temporary tree instead of recursively removing a mounted root", async () => {
++  const fixture=await createCandidateFixture();
++  try {
++    const deps=fixtureDependencies(fixture);const run=deps.runCommand;
++    deps.runCommand=(command,args)=>{
++      if(command.endsWith("hdiutil")&&args[0]==="detach") throw new Error("detach denied");
++      return run(command,args);
++    };
++    await assert.rejects(runPluginContractProbe(fixture,deps),/detach denied/);
++    const report=JSON.parse(fs.readFileSync(path.join(fixture.outDir,"runner-report.json"),"utf8"));
++    assert.equal(report.cleanup.volumeDetached,false);
++    assert.equal(report.cleanup.installedCopyRemoved,false);
++    assert.equal(fs.existsSync(fixture.installedPath),true);
++  } finally {
++    if(fixture.installedPath) fs.rmSync(path.dirname(path.dirname(fixture.installedPath)),{recursive:true,force:true});
++    fs.rmSync(fixture.root,{recursive:true,force:true});
++  }
++});

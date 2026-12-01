@@ -1,0 +1,129 @@
+diff --git a/public/index.html b/public/index.html
+new file mode 100644
+index 0000000..9c25b43
+--- /dev/null
++++ b/public/index.html
+@@ -0,0 +1,123 @@
++<!DOCTYPE html>
++<html lang="en">
++  <head>
++    <meta charset="utf-8" />
++    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
++    <meta name="viewport" content="width=device-width, initial-scale=1" />
++    <meta name="theme-color" content="#000000" />
++    <meta
++      name="description"
++      content="PuPu application"
++    />
++    <link rel="apple-touch-icon" href="%PUBLIC_URL%/logo192.png" />
++    <!--
++      manifest.json provides metadata used when your web app is installed on a
++      user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
++    -->
++    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
++    <!--
++      Notice the use of %PUBLIC_URL% in the tags above.
++      It will be replaced with the URL of the `public` folder during the build.
++      Only files inside the `public` folder can be referenced from the HTML.
++
++      Unlike "/favicon.ico" or "favicon.ico", "%PUBLIC_URL%/favicon.ico" will
++      work correctly both with client-side routing and a non-root public URL.
++      Learn how to configure a non-root public URL by running `npm run build`.
++    -->
++    <title>PuPu</title>
++    <style>
++      /* Boot loading gate (S1 static shell -> S2 React takeover -> S3
++         release). This node is a sibling of #root and is driven directly
++         by src/SERVICEs/boot_progress.js once React mounts — it is never
++         torn down and rebuilt, only handed off, so there is no flash. */
++      #boot-overlay {
++        position: fixed;
++        inset: 0;
++        z-index: 2147483647;
++        display: flex;
++        flex-direction: column;
++        align-items: center;
++        justify-content: center;
++        gap: 18px;
++        background: var(--boot-bg, #121212);
++        border: none;
++        outline: none;
++        box-shadow: none;
++      }
++      #boot-overlay .boot-progress-track {
++        width: 160px;
++        height: 3px;
++        border-radius: 2px;
++        overflow: hidden;
++        background: var(--boot-fg-rgb-08, rgba(255, 255, 255, 0.08));
++      }
++      #boot-overlay #boot-progress-bar {
++        display: block;
++        height: 100%;
++        width: 0%;
++        border-radius: 2px;
++        background: var(--boot-accent, rgba(255, 255, 255, 0.75));
++        animation: boot-crawl 8s ease-out forwards;
++      }
++      @keyframes boot-crawl {
++        from {
++          width: 0%;
++        }
++        to {
++          width: 30%;
++        }
++      }
++    </style>
++    <script>
++      /* Self-contained, try/catch-wrapped: reads the boot palette cache
++         (written by src/CONTAINERs/config/theme_semantic.js persistBootPalette)
++         and applies it as CSS custom properties before anything paints.
++         No knowledge of presets/custom themes here on purpose — the cache
++         already carries fully-resolved colors. Falls back to the hardcoded
++         dark defaults above when the cache is missing or malformed, which
++         matches today's pre-boot-gate behavior exactly. */
++      (function () {
++        try {
++          var raw = window.localStorage.getItem("pupu_boot_palette");
++          if (!raw) return;
++          var palette = JSON.parse(raw);
++          if (!palette || typeof palette !== "object") return;
++          var root = document.documentElement;
++          if (typeof palette.background === "string") {
++            root.style.setProperty("--boot-bg", palette.background);
++          }
++          if (typeof palette.text === "string") {
++            root.style.setProperty("--boot-fg", palette.text);
++          }
++          if (typeof palette.textMuted === "string") {
++            root.style.setProperty("--boot-fg-muted", palette.textMuted);
++          }
++          if (typeof palette.accent === "string") {
++            root.style.setProperty("--boot-accent", palette.accent);
++          }
++        } catch (e) {
++          /* Malformed/unavailable cache — fall back to hardcoded defaults. */
++        }
++      })();
++    </script>
++  </head>
++  <body>
++    <noscript>You need to enable JavaScript to run this app.</noscript>
++    <div id="root"></div>
++    <div id="boot-overlay">
++      <div class="boot-progress-track">
++        <div id="boot-progress-bar"></div>
++      </div>
++    </div>
++    <!--
++      This HTML file is a template.
++      If you open it directly in the browser, you will see an empty page.
++
++      You can add webfonts, meta tags, or analytics to this file.
++      The build step will place the bundled scripts into the <body> tag.
++
++      To begin the development, run `npm start` or `yarn start`.
++      To create a production bundle, use `npm run build` or `yarn build`.
++    -->
++  </body>
++</html>

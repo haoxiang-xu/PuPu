@@ -1,0 +1,9 @@
+const resourceId = 'agent-5bcf0be45a353d15e8a364f98c27e567';
+const raw = window.localStorage.getItem('skeleton_layout');
+const stored = raw ? JSON.parse(raw) : null;
+return {
+  htmlLanguage: document.documentElement.lang,
+  resourceId,
+  version: stored?.version,
+  layout: stored?.resources?.[resourceId] ?? null,
+};

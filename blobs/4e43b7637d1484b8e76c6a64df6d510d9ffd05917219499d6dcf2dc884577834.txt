@@ -1,0 +1,30 @@
+diff --git a/src/COMPONENTs/settings/local_storage/components/storage_bar.js b/src/COMPONENTs/settings/local_storage/components/storage_bar.js
+new file mode 100644
+index 0000000..b1a94ed
+--- /dev/null
++++ b/src/COMPONENTs/settings/local_storage/components/storage_bar.js
+@@ -0,0 +1,24 @@
++const StorageBar = ({ ratio, isDark }) => (
++  <div
++    style={{
++      width: 64,
++      height: 3,
++      borderRadius: 99,
++      backgroundColor: "var(--pupu-overlay-hover)",
++      overflow: "hidden",
++      flexShrink: 0,
++    }}
++  >
++    <div
++      style={{
++        width: `${Math.max(ratio * 100, 3)}%`,
++        height: "100%",
++        borderRadius: 99,
++        backgroundColor: isDark ? "rgba(255,255,255,0.45)" : "rgba(0,0,0,0.30)",
++        transition: "width 0.3s ease",
++      }}
++    />
++  </div>
++);
++
++export default StorageBar;

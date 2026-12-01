@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/preload/miso_stream_client.test.js b/src/electron/tests/preload/miso_stream_client.test.js
+new file mode 100644
+index 0000000..06f2815
+--- /dev/null
++++ b/src/electron/tests/preload/miso_stream_client.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/preload/unchain_stream_client.test.cjs");

@@ -1,0 +1,31 @@
+diff --git a/docs/implementation/ticket-356-desktop-interactions.md b/docs/implementation/ticket-356-desktop-interactions.md
+new file mode 100644
+index 0000000..e6e8ea3
+--- /dev/null
++++ b/docs/implementation/ticket-356-desktop-interactions.md
+@@ -0,0 +1,25 @@
++# Native desktop approval continuation — #356
++
++Base is the exact frozen combination tree 4117670fe54609cce507c64f8f2b0b715b83d1c5, over HEAD e24e993f; the inherited staged overlay is not this repair. Independent clone/branch codex/ticket-356-desktop-interactions. Source candidates, #352 and all historical evidence stay unchanged.
++
++## Finding / scope
++
++DHI-01 actual compiled native Chat input creates a real tool-approval wait. User approves via CDP mouse. POST /chat/tool/confirmation returns a matching durable receipt; subsequent pending is receipt_recorded. The renderer then sends /chat/executions/cancel reason interaction_suspended instead of issuing native resume. Root becomes cancelled, file absent, SDK count remains one. Screenshot, action begin/end and raw requests are retained in stage-01/run-01. This is an integration failure, not a fixture failure.
++
++The legacy recorded-tool policy is intentional and remains unchanged. Native Skeleton explicit approval/denial must continue its original graph; a passive lookup is not new authorization. Do not solve this by changing /cancel semantics, starting a fresh root, or re-running the first model call.
++
++## BC-DHI-11 — explicit receipt to native resume
++
++Producer: real Tool approval UI -> existing confirmation endpoint -> canonical pending + durable receipt. Consumer: lookupDurableInteraction -> runTurnRequest(mode=resume_interaction) -> existing preload/Main fresh credential discovery -> unchanged packaged host/runtime. Existing pending/receipt/resume records remain CLOSED at their established consumers; no fields, endpoints or IPC are added. Admission requires existing matched session/interaction/receipt, current UI run generation, resumeKind=skeleton, kind=tool_approval, receipt_recorded with validated approved/denied resolution, and resumeAvailable. Extra/malformed/mismatched fields fail at existing validators. No implicit Default or composer-model substitution. Ordinary/legacy receipt sealing and explicit human-input continuation remain unchanged.
++
++## SEQ-DHI-06
++
++Identity: owner chat + session + source root + interaction + receipt + current UI generation. Awaiting -> explicit Approve/Reject -> matching durable receipt -> one resume request -> same root's remaining tool/Kernel/End. Repeated explicit callback is deduped by existing receipt/generation key. Passive lookup before/after recording must not execute or cancel native work. Foreign receipt/run or late callback after Stop must not resume. A failed resume preserves the existing retry/recovery rules; no automatic second business-tool operation. Cold-process/other graph paths remain separately NOT_RUN until driven.
++
++## AC-DHI-11
++
++A: observed producer pending/receipt fixture drives real Chat page; explicit native approve and deny issue exactly one resume with original interaction/source attempt and no cancellation. B: passive native recorded receipt stays parked without resume or cancellation. C: foreign receipt is refused, duplicate callback does not add requests. D: ordinary/legacy recorded tool still seals, live continuation and human-input controls unchanged. E: original frozen desktop fails, repaired renderer + same binary/wheel completes approve/reject; raw native wire, file state, canonical receipts, final and End agree. F: native waiting and in-flight cancellation remain effective, terminal old roots immutable, no effect repeated.
++
++## Impact / verification
++
++The copied baseline index is bound to this clone; content of the streaming hook is byte-identical to its indexed source before edit. lookupDurableInteraction and useChatStream may be UNKNOWN because the oversized hook's closures are absent; this is unresolved graph coverage, not low risk. Text confirmation identifies the Chat page as the one production consumer and enumerates all lookup sites. Run exact new real-page regressions RED first, existing human-input/legacy/recovery suites, graph change detection, one serial renderer build, then a new native desktop run with the same fixed binary/wheel. Do not modify the failed run or frozen candidate to make it pass.

@@ -1,0 +1,8 @@
+diff --git a/src/COMPONENTs/chat-input/index.js b/src/COMPONENTs/chat-input/index.js
+new file mode 100644
+index 0000000..33fe062
+--- /dev/null
++++ b/src/COMPONENTs/chat-input/index.js
+@@ -0,0 +1,2 @@
++export { default } from "./chat_input";
++export { default as ChatInput } from "./chat_input";

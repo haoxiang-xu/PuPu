@@ -1,0 +1,10 @@
+diff --git a/src/BUILTIN_COMPONENTs/dnd/index.js b/src/BUILTIN_COMPONENTs/dnd/index.js
+new file mode 100644
+index 0000000..085225b
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/dnd/index.js
+@@ -0,0 +1,4 @@
++export { DndContext } from "./context";
++export { Draggable } from "./draggable";
++export { Droppable } from "./droppable";
++export { arrayMove, findContainer, moveBetweenContainers } from "./utils";

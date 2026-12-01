@@ -1,0 +1,146 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+index 019efcad..2569c55d 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+@@ -52,8 +52,12 @@ const FACTORY_EDGE_AGENT_END = "flow-agent-end";
+ 
+ /* The node types this slice can add, with the id base used when the caller
+  * does not name the node and the config a brand-new node of that type
+- * carries. Both configs are the shapes the real store saved and read back
+- * unchanged (capture cases "added_agent" and "added_pool"). */
++ * carries. Agent and pool configs are the shapes the real store saved and read
++ * back unchanged (capture cases "added_agent" and "added_pool"). The two branch
++ * seeds are the unfinished drafts measured for #351: the store saves them and
++ * reports the missing condition / switch value, and preflight refuses them
++ * until the author supplies one (branch-candidate-capture-01, "if-seed-wired",
++ * "switch-seed-wired"). No condition, value or case is invented here. */
+ const ADDABLE = new Map([
+   ["toolkit_pool", { id_base: "tools", config: () => ({ toolkits: [], merge_with_user_selected: false }) }],
+   [
+@@ -70,6 +74,8 @@ const ADDABLE = new Map([
+       config: () => ({ subagents: [] }),
+     },
+   ],
++  ["if_else", { id_base: "if", config: () => ({ execution: { inputs: [] } }) }],
++  ["switch_case", { id_base: "switch", config: () => ({ execution: { inputs: [], cases: [] } }) }],
+ ]);
+ 
+ export const ADDABLE_NODE_TYPES = Object.freeze([...ADDABLE.keys()]);
+@@ -78,13 +84,22 @@ const PROTECTED_NODE_TYPES = new Set([FACTORY_NODE_START, FACTORY_NODE_END]);
+ 
+ const EDGE_KINDS = new Set(["flow", "attach"]);
+ 
+-/* Flow runs out → in between flow nodes. Start only leaves, End only
+- * arrives, a pool never takes part. Only the types this slice has real
+- * producer evidence for are admitted as flow endpoints. */
++/* Flow runs from an outlet into `in` between flow nodes. Start only leaves,
++ * End only arrives, a pool never takes part. Only the types this slice has
++ * real producer evidence for are admitted as flow endpoints.
++ *
++ * Which outlets a node has is the runtime's rule, not a drawing's: `out` for
++ * an ordinary flow node, exactly `true` and `false` for If / Else, and each
++ * declared case id plus the reserved `default` for Switch / Case
++ * (`validation.py`, `durable_execution.py`; measured on the fixed pair). */
+ const FLOW_OUT_PORT = "out";
+ const FLOW_IN_PORT = "in";
+-const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent"]);
+-const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END]);
++const BRANCH_IF = "if_else";
++const BRANCH_SWITCH = "switch_case";
++const IF_OUTLETS = Object.freeze(["true", "false"]);
++const SWITCH_DEFAULT_OUTLET = "default";
++const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent", BRANCH_IF, BRANCH_SWITCH]);
++const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END, BRANCH_IF, BRANCH_SWITCH]);
+ 
+ /* Attach joins one Agent and one Subagent Pool through attach_top /
+  * attach_bot. Top and bottom are placement, not execution order, so the
+@@ -234,6 +249,46 @@ function flow_reaches(edges, from, to) {
+   return false;
+ }
+ 
++/* The outlets a flow node leaves through, or why they cannot be told.
++ *
++ * A Switch's outlets are its case ids, so they are read from its stored
++ * cases — and only when every case is readable the way the runtime reads it:
++ * an object with a non-empty string id, not `default`, not repeated. A list
++ * that is anything else does not get guessed outlets; the author repairs the
++ * cases first and the refusal says so. Answers `{ok, outlets, problem}` with
++ * `outlets` an array (possibly empty: End and pools never leave) or `null`. */
++export function flow_outlets(node) {
++  if (!is_record(node)) {
++    return { ok: false, outlets: null, problem: "the node is not readable" };
++  }
++  if (node.type === BRANCH_IF) return { ok: true, outlets: [...IF_OUTLETS], problem: null };
++  if (node.type === BRANCH_SWITCH) {
++    const execution = is_record(node.config) ? node.config.execution : null;
++    const cases = is_record(execution) ? execution.cases : undefined;
++    if (!Array.isArray(cases)) {
++      return { ok: false, outlets: null, problem: "this switch has no readable list of cases" };
++    }
++    const ids = [];
++    const seen = new Set();
++    for (const entry of cases) {
++      if (!is_record(entry) || !is_nonempty_string(entry.id)) {
++        return { ok: false, outlets: null, problem: "a case has no usable id" };
++      }
++      if (entry.id === SWITCH_DEFAULT_OUTLET) {
++        return { ok: false, outlets: null, problem: `a case uses the reserved id "${SWITCH_DEFAULT_OUTLET}"` };
++      }
++      if (seen.has(entry.id)) {
++        return { ok: false, outlets: null, problem: `case id "${entry.id}" is used twice` };
++      }
++      seen.add(entry.id);
++      ids.push(entry.id);
++    }
++    return { ok: true, outlets: [...ids, SWITCH_DEFAULT_OUTLET], problem: null };
++  }
++  if (FLOW_SOURCE_TYPES.has(node.type)) return { ok: true, outlets: [FLOW_OUT_PORT], problem: null };
++  return { ok: true, outlets: [], problem: null };
++}
++
+ const attach_joins = (edge, a, b) =>
+   is_record(edge) &&
+   edge.kind === "attach" &&
+@@ -245,19 +300,26 @@ function flow_issue(document, command, source, target) {
+   if (!FLOW_SOURCE_TYPES.has(source.type)) {
+     return {
+       code: "invalid_flow_source",
+-      message: `node "${source_node_id}" cannot start a flow edge (start or agent only; End and pools never leave)`,
++      message: `node "${source_node_id}" cannot start a flow edge (start, agent or a branch only; End and pools never leave)`,
+     };
+   }
+   if (!FLOW_TARGET_TYPES.has(target.type)) {
+     return {
+       code: "invalid_flow_target",
+-      message: `node "${target_node_id}" cannot receive a flow edge (agent or end only; Start and pools never arrive)`,
++      message: `node "${target_node_id}" cannot receive a flow edge (agent, a branch or end only; Start and pools never arrive)`,
++    };
++  }
++  const outlets = flow_outlets(source);
++  if (!outlets.ok) {
++    return {
++      code: "unreadable_outlets",
++      message: `node "${source_node_id}" cannot be wired yet: ${outlets.problem}; repair it first`,
+     };
+   }
+-  if (source_port_id !== FLOW_OUT_PORT) {
++  if (!outlets.outlets.includes(source_port_id)) {
+     return {
+       code: "unknown_port",
+-      message: `flow edges leave through port "${FLOW_OUT_PORT}", not "${source_port_id}"`,
++      message: `node "${source_node_id}" leaves through ${outlets.outlets.map((port) => `"${port}"`).join(", ")}, not "${source_port_id}"`,
+     };
+   }
+   if (target_port_id !== FLOW_IN_PORT) {
+@@ -439,8 +501,9 @@ export function delete_node(document, node_id) {
+ }
+ 
+ /**
+- * Add one edge. `flow` runs out → in between flow nodes: one edge per
+- * outlet, any number into one inlet (a join), never a cycle. `attach` joins
++ * Add one edge. `flow` runs from an outlet (`out`; `true`/`false` for If /
++ * Else; a case id or `default` for Switch / Case) into `in`: one edge per
++ * outlet, any number into one inlet (a join or a branch rejoin), never a cycle. `attach` joins
+  * an Agent and a Subagent Pool through attach_top/attach_bot in either
+  * direction; a pool may have several owners, a pair is attached once.
+  * Without `id` the edge is named `<kind>-<source>-<target>` with the same

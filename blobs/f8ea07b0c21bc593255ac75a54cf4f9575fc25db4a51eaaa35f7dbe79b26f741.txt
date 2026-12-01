@@ -1,0 +1,15 @@
+diff --git a/docs/implementation/ticket-283-acceptance-2026-09-13/cleanup.json b/docs/implementation/ticket-283-acceptance-2026-09-13/cleanup.json
+new file mode 100644
+index 0000000..b7aff3c
+--- /dev/null
++++ b/docs/implementation/ticket-283-acceptance-2026-09-13/cleanup.json
+@@ -0,0 +1,9 @@
++{
++  "isolated_app_pid": 92461,
++  "isolated_app_stopped": true,
++  "isolated_profile_deleted": true,
++  "probe_chats_and_encrypted_credential_copy_removed": true,
++  "original_app_pid": 65905,
++  "original_app_still_running": true,
++  "candidate_and_wheel_retained": true
++}

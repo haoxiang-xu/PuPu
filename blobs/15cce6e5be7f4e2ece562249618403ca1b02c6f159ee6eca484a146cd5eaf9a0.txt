@@ -1,0 +1,69 @@
+diff --git a/tools/qa356/windows_wfp_probe.py b/tools/qa356/windows_wfp_probe.py
+new file mode 100644
+index 00000000..0173295b
+--- /dev/null
++++ b/tools/qa356/windows_wfp_probe.py
+@@ -0,0 +1,63 @@
++"""Qualify temporary WFP restrictions only against self-owned loopback servers."""
++from hashlib import sha256
++import json
++from pathlib import Path
++import socket
++import subprocess
++import sys
++import threading
++
++
++def qualify_wfp_guard():
++    assert sys.platform == "win32"
++    root = Path("test-results/windows-wfp").resolve()
++    root.mkdir(parents=True, exist_ok=True)
++    inside = "--inside" in sys.argv
++    rows = []
++    for family, address, port in [(socket.AF_INET, "127.0.0.1", 15879),
++            (socket.AF_INET, "127.0.0.1", 15880), (socket.AF_INET, "127.0.0.2", 15879),
++            (socket.AF_INET6, "::1", 15879)]:
++        listener = socket.socket(family)
++        listener.bind((address, port)); listener.listen(); listener.settimeout(4)
++        received = []
++        def serve():
++            try:
++                connection, _ = listener.accept()
++                received.append(True); connection.sendall(b"ok"); connection.close()
++            except OSError:
++                pass
++        thread = threading.Thread(target=serve); thread.start()
++        code = ("import socket\ntry:\n s=socket.create_connection((" + repr(address) + ","
++            + str(port) + "),timeout=2);print(s.recv(2).decode());s.close()\nexcept OSError:\n print('blocked')")
++        result = subprocess.run([sys.executable, "-I", "-B", "-c", code],
++            capture_output=True, text=True, timeout=8)
++        listener.close(); thread.join(timeout=5)
++        expected = "ok" if not inside or (address == "127.0.0.1" and port == 15879) else "blocked"
++        row = {"address": address, "port": port, "expected": expected, "exit": result.returncode,
++            "stdout": result.stdout, "stderr": result.stderr, "fixture_received": bool(received)}
++        rows.append(row)
++        (root / ("inside.json" if inside else "unrestricted.json")).write_text(json.dumps(rows, indent=2) + "\n")
++        assert result.returncode == 0 and result.stdout.strip() == expected, row
++        assert bool(received) == (expected == "ok"), row
++    if inside:
++        return
++    guard = root / "windows_wfp_guard.exe"
++    command = subprocess.list2cmdline([sys.executable, "-B", str(Path(__file__).resolve()), "--inside"])
++    result = subprocess.run([str(guard), str(root / "guard.json"), "15879", "1", sys.executable, command],
++        capture_output=True, text=True, timeout=90)
++    (root / "guard.log").write_text(result.stdout + result.stderr)
++    assert result.returncode == 0, (result.returncode, result.stderr)
++    receipt = json.loads((root / "guard.json").read_text())
++    assert receipt["error"] == 0 and receipt["child_exit"] == 0 and len(receipt["filter_ids"]) == 3
++    assert receipt["dynamic_engine_closed"] is True
++    # Re-run a previously forbidden connection after the dynamic lease closed.
++    listener = socket.socket(); listener.bind(("127.0.0.1", 15880)); listener.listen()
++    client = socket.create_connection(("127.0.0.1", 15880), timeout=2)
++    accepted, _ = listener.accept(); accepted.close(); client.close(); listener.close()
++    (root / "result.json").write_text(json.dumps({"verdict": "WFP_GUARD_QUALIFIED", "checks": 9,
++        "guard_sha256": sha256(guard.read_bytes()).hexdigest(), "restrictions_removed_after_close": True,
++        "product_started": False, "external_probes": 0}, indent=2) + "\n")
++
++
++if __name__ == "__main__":
++    qualify_wfp_guard()

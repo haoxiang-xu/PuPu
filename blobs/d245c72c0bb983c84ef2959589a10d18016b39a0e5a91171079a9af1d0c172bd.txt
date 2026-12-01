@@ -1,0 +1,142 @@
+import React, { useState } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { ConfigContext } from "../../../CONTAINERs/config/context";
+import { api } from "../../../SERVICEs/api";
+import WorkflowCallSection from "./recipes_page/detail_panel/workflow_call_section";
+import SkeletonResourcePage from "./skeleton_resource_page";
+import { pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+import { forget_workflow_versions, request_workflow_version, workflow_version_state, remember_workflow_version } from "./recipes_page/workflow_versions";
+import { admit_version_aggregate } from "./recipes_page/managed_code_sources";
+import { workflow_call_problems } from "./recipes_page/workflow_call_config";
+
+jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
+const fs = require("fs");
+const root = process.env.WFC_REVIEW_ROOT;
+const data = JSON.parse(fs.readFileSync(`${root}/out/own-producer.json`, "utf8"));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const deferred = () => { let resolve; const promise = new Promise((r) => { resolve = r; }); return { promise, resolve }; };
+const observations = [];
+const observe = (name, value) => { observations.push({name,...value}); fs.writeFileSync(`${root}/out/independent-observations.json`, JSON.stringify(observations,null,2)); };
+const call = (doc) => doc.nodes.find((n) => n.id === "call");
+const revision = data.versions.normal.version.revision_id;
+let writes, latest;
+function Harness({ initial }) {
+  const [document, setDocument] = useState(initial); latest=document;
+  return <ConfigContext.Provider value={{theme:{}}}><WorkflowCallSection document={document} node={call(document)} isDark={false} onChange={(next)=>{writes.push(next);setDocument(next);}} /></ConfigContext.Provider>;
+}
+const chooseNormal = async () => {
+  const picker = screen.getByTestId("workflow-call-picker");
+  await waitFor(()=>expect(within(picker).getByRole("combobox")).not.toBeDisabled());
+  fireEvent.click(within(picker).getByRole("combobox"));
+  const lists=screen.getAllByRole("listbox",{hidden:true});
+  fireEvent.click(within(lists.at(-1)).getByText("review-normal · 1 published",{exact:true}));
+};
+beforeEach(()=>{
+  forget_workflow_versions();writes=[];Object.keys(api.unchain).forEach((key)=>delete api.unchain[key]);
+  api.unchain.listSkeletonResources=jest.fn().mockResolvedValue(clone(data.list));
+  api.unchain.getManagedSkeletonResource=jest.fn(async(id)=>clone(Object.values(data.resources).find((r)=>r.resource.id===id)));
+  api.unchain.getManagedSkeletonWorkflowVersion=jest.fn(async(id,rev)=>clone(Object.values(data.versions).find((r)=>r.version.workflow_id===id&&r.version.revision_id===rev)));
+  api.unchain.publishManagedSkeletonWorkflow=jest.fn().mockResolvedValue(clone(data.versions.normal));
+});
+
+test("control: independent real producer's revisions all pass the strict consumer",()=>{
+  Object.values(data.versions).forEach((v)=>expect(admit_version_aggregate(v).ok).toBe(true));
+  expect(data.child_runs.normal).toEqual({answer:"independent payload"});
+  expect(data.preflights.normal.ok).toBe(true);
+});
+
+test("two concurrent readers both await the actual admitted revision",async()=>{
+  const late=deferred();api.unchain.getManagedSkeletonWorkflowVersion.mockImplementation(()=>late.promise);
+  const first=request_workflow_version("review-normal",revision);
+  const second=request_workflow_version("review-normal",revision);
+  late.resolve(clone(data.versions.normal));
+  const [a,b]=await Promise.all([first,second]);
+  observe("concurrent-readers",{first:a.status,second:b.status,calls:api.unchain.getManagedSkeletonWorkflowVersion.mock.calls.length});
+  expect(a.status).toBe("ready");expect(b.status).toBe("ready");
+  expect(api.unchain.getManagedSkeletonWorkflowVersion).toHaveBeenCalledTimes(1);
+});
+
+test("pinning waits for the version another canvas reader is already loading",async()=>{
+  const late=deferred();api.unchain.getManagedSkeletonWorkflowVersion.mockImplementation(()=>late.promise);
+  const first=request_workflow_version("review-normal",revision);
+  const doc=clone(data.callers.normal.resource.document);delete call(doc).config.workflow;
+  render(<Harness initial={doc}/>);await chooseNormal();
+  fireEvent.change(screen.getByPlaceholderText("or a revision id, e.g. rev-2-…"),{target:{value:revision}});
+  fireEvent.click(screen.getByRole("button",{name:"Pin this revision"}));
+  await act(async()=>{late.resolve(clone(data.versions.normal));await first;});
+  observe("pin-shares-loading-read",{writes:writes.length,state:screen.getByTestId("workflow-call-pin-state").textContent,cache:workflow_version_state("review-normal",revision).status});
+  expect(writes).toHaveLength(1);
+  expect(call(writes[0]).config.workflow).toEqual({workflow_id:"review-normal",revision_id:revision});
+});
+
+test("a publisher reply for a different Workflow cannot pin the requested Workflow",async()=>{
+  api.unchain.publishManagedSkeletonWorkflow.mockResolvedValue(clone(data.versions.other));
+  const doc=clone(data.callers.normal.resource.document);delete call(doc).config.workflow;
+  render(<Harness initial={doc}/>);await chooseNormal();
+  fireEvent.click(screen.getByRole("button",{name:"Publish its current draft and pin it"}));
+  await waitFor(()=>expect(screen.getByTestId("workflow-call-pin-state")).not.toHaveTextContent("Publishing…"));
+  observe("wrong-publication-identity",{writes:writes.length,pin:call(latest).config.workflow,state:screen.getByTestId("workflow-call-pin-state").textContent});
+  expect(writes).toHaveLength(0);
+});
+
+test("every stored duplicate input remains visible and repairable",async()=>{
+  remember_workflow_version(clone(data.versions.normal.version));
+  expect(data.preflights.duplicate).toMatchObject({ok:false,code:"duplicate_name"});
+  render(<Harness initial={clone(data.callers.duplicate.resource.document)}/>);
+  const area=screen.getByTestId("workflow-call-inputs");
+  observe("duplicate-input",{stored:call(latest).config.execution.inputs.length,visibleArguments:within(area).queryAllByTestId(/^tool-call-argument-[^-]+$/).length,extras:within(area).queryAllByTestId(/^workflow-call-extra-/).length,text:area.textContent,writes:writes.length});
+  expect(area).toHaveTextContent("second survives");
+});
+
+test("a whole-input Start reads extra call keys rather than ignoring them",()=>{
+  expect(data.child_runs.whole).toEqual({answer:{message:"independent payload",unlisted:23}});
+  remember_workflow_version(clone(data.versions.whole.version));
+  render(<Harness initial={clone(data.callers.whole.resource.document)}/>);
+  const area=screen.getByTestId("workflow-call-inputs");
+  observe("whole-input",{text:area.textContent,fields:within(area).queryAllByRole("textbox").length,buttons:within(area).queryAllByRole("button").map((b)=>b.textContent)});
+  expect(area).not.toHaveTextContent("the Workflow ignores it");
+});
+
+test("control: ordinary pin writes only the exact Workflow reference",async()=>{
+  const doc=clone(data.callers.normal.resource.document);delete call(doc).config.workflow;
+  render(<Harness initial={doc}/>);await chooseNormal();
+  fireEvent.click(screen.getByRole("button",{name:"Publish its current draft and pin it"}));
+  await waitFor(()=>expect(writes).toHaveLength(1));
+  expect(call(writes[0]).config).toEqual({...call(doc).config,workflow:{workflow_id:"review-normal",revision_id:revision}});
+  expect(api.unchain.publishManagedSkeletonWorkflow).toHaveBeenCalledWith("review-normal",data.resources.normal.resource.edit_token);
+});
+
+test("control: failed revision reads can be retried and valid cached reads are reused",async()=>{
+  api.unchain.getManagedSkeletonWorkflowVersion.mockRejectedValueOnce(Object.assign(new Error("missing"),{code:"resource_missing"}));
+  expect((await request_workflow_version("review-normal",revision)).status).toBe("refused");
+  expect((await request_workflow_version("review-normal",revision)).status).toBe("ready");
+  expect((await request_workflow_version("review-normal",revision)).status).toBe("ready");
+  expect(api.unchain.getManagedSkeletonWorkflowVersion).toHaveBeenCalledTimes(2);
+  expect(workflow_call_problems(call(data.callers.normal.resource.document))).toEqual([]);
+});
+
+test("the real page shows the real Store diagnostic for the hidden input row",async()=>{
+  const aggregate=clone(data.callers.duplicate);
+  expect(aggregate.resource.diagnostics).toHaveLength(1);
+  expect(aggregate.resource.diagnostics[0].message).toBe("binding name is duplicated");
+  api.unchain.getManagedSkeletonResource.mockResolvedValue(aggregate);
+  api.unchain.listSkeletonKernelProfiles=jest.fn().mockResolvedValue({profiles:[],unavailable:[]});
+  api.unchain.listSkeletonPythonProfiles=jest.fn().mockResolvedValue({profiles:[]});
+  render(<ConfigContext.Provider value={{theme:{}}}><SkeletonResourcePage resourceId={aggregate.resource.id}/></ConfigContext.Provider>);
+  await screen.findByTestId("skeleton-node-start");pressCanvasNode("call");
+  await screen.findByTestId("workflow-call-section");
+  await waitFor(()=>expect(api.unchain.getManagedSkeletonWorkflowVersion).toHaveBeenCalled());
+  const panel=screen.getByTestId("recipe-detail-panel");
+  observe("real-page-stored-diagnostic",{expected:aggregate.resource.diagnostics[0],panelText:panel.textContent});
+  expect(panel).toHaveTextContent("binding name is duplicated");
+});
+
+test("control: unmounting revokes an in-flight publication",async()=>{
+  const late=deferred();api.unchain.publishManagedSkeletonWorkflow.mockImplementation(()=>late.promise);
+  const doc=clone(data.callers.normal.resource.document);delete call(doc).config.workflow;
+  const view=render(<Harness initial={doc}/>);await chooseNormal();
+  fireEvent.click(screen.getByRole("button",{name:"Publish its current draft and pin it"}));
+  await waitFor(()=>expect(api.unchain.publishManagedSkeletonWorkflow).toHaveBeenCalledTimes(1));
+  view.unmount();await act(async()=>{late.resolve(clone(data.versions.normal));await late.promise;});
+  expect(writes).toHaveLength(0);
+});

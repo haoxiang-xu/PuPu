@@ -1,0 +1,57 @@
+/* Optional presentation observation. No storage or business action lives here. */
+const modalTokens = new Set();
+const modalListeners = new Set();
+let nativePresenter = null;
+
+export function getLiquidGlassBridge() {
+  if (typeof window === "undefined" || window.runtime?.platform !== "darwin") return null;
+  return window.liquidGlassAPI || null;
+}
+
+export function publishModalBlocker() {
+  modalListeners.forEach((listener) => listener([...modalTokens]));
+}
+
+export function registerModalBlocker() {
+  if (!getLiquidGlassBridge()) return () => {};
+  const token = window.crypto.randomUUID();
+  modalTokens.add(token);
+  publishModalBlocker();
+  return () => {
+    if (modalTokens.delete(token)) publishModalBlocker();
+  };
+}
+
+export function subscribeModalBlockers(listener) {
+  modalListeners.add(listener);
+  listener([...modalTokens]);
+  return () => modalListeners.delete(listener);
+}
+
+/* Installed only by an admitted, explicitly opted-in macOS presenter. */
+export function registerNativePresenter(presenter) {
+  nativePresenter = presenter;
+  return () => { if (nativePresenter === presenter) nativePresenter = null; };
+}
+
+export function hasNativePresenter() {
+  return nativePresenter !== null;
+}
+
+export function acquireModalPresentationBlocker() {
+  const release = registerModalBlocker();
+  return { release, ready: nativePresenter ? nativePresenter.prepareDOM(false) : Promise.resolve() };
+}
+
+export function runPreparedPresentation(action) {
+  if (!nativePresenter) return action();
+  const presenter = nativePresenter;
+  const release = registerModalBlocker();
+  // Keep the original synchronous writer/return behavior outside native mode.
+  // UI event callbacks in native mode wait for final edit + hidden foreground.
+  return presenter.prepareDOM(false).then(action, () => undefined).finally(() => {
+    // A dialog/import callback may stay pending for longer than a projection
+    // pass. Retain the presentation blocker through its committed UI turn.
+    window.requestAnimationFrame(release);
+  });
+}

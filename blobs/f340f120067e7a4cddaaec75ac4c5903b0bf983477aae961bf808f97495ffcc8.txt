@@ -1,0 +1,264 @@
+const crypto = require("crypto");
+const activeProtocol = require("../../../shared/liquid_glass_active_protocol");
+const protocol = require("../../../shared/liquid_glass_protocol");
+const { projectNativeComposer } = require("./native_projection");
+
+// Transient presenter state and bounded acknowledgements only. Canonical text
+// is always supplied by the business producer; this module never persists it.
+const createLiquidGlassActive = ({ addon, getHandle, getIdentity, getRevision, getGeometryRevision, validateInspection,
+  sendIntent, fail, now = Date.now, createActionId = crypto.randomUUID, setTimer = setTimeout, clearTimer = clearTimeout,
+  setIntervalFn = setInterval, clearIntervalFn = clearInterval, timeoutMs = 3000 }) => {
+  let disposed = false;
+  let attached = false;
+  let visible = false;
+  let frozen = false;
+  let snapshot = null;
+  let acknowledged = 0;
+  let latestSequence = 0;
+  let composing = false;
+  let pending = null;
+  let nonEditFlight = null;
+  let preparing = null;
+  let recovering = false;
+  let latestEdit = null;
+  let healthTimer = null;
+  const queue = [];
+  const records = new Map();
+  const installedRevisions = new Set();
+  const waiters = new Set();
+  const error = (code) => Object.assign(Error(code), { code });
+  const identity = () => ({ protocolVersion: 5, windowEpoch: getIdentity().windowEpoch });
+  const inspect = (value) => {
+    if (!validateInspection(value, 5) || !value.attached || value.windowEpoch !== getIdentity().windowEpoch) throw error("NATIVE_FAILURE");
+    return value;
+  };
+  const prune = () => {
+    for (const [id, record] of records) if (record.done && record.expiresAt <= now()) records.delete(id);
+    while (records.size > 128) {
+      const entry = [...records].find(([, item]) => item.done);
+      if (!entry) throw error("BLOCKED");
+      records.delete(entry[0]);
+    }
+  };
+  const notify = () => {
+    for (const waiter of waiters) {
+      if (!latestEdit && (!pending || (waiter.onlyEdits && pending.intent.kind !== "draft.edit")) &&
+        (waiter.onlyEdits || (!nonEditFlight && !queue.length))) {
+        clearTimer(waiter.timer); waiters.delete(waiter); waiter.resolve();
+      }
+    }
+  };
+  const stop = (code = "NATIVE_FAILURE") => {
+    disposed = true; visible = false; frozen = true; attached = false;
+    if (healthTimer !== null) clearIntervalFn(healthTimer);
+    healthTimer = null;
+    if (pending) clearTimer(pending.timer);
+    if (nonEditFlight) clearTimer(nonEditFlight.timer);
+    pending = null; nonEditFlight = null; latestEdit = null; queue.length = 0; snapshot = null;
+    for (const waiter of waiters) { clearTimer(waiter.timer); waiter.reject(error(code)); }
+    waiters.clear(); records.clear(); installedRevisions.clear();
+  };
+  const failure = (code = "NATIVE_FAILURE", recoveryReceipt = null) => { if (disposed) return; stop(code); fail(code, recoveryReceipt); };
+  const install = () => {
+    if (!snapshot || disposed || !attached) return;
+    inspect(addon.present(getHandle(), projectNativeComposer(snapshot, acknowledged)));
+    installedRevisions.add(snapshot.revision);
+    while (installedRevisions.size > 128) installedRevisions.delete(installedRevisions.values().next().value);
+  };
+  const mapEvent = (event) => {
+    const value = snapshot?.value;
+    if (!value) throw error("NOT_READY");
+    if (event.kind === "edit") return { kind: "draft.edit", payload: { editRevision: event.nativeEditSequence, text: event.value, selectionStart: event.selectionStart, selectionEnd: event.selectionEnd, isComposing: event.isComposing } };
+    if (event.kind === "send") {
+      if (composing || event.isComposing) throw error("COMPOSING");
+      if (event.nativeEditSequence !== acknowledged || latestSequence !== acknowledged || latestEdit) throw error("EDIT_PENDING");
+      if (value.status.sendDisabled) throw error("BLOCKED");
+      return { kind: "turn.send", payload: { requiredEditRevision: acknowledged } };
+    }
+    if (event.kind === "stop") { if (!value.status.canStop) throw error("BLOCKED"); return { kind: "turn.stop", payload: {} }; }
+    if (event.kind === "model.select") {
+      const selected = value.options.models.flatMap((group) => group.items).find((item) => item.id === event.value);
+      if (!selected || selected.disabled || value.status.modelSelectDisabled || !value.status.showModelSelector) throw error("BLOCKED");
+      return { kind: "model.select", payload: { modelId: event.value } };
+    }
+    if (event.kind === "toolkit.toggle") {
+      const item = value.options.toolkits.find((row) => row.id === event.value);
+      if (!item || item.disabled || value.status.toolSelectDisabled || !value.status.showToolSelector || value.status.hasActiveAgentRecipe) throw error("BLOCKED");
+      const ids = value.selections.toolkitIds;
+      return { kind: "toolkits.select", payload: { toolkitIds: ids.includes(event.value) ? ids.filter((id) => id !== event.value) : [...ids, event.value] } };
+    }
+    if (event.kind === "workspace.toggle") {
+      if (!value.status.showWorkspaceSelector || !value.options.workspaces.some((row) => row.id === event.value)) throw error("BLOCKED");
+      const ids = value.selections.workspaceIds;
+      return { kind: "workspaces.select", payload: { workspaceIds: ids.includes(event.value) ? ids.filter((id) => id !== event.value) : [...ids, event.value] } };
+    }
+    if (event.kind === "reasoning.select") {
+      if (value.status.modelSelectDisabled || !value.status.showModelSelector || !value.options.reasoningEfforts.includes(event.value)) throw error("BLOCKED");
+      return { kind: "reasoning.select", payload: { effort: event.value } };
+    }
+    if (event.kind === "context-window.select") {
+      const tokens = Number(event.value);
+      if (!/^[1-9]\d*$/.test(event.value) || value.status.modelSelectDisabled || !value.status.showModelSelector || !value.options.defaultContextWindow ||
+        ![...value.options.contextWindowPresets, value.options.maxContextWindow].includes(tokens) || (value.options.maxContextWindow && tokens > value.options.maxContextWindow)) throw error("BLOCKED");
+      return { kind: "context-window.select", payload: { tokens } };
+    }
+    if (["attachment", "screenshot", "link"].includes(event.kind)) {
+      if (!value.status.showAttachments || !value.status.attachmentsEnabled) throw error("BLOCKED");
+      return { kind: { attachment: "attachment.pick", screenshot: "attachment.screenshot", link: "attachment.link" }[event.kind], payload: {} };
+    }
+    if (event.kind === "dom") return { kind: "presenter.dom", payload: { target: ["more", "model", "tools", "workspace", "context_composition", "organizer", "composer"].includes(event.value) ? event.value : "composer" } };
+    throw error("INVALID_PROTOCOL");
+  };
+  const dispatchNext = () => {
+    if (disposed) return;
+    let concurrentStop = false;
+    let event;
+    if (pending) {
+      if (pending.intent.kind !== "draft.edit" || frozen || nonEditFlight) return;
+      const index = queue.findIndex((item) => item.kind === "stop");
+      if (index < 0) return;
+      event = queue.splice(index, 1)[0]; concurrentStop = true;
+    } else {
+      event = latestEdit || (!frozen && !nonEditFlight ? queue.shift() : null); latestEdit = null;
+    }
+    if (!event) { notify(); return; }
+    const ids = getIdentity();
+    if (event.windowEpoch !== ids.windowEpoch || event.chatId !== ids.chatId ||
+      (event.kind !== "edit" && event.revision !== getRevision())) { dispatchNext(); return; }
+    try {
+      const mapped = mapEvent(event);
+      const intent = activeProtocol.validateNativeIntent({ protocolVersion: 2, windowEpoch: ids.windowEpoch, chatId: ids.chatId,
+        actionId: createActionId(), baseRevision: getRevision(), nativeEditSequence: event.nativeEditSequence, ...mapped });
+      prune();
+      const record = { intent, done: false, completion: null, expiresAt: Infinity };
+      records.set(intent.actionId, record);
+      prune();
+      const flight = { ...record, timer: setTimer(() => failure("ACTION_TIMEOUT"), timeoutMs), composerRevision: snapshot.value.draft.confirmedEditRevision };
+      if (concurrentStop) nonEditFlight = flight; else pending = flight;
+      sendIntent(intent);
+    } catch (errorValue) {
+      if (event.kind === "edit") failure(protocol.PROTOCOL_ERROR_CODES.includes(errorValue?.code) ? errorValue.code : "NATIVE_FAILURE");
+      else dispatchNext();
+    }
+  };
+  const receive = (event) => {
+    if (disposed || !visible || frozen) return;
+    try {
+      activeProtocol.validateNativeEvent(event);
+      const ids = getIdentity();
+      if (event.windowEpoch !== ids.windowEpoch || event.chatId !== ids.chatId || !installedRevisions.has(event.revision) ||
+        event.revision > snapshot?.revision || (event.kind !== "edit" && event.revision !== snapshot?.revision)) return;
+      if (event.nativeEditSequence < latestSequence) return;
+      composing = event.isComposing;
+      if (event.kind === "edit") {
+        if (event.nativeEditSequence <= latestSequence) return;
+        latestSequence = event.nativeEditSequence; latestEdit = event;
+      } else {
+        if (queue.length >= 32) { failure("BLOCKED"); return; }
+        queue.push(event);
+      }
+      dispatchNext();
+    } catch (_error) { failure("INVALID_PROTOCOL"); }
+  };
+  const wait = (onlyEdits = false) => {
+    if (disposed) return Promise.reject(error("NATIVE_FAILURE"));
+    if (!latestEdit && (!pending || (onlyEdits && pending.intent.kind !== "draft.edit")) &&
+      (onlyEdits || (!nonEditFlight && !queue.length))) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const waiter = { resolve, reject, timer: null, onlyEdits };
+      waiter.timer = setTimer(() => { waiters.delete(waiter); failure("ACTION_TIMEOUT"); reject(error("ACTION_TIMEOUT")); }, timeoutMs);
+      waiters.add(waiter);
+    });
+  };
+  const active = {
+    attach() {
+      inspect(addon.subscribe(getHandle(), identity(), receive)); attached = true;
+      if (healthTimer === null) {
+        healthTimer = setIntervalFn(() => active.checkHealth(), 250);
+        healthTimer?.unref?.();
+      }
+    },
+    publish(next) {
+      if (disposed) throw error("NATIVE_FAILURE");
+      if (snapshot && next.chatId !== snapshot.chatId) {
+        if (visible || pending || nonEditFlight || latestEdit) throw error("EDIT_PENDING");
+        acknowledged = 0; latestSequence = 0; composing = false; records.clear(); queue.length = 0; installedRevisions.clear();
+      }
+      snapshot = next; install();
+    },
+    activate(focus, blocked) {
+      if (disposed || blocked || pending || nonEditFlight || !snapshot || !getGeometryRevision()) throw error(blocked ? "BLOCKED" : "NOT_READY");
+      const inspection = inspect(addon.inspect(getHandle(), identity()));
+      if (!inspection.foregroundReady || !inspection.hidden) throw error("NOT_READY");
+      const next = inspect(addon.visibility(getHandle(), { ...identity(), visible: true, focus }));
+      if (next.hidden || !next.foregroundReady) throw error("NATIVE_FAILURE");
+      visible = true; frozen = false;
+    },
+    complete(envelope) {
+      activeProtocol.validateNativeCompletion(envelope);
+      const ids = getIdentity();
+      if (envelope.windowEpoch !== ids.windowEpoch || envelope.chatId !== ids.chatId) throw error("STALE_CHAT");
+      const record = records.get(envelope.actionId);
+      if (!record) throw error("RECEIPT_EXPIRED");
+      if (record.done) {
+        if (Object.keys(envelope).some((key) => key === "error" ? JSON.stringify(record.completion.error) !== JSON.stringify(envelope.error) : record.completion[key] !== envelope[key])) throw error("ACTION_ID_CONFLICT");
+        return;
+      }
+      const flight = [pending, nonEditFlight].find((item) => item?.intent.actionId === envelope.actionId);
+      if (!flight || envelope.nativeEditSequence !== flight.intent.nativeEditSequence) throw error("INVALID_PROTOCOL");
+      if (envelope.status === "rejected") { failure(envelope.error.code); return; }
+      if (flight.intent.kind === "draft.edit") {
+        if (!snapshot || snapshot.value.draft.text !== flight.intent.payload.text || snapshot.value.draft.confirmedEditRevision !== envelope.composerRevision || envelope.composerRevision <= flight.composerRevision) throw error("EDIT_PENDING");
+        acknowledged = envelope.nativeEditSequence;
+      }
+      clearTimer(flight.timer);
+      if (flight === pending) pending = null; else nonEditFlight = null;
+      record.done = true; record.completion = envelope; record.expiresAt = now() + 60000;
+      dispatchNext(); notify();
+    },
+    prepare() {
+      if (preparing) return preparing;
+      preparing = (async () => {
+      if (disposed) throw error("NATIVE_FAILURE");
+      if (!visible) return;
+      if (pending && pending.intent.kind !== "draft.edit") { nonEditFlight = pending; pending = null; }
+      // finalize emits any last edit before controls freeze. Its return is
+      // independently validated rather than treated as a durable draft.
+      const final = activeProtocol.validateNativeFinal(addon.finalize(getHandle(), identity()));
+      const ids = getIdentity();
+      if (final.windowEpoch !== ids.windowEpoch || final.chatId !== ids.chatId || final.isComposing) throw error("COMPOSING");
+      if (final.nativeEditSequence > latestSequence) receive({ protocolVersion: 5, windowEpoch: final.windowEpoch, chatId: final.chatId, revision: snapshot.revision,
+        nativeEditSequence: final.nativeEditSequence, kind: "edit", value: final.text, selectionStart: final.selectionStart, selectionEnd: final.selectionEnd, isComposing: false });
+      frozen = true;
+      // Preparation may run inside a non-edit callback. Its own completion
+      // cannot be a dependency; only text acknowledgements cross this barrier.
+      queue.length = 0; dispatchNext(); await wait(true);
+      if (final.nativeEditSequence !== acknowledged || !snapshot || final.text !== snapshot.value.draft.text) throw error("EDIT_PENDING");
+      const result = inspect(addon.visibility(getHandle(), { ...identity(), visible: false, focus: false }));
+      if (!result.hidden) throw error("NATIVE_FAILURE");
+      visible = false;
+      })().finally(() => { preparing = null; });
+      return preparing;
+    },
+    waitActions: () => wait(false),
+    checkHealth() {
+      if (disposed || !visible || preparing || recovering) return;
+      try {
+        const value = inspect(addon.inspect(getHandle(), identity()));
+        if (!value.hidden && value.foregroundReady) return;
+        recovering = true;
+        const recoveryIdentity = getIdentity();
+        // A poisoned owned host still admits its exact final text and the
+        // canonical acknowledgement while hidden. It can never reactivate.
+        this.prepare().then(() => failure("NATIVE_FAILURE", { kind: "prepared-native-recovery",
+          windowEpoch: recoveryIdentity.windowEpoch, chatId: recoveryIdentity.chatId })).catch(() => failure("NATIVE_FAILURE"));
+      } catch (_error) { failure("NATIVE_FAILURE"); }
+    },
+    hidden: () => !visible,
+    dispose: stop,
+    failure,
+    acknowledged: () => acknowledged,
+  };
+  return active;
+};
+module.exports = { createLiquidGlassActive };

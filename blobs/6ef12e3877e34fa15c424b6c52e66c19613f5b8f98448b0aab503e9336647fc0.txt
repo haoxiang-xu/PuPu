@@ -1,0 +1,23 @@
+diff --git a/unchain_runtime/server/main.py b/unchain_runtime/server/main.py
+index 6f7e5de2..87e24a53 100644
+--- a/unchain_runtime/server/main.py
++++ b/unchain_runtime/server/main.py
+@@ -165,6 +165,18 @@ def _initialize_vault_sink_transport() -> None:
+ 
+ def main(argv: list[str] | None = None) -> int:
+     args = list(sys.argv[1:] if argv is None else argv)
++    if args and args[0] in (
++        "--plugin-contract-probe-controller", "--plugin-contract-probe-worker"
++    ):
++        if len(args) != 1 or sys.platform != "darwin":
++            return 2
++        # Probe modes own private framed pipes and never initialize Flask,
++        # provider credentials, normal stores or the Vault broker.
++        if args[0] == "--plugin-contract-probe-controller":
++            from plugin_contract_probe import main as probe_main
++        else:
++            from plugin_contract_worker import main as probe_main
++        return int(probe_main())
+     worker_exit_code = _dispatch_vault_sink_supervisor(args)
+     if worker_exit_code is not None:
+         return worker_exit_code

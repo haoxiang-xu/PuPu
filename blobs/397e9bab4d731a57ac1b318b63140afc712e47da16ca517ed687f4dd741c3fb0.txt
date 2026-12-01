@@ -1,0 +1,11 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-chat.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-chat.json
+new file mode 100644
+index 0000000..e9b29db
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-control-chat.json
+@@ -0,0 +1,4 @@
++{
++  "id": "chat-1789171864596-0b9fbabf860b48",
++  "started": "2026-09-12T00:11:04.633Z"
++}
+\ No newline at end of file

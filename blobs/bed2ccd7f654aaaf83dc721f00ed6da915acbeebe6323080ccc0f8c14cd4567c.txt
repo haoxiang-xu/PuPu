@@ -1,0 +1,34 @@
+diff --git a/unchain_runtime/server/skeleton_code_source_store.py b/unchain_runtime/server/skeleton_code_source_store.py
+index fb8d0b5..c8c3e0e 100644
+--- a/unchain_runtime/server/skeleton_code_source_store.py
++++ b/unchain_runtime/server/skeleton_code_source_store.py
+@@ -205,7 +205,11 @@ def get_managed_resource(store, resource_id):
+ 
+ 
+ def save_managed_draft(store, value):
+-    prepared = prepare_managed_code_edit(value)
++    return write_prepared_draft(store, prepare_managed_code_edit(value))
++
++
++def write_prepared_draft(store, prepared, *, importing=False):
++    """One transaction for normal CAS edits or create-or-identical imports."""
+     frame = prepared.snapshot()
+     document = frame['document']
+     identity = document['id']
+@@ -213,7 +217,15 @@ def save_managed_draft(store, value):
+         with closing(store._connect()) as connection, connection:
+             connection.execute('BEGIN IMMEDIATE')
+             current = connection.execute('SELECT * FROM resources WHERE resource_id=?', (identity,)).fetchone()
+-            if (current is None and prepared.expected_edit_token is not None
++            if importing and current is not None:
++                previous = _frame(connection, current)
++                if _json_text(previous) != _json_text(frame):
++                    _fail('import_conflict', ('source_json', 'document', 'id'),
++                          'Resource id already exists with different graph or source content.')
++                result = _response(store, current, previous)
++                connection.commit()
++                return result
++            if not importing and (current is None and prepared.expected_edit_token is not None
+                     or current is not None and current['edit_token'] != prepared.expected_edit_token):
+                 _fail('edit_conflict', ('expected_edit_token',), 'Resource changed in another editor.')
+             if current is not None:

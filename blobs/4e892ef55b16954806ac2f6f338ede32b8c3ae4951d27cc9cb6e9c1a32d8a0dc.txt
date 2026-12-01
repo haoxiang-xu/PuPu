@@ -1,0 +1,12 @@
+diff --git a/docs/implementation/ticket-224-evidence/live-8b/cleanup.json b/docs/implementation/ticket-224-evidence/live-8b/cleanup.json
+new file mode 100644
+index 0000000..2a21915
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/live-8b/cleanup.json
+@@ -0,0 +1,5 @@
++{
++  "chat_id": "chat-1789159308605-10e760c63c40e8",
++  "deleted": true,
++  "verified_absent": true
++}
+\ No newline at end of file

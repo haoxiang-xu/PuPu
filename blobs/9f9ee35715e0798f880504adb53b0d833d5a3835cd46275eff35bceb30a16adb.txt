@@ -1,0 +1,51 @@
+// Explicit diagnostic build only; never imported by product build/install hooks.
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+function buildLiquidGlassP0Visual() {
+  if (process.platform !== 'darwin') throw new Error('The P0 visual recorder builds only on macOS');
+  const root = path.resolve(__dirname, '../..');
+  const outputDirectory = path.join(root, '.local/liquid-glass-p0');
+  const sdk = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim();
+  const sdkVersion = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-version'], { encoding: 'utf8' }).trim();
+  if (Number(sdkVersion.split('.')[0]) < 26) throw new Error(`macOS SDK 26+ required; found ${sdkVersion}`);
+  const candidates = [process.env.PUPU_GLASS_P0_NODE_INCLUDE,
+    path.join(os.homedir(), 'Library/Caches/node-gyp', process.versions.node, 'include/node'),
+    path.resolve(path.dirname(process.execPath), '../include/node'),
+    '/usr/local/include/node', '/opt/homebrew/include/node'].filter(Boolean);
+  const include = candidates.find(candidate => fs.existsSync(path.join(candidate, 'node_api.h')));
+  if (!include) throw new Error('Provide Node headers with PUPU_GLASS_P0_NODE_INCLUDE');
+  const arch = { arm64: 'arm64', x64: 'x86_64' }[process.arch];
+  if (!arch) throw new Error(`Unsupported architecture ${process.arch}`);
+  fs.mkdirSync(outputDirectory, { recursive: true });
+  const output = path.join(outputDirectory, 'visual.node');
+  const temporary = path.join(outputDirectory, `visual.${process.pid}.node`);
+  const source = path.join(__dirname, 'visual.mm');
+  try {
+    execFileSync('xcrun', ['--sdk', 'macosx', 'clang++', '-std=c++17', '-fobjc-arc', '-fblocks',
+      '-DNAPI_VERSION=8', '-mmacosx-version-min=14.4', '-arch', arch, '-isysroot', sdk,
+      '-I', include, `-DP0_VISUAL_ALLOWED_ROOT=${JSON.stringify(outputDirectory)}`,
+      '-dynamiclib', '-undefined', 'dynamic_lookup', '-framework', 'AppKit',
+      '-framework', 'ScreenCaptureKit', '-framework', 'AVFoundation',
+      '-framework', 'CoreMedia', '-framework', 'CoreVideo', '-framework', 'QuartzCore',
+      source, '-o', temporary], { stdio: 'inherit' });
+    execFileSync('codesign', ['--force', '--sign', '-', temporary], { stdio: 'inherit' });
+    fs.renameSync(temporary, output);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
+  const evidence = { output, source,
+    addonSHA256: crypto.createHash('sha256').update(fs.readFileSync(output)).digest('hex'),
+    sourceSHA256: crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex'),
+    sdk, sdkVersion, arch: process.arch, nodeHeaders: include, nodeVersion: process.versions.node,
+    minimumMacOS: '14.4', napiVersion: 8, protocolVersion: 1,
+    recorderOnly: true, productBackdropSource: false, builtAt: new Date().toISOString() };
+  fs.writeFileSync(path.join(outputDirectory, 'visual-build.json'), `${JSON.stringify(evidence, null, 2)}\n`);
+  return evidence;
+}
+
+if (require.main === module) process.stdout.write(`${JSON.stringify(buildLiquidGlassP0Visual(), null, 2)}\n`);
+module.exports = { buildLiquidGlassP0Visual };

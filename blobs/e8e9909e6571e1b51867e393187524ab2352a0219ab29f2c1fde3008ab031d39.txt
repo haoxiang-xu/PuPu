@@ -1,0 +1,68 @@
+import React, { useState } from 'react';
+import { fireEvent, render, screen, within, waitFor, cleanup } from '@testing-library/react';
+import { ConfigContext } from '../../../../CONTAINERs/config/context';
+import { api } from '../../../../SERVICEs/api';
+import HooksPoolSection from './detail_panel/hooks_pool_section';
+import HooksPoolNode from './nodes/hooks_pool_node';
+import { admit_version_aggregate } from './managed_code_sources';
+import { forget_workflow_versions, remember_workflow_version } from './workflow_versions';
+import capture from './hooks_pool_capture.json';
+import tools from './tool_call_capture.json';
+import { scope_duplicate_ids } from './hooks_pool_config';
+jest.mock('../../../../SERVICEs/api',()=>({api:{unchain:{}}}));
+const fs=require('fs');
+const observations=[];
+const copy=x=>JSON.parse(JSON.stringify(x));
+const captured=name=>copy(capture.rows.find(x=>x.case===name).reply);
+const doc=name=>captured(name+'_get').resource.document;
+let current, writes;
+function Host({initial,pool='hooks'}) {
+ const [state,set]=useState(initial); current=state;
+ return <ConfigContext.Provider value={{theme:{}}}><HooksPoolSection document={state} node={state.nodes.find(n=>n.id===pool)} isDark={false} onChange={next=>{writes.push(next);set(next);}} /></ConfigContext.Provider>;
+}
+function record(name,data){observations.push({name,...data});}
+beforeEach(()=>{
+ writes=[];forget_workflow_versions();Object.keys(api.unchain).forEach(k=>delete api.unchain[k]);
+ api.unchain.listSkeletonResources=jest.fn().mockResolvedValue(captured('list_active'));
+ api.unchain.listToolModalCatalog=jest.fn().mockResolvedValue(JSON.parse(tools.catalog_v2.body_text));
+ Object.keys(capture.revisions).forEach(id=>remember_workflow_version(admit_version_aggregate(captured(id+'_version')).version));
+});
+afterEach(cleanup);
+afterAll(()=>{if(process.env.INDEPENDENT_HOOKS_OUT)fs.writeFileSync(process.env.INDEPENDENT_HOOKS_OUT,JSON.stringify(observations,null,2)+'\n');});
+test('control: complete captured pool opens and changes only the requested field',async()=>{
+ render(<Host initial={doc('complete')}/>);fireEvent.click(screen.getByRole('button',{name:'Edit hook 1'}));
+ const id=within(screen.getByTestId('hook-0-editor')).getByDisplayValue('audit');fireEvent.change(id,{target:{value:'audit-renamed'}});
+ const expected=doc('complete');expected.nodes.find(n=>n.id==='hooks').config.hooks[0].id='audit-renamed';
+ expect(current).toEqual(expected);expect(writes).toHaveLength(1);record('valid-edit',{writes:writes.length});
+});
+test('a malformed id must not crash the real canvas node',()=>{
+ const d=doc('complete');d.nodes.find(n=>n.id==='hooks').config.hooks[0].id={toString:null};d.nodes.find(n=>n.id==='hooks').config.hooks[0].order=10;const node=d.nodes.find(n=>n.id==='hooks');let error=null;
+ const old=console.error;console.error=()=>{};
+ try{render(<ConfigContext.Provider value={{theme:{}}}><HooksPoolNode node={node} isDark={false}/></ConfigContext.Provider>);}catch(e){error=String(e);}
+ finally{console.error=old;}
+ record('malformed-id',{render_error:error});expect(error).toBeNull();
+});
+test('pool-level unknown settings can be removed without replacing hooks',async()=>{
+ const d=doc('config_extra');render(<Host initial={d}/>);await screen.findByTestId('hooks-pool-problems');
+ const choices=screen.queryAllByRole('button').filter(e=>/remove/i.test(e.textContent+' '+e.getAttribute('aria-label')));
+ record('pool-extra',{problem:screen.getByTestId('hooks-pool-problems').textContent,remove_buttons:choices.map(e=>e.getAttribute('aria-label')||e.textContent),stored:current.nodes.find(n=>n.id==='hooks').config,writes:writes.length});
+ const button=screen.queryByRole('button',{name:/Remove.*fail_open/i});expect(button).not.toBeNull();fireEvent.click(button);
+ const next=copy(d);delete next.nodes.find(n=>n.id==='hooks').config.fail_open;expect(current).toEqual(next);
+});
+test('Add uses a free id across the attached Kernel scope',()=>{
+ const d=doc('two_pools');d.nodes.find(n=>n.id==='hooks').config.hooks[0].id='hook-1';d.nodes.find(n=>n.id==='more').config.hooks=[];
+ render(<Host initial={d} pool='more'/>);fireEvent.click(screen.getByRole('button',{name:'+ Add hook'}));
+ const id=current.nodes.find(n=>n.id==='more').config.hooks[0].id;const duplicates=[...scope_duplicate_ids(current,'more')];
+ record('add-scope',{generated:id,duplicates,document:current});expect(duplicates).toEqual([]);expect(id).not.toBe('hook-1');
+});
+test('removing a bad preceding row preserves the active editor and refused text',()=>{
+ const d=doc('complete');const pool=d.nodes.find(n=>n.id==='hooks');pool.config.hooks=[false,pool.config.hooks[0]];
+ render(<Host initial={d}/>);fireEvent.click(screen.getByRole('button',{name:'Edit hook 2'}));
+ const input=within(screen.getByTestId('hook-1-editor')).getByDisplayValue('20');fireEvent.change(input,{target:{value:'1.5'}});expect(screen.getByTestId('hook-1-order-problem')).toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button',{name:'Remove stored entry 1'}));
+ const editor=screen.queryByTestId('hook-0-editor');record('remove-preceding',{editor_open:!!editor,held_text:screen.queryByDisplayValue('1.5')?.value||null,writes:writes.length,document:current});
+ expect(editor).not.toBeNull();expect(within(editor).getByDisplayValue('1.5')).toBeInTheDocument();expect(writes).toHaveLength(1);
+});
+test('control: simply opening malformed entries writes nothing',()=>{
+ const d=doc('entry_not_object');render(<Host initial={d}/>);expect(writes).toHaveLength(0);expect(screen.getByTestId('hook-row-0')).toHaveTextContent('not an object');record('readonly-open',{writes:writes.length});
+});

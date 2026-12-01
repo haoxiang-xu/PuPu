@@ -1,0 +1,134 @@
+"""Real sidecar process for the #214 restart case.
+
+The HTTP server, ``/chat/stream/v4``, ``/chat/interject``,
+``/chat/tool/confirmation``, ``/chat/interactions/pending``, the shipped Default
+recipe graph runtime, the durable interaction store and the resume path are the
+production implementations.  The substitutions are those listed in
+``test_interject_graph_production_chain``'s module docstring, plus an in-memory
+keyring for ``mcp_credential_store`` (the repository conftest's boundary, which
+does not reach a subprocess).  During its first provider request each phase,
+the initial run and the resumed run after the restart, sends the user's FYI to
+its own ``/chat/interject`` over HTTP, once in the legacy request shape and once
+in the v2 shape, as the renderer would while the stream is live.
+"""
+
+from __future__ import annotations
+
+import http.client
+import json
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+
+SERVER_ROOT = Path(__file__).resolve().parents[1]
+TESTS_ROOT = Path(__file__).resolve().parent
+for _entry in (SERVER_ROOT, TESTS_ROOT):
+    if str(_entry) not in sys.path:
+        sys.path.insert(0, str(_entry))
+
+
+_PHASE = os.environ.get("PUPU_214_PHASE", "").strip().lower()
+if _PHASE not in {"initial", "resume"}:
+    raise RuntimeError("PUPU_214_PHASE must be 'initial' or 'resume'")
+_DATA_DIR = Path(os.environ["UNCHAIN_DATA_DIR"]).resolve()
+_MODEL_LOG = Path(os.environ["PUPU_214_MODEL_LOG"]).resolve()
+_INTERJECT_LOG = Path(os.environ["PUPU_214_INTERJECT_LOG"]).resolve()
+_PORT = int(os.environ["UNCHAIN_PORT"])
+_TOKEN = os.environ["UNCHAIN_AUTH_TOKEN"]
+
+
+def _append_json_line(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps(payload, ensure_ascii=False, default=str))
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+# Never reach the developer's OS credential service (same boundary as conftest).
+import mcp_credential_store  # noqa: E402
+
+
+class _MemoryKeyring:
+    def __init__(self) -> None:
+        self.values: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service: str, account: str) -> str | None:
+        return self.values.get((service, account))
+
+    def set_password(self, service: str, account: str, value: str) -> None:
+        self.values[(service, account)] = value
+
+
+_KEYRING = _MemoryKeyring()
+mcp_credential_store._native_keyring = lambda: _KEYRING
+
+
+import test_interject_graph_production_chain as chain  # noqa: E402
+
+
+def _post_own_interject(shape: str) -> dict[str, Any]:
+    body = json.dumps(
+        chain.interject_body(shape, "fyi", f"fyi-{_PHASE}-{shape}")
+    ).encode("utf-8")
+    connection = http.client.HTTPConnection("127.0.0.1", _PORT, timeout=10)
+    try:
+        connection.request(
+            "POST",
+            "/chat/interject",
+            body=body,
+            headers={
+                "Content-Type": "application/json",
+                "Content-Length": str(len(body)),
+                "x-unchain-auth": _TOKEN,
+            },
+        )
+        response = connection.getresponse()
+        raw = response.read().decode("utf-8", errors="replace")
+    finally:
+        connection.close()
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        parsed = {"raw": raw}
+    return {"http": response.status, **(parsed if isinstance(parsed, dict) else {"raw": raw})}
+
+
+def _on_request(number: int) -> None:
+    _append_json_line(
+        _MODEL_LOG,
+        {
+            "phase": _PHASE,
+            "call_count": number,
+            "input": _PROVIDER.wires[number - 1].get("input") or [],
+        },
+    )
+    if number == 1:
+        for shape in chain.REQUEST_SHAPES:
+            _append_json_line(
+                _INTERJECT_LOG,
+                {"phase": _PHASE, "shape": shape, "answer": _post_own_interject(shape)},
+            )
+
+
+_PROVIDER = chain._Provider(
+    ["ask"] if _PHASE == "initial" else ["final"],
+    on_request=_on_request,
+)
+# Active for the whole process lifetime, like the production seams in the D3 fixture.
+_PATCHES = chain._chain_patches(
+    _DATA_DIR,
+    _PROVIDER,
+    chain.fixture._ask_user_toolkit(),
+    flat=False,
+)
+
+
+from main import main  # noqa: E402  - import routes only after installing the seams
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,13 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.commands.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.commands.test.js
+index 2ed4d301..dd3131f6 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.commands.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.commands.test.js
+@@ -44,7 +44,7 @@ beforeEach(() => { localStorage.clear(); commands = []; selected = jest.fn(); })
+ test("palette adds native Agent and Pool, selects them, never offers unsupported types", () => {
+   render(<Harness />);
+   openAddNode();
+-  expect(screen.queryByTestId("palette-entry-workflow_call")).not.toBeInTheDocument();
++  expect(screen.queryByTestId("palette-entry-hooks_pool")).not.toBeInTheDocument();
+   fireEvent.click(screen.getByTestId("palette-entry-agent"));
+   add("subagent_pool");
+   expect(current.nodes.map((n) => n.id)).toEqual(["start", "agent", "end", "agent-2", "pool"]);

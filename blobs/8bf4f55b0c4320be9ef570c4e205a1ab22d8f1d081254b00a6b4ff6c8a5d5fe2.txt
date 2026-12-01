@@ -1,0 +1,99 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.js b/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.js
+index 625d56f..89bf991 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.js
+@@ -48,9 +48,15 @@ export default function ImportResourceModal({ open, onClose, onImported, isDark
+     intent.current += 1;
+   }, []);
+ 
++  /* Each read of the Python list is numbered, and only the newest one asked
++     may set what is shown: an earlier read answering late — success or
++     failure — would otherwise take back a Python a later read already
++     listed (R-IUI-02). */
++  const listTicket = useRef(0);
+   const loadProfiles = useCallback(async () => {
++    const mine = ++listTicket.current;
+     const result = await python_profiles();
+-    if (!mounted.current) return;
++    if (!mounted.current || listTicket.current !== mine) return;
+     setProfiles(result.ok
+       ? { status: "ready", list: result.data.profiles, problem: null }
+       : { status: "failed", list: [], problem: reason(result, "the profile list could not be read") });
+@@ -82,8 +88,7 @@ export default function ImportResourceModal({ open, onClose, onImported, isDark
+ 
+   const close = () => {
+     reset();
+-    setAdding(null);
+-    setAddState({ status: "idle", message: null });
++    startForm(null);
+     onClose();
+   };
+ 
+@@ -125,17 +130,40 @@ export default function ImportResourceModal({ open, onClose, onImported, isDark
+     }
+   };
+ 
++  /* A registration belongs to the form that sent it, as it was when it was
++     sent (R-IUI-01). Opening the form, cancelling it, or editing what it
++     holds starts a new intent, so a reply to an earlier one — even with the
++     same name and path typed again — never closes, clears or labels the form
++     now open. The store still keeps a Python it accepted, so any success
++     refreshes the list; nothing is ever selected for the author. */
++  const registration = useRef({ pending: null, ticket: 0 });
++  const startForm = (values) => {
++    registration.current.pending = null;
++    setAddState({ status: "idle", message: null });
++    setAdding(values);
++  };
++  const editForm = (values) => {
++    if (registration.current.pending !== null) {
++      registration.current.pending = null;
++      setAddState({ status: "idle", message: null });
++    }
++    setAdding(values);
++  };
+   const addProfile = async () => {
+     const id = adding ? adding.id.trim() : "";
+     const executable = adding ? adding.executable.trim() : "";
+     if (!id || !executable) return;
++    const mine = ++registration.current.ticket;
++    registration.current.pending = mine;
+     setAddState({ status: "saving", message: null });
+     const result = await save_python_profile(id, executable);
+     if (!mounted.current) return;
++    if (result.ok) loadProfiles();
++    if (registration.current.pending !== mine) return;
++    registration.current.pending = null;
+     if (result.ok) {
+       setAdding(null);
+       setAddState({ status: "done", message: `${safe_text(id)} was added. Choose it for the steps that should use it.` });
+-      loadProfiles();
+     } else {
+       setAddState({ status: "refused", message: reason(result, "the store refused this Python") });
+     }
+@@ -237,8 +265,7 @@ export default function ImportResourceModal({ open, onClose, onImported, isDark
+                 <Button
+                   label="Name a Python…"
+                   onClick={() => {
+-                    setAddState({ status: "idle", message: null });
+-                    setAdding({ id: "", executable: "" });
++                    startForm({ id: "", executable: "" });
+                   }}
+                   style={{ ...SMALL, color: "#4a5bd8" }}
+                 />
+@@ -246,12 +273,12 @@ export default function ImportResourceModal({ open, onClose, onImported, isDark
+             )}
+             {adding && (
+               <div data-testid="import-runtime-add" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+-                <Input value={adding.id} placeholder="profile name, e.g. pupu-tools" set_value={(next) => setAdding({ ...adding, id: next })} style={FIELD} />
+-                <Input value={adding.executable} placeholder="absolute path to its python" set_value={(next) => setAdding({ ...adding, executable: next })} style={{ ...FIELD, ...MONO }} />
++                <Input value={adding.id} placeholder="profile name, e.g. pupu-tools" set_value={(next) => editForm({ ...adding, id: next })} style={FIELD} />
++                <Input value={adding.executable} placeholder="absolute path to its python" set_value={(next) => editForm({ ...adding, executable: next })} style={{ ...FIELD, ...MONO }} />
+                 <span style={NOTE}>The executable itself, never an activate script or a shell command. It is probed before it is kept. Nothing in the file is used for this.</span>
+                 <div style={ROW}>
+                   <Button label={addState.status === "saving" ? "Probing…" : "Add"} disabled={addState.status === "saving" || !adding.id.trim() || !adding.executable.trim()} onClick={addProfile} style={SMALL} />
+-                  <Button label="Cancel" onClick={() => setAdding(null)} style={{ ...SMALL, opacity: 0.7 }} />
++                  <Button label="Cancel" onClick={() => startForm(null)} style={{ ...SMALL, opacity: 0.7 }} />
+                 </div>
+               </div>
+             )}

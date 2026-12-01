@@ -1,0 +1,68 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+index b1b9bdf6..f1a815fd 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+@@ -31,6 +31,7 @@ import {
+   PREFLIGHT_SCHEMA,
+   PROTOCOL_ERROR,
+   admit_resource_aggregate,
++  admit_version_aggregate,
+   save_edit,
+ } from "./managed_code_sources";
+ 
+@@ -300,6 +301,55 @@ export async function preflight(resource_id) {
+   return { ok: true, data: answer.preflight };
+ }
+ 
++/* ── Published Workflow revisions (#357 Workflow Call) ─────────────────
++ *
++ * A Workflow Call pins one published revision of one Workflow. Both reads go
++ * through the v2 aggregate, for the reason the resource reads do: a revision
++ * of a Workflow whose draft is host-managed is refused by the graph-only v1
++ * read (`source_api_required`, measured on the fixed sidecar), and nothing is
++ * read any other way.
++ *
++ *   read_workflow_version(id, revision)  GET  …/v2/<id>/versions/<revision>
++ *   publish_workflow(id, token)          POST …/v2/<id>/publish
++ *
++ * Publication is the host's: it publishes the stored draft at that token,
++ * answers an unchanged draft with its existing revision (measured), and
++ * refuses a stale token with `edit_conflict`. The answer is admitted whole —
++ * `{ok, data: version}` with the revision's six fields — or refused. */
++/* An answer is admitted only as an answer about what was asked: a valid
++   revision of another Workflow (or another revision of this one) is refused
++   here, before anything announces, keeps or pins it (R-WFC-05). A publication
++   names its Workflow only; the revision is the host's to choose. */
++function admitted_version(result, workflow_id, revision_id) {
++  if (!result.ok) return result;
++  const aggregate = admit_version_aggregate(result.data);
++  if (!aggregate.ok) return refused(aggregate.error);
++  const version = aggregate.version;
++  if (version.workflow_id !== workflow_id || (revision_id !== undefined && version.revision_id !== revision_id)) {
++    return refused({ code: "identity_mismatch", message: "The host answered about another Workflow revision than the one asked for." });
++  }
++  return { ok: true, data: version };
++}
++
++export async function read_workflow_version(workflow_id, revision_id) {
++  return admitted_version(
++    await call("getManagedSkeletonWorkflowVersion", (method) => method(workflow_id, revision_id)),
++    workflow_id,
++    revision_id,
++  );
++}
++
++export async function publish_workflow(workflow_id, expected_edit_token) {
++  const result = admitted_version(
++    await call("publishManagedSkeletonWorkflow", (method) => method(workflow_id, expected_edit_token)),
++    workflow_id,
++  );
++  /* A publication changes what the library lists (a revision count), so it
++     is announced like a save. */
++  if (result.ok) emitSkeletonLibraryRefresh({ reason: "workflow_published", resource_id: workflow_id });
++  return result;
++}
++
+ export function edit_conflict_message(error) {
+   return error && error.code === "edit_conflict"
+     ? "This Agent was changed elsewhere since it was opened. Reload it before saving, or the other edit would be replaced."

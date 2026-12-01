@@ -1,0 +1,16 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/plain.md b/src/SERVICEs/__fixtures__/skills/plain.md
+new file mode 100644
+index 0000000..7340fd5
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/plain.md
+@@ -0,0 +1,10 @@
++---
++name: demo-skill
++description: A simple demo skill for greeting the user.
++---
++
++Follow these steps when the user asks for a greeting.
++
++1. Read their name from the conversation.
++2. Reply with a short, friendly greeting.
++

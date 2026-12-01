@@ -1,0 +1,24 @@
+diff --git a/unchain_runtime/server/route_skeleton_resources.py b/unchain_runtime/server/route_skeleton_resources.py
+index a74e4e8..37d9270 100644
+--- a/unchain_runtime/server/route_skeleton_resources.py
++++ b/unchain_runtime/server/route_skeleton_resources.py
+@@ -366,11 +366,16 @@ def skeleton_hook_capabilities():
+ 
+     def operation():
+         if request.args:
+-            raise SkeletonResourceError('unknown_field', ('query',), 'Hook capability reads accept no query fields.')
+-        from skeleton_hook_capability import hook_enable_capabilities
++            if set(request.args) != {'contract'}:
++                raise SkeletonResourceError('unknown_field', ('query',), 'Hook capability query contains an unknown field.')
++            if len(request.args.getlist('contract')) != 1:
++                raise SkeletonResourceError('invalid_shape', ('query', 'contract'), 'Hook contract selector must occur once.')
++            if request.args['contract'] != 'tool_set_v1':
++                raise SkeletonResourceError('unknown_variant', ('query', 'contract'), 'Hook contract selector is unknown.')
++        from skeleton_hook_capability import hook_enable_capabilities, hook_tool_set_capabilities
+         from skeleton_runtime_capability import SkeletonRuntimeCompatibilityError
+         try:
+-            return hook_enable_capabilities()
++            return hook_tool_set_capabilities() if request.args else hook_enable_capabilities()
+         except SkeletonRuntimeCompatibilityError as error:
+             raise SkeletonResourceError(error.code, ('runtime_protocol_manifest',), str(error), status=409) from error
+     return _run(operation)

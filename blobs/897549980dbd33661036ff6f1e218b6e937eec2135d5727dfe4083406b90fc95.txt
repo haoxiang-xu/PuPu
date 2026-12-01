@@ -1,0 +1,131 @@
+import React from 'react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { ConfigContext } from '../../../../CONTAINERs/config/context';
+import ImportResourceModal from './import_resource_modal';
+import source from '../../../../SERVICEs/managed_transfer_producer.json';
+import profilesCapture from './code_capture.json';
+
+// Independent review: real modal, Input, Select, Modal and strict API facade.
+// Only the preload boundary is held. Profile rows use captured shape with an
+// explicitly rebound test id; no profile registration/interpreter/API executes.
+const fs = require('fs');
+const output = process.env.QA_OBSERVATIONS;
+const copy = value => JSON.parse(JSON.stringify(value));
+const observations = [];
+const observe = value => { observations.push(value); fs.writeFileSync(output, `${JSON.stringify(observations, null, 2)}\n`); };
+const pending = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
+const capturedProfile = id => ({ ...copy(profilesCapture.profiles.save_venv), id });
+const local = capturedProfile('local-python');
+const added = capturedProfile('qa-added');
+let bridge;
+const originalReader = global.FileReader;
+beforeEach(() => {
+  global.TextDecoder = require('util').TextDecoder;
+  bridge = {
+    getManagedSkeletonTransferCapabilities: jest.fn(async () => copy(source.capabilities)),
+    listSkeletonPythonProfiles: jest.fn(async () => ({ profiles: [copy(local)] })),
+    saveSkeletonPythonProfile: jest.fn(async body => ({ ...capturedProfile(body.profile_id), probe: { ok: true, version: '3.12.10', implementation: 'cpython' } })),
+    importManagedSkeletonResource: jest.fn(async () => copy(source.resource)),
+  };
+  window.unchainAPI = bridge;
+});
+afterEach(() => { global.FileReader = originalReader; });
+const mount = () => render(<ConfigContext.Provider value={{ theme: {} }}><ImportResourceModal open isDark={false} onClose={() => {}} /></ConfigContext.Provider>);
+const pick = async (name = 'resource.json', text = source.export.source_json) => {
+  await waitFor(() => expect(screen.getByRole('button', { name: /Choose a(nother)? file/ })).not.toBeDisabled());
+  fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [new File([text], name, { type: 'application/json' })] } });
+  await screen.findByTestId('import-preview');
+};
+const openRegistration = () => fireEvent.click(screen.getByRole('button', { name: 'Name a Python…' }));
+const fill = (name, executable) => {
+  fireEvent.change(screen.getByPlaceholderText('profile name, e.g. pupu-tools'), { target: { value: name } });
+  fireEvent.change(screen.getByPlaceholderText('absolute path to its python'), { target: { value: executable } });
+};
+const addButton = () => within(screen.getByTestId('import-runtime-add')).getByRole('button', { name: 'Add' });
+const currentName = () => screen.queryByPlaceholderText('profile name, e.g. pupu-tools')?.value ?? null;
+const menu = () => {
+  fireEvent.click(within(screen.getByTestId('import-runtime-0')).getByRole('combobox'));
+  const lists = screen.getAllByRole('listbox', { hidden: true }); return lists[lists.length - 1];
+};
+
+test('positive: a current registration closes its own form and does not choose for the author', async () => {
+  mount(); await pick(); openRegistration(); fill('qa-added', '/qa/python-a');
+  fireEvent.click(addButton());
+  await waitFor(() => expect(screen.queryByTestId('import-runtime-add')).toBeNull());
+  expect(screen.getByTestId('import-runtime-add-state')).toHaveTextContent('qa-added was added');
+  expect(within(screen.getByTestId('import-runtime-0')).getByRole('combobox')).toHaveTextContent('choose a Python');
+  expect(bridge.importManagedSkeletonResource).not.toHaveBeenCalled();
+  observe({ case: 'current-registration', choices_automatic: false, registrations: bridge.saveSkeletonPythonProfile.mock.calls.length });
+});
+
+test('cancelled registration A cannot close a new B form when A succeeds later', async () => {
+  const a = pending(); bridge.saveSkeletonPythonProfile.mockReturnValueOnce(a.promise);
+  mount(); await pick(); openRegistration(); fill('qa-old', '/qa/python-a');
+  fireEvent.click(addButton());
+  expect(screen.getByRole('button', { name: 'Probing…' })).toBeDisabled();
+  fireEvent.click(within(screen.getByTestId('import-runtime-add')).getByRole('button', { name: 'Cancel' }));
+  openRegistration(); fill('qa-new', '/qa/python-b');
+  expect(currentName()).toBe('qa-new');
+  await act(async () => { a.resolve({ ...capturedProfile('qa-old'), probe: { ok: true, version: '3.12.10', implementation: 'cpython' } }); });
+  observe({ case: 'cancel-A-new-B', form_after_A: Boolean(screen.queryByTestId('import-runtime-add')), name_after_A: currentName(), registrations: bridge.saveSkeletonPythonProfile.mock.calls.length });
+  expect(screen.queryByTestId('import-runtime-add')).not.toBeNull();
+  expect(currentName()).toBe('qa-new');
+  expect(screen.getByPlaceholderText('absolute path to its python')).toHaveValue('/qa/python-b');
+});
+
+test('author edits made while a profile probe is in flight survive its old success', async () => {
+  const a = pending(); bridge.saveSkeletonPythonProfile.mockReturnValueOnce(a.promise);
+  mount(); await pick(); openRegistration(); fill('qa-old', '/qa/python-a');
+  fireEvent.click(addButton());
+  expect(screen.getByPlaceholderText('profile name, e.g. pupu-tools')).not.toBeDisabled();
+  fill('qa-revised', '/qa/python-revised');
+  await act(async () => { a.resolve({ ...capturedProfile('qa-old'), probe: { ok: true, version: '3.12.10', implementation: 'cpython' } }); });
+  observe({ case: 'edit-during-probe', name_after_A: currentName(), form_after_A: Boolean(screen.queryByTestId('import-runtime-add')) });
+  expect(currentName()).toBe('qa-revised');
+});
+
+test('an older list response cannot remove a Python just returned by a newer refresh', async () => {
+  const oldList = pending();
+  bridge.listSkeletonPythonProfiles.mockReturnValueOnce(oldList.promise).mockResolvedValue({ profiles: [copy(local), copy(added)] });
+  mount(); await pick(); openRegistration(); fill('qa-added', '/qa/python-a');
+  fireEvent.click(addButton());
+  await waitFor(() => expect(bridge.listSkeletonPythonProfiles).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(within(screen.getByTestId('import-runtime-0')).getByRole('combobox')).not.toBeDisabled());
+  expect(within(menu()).queryByText(/^qa-added ·/)).not.toBeNull();
+  // Close the actual Select before delivering the earlier request's answer.
+  fireEvent.click(within(screen.getByTestId('import-runtime-0')).getByRole('combobox'));
+  await act(async () => { oldList.resolve({ profiles: [copy(local)] }); });
+  const names = menu().textContent;
+  observe({ case: 'stale-profile-list', visible_menu_after_old_reply: names, list_reads: bridge.listSkeletonPythonProfiles.mock.calls.length });
+  expect(names).toContain('qa-added');
+});
+
+test('positive: delayed FileReader A cannot replace the newly selected B file or its raw payload', async () => {
+  let releaseA;
+  global.FileReader = class {
+    readAsArrayBuffer(file) {
+      const real = new originalReader();
+      real.onerror = () => { this.error = real.error; this.onerror?.(); };
+      real.onload = () => {
+        this.result = real.result;
+        if (file.name === 'slow-a.json') releaseA = () => this.onload?.();
+        else this.onload?.();
+      };
+      real.readAsArrayBuffer(file);
+    }
+  };
+  mount();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Choose a file…' })).not.toBeDisabled());
+  fireEvent.change(screen.getByTestId('import-file-input'), { target: { files: [new File([source.export.source_json], 'slow-a.json')] } });
+  await waitFor(() => expect(typeof releaseA).toBe('function'));
+  const b = `\n${source.export.source_json}\n`;
+  await pick('new-b.json', b);
+  await act(async () => { releaseA(); });
+  expect(screen.getByTestId('import-file-name')).toHaveTextContent('new-b.json');
+  const list = menu(); fireEvent.click(within(list).getByText(/^local-python ·/));
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  await screen.findByTestId('import-done');
+  expect(bridge.importManagedSkeletonResource).toHaveBeenCalledTimes(1);
+  expect(bridge.importManagedSkeletonResource.mock.calls[0][0].source_json).toBe(b);
+  observe({ case: 'late-file-A', sent_B_exact: bridge.importManagedSkeletonResource.mock.calls[0][0].source_json === b });
+});

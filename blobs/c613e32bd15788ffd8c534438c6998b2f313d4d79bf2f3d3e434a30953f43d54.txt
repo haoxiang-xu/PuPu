@@ -1,0 +1,13 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_commands.test.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_commands.test.js
+index 8039adbb..6bc320c4 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_commands.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_commands.test.js
+@@ -12,7 +12,7 @@ test("adds only native supported nodes without drawing fields", () => {
+   const result = command(seed(), "add_node", { node_type: "subagent_pool" });
+   expect(result.ok).toBe(true);
+   expect(result.document.nodes.at(-1)).toStrictEqual({ id: "pool", type: "subagent_pool", config: { subagents: [] } });
+-  expect(command(seed(), "add_node", { node_type: "workflow_call" }).ok).toBe(false);
++  expect(command(seed(), "add_node", { node_type: "hooks_pool" }).ok).toBe(false);
+ });
+ 
+ test("a reverse inlet drag becomes the same native flow as an outlet drag", () => {

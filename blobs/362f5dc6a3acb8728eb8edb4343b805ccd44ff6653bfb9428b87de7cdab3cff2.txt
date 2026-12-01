@@ -1,0 +1,38 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_commands.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_commands.test.js
+index f669d546..b092836c 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_commands.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_commands.test.js
+@@ -6,13 +6,14 @@ import { api } from "../../../SERVICEs/api";
+ import { new_agent_document } from "./recipes_page/skeleton_graph_edits";
+ import { CAPTURED_DUPLICATE_ENTRIES } from "./recipes_page/skeleton_drill_identity_capture";
+ import { EDIT_CONFLICT_ERROR, RESOURCE_RESULT_KEYS } from "./recipes_page/skeleton_resource_capture";
++import { openAddNode, pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
+ let editor;
+ jest.mock("../../../BUILTIN_COMPONENTs/flow_editor", () => ({
+   FlowEditor: (props) => {
+     editor = props;
+-    return <div data-testid="flow-editor">{props.nodes.map((node) => <div key={node.id} data-testid={`draw-${node.id}`}>{props.render_node(node)}</div>)}</div>;
++    return <div data-testid="flow-editor">{props.nodes.map((node) => <div key={node.id} data-testid={`draw-${node.id}`} onMouseDown={() => props.on_select?.(node.id)}>{props.render_node(node)}</div>)}</div>;
+   },
+ }));
+ const copy = (v) => JSON.parse(JSON.stringify(v));
+@@ -34,7 +35,7 @@ const show = async (document = seed()) => {
+   return view;
+ };
+ const add = (type = "agent") => {
+-  fireEvent.click(screen.getByRole("button", { name: "Add node" }));
++  openAddNode();
+   fireEvent.click(screen.getByTestId(`palette-entry-${type}`));
+ };
+ const save = async () => {
+@@ -53,7 +54,7 @@ beforeEach(() => {
+ 
+ test("rapid canvas commands keep one another and panel edits; only explicit Save sends them", async () => {
+   await show();
+-  fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++  pressCanvasNode("agent");
+   fireEvent.click(screen.getByText("+ Add input"));
+   add();
+   const connect = editor.on_connect;

@@ -1,0 +1,242 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const http = require("node:http");
+const { randomUUID } = require("node:crypto");
+const {
+  parseStrictJson,
+  validateRequest,
+  profileDigest,
+  PROFILE_LIMITS,
+  validateResponse,
+} = require("../../main/services/plugin_contract_probe/contract");
+const { createProbeBroker } = require("../../main/services/plugin_contract_probe/broker");
+
+const request = (method, params, profile = "1.0.0") => ({
+  kind: "request", profile, id: randomUUID(), method, params,
+});
+async function rpc(session, method, params, profile = "1.0.0", id = null) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(`${session.endpoint}/rpc`, {
+      method: "POST", headers: { authorization: `Bearer ${session.credential}`, "content-type": "application/json", "x-pupu-lane": method.startsWith("host.operation.") ? "control" : "work" },
+    }, (res) => {
+      const chunks = [];
+      res.on("data", (c) => chunks.push(c));
+      res.on("end", () => { try { resolve(JSON.parse(Buffer.concat(chunks))); } catch (e) { reject(e); } });
+      res.on("error", reject);
+    });
+    req.on("error", reject);
+    const dto = request(method, params, profile);
+    if (id) dto.id = id;
+    req.end(JSON.stringify(dto));
+  });
+}
+async function initialize(session) {
+  return rpc(session, "host.initialize", {
+    client: { sdk: "probe", version: "probe-1" },
+    profiles: [{ version: "1.0.0", digest: profileDigest }],
+    features: ["operation-status.v1", "storage-cas.v1", "workspace-read.v1"],
+    requiredFeatures: ["operation-status.v1"],
+  }, "bootstrap/1");
+}
+const operation = (session, name, value = { count: 1 }) => ({
+  key: { epoch: session.epoch, nonce: randomUUID() },
+  method: "storage.put", target: null,
+  args: { key: name, value, expectedRevision: "0" }, timeoutMs: 5000,
+});
+async function finished(session, key) {
+  const deadline = Date.now() + 5000;
+  while (Date.now() < deadline) {
+    const r = await rpc(session, "host.operation.get", { key });
+    if (r.result?.status.state === "finished") return r.result;
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+  throw new Error("probe_test_deadline");
+}
+
+describe("plugin contract raw input", () => {
+  test.each([
+    '{"id":1,"id":2}', '{"a":1,"\\u0061":2}', '{"n":9007199254740992}',
+    '{"x":"\\ud800"}', '{"a":NaN}', '{"a":1,}', '{/*comment*/"a":1}',
+  ])("rejects malformed/ambiguous JSON %s", (raw) => {
+    expect(() => parseStrictJson(Buffer.from(raw))).toThrow();
+  });
+  test("rejects invalid UTF-8, depth and bytes before dispatch", () => {
+    expect(() => parseStrictJson(Buffer.from([0xff]))).toThrow();
+    expect(() => parseStrictJson(Buffer.from("[".repeat(40) + "0" + "]".repeat(40)))).toThrow();
+    expect(() => parseStrictJson(Buffer.alloc(PROFILE_LIMITS.frameBytes + 1, 32))).toThrow();
+  });
+  test("strict schema rejects authority fields and does not repair inputs", () => {
+    const value = request("host.call", {
+      key: { epoch: randomUUID(), nonce: randomUUID() }, method: "storage.put", target: null,
+      args: { key: "x", value: 1, expectedRevision: "0" }, timeoutMs: 1000,
+    });
+    const before = JSON.stringify(value);
+    expect(validateRequest(value)).toBe(true);
+    expect(JSON.stringify(value)).toBe(before);
+    value.params.pluginId = "forged";
+    expect(validateRequest(value)).toBe(false);
+    delete value.params.pluginId;
+    value.params.args.expectedRevision = 0;
+    expect(validateRequest(value)).toBe(false);
+  });
+  test("response consumer checks status semantics and the original operation key", () => {
+    const key = { epoch: randomUUID(), nonce: randomUUID() };
+    const req = request("host.operation.cancel", { key, reason: "user" });
+    const status = { operationId: randomUUID(), key, revision: "1", method: "storage.put", state: "finished", outcome: "succeeded", effectStatus: "applied", cancelRequested: false, durability: "durable" };
+    const response = { kind: "response", profile: "1.0.0", id: req.id, ok: true, result: { disposition: "already_finished", status } };
+    expect(validateResponse(response, req)).toBe(true);
+    status.outcome = null; status.effectStatus = "in_flight";
+    expect(validateResponse(response, req)).toBe(false);
+    status.outcome = "succeeded"; status.effectStatus = "applied"; status.key = { ...key, nonce: randomUUID() };
+    expect(validateResponse(response, req)).toBe(false);
+  });
+});
+
+describe("real loopback worker Host broker probe", () => {
+  let root, broker, session;
+  beforeEach(async () => {
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-contract-unit-"));
+    fs.writeFileSync(path.join(root, "fixture.txt"), "original 中文 🧪 evidence\n");
+    broker = await createProbeBroker({ root, fixturePath: path.join(root, "fixture.txt") });
+    await broker.listen();
+    session = broker.createSession();
+    expect((await initialize(session)).ok).toBe(true);
+  });
+  afterEach(async () => {
+    await broker.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  test("two calls and same-key replay preserve one committed revision", async () => {
+    for (const name of ["first", "second"]) {
+      const p = operation(session, name);
+      const first = await rpc(session, "host.call", p);
+      const replay = await rpc(session, "host.call", p);
+      expect(replay.result.status.operationId).toBe(first.result.status.operationId);
+      expect((await finished(session, p.key)).result).toEqual({ revision: "1" });
+      const read = await rpc(session, "host.call", {
+        key: { epoch: session.epoch, nonce: randomUUID() }, method: "storage.get", target: null,
+        args: { key: name }, timeoutMs: 5000,
+      });
+      const result = await finished(session, read.result.status.key);
+      expect(result.result).toEqual({ found: true, revision: "1", value: { count: 1 } });
+      const changed = { ...p, args: { ...p.args, value: { count: 2 } } };
+      expect((await rpc(session, "host.call", changed)).error.code).toBe("IDEMPOTENCY_CONFLICT");
+    }
+  });
+  test("negotiation rejects digest drift and unsupported required capabilities", async () => {
+    const offers = (digest, required = []) => ({ client: { sdk: "probe", version: "probe-1" }, profiles: [{ version: "1.0.0", digest }], features: required, requiredFeatures: required });
+    const fresh = broker.createSession();
+    expect((await rpc(fresh, "host.operation.get", { key: operation(fresh, "x").key })).error.code).toBe("NOT_INITIALIZED");
+    expect((await rpc(fresh, "host.initialize", offers("sha256:" + "0".repeat(64)), "bootstrap/1")).error.code).toBe("CONTRACT_MISMATCH");
+    expect((await rpc(fresh, "host.initialize", offers(profileDigest, ["unknown-feature.v1"]), "bootstrap/1")).error.code).toBe("UNSUPPORTED_CAPABILITY");
+    expect((await initialize(fresh)).ok).toBe(true);
+    expect((await initialize(fresh)).error.code).toBe("ALREADY_INITIALIZED");
+  });
+  test("deletion tombstones prevent revision zero from recreating old data", async () => {
+    const p = operation(session, "aba");
+    await rpc(session, "host.call", p); await finished(session, p.key);
+    const del = { ...operation(session, "aba"), method: "storage.delete", args: { key: "aba", expectedRevision: "1" } };
+    await rpc(session, "host.call", del);
+    expect((await finished(session, del.key)).result.revision).toBe("2");
+    const stale = operation(session, "aba"); await rpc(session, "host.call", stale);
+    const rejected = await finished(session, stale.key);
+    expect(rejected.status).toMatchObject({ outcome: "failed", effectStatus: "not_applied" });
+    expect(rejected.error).toMatchObject({ code: "REVISION_CONFLICT", details: { currentRevision: "2" } });
+  });
+  test("saturated work queue preserves status and cancel capacity", async () => {
+    broker.hooks.beforeCommit = async (_record, signal) => {
+      if (!signal.aborted) await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+    };
+    const calls = Array.from({ length: PROFILE_LIMITS.pendingRequests }, (_, i) => operation(session, `queued${i}`));
+    for (const p of calls) expect((await rpc(session, "host.call", p)).ok).toBe(true);
+    const extra = operation(session, "overflow");
+    expect((await rpc(session, "host.call", extra)).error.code).toBe("OVERLOADED");
+    expect((await rpc(session, "host.operation.get", { key: extra.key })).error.code).toBe("OPERATION_UNAVAILABLE");
+    for (const p of calls) {
+      expect((await rpc(session, "host.operation.get", { key: p.key })).ok).toBe(true);
+      expect((await rpc(session, "host.operation.cancel", { key: p.key, reason: "user" })).ok).toBe(true);
+    }
+    for (const p of calls) expect((await finished(session, p.key)).status.outcome).toBe("cancelled");
+  });
+  test("cancel before commit leaves no storage mutation and control remains live", async () => {
+    broker.hooks.beforeCommit = async (_record, signal) => {
+      if (signal.aborted) return;
+      await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+    };
+    const p = operation(session, "cancel");
+    await rpc(session, "host.call", p);
+    const cancel = await rpc(session, "host.operation.cancel", { key: p.key, reason: "user" });
+    expect(cancel.result.disposition).toBe("requested");
+    const status = await finished(session, p.key);
+    expect(status.status).toMatchObject({ outcome: "cancelled", effectStatus: "not_applied" });
+    broker.hooks.beforeCommit = null;
+    const read = await rpc(session, "host.call", {
+      ...operation(session, "ignored"), method: "storage.get", args: { key: "cancel" },
+    });
+    expect((await finished(session, read.result.status.key)).result).toEqual({ found: false, revision: "0" });
+  });
+  test("wall clock deadline wins even while the timer callback is delayed", async () => {
+    broker.hooks.beforeCommit = async () => {
+      const until = Date.now() + 30;
+      while (Date.now() < until) { /* deliberately delay the event loop */ }
+    };
+    const p = { ...operation(session, "deadline"), timeoutMs: 1 };
+    await rpc(session, "host.call", p);
+    const r = await finished(session, p.key);
+    expect(r.status).toMatchObject({ outcome: "cancelled", effectStatus: "not_applied" });
+    expect(r.error.code).toBe("DEADLINE_EXCEEDED");
+  });
+  test("rejected duplicate request IDs cannot release another live request's claim", async () => {
+    broker.hooks.beforeCommit = async (_record, signal) => {
+      if (!signal.aborted) await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+    };
+    broker.hooks.dropResponse = () => true;
+    const p = operation(session, "held"), id = randomUUID();
+    const held = rpc(session, "host.call", p, "1.0.0", id).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let i = 0; i < 2; i++) expect((await rpc(session, "host.operation.get", { key: p.key }, "1.0.0", id)).error.code).toBe("INVALID_REQUEST");
+    await rpc(session, "host.operation.cancel", { key: p.key, reason: "user" });
+    await held;
+    expect((await rpc(session, "host.operation.get", { key: p.key }, "1.0.0", id)).ok).toBe(true);
+  });
+  test("dropped committed reply is queryable on a new connection without replay", async () => {
+    broker.hooks.dropResponse = (p) => p.method === "storage.put";
+    const p = operation(session, "lost");
+    await expect(rpc(session, "host.call", p)).rejects.toThrow();
+    const recovered = await finished(session, p.key);
+    expect(recovered.status.outcome).toBe("succeeded");
+    expect(recovered.result).toEqual({ revision: "1" });
+    const cancel = await rpc(session, "host.operation.cancel", { key: p.key, reason: "user" });
+    expect(cancel.result.disposition).toBe("already_finished");
+    expect(cancel.result.status.outcome).toBe("succeeded");
+  });
+  test("broker restart retains epoch/key/receipt and fences a stale handle", async () => {
+    const oldTarget = session.workspaceTarget;
+    const p = operation(session, "restart");
+    await rpc(session, "host.call", p);
+    const expected = await finished(session, p.key);
+    await broker.close();
+    broker = await createProbeBroker({ root, fixturePath: path.join(root, "fixture.txt") });
+    await broker.listen(); session = broker.createSession(); await initialize(session);
+    expect(session.epoch).toBe(p.key.epoch);
+    const recovered = await rpc(session, "host.operation.get", { key: p.key });
+    expect(recovered.result.status.operationId).toBe(expected.status.operationId);
+    const denied = await rpc(session, "host.call", {
+      ...operation(session, "bad"), method: "workspace.read", target: oldTarget,
+      args: { resource: session.resource, revision: null, offset: 0, limit: 128 },
+    });
+    expect(denied.error.code).toBe("INVALID_HANDLE");
+  });
+  test("revocation permits owned status/cancel but redacts sensitive result", async () => {
+    const p = operation(session, "private");
+    await rpc(session, "host.call", p); await finished(session, p.key);
+    broker.revoke(session.credential, "storage.write");
+    expect((await rpc(session, "host.operation.cancel", { key: p.key, reason: "user" })).ok).toBe(true);
+    broker.revoke(session.credential, "storage.read");
+    const result = await rpc(session, "host.operation.get", { key: p.key });
+    expect(result.result.status.outcome).toBe("succeeded");
+    expect(result.result.result).toBeNull();
+    expect(result.result.resultAccess).toBe("redacted");
+  });
+});

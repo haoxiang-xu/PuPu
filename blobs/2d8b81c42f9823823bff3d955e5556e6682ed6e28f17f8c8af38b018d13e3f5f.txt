@@ -1,0 +1,338 @@
+const { EventEmitter } = require("events");
+const path = require("path");
+const {
+  preflightLiquidGlassRuntime,
+  loadLiquidGlassRuntime,
+} = require("../../main/services/liquid_glass/runtime");
+
+const nativeManifest = {
+  name: "pupu-liquid-glass", protocolVersion: 3, napiVersion: 8,
+  features: { nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true, foregroundControls: false },
+};
+
+const { createLiquidGlassSession, isTrustedLiquidGlassSender } = require("../../main/services/liquid_glass/session");
+const { createLiquidGlassService } = require("../../main/services/liquid_glass/service");
+const protocol = require("../../shared/liquid_glass_protocol");
+const { LIQUID_GLASS_CHANNELS: C } = require("../../shared/liquid_glass_channels");
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const NEXT_EPOCH = "33333333-3333-4333-8333-333333333333";
+const ACTION = "22222222-2222-4222-8222-222222222222";
+const QUERY = "44444444-4444-4444-8444-444444444444";
+const snapshot = (windowEpoch = EPOCH, revision = 1, chatId = "chat-fixture") => ({
+  protocolVersion: 1, windowEpoch, chatId, revision,
+  value: {
+    draft: { text: "private 中文 draft", confirmedEditRevision: 0 },
+    status: { canStop: false, sendDisabled: false, modelSelectDisabled: false, toolSelectDisabled: false, attachmentsEnabled: true, attachmentsDisabledReason: "", showAttachments: true, showModelSelector: true, showToolSelector: true, showWorkspaceSelector: true, hasActiveAgentRecipe: false },
+    selections: { modelId: null, reasoningEffort: null, contextWindowTokens: null, toolkitIds: [], workspaceIds: [], recipeName: "Default" },
+    options: { models: [], reasoningEfforts: [], defaultReasoningEffort: null, contextWindowPresets: [], defaultContextWindow: null, maxContextWindow: null, toolkits: [], workspaces: [], commands: [], commandFolders: { roots: [], nodes: [] } },
+    attachments: { items: [], queue: [] }, context: { usage: null, modelCalls: [], runTree: null }, hold: null,
+    presentation: { placeholder: "Message PuPu...", disclaimer: null, locale: "en", appearance: "dark", font: { family: "Jost, sans-serif" }, colors: { text: "#ffffff", highlight: "#65c466", surface: "#1e1e1e", background: "#121212", border: "#555555" }, attachLayout: { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: ["attach", "screenshot", "link"] }, motion: { reduceMotion: false } },
+  },
+});
+const intent = (windowEpoch = EPOCH) => ({ protocolVersion: 1, windowEpoch, chatId: "chat-fixture", actionId: ACTION, baseRevision: 1, kind: "draft.edit", payload: { editRevision: 1, text: "private 中文 draft", selectionStart: 0, selectionEnd: 0, isComposing: false } });
+const layout = (windowEpoch = EPOCH) => ({ protocolVersion: 1, windowEpoch, viewportRevision: 0, geometryRevision: 1, units: "dip", anchor: { kind: "conversation", viewportWidth: 1280, viewportHeight: 820, zoom: 1, scale: 2, leftInset: 320, rightInset: 0, bottomInset: 24, minWidth: 300, maxWidth: 780, composerHeight: 211, attachWidth: 300, attachHeight: 42, gap: 8 }, surfaces: [], foreground: { bounds: { x: 431, y: 518, width: 739, height: 261 }, hitRegions: [] }, appearance: "dark", motion: { reduceMotion: false } });
+const nativeInspection = (epoch, geometryRevision = null) => ({ attached: true, hostCount: 1, liveHostCount: 1, windowEpoch: epoch, geometryRevision, hidden: true, rootBounds: { x: 0, y: 0, width: 1280, height: 820 }, hostFrame: { x: 0, y: 0, width: 1280, height: 820 }, composerFrame: null, attachFrame: null, layoutCount: geometryRevision === null ? 0 : 1, rootResizeCount: 0 });
+const harness = (options = {}) => {
+  const app = new EventEmitter(); app.isPackaged = false; app.getAppPath = () => "/clone";
+  const contents = new EventEmitter(); contents.id = 7; contents.isDestroyed = () => false;
+  contents.mainFrame = { url: "http://127.0.0.1:2907/#/", origin: "http://127.0.0.1:2907" };
+  contents.getURL = () => contents.mainFrame.url; contents.getZoomFactor = () => 1; contents.send = jest.fn();
+  const window = new EventEmitter(); window.webContents = contents; window.isDestroyed = () => false;
+  const bounds = { x: 0, y: 0, width: 1280, height: 820 };
+  window.getContentBounds = () => bounds; window.getBounds = () => bounds; window.getNativeWindowHandle = () => Buffer.alloc(8, 1);
+  const addon = { manifest: nativeManifest, probe: jest.fn(() => ({ available: true, reason: null })), attach: jest.fn((_handle, p) => nativeInspection(p.windowEpoch)), updateLayout: jest.fn((_handle, p) => nativeInspection(p.windowEpoch, p.geometryRevision)), inspect: jest.fn(), detach: jest.fn() };
+  let time = 100;
+  const sendResyncRequest = jest.fn();
+  const screen = { getDisplayMatching: () => ({ scaleFactor: 2 }) };
+  const session = createLiquidGlassSession({ window, app, entryUrl: "http://127.0.0.1:2907", runtime: { available: true, reason: null, addon }, screen, createEpoch: jest.fn().mockReturnValueOnce(EPOCH).mockReturnValue(NEXT_EPOCH), now: () => time, sendResyncRequest, ...options });
+  const event = () => ({ sender: contents, senderFrame: contents.mainFrame });
+  return { app, contents, window, bounds, addon, session, event, screen, sendResyncRequest, setTime: (value) => { time = value; } };
+};
+
+describe("liquid glass shadow session", () => {
+  test("strict positive projection stores only metadata and never invokes a business action", () => {
+    const h = harness();
+    expect(h.session.open(h.event())).toEqual({ protocolVersion: 1, windowEpoch: EPOCH, status: "shadow", reason: null, chatId: null, revision: 0, viewportRevision: 0, geometryRevision: 0, foregroundControls: false });
+    const value = snapshot();
+    expect(protocol.validateStatus(h.session.publish(h.event(), value)).revision).toBe(1);
+    const receipt = h.session.action(h.event(), intent());
+    expect(protocol.validateActionReceipt(receipt).error.code).toBe("SHADOW_ONLY");
+    value.value.draft.text = "mutated private text";
+    expect(JSON.stringify(receipt)).not.toContain("private");
+    expect(h.addon.attach).toHaveBeenCalledTimes(1);
+    expect(h.session.open(h.event()).windowEpoch).toBe(EPOCH);
+    expect(h.addon.attach).toHaveBeenCalledTimes(1);
+    expect(Object.keys(h.session).sort()).toEqual(["action", "blocker", "dispose", "layout", "open", "publish", "receipt", "resync"]);
+    h.session.dispose();
+  });
+
+  test("object identity, main frame and exact entry reject spoofed or navigated senders before attach", () => {
+    const h = harness();
+    for (const event of [{ sender: { ...h.contents, id: 7 }, senderFrame: h.contents.mainFrame }, { sender: h.contents, senderFrame: null }, { sender: h.contents, senderFrame: { ...h.contents.mainFrame } }]) {
+      expect(() => h.session.open(event)).toThrow("UNTRUSTED_SENDER");
+    }
+    for (const url of ["http://127.0.0.1:2907/foreign", "http://user@127.0.0.1:2907/", "http://localhost:2907/", "https://127.0.0.1:2907/", "file:///clone/build/index.html"]) {
+      h.contents.mainFrame.url = url;
+      expect(() => h.session.open(h.event())).toThrow("UNTRUSTED_SENDER");
+    }
+    h.contents.mainFrame.url = "http://127.0.0.1:2907/"; h.contents.mainFrame.origin = "http://foreign.invalid";
+    expect(() => h.session.open(h.event())).toThrow("UNTRUSTED_SENDER");
+    expect(h.addon.attach).not.toHaveBeenCalled();
+    h.session.dispose();
+  });
+
+  test("packaged trust admits only exact application file and current frame", () => {
+    const h = harness(); h.app.isPackaged = true;
+    h.contents.mainFrame.url = "file:///clone/build/index.html#/";
+    expect(isTrustedLiquidGlassSender({ window: h.window, event: h.event(), app: h.app })).toBe(true);
+    for (const url of ["file:///clone/build/index.html.evil#/", "file://other/clone/build/index.html", "file:///clone/build/index.html?foreign=1", "file:///clone/other.html"]) {
+      h.contents.mainFrame.url = url;
+      expect(isTrustedLiquidGlassSender({ window: h.window, event: h.event(), app: h.app })).toBe(false);
+    }
+    h.session.dispose();
+  });
+
+  test("unknown fields and old snapshot revisions cannot mutate session", () => {
+    const h = harness(); h.session.open(h.event());
+    const bad = snapshot(); bad.value.draft.extra = true;
+    expect(() => h.session.publish(h.event(), bad)).toThrow();
+    expect(h.session.open(h.event()).revision).toBe(0);
+    h.session.publish(h.event(), snapshot());
+    expect(h.session.publish(h.event(), snapshot()).reason).toBe("STALE_REVISION");
+    expect(h.session.publish(h.event(), snapshot(EPOCH, 2, "other-chat")).chatId).toBe("other-chat");
+    expect(h.session.action(h.event(), intent()).error.code).toBe("STALE_CHAT");
+    h.session.dispose();
+  });
+
+  test("viewport/geometry/zoom/scale rejections preserve shadow without native mutation", () => {
+    const h = harness(); h.session.open(h.event());
+    expect(h.session.layout(h.event(), layout()).geometryRevision).toBe(1);
+    expect(h.addon.updateLayout).toHaveBeenCalledWith(expect.any(Buffer), { protocolVersion: 3, windowEpoch: EPOCH, geometryRevision: 1, anchor: layout().anchor, appearance: "dark", reduceMotion: false });
+    expect(protocol.validateStatus(h.session.layout(h.event(), layout())).reason).toBe("STALE_GEOMETRY");
+    h.bounds.width = 1300; h.window.emit("resize");
+    const candidate = layout(); candidate.geometryRevision = 2;
+    expect(protocol.validateStatus(h.session.layout(h.event(), candidate)).reason).toBe("STALE_VIEWPORT");
+    candidate.viewportRevision = h.session.open(h.event()).viewportRevision;
+    expect(h.session.layout(h.event(), candidate).reason).toBe("VIEWPORT_MISMATCH");
+    candidate.anchor.viewportWidth = 1300; candidate.anchor.zoom = 2;
+    expect(h.session.layout(h.event(), candidate).reason).toBe("VIEWPORT_MISMATCH");
+    candidate.anchor.zoom = 1; candidate.anchor.scale = 1;
+    expect(h.session.layout(h.event(), candidate).reason).toBe("VIEWPORT_MISMATCH");
+    candidate.anchor.scale = 2;
+    expect(h.session.layout(h.event(), candidate).geometryRevision).toBe(2);
+    expect(h.addon.updateLayout).toHaveBeenCalledTimes(2);
+    h.session.dispose();
+  });
+
+  test.each(["bounds-throws", "zoom-throws", "display-throws", "invalid-viewport"])("layout %s returns exact finite DOM fallback and tears down host", (failure) => {
+    const h = harness(); h.session.open(h.event());
+    if (failure === "bounds-throws") h.window.getContentBounds = () => { throw Error("private platform detail"); };
+    if (failure === "zoom-throws") h.contents.getZoomFactor = () => { throw Error("private platform detail"); };
+    if (failure === "display-throws") h.screen.getDisplayMatching = () => { throw Error("private platform detail"); };
+    if (failure === "invalid-viewport") h.bounds.width = NaN;
+    expect(h.session.layout(h.event(), layout())).toEqual({ protocolVersion: 1, windowEpoch: EPOCH, status: "dom", reason: "NATIVE_FAILURE", chatId: null, revision: 0, viewportRevision: 0, geometryRevision: 0, foregroundControls: false });
+    expect(h.addon.detach).toHaveBeenCalledTimes(1);
+    expect(h.addon.detach).toHaveBeenCalledWith(expect.any(Buffer), { protocolVersion: 3, windowEpoch: EPOCH });
+    expect(h.addon.updateLayout).not.toHaveBeenCalled();
+    h.session.dispose();
+    expect(h.addon.detach).toHaveBeenCalledTimes(1);
+  });
+
+  test("receipt dedup, conflicting IDs, bounded eviction and TTL never replay actions", () => {
+    const h = harness({ receiptLimit: 1, receiptTtlMs: 1000 }); h.session.open(h.event()); h.session.publish(h.event(), snapshot());
+    const first = h.session.action(h.event(), intent());
+    expect(h.session.action(h.event(), intent())).toBe(first);
+    const conflict = intent(); conflict.payload.text = "different";
+    expect(h.session.action(h.event(), conflict).error.code).toBe("ACTION_ID_CONFLICT");
+    const query = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat-fixture", queryId: QUERY, actionId: ACTION };
+    expect(protocol.validateReceiptReply(h.session.receipt(h.event(), query)).status).toBe("known");
+    const second = intent(); second.actionId = NEXT_EPOCH; h.session.action(h.event(), second);
+    expect(h.session.receipt(h.event(), query).status).toBe("expired");
+    expect(h.session.action(h.event(), intent()).error.code).toBe("RECEIPT_EXPIRED");
+    h.setTime(1101);
+    expect(h.session.receipt(h.event(), { ...query, actionId: NEXT_EPOCH }).status).toBe("expired");
+    expect(h.session.receipt(h.event(), { ...query, actionId: "55555555-5555-4555-8555-555555555555" }).status).toBe("unknown");
+    expect(h.addon.updateLayout).not.toHaveBeenCalled(); h.session.dispose();
+  });
+
+  test("same admitted action stays known after projection advance and object key reordering", () => {
+    const h = harness(); h.session.open(h.event()); h.session.publish(h.event(), snapshot());
+    const original = intent(); const receipt = h.session.action(h.event(), original);
+    h.session.publish(h.event(), snapshot(EPOCH, 2));
+    const reordered = Object.fromEntries(Object.entries(original).reverse());
+    reordered.payload = Object.fromEntries(Object.entries(original.payload).reverse());
+    expect(h.session.action(h.event(), reordered)).toBe(receipt);
+    const conflict = { ...original, kind: "turn.send", payload: { requiredEditRevision: 1 } };
+    expect(h.session.action(h.event(), conflict).error.code).toBe("ACTION_ID_CONFLICT");
+    const fresh = { ...original, actionId: NEXT_EPOCH };
+    expect(h.session.action(h.event(), fresh).error.code).toBe("STALE_REVISION");
+    h.session.dispose();
+  });
+
+  test("canonical edit revision never regresses within a chat and resets for a new chat", () => {
+    const h = harness(); h.session.open(h.event());
+    const first = snapshot(); first.value.draft.confirmedEditRevision = 3;
+    h.session.publish(h.event(), first);
+    const regression = snapshot(EPOCH, 2); regression.value.draft.confirmedEditRevision = 2;
+    expect(h.session.publish(h.event(), regression).reason).toBe("STALE_REVISION");
+    expect(h.session.open(h.event()).revision).toBe(1);
+    expect(h.session.publish(h.event(), snapshot(EPOCH, 2, "new-chat")).revision).toBe(2);
+    h.session.dispose();
+  });
+
+  test("resync requests fresh producer projection instead of returning cached draft", () => {
+    const h = harness(); h.session.open(h.event()); h.session.publish(h.event(), snapshot());
+    const request = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat-fixture", requestId: QUERY, lastSeenRevision: 1, latestEditRevision: 0 };
+    expect(protocol.validateResyncReply(h.session.resync(h.event(), request))).toEqual({ protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat-fixture", requestId: QUERY, status: "rejected", snapshot: null, error: { code: "SNAPSHOT_REQUIRED", message: "Liquid Glass request rejected." } });
+    expect(h.sendResyncRequest).toHaveBeenCalledWith(request); h.session.dispose();
+  });
+
+  test("reload/crash revoke epoch; cancelled close preserves host; dispose is idempotent", () => {
+    const h = harness(); h.session.open(h.event()); h.session.publish(h.event(), snapshot());
+    h.window.emit("close", { preventDefault() {} }); expect(h.addon.detach).not.toHaveBeenCalled();
+    const oldFrame = h.contents.mainFrame;
+    h.contents.emit("did-start-navigation", {}, oldFrame.url, false, true);
+    expect(h.addon.detach).toHaveBeenCalledTimes(1);
+    h.contents.mainFrame = { ...oldFrame };
+    expect(h.session.open(h.event()).windowEpoch).toBe(NEXT_EPOCH);
+    expect(h.session.action(h.event(), intent()).error.code).toBe("STALE_EPOCH");
+    h.contents.emit("render-process-gone"); expect(h.addon.detach).toHaveBeenCalledTimes(2);
+    h.session.dispose(); h.session.dispose();
+    expect(h.contents.listenerCount("did-start-navigation")).toBe(0);
+    expect(h.contents.listenerCount("render-process-gone")).toBe(0);
+    expect(h.window.listenerCount("resize")).toBe(0);
+    expect(() => h.session.open(h.event())).toThrow("SESSION_CLOSED");
+  });
+});
+
+describe("liquid glass optional service", () => {
+  test.each(["win32", "linux", "darwin"])("%s feature-off/unsupported registers no IPC or lifecycle work", (platform) => {
+    const h = harness(); h.session.dispose();
+    const ipcMain = { handle: jest.fn(), removeHandler: jest.fn() };
+    const loader = jest.fn();
+    const processObject = { platform, arch: "arm64", env: { PUPU_LIQUID_GLASS: platform === "darwin" ? "1" : "shadow" }, getSystemVersion: jest.fn(() => "26.0") };
+    const service = createLiquidGlassService({ app: h.app, ipcMain, getMainWindow: () => h.window, screen: h.screen, processObject, loader });
+    expect(service.start()).toBe(false);
+    expect(ipcMain.handle).not.toHaveBeenCalled(); expect(h.app.eventNames()).toEqual([]);
+    expect(loader).not.toHaveBeenCalled(); expect(processObject.getSystemVersion).not.toHaveBeenCalled();
+    service.dispose(); expect(ipcMain.removeHandler).not.toHaveBeenCalled();
+  });
+
+  test("only seven restricted handlers bind original window, and closed/will-quit clean ownership", () => {
+    const h = harness(); h.session.dispose();
+    const handlers = new Map(); const ipcMain = { handle: jest.fn((key, value) => handlers.set(key, value)), removeHandler: jest.fn((key) => handlers.delete(key)) };
+    const processObject = { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: () => "26.0" };
+    const service = createLiquidGlassService({ app: h.app, ipcMain, getMainWindow: () => h.window, screen: h.screen, processObject, fs: { existsSync: () => true }, path, loader: () => h.addon, createEpoch: () => EPOCH });
+    expect(service.start()).toBe(true); expect(service.start()).toBe(false);
+    expect([...handlers.keys()].sort()).toEqual([C.HANDSHAKE, C.SNAPSHOT, C.LAYOUT, C.ACTION, C.RECEIPT_QUERY, C.RESYNC, C.BLOCKER].sort());
+    expect(handlers.has(C.DISPOSE)).toBe(false);
+    expect(() => handlers.get(C.HANDSHAKE)({ sender: { id: 7 }, senderFrame: h.contents.mainFrame })).toThrow("UNTRUSTED_SENDER");
+    expect(handlers.get(C.HANDSHAKE)(h.event()).windowEpoch).toBe(EPOCH);
+    expect(() => handlers.get(C.HANDSHAKE)(h.event(), {})).toThrow("INVALID_PROTOCOL");
+    h.window.emit("close", { preventDefault() {} }); expect(h.addon.detach).not.toHaveBeenCalled();
+    h.window.emit("closed"); expect(h.addon.detach).toHaveBeenCalledTimes(1);
+    h.app.emit("will-quit"); expect(handlers.size).toBe(0);
+    expect(h.app.eventNames()).toEqual([]); expect(h.window.eventNames()).toEqual([]);
+    service.dispose(); expect(ipcMain.removeHandler).toHaveBeenCalledTimes(7);
+  });
+
+  test("main IPC guard encodes finite message and redacts unknown exceptions even with throwing or changing code accessor", () => {
+    const h = harness(); h.session.dispose();
+    const handlers = new Map(); const ipcMain = { handle: (key, handler) => handlers.set(key, handler), removeHandler: (key) => handlers.delete(key) };
+    const processObject = { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: () => "26.0" };
+    let failure = null;
+    const service = createLiquidGlassService({ app: h.app, ipcMain, getMainWindow: () => { if (failure) throw failure; return h.window; }, screen: h.screen, processObject, fs: { existsSync: () => true }, path, loader: () => h.addon, createEpoch: () => EPOCH });
+    service.start();
+    let caught;
+    try { handlers.get(C.HANDSHAKE)({ sender: {}, senderFrame: null }); } catch (error) { caught = error; }
+    expect(caught.message).toBe("UNTRUSTED_SENDER");
+    failure = Error("private /credentials/path and provider response");
+    try { handlers.get(C.HANDSHAKE)(h.event()); } catch (error) { caught = error; }
+    expect(caught.message).toBe("NATIVE_FAILURE");
+    Object.defineProperty(failure, "code", { get: () => { throw Error("private accessor detail"); } });
+    try { handlers.get(C.HANDSHAKE)(h.event()); } catch (error) { caught = error; }
+    expect(caught.message).toBe("NATIVE_FAILURE");
+    failure = Error("private provider response");
+    let reads = 0;
+    Object.defineProperty(failure, "code", { get: () => ++reads === 1 ? "INVALID_PROTOCOL" : "private /credentials/path" });
+    try { handlers.get(C.HANDSHAKE)(h.event()); } catch (error) { caught = error; }
+    expect(caught.message).toBe("INVALID_PROTOCOL");
+    expect(reads).toBe(1);
+    failure = null; service.dispose();
+  });
+});
+
+describe("liquid glass runtime admission", () => {
+  test.each(["win32", "linux"])("%s rejects every opt-in before OS/binary work", (platform) => {
+    for (const flag of [undefined, "1", "shadow"]) {
+      const processObject = { platform, arch: "arm64", env: { PUPU_LIQUID_GLASS: flag }, getSystemVersion: jest.fn(() => { throw Error("unexpected probe"); }) };
+      const loader = jest.fn(() => { throw Error("unexpected import"); });
+      const fs = { existsSync: jest.fn(() => { throw Error("unexpected file probe"); }) };
+      expect(loadLiquidGlassRuntime({ processObject, loader, fs, path, app: {} }).available).toBe(false);
+      expect(processObject.getSystemVersion).not.toHaveBeenCalled();
+      expect(fs.existsSync).not.toHaveBeenCalled();
+      expect(loader).not.toHaveBeenCalled();
+    }
+  });
+
+  test("macOS off skips all optional work; old OS and invalid arch fail before loading", () => {
+    const loader = jest.fn();
+    const processObject = { platform: "darwin", arch: "arm64", env: {}, getSystemVersion: jest.fn(() => "26.0") };
+    expect(preflightLiquidGlassRuntime(processObject).reason).toBe("FEATURE_OFF");
+    expect(processObject.getSystemVersion).not.toHaveBeenCalled();
+    processObject.env.PUPU_LIQUID_GLASS = "shadow";
+    processObject.arch = "ia32";
+    expect(loadLiquidGlassRuntime({ processObject, loader }).reason).toBe("UNSUPPORTED_ARCH");
+    processObject.arch = "arm64";
+    processObject.getSystemVersion.mockReturnValue("25.9");
+    expect(loadLiquidGlassRuntime({ processObject, loader }).reason).toBe("UNSUPPORTED_OS");
+    expect(loader).not.toHaveBeenCalled();
+  });
+
+  test("only the actual strict imported v3 manifest and probe admit the explicit binary", () => {
+    const processObject = { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: () => "26.0.1", resourcesPath: "/resources" };
+    const addon = { manifest: nativeManifest, probe: jest.fn(() => ({ available: true, reason: null })), attach: jest.fn(), updateLayout: jest.fn(), inspect: jest.fn(), detach: jest.fn() };
+    const loader = jest.fn(() => addon);
+    const options = { processObject, loader, fs: { existsSync: () => true }, path, app: { isPackaged: false, getAppPath: () => "/clone" } };
+    expect(loadLiquidGlassRuntime(options)).toEqual({ available: true, reason: null, addon });
+    expect(loader).toHaveBeenCalledWith("/clone/native/liquid-glass/build/darwin-arm64/liquid_glass.node");
+    addon.manifest = { ...nativeManifest, extra: true };
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE");
+    addon.manifest = { ...nativeManifest, protocolVersion: 1 };
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE");
+    addon.manifest = nativeManifest;
+    addon.probe.mockReturnValue({ available: true, reason: null, extra: true });
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE");
+    options.app.isPackaged = true;
+    addon.probe.mockReturnValue({ available: true, reason: null });
+    expect(loadLiquidGlassRuntime(options).available).toBe(true);
+    expect(loader).toHaveBeenLastCalledWith("/resources/native/liquid-glass/build/darwin-arm64/liquid_glass.node");
+  });
+
+  test("missing binary, failed load and unavailable API fail closed without retry", () => {
+    const processObject = { platform: "darwin", arch: "x64", env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: () => "26.0" };
+    const options = { processObject, path, app: { getAppPath: () => "/clone" }, fs: { existsSync: () => false }, loader: jest.fn() };
+    expect(loadLiquidGlassRuntime(options).reason).toBe("NATIVE_MISSING");
+    expect(options.loader).not.toHaveBeenCalled();
+    options.fs.existsSync = () => true;
+    options.loader.mockImplementation(() => { throw Error("private native details"); });
+    expect(loadLiquidGlassRuntime(options).reason).toBe("NATIVE_LOAD_FAILED");
+    options.loader.mockReturnValue({ manifest: nativeManifest, probe: () => ({ available: false, reason: "UNAVAILABLE" }), attach() {}, updateLayout() {}, inspect() {}, detach() {} });
+    expect(loadLiquidGlassRuntime(options).reason).toBe("NATIVE_UNAVAILABLE");
+    expect(options.loader).toHaveBeenCalledTimes(2);
+  });
+
+  test("native manifest/export/probe getters and symbol extensions are rejected without executing accessors", () => {
+    const processObject = { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "shadow" }, getSystemVersion: () => "26.0" };
+    const addon = { manifest: nativeManifest, probe: jest.fn(() => ({ available: true, reason: null })), attach() {}, updateLayout() {}, inspect() {}, detach() {} };
+    const getter = jest.fn(() => nativeManifest);
+    Object.defineProperty(addon, "manifest", { get: getter, enumerable: true, configurable: true });
+    const options = { processObject, path, app: { getAppPath: () => "/clone" }, fs: { existsSync: () => true }, loader: () => addon };
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE"); expect(getter).not.toHaveBeenCalled();
+    Object.defineProperty(addon, "manifest", { value: { ...nativeManifest, [Symbol("extension")]: true }, enumerable: true, configurable: true });
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE");
+    Object.defineProperty(addon, "manifest", { value: nativeManifest, enumerable: true, configurable: true });
+    addon.probe.mockReturnValue(Object.defineProperty({ reason: null }, "available", { get: getter, enumerable: true }));
+    expect(loadLiquidGlassRuntime(options).reason).toBe("INCOMPATIBLE_NATIVE"); expect(getter).not.toHaveBeenCalled();
+  });
+});

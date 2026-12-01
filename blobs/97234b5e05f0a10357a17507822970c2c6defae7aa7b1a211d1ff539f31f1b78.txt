@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/preload/context_v2_bridge.test.js b/src/electron/tests/preload/context_v2_bridge.test.js
+new file mode 100644
+index 0000000..d926c7a
+--- /dev/null
++++ b/src/electron/tests/preload/context_v2_bridge.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/preload/context_v2_bridge.test.cjs");

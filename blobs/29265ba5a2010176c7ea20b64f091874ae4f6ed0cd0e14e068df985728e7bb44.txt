@@ -1,0 +1,68 @@
+const fs = require("fs");
+const path = require("path");
+
+// Platform and opt-in precede even the OS query. The entrypoint also applies
+// this short circuit before importing this optional module.
+const preflightLiquidGlassRuntime = (processObject = process) => {
+  if (processObject.platform !== "darwin") return { available: false, reason: "UNSUPPORTED_PLATFORM" };
+  if (!["shadow", "native"].includes(processObject.env?.PUPU_LIQUID_GLASS)) return { available: false, reason: "FEATURE_OFF" };
+  if (!["arm64", "x64"].includes(processObject.arch)) return { available: false, reason: "UNSUPPORTED_ARCH" };
+  let version;
+  try { version = processObject.getSystemVersion(); } catch (_error) { return { available: false, reason: "UNSUPPORTED_OS" }; }
+  if (typeof version !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(version) || Number(version.split(".")[0]) < 26) {
+    return { available: false, reason: "UNSUPPORTED_OS" };
+  }
+  return { available: true, reason: null };
+};
+
+const hasClosedNativeData = (value, expectedKeys) => {
+  if (!value || Object.getPrototypeOf(value) !== Object.prototype) return false;
+  const keys = Reflect.ownKeys(value);
+  if (keys.some((key) => typeof key !== "string") || keys.sort().join(",") !== [...expectedKeys].sort().join(",")) return false;
+  return keys.every((key) => { const descriptor = Object.getOwnPropertyDescriptor(value, key); return descriptor.enumerable && "value" in descriptor; });
+};
+
+const validateNativeManifest = (manifest) => {
+  if (!hasClosedNativeData(manifest, ["features", "name", "napiVersion", "protocolVersion"])) return false;
+  if (manifest.name !== "pupu-liquid-glass" || ![3, 5].includes(manifest.protocolVersion) || manifest.napiVersion !== 8) return false;
+  const features = manifest.features;
+  return Boolean(hasClosedNativeData(features, ["foregroundControls", "nativeHost", "opaqueWindowOnly", "rootFrameLayout", ...(manifest.protocolVersion === 5 ? ["fusion"] : [])]) &&
+    features.nativeHost === true && features.rootFrameLayout === true &&
+    features.opaqueWindowOnly === true && features.foregroundControls === (manifest.protocolVersion === 5) &&
+    (manifest.protocolVersion === 3 || features.fusion === true));
+};
+
+const loadLiquidGlassRuntime = ({ processObject = process, app, fs: fileSystem = fs, path: paths = path, loader = require } = {}) => {
+  const preflight = preflightLiquidGlassRuntime(processObject);
+  if (!preflight.available) return preflight;
+  let addon;
+  try {
+    const root = app.isPackaged ? processObject.resourcesPath : app.getAppPath();
+    const addonPath = paths.join(root, "native", "liquid-glass", "build", `darwin-${processObject.arch}`, "liquid_glass.node");
+    if (!fileSystem.existsSync(addonPath)) return { available: false, reason: "NATIVE_MISSING" };
+    addon = loader(addonPath);
+  } catch (_error) {
+    return { available: false, reason: "NATIVE_LOAD_FAILED" };
+  }
+  try {
+    const descriptor = addon && Object.getOwnPropertyDescriptor(addon, "manifest");
+    const manifest = descriptor?.enumerable && "value" in descriptor ? descriptor.value : null;
+    const version = hasClosedNativeData(manifest, ["features", "name", "napiVersion", "protocolVersion"]) ? manifest.protocolVersion : null;
+    const functions = ["attach", "updateLayout", "inspect", "detach", "probe", ...(version === 5 ? ["subscribe", "present", "visibility", "finalize"] : [])];
+    if (!hasClosedNativeData(addon, ["manifest", ...functions]) || !validateNativeManifest(addon.manifest) ||
+      functions.some((key) => typeof addon[key] !== "function") ||
+      (processObject.env.PUPU_LIQUID_GLASS === "native" && version !== 5)) {
+      return { available: false, reason: "INCOMPATIBLE_NATIVE" };
+    }
+    const probe = addon.probe();
+    if (!hasClosedNativeData(probe, ["available", "reason"]) || typeof probe.available !== "boolean" ||
+      (probe.available ? probe.reason !== null : typeof probe.reason !== "string" || probe.reason.length > 128)) {
+      return { available: false, reason: "INCOMPATIBLE_NATIVE" };
+    }
+    return probe.available ? { available: true, reason: null, addon } : { available: false, reason: "NATIVE_UNAVAILABLE" };
+  } catch (_error) {
+    return { available: false, reason: "NATIVE_UNAVAILABLE" };
+  }
+};
+
+module.exports = { preflightLiquidGlassRuntime, validateNativeManifest, loadLiquidGlassRuntime, hasClosedNativeData };

@@ -1,0 +1,86 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/workflow_list.test.js b/src/COMPONENTs/agents/pages/recipes_page/workflow_list.test.js
+index 3e402519..8346c73d 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/workflow_list.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/workflow_list.test.js
+@@ -143,14 +143,25 @@ test("Memory V2 stays off the Agent Builder surface when enabled", async () => {
+   expect(await screen.findByText("Default")).toBeInTheDocument();
+   expect(screen.queryByText("Memory Agent")).not.toBeInTheDocument();
+   expect(screen.queryByText("System Agents")).not.toBeInTheDocument();
+-  const explorerProps = mockExplorerProps.at(-1);
+-  expect(explorerProps.root).toEqual(["Default", "Explore"]);
+-  expect(Object.keys(explorerProps.data)).toEqual(["Default", "Explore"]);
++  /* This build has no native store, so nothing proves either recipe was
++     migrated: both are listed, and only they, under "Not migrated". */
++  const sideProps = mockExplorerProps.filter((props) => !props.draggable).at(-1);
++  expect(sideProps.root).toEqual(["group:not-migrated"]);
++  expect(sideProps.data["group:not-migrated"]).toHaveProperty("children", ["legacy:Default", "legacy:Explore"]);
++  expect(Object.keys(sideProps.data).sort()).toEqual(["group:not-migrated", "legacy:Default", "legacy:Explore"]);
+ });
+ 
+-test("recipe list uses Explorer drag reorder and the generic add icon", async () => {
++test("the Agents explorer uses Explorer drag reorder and the generic add icon", async () => {
++  /* Native Agents are placed by resource id; a drag writes that placement and
++     leaves the legacy name-keyed one alone. */
+   window.localStorage.clear();
+   mockExplorerProps.length = 0;
++  api.unchain.listSkeletonResources = jest.fn().mockResolvedValue({
++    resources: [
++      { id: "alpha", name: "Alpha", kind: "agent", archived: false },
++      { id: "beta", name: "Beta", kind: "agent", archived: false },
++    ],
++  });
+   window.localStorage.setItem(
+     STORAGE_KEY,
+     JSON.stringify({
+@@ -167,14 +178,7 @@ test("recipe list uses Explorer drag reorder and the generic add icon", async ()
+       folderOrder: ["f_team"],
+     }),
+   );
+-  api.unchain.listRecipes.mockResolvedValue({
+-    recipes: [{ name: "Alpha" }, { name: "Beta" }],
+-  });
+-  api.unchain.getRecipe.mockImplementation(async (name) => ({
+-    name,
+-    nodes: [],
+-    edges: [],
+-  }));
++  api.unchain.listRecipes.mockResolvedValue({ recipes: [] });
+ 
+   render(
+     <RecipesPage
+@@ -189,7 +193,7 @@ test("recipe list uses Explorer drag reorder and the generic add icon", async ()
+   expect(screen.getByText("add")).toBeInTheDocument();
+   expect(screen.queryByText("chat_new")).not.toBeInTheDocument();
+ 
+-  const explorerProps = mockExplorerProps.at(-1);
++  const explorerProps = mockExplorerProps.filter((props) => props.draggable).at(-1);
+   expect(explorerProps.draggable).toBe(true);
+   expect(typeof explorerProps.on_reorder).toBe("function");
+ 
+@@ -199,18 +203,17 @@ test("recipe list uses Explorer drag reorder and the generic add icon", async ()
+         ...explorerProps.data,
+         "folder:f_team": {
+           ...explorerProps.data["folder:f_team"],
+-          children: ["Alpha"],
++          children: ["resource:alpha"],
+         },
+       },
+-      ["folder:f_team", "Beta"],
++      ["folder:f_team", "resource:beta"],
+     );
+   });
+ 
+-  expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY))).toMatchObject({
+-    recipeFolder: { Alpha: "f_team" },
+-    itemOrder: {
+-      __root__: ["folder:f_team", "Beta"],
+-      f_team: ["Alpha"],
+-    },
+-  });
++  const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
++  expect(stored.resourceFolder).toStrictEqual({ alpha: "f_team" });
++  expect(stored.resourceOrder).toStrictEqual({ __root__: ["folder:f_team", "beta"], f_team: ["alpha"] });
++  expect(stored.recipeFolder).toStrictEqual({});
++  expect(stored.itemOrder).toBeUndefined();
++  delete api.unchain.listSkeletonResources;
+ });

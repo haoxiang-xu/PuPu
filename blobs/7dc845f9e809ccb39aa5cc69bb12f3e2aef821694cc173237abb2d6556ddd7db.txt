@@ -1,0 +1,20 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/block_literal.md b/src/SERVICEs/__fixtures__/skills/block_literal.md
+new file mode 100644
+index 0000000..48e9aa4
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/block_literal.md
+@@ -0,0 +1,14 @@
++---
++name: block-demo
++clip: |
++  Line one.
++  Line two.
++strip: |-
++  Line one.
++  Line two.
++keep: |+
++  Line one.
++
++tags: after
++---
++Body.

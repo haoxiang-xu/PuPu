@@ -1,0 +1,28 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
+index d39d6094..6c2f31c0 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_code.test.js
+@@ -190,3 +190,23 @@ test("a stored draft with a profile this machine does not have, an unknown key a
+   expect(screen.getByTestId("code-result-undeclared")).toHaveTextContent("not a schema this editor can read");
+   expect(api.unchain.saveSkeletonResource).not.toHaveBeenCalled();
+ });
++
++
++test("independent: late Python registration must not overwrite a newer source edit in the actual page Save", async () => {
++  let resolveProfile;
++  api.unchain.saveSkeletonPythonProfile = jest.fn().mockImplementation(() => new Promise(resolve => {resolveProfile=resolve;}));
++  await open(baseRecord());
++  await add("code"); await screen.findByTestId("code-section");
++  fireEvent.change(within(screen.getByTestId("code-source")).getByPlaceholderText("tools/score.py"), {target:{value:"tools/before.py"}});
++  fireEvent.click(screen.getByRole("button",{name:"Name a Python…"}));
++  fireEvent.change(screen.getByPlaceholderText("profile name, e.g. pupu-tools"),{target:{value:"review-python"}});
++  fireEvent.change(screen.getByPlaceholderText("absolute path to its python, e.g. ~/.venvs/x/bin/python"),{target:{value:"/tmp/owned-python"}});
++  fireEvent.click(within(screen.getByTestId("code-runtime-add")).getByRole("button",{name:"Add",exact:true}));
++  await waitFor(()=>expect(api.unchain.saveSkeletonPythonProfile).toHaveBeenCalledTimes(1));
++  fireEvent.change(within(screen.getByTestId("code-source")).getByPlaceholderText("tools/score.py"), {target:{value:"tools/new.py"}});
++  resolveProfile({id:"review-python",kind:"venv",available:true,executable:"/tmp/owned-python"});
++  await waitFor(()=>expect(screen.queryByTestId("code-runtime-add")).toBeNull());
++  const payload=await save();
++  if(process.env.REVIEW_PAGE_OUTPUT) fs.writeFileSync(process.env.REVIEW_PAGE_OUTPUT,JSON.stringify(payload,null,2)+"\n");
++  expect(nodeOf(payload.document,"code").config.code.source.path).toBe("tools/new.py");
++});

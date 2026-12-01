@@ -1,0 +1,16 @@
+diff --git a/package.json b/package.json
+index e82bc300..4cdfe637 100644
+--- a/package.json
++++ b/package.json
+@@ -20,9 +20,11 @@
+     "@testing-library/react": "^16.3.0",
+     "@testing-library/user-event": "^13.5.0",
+     "@use-gesture/react": "^10.3.1",
++    "ajv": "8.20.0",
+     "cross-env": "^7.0.3",
+     "electron-updater": "^6.6.2",
+     "highlight.js": "^11.9.0",
++    "jsonc-parser": "3.3.1",
+     "react": "^19.1.0",
+     "react-dom": "^19.1.0",
+     "react-router-dom": "^7.6.1",

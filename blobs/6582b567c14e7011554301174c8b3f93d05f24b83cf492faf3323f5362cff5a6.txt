@@ -1,0 +1,58 @@
+diff --git a/docs/implementation/ticket-357-advanced-nodes.md b/docs/implementation/ticket-357-advanced-nodes.md
+index 449acb74..2833ee08 100644
+--- a/docs/implementation/ticket-357-advanced-nodes.md
++++ b/docs/implementation/ticket-357-advanced-nodes.md
+@@ -271,6 +271,53 @@ read-only drill into the called Workflow's graph (the panel lists its interface
+ authoring (G7) and therefore any Workflow-graph menu; an archived Workflow target on v2 (not
+ producible); a revision list (G4, no host route).
+ 
++### 4e. Hooks Pool (hooks-pool-01)
++
++Baseline: frozen Workflow Call candidate `a0ed1551` (clone `pupu-357-hooks`). Measured first on the
++fixed wheel and the host's v2 store (`hooks-pool-01/out/hooks-store-capture.json`, frozen as
++`recipes_page/hooks_pool_capture.json`): the store saves every pool shape and its draft check reports
++only `pool_attachment_required`; preflight refuses one problem at a time — empty pool `missing_value`,
++non-list `invalid_type`, pool/entry extra keys `unknown_field`, duplicate id in a pool
++`duplicate_name`, order outside 0…1 000 000 `invalid_value` / non-integer or boolean `invalid_type`,
++event `unknown_variant`, tool_name empty `invalid_value` / non-string `invalid_type`, force_approval
++non-boolean `invalid_type`, workflow missing/extra fields, an unpublished revision `resource_missing`.
++Every hook of every pool attached to one Kernel runs by (order, id). The hook Workflow's End exports
++are the decision: before `{decision, require_approval[, arguments]}` or `{decision, reason}`; after
++`{decision}` or `{decision, result}`; force_approval ORs into the requirement.
++
++**Backend gaps reported, not worked around:** (H-1) the same hook id in two pools attached to one
++Kernel passes v2 preflight but the run's admission (`SkeletonHookRuntime`) refuses it
++`duplicate_name` before the model is called; (H-2) a pinned hook Workflow whose End exports are not a
++decision passes preflight and admission and fails only when a matching tool call happens; (H-3, G6)
++no on/off, name or failure policy exists. The panel says H-1 and H-2 from the document and the pinned
++revision; it does not change what is stored.
++
++Design. The section edits each field of each entry and writes only the key a control sets; a new
++entry carries only a free id. Every stored value the runtime refuses is shown as stored with a fix:
++the order/id boxes hold invalid text without writing, extra keys are listed with Remove, a non-object
++entry is listed with Remove, a non-list is replaced only by "Start a new list". The Workflow pin is
++the accepted pin behaviour (v2 reads with identity checks, publish-and-pin or a typed id read back,
++late answers revoked) as a shared `WorkflowPinControl`. The run order across attached pools, the
++event's inputs and the accepted decisions are shown; the pinned End's exports are checked against
++them. Hooks Pool is addable (seed `{hooks: []}`) and attachable to an Agent (`attach_top/attach_bot`).
++
++**BC-357-007** renderer ⇄ Main ⇄ host Hooks Pool config in the v2 resource aggregate (CLOSED, mirrored
++by `hooks_pool_config`) and hook Workflow revisions (BC-357-005). **SEQ-357-004** keyed by Agent +
++pool + entry position: add → configure each field → pin (publish or typed) → Save (CAS) → reopen →
++cold restart; cells: invalid order text held, extra key removed, non-object entry removed, non-list
++replaced, late publication, scope-duplicate and decision-shape warnings, unattached pool.
++
++AC: AC-HP-01 every captured preflight refusal named by the panel, nothing for the complete pool
++(`hooks_pool_config.test.js`, 25); AC-HP-02 run order and decision shapes equal the wheel's;
++AC-HP-03 real controls (`skeleton_resource_page_hooks_pool.test.js`, 8); AC-HP-04 page Saves stored,
++reopened through the UI consumer, v2 preflight and the run's Hook admission pass, each pinned hook
++Workflow run in the wheel and its decision applied (3/3); AC-HP-05 fixed sidecar via real Main +
++preload across a cold restart; AC-HP-06 restore-red mutations 8/8.
++
++NOT_RUN: a Kernel run with real tool calls passing through the hooks (Codex's execution checkpoint);
++hook approval waits/resume; attach by dragging on the real canvas (covered by the attach command);
++desktop app.
++
+ ## 5. Delegation assessment
+ 
+ Slice 1: **not suitable** for a weaker model — the contract gaps above require judgement at every

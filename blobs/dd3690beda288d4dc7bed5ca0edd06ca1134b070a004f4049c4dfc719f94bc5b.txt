@@ -1,0 +1,52 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
+index 68a5091..2d1d1bf 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
+@@ -18,6 +18,7 @@ import { RenameRow } from "./recipe_list";
+ import { buildAgentExplorerMenuItems } from "./agent_explorer_menu_items";
+ import { new_agent_document, new_workflow_document } from "./skeleton_graph_edits";
+ import { safe_text } from "./document_values";
++import ImportResourceModal from "./import_resource_modal";
+ 
+ /* The Agents side menu: the original explorer, listing native Agents.
+  *
+@@ -152,6 +153,7 @@ export default function AgentExplorer({
+   const [renaming, setRenaming] = useState({ nodeId: null, value: "" });
+   const [pending, setPending] = useState(null);
+   const [confirm, setConfirm] = useState({ open: false, kind: null, node: null });
++  const [importOpen, setImportOpen] = useState(false);
+   const [notice, setNotice] = useState("");
+   const requestRef = useRef(0);
+   const aliveRef = useRef(true);
+@@ -610,6 +612,10 @@ export default function AgentExplorer({
+         onNewAgent: handleNewAgent,
+         onNewWorkflow: handleNewWorkflow,
+         onNewFolder: handleNewFolder,
++        onImport: () => {
++          closeContextMenu();
++          setImportOpen(true);
++        },
+         onStartRename: handleStartRename,
+         onDuplicate: handleDuplicate,
+         onArchive: handleArchive,
+@@ -637,6 +643,7 @@ export default function AgentExplorer({
+         <div style={{ fontSize: 10, textTransform: "uppercase", letterSpacing: "0.08em", color: MUTED, userSelect: "none", WebkitUserSelect: "none", flex: 1 }}>
+           Agents
+         </div>
++        <Button prefix_icon="upload" ariaLabel="Import an Agent or Workflow" onClick={() => setImportOpen(true)} style={ICON_BUTTON} />
+         <Button prefix_icon="folder_new" ariaLabel="New folder" onClick={() => handleNewFolder(null)} style={ICON_BUTTON} />
+         <Button prefix_icon="flow_chart" ariaLabel="New Workflow" disabled={!canCreate} onClick={() => handleNewWorkflow(null)} style={ICON_BUTTON} />
+         <Button prefix_icon="add" ariaLabel="New Agent" disabled={!canCreate} onClick={() => handleNewAgent(null)} style={ICON_BUTTON} />
+@@ -688,6 +695,12 @@ export default function AgentExplorer({
+ 
+       <ContextMenu visible={contextMenu.visible} x={contextMenu.x} y={contextMenu.y} items={menuItems} onClose={closeContextMenu} isDark={isDark} />
+ 
++      {/* Its own sitting: what it reads and chooses is nothing until Import,
++          and closing it voids every answer still on its way. */}
++      {importOpen && (
++        <ImportResourceModal open={importOpen} isDark={isDark} onClose={() => setImportOpen(false)} />
++      )}
++
+       <ConfirmModal
+         open={confirm.open}
+         isDark={isDark}

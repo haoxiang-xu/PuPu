@@ -1,0 +1,24 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+index 8791704a..6e0bb169 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+@@ -75,6 +75,10 @@ export default function DetailPanel({
+      owns this question, because it owns the session that was checked. */
+   diagnosticsUnchecked,
+   onDocumentChange,
++  /* The open session's Code text, keyed by digest (#357 G1): what a Code
++     node's source editor shows. An edit that types text hands it back as the
++     second argument of `onDocumentChange`. */
++  managedSources,
+ }) {
+   const cfg = useContext(ConfigContext);
+   const isDark = cfg?.onThemeMode === "dark_mode";
+@@ -335,7 +339,7 @@ export default function DetailPanel({
+                 in the same place an Agent's Kernel and JSON Output sit. */}
+             {skeleton_node.type === "code" && (
+               <CodeSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
+-                document={document} revision={documentRevision} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
++                document={document} revision={documentRevision} node={skeleton_node} sources={managedSources} isDark={isDark} onChange={onDocumentChange} />
+             )}
+             {/* Between them, and only for an Agent: the model it thinks with,
+                 then a schema declaring what its result holds — which is what

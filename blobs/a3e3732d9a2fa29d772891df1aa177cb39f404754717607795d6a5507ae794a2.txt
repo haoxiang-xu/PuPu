@@ -1,0 +1,13 @@
+diff --git a/docs/implementation/ponytail-store-evidence/cleanup.json b/docs/implementation/ponytail-store-evidence/cleanup.json
+new file mode 100644
+index 0000000..7877cf8
+--- /dev/null
++++ b/docs/implementation/ponytail-store-evidence/cleanup.json
+@@ -0,0 +1,6 @@
++{
++  "isolatedAppStopped": true,
++  "testProfileRemoved": true,
++  "temporaryEncryptedCredentialRemoved": true,
++  "existingUserAppUntouched": true
++}
+\ No newline at end of file

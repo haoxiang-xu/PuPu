@@ -1,0 +1,27 @@
+# #356 / #352 frozen-checkpoint composition and acceptance preparation
+
+Authorized 2026-10-23. New regular clone `/Users/red/Desktop/GITRepo/pupu-356-steps-integration`, branch `codex/ticket-356-steps-integration`. Compose frontend TREE d3f29c8a and the exact 16-file lifecycle/shell delta from a4102fb6 to 6ed40b48. Dependency exception is explicit: these checkpoints are unmerged and unavailable on dev. No commit/push/merge, changes to either frozen source/evidence, real API/key, desktop launch or release rollout. No #357 work. One bounded heavy task at a time; yield to Claude compute. Strong-agent integration; no delegation or new UI design.
+
+## Formal decision
+
+No product behavior is added in this slice. First obtain upstream impact in this clone before applying the sealed patch. Then compare exact Python subtree identity to the already-built frozen pair, reuse that one immutable sidecar/wheel if equal, and test the new renderer/Main/preload combination plus affected host lifecycle. Keep original FINDING assertions frozen; do not relabel their expected old behavior as current acceptance. If code/contract conflicts emerge, record a new finding and isolate any follow-on fix from both checkpoints.
+
+## Boundary records
+
+BC-INT352-001: real renderer page documents and catalog consumer -> existing preload fixed operations -> actual Main Skeleton request/response bridge -> loopback frozen sidecar resource/tool/Skill routes. VERSIONED closed request/response envelopes unchanged. Unknown action/field/version/identity must fail at its existing boundary. Identity includes frontend combined tree, backend Python subtree, frozen sidecar SHA, installed wheel SHA and runtime-exported strict manifest. AC-INT352-001: real component serialization/admission regression; true fixed catalog and Skill preview responses traversing transport; negative unknown tool/Skill and non-Skeleton paths; no accidental provider or Default fallback. A hand-built fixture is labelled as such, never described as a React page capture.
+
+BC-INT352-002: real Tool Call and Skill Read execution -> typed checked result -> existing SSE/approval presentation -> durable lifecycle readers. Reuse BC-356-TL-001..004 without widening domain/IPC/config schemas. AC-INT352-002: affected source suite using this combined source + exactly installed trace-fixed wheel; ordinary/model-initiated compatibility, expiry and cold-recovery controls; compare sidecar code identity before packaged control probes. Display-only tool metadata does not grant execution authority.
+
+SEQ-INT352-001: chat/session/owner/root/interaction identity: create/save -> first send -> waiting -> decision/resume/expiry -> terminal -> repeat/cold observer/new send. Existing exact lifecycle tests cover their named branches; new run counts cannot be summed across overlapping batches. HTTP controls separately evidence only the requests they perform.
+
+SEQ-INT352-002: killed-after-effect root -> proved stopped owner -> outcome_unknown -> reject misleading cancel -> explicit new attempt. No redispatch. Preserve exact unknown outcome and successors. No auto-resume from unknown.
+
+## State matrix and rollout
+
+First and second messages, first/second interaction, repeat/retry/resume, cold sidecar and graph/nested/ordinary paths remain covered only where an actual named test/HTTP observation proves them. Main cold restart, actual React-to-installed-desktop execution, Memory Agent, all providers, full Builder/CP17, CAS/AC-341-08 remain NOT_RUN/INCOMPLETE unless explicitly produced here. This slice is not active rollout; no user instance or keys are touched.
+
+## Pair policy
+
+Trace-fixed wheel a166988a461f701be57c836264d4ddd546b99fcbede093ea204472d88d61b7ec, sidecar df308db30367d5576b96e26cc9c51adce3f50f1702374f6d7d187ed36dc23382; actual manifest sha256:f6daf3894dd947723ee7dc60392277896b88c4890d35373b26442a1833a28101. Reuse is allowed only after the complete relevant Python subtree matches the sealed lifecycle checkpoint and both artifact hashes recheck. No wheel rebuilt or replaced in the middle. The pair is local QA / release_qualified:false. If source Python changes, this identity is invalid and a new pair/restart is required before further app claims.
+
+Full frontend/build, Electron and backend totals must be labelled by exact run; prior 653-pass/2-fail skeleton log remains unchanged and must not become a new all-green claim. All temporary HOME/skills/workspace/SQLite/output files and logs stay in this task's evidence root. OS/network controls remain in force; no QA guard changes.

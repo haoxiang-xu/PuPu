@@ -1,0 +1,72 @@
+"""A raw adapter ``error`` event is terminal: the V4 route must surface it as
+``run.failed`` and ``done.error`` instead of dropping it into diagnostics."""
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+SERVER_ROOT = Path(__file__).resolve().parents[1]
+if str(SERVER_ROOT) not in sys.path:
+    sys.path.insert(0, str(SERVER_ROOT))
+
+import app as miso_app  # noqa: E402
+import routes as miso_routes  # noqa: E402
+import unchain_adapter as ua  # noqa: E402
+
+
+def _parse_sse_blocks(payload_text):
+    events = []
+    for block in payload_text.split("\n\n"):
+        event_name = None
+        data_text = None
+        for line in block.splitlines():
+            if line.startswith("event:"):
+                event_name = line.split(":", 1)[1].strip()
+            if line.startswith("data:"):
+                data_text = line.split(":", 1)[1].strip()
+        if event_name and data_text:
+            events.append((event_name, json.loads(data_text)))
+    return events
+
+
+class RawErrorPropagationTests(unittest.TestCase):
+    def setUp(self):
+        self.client = miso_app.create_app().test_client()
+
+    def _stream(self, raw_events, attempt_id):
+        with mock.patch.object(miso_routes, "stream_chat_events", return_value=iter(raw_events)):
+            response = self.client.post("/chat/stream/v4", json={"message": "retry", "threadId": "chat-takeover", "attempt_id": attempt_id})
+        self.assertEqual(response.status_code, 200)
+        return _parse_sse_blocks(response.get_data(as_text=True))
+
+    def test_takeover_refusal_reaches_the_client_as_run_failed_and_done_error(self):
+        takeover = ua._memory_v2_takeover_recovery_event(attempt_id="attempt-takeover", inspection_status="history_present")
+        frames = self._stream([{"type": "run_started", "run_id": "attempt-takeover", "iteration": 0}, takeover], "attempt-takeover")
+        failed = [p for n, p in frames if n == "runtime_event" and p["type"] == "run.failed"]
+        self.assertEqual(len(failed), 1, [n for n, _ in frames])
+        self.assertEqual(failed[0]["payload"]["error"]["code"], ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE)
+        self.assertEqual(failed[0]["payload"]["error"]["message"], ua._MEMORY_V2_TAKEOVER_RECOVERY_MESSAGE)
+        self.assertEqual(failed[0]["run_id"], "attempt-takeover")
+        name, done = frames[-1]
+        self.assertEqual(name, "done")
+        self.assertEqual(done["cancelled"], False)
+        self.assertEqual(done["error"], {"code": ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE, "message": ua._MEMORY_V2_TAKEOVER_RECOVERY_MESSAGE})
+        self.assertEqual(done["diagnostics"]["dropped_event_count"], 0, done["diagnostics"])
+
+    def test_memory_unavailable_refusal_is_not_dropped_either(self):
+        refusal = {"type": "error", "run_id": "attempt-mem", "iteration": 0, "timestamp": 1.0, "code": "memory_unavailable", "message": "memory_unavailable: the Memory V2 store is offline"}
+        frames = self._stream([refusal], "attempt-mem")
+        failed = [p for n, p in frames if n == "runtime_event" and p["type"] == "run.failed"]
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(failed[0]["payload"]["error"]["code"], "memory_unavailable")
+        self.assertEqual(frames[-1][1]["error"]["code"], "memory_unavailable")
+        self.assertEqual(frames[-1][1]["diagnostics"]["dropped_event_count"], 0)
+
+    def test_message_text_tells_the_user_what_to_do_next(self):
+        self.assertIn("send a new message", ua._MEMORY_V2_TAKEOVER_RECOVERY_MESSAGE)
+        self.assertNotIn("start a new attempt", ua._MEMORY_V2_TAKEOVER_RECOVERY_MESSAGE)
+
+
+if __name__ == "__main__":
+    unittest.main()

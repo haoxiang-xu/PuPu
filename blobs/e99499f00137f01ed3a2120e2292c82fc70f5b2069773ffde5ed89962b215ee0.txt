@@ -1,0 +1,38 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+index 7c340a73..4de7aaa2 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+@@ -13,6 +13,8 @@ import SkeletonDiagnostics from "./skeleton_diagnostics_notice";
+ import OutputSchemaSection from "./output_schema_section";
+ import SubagentPoolSection from "./subagent_pool_section";
+ import ToolkitPoolSection from "./toolkit_pool_section";
++import BranchSection from "./branch_section";
++import { branch_summary, is_branch_type } from "../skeleton_branch_config";
+ import { node_toolkit_refs } from "../toolkit_pool_config";
+ import OutputVariablesSection from "./output_variables_section";
+ import {
+@@ -101,7 +103,9 @@ export default function DetailPanel({
+     ? safe_text(skeleton_node.config?.kernel?.profile?.model || "No model configured")
+     : !legacy_node && skeleton_node?.type === "toolkit_pool"
+       ? Array.isArray(node_toolkit_refs(skeleton_node)) ? `${node_toolkit_refs(skeleton_node).length} toolkit${node_toolkit_refs(skeleton_node).length === 1 ? "" : "s"}` : "Tool settings incomplete"
+-      : identity?.subtitle;
++      : !legacy_node && is_branch_type(skeleton_node?.type)
++        ? branch_summary(skeleton_node)
++        : identity?.subtitle;
+ 
+   const shell_style = {
+     flex: 1,
+@@ -289,6 +293,13 @@ export default function DetailPanel({
+               isDark={isDark}
+               onChange={onDocumentChange}
+             />
++            {/* A branch decides where the flow goes from what it was given, so
++                its condition or switch sits right under the inputs it reads.
++                It exports nothing: the outputs section renders nothing for it. */}
++            {is_branch_type(skeleton_node.type) && (
++              <BranchSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
++                document={document} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
++            )}
+             {/* Between them, and only for an Agent: the model it thinks with,
+                 then a schema declaring what its result holds — which is what
+                 the output rows below offer as sources. Read downwards it is

@@ -1,0 +1,11 @@
+diff --git a/docs/implementation/ticket-349-evidence/step3-defer-tests.txt b/docs/implementation/ticket-349-evidence/step3-defer-tests.txt
+new file mode 100644
+index 0000000..577e969
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/step3-defer-tests.txt
+@@ -0,0 +1,5 @@
++........................................................................ [ 32%]
++........................................................................ [ 64%]
++.................................................................. [ 94%]
++.............                                                            [100%]
++223 passed, 6 subtests passed in 23.74s

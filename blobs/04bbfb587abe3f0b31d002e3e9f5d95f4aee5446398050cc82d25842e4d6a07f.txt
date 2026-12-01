@@ -1,0 +1,329 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_drill_identity.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_drill_identity.test.js
+index 2eab1196..1d04e2e9 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_drill_identity.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_drill_identity.test.js
+@@ -24,6 +24,7 @@ import {
+   readSkeletonLayout,
+   writeSkeletonNodePositions,
+ } from "../../../SERVICEs/skeleton_layout";
++import { pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+ 
+ /* Three of the four acceptance-8 review defects, on the page, against the
+  * documents the real store saved.
+@@ -49,7 +50,7 @@ jest.mock("../../../BUILTIN_COMPONENTs/flow_editor", () => ({
+     return (
+       <div data-testid="flow-editor">
+         {(props.nodes || []).map((node) => (
+-          <div key={node.id} data-testid={`flow-node-${node.id}`} data-x={node.x}>
++          <div key={node.id} data-testid={`flow-node-${node.id}`} data-x={node.x} onMouseDown={() => props.on_select?.(node.id)}>
+             {props.render_node(node)}
+           </div>
+         ))}
+@@ -162,7 +163,7 @@ describe("two entries the document cannot tell apart, on the page", () => {
+     await open_page(document);
+     open_row(1);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     const prompt = await screen.findByPlaceholderText("what this Agent is for");
+     fireEvent.change(prompt, { target: { value: "Edited after choosing the second" } });
+     api.unchain.saveSkeletonResource = jest.fn().mockResolvedValue({
+@@ -242,7 +243,7 @@ describe("an embedded graph the canvas cannot draw, on the page", () => {
+   test("the panel offers no Open for it either, and keeps its diagnostics", async () => {
+     const row = captured("embedded-nodes-not-a-list");
+     await open_page(parent_with_entry(row));
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     expect(screen.queryByLabelText("Open The child")).toBeNull();
+     /* The mirror still reports what the store refuses, at the path the store
+@@ -391,7 +392,7 @@ describe("the parent replaced from outside while a duplicate is open", () => {
+     open_row(1);
+     await act(async () => {});
+     expect(crumbs()[2]).toBe("Child Second");
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     const prompt = await screen.findByPlaceholderText("what this Agent is for");
+     fireEvent.change(prompt, { target: { value: "Edited in the SECOND child" } });
+     await act(async () => {
+@@ -436,7 +437,7 @@ describe("the parent replaced from outside while a duplicate is open", () => {
+     expect(crumbs()[2]).toBe("Child Second");
+     /* Theirs is what is on screen — the author's own edit was discarded by
+        the choice they made — and typing again saves into THAT child. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     const prompt = await screen.findByPlaceholderText("what this Agent is for");
+     expect(prompt.value).toBe("Child own prompt.");
+     fireEvent.change(prompt, { target: { value: "Continued in the SECOND child" } });
+@@ -499,7 +500,7 @@ describe("a stored node carrying a field a node does not have", () => {
+       /unreadable/,
+     );
+     /* Selecting it opens the panel rather than taking the page down. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(await screen.findByPlaceholderText("what this Agent is for")).toBeInTheDocument();
+     expect(JSON.stringify(document)).toBe(before);
+@@ -511,7 +512,7 @@ describe("a stored node carrying a field a node does not have", () => {
+        does not need to refuse the graph — the author is told, and can still
+        work on everything else in it. */
+     await open_page(stray("child_node_label_unreadable"));
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     const problems = screen
+       .getByTestId("subagent-entry-0")
+@@ -560,7 +561,7 @@ describe("two entries sharing a graph id as well as an id", () => {
+     open_row(1);
+     await act(async () => {});
+     expect(crumbs()[2]).toBe("Child Second");
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     const prompt = await screen.findByPlaceholderText("what this Agent is for");
+     fireEvent.change(prompt, { target: { value: "Edited in the SECOND child" } });
+     await act(async () => {
+@@ -607,7 +608,7 @@ describe("a node type that names a member of every object", () => {
+     /* The node is drawn, by its own type, with no ports invented for it. */
+     expect(screen.getByTestId("flow-node-agent").textContent).toMatch(/__proto__/);
+     expect(editor.nodes.find((node) => node.id === "agent").ports).toEqual([]);
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     /* The panel is open and has no header for a type it cannot name. */
+     expect(screen.getByTestId("recipe-detail-panel-body")).toBeInTheDocument();
+@@ -667,7 +668,7 @@ describe("a reference read issued from a graph that is then closed", () => {
+     expect(crumbs()[2]).toBe("Child Second");
+     /* Dirty, so the save is refusable, and then the read from this child's
+        own pool is started and held. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     fireEvent.change(await screen.findByPlaceholderText("what this Agent is for"), {
+       target: { value: "Dirty in the SECOND child" },
+     });
+@@ -705,10 +706,9 @@ describe("a reference read issued from a graph that is then closed", () => {
+     });
+     expect(screen.queryByTestId("skeleton-drill-breadcrumb")).toBeNull();
+     expect(screen.getByTestId("skeleton-node-pool-a")).toBeInTheDocument();
+-    /* Still this resource, still its own graph. */
+-    expect(screen.getByTestId("skeleton-node-list").textContent).not.toMatch(
+-      /inner-ref-pool/,
+-    );
++    /* Still this resource, still its own graph: the referenced Agent's pool
++       is not drawn. */
++    expect(screen.queryByTestId("skeleton-node-inner-ref-pool")).toBeNull();
+     /* And nothing new was said about the graph the author decided against. */
+     expect(screen.getByTestId("skeleton-drill-notice").textContent).toMatch(
+       /share one id/i,
+@@ -730,7 +730,7 @@ describe("a reference read issued from a graph that is then closed", () => {
+     /* The other control the review asked to keep: an edit is not a
+        navigation, and the draft it was typed into is what the frame carries. */
+     const { deliver, reference } = await to_the_pending_read();
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     fireEvent.change(await screen.findByPlaceholderText("what this Agent is for"), {
+       target: { value: "Typed while the read was in flight" },
+     });
+@@ -742,7 +742,7 @@ describe("a reference read issued from a graph that is then closed", () => {
+     await act(async () => {
+       fireEvent.keyDown(window.document, { key: "Escape" });
+     });
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     expect(
+       (await screen.findByPlaceholderText("what this Agent is for")).value,
+     ).toBe("Typed while the read was in flight");
+@@ -801,7 +801,7 @@ describe("one resource at two depths, saved deeper", () => {
+     );
+     /* Edited and saved at this depth: the token moves, so the copy the first
+        frame holds is now the older one. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-a1"));
++    pressCanvasNode("a1");
+     fireEvent.change(await screen.findByPlaceholderText("what this Agent is for"), {
+       target: { value: "Saved in the deeper copy " + name },
+     });
+@@ -890,7 +890,7 @@ describe("giving a duplicated entry an id of its own, on the page", () => {
+ 
+   async function open_pool(document) {
+     await open_page(document);
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+   }
+ 
+@@ -1035,7 +1035,7 @@ describe("the repair stays in the graph the button is in", () => {
+     await act(async () => {});
+     expect(crumbs()[2]).toBe("Selected outer child");
+     /* Its inner pool, and the repair. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool"));
++    pressCanvasNode("pool");
+     await act(async () => {});
+     await act(async () => {
+       fireEvent.click(screen.getByLabelText("Give Inner first an id of its own"));
+@@ -1075,12 +1075,12 @@ describe("the repair stays in the graph the button is in", () => {
+       within(pool_rows("pool")).getByTestId("pool-node-row-0"),
+     );
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool"));
++    pressCanvasNode("pool");
+     await act(async () => {});
+     await act(async () => {
+       fireEvent.click(screen.getByLabelText("Give Inner first an id of its own"));
+     });
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     fireEvent.change(await screen.findByPlaceholderText("what this Agent is for"), {
+       target: { value: "Continuation intended for Selected outer child" },
+     });
+@@ -1109,7 +1109,7 @@ describe("text a name box is holding, across the page's own edits", () => {
+   async function hold_a_taken_name() {
+     const document = document_of();
+     await open_page(document);
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     fireEvent.change(screen.getAllByPlaceholderText("name")[1], {
+       target: { value: "First child" },
+@@ -1178,7 +1178,7 @@ describe("text a name box is holding, across the page's own edits", () => {
+     await waitFor(() =>
+       expect(screen.queryByTestId("skeleton-save-conflict")).toBeNull(),
+     );
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     expect(screen.getAllByPlaceholderText("name")[1].value).toBe("Second child");
+     expect(screen.queryByTestId("subagent-entry-1-name-taken")).toBeNull();
+@@ -1258,7 +1258,7 @@ describe("the drawings the repair moves", () => {
+     const document = document_of();
+     const keys = seed(document);
+     await open_page(document);
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     await act(async () => {
+       fireEvent.click(screen.getByLabelText("Give Second child an id of its own"));
+@@ -1370,7 +1370,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     await act(async () => {});
+     expect(screen.getByTestId("skeleton-drill-breadcrumb")).toBeInTheDocument();
+     /* Select the child's own Agent node, which is where its own problem is. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     const shown = notices().join(" | ");
+     expect(shown).toMatch(/exactly one end node/i);
+@@ -1385,7 +1385,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     const { document } = await open_with_diagnostics("child_unknown_type");
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.getByTestId("skeleton-diagnostics-notice").textContent).toMatch(
+       /unknown node type/i,
+@@ -1398,7 +1398,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     await open_with_diagnostics("child_input_names_no_node");
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     /* The store's own sentence, shown on the row the path names. */
+     expect(screen.getByTestId("binding-row-0-problem-0").textContent).toMatch(
+@@ -1410,7 +1410,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     const { diagnostics } = await open_with_diagnostics("parent_and_child");
+     expect(diagnostics).toHaveLength(2);
+     /* In the parent: its own node's problem is on `a1`. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-a1"));
++    pressCanvasNode("a1");
+     await act(async () => {});
+     const in_parent = [
+       ...notices(),
+@@ -1422,7 +1422,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     /* Down in the child: one problem, and it is the child's. */
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.getByTestId("binding-row-0-problem-0")).toBeInTheDocument();
+     /* Exactly one, so the parent's did not come down with it. */
+@@ -1434,7 +1434,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     /* The healthy second entry's graph shows nothing. */
+     open_row(1);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.queryByTestId("skeleton-diagnostics-notice")).toBeNull();
+     expect(screen.queryByTestId("skeleton-elsewhere-notice")).toBeNull();
+@@ -1445,7 +1445,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     });
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.getByTestId("binding-row-0-problem-0")).toBeInTheDocument();
+   });
+@@ -1460,7 +1460,7 @@ describe("a child graph's own problems, in the child's own view", () => {
+     expect(note).not.toMatch(/does not look inside/i);
+     /* A healthy child shows nothing, which is now a statement about this
+        graph rather than about the check not running. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.queryByTestId("skeleton-diagnostics-notice")).toBeNull();
+   });
+@@ -1512,7 +1512,7 @@ describe("an answer about a draft that has changed", () => {
+   };
+ 
+   const remove_first_entry = async () => {
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     await act(async () => {
+       fireEvent.click(screen.getByLabelText("Remove First child"));
+@@ -1524,7 +1524,7 @@ describe("an answer about a draft that has changed", () => {
+     /* Before: the faulty first entry shows its own problem. */
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.getByTestId("binding-row-0-problem-0").textContent).toMatch(
+       /must name an upstream flow node/i,
+@@ -1538,7 +1538,7 @@ describe("an answer about a draft that has changed", () => {
+     open_row(0);
+     await act(async () => {});
+     expect(crumbs()[crumbs().length - 1]).toBe("Child Second");
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     expect(screen.queryAllByTestId(/^binding-row-\d+-problem-\d+$/)).toHaveLength(0);
+     expect(screen.queryByTestId("skeleton-diagnostics-notice")).toBeNull();
+@@ -1576,7 +1576,7 @@ describe("an answer about a draft that has changed", () => {
+     expect(measured.same_three).toBe(true);
+     /* And after the echo about that very document, the panel is checked
+        again — an empty problem area that now means what it says. */
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     expect(screen.queryByTestId("skeleton-diagnostics-stale")).toBeNull();
+     expect(screen.getByTestId("skeleton-save-state").textContent).toBe("Saved");
+@@ -1587,7 +1587,7 @@ describe("an answer about a draft that has changed", () => {
+     await remove_first_entry();
+     open_row(0);
+     await act(async () => {});
+-    fireEvent.click(screen.getByTestId("skeleton-node-agent"));
++    pressCanvasNode("agent");
+     await act(async () => {});
+     const stale = screen.getByTestId("skeleton-diagnostics-stale").textContent;
+     expect(stale).toMatch(/not checked/i);
+@@ -1603,7 +1603,7 @@ describe("an answer about a draft that has changed", () => {
+     /* The parent's own problems are positions too: `document.nodes.N` means a
+        different node once a node is removed. */
+     const { diagnostics } = await open_sibling_isolation();
+-    fireEvent.click(screen.getByTestId("skeleton-node-pool-a"));
++    pressCanvasNode("pool-a");
+     await act(async () => {});
+     expect(diagnostics[0].path[0]).toBe("document");
+     await remove_first_entry();

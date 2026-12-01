@@ -1,0 +1,29 @@
+diff --git a/tools/qa356/platform_worker.py b/tools/qa356/platform_worker.py
+index 6e8619c6..eae9a3d7 100644
+--- a/tools/qa356/platform_worker.py
++++ b/tools/qa356/platform_worker.py
+@@ -12,6 +12,7 @@ from unchain.runtime.runtime_protocol import runtime_protocol_manifest
+ from unchain.skeleton import FileCodeSourceResolver, PythonEnvironmentProfile, SkeletonCodeRuntime, prepare_workflow
+ from unchain.skeleton.durable_execution import DurableWorkflowRunner
+ from unchain.skeleton.durable_store import WorkflowExecutionStore
++from platform_lifecycle import execute_worker_lifecycle
+ 
+ 
+ def execute_packaged_worker():
+@@ -51,6 +52,7 @@ def execute_packaged_worker():
+     row = next(row for row in state["completed"] if row["node_id"] == "code")
+     receipt = store.read_json(row["result_ref"])["_skeleton_code"]
+     assert receipt["result"] == result.outputs
++    lifecycle = execute_worker_lifecycle(out, worker, document)
+     wheel = Path(os.environ["QA_WHEEL"])
+     assert sha256(wheel.read_bytes()).hexdigest() == package["wheel_sha256"]
+     manifest = runtime_protocol_manifest()["manifest_digest"]
+@@ -68,7 +70,7 @@ def execute_packaged_worker():
+     (out / "worker.json").write_text(json.dumps({"verdict": "PACKAGED_WORKER_ACCEPTED", "worker": witness,
+         "worker_sha256": package["python_sha256"], "driver": sys.executable, "receipt": receipt,
+         "wheel_sha256": package["wheel_sha256"], "manifest": manifest, "imported_modules": modules,
+-        "real_provider_calls": 0}, indent=2) + "\n")
++        "real_provider_calls": 0, "lifecycle": lifecycle}, indent=2) + "\n")
+ 
+ 
+ if __name__ == "__main__":

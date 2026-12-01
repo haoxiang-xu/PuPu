@@ -1,0 +1,28 @@
+diff --git a/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_stream.py b/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_stream.py
+index 4e8e4bb9..05624b8e 100644
+--- a/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_stream.py
++++ b/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_stream.py
+@@ -5,6 +5,7 @@ from types import SimpleNamespace
+ from unittest import mock
+ 
+ import unchain_adapter as adapter
++from interaction_channels import FyiCapability
+ from memory_v2_unchain_run_binding import (
+     PupuMemoryV2InteractionInputDraft,
+     PupuMemoryV2RunBindingRegistry,
+@@ -183,6 +184,7 @@ def test_normal_shadow_binds_root_and_persists_raw_event_before_pupu_trace() ->
+         register.return_value = SimpleNamespace(
+             fyi=object(),
+             digest=lambda event: None,
++            fyi_capability=FyiCapability(),
+         )
+         events = list(
+             adapter.stream_chat_events(
+@@ -563,6 +565,7 @@ def test_resume_shadow_bootstraps_exact_response_before_resumed_provider() -> No
+         register.return_value = SimpleNamespace(
+             fyi=object(),
+             digest=lambda event: None,
++            fyi_capability=FyiCapability(),
+         )
+         events = list(
+             adapter.resume_chat_interaction_events(

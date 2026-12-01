@@ -1,0 +1,9 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/reject_missing_frontmatter.md b/src/SERVICEs/__fixtures__/skills/reject_missing_frontmatter.md
+new file mode 100644
+index 0000000..189082d
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/reject_missing_frontmatter.md
+@@ -0,0 +1,3 @@
++# Just a heading
++
++No frontmatter here.

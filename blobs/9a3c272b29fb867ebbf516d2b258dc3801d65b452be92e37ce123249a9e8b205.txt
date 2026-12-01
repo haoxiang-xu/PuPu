@@ -1,0 +1,12 @@
+diff --git a/electron/preload/bridges/unchain_bridge.js b/electron/preload/bridges/unchain_bridge.js
+index e7297df..025df2d 100644
+--- a/electron/preload/bridges/unchain_bridge.js
++++ b/electron/preload/bridges/unchain_bridge.js
+@@ -20,6 +20,7 @@ const invokeSkeletonResource = async (ipcRenderer, command) => {
+ };
+ 
+ const createMisoBridge = (ipcRenderer, streamClient) => ({
++  getSkeletonHookWorkflowCapabilities: () => invokeSkeletonResource(ipcRenderer, { action: "hook_workflow_capabilities", payload: {} }),
+   getSkeletonHookToolSetCapabilities: () => invokeSkeletonResource(ipcRenderer, { action: "hook_tool_set_capabilities", payload: {} }),
+   getSkeletonHookCapabilities: () => invokeSkeletonResource(ipcRenderer, { action: "hook_capabilities", payload: {} }),
+   getManagedCodeCapabilities: () => invokeSkeletonResource(ipcRenderer, { action: "code_capabilities", payload: {} }),

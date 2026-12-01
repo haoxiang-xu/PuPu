@@ -1,0 +1,49 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index d3179d56..5a1ce51f 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -10048,8 +10048,9 @@ export const useChatStream = ({
+         /* A live stream may still consume the receipt in-process.  Do not
+            disturb that path: live_continues, provider retries, and transport
+            recovery keep their existing ownership.  Once the run is no longer
+-           live, observing a durable receipt alone must not resume it. Only
+-           an identity-matched explicit human-input submission may do so. */
++           live, observing a durable receipt alone must not resume it. An
++           identity-matched explicit human input or native Skeleton tool
++           decision can continue its original suspended execution. */
+         if (
+           (!hasAuthoritativeRecordedReceipt &&
+             streamingChatIdsRef.current.has(normalizedChatId)) ||
+@@ -10066,6 +10067,14 @@ export const useChatStream = ({
+           return pendingWithOwner;
+         }
+ 
++        const isSkeletonToolReceipt =
++          pending.resumeKind === "skeleton" && pending.kind === "tool_approval";
++        // A lookup is not a cancellation request or fresh user authorization.
++        // The explicit decision's matching receipt below owns continuation.
++        if (isSkeletonToolReceipt && !hasAuthoritativeRecordedReceipt) {
++          return pendingWithOwner;
++        }
++
+         const resolutionResponse = pending.resolution?.response;
+         const approved =
+           recoveredDecision === "approved" ||
+@@ -10092,12 +10101,13 @@ export const useChatStream = ({
+           throw error;
+         }
+ 
+-        if (submittedHumanInputId) {
++        if (submittedHumanInputId || isSkeletonToolReceipt) {
+           if (
+             !hasAuthoritativeRecordedReceipt ||
+-            submittedHumanInputId !== pending.interactionId ||
+-            pending.kind !== "human_input" ||
+-            pending.resolution?.outcome !== "submitted"
++            (submittedHumanInputId &&
++              (submittedHumanInputId !== pending.interactionId ||
++                pending.kind !== "human_input" ||
++                pending.resolution?.outcome !== "submitted"))
+           ) {
+             const error = new Error("The submitted answer does not match the suspended interaction.");
+             error.code = "durable_interaction_receipt_identity_mismatch";

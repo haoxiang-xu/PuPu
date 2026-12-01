@@ -1,0 +1,7 @@
+diff --git a/.claude/archive/growth/2026-06-23-overview.json b/.claude/archive/growth/2026-06-23-overview.json
+new file mode 100644
+index 0000000..499e774
+--- /dev/null
++++ b/.claude/archive/growth/2026-06-23-overview.json
+@@ -0,0 +1 @@
++{"forks":4,"open_issues":32,"stars":34,"watchers":1}

@@ -1,0 +1,82 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index b254387b..3937aeed 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -46,7 +46,8 @@ import observedBatchFixture from "../../../SERVICEs/runtime_events/fixtures/tick
+ import observedNativeApproval from "./fixtures/skeleton_approval_observed.json";
+ import settlementFixture from "../../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_subagent_settlement.json";
+ import coldMetadataFixture from "./fixtures/ticket_357_cold_child_metadata.json";
+-import { collectSubagentSettlements } from "../../../SERVICEs/runtime_events/subagent_settlement";
++import cancelledSubagentProducer from "../../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_cancelled_subagent_producer.json";
++import { collectSubagentSettlements, settlementForToolCall } from "../../../SERVICEs/runtime_events/subagent_settlement";
+ 
+ const pendingToolInteraction = (sessionId, attemptId, interactionId) => {
+   const toolCall = {
+@@ -698,6 +699,67 @@ describe("Memory V2 P0 payload seams", () => {
+     return { attemptId, interactionId, callId, cancelledFrames };
+   };
+ 
++  /* Delegate cancel settlement: the real producer reply (delegate, waiting),
++     with its execution, root attempt and consumer generation rebound to this
++     test chat (constructed); call, consumer node attempt and child run kept. */
++  test("#357: Stop records the producer's delegate settlement and a cold read still binds it", async () => {
++    const row = cancelledSubagentProducer.rows[0];
++    const attemptId = "attempt-delegate-cancel-357";
++    const consumer = row.consumer_node_attempt;
++    const call = row.parent_wait.parent_tool_call;
++    startRuntimeV4(attemptId);
++    let reply;
++    window.unchainAPI.cancelExecution = jest.fn(async (payload) => {
++      reply = JSON.parse(JSON.stringify(row.response));
++      reply.execution_id = payload.session_id;
++      reply.attempt_id = payload.attempt_id;
++      reply.source_attempt_id = payload.attempt_id;
++      for (const ref of [reply.subagent_settlements[0].consumer_attempt, reply.subagent_settlements[0].source_attempt]) {
++        ref.generation.execution_id = payload.session_id;
++      }
++      return reply;
++    });
++    renderChat();
++    await waitForReady();
++    sendText("delegate the review");
++    await waitForRuntimeRun();
++    const chatId = getChatsStore().activeChatId;
++    const interactionId = "interaction-delegate-cancel-357";
++    await act(async () => {
++      streamHandlers.onRuntimeEvent({
++        schema_version: "v4", event_id: "event-delegate-call-357", type: "step.started",
++        timestamp: "2026-10-27T00:00:00.000Z", session_id: chatId, run_id: consumer,
++        agent_id: "developer", turn_id: `${consumer}:turn-0`, seq: 1,
++        links: { step_id: `tool:${call.call_id}`, tool_call_id: call.call_id },
++        surface: { slot: "trace_inline", scope: "turn" }, visibility: "user", metadata: {},
++        payload: { step_id: `tool:${call.call_id}`, step_type: "tool", tool_name: call.tool_name,
++          call_id: call.call_id, arguments: { target: "Reviewer", task: "review" } },
++      });
++      streamHandlers.onRuntimeEvent({
++        schema_version: "v4", event_id: "event-delegate-child-approval-357", type: "interaction.requested",
++        timestamp: "2026-10-27T00:00:01.000Z", session_id: chatId, run_id: attemptId,
++        agent_id: "developer", turn_id: `${attemptId}:turn-0`, seq: 2,
++        links: { interaction_id: interactionId, tool_call_id: "child-approval-call" },
++        surface: { slot: "trace_inline", scope: "turn" }, visibility: "user", metadata: {},
++        payload: { interaction_id: interactionId, kind: "confirmation", title: "Write", prompt: "Allow?",
++          target: { tool_call_id: "child-approval-call", tool_name: "dangerous_tool" }, config: {} },
++      });
++    });
++    fireEvent.click(screen.getByTestId("stop-button"));
++    await waitFor(() => expect(window.unchainAPI.cancelExecution).toHaveBeenCalled());
++    const stored = () => getChatMessages(chatId).find((message) => message.role === "assistant");
++    await waitFor(() => expect(stored().traceFrames.filter((frame) => frame.type === "subagent_settlement")).toHaveLength(1));
++    // Cold read: the chat store alone binds the delegate call to its settlement.
++    const message = stored();
++    const settlements = collectSubagentSettlements([message.traceFrames, ...Object.values(message.subagentFrames || {})]);
++    const delegate = message.traceFrames.find((frame) => frame.type === "tool_call" && frame.payload?.call_id === call.call_id);
++    expect(delegate.run_id).toBe(consumer);
++    expect(settlementForToolCall(settlements, delegate, message.traceFrames)).toEqual(expect.objectContaining({
++      status: "cancelled", consumerAttemptId: consumer,
++      sourceAttemptId: reply.subagent_settlements[0].source_attempt.attempt_id,
++    }));
++  });
++
+   test("#357: stop records cancelled-before-run when the backend proves the durable interaction was cancelled", async () => {
+     const { attemptId, interactionId, callId, cancelledFrames } = await stopPendingApproval357(true, "proved");
+     await waitFor(() => expect(cancelledFrames()).toHaveLength(1));

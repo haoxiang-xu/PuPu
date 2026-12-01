@@ -1,0 +1,74 @@
+diff --git a/src/COMPONENTs/chat-input/components/attach_panel.test.js b/src/COMPONENTs/chat-input/components/attach_panel.test.js
+index af403d1a..32bc4ba1 100644
+--- a/src/COMPONENTs/chat-input/components/attach_panel.test.js
++++ b/src/COMPONENTs/chat-input/components/attach_panel.test.js
+@@ -221,6 +221,35 @@ describe("AttachPanel toolkit selector refresh", () => {
+     useChatInputWorkspaces.mockReturnValue({ workspaceOptions: [] });
+   });
+ 
++  test.each([
++    ["model", "select-Search models…"],
++    ["tools", "select-Search plugins..."],
++    ["workspace", "select-Search workspaces..."],
++  ])("native mouse handoff opens the original %s selector without keyboard return-focus state", (target, testId) => {
++    const refreshToolkits = jest.fn();
++    useChatInputToolkits.mockReturnValue({ toolkitOptions: [], toolkitLoading: false, refreshToolkits });
++    const onPresentationSource = jest.fn();
++    const onRequestInputFocus = jest.fn();
++    const onSelectModel = jest.fn();
++    const onToolkitsChange = jest.fn();
++    const onWorkspaceIdsChange = jest.fn();
++    render(<AttachPanel color="#222" active={false} focused={false} isDark={false}
++      onAttachFile={() => {}} modelOptions={[{ value: "model-a", label: "Model A" }]}
++      selectedModelId="model-a" selectedToolkits={[]} selectedWorkspaceIds={[]}
++      onSelectModel={onSelectModel} onToolkitsChange={onToolkitsChange}
++      onWorkspaceIdsChange={onWorkspaceIdsChange} onRequestInputFocus={onRequestInputFocus}
++      onPresentationSource={onPresentationSource} />);
++    act(() => { onPresentationSource.mock.calls[onPresentationSource.mock.calls.length - 1][0].requestDOM(target); });
++    expect(screen.getByTestId(testId)).toHaveAttribute("data-open", "true");
++    expect(refreshToolkits).toHaveBeenCalledTimes(target === "tools" ? 1 : 0);
++    fireEvent.click(screen.getByTestId(testId));
++    expect(screen.getByTestId(testId)).toHaveAttribute("data-open", "false");
++    expect(onRequestInputFocus).not.toHaveBeenCalled();
++    expect(onSelectModel).not.toHaveBeenCalled();
++    expect(onToolkitsChange).not.toHaveBeenCalled();
++    expect(onWorkspaceIdsChange).not.toHaveBeenCalled();
++  });
++
+   test("requests toolkits every time the tools selector is opened", () => {
+     const refreshToolkits = jest.fn();
+     useChatInputToolkits.mockReturnValue({
+@@ -1514,6 +1543,33 @@ describe("AttachPanel widget layout and the ⋯ overflow menu (#217)", () => {
+   const menuIds = () =>
+     Array.from(menu().querySelectorAll("[data-widget]")).map((el) => el.getAttribute("data-widget"));
+ 
++  test("native overflow handoff opens the original more menu without focus or layout mutations", () => {
++    const props = baseProps();
++    const onPresentationSource = jest.fn();
++    const onRequestInputFocus = jest.fn();
++    render(<AttachPanel {...props} onPresentationSource={onPresentationSource}
++      onRequestInputFocus={onRequestInputFocus} />);
++    const storedLayout = readAttachPanelLayout();
++    const source = () => onPresentationSource.mock.calls[onPresentationSource.mock.calls.length - 1][0];
++
++    act(() => { source().requestDOM("more"); });
++    expect(more()).toHaveAttribute("aria-expanded", "true");
++    expect(menuIds()).toEqual(["attach", "screenshot", "link"]);
++    expect(source().moreOpen).toBe(true);
++    expect(source().openSelector).toBe("more");
++    expect(onRequestInputFocus).not.toHaveBeenCalled();
++    expect(props.onAttachFile).not.toHaveBeenCalled();
++    expect(props.onAttachScreenshot).not.toHaveBeenCalled();
++    expect(props.onAttachLink).not.toHaveBeenCalled();
++    expect(readAttachPanelLayout()).toEqual(storedLayout);
++
++    fireEvent.click(more());
++    expect(more()).toHaveAttribute("aria-expanded", "false");
++    expect(source().moreOpen).toBe(false);
++    expect(source().openSelector).toBeNull();
++    expect(readAttachPanelLayout()).toEqual(storedLayout);
++  });
++
+   test("a first launch shows plugins and workspace on the row (and the ring when the chat has one) and tucks attach, screenshot and link", () => {
+     render(<AttachPanel {...baseProps()} />);
+     expect(rowIds()).toEqual(["tools", "workspace"]);

@@ -1,0 +1,98 @@
+diff --git a/src/COMPONENTs/side-menu/side_menu_context_menu_items.js b/src/COMPONENTs/side-menu/side_menu_context_menu_items.js
+index 067af6da..ff72a8ed 100644
+--- a/src/COMPONENTs/side-menu/side_menu_context_menu_items.js
++++ b/src/COMPONENTs/side-menu/side_menu_context_menu_items.js
+@@ -7,6 +7,7 @@ import {
+   getChatMessages,
+   getChatsStore,
+ } from "../../SERVICEs/chat_storage";
++import { runPreparedPresentation } from "../../SERVICEs/liquid_glass_presentation";
+ 
+ export const buildSideMenuContextMenuItems = ({
+   node,
+@@ -30,29 +31,30 @@ export const buildSideMenuContextMenuItems = ({
+     }
+ 
+     if (clipboard.type === "chat") {
+-      const latestStore = getChatsStore();
+-      if (latestStore?.chatsById?.[clipboard.chatId]?.kind === "character") {
+-        return;
+-      }
+-      const clipboardMessages = Array.isArray(clipboard.messages)
+-        ? clipboard.messages
+-        : null;
+-      // v3 lazy messages: store snapshots hold `[]` placeholders for
+-      // non-active chats — read through getChatMessages, never the snapshot.
+-      const msgs =
+-        clipboardMessages && clipboardMessages.length > 0
+-          ? clipboardMessages
+-          : getChatMessages(clipboard.chatId) || [];
+-      const res = createChatWithMessagesInSelectedContext(
+-        {
+-          title: t("context_menu.copy_of", { label: clipboard.label }),
+-          parentFolderId,
+-          messages: msgs,
+-        },
+-        { source: "side-menu" },
+-      );
+-      setChatStore(res?.store || getChatsStore());
+-      return;
++      return runPreparedPresentation(() => {
++        const latestStore = getChatsStore();
++        if (latestStore?.chatsById?.[clipboard.chatId]?.kind === "character") {
++          return;
++        }
++        const clipboardMessages = Array.isArray(clipboard.messages)
++          ? clipboard.messages
++          : null;
++        // v3 lazy messages: store snapshots hold `[]` placeholders for
++        // non-active chats — read through getChatMessages, never the snapshot.
++        const msgs =
++          clipboardMessages && clipboardMessages.length > 0
++            ? clipboardMessages
++            : getChatMessages(clipboard.chatId) || [];
++        const res = createChatWithMessagesInSelectedContext(
++          {
++            title: t("context_menu.copy_of", { label: clipboard.label }),
++            parentFolderId,
++            messages: msgs,
++          },
++          { source: "side-menu" },
++        );
++        setChatStore(res?.store || getChatsStore());
++      });
+     }
+ 
+     if (clipboard.type === "folder") {
+@@ -73,13 +75,13 @@ export const buildSideMenuContextMenuItems = ({
+       {
+         icon: "chat_new",
+         label: t("context_menu.new_chat"),
+-        onClick: () => {
++        onClick: () => runPreparedPresentation(() => {
+           const res = createChatInSelectedContext(
+             { parentFolderId: null },
+             { source: "side-menu" },
+           );
+           setChatStore(res.store);
+-        },
++        }),
+       },
+       {
+         icon: "folder_new",
+@@ -121,13 +123,13 @@ export const buildSideMenuContextMenuItems = ({
+       {
+         icon: "chat_new",
+         label: t("context_menu.new_chat"),
+-        onClick: () => {
++        onClick: () => runPreparedPresentation(() => {
+           const res = createChatInSelectedContext(
+             { parentFolderId: node.id },
+             { source: "side-menu" },
+           );
+           setChatStore(res.store);
+-        },
++        }),
+       },
+       {
+         icon: "folder_new",

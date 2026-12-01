@@ -1,0 +1,16 @@
+/**
+ * Detect an in-progress slash token at the caret: a "/" at the input start or
+ * after whitespace, with no whitespace between it and the caret. Returns
+ * { start, query } (query includes the leading "/") or null. This is what
+ * opens the command menu — anywhere in the text, not just at the start.
+ */
+export const detectSlashTrigger = (text, caret) => {
+  if (typeof text !== "string") return null;
+  const at = Number.isFinite(caret) ? caret : text.length;
+  const idx = text.lastIndexOf("/", at - 1);
+  if (idx === -1) return null;
+  if (idx > 0 && !/\s/.test(text[idx - 1])) return null;
+  const between = text.slice(idx + 1, at);
+  if (/\s/.test(between)) return null;
+  return { start: idx, query: text.slice(idx, at) };
+};

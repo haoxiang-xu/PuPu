@@ -1,0 +1,12 @@
+{
+  "ticket": 411,
+  "pupu_pr": "https://github.com/haoxiang-xu/PuPu/pull/412",
+  "unchain_pr": "https://github.com/haoxiang-xu/unchain/pull/51",
+  "clonesRemoved": [
+    "/Users/red/Desktop/GITRepo/pupu-411",
+    "/Users/red/Desktop/GITRepo/unchain-411"
+  ],
+  "privateDataPreserved": true,
+  "remoteBranchesRetained": true,
+  "originalCheckoutUntouched": true
+}

@@ -1,0 +1,22 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/recipe_node_catalog.js b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_catalog.js
+index 23ebcd36..f6bd4687 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/recipe_node_catalog.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/recipe_node_catalog.js
+@@ -71,7 +71,7 @@ const ENTRIES = [
+     label: "Toolkit Pool",
+     description: "The tools an agent node may call",
+     group: "attachments",
+-    icon: "tool",
++    icon: "toolkit_pool",
+     id_prefix: "tp",
+     ports: PLUGIN_PORTS,
+     graph_kinds: AGENT_ONLY,
+@@ -92,7 +92,7 @@ const ENTRIES = [
+     label: "Subagent Pool",
+     description: "Agents this one may delegate to",
+     group: "attachments",
+-    icon: "shapes",
++    icon: "subagent_pool",
+     id_prefix: "sp",
+     ports: PLUGIN_PORTS,
+     graph_kinds: AGENT_ONLY,

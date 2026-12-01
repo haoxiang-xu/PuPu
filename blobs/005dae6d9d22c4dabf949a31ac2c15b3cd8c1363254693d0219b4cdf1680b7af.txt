@@ -1,0 +1,48 @@
+"""Save one unmodified screenshot from this task's local Electron test API."""
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.request import ProxyHandler, build_opener
+import argparse
+import hashlib
+import json
+import re
+import struct
+
+parser = argparse.ArgumentParser()
+parser.add_argument("name", help="Screenshot ID, e.g. U01-01-start")
+parser.add_argument("note", nargs="?", default="")
+args = parser.parse_args()
+stem = args.name.removesuffix(".png")
+if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,100}", stem):
+    parser.error("Use a filename containing only letters, numbers, hyphens or underscores.")
+
+root = Path(__file__).resolve().parents[1]
+test_api = json.loads((root / "profile/test-api-port").read_text())
+expected_pid = int((root / "evidence/electron.pid").read_text())
+if test_api["pid"] != expected_pid:
+    raise RuntimeError("Test API does not belong to this test instance")
+port = test_api["port"]
+if not isinstance(port, int) or not 1024 <= port <= 65535:
+    raise RuntimeError("Invalid local test API port")
+with build_opener(ProxyHandler({})).open(
+    f"http://127.0.0.1:{port}/v1/debug/screenshot", timeout=12
+) as response:
+    png = response.read(25_000_000)
+if not png.startswith(b"\x89PNG\r\n\x1a\n") or png[12:16] != b"IHDR":
+    raise RuntimeError("Electron did not return a PNG screenshot")
+width, height = struct.unpack(">2I", png[16:24])
+relative = Path("evidence") / "screenshots" / (stem + ".png")
+with (root / relative).open("xb") as destination:
+    destination.write(png)
+entry = {
+    "path": str(relative),
+    "note": args.note,
+    "width": width,
+    "height": height,
+    "sha256": hashlib.sha256(png).hexdigest(),
+    "captured_at_utc": datetime.now(timezone.utc).isoformat(),
+    "electron_pid": expected_pid,
+}
+with (root / "evidence/screenshot-index.jsonl").open("a") as index:
+    index.write(json.dumps(entry, ensure_ascii=False) + "\n")
+print(root / relative)

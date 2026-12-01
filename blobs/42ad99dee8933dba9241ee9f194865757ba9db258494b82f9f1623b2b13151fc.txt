@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_history.test.js b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_history.test.js
+index 65f7c33e..2fdcd728 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_history.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_history.test.js
+@@ -1,4 +1,6 @@
+ import { act, renderHook } from "@testing-library/react";
++import { api } from "../../../../SERVICEs/api";
++import { install_legacy_store_bridge } from "./legacy_store_test_bridge";
+ import useSkeletonResource from "./use_skeleton_resource";
+ import { session_token } from "./skeleton_resource_session";
+ import { apply_graph_command } from "./skeleton_graph_commands";
+@@ -8,6 +10,8 @@ import { apply_graph_command } from "./skeleton_graph_commands";
+    the session's own history. */
+ 
+ jest.mock("../../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
++/* The editor speaks v2 only (#357 G1); these mocks are graph-only. */
++install_legacy_store_bridge(api.unchain);
+ const setup = () => {
+   const view = renderHook(() => useSkeletonResource());
+   act(() => view.result.current.create({ id: "history", name: "History" }));

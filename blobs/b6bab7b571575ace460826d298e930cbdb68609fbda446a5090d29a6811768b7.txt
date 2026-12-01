@@ -1,0 +1,11 @@
+diff --git a/src/PAGEs/demo/individual_component_demo/others_demo.js b/src/PAGEs/demo/individual_component_demo/others_demo.js
+index 6c2cd6a2..5a4a739f 100644
+--- a/src/PAGEs/demo/individual_component_demo/others_demo.js
++++ b/src/PAGEs/demo/individual_component_demo/others_demo.js
+@@ -1,5 +1,5 @@
+ import { useContext, useState, useRef, useEffect } from "react";
+-import { useSpring, animated } from "react-spring";
++import { useSpring, animated } from "@react-spring/web";
+ 
+ /* { Contexts } -------------------------------------------------------------------------------------------------------------- */
+ import { ConfigContext } from "../../../CONTAINERs/config/context";

@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/skeleton_production_bindings.py b/unchain_runtime/server/skeleton_production_bindings.py
+index 4beb0c9..b3362ab 100644
+--- a/unchain_runtime/server/skeleton_production_bindings.py
++++ b/unchain_runtime/server/skeleton_production_bindings.py
+@@ -382,6 +382,9 @@ class SkeletonProductionBindings:
+                          if hook.get("enabled") is not False]
+                         if node["type"] == "hooks_pool" else [])
+                 for ref in refs:
++                    if ref.get('kind') == 'embedded':
++                        visit(prepare_workflow(ref['document']).snapshot())
++                        continue
+                     key = (ref["workflow_id"], ref["revision_id"])
+                     if key in visited:
+                         continue

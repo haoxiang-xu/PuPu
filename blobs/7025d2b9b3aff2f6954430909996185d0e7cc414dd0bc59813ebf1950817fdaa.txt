@@ -1,0 +1,24 @@
+diff --git a/docs/implementation/ticket-224-evidence/live-8b/model-capabilities.json b/docs/implementation/ticket-224-evidence/live-8b/model-capabilities.json
+new file mode 100644
+index 0000000..8f98cb2
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/live-8b/model-capabilities.json
+@@ -0,0 +1,17 @@
++{
++  "capabilities": [
++    "tools",
++    "thinking",
++    "completion"
++  ],
++  "details": {
++    "parent_model": "",
++    "format": "gguf",
++    "family": "llama",
++    "families": [
++      "llama"
++    ],
++    "parameter_size": "8.0B",
++    "quantization_level": "Q4_K_M"
++  }
++}
+\ No newline at end of file

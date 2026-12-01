@@ -1,0 +1,14 @@
+diff --git a/src/locales/ja.json b/src/locales/ja.json
+index f9f5bd1e..31361c4c 100644
+--- a/src/locales/ja.json
++++ b/src/locales/ja.json
+@@ -572,6 +572,9 @@
+     "no_results": "結果なし"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "このタスクはまだメッセージを受け取れません。メッセージは次のターンに残しました。"
++    },
+     "placeholder": "PuPu にメッセージを送信...",
+     "minimap": {
+       "top": "先頭",

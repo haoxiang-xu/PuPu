@@ -1,0 +1,124 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const { spawn } = require("node:child_process");
+const { createProbeBroker } = require("./broker");
+const { parseStrictJson, profileDigest, hash, PROFILE_LIMITS } = require("./contract");
+
+const CASES = ["normal_twice", "cancel_before_commit", "cancel_after_commit", "reply_drop_query", "broker_restart_query", "duplicate_conflict", "strict_admission", "stale_scope", "worker_frame_identity", "worker_environment", "unsupported_modes"];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function validateProbeRoot(argv, packaged) {
+  if (!packaged || process.platform !== "darwin" || process.arch !== "arm64") throw new Error("probe_packaged_platform_required");
+  const values = new Map();
+  for (let i = 1; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === "--use-mock-keychain" || flag.startsWith("--user-data-dir=")) continue;
+    if (flag === "--plugin-contract-probe" && !values.has(flag)) values.set(flag, true);
+    else if (["--plugin-probe-root", "--plugin-probe-report"].includes(flag) && !values.has(flag) && argv[i + 1]) values.set(flag, argv[++i]);
+    else throw new Error("probe_arguments");
+  }
+  if (values.size !== 3) throw new Error("probe_arguments");
+  let root = values.get("--plugin-probe-root"), reportPath = values.get("--plugin-probe-report");
+  if (!path.isAbsolute(root) || !path.isAbsolute(reportPath) || fs.lstatSync(root).isSymbolicLink()
+      || path.dirname(reportPath) !== root || path.basename(reportPath) !== "report.json"
+      || fs.readdirSync(root).join() !== ".pupu-plugin-probe.json") throw new Error("probe_fresh_owned_root_required");
+  root = fs.realpathSync(root); reportPath = path.join(root, "report.json");
+  const markerPath = path.join(root, ".pupu-plugin-probe.json");
+  if (fs.lstatSync(markerPath).isSymbolicLink()) throw new Error("probe_marker");
+  const marker = parseStrictJson(fs.readFileSync(markerPath));
+  if (Object.keys(marker).sort().join() !== "runId,schema" || marker.schema !== "pupu.plugin_probe_root.v1" || !UUID.test(marker.runId)) throw new Error("probe_marker");
+  return { root, reportPath, runId: marker.runId };
+}
+function encodeFrame(value) {
+  const body = Buffer.from(JSON.stringify(value)), header = Buffer.alloc(4);
+  if (body.length > PROFILE_LIMITS.frameBytes) throw new Error("probe_frame_size");
+  header.writeUInt32BE(body.length); return Buffer.concat([header, body]);
+}
+function decodeFrame(bytes) {
+  if (bytes.length < 4 || bytes.readUInt32BE() > PROFILE_LIMITS.frameBytes || bytes.readUInt32BE() !== bytes.length - 4) throw new Error("probe_frame_size");
+  return parseStrictJson(bytes.subarray(4));
+}
+function runController(executable, bootstrap, root) {
+  return new Promise((resolve, reject) => {
+    // This is a new allowlist, not the normal sidecar or Vault environment.
+    const env = { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", HOME: path.join(root, "home"), TMPDIR: path.join(root, "tmp") + path.sep, LANG: "en_US.UTF-8", PYINSTALLER_RESET_ENVIRONMENT: "1" };
+    const child = spawn(executable, ["--plugin-contract-probe-controller"], { env, stdio: ["pipe", "pipe", "pipe"], detached: true });
+    const chunks = []; let size = 0, protocolError = false, stderrBytes = 0;
+    const stop = () => { if (child.pid) { try { process.kill(-child.pid, "SIGKILL"); } catch {} } };
+    const timer = setTimeout(() => { protocolError = true; stop(); }, 120000);
+    child.stdout.on("data", (b) => { size += b.length; if (size > PROFILE_LIMITS.frameBytes + 4) { protocolError = true; stop(); } else chunks.push(b); });
+    child.stderr.on("data", (b) => { stderrBytes += b.length; if (stderrBytes > 65536) { protocolError = true; stop(); } });
+    child.on("error", () => { clearTimeout(timer); reject(new Error("probe_controller_spawn")); });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      try {
+        if (protocolError) throw new Error("probe_controller_failed");
+        const value = decodeFrame(Buffer.concat(chunks));
+        if (code !== 0) {
+          const failure = value?.schema === "pupu.probe_controller_result.v1" && value?.scenario === bootstrap.scenario && /^[A-Z_]{1,64}$/.test(value?.detail?.code || "") ? value.detail.code.toLowerCase() : "failed";
+          throw new Error(`probe_controller_${failure}`);
+        }
+        const keys = ["schema", "scenario", "passed", "assertions", "detail", "controllerPid", "workerPids", "agentRuns", "modelApiCalls", "importedUnchainVersion", "wheelSha256", "runtimeManifestDigest"].sort().join();
+        if (Object.keys(value).sort().join() !== keys || value.schema !== "pupu.probe_controller_result.v1" || value.scenario !== bootstrap.scenario
+            || !Number.isSafeInteger(value.controllerPid) || value.controllerPid < 1 || typeof value.passed !== "boolean" || !Number.isSafeInteger(value.assertions) || value.assertions < 1
+            || value.modelApiCalls !== 0 || !Number.isSafeInteger(value.agentRuns) || value.agentRuns < 0
+            || !Array.isArray(value.workerPids) || value.workerPids.some((p) => !Number.isSafeInteger(p) || p < 1)
+            || !/^sha256:[0-9a-f]{64}$/.test(value.wheelSha256) || !/^sha256:[0-9a-f]{64}$/.test(value.runtimeManifestDigest)
+            || typeof value.importedUnchainVersion !== "string" || Buffer.byteLength(JSON.stringify(value.detail)) > 16384) throw new Error("probe_controller_contract");
+        resolve(value);
+      } catch (error) { reject(error); }
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(encodeFrame(bootstrap));
+  });
+}
+
+async function launchProbe({ app }) {
+  const { root, reportPath, runId } = validateProbeRoot(process.argv, app.isPackaged);
+  app.setPath("userData", path.join(root, "profile"));
+  for (const name of ["home", "tmp", "profile"]) fs.mkdirSync(path.join(root, name), { mode: 0o700 });
+  await app.whenReady();
+  const resources = process.resourcesPath;
+  const executable = path.join(resources, "unchain_runtime", "dist", "macos", "unchain-server");
+  const fixturePath = path.join(root, "fixture.txt");
+  fs.writeFileSync(fixturePath, "original 中文 🧪 evidence\n", { mode: 0o600, flag: "wx" });
+  let broker = null, brokersClosed = false, childrenReaped = false, queryKey = null, currentScenario = "startup";
+  const results = [];
+  try {
+    broker = await createProbeBroker({ root, fixturePath }); await broker.listen();
+    for (const scenario of CASES) {
+      currentScenario = scenario;
+      if (scenario === "broker_restart_query") { await broker.close(); broker = await createProbeBroker({ root, fixturePath }); await broker.listen(); }
+      broker.hooks.beforeCommit = scenario === "cancel_before_commit" ? async (record, signal) => {
+        if (!record.status.method.startsWith("storage.") || record.status.method === "storage.get" || signal.aborted) return;
+        await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+      } : null;
+      broker.hooks.dropResponse = scenario === "reply_drop_query" ? (p) => p.method === "storage.put" : null;
+      const session = broker.createSession(), foreign = broker.createSession();
+      const result = await runController(executable, {
+        schema: "pupu.probe_bootstrap.v1", ...session, profileDigest, scenario, queryKey, mode: "normal", runId, foreignTarget: foreign.workspaceTarget,
+      }, root);
+      results.push(result);
+      if (scenario === "reply_drop_query") queryKey = result.detail.queryKey;
+      if (!result.passed) throw new Error(`probe_case_${scenario}`);
+    }
+    childrenReaped = true;
+  } catch (error) {
+    const code = /^probe_[a-z_]+$/.test(error.message) ? error.message : "probe_failed";
+    fs.writeFileSync(path.join(root, "failure.json"), JSON.stringify({ schema: "pupu.plugin_probe_failure.v1", runId, stage: currentScenario, code }), { flag: "wx", mode: 0o600 });
+    throw error;
+  } finally { if (broker) await broker.close(); brokersClosed = true; }
+  const first = results[0];
+  if (results.some((r) => r.wheelSha256 !== first.wheelSha256 || r.runtimeManifestDigest !== first.runtimeManifestDigest || r.importedUnchainVersion !== first.importedUnchainVersion)) throw new Error("probe_runtime_provenance_changed");
+  const report = {
+    schema: "pupu.plugin_contract_probe.v1", runId, platform: "darwin-arm64", mode: "packaged", profile: { version: "1.0.0", digest: profileDigest },
+    artifacts: { appVersion: app.getVersion(), appAsarSha256: hash(require("original-fs").readFileSync(path.join(resources, "app.asar"))), appExecutableSha256: hash(fs.readFileSync(process.execPath)), sidecarSha256: hash(fs.readFileSync(executable)), wheelSha256: first.wheelSha256, runtimeManifestDigest: first.runtimeManifestDigest },
+    transport: { hostBinding: "http-loopback-v1", workerBinding: "be32-json-pipe-v1", loopbackOnly: true, frameBytes: PROFILE_LIMITS.frameBytes },
+    runtime: { appPid: process.pid, controllerPids: [...new Set(results.map((r) => r.controllerPid))], workerPids: [...new Set(results.flatMap((r) => r.workerPids))], modelApiCalls: 0, agentRuns: results.reduce((n, r) => n + r.agentRuns, 0), importedUnchainVersion: first.importedUnchainVersion },
+    cases: results.map((r) => ({ name: r.scenario, passed: r.passed, assertions: r.assertions, detail: r.detail })), cleanup: { brokersClosed, childrenReaped }, status: "PASS",
+  };
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + "\n", { flag: "wx", mode: 0o600 });
+  app.exit(0);
+}
+
+module.exports = { launchProbe, validateProbeRoot, decodeFrame, encodeFrame, runController };

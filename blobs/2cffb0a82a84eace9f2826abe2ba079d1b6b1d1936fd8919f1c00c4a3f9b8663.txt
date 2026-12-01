@@ -1,0 +1,91 @@
+const { preflightLiquidGlassRuntime, loadLiquidGlassRuntime } = require("./runtime");
+const { createLiquidGlassSession, isTrustedLiquidGlassSender } = require("./session");
+const { LIQUID_GLASS_CHANNELS: C } = require("../../../shared/liquid_glass_channels");
+const protocol = require("../../../shared/liquid_glass_protocol");
+const activeProtocol = require("../../../shared/liquid_glass_active_protocol");
+
+const createLiquidGlassService = ({ app, ipcMain, getMainWindow, screen, processObject = process, fs, path, loader, createEpoch, now, schedule = queueMicrotask } = {}) => {
+  const preflight = preflightLiquidGlassRuntime(processObject);
+  let started = false;
+  let disposed = false;
+  let currentWindow = null;
+  let session = null;
+  let runtime = null;
+  const handlers = [];
+  const windowListeners = [];
+  const ensureSession = () => {
+    const window = getMainWindow();
+    if (!window || window.isDestroyed() || window.webContents.isDestroyed()) throw Object.assign(Error("UNTRUSTED_SENDER"), { code: "UNTRUSTED_SENDER" });
+    if (window !== currentWindow) {
+      session?.dispose();
+      for (const [target, name, callback] of windowListeners) target.removeListener(name, callback);
+      windowListeners.length = 0;
+      runtime ||= loadLiquidGlassRuntime({ app, processObject, fs, path, loader });
+      currentWindow = window;
+      session = createLiquidGlassSession({ window, app, screen, runtime, nativeMode: processObject.env.PUPU_LIQUID_GLASS === "native", createEpoch, now, entryUrl: processObject.env.ELECTRON_START_URL || "http://127.0.0.1:2907", sendResyncRequest: (request) => window.webContents.send(C.RESYNC_REQUESTED, request), sendNativeIntent: (intent) => window.webContents.send(C.NATIVE_INTENT, intent) });
+      const closed = () => {
+        session?.dispose(); session = null; currentWindow = null;
+        for (const [target, name, callback] of windowListeners) target.removeListener(name, callback);
+        windowListeners.length = 0;
+      };
+      window.on("closed", closed); windowListeners.push([window, "closed", closed]);
+    }
+    return session;
+  };
+  const created = (_event, window) => schedule(() => {
+    if (!disposed && started && getMainWindow() === window && !window.isDestroyed()) ensureSession();
+  });
+  const willQuit = () => service.dispose();
+  const service = {
+    start() {
+      if (started || disposed || !preflight.available) return false;
+      started = true;
+      const mapping = [[C.HANDSHAKE, "open", protocol.validateStatus], [C.SNAPSHOT, "publish", protocol.validateStatus], [C.LAYOUT, "layout", protocol.validateStatus], [C.ACTION, "action", protocol.validateActionReceipt], [C.RECEIPT_QUERY, "receipt", protocol.validateReceiptReply], [C.RESYNC, "resync", protocol.validateResyncReply], [C.BLOCKER, "blocker", protocol.validateStatus]];
+      if (processObject.env.PUPU_LIQUID_GLASS === "native") mapping.push([C.COMPLETE, "complete", activeProtocol.validateNativeCompletion], [C.ACTIVATE, "activate", activeProtocol.validateNativeReply], [C.PREPARE, "prepare", activeProtocol.validateNativeReply]);
+      for (const [channel, method, validateReply] of mapping) {
+        const reject = (error) => {
+          let code = "NATIVE_FAILURE";
+          try { const candidate = error?.code; if (protocol.PROTOCOL_ERROR_CODES.includes(candidate)) code = candidate; }
+          catch (_error) { /* Unknown exception metadata is not trusted. */ }
+          throw Object.assign(Error(code), { code });
+        };
+        ipcMain.handle(channel, (event, ...args) => {
+          try {
+            if (disposed) throw Object.assign(Error("SESSION_CLOSED"), { code: "SESSION_CLOSED" });
+            if (!isTrustedLiquidGlassSender({ window: getMainWindow(), event, app, entryUrl: processObject.env.ELECTRON_START_URL || "http://127.0.0.1:2907" })) {
+              throw Object.assign(Error("UNTRUSTED_SENDER"), { code: "UNTRUSTED_SENDER" });
+            }
+            const active = ensureSession();
+            if (method === "open") return validateReply(active.open(event, args));
+            if (args.length !== 1) throw Object.assign(Error("INVALID_PROTOCOL"), { code: "INVALID_PROTOCOL" });
+            const reply = active[method](event, args[0]);
+            return reply instanceof Promise ? reply.then(validateReply).catch(reject) : validateReply(reply);
+          } catch (error) {
+            return reject(error);
+          }
+        });
+        handlers.push(channel);
+      }
+      app.on("browser-window-created", created);
+      app.on("will-quit", willQuit);
+      if (getMainWindow()) ensureSession();
+      return true;
+    },
+    prepareExit: (request) => session?.prepareExit?.(request),
+    abortExit: (request) => session?.abortExit?.(request),
+    dispose() {
+      if (disposed) return;
+      if (!started) { disposed = true; return; }
+      disposed = true; session?.dispose(); session = null; currentWindow = null;
+      for (const channel of handlers) ipcMain.removeHandler(channel);
+      handlers.length = 0;
+      for (const [target, name, callback] of windowListeners) target.removeListener(name, callback);
+      windowListeners.length = 0;
+      app.removeListener("browser-window-created", created);
+      app.removeListener("will-quit", willQuit);
+    },
+  };
+  return service;
+};
+
+module.exports = { createLiquidGlassService };

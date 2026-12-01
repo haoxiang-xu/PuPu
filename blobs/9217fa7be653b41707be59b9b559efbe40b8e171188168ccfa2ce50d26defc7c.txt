@@ -1,0 +1,14 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
+index 1a427aa..7f94ac2 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/workflow_call_section.js
+@@ -109,7 +109,8 @@ export default function WorkflowCallSection({ document, node, rowDiagnostics, is
+   const shape = version ? callee_interface(version.document) : null;
+ 
+   const unique = Array.isArray(document && document.nodes) && document.nodes.filter((item) => item && item.id === node.id).length === 1;
+-  const editable = unique && document.kind === "agent" && document.schema_version === 1 && typeof onChange === "function";
++  const editable = unique && (document.kind === "agent" || document.kind === "workflow") &&
++    document.schema_version === 1 && typeof onChange === "function";
+   const commit = (next) => {
+     if (editable && next !== document) onChange(next);
+   };

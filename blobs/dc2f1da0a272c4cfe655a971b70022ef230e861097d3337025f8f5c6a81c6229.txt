@@ -1,0 +1,69 @@
+# Ticket #426: packaged worker / Host contract probe
+
+- Ticket: https://github.com/haoxiang-xu/PuPu/issues/426
+- Workspace: /Users/red/Desktop/GITRepo/pupu-426
+- Branch: codex/ticket-426-packaged-worker-probe
+- Base: dev @ 50ddb4b866c56dedaa446edf863e6a9b12c9e7ce
+- Status: IMPLEMENTATION_READY for the bounded macOS arm64 packaged probe; installed run `72ac3e6f-5e7d-4638-b494-22c250cf63d2` passed. See [evidence and handoff](ticket-426-evidence.md). Ticket remains open/In Progress; no commit, push or PR during start.
+- UI inventory: none. Explicit headless probe CLI, no new product screen/component.
+
+## Goal and decisions
+
+Validate one installed macOS arm64 candidate: official Agent/ToolsModule/ToolExecutionHarness -> trusted ProxyTool -> separate same-exe packaged worker -> main-owned authenticated Host endpoint. Two successful read/write calls, precommit cancel, postcommit lost reply and o[REDACTED]ejection and cold broker restart must be observable. Scripted ModelIO returns tool proposals only; actual official runtime executes tools. No model API, production app data, global sidecar/Vault credential or second agent loop.
+
+Validated probe transport: bounded canonical Host JSON over POST /rpc on 127.0.0.1 ephemeral port, private per-worker bootstrap credential, no redirects/proxy/origin/CORS; controller/worker private length-prefixed pipes, protocol stdout separate from diagnostics. The binding uses `x-pupu-lane: work|control`; reserve lane capacity before reading the body and verify the claimed lane against the validated method. A stdio relay would require an additional main/sidecar duplex callback scheduler while the sidecar synchronously waits. The selected binding passed actual installed tests; no comparative throughput or other-platform claim is made.
+
+New probe-only modules and an explicit CLI route in public/electron.js keep default application startup untouched. New sidecar flags dispatch before Flask, mirroring existing private worker structure. Do not modify _build_selected_toolkits, provider IO, UI, global token routes or the Unchain source. Scope is the #426 probe, not #429's production broker/SDK. Advertise only workspace.read/storage methods and the tested operation-status/storage/workspace features. Unsupported execution modes were actually rejected before spawning/effects. Event/UI/AI capabilities remain unadvertised; their production behavior and event streaming remain NOT_RUN.
+
+The contract artifact source is electron/shared/plugin_host_contract_v1.json, copied as build data into the frozen sidecar. Canonical requests/results, exact field validation and fixture negatives follow the issue. JS broker validation and an independent Python Draft202012 consumer are separate implementations; generated/shared permissive helpers cannot self-certify. Raw duplicate keys, UTF-8, unsafe integers, byte/depth limits and credentials never become trusted data.
+
+Operation store is confined to a fresh probe directory: persist intent and unique OperationKey before dispatch; a storage mutation and receipt share one atomic state file/commit under a single writer. Never infer completion from timeout/disconnect; status is queryable by key on a fresh authenticated session. Cancellation has reserved control access and a deterministic precommit gate; after commit preserve success. Keys/epochs and storage CAS tombstones survive broker restart. Missing/retired records reject/Unknown, never automatic replay.
+
+## Files and impact
+
+- public/electron.js: package.json main entry, currently one require. File impact UNKNOWN/zero because Electron loads the manifest dynamically; package.json and source confirm reachability. Add only explicit probe/default dispatch, regression-test default require.
+- unchain_runtime/server/main.py: private worker dispatch before Flask imports. Run exact main/dispatch impact before editing; do not alter normal startup.
+- unchain_runtime/scripts/build_unchain_server.sh: add probe hidden imports/data; existing build-once wheel and runtime verifier remain authoritative.
+- New electron/main/services/plugin_contract_probe*.js, sidecar plugin_contract_probe*.py, shared schema, focused paired Electron tests and Python tests.
+- New installed probe runner under scripts/release-qa, borrowing only scoped mount/copy/hash/owned-process cleanup from macos-installed-candidate.mjs.
+
+Clone graph: 45,005 nodes / 149,287 edges / 1,149 flows at base. Large-file and entry/branch/depth caps are documented lower bounds. Existing module graph query/context has been read; callback/value/cross-language reachability must be confirmed in source. No UNKNOWN result is a safety verdict. Refresh and inspect complete graph changes before any later delivery commit.
+
+## Implementation sequence and supervision
+
+1. CP1: strict schema/JSON parser, operation store and isolated Host broker. Write meaningful failing tests first; then real loopback integration proves allow/deny, CAS, cancel, reply-drop and original-key lookup. No code is reachable from normal UI.
+2. CP2: actual selected immutable wheel + official runtime proxy and separately spawned same-exe worker; private bootstrap/env allowlist, call identity/frame bounds/EOF/cancellation/reaping. Run Python strict-consumer/process cases and official Agent twice; reject graph/subagent before dispatch until supported.
+3. CP3: rebuild sidecar and unsigned DMG from this clone, mount readonly, ditto to a runner-owned installed directory, execute the actual bundle with isolated profile, independently hash app.asar/executable/sidecar/schema and wheel evidence. Verify same wheel SHA-256/imported runtime manifest, real controller/worker parentage and zero remaining owned children. No source binary can satisfy this checkpoint.
+
+Weaker-model assessment: **partially suitable** only for a frozen independent report-validator fixture slice after its exact report schema is settled. Core transport/authentication, lifecycle, durable outcome, same-exe process integration and installed qualification are not delegated to a weaker model. Strong primary owns those decisions and implementation; same-model agents may independently review/test bounded slices. Do not dispatch a weaker worker before a concrete handoff and next checkpoint exist; if the slice remains coupled, retain strong implementation and record that choice rather than inventing model use.
+
+## Boundary / sequence / acceptance mapping
+
+- #426/BC-001: official proxy -> same-exe worker over private framed pipe; frozen invocation/call/session identity, bounded JSON, typed return, late/foreign/EOF rejection.
+- #426/BC-002: worker -> authenticated Host HTTP -> scoped immutable read/atomic test storage; VERSIONED envelope/CLOSED operation schemas, host-derived owner/target/grants; no token in argv/env/report.
+- Probe binding adds transport authentication and process instance metadata outside caller args; canonical IDs never authenticate themselves.
+- SEQ-001/002: first and second tool calls, same-key repeat/conflict, lost acceptance/reply, fresh-session query, namespace/epoch reset and broker cold restart.
+- SEQ-003: precommit cancel proves no mutation; aftercommit cancel preserves success; broken connection/worker exit cannot manufacture not_applied; actual external nontransactional effects are unadvertised and not claimed.
+- SEQ-004: no events feature is advertised in this polling probe. Subscribe/unsubscribe reject before effects; V4 event/replay contract remains unchanged. Full event streaming/gap implementation is #429, not a new relay requirement for this probe.
+- AC-001/002/003/007: installed artifact, ordinary normal Tool with 0 model calls, portable workspace/storage versus host-only metadata, twice; graph/subagent/durable Agent resume are explicitly unsupported before dispatch, not silently ignored.
+- AC-004/005/006: independent strict payload/response negatives, digest/version/identity, raw duplicate keys/null/type/limits, key/receipt/restart, control lane and late result. Broad foundation method schemas are reference-only until #429; absent methods reject and their business acceptance remains NOT_RUN.
+
+Preserve exact candidate + build-once wheel pair for all tests/package evidence. Record each supported/rejected/NOT_RUN state without treating an untested reachable cell as N/A. This plan is a bounded probe implementation clarification, not a change to #426's outcomes or release scope.
+
+## Verification
+
+- Electron: npm run test:electron -- --runTestsByPath <paired .cjs files>; then full npm run test:electron.
+- Python: clone .venv interpreter, pytest focused tests and relevant sidecar dispatch tests; imported wheel only, no PYTHONPATH sibling override. Rebuild/restart changed packaged sidecar before runtime verification.
+- Release runner tests: node --test focused new scripts; independent report-validator positive/negative fixtures.
+- Installed macOS arm64: new DMG -> readonly mount -> fresh installed app -> explicit headless probe -> strict evidence comparison; preserve output outside clone. Other platforms/signing/notarization/full release certification remain NOT_RUN.
+- Mark implementation-ready only after required tests and installed evidence pass; keep issue open/In Progress. User close is the PR/audit/commit trigger under issue-start-ticket.
+
+## Installed runner handoff (bounded independent slice)
+
+Permitted new files: scripts/release-qa/run-plugin-contract-probe.mjs, its .test.mjs, and a private helper if necessary. Do not edit existing runtime/build/UI files. Implement/test a CLI --dmg PATH --wheel-evidence PATH --out-dir PATH. Mount DMG readonly, require one app, ditto into a newly owned temporary installed directory, read CFBundleExecutable, hash the actual executable/app.asar/Resources/unchain_runtime/dist/macos/unchain-server, and run that installed executable with --plugin-contract-probe --plugin-probe-root ROOT --plugin-probe-report ROOT/report.json. ROOT is a newly created private directory containing .pupu-plugin-probe.json with exact {schema:"pupu.plugin_probe_root.v1",runId:UUID}. The entry rejects non-packaged use and does not load normal UI/main services. All args are argv arrays, no shell. Never write /Applications or reuse the user's app profile. Do not set the calling shell HOME; child isolation follows existing runner conventions and must not read user credentials. Collect bounded sanitized stdout/stderr, wait/reap only owned PIDs, unmount exactly the owned volume in finally, preserve output under --out-dir.
+
+Expected app report exact top-level keys: schema="pupu.plugin_contract_probe.v1", runId, platform="darwin-arm64", mode="packaged", profile={version:"1.0.0",digest:Hash}, artifacts={appVersion,appAsarSha256,appExecutableSha256,sidecarSha256,wheelSha256,runtimeManifestDigest}, transport={hostBinding:"http-loopback-v1",workerBinding:"be32-json-pipe-v1",loopbackOnly:true,frameBytes:262144}, runtime={appPid,controllerPids:[positiveInt],workerPids:[positiveInt],modelApiCalls:0,agentRuns:positiveInt,importedUnchainVersion:string}, cases=[{name,passed:boolean,assertions:positiveInt,detail:boundedJson}], cleanup={brokersClosed:true,childrenReaped:true}, status="PASS"|"FAIL". Hash fields are lowercase sha256:HEX64. The runner independently compares artifact hashes, runId/appPid and wheel/manifest against inputs; does not accept self-reported provenance. Required unique case names: normal_twice, cancel_before_commit, cancel_after_commit, reply_drop_query, broker_restart_query, duplicate_conflict, strict_admission, stale_scope, worker_frame_identity, worker_environment, unsupported_modes. A PASS requires every case passed with nonzero assertions, zero model API calls and completed cleanup. Missing/duplicate/extra cases or fields fail. Read the actual report before deciding any platform guarantee. Existing installed qualification is a pattern, not this probe's acceptance result.
+
+### Weaker worker: independent report consumer only
+
+Model: gpt-6-luna; strong reviewer: root. Suitable slice because the report shape above and negative outcomes are fixed and independent of transport implementation. Only create scripts/release-qa/verify_plugin_contract_probe.py and unchain_runtime/server/tests/test_plugin_probe_report_evidence.py. Implement a stdlib-only strict consumer with --report/--expected. Expected exact keys: runId, appPid, appVersion, appAsarSha256, appExecutableSha256, sidecarSha256, wheelSha256, runtimeManifestDigest, profileDigest. These values come from the independent runner/build inputs, never from report itself. Strict exact-key/type validation at every closed object, reject duplicate raw JSON keys, >1 MiB input, unsafe integers/NaN/lone surrogate, missing/duplicate/unexpected cases, non-PASS, any false case, zero assertions, modelApiCalls!=0, cleanup false, malformed/different hashes, appPid mismatch and unbounded detail (>16KiB, depth32, 256 collection members). Positive integers reject booleans. Detail is bounded OPEN JSON only and never affects authority. Output a sanitized pass summary; validation failure prints a static code, not raw report/expected values. Export validate_report(report, expected) for tests. Run the clone .venv pytest test with RED first (missing module), then GREEN. No other edits, no commits/push, no npm install, no real app/API invocation. Stop at this checkpoint and return actual tests/diff to root.

@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/session_guard_migration.test.js b/electron/tests/main/session_guard_migration.test.js
+new file mode 100644
+index 0000000..2e27bc7
+--- /dev/null
++++ b/electron/tests/main/session_guard_migration.test.js
+@@ -0,0 +1 @@
++require("./session_guard_migration.test.cjs");

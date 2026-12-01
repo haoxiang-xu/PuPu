@@ -1,0 +1,19 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/nested_and_list.md b/src/SERVICEs/__fixtures__/skills/nested_and_list.md
+new file mode 100644
+index 0000000..d409965
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/nested_and_list.md
+@@ -0,0 +1,13 @@
++---
++name: nested-demo
++description: Nested structures demo.
++interface:
++  display_name: Ticket Buddy
++  icon: ticket
++tags:
++  - alpha
++  - beta
++  - gamma
++allowed-tools: [Bash, "Read", 'Write']
++---
++Body.

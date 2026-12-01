@@ -1,0 +1,1812 @@
+FFFFFFFFFFFFFFFF.....FFFFFFFFFF                                          [100%]
+=================================== FAILURES ===================================
+_ test_ticket_387_models_have_exact_capability_and_default_records[gpt-6.1-sol-provider_efforts_default0] _
+
+model = 'gpt-6.1-sol'
+provider_efforts_default = ('openai', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium')
+
+    @pytest.mark.parametrize(
+        "model,provider_efforts_default",
+        [*OPENAI_MODELS.items(), *((model, ("anthropic", CLAUDE_EFFORTS, effort))
+                                  for model, effort in CLAUDE_MODELS.items())],
+    )
+    def test_ticket_387_models_have_exact_capability_and_default_records(
+        model, provider_efforts_default
+    ):
+        provider, efforts, default_effort = provider_efforts_default
+>       capabilities = load_model_capabilities()[model]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'gpt-6.1-sol'
+
+tests/test_ticket_387_catalog.py:80: KeyError
+_ test_ticket_387_models_have_exact_capability_and_default_records[gpt-6.1-terra-provider_efforts_default1] _
+
+model = 'gpt-6.1-terra'
+provider_efforts_default = ('openai', ['none', 'low', 'medium', 'high', 'xhigh', 'max'], 'medium')
+
+    @pytest.mark.parametrize(
+        "model,provider_efforts_default",
+        [*OPENAI_MODELS.items(), *((model, ("anthropic", CLAUDE_EFFORTS, effort))
+                                  for model, effort in CLAUDE_MODELS.items())],
+    )
+    def test_ticket_387_models_have_exact_capability_and_default_records(
+        model, provider_efforts_default
+    ):
+        provider, efforts, default_effort = provider_efforts_default
+>       capabilities = load_model_capabilities()[model]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'gpt-6.1-terra'
+
+tests/test_ticket_387_catalog.py:80: KeyError
+_ test_ticket_387_models_have_exact_capability_and_default_records[claude-sonnet-5-5-provider_efforts_default2] _
+
+model = 'claude-sonnet-5-5'
+provider_efforts_default = ('anthropic', ['low', 'medium', 'high', 'xhigh', 'max'], 'high')
+
+    @pytest.mark.parametrize(
+        "model,provider_efforts_default",
+        [*OPENAI_MODELS.items(), *((model, ("anthropic", CLAUDE_EFFORTS, effort))
+                                  for model, effort in CLAUDE_MODELS.items())],
+    )
+    def test_ticket_387_models_have_exact_capability_and_default_records(
+        model, provider_efforts_default
+    ):
+        provider, efforts, default_effort = provider_efforts_default
+>       capabilities = load_model_capabilities()[model]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'claude-sonnet-5-5'
+
+tests/test_ticket_387_catalog.py:80: KeyError
+_ test_ticket_387_models_have_exact_capability_and_default_records[claude-haiku-5-5-provider_efforts_default3] _
+
+model = 'claude-haiku-5-5'
+provider_efforts_default = ('anthropic', ['low', 'medium', 'high', 'xhigh', 'max'], 'medium')
+
+    @pytest.mark.parametrize(
+        "model,provider_efforts_default",
+        [*OPENAI_MODELS.items(), *((model, ("anthropic", CLAUDE_EFFORTS, effort))
+                                  for model, effort in CLAUDE_MODELS.items())],
+    )
+    def test_ticket_387_models_have_exact_capability_and_default_records(
+        model, provider_efforts_default
+    ):
+        provider, efforts, default_effort = provider_efforts_default
+>       capabilities = load_model_capabilities()[model]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'claude-haiku-5-5'
+
+tests/test_ticket_387_catalog.py:80: KeyError
+_ test_ticket_387_models_have_exact_capability_and_default_records[claude-fable-5-2-provider_efforts_default4] _
+
+model = 'claude-fable-5-2'
+provider_efforts_default = ('anthropic', ['low', 'medium', 'high', 'xhigh', 'max'], 'high')
+
+    @pytest.mark.parametrize(
+        "model,provider_efforts_default",
+        [*OPENAI_MODELS.items(), *((model, ("anthropic", CLAUDE_EFFORTS, effort))
+                                  for model, effort in CLAUDE_MODELS.items())],
+    )
+    def test_ticket_387_models_have_exact_capability_and_default_records(
+        model, provider_efforts_default
+    ):
+        provider, efforts, default_effort = provider_efforts_default
+>       capabilities = load_model_capabilities()[model]
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'claude-fable-5-2'
+
+tests/test_ticket_387_catalog.py:80: KeyError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-low] __
+
+model = 'gpt-6.1-sol', effort = 'low'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'low'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-medium] _
+
+model = 'gpt-6.1-sol', effort = 'medium'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'medium'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-high] _
+
+model = 'gpt-6.1-sol', effort = 'high'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'high'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-xhigh] _
+
+model = 'gpt-6.1-sol', effort = 'xhigh'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'xhigh'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-max] __
+
+model = 'gpt-6.1-sol', effort = 'max'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'max'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-none] _
+
+model = 'gpt-6.1-terra', effort = 'none'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'none'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-low] _
+
+model = 'gpt-6.1-terra', effort = 'low'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'low'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-medium] _
+
+model = 'gpt-6.1-terra', effort = 'medium'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'medium'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-high] _
+
+model = 'gpt-6.1-terra', effort = 'high'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'high'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-xhigh] _
+
+model = 'gpt-6.1-terra', effort = 'xhigh'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'xhigh'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-max] _
+
+model = 'gpt-6.1-terra', effort = 'max'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {} == {'instruction...': False, ...}
+E         
+E         Right contains 6 more items:
+E         {'include': ['reasoning.encrypted_content'],
+E          'instructions': '',
+E          'max_output_tokens': 128000,
+E          'reasoning': {'effort': 'max'},
+E          'store': False,
+E          'truncation': 'auto'}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-low] _
+
+model = 'claude-haiku-5-5', effort = 'low'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens': 4096} == {'max_tokens'...fort': 'low'}}
+E         
+E         Differing items:
+E         {'max_tokens': 4096} != {'max_tokens': 128000}
+E         Right contains 1 more item:
+E         {'output_config': {'effort': 'low'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-medium] _
+
+model = 'claude-haiku-5-5', effort = 'medium'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens': 4096} == {'max_tokens'...t': 'medium'}}
+E         
+E         Differing items:
+E         {'max_tokens': 4096} != {'max_tokens': 128000}
+E         Right contains 1 more item:
+E         {'output_config': {'effort': 'medium'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-high] _
+
+model = 'claude-haiku-5-5', effort = 'high'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens': 4096} == {'max_tokens'...ort': 'high'}}
+E         
+E         Differing items:
+E         {'max_tokens': 4096} != {'max_tokens': 128000}
+E         Right contains 1 more item:
+E         {'output_config': {'effort': 'high'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-xhigh] _
+
+model = 'claude-haiku-5-5', effort = 'xhigh'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens': 4096} == {'max_tokens'...rt': 'xhigh'}}
+E         
+E         Differing items:
+E         {'max_tokens': 4096} != {'max_tokens': 128000}
+E         Right contains 1 more item:
+E         {'output_config': {'effort': 'xhigh'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-max] _
+
+model = 'claude-haiku-5-5', effort = 'max'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens': 4096} == {'max_tokens'...fort': 'max'}}
+E         
+E         Differing items:
+E         {'max_tokens': 4096} != {'max_tokens': 128000}
+E         Right contains 1 more item:
+E         {'output_config': {'effort': 'max'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-low] _
+
+model = 'claude-fable-5-2', effort = 'low'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens'...': 'enabled'}} == {'max_tokens'...fort': 'low'}}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'thinking': {'budget_tokens': 4096, 'type': 'enabled'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-medium] _
+
+model = 'claude-fable-5-2', effort = 'medium'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens'...': 'enabled'}} == {'max_tokens'...t': 'medium'}}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'thinking': {'budget_tokens': 4096, 'type': 'enabled'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-high] _
+
+model = 'claude-fable-5-2', effort = 'high'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens'...': 'enabled'}} == {'max_tokens'...ort': 'high'}}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'thinking': {'budget_tokens': 4096, 'type': 'enabled'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-xhigh] _
+
+model = 'claude-fable-5-2', effort = 'xhigh'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens'...': 'enabled'}} == {'max_tokens'...rt': 'xhigh'}}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'thinking': {'budget_tokens': 4096, 'type': 'enabled'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+_ test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-max] _
+
+model = 'claude-fable-5-2', effort = 'max'
+
+    @pytest.mark.parametrize(
+        "model,effort",
+        [
+            *((model, effort) for model, (_, efforts, _) in OPENAI_MODELS.items()
+              for effort in efforts),
+            *((model, effort) for model in CLAUDE_MODELS for effort in CLAUDE_EFFORTS),
+        ],
+    )
+    def test_ticket_387_models_prepare_only_allowed_effort_payload(model, effort):
+        capabilities = load_model_capabilities()
+        defaults = load_default_payloads()
+        is_openai = model in OPENAI_MODELS
+        if is_openai:
+            model_io = OpenAIModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "reasoning": {"effort": effort},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "instructions": "",
+                "max_output_tokens": 128_000,
+                "truncation": "auto",
+                "store": False,
+                "include": ["reasoning.encrypted_content"],
+                "reasoning": {"effort": effort},
+            }
+        else:
+            model_io = AnthropicModelIO(
+                model=model,
+                api_key="test-key",
+                client_factory=lambda **_kwargs: None,
+                default_payloads=defaults,
+                model_capabilities=capabilities,
+            )
+            request_payload = {
+                "output_config": {"effort": effort},
+                "thinking": {"type": "enabled", "budget_tokens": 4096},
+                "temperature": 0.1,
+                "top_p": 0.2,
+                "top_k": 3,
+                "tool_choice": {"type": "tool", "name": "forced_tool"},
+                "unknown_setting": {"should": "drop"},
+            }
+            expected = {
+                "max_tokens": 128_000,
+                "output_config": {"effort": effort},
+            }
+    
+        prepared = resolve_prepared_provider_request_payload(
+            model_io=model_io,
+            request=ModelTurnRequest(
+                messages=[{"role": "user", "content": "hello"}],
+                payload=request_payload,
+            ),
+        )
+    
+        assert prepared["request_model"] == model
+>       assert prepared["effective_payload"] == expected
+E       AssertionError: assert {'max_tokens'...': 'enabled'}} == {'max_tokens'...fort': 'max'}}
+E         
+E         Omitting 2 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {'thinking': {'budget_tokens': 4096, 'type': 'enabled'}}
+E         Use -v to get more diff
+
+tests/test_ticket_387_catalog.py:166: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_have_exact_capability_and_default_records[gpt-6.1-sol-provider_efforts_default0]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_have_exact_capability_and_default_records[gpt-6.1-terra-provider_efforts_default1]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_have_exact_capability_and_default_records[claude-sonnet-5-5-provider_efforts_default2]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_have_exact_capability_and_default_records[claude-haiku-5-5-provider_efforts_default3]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_have_exact_capability_and_default_records[claude-fable-5-2-provider_efforts_default4]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-low]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-medium]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-high]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-xhigh]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-sol-max]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-none]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-low]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-medium]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-high]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-xhigh]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[gpt-6.1-terra-max]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-low]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-medium]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-high]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-xhigh]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-haiku-5-5-max]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-low]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-medium]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-high]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-xhigh]
+FAILED tests/test_ticket_387_catalog.py::test_ticket_387_models_prepare_only_allowed_effort_payload[claude-fable-5-2-max]
+26 failed, 5 passed in 0.64s

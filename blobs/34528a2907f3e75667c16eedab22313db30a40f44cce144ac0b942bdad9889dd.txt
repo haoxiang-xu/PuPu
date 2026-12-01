@@ -1,0 +1,121 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/code_config.js b/src/COMPONENTs/agents/pages/recipes_page/code_config.js
+index 5a591624..67b9188b 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/code_config.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/code_config.js
+@@ -1,5 +1,6 @@
+ import { safe_text } from "./document_values";
+ import { schema_root_scope } from "./output_schema";
++import { is_reserved_path, managed_sha, text_problem } from "./managed_code_sources";
+ 
+ /* The Code node's configuration (#357).
+  *
+@@ -9,9 +10,11 @@ import { schema_root_scope } from "./output_schema";
+  *   config.code  CLOSED {source, environment_profile_id, timeout_ms,
+  *                max_result_bytes, max_log_bytes, result_schema, artifacts?}
+  *                (`code_runtime.admit_code_config`)
+- *   source       exactly {kind:"file", path} — the path is read beneath the
+- *                run's authorized workspace root when the run gets here
+- *                (`FileCodeSourceResolver`), so the document holds no code text
++ *   source       exactly {kind:"file", path}. Either a file the run reads
++ *                beneath its authorized workspace root when it gets here
++ *                (`FileCodeSourceResolver`), or — written in the panel — text
++ *                the host keeps with the Agent, named by the generated path
++ *                `__pupu_code__/sha256/<sha>.py` (#357 G1, managed_code_sources)
+  *   limits       integers: timeout_ms 1 … 86 400 000, the two byte limits
+  *                1 … 8 MiB
+  *   result_schema a JSON Schema whose root is `type: "object"`, Draft 2020-12
+@@ -81,6 +84,10 @@ export function with_code_settings(document, node_id, code) {
+ export function source_path_problem(path) {
+   if (typeof path !== "string") return "The source must be text naming a file.";
+   if (path === "") return "Name the file that holds main(input, context).";
++  /* The host's own space for text written here: a workspace file of that
++     name would be taken for host-kept text, and a typed digest names text
++     nobody wrote. */
++  if (is_reserved_path(path)) return "Paths under __pupu_code__/ are kept for code written in this panel; choose another file.";
+   if (path.includes("\u0000")) return "The path cannot contain a NUL character.";
+   if (path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\")) {
+     return "The path is read inside the run's workspace, so it must be relative to it.";
+@@ -92,28 +99,47 @@ export function source_path_problem(path) {
+   return null;
+ }
+ 
+-function source_problem(source) {
++function source_problem(source, sources) {
+   if (!record(source) || Object.keys(source).length !== 2 || source.kind !== "file" || !has(source, "path")) {
+     return "The source must be exactly one file reference: {kind: \"file\", path}.";
+   }
++  const sha = managed_sha(source);
++  if (sha !== null) {
++    if (!has(sources, sha)) return "The text of this code is not loaded here, so it cannot be shown or saved. Reopen this Agent.";
++    const problem = text_problem(sources[sha]);
++    return problem ? problem.message : null;
++  }
+   return source_path_problem(source.path);
+ }
+ 
+-/* The one reader the code block and the viewer draw from (G1).
++/* The one reader the code block, the viewer and the panel's editor draw
++ * from (G1).
+  *
+- * The runtime reads the file when the run gets there, under that run's
+- * workspace root, and nothing in the document or on any route carries its
+- * text. So a file source answers "not here", with the path and the reason,
+- * and the drawings fall back to the node's header. When a text source
+- * exists this is the only function that changes. */
+-export function code_source_text(node) {
++ * Text written here is kept by the host and named by its digest, so it is
++ * read from the session's table (`sources`) by the digest the node's source
++ * names: present, it is the text, byte for byte; absent, it is "not loaded"
++ * and never an empty program. A workspace file is still read by the run when
++ * it gets there, under that run's workspace root, and nothing carries its
++ * text, so it answers "not here" with the path, and the drawings fall back
++ * to the node's header. */
++export function code_source_text(node, sources) {
+   const code = code_settings(node);
+   const source = code ? code.source : null;
+   const path = record(source) && typeof source.path === "string" ? source.path : null;
+   if (!code) {
+-    return { available: false, text: null, path: null, reason: "No code settings yet." };
++    return { available: false, managed: false, text: null, path: null, reason: "No code settings yet." };
++  }
++  const sha = managed_sha(source);
++  if (sha !== null) {
++    return has(sources, sha) && typeof sources[sha] === "string"
++      ? { available: true, managed: true, text: sources[sha], path, reason: null }
++      : { available: false, managed: true, text: null, path, reason: "The text of this code is not loaded here. Reopen this Agent to read it." };
++  }
++  if (is_reserved_path(path)) {
++    return { available: false, managed: true, text: null, path, reason: "This source names host-kept code in a form this editor cannot read." };
+   }
+   return {
++    managed: false,
+     available: false,
+     text: null,
+     path,
+@@ -182,7 +208,7 @@ export function code_result_roots(node) {
+ 
+ /* ── What the panel says is wrong ─────────────────────────────────────── */
+ 
+-export function code_problems(node, profiles) {
++export function code_problems(node, profiles, sources) {
+   const code = code_settings(node);
+   if (!code) {
+     return [{ code: "code_missing", message: "Choose a runtime, name the source file, set the limits and declare the Result." }];
+@@ -192,7 +218,7 @@ export function code_problems(node, profiles) {
+     if (LIMIT_KEYS.includes(key)) {
+       problems.push({ code: "limit_missing", setting: key, message: `Set ${key.replace(/_/g, " ")}; the runtime requires it.` });
+     } else if (key === "source") {
+-      problems.push({ code: "source_missing", message: "Name the file that holds main(input, context)." });
++      problems.push({ code: "source_missing", message: "Write the code that defines main(input, context), or name the file that holds it." });
+     } else if (key === "environment_profile_id") {
+       problems.push({ code: "profile_missing", message: "Choose the Python this code runs with." });
+     } else {
+@@ -203,7 +229,7 @@ export function code_problems(node, profiles) {
+     problems.push({ code: "unknown_setting", setting: key, message: `This runtime does not read the setting “${safe_text(key)}”.` });
+   });
+   if (has(code, "source")) {
+-    const problem = source_problem(code.source);
++    const problem = source_problem(code.source, sources);
+     if (problem) problems.push({ code: "source_invalid", message: problem });
+   }
+   if (has(code, "environment_profile_id")) {

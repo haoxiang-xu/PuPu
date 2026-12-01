@@ -1,0 +1,10 @@
+diff --git a/unchain_runtime/server/route_blueprint.py b/unchain_runtime/server/route_blueprint.py
+new file mode 100644
+index 0000000..6b59e97
+--- /dev/null
++++ b/unchain_runtime/server/route_blueprint.py
+@@ -0,0 +1,4 @@
++from flask import Blueprint
++
++
++api_blueprint = Blueprint("unchain_api", __name__)

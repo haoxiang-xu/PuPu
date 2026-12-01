@@ -1,0 +1,17 @@
+diff --git a/docs/implementation/ticket-349-evidence/final-audit-repair-cleanup-2026-09-27.json b/docs/implementation/ticket-349-evidence/final-audit-repair-cleanup-2026-09-27.json
+new file mode 100644
+index 0000000..55bfc60
+--- /dev/null
++++ b/docs/implementation/ticket-349-evidence/final-audit-repair-cleanup-2026-09-27.json
+@@ -0,0 +1,11 @@
++{
++  "chat_id": "chat-1790536164171-fc2fc185c146f",
++  "deleted": true,
++  "scoped_counts_after_delete": {
++    "events": 0,
++    "candidates": 0,
++    "jobs": 0,
++    "spaces": 0
++  },
++  "restart_phase_completed": false
++}

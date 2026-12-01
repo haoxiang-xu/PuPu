@@ -1,0 +1,22 @@
+diff --git a/src/SERVICEs/toast_bus.js b/src/SERVICEs/toast_bus.js
+new file mode 100644
+index 0000000..8ff0ac5
+--- /dev/null
++++ b/src/SERVICEs/toast_bus.js
+@@ -0,0 +1,16 @@
++const subscribers = new Set();
++
++export function subscribe(fn) {
++  subscribers.add(fn);
++  return () => subscribers.delete(fn);
++}
++
++export function emit(event) {
++  for (const fn of subscribers) {
++    try { fn(event); } catch (e) { console.error("[toast_bus] subscriber threw:", e); }
++  }
++}
++
++export function _resetForTest() {
++  subscribers.clear();
++}

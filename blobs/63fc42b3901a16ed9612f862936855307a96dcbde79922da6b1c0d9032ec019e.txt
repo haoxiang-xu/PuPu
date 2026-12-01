@@ -1,0 +1,316 @@
+"""Independent strict-consumer tests for packaged plugin probe evidence."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO_ROOT / "scripts" / "release-qa"))
+
+from verify_plugin_contract_probe import ReportValidationError, validate_report  # noqa: E402
+
+
+CASE_NAMES = (
+    "normal_twice",
+    "cancel_before_commit",
+    "cancel_after_commit",
+    "reply_drop_query",
+    "broker_restart_query",
+    "duplicate_conflict",
+    "strict_admission",
+    "stale_scope",
+    "worker_frame_identity",
+    "worker_environment",
+    "unsupported_modes",
+)
+
+HASHES = {
+    "appAsarSha256": "sha256:" + "1" * 64,
+    "appExecutableSha256": "sha256:" + "2" * 64,
+    "sidecarSha256": "sha256:" + "3" * 64,
+    "wheelSha256": "sha256:" + "4" * 64,
+    "runtimeManifestDigest": "sha256:" + "5" * 64,
+}
+
+
+def expected_evidence():
+    return {
+        "runId": "c273e651-4659-4ac3-9af9-64417e833728",
+        "appPid": 4812,
+        "appVersion": "0.2.0",
+        **HASHES,
+        "profileDigest": "sha256:" + "6" * 64,
+    }
+
+
+def valid_report():
+    expected = expected_evidence()
+    return {
+        "schema": "pupu.plugin_contract_probe.v1",
+        "runId": expected["runId"],
+        "platform": "darwin-arm64",
+        "mode": "packaged",
+        "profile": {"version": "1.0.0", "digest": expected["profileDigest"]},
+        "artifacts": {
+            "appVersion": expected["appVersion"],
+            "appAsarSha256": expected["appAsarSha256"],
+            "appExecutableSha256": expected["appExecutableSha256"],
+            "sidecarSha256": expected["sidecarSha256"],
+            "wheelSha256": expected["wheelSha256"],
+            "runtimeManifestDigest": expected["runtimeManifestDigest"],
+        },
+        "transport": {
+            "hostBinding": "http-loopback-v1",
+            "workerBinding": "be32-json-pipe-v1",
+            "loopbackOnly": True,
+            "frameBytes": 262144,
+        },
+        "runtime": {
+            "appPid": expected["appPid"],
+            "controllerPids": [4813],
+            "workerPids": [4814],
+            "modelApiCalls": 0,
+            "agentRuns": 2,
+            "importedUnchainVersion": "0.4.0",
+        },
+        "cases": [
+            {"name": name, "passed": True, "assertions": 3, "detail": {"observed": True}}
+            for name in CASE_NAMES
+        ],
+        "cleanup": {"brokersClosed": True, "childrenReaped": True},
+        "status": "PASS",
+    }
+
+
+def assert_rejected(report=None, expected=None, code=None):
+    with pytest.raises(ReportValidationError) as error:
+        validate_report(valid_report() if report is None else report,
+                        expected_evidence() if expected is None else expected)
+    if code is not None:
+        assert error.value.code == code
+
+
+def test_accepts_complete_report_and_returns_sanitized_summary():
+    result = validate_report(valid_report(), expected_evidence())
+
+    assert result == {
+        "status": "PASS",
+        "runId": expected_evidence()["runId"],
+        "caseCount": len(CASE_NAMES),
+        "artifactCount": 5,
+    }
+
+
+@pytest.mark.parametrize("section,extra", [
+    ("root", "unexpected"),
+    ("profile", "unexpected"),
+    ("artifacts", "unexpected"),
+    ("transport", "unexpected"),
+    ("runtime", "unexpected"),
+    ("cleanup", "unexpected"),
+])
+def test_rejects_extra_fields_in_closed_objects(section, extra):
+    report = valid_report()
+    target = report if section == "root" else report[section]
+    target[extra] = "extra"
+    assert_rejected(report=report)
+
+
+def test_rejects_extra_case_fields_and_missing_required_case():
+    report = valid_report()
+    report["cases"][0]["unexpected"] = "extra"
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"].pop()
+    assert_rejected(report=report)
+
+
+def test_rejects_duplicate_and_unexpected_case_names():
+    report = valid_report()
+    report["cases"][1]["name"] = report["cases"][0]["name"]
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"][0]["name"] = "not_a_required_case"
+    assert_rejected(report=report)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda value: value["cases"][0].update(passed=False),
+    lambda value: value["cases"][0].update(assertions=0),
+    lambda value: value["runtime"].update(modelApiCalls=1),
+    lambda value: value["cleanup"].update(childrenReaped=False),
+    lambda value: value.update(status="FAIL"),
+])
+def test_rejects_nonpassing_case_or_incomplete_cleanup(mutate):
+    report = valid_report()
+    mutate(report)
+    assert_rejected(report=report)
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda value: value["runtime"].update(appPid=value["runtime"]["appPid"] + 1),
+    lambda value: value["artifacts"].update(wheelSha256="sha256:" + "a" * 64),
+    lambda value: value["profile"].update(digest="sha256:" + "b" * 64),
+])
+def test_compares_report_identity_and_artifacts_to_independent_expected_values(mutate):
+    report = valid_report()
+    mutate(report)
+    assert_rejected(report=report)
+
+
+def test_rejects_boolean_where_positive_integer_is_required():
+    report = valid_report()
+    report["runtime"]["appPid"] = True
+    assert_rejected(report=report)
+
+
+@pytest.mark.parametrize("run_id", [
+    "c273e651-4659-1ac3-9af9-64417e833728",  # non-v4 version
+    "c273e651-4659-4ac3-7af9-64417e833728",  # non-RFC variant
+])
+def test_rejects_non_v4_or_non_rfc_variant_run_id(run_id):
+    expected = expected_evidence()
+    expected["runId"] = run_id
+    report = valid_report()
+    report["runId"] = run_id
+    assert_rejected(report=report, expected=expected)
+
+    report = valid_report()
+    report["cases"][0]["assertions"] = True
+    assert_rejected(report=report)
+
+
+def test_rejects_malformed_hash_even_if_expected_matches():
+    expected = expected_evidence()
+    expected["wheelSha256"] = "sha256:" + "A" * 64
+    report = valid_report()
+    report["artifacts"]["wheelSha256"] = expected["wheelSha256"]
+    assert_rejected(report=report, expected=expected)
+
+
+def test_rejects_malformed_or_extra_expected_values():
+    expected = expected_evidence()
+    expected.pop("appPid")
+    assert_rejected(expected=expected)
+
+    expected = expected_evidence()
+    expected["extra"] = "value"
+    assert_rejected(expected=expected)
+
+
+def test_rejects_overflowing_unsafe_integer_in_evidence():
+    report = valid_report()
+    report["runtime"]["agentRuns"] = 2**53
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"][0]["detail"] = {"unsafe": 2**53}
+    assert_rejected(report=report)
+
+
+def test_rejects_integral_float_outside_safe_integer_range_but_accepts_fraction(tmp_path):
+    from verify_plugin_contract_probe import load_json
+
+    report = valid_report()
+    report["cases"][0]["detail"] = {"unsafe": 1e20}
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"][0]["detail"] = {"fraction": 1.5}
+    assert validate_report(report, expected_evidence())["status"] == "PASS"
+
+    path = tmp_path / "unsafe-float.json"
+    path.write_text('{"value":1e20}', encoding="utf-8")
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+
+@pytest.mark.parametrize("controller,worker", [
+    ([4813, 4813], [4814]),
+    ([4813], [4814, 4814]),
+    ([4813], [4813]),
+    ([4812], [4814]),
+    ([4813], [4812]),
+])
+def test_rejects_duplicate_or_cross_role_or_app_pid_process_ids(controller, worker):
+    report = valid_report()
+    report["runtime"]["controllerPids"] = controller
+    report["runtime"]["workerPids"] = worker
+    assert_rejected(report=report)
+
+
+def test_rejects_oversized_or_deep_detail_and_large_collections():
+    report = valid_report()
+    report["cases"][0]["detail"] = "x" * (16 * 1024 + 1)
+    assert_rejected(report=report)
+
+    report = valid_report()
+    detail = None
+    for _ in range(33):
+        detail = [detail]
+    report["cases"][0]["detail"] = detail
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"][0]["detail"] = [None] * 257
+    assert_rejected(report=report)
+
+    report = valid_report()
+    report["cases"][0]["detail"] = float("nan")
+    assert_rejected(report=report)
+
+
+def test_rejects_invalid_raw_json_duplicate_keys_and_nonstandard_numbers(tmp_path):
+    from verify_plugin_contract_probe import load_json
+
+    path = tmp_path / "report.json"
+    path.write_bytes(b'{"status":"PASS","status":"PASS"}')
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+    path.write_bytes(b'{"number":NaN}')
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+    path.write_bytes(b'"\\ud800"')
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+    path.write_bytes(b"\xff")
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+
+def test_rejects_report_or_expected_larger_than_one_mib(tmp_path):
+    from verify_plugin_contract_probe import load_json
+
+    path = tmp_path / "large.json"
+    path.write_bytes(b" " * (1024 * 1024 + 1))
+    with pytest.raises(ReportValidationError):
+        load_json(path)
+
+
+def test_cli_reports_only_static_failure_code(tmp_path, capsys):
+    from verify_plugin_contract_probe import main
+
+    report_path = tmp_path / "report.json"
+    expected_path = tmp_path / "expected.json"
+    report_path.write_text(json.dumps(valid_report()), encoding="utf-8")
+    expected = expected_evidence()
+    expected_path.write_text(json.dumps(expected), encoding="utf-8")
+    report = valid_report()
+    report["artifacts"]["wheelSha256"] = "private-report-value"
+    report_path.write_text(json.dumps(report), encoding="utf-8")
+
+    exit_code = main(["--report", str(report_path), "--expected", str(expected_path)])
+    output = capsys.readouterr()
+
+    assert exit_code == 1
+    assert output.out.startswith("FAIL ")
+    assert "private-report-value" not in output.out
+    assert "private-report-value" not in output.err

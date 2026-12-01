@@ -1,0 +1,10 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/builder_switch_size.js b/src/COMPONENTs/agents/pages/recipes_page/builder_switch_size.js
+new file mode 100644
+index 0000000..3543252
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/builder_switch_size.js
+@@ -0,0 +1,4 @@
++// Shared size for every toggle inside the agent builder: the theme's default
++// switch (64×32) scaled to 80%, rounded to even pixels so the plain switch's
++// thumb geometry (offsets derived from height) stays crisp.
++export const BUILDER_SWITCH_SIZE = Object.freeze({ width: 52, height: 26 });

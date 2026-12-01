@@ -1,0 +1,27 @@
+diff --git a/docs/security/third-party-plugins-2026-09-13/mcp.dev.figma-remote-mcp-probe.json b/docs/security/third-party-plugins-2026-09-13/mcp.dev.figma-remote-mcp-probe.json
+new file mode 100644
+index 0000000..4bb4a66
+--- /dev/null
++++ b/docs/security/third-party-plugins-2026-09-13/mcp.dev.figma-remote-mcp-probe.json
+@@ -0,0 +1,20 @@
++{
++  "toolkitId": "mcp.dev.figma-remote",
++  "scope": "Direct MCP protocol; no real PuPu model/confirmation path",
++  "credentialMode": "No real credential; synthetic token for stdio requiring one",
++  "before": [
++    {
++      "path": "canary.txt",
++      "sha256": "98c72347047a0bc8db9bccdb3fdab9b238ea167b36034e6fc9f132b4376d4acc"
++    }
++  ],
++  "endpoint": "https://mcp.figma.com/mcp",
++  "error": "Streamable HTTP error: Error POSTing to endpoint: Unauthorized",
++  "stderr": "",
++  "after": [
++    {
++      "path": "canary.txt",
++      "sha256": "98c72347047a0bc8db9bccdb3fdab9b238ea167b36034e6fc9f132b4376d4acc"
++    }
++  ]
++}
+\ No newline at end of file

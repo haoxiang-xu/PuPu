@@ -1,0 +1,32 @@
+diff --git a/src/COMPONENTs/chat-bubble/trace_chain.cancelled_approval.test.js b/src/COMPONENTs/chat-bubble/trace_chain.cancelled_approval.test.js
+index 2f4a4b79..950537df 100644
+--- a/src/COMPONENTs/chat-bubble/trace_chain.cancelled_approval.test.js
++++ b/src/COMPONENTs/chat-bubble/trace_chain.cancelled_approval.test.js
+@@ -72,3 +72,27 @@ test("a proved cancellation in a stopped message also reads as not run", () => {
+   show(settledFrames(), "cancelled");
+   expect(screen.getByText("Cancelled · not run")).toBeVisible();
+ });
++
++/* R-CANCEL-03: the real cold-resumed message after Stop (no rebinding). */
++describe("cancelled second approval after a cold resume", () => {
++  // eslint-disable-next-line global-require
++  const real = require("./__fixtures__/ticket_357_resumed_second_cancel.json");
++  const request = real.actual_cancel.request;
++  const settled = () => settleCancelledInteraction([copy(real.owning_message_after_stop)],
++    admitDurableInteractionCancellation(real.actual_cancel.response, {
++      sessionId: request.execution_id, attemptId: request.attempt_id,
++      sourceAttemptId: request.source_attempt_id, interactionId: request.interaction_id,
++    })).messages[0];
++
++  test("as stored, the second write is still pending", () => {
++    show(copy(real.owning_message_after_stop.traceFrames));
++    expect(screen.getByText("Pending")).toBeVisible();
++    expect(screen.queryByText("Cancelled · not run")).not.toBeInTheDocument();
++  });
++
++  test("with the proof, only the second write reads cancelled; the approved first does not", () => {
++    show(settled().traceFrames);
++    expect(screen.getAllByText("Cancelled · not run")).toHaveLength(1);
++    expect(screen.queryByText("Pending")).not.toBeInTheDocument();
++  });
++});

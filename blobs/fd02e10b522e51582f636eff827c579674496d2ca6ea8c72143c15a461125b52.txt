@@ -1,0 +1,15 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/code_config.test.js b/src/COMPONENTs/agents/pages/recipes_page/code_config.test.js
+index eca8bd4c..e02c2e40 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/code_config.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/code_config.test.js
+@@ -169,8 +169,8 @@ describe("what the result declares", () => {
+ describe("the source text seam (G1)", () => {
+   test("a file source has no text here, and says where it is read from", () => {
+     const answer = code_source_text(node(complete));
+-    expect(answer).toEqual({ available: false, text: null, path: "tools/score.py", reason: expect.stringMatching(/workspace/) });
+-    expect(code_source_text(node(undefined))).toEqual({ available: false, text: null, path: null, reason: expect.any(String) });
++    expect(answer).toEqual({ available: false, managed: false, text: null, path: "tools/score.py", reason: expect.stringMatching(/workspace/) });
++    expect(code_source_text(node(undefined))).toEqual({ available: false, managed: false, text: null, path: null, reason: expect.any(String) });
+     expect(code_source_text(node({ ...complete, source: { kind: "file", path: { toString: null } } })).path).toBeNull();
+   });
+ });

@@ -1,0 +1,18 @@
+const fs = require('node:fs');
+const net = require('node:net');
+const path = '/Users/red/Desktop/GITRepo/ticket-459-visual-qa-20261124/evidence/denials.ndjson';
+const original = net.Socket.prototype.connect;
+net.Socket.prototype.connect = function (...args) {
+  let [options] = net._normalizeArgs(args);
+  while (Array.isArray(options)) options = options[0];
+  if (!options.path) {
+    const host = options.host || 'localhost';
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host) || Number(options.port) === 11434) {
+      fs.appendFileSync(path, JSON.stringify({ pid: process.pid, time: Date.now(), source: 'node_socket_guard', host, port: options.port })+'\n');
+      const error = new Error('offline UI test: provider/remote egress denied');
+      error.code = 'EPERM';
+      throw error;
+    }
+  }
+  return original.apply(this, args);
+};

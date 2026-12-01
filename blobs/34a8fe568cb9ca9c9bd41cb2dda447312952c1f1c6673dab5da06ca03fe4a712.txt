@@ -1,0 +1,95 @@
+diff --git a/src/COMPONENTs/chat-bubble/trace_chain.js b/src/COMPONENTs/chat-bubble/trace_chain.js
+index 4e7161a4..1de46516 100644
+--- a/src/COMPONENTs/chat-bubble/trace_chain.js
++++ b/src/COMPONENTs/chat-bubble/trace_chain.js
+@@ -64,6 +64,10 @@ import {
+ import { projectToolCallLifecycle } from "../../SERVICEs/runtime_events/tool_call_projection";
+ import { subagentDisplayResult } from "./subagent_display_result";
+ import { cancelledInteractionIds } from "../../SERVICEs/runtime_events/cancelled_interaction_settlement";
++import {
++  collectSubagentSettlements,
++  settlementForToolCall,
++} from "../../SERVICEs/runtime_events/subagent_settlement";
+ 
+ const coalesceToolCallProjectionFrames = (frames, projection) => {
+   if (!projection?.calls?.length) return frames;
+@@ -1018,6 +1022,15 @@ const TraceChain = ({
+       subagentFrames && typeof subagentFrames === "object" ? subagentFrames : {},
+     [subagentFrames],
+   );
++  // Child terminal events that carry a verified, call-bound settlement.
++  const subagentSettlements = useMemo(
++    () =>
++      collectSubagentSettlements([
++        frames,
++        ...Object.values(effectiveSubagentFrames),
++      ]),
++    [frames, effectiveSubagentFrames],
++  );
+   const effectiveSubagentMetaByRunId = useMemo(
+     () =>
+       subagentMetaByRunId && typeof subagentMetaByRunId === "object"
+@@ -1595,10 +1608,30 @@ const TraceChain = ({
+ 
+         /* ── subagent tool calls get special rendering ── */
+         if (SUBAGENT_TOOLS.has(frame.payload?.tool_name)) {
+-          const result = subagentDisplayResult(resultFrame?.payload?.result);
+           const isDelegate = frame.payload.tool_name === "delegate_to_subagent";
+           const isBatch = frame.payload.tool_name === "spawn_worker_batch";
+           const isHandoff = frame.payload.tool_name === "handoff_to_subagent";
++          /* A verified settlement for exactly this call supersedes the
++             original wait marker; its child is its source attempt. */
++          const settlement =
++            isDelegate || isHandoff
++              ? settlementForToolCall(subagentSettlements, frame, frames)
++              : null;
++          const settledMeta = settlement
++            ? effectiveSubagentMetaByRunId[settlement.sourceAttemptId]
++            : null;
++          const result = settlement
++            ? {
++                status: settlement.status,
++                summary: settlement.body?.summary || "",
++                ...(settlement.body?.error ? { error: settlement.body.error } : {}),
++                ...(typeof settledMeta?.subagentId === "string" &&
++                settledMeta.subagentId &&
++                settledMeta.subagentId !== settlement.sourceAttemptId
++                  ? { agent_name: settledMeta.subagentId }
++                  : {}),
++              }
++            : subagentDisplayResult(resultFrame?.payload?.result);
+           const target = args?.target || "worker";
+           const task = args?.task || args?.reason || "";
+           const batchTasks =
+@@ -1641,9 +1674,11 @@ const TraceChain = ({
+                     typeof result?.agent_name === "string"
+                       ? result.agent_name
+                       : "";
+-                  const candidates = agentName
+-                    ? childRunIdsBySubagentId.get(agentName) || []
+-                    : [];
++                  const candidates = settlement
++                    ? [settlement.sourceAttemptId]
++                    : agentName
++                      ? childRunIdsBySubagentId.get(agentName) || []
++                      : [];
+                   const childRunId =
+                     candidates.find((id) => !usedRunIds.has(id)) || "";
+                   if (childRunId) usedRunIds.add(childRunId);
+@@ -1653,7 +1688,7 @@ const TraceChain = ({
+                   const childFrames = childRunId
+                     ? effectiveSubagentFrames[childRunId]
+                     : [];
+-                  if (!agentName && !resultFrame) {
++                  if (!agentName && !resultFrame && !settlement) {
+                     return [];
+                   }
+                   return [
+@@ -2542,6 +2577,7 @@ const TraceChain = ({
+     isStreaming,
+     isCancelled,
+     cancelledApprovalIds,
++    subagentSettlements,
+     bubbleOwnsLiveText,
+     messageId,
+     lifecycleCallKeyForFrame,

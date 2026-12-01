@@ -1,0 +1,3811 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:pupu:plugin-host:1.0.0",
+  "title": "PuPu Host contract v1 / bounded #426 probe registry",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$"
+    },
+    "UUID": {
+      "type": "string",
+      "minLength": 36,
+      "maxLength": 36,
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "Hash": {
+      "type": "string",
+      "minLength": 71,
+      "maxLength": 71,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "Handle": {
+      "type": "string",
+      "minLength": 22,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9_-]{22,128}$"
+    },
+    "Revision": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20,
+      "pattern": "^(0|[1-9][0-9]{0,19})$"
+    },
+    "Version": {
+      "type": "string",
+      "minLength": 5,
+      "maxLength": 17,
+      "pattern": "^(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})\\.(0|[1-9][0-9]{0,4})$"
+    },
+    "FeatureId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9.-]{0,63}$"
+    },
+    "Json": {
+      "type": [
+        "object",
+        "array",
+        "string",
+        "number",
+        "boolean",
+        "null"
+      ]
+    },
+    "StorageKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "Base64": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 87384,
+      "pattern": "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$"
+    },
+    "Text": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 32768
+    },
+    "Name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^/\\\\\\x00-\\x1f\\x7f]+$"
+    },
+    "OperationKey": {
+      "type": "object",
+      "properties": {
+        "epoch": {
+          "$ref": "#/$defs/UUID"
+        },
+        "nonce": {
+          "$ref": "#/$defs/UUID"
+        }
+      },
+      "required": [
+        "epoch",
+        "nonce"
+      ],
+      "additionalProperties": false
+    },
+    "Limits": {
+      "type": "object",
+      "properties": {
+        "frameBytes": {
+          "const": 262144
+        },
+        "queueBytes": {
+          "const": 1048576
+        },
+        "pendingRequests": {
+          "const": 8
+        },
+        "controlRequests": {
+          "const": 2
+        },
+        "subscriptions": {
+          "const": 16
+        },
+        "replayEvents": {
+          "const": 256
+        },
+        "replayBytes": {
+          "const": 1048576
+        },
+        "callTimeoutMs": {
+          "const": 30000
+        },
+        "controlTimeoutMs": {
+          "const": 5000
+        },
+        "handleTtlMs": {
+          "const": 600000
+        },
+        "snapshotBytes": {
+          "const": 20971520
+        },
+        "snapshots": {
+          "const": 8
+        }
+      },
+      "required": [
+        "frameBytes",
+        "queueBytes",
+        "pendingRequests",
+        "controlRequests",
+        "subscriptions",
+        "replayEvents",
+        "replayBytes",
+        "callTimeoutMs",
+        "controlTimeoutMs",
+        "handleTtlMs",
+        "snapshotBytes",
+        "snapshots"
+      ],
+      "additionalProperties": false
+    },
+    "Feature": {
+      "enum": [
+        "operation-status.v1",
+        "operation-events.v1",
+        "workspace-read.v1",
+        "draft-write.v1",
+        "attachment.v1",
+        "storage-cas.v1",
+        "ui-notify.v1"
+      ]
+    },
+    "TargetKind": {
+      "enum": [
+        "context",
+        "workspace",
+        "composer",
+        "view"
+      ]
+    },
+    "ProfileOffer": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "$ref": "#/$defs/Version"
+        },
+        "digest": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "version",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "SelectedProfile": {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": "1.0.0"
+        },
+        "digest": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "version",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "InitializeParams": {
+      "type": "object",
+      "properties": {
+        "client": {
+          "type": "object",
+          "properties": {
+            "sdk": {
+              "enum": [
+                "js",
+                "python",
+                "probe"
+              ]
+            },
+            "version": {
+              "$ref": "#/$defs/Id"
+            }
+          },
+          "required": [
+            "sdk",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProfileOffer"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FeatureId"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "requiredFeatures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/FeatureId"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "client",
+        "profiles",
+        "features",
+        "requiredFeatures"
+      ],
+      "additionalProperties": false
+    },
+    "MethodDescriptor": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/HostMethod"
+        },
+        "grant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "targetKind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TargetKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "portability": {
+          "enum": [
+            "pupu_host_only",
+            "agent_portable"
+          ]
+        },
+        "durability": {
+          "enum": [
+            "ephemeral",
+            "durable"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "grant",
+        "targetKind",
+        "portability",
+        "durability"
+      ],
+      "additionalProperties": false
+    },
+    "InitializeResult": {
+      "type": "object",
+      "properties": {
+        "selected": {
+          "$ref": "#/$defs/SelectedProfile"
+        },
+        "session": {
+          "$ref": "#/$defs/Id"
+        },
+        "admissionEpoch": {
+          "$ref": "#/$defs/UUID"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Feature"
+          },
+          "minItems": 0,
+          "maxItems": 64,
+          "uniqueItems": true
+        },
+        "methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MethodDescriptor"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "handle": {
+                "$ref": "#/$defs/Handle"
+              },
+              "kind": {
+                "$ref": "#/$defs/TargetKind"
+              },
+              "expiresAtMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "handle",
+              "kind",
+              "expiresAtMs"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "limits": {
+          "$ref": "#/$defs/Limits"
+        }
+      },
+      "required": [
+        "selected",
+        "session",
+        "admissionEpoch",
+        "features",
+        "methods",
+        "targets",
+        "limits"
+      ],
+      "additionalProperties": false
+    },
+    "context_readArgs": {
+      "type": "object",
+      "properties": {
+        "part": {
+          "enum": [
+            "selection",
+            "composer",
+            "messages"
+          ]
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "maxBytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768
+        }
+      },
+      "required": [
+        "part",
+        "cursor",
+        "maxBytes"
+      ],
+      "additionalProperties": false
+    },
+    "context_readResult": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/Id"
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": {
+                "$ref": "#/$defs/Id"
+              },
+              "role": {
+                "enum": [
+                  "user",
+                  "assistant",
+                  "tool",
+                  "none"
+                ]
+              },
+              "offsetBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "text": {
+                "$ref": "#/$defs/Text"
+              },
+              "endOfItem": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "itemId",
+              "role",
+              "offsetBytes",
+              "text",
+              "endOfItem"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 1024
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "snapshot",
+        "revision",
+        "pieces",
+        "nextCursor"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_listArgs": {
+      "type": "object",
+      "properties": {
+        "directory": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "directory",
+        "cursor",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_listResult": {
+      "type": "object",
+      "properties": {
+        "snapshot": {
+          "$ref": "#/$defs/Id"
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "resource": {
+                "$ref": "#/$defs/Handle"
+              },
+              "name": {
+                "$ref": "#/$defs/Name"
+              },
+              "kind": {
+                "enum": [
+                  "file",
+                  "directory"
+                ]
+              }
+            },
+            "required": [
+              "resource",
+              "name",
+              "kind"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 200
+        },
+        "nextCursor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "snapshot",
+        "entries",
+        "nextCursor"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_readArgs": {
+      "type": "object",
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/Handle"
+        },
+        "revision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10485760
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768
+        }
+      },
+      "required": [
+        "resource",
+        "revision",
+        "offset",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "workspace_readResult": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/Hash"
+        },
+        "base64": {
+          "$ref": "#/$defs/Base64"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10485760
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10485760
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "chunkSha256": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "revision",
+        "base64",
+        "offset",
+        "nextOffset",
+        "eof",
+        "chunkSha256"
+      ],
+      "additionalProperties": false
+    },
+    "composer_insertArgs": {
+      "type": "object",
+      "properties": {
+        "expectedRevision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Handle"
+          },
+          "minItems": 0,
+          "maxItems": 16,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "expectedRevision",
+        "text",
+        "attachments"
+      ],
+      "additionalProperties": false
+    },
+    "composer_insertResult": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_createArgs": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Name"
+        },
+        "mediaType": {
+          "enum": [
+            "text/plain",
+            "application/json",
+            "application/octet-stream"
+          ]
+        },
+        "base64": {
+          "$ref": "#/$defs/Base64"
+        }
+      },
+      "required": [
+        "name",
+        "mediaType",
+        "base64"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_createResult": {
+      "type": "object",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/Handle"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Hash"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "expiresAtMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "attachment",
+        "sha256",
+        "size",
+        "expiresAtMs"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_readArgs": {
+      "type": "object",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/Handle"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 32768
+        }
+      },
+      "required": [
+        "attachment",
+        "offset",
+        "limit"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_readResult": {
+      "type": "object",
+      "properties": {
+        "base64": {
+          "$ref": "#/$defs/Base64"
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65536
+        },
+        "nextOffset": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 65536
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eof": {
+          "type": "boolean"
+        },
+        "sha256": {
+          "$ref": "#/$defs/Hash"
+        }
+      },
+      "required": [
+        "base64",
+        "offset",
+        "nextOffset",
+        "eof",
+        "sha256"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_releaseArgs": {
+      "type": "object",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/Handle"
+        }
+      },
+      "required": [
+        "attachment"
+      ],
+      "additionalProperties": false
+    },
+    "attachment_releaseResult": {
+      "type": "object",
+      "properties": {
+        "released": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "released"
+      ],
+      "additionalProperties": false
+    },
+    "storage_getArgs": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/StorageKey"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "storage_getResult": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "found": {
+              "const": false
+            },
+            "revision": {
+              "$ref": "#/$defs/Revision"
+            }
+          },
+          "required": [
+            "found",
+            "revision"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "found": {
+              "const": true
+            },
+            "revision": {
+              "$ref": "#/$defs/Revision"
+            },
+            "value": {
+              "$ref": "#/$defs/Json"
+            }
+          },
+          "required": [
+            "found",
+            "revision",
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "storage_putArgs": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/StorageKey"
+        },
+        "value": {
+          "$ref": "#/$defs/Json"
+        },
+        "expectedRevision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "key",
+        "value",
+        "expectedRevision"
+      ],
+      "additionalProperties": false
+    },
+    "storage_putResult": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "storage_deleteArgs": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/StorageKey"
+        },
+        "expectedRevision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "key",
+        "expectedRevision"
+      ],
+      "additionalProperties": false
+    },
+    "storage_deleteResult": {
+      "type": "object",
+      "properties": {
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        }
+      },
+      "required": [
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "ui_notifyArgs": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "level",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "ui_notifyResult": {
+      "type": "object",
+      "properties": {
+        "notification": {
+          "$ref": "#/$defs/Id"
+        }
+      },
+      "required": [
+        "notification"
+      ],
+      "additionalProperties": false
+    },
+    "HostMethod": {
+      "enum": [
+        "context.read",
+        "workspace.list",
+        "workspace.read",
+        "composer.insert",
+        "attachment.create",
+        "attachment.read",
+        "attachment.release",
+        "storage.get",
+        "storage.put",
+        "storage.delete",
+        "ui.notify"
+      ]
+    },
+    "CallParams": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "context.read"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/context_readArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "workspace.list"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/workspace_listArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "workspace.read"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/workspace_readArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "composer.insert"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/composer_insertArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "attachment.create"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/attachment_createArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "attachment.read"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/attachment_readArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "attachment.release"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/attachment_releaseArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "storage.get"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/storage_getArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "storage.put"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/storage_putArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "storage.delete"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/storage_deleteArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "$ref": "#/$defs/OperationKey"
+            },
+            "method": {
+              "const": "ui.notify"
+            },
+            "target": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Handle"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "args": {
+              "$ref": "#/$defs/ui_notifyArgs"
+            },
+            "timeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "key",
+            "method",
+            "target",
+            "args",
+            "timeoutMs"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "GetParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OperationKey"
+        }
+      },
+      "required": [
+        "key"
+      ],
+      "additionalProperties": false
+    },
+    "CancelParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OperationKey"
+        },
+        "reason": {
+          "enum": [
+            "user",
+            "deadline",
+            "shutdown"
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "SubscribeParams": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/OperationKey"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Handle"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "key",
+        "after"
+      ],
+      "additionalProperties": false
+    },
+    "UnsubscribeParams": {
+      "type": "object",
+      "properties": {
+        "subscription": {
+          "$ref": "#/$defs/Handle"
+        }
+      },
+      "required": [
+        "subscription"
+      ],
+      "additionalProperties": false
+    },
+    "PublicError": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "INVALID_JSON"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "pointer"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "INVALID_REQUEST"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "pointer"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "INVALID_PARAMS"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "pointer": {
+                  "type": "string",
+                  "minLength": 0,
+                  "maxLength": 256
+                }
+              },
+              "required": [
+                "pointer"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "NOT_INITIALIZED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "ALREADY_INITIALIZED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "UNSUPPORTED_METHOD"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "UNSUPPORTED_CAPABILITY"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "UNAUTHORIZED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "FORBIDDEN"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "INVALID_HANDLE"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "STALE_TARGET"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "SNAPSHOT_MISMATCH"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "RESULT_UNAVAILABLE"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "INTERNAL"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "IDEMPOTENCY_CONFLICT"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "OPERATION_UNAVAILABLE"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "RECEIPT_EXPIRED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "STREAM_GAP"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "CANCELLED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "DEADLINE_EXCEEDED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "SERVICE_FAILED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "UNSUPPORTED_PROFILE"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "supported": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Version"
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                }
+              },
+              "required": [
+                "supported"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "CONTRACT_MISMATCH"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "version": {
+                  "const": "1.0.0"
+                }
+              },
+              "required": [
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "REVISION_CONFLICT"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "currentRevision": {
+                  "$ref": "#/$defs/Revision"
+                }
+              },
+              "required": [
+                "currentRevision"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "RESOURCE_EXHAUSTED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "retryAfterMs": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "retryAfterMs"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "OVERLOADED"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 1024
+            },
+            "details": {
+              "type": "object",
+              "properties": {
+                "retryAfterMs": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "retryAfterMs"
+              ],
+              "additionalProperties": false
+            },
+            "diagnosticId": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "action": {
+              "enum": [
+                "none",
+                "retry_safe_read",
+                "query_same_operation",
+                "reinitialize"
+              ]
+            }
+          },
+          "required": [
+            "code",
+            "message",
+            "details",
+            "diagnosticId",
+            "action"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "OperationStatus": {
+      "type": "object",
+      "properties": {
+        "operationId": {
+          "$ref": "#/$defs/Id"
+        },
+        "key": {
+          "$ref": "#/$defs/OperationKey"
+        },
+        "revision": {
+          "$ref": "#/$defs/Revision"
+        },
+        "method": {
+          "$ref": "#/$defs/HostMethod"
+        },
+        "state": {
+          "enum": [
+            "queued",
+            "running",
+            "waiting",
+            "reconciling",
+            "finished"
+          ]
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "enum": [
+                "succeeded",
+                "rejected",
+                "failed",
+                "cancelled"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effectStatus": {
+          "enum": [
+            "none",
+            "not_dispatched",
+            "in_flight",
+            "applied",
+            "not_applied",
+            "unknown"
+          ]
+        },
+        "cancelRequested": {
+          "type": "boolean"
+        },
+        "durability": {
+          "enum": [
+            "ephemeral",
+            "durable"
+          ]
+        }
+      },
+      "required": [
+        "operationId",
+        "key",
+        "revision",
+        "method",
+        "state",
+        "outcome",
+        "effectStatus",
+        "cancelRequested",
+        "durability"
+      ],
+      "additionalProperties": false
+    },
+    "OperationSnapshot": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "$ref": "#/$defs/OperationStatus"
+        },
+        "result": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Json"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "resultAccess": {
+          "enum": [
+            "available",
+            "pending",
+            "redacted",
+            "expired"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "result",
+        "error",
+        "resultAccess"
+      ],
+      "additionalProperties": false
+    },
+    "CancelResult": {
+      "type": "object",
+      "properties": {
+        "disposition": {
+          "enum": [
+            "requested",
+            "already_finished",
+            "not_cancellable"
+          ]
+        },
+        "status": {
+          "$ref": "#/$defs/OperationStatus"
+        }
+      },
+      "required": [
+        "disposition",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "SubscribeResult": {
+      "type": "object",
+      "properties": {
+        "subscription": {
+          "$ref": "#/$defs/Handle"
+        },
+        "cursor": {
+          "$ref": "#/$defs/Handle"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/OperationStatus"
+        }
+      },
+      "required": [
+        "subscription",
+        "cursor",
+        "snapshot"
+      ],
+      "additionalProperties": false
+    },
+    "UnsubscribeResult": {
+      "type": "object",
+      "properties": {
+        "removed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "removed"
+      ],
+      "additionalProperties": false
+    },
+    "host.initializeRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "bootstrap/1"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.initialize"
+        },
+        "params": {
+          "$ref": "#/$defs/InitializeParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.initializeResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "bootstrap/1"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/InitializeResult"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "bootstrap/1"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "host.callRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "1.0.0"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.call"
+        },
+        "params": {
+          "$ref": "#/$defs/CallParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.callResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/OperationSnapshot"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "host.operation.getRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "1.0.0"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.operation.get"
+        },
+        "params": {
+          "$ref": "#/$defs/GetParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.operation.getResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/OperationSnapshot"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "host.operation.cancelRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "1.0.0"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.operation.cancel"
+        },
+        "params": {
+          "$ref": "#/$defs/CancelParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.operation.cancelResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/CancelResult"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "host.operation.subscribeRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "1.0.0"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.operation.subscribe"
+        },
+        "params": {
+          "$ref": "#/$defs/SubscribeParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.operation.subscribeResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/SubscribeResult"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "host.operation.unsubscribeRequest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "profile": {
+          "const": "1.0.0"
+        },
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "method": {
+          "const": "host.operation.unsubscribe"
+        },
+        "params": {
+          "$ref": "#/$defs/UnsubscribeParams"
+        }
+      },
+      "required": [
+        "kind",
+        "profile",
+        "id",
+        "method",
+        "params"
+      ],
+      "additionalProperties": false
+    },
+    "host.operation.unsubscribeResponse": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {
+              "$ref": "#/$defs/UnsubscribeResult"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "response"
+            },
+            "profile": {
+              "const": "1.0.0"
+            },
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/PublicError"
+            }
+          },
+          "required": [
+            "kind",
+            "profile",
+            "id",
+            "ok",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Request": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/host.initializeRequest"
+        },
+        {
+          "$ref": "#/$defs/host.callRequest"
+        },
+        {
+          "$ref": "#/$defs/host.operation.getRequest"
+        },
+        {
+          "$ref": "#/$defs/host.operation.cancelRequest"
+        },
+        {
+          "$ref": "#/$defs/host.operation.subscribeRequest"
+        },
+        {
+          "$ref": "#/$defs/host.operation.unsubscribeRequest"
+        }
+      ]
+    },
+    "WorkerInvoke": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "pupu.worker/1.0"
+        },
+        "kind": {
+          "const": "invoke"
+        },
+        "callId": {
+          "$ref": "#/$defs/Id"
+        },
+        "invocationId": {
+          "$ref": "#/$defs/UUID"
+        },
+        "contributionId": {
+          "$ref": "#/$defs/Id"
+        },
+        "arguments": {
+          "$ref": "#/$defs/Json"
+        },
+        "deadlineAtMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "profile",
+        "kind",
+        "callId",
+        "invocationId",
+        "contributionId",
+        "arguments",
+        "deadlineAtMs"
+      ],
+      "additionalProperties": false
+    },
+    "WorkerReturn": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "pupu.worker/1.0"
+        },
+        "kind": {
+          "const": "return"
+        },
+        "callId": {
+          "$ref": "#/$defs/Id"
+        },
+        "invocationId": {
+          "$ref": "#/$defs/UUID"
+        },
+        "outcome": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "succeeded"
+                },
+                "value": {
+                  "$ref": "#/$defs/Json"
+                },
+                "artifacts": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Handle"
+                  },
+                  "minItems": 0,
+                  "maxItems": 16
+                }
+              },
+              "required": [
+                "status",
+                "value",
+                "artifacts"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "failed"
+                },
+                "error": {
+                  "$ref": "#/$defs/PublicError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "cancelled"
+                },
+                "error": {
+                  "$ref": "#/$defs/PublicError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "status": {
+                  "const": "unknown"
+                },
+                "error": {
+                  "$ref": "#/$defs/PublicError"
+                }
+              },
+              "required": [
+                "status",
+                "error"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "profile",
+        "kind",
+        "callId",
+        "invocationId",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "WorkerCancel": {
+      "type": "object",
+      "properties": {
+        "profile": {
+          "const": "pupu.worker/1.0"
+        },
+        "kind": {
+          "const": "cancel"
+        },
+        "callId": {
+          "$ref": "#/$defs/Id"
+        },
+        "invocationId": {
+          "$ref": "#/$defs/UUID"
+        }
+      },
+      "required": [
+        "profile",
+        "kind",
+        "callId",
+        "invocationId"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "registry": {
+    "context.read": {
+      "args": {
+        "$ref": "#/$defs/context_readArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/context_readResult"
+      },
+      "grant": "context.read",
+      "targetKind": "context",
+      "durability": "ephemeral",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    },
+    "workspace.list": {
+      "args": {
+        "$ref": "#/$defs/workspace_listArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/workspace_listResult"
+      },
+      "grant": "workspace.read",
+      "targetKind": "workspace",
+      "durability": "ephemeral",
+      "portability": "agent_portable",
+      "probeImplemented": false
+    },
+    "workspace.read": {
+      "args": {
+        "$ref": "#/$defs/workspace_readArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/workspace_readResult"
+      },
+      "grant": "workspace.read",
+      "targetKind": "workspace",
+      "durability": "ephemeral",
+      "portability": "agent_portable",
+      "probeImplemented": true
+    },
+    "composer.insert": {
+      "args": {
+        "$ref": "#/$defs/composer_insertArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/composer_insertResult"
+      },
+      "grant": "composer.write",
+      "targetKind": "composer",
+      "durability": "durable",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    },
+    "attachment.create": {
+      "args": {
+        "$ref": "#/$defs/attachment_createArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/attachment_createResult"
+      },
+      "grant": "attachments.create",
+      "targetKind": "composer",
+      "durability": "durable",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    },
+    "attachment.read": {
+      "args": {
+        "$ref": "#/$defs/attachment_readArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/attachment_readResult"
+      },
+      "grant": "attachments.read",
+      "targetKind": "composer",
+      "durability": "ephemeral",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    },
+    "attachment.release": {
+      "args": {
+        "$ref": "#/$defs/attachment_releaseArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/attachment_releaseResult"
+      },
+      "grant": "attachments.release",
+      "targetKind": "composer",
+      "durability": "durable",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    },
+    "storage.get": {
+      "args": {
+        "$ref": "#/$defs/storage_getArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/storage_getResult"
+      },
+      "grant": "storage.read",
+      "targetKind": null,
+      "durability": "ephemeral",
+      "portability": "agent_portable",
+      "probeImplemented": true
+    },
+    "storage.put": {
+      "args": {
+        "$ref": "#/$defs/storage_putArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/storage_putResult"
+      },
+      "grant": "storage.write",
+      "targetKind": null,
+      "durability": "durable",
+      "portability": "agent_portable",
+      "probeImplemented": true
+    },
+    "storage.delete": {
+      "args": {
+        "$ref": "#/$defs/storage_deleteArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/storage_deleteResult"
+      },
+      "grant": "storage.write",
+      "targetKind": null,
+      "durability": "durable",
+      "portability": "agent_portable",
+      "probeImplemented": true
+    },
+    "ui.notify": {
+      "args": {
+        "$ref": "#/$defs/ui_notifyArgs"
+      },
+      "result": {
+        "$ref": "#/$defs/ui_notifyResult"
+      },
+      "grant": "ui.notify",
+      "targetKind": "view",
+      "durability": "durable",
+      "portability": "pupu_host_only",
+      "probeImplemented": false
+    }
+  },
+  "limits": {
+    "frameBytes": 262144,
+    "queueBytes": 1048576,
+    "pendingRequests": 8,
+    "controlRequests": 2,
+    "subscriptions": 16,
+    "replayEvents": 256,
+    "replayBytes": 1048576,
+    "callTimeoutMs": 30000,
+    "controlTimeoutMs": 5000,
+    "handleTtlMs": 600000,
+    "snapshotBytes": 20971520,
+    "snapshots": 8
+  },
+  "probeFeatures": [
+    "operation-status.v1",
+    "storage-cas.v1",
+    "workspace-read.v1"
+  ],
+  "rpcMethods": {
+    "host.initialize": {
+      "params": {
+        "$ref": "#/$defs/InitializeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/InitializeResult"
+      }
+    },
+    "host.call": {
+      "params": {
+        "$ref": "#/$defs/CallParams"
+      },
+      "result": {
+        "$ref": "#/$defs/OperationSnapshot"
+      }
+    },
+    "host.operation.get": {
+      "params": {
+        "$ref": "#/$defs/GetParams"
+      },
+      "result": {
+        "$ref": "#/$defs/OperationSnapshot"
+      }
+    },
+    "host.operation.cancel": {
+      "params": {
+        "$ref": "#/$defs/CancelParams"
+      },
+      "result": {
+        "$ref": "#/$defs/CancelResult"
+      }
+    },
+    "host.operation.subscribe": {
+      "params": {
+        "$ref": "#/$defs/SubscribeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/SubscribeResult"
+      }
+    },
+    "host.operation.unsubscribe": {
+      "params": {
+        "$ref": "#/$defs/UnsubscribeParams"
+      },
+      "result": {
+        "$ref": "#/$defs/UnsubscribeResult"
+      }
+    }
+  }
+}

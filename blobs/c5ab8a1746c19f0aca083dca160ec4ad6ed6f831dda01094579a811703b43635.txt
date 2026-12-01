@@ -1,0 +1,5 @@
+from pathlib import Path
+import subprocess,os,json
+r=Path('/Users/red/Desktop/GITRepo/ticket-459-ui-retest-20261124')
+env={'PATH':os.environ['PATH'],'HOME':str(r/'home'),'TMPDIR':str(r/'temp'),'LANG':'en_US.UTF-8','USER':'red','LOGNAME':'red','SHELL':'/bin/zsh','ELECTRON_START_URL':'http://localhost:2912/#','NODE_ENV':'development','PYTHONPATH':str(r/'guard'),'UNCHAIN_PYTHON_BIN':str(r/'guard/python'),'UNCHAIN_SOURCE_PATH':str(r/'app/.venv/lib/python3.12/site-packages'),'UNCHAIN_PROVIDER':'openai','UNCHAIN_MODEL':'gpt-4.1','PUPU_FEATURE_MEMORY_V2':'all','PUPU_MEMORY_V2_MODE':'off','UNCHAIN_DATA_DIR':str(r/'workspace/runtime-data'),'PUPU_SESSION_GUARD_DIAGNOSTICS':'1'}
+f=(r/'evidence/electron-v4.log').open('a');p=subprocess.Popen([str(r/'app/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'),str(r/'guard')],env=env,cwd=r/'app',stdout=f,stderr=subprocess.STDOUT,start_new_session=True);print(p.pid)

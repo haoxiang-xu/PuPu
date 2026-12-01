@@ -1,0 +1,242 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer.test.js b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer.test.js
+new file mode 100644
+index 0000000..4454c2c
+--- /dev/null
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer_producer.test.js
+@@ -0,0 +1,236 @@
++import React from "react";
++import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
++import AgentExplorer from "./agent_explorer";
++import capture from "./agent_explorer_producer_capture.json";
++import { api } from "../../../../SERVICEs/api";
++import { getFolderState, resetAgentFolderStorageForTests, setFolderState } from "../../../../SERVICEs/agent_folder_storage";
++
++/* Real producer → strict consumer for the Agents explorer.
++ *
++ * `agent_explorer_producer_capture.json` was produced on 2026-10-22 by
++ * native-advanced/explorer-01/tools/capture_explorer_producer.py: the PuPu
++ * sidecar's real Flask routes and its real boot migration, run offline by the
++ * fixed-pair interpreter in an isolated home holding five legacy recipe files
++ * (two valid, one broken, two sharing one name). Nothing in it is hand-built.
++ *
++ * Everything between that answer and the explorer is the shipped code: Main's
++ * request builder (which must rebuild exactly the HTTP request the capture
++ * sent), Main's closed response reader and IPC reply, the preload bridge and
++ * the renderer facade with its strict refusal check. The IPC is the only
++ * fake, and it is strict: a command the capture has no answer for fails the
++ * test, and every write and list must arrive in the captured order. The
++ * explorer's widgets are drawn by probes; the data path is not. */
++
++const { createMisoBridge } = require("../../../../../electron/preload/bridges/unchain_bridge");
++const { CHANNELS } = require("../../../../../electron/shared/channels");
++const { createSkeletonResourceReply } = require("../../../../../electron/shared/skeleton_resource_transport");
++const { readSkeletonResourceResponse } = require("../../../../../electron/main/services/unchain/skeleton_resource_response");
++const { buildSkeletonResourceRequest } = require("../../../../../electron/main/services/unchain/service");
++
++jest.mock("../../../../BUILTIN_COMPONENTs/explorer/explorer", () => function MockExplorer(props) {
++  const { data, root } = props;
++  const draw = (id) => {
++    const node = data[id];
++    if (!node) return null;
++    const { children: childIds = [] } = node;
++    return (
++      <div key={id} data-testid={`row-${id}`}>
++        <button type="button" data-testid={`open-${id}`} onClick={node.on_click}>{node.custom_label || node.label}</button>
++        {node.on_context_menu && (
++          <button type="button" data-testid={`menu-${id}`}
++            onClick={() => node.on_context_menu(node, { preventDefault() {}, stopPropagation() {}, clientX: 1, clientY: 2 })}>menu</button>
++        )}
++        {childIds.map(draw)}
++      </div>
++    );
++  };
++  return <div data-testid={props.draggable ? "main-tree" : "side-tree"}>{(root || []).map(draw)}</div>;
++});
++jest.mock("../../../../BUILTIN_COMPONENTs/context_menu/context_menu", () => function MockMenu({ visible, items }) {
++  if (!visible) return null;
++  return <div data-testid="context-menu">{items.filter((item) => item.label).map((item) => (
++    <button key={item.label} type="button" disabled={item.disabled} onClick={item.onClick}>{item.label}</button>
++  ))}</div>;
++});
++jest.mock("../../../../BUILTIN_COMPONENTs/modal/modal", () => function MockModal({ open, children }) {
++  return open ? <div data-testid="modal">{children}</div> : null;
++});
++jest.mock("../../../../BUILTIN_COMPONENTs/input/button", () => function MockButton({ label, ariaLabel, onClick, disabled }) {
++  return <button type="button" aria-label={ariaLabel} disabled={disabled} onClick={onClick}>{label || ariaLabel}</button>;
++});
++
++const SCOPE = "user:agent_recipes";
++const step = (label) => {
++  const found = capture.steps.filter((entry) => entry.label === label);
++  if (found.length !== 1) throw new Error(`capture has ${found.length} steps labelled ${label}`);
++  return found[0];
++};
++const answer = (label) => JSON.parse(step(label).body_text);
++const canonical = (value) => JSON.stringify(value, (key, inner) =>
++  inner && typeof inner === "object" && !Array.isArray(inner)
++    ? Object.fromEntries(Object.keys(inner).sort().map((k) => [k, inner[k]])) : inner);
++
++/* The strict IPC. `ordered` must arrive exactly in order. Resolve answers are
++   reads of the migrated state, so they may be asked any number of times —
++   but only before the first write, after which the captured answers would be
++   stale and asking again is a failure. */
++function strictIpc(ordered) {
++  const queue = ordered.map(step);
++  const reads = new Map(capture.steps.filter((entry) => entry.action === "resolve")
++    .map((entry) => [canonical([entry.action, entry.payload]), entry]));
++  const state = { wrote: false, unexpected: [], served: [] };
++  const serve = async (entry) => {
++    expect(buildSkeletonResourceRequest(entry.action, entry.payload)).toStrictEqual(entry.request);
++    state.served.push(entry.label);
++    return createSkeletonResourceReply(() => readSkeletonResourceResponse({
++      status: entry.status,
++      ok: entry.status >= 200 && entry.status < 300,
++      text: async () => entry.body_text,
++    }));
++  };
++  const invoke = async (channel, command) => {
++    const key = canonical([command?.action, command?.payload]);
++    if (channel !== CHANNELS.UNCHAIN.SKELETON_RESOURCE_COMMAND ||
++        Object.keys(command || {}).sort().join() !== "action,payload") {
++      state.unexpected.push({ channel, command });
++      throw new Error("unexpected IPC");
++    }
++    if (command.action === "resolve" && !state.wrote && reads.has(key)) return serve(reads.get(key));
++    const next = queue[0];
++    if (!next || canonical([next.action, next.payload]) !== key) {
++      state.unexpected.push(command);
++      throw new Error(`unexpected command ${key}; next captured is ${next ? next.label : "nothing"}`);
++    }
++    queue.shift();
++    if (next.action !== "list") state.wrote = true;
++    return serve(next);
++  };
++  return { ipc: { invoke }, state, remaining: () => queue.map((entry) => entry.label) };
++}
++
++const install = (ordered) => {
++  const wire = strictIpc(ordered);
++  window.unchainAPI = createMisoBridge(wire.ipc, {});
++  return wire;
++};
++const openMenu = (rowId) => fireEvent.click(screen.getByTestId(`menu-${rowId}`));
++const menuItem = (label) => within(screen.getByTestId("context-menu")).getByRole("button", { name: label });
++const id = (name) => {
++  const found = answer("list-initial").resources.filter((item) => item.name === name);
++  if (found.length !== 1) throw new Error(`${found.length} listed ${name}`);
++  return found[0].id;
++};
++const props = (extra) => ({
++  recipes: ["Default", "Writer", "Ghost", "Shared"].map((name) => ({ name })),
++  activeId: null, activeLegacyName: null, newDraft: null, activeDirty: false,
++  onSelect: jest.fn(), onSelectLegacy: jest.fn(), onCreate: jest.fn(), onActiveChanged: jest.fn(),
++  isDark: false, ...extra,
++});
++
++beforeEach(() => {
++  localStorage.clear();
++  delete window.settingsStorageAPI;
++  resetAgentFolderStorageForTests();
++});
++afterEach(() => {
++  delete window.unchainAPI;
++  jest.restoreAllMocks();
++});
++
++test("the capture is what this test assumes it is", () => {
++  expect(capture.boot_migration.map((item) => [item.source_file, item.stage, item.error ? item.error.code : null])).toEqual([
++    ["Default.recipe", "active", null],
++    ["Ghost.recipe", "failed", "invalid_json"],
++    ["Shared-one.recipe", "active", null],
++    ["Shared-two.recipe", "failed", "legacy_name_ambiguous"],
++    ["Writer.recipe", "active", null],
++  ]);
++  // Both same-name sources are listed as Agents of their own: that is why an
++  // ambiguous name counts as migrated and is never placed by a guess.
++  expect(answer("list-initial").resources.filter((item) => item.name === "Shared")).toHaveLength(2);
++  expect([step("resolve-ghost").status, answer("resolve-ghost").error.code]).toEqual([404, "resource_missing"]);
++  expect([step("resolve-shared").status, answer("resolve-shared").error.code]).toEqual([409, "legacy_name_ambiguous"]);
++});
++
++test("real answers drive the explorer: migration, the not-migrated group, rename, duplicate, archive, restore", async () => {
++  const writer = id("Writer");
++  const copyId = capture.steps.find((entry) => entry.label === "duplicate").payload.new_id;
++  jest.spyOn(window.crypto, "getRandomValues").mockImplementation((bytes) => bytes.fill(0x11));
++  setFolderState({
++    folders: { f_work: { id: "f_work", name: "Work", parentId: null, childFolderIds: [], expanded: true } },
++    folderOrder: ["f_work"],
++    recipeFolder: { Writer: "f_work", Shared: "f_work", Ghost: "f_work" },
++  });
++  const wire = install([
++    "list-initial", "rename-fresh", "list-after-rename", "duplicate", "list-after-duplicate",
++    "archive", "list-after-archive", "restore", "list-after-restore",
++  ]);
++  const p = props();
++  render(<AgentExplorer {...p} />);
++
++  // Migrated recipes are their Agents; the broken one stays reachable; the
++  // same-name pair is two Agents and is not listed again.
++  const notMigrated = await screen.findByTestId("row-legacy:Ghost");
++  expect(within(screen.getByTestId("side-tree")).getAllByRole("button", { name: /Ghost|Default|Writer|Shared/ })
++    .map((button) => button.textContent)).toEqual(["Ghost"]);
++  expect(notMigrated).toBeInTheDocument();
++  await waitFor(() => expect(getFolderState().resourceMigration).toStrictEqual({ version: 1, mapped: 1, unresolved: ["Shared", "Ghost"] }));
++  expect(getFolderState().resourceFolder).toStrictEqual({ [writer]: "f_work" });
++  expect(within(screen.getByTestId("row-folder:f_work")).getByTestId(`row-resource:${writer}`)).toBeInTheDocument();
++  expect(screen.getAllByText("Shared")).toHaveLength(2);
++
++  // Rename, with the token the real list handed out.
++  openMenu(`resource:${writer}`);
++  fireEvent.click(menuItem("Rename"));
++  const input = within(screen.getByTestId(`row-resource:${writer}`)).getByRole("textbox");
++  fireEvent.change(input, { target: { value: "Writer Prime" } });
++  fireEvent.keyDown(input, { key: "Enter" });
++  expect(await screen.findByText("Writer Prime")).toBeInTheDocument();
++
++  // Duplicate lands beside its source, under the id the store accepted.
++  openMenu(`resource:${writer}`);
++  fireEvent.click(menuItem("Duplicate"));
++  await waitFor(() => expect(p.onSelect).toHaveBeenCalledWith(copyId));
++  expect(within(screen.getByTestId("row-folder:f_work")).getByTestId(`row-resource:${copyId}`)).toHaveTextContent("Writer Prime copy");
++  expect(getFolderState().resourceFolder[copyId]).toBe("f_work");
++
++  // Archive leaves the main tree for Archived; Restore brings it back.
++  openMenu(`resource:${copyId}`);
++  fireEvent.click(menuItem("Archive"));
++  fireEvent.click(within(screen.getByTestId("modal")).getByRole("button", { name: "Archive" }));
++  expect(await screen.findByTestId(`row-archived:${copyId}`)).toBeInTheDocument();
++  expect(screen.queryByTestId(`row-resource:${copyId}`)).toBeNull();
++  openMenu(`archived:${copyId}`);
++  fireEvent.click(menuItem("Restore"));
++  expect(await screen.findByTestId(`row-resource:${copyId}`)).toBeInTheDocument();
++
++  await waitFor(() => expect(wire.remaining()).toEqual([]));
++  expect(wire.state.unexpected).toEqual([]);
++  expect(screen.queryByRole("alert")).toBeNull();
++});
++
++test("a real stale-token refusal reaches the author as a conflict, and the list is re-read", async () => {
++  const writer = id("Writer");
++  const wire = install(["list-initial", "rename-stale", "list-after-rename"]);
++  render(<AgentExplorer {...props({ recipes: [] })} />);
++  await screen.findByTestId(`row-resource:${writer}`);
++  openMenu(`resource:${writer}`);
++  fireEvent.click(menuItem("Rename"));
++  const input = within(screen.getByTestId(`row-resource:${writer}`)).getByRole("textbox");
++  fireEvent.change(input, { target: { value: "Too late" } });
++  fireEvent.keyDown(input, { key: "Enter" });
++  expect(await screen.findByRole("alert")).toHaveTextContent("changed elsewhere");
++  expect(await screen.findByText("Writer Prime")).toBeInTheDocument();
++  expect(wire.remaining()).toEqual([]);
++  expect(wire.state.unexpected).toEqual([]);
++});
++
++test("the same refusal through the facade keeps its code, path and status", async () => {
++  install(["rename-stale"]);
++  const stale = step("rename-stale").payload;
++  await act(async () => {
++    await expect(api.unchain.renameSkeletonResource(stale.resource_id, stale.name, stale.expected_edit_token))
++      .rejects.toMatchObject({ code: "edit_conflict", path: ["expected_edit_token"], status: 409 });
++  });
++  expect(SCOPE).toBe(step("resolve-ghost").payload.source_scope);
++});

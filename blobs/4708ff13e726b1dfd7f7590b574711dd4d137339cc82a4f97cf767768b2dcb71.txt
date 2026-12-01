@@ -1,0 +1,63 @@
+diff --git a/electron/main/services/run_bundle_storage/register_handlers.js b/electron/main/services/run_bundle_storage/register_handlers.js
+new file mode 100644
+index 0000000..bba7f90
+--- /dev/null
++++ b/electron/main/services/run_bundle_storage/register_handlers.js
+@@ -0,0 +1,57 @@
++const { CHANNELS } = require("../../../shared/channels");
++
++const registerRunBundleStorageHandlers = ({
++  ipcMain,
++  runBundleStorageService,
++} = {}) => {
++  if (!ipcMain || !runBundleStorageService) {
++    throw new Error("registerRunBundleStorageHandlers: missing dependencies");
++  }
++
++  ipcMain.handle(
++    CHANNELS.RUN_BUNDLE_STORAGE.UPSERT,
++    async (_event, payload = {}) => {
++      try {
++        return runBundleStorageService.upsertRunBundle(payload.bundle);
++      } catch (error) {
++        console.warn(
++          "[run-bundle-storage] upsert failed:",
++          error.code || "run_bundle_storage_error",
++        );
++        throw error;
++      }
++    },
++  );
++
++  ipcMain.handle(
++    CHANNELS.RUN_BUNDLE_STORAGE.QUERY,
++    async (_event, payload = {}) => {
++      try {
++        return runBundleStorageService.queryRunBundles(payload.query);
++      } catch (error) {
++        console.warn(
++          "[run-bundle-storage] query failed:",
++          error.code || "run_bundle_storage_error",
++        );
++        throw error;
++      }
++    },
++  );
++
++  ipcMain.handle(
++    CHANNELS.RUN_BUNDLE_STORAGE.CLEAR,
++    async (_event, payload = {}) => {
++      try {
++        return runBundleStorageService.clearRunBundles(payload.options);
++      } catch (error) {
++        console.warn(
++          "[run-bundle-storage] clear failed:",
++          error.code || "run_bundle_storage_error",
++        );
++        throw error;
++      }
++    },
++  );
++};
++
++module.exports = { registerRunBundleStorageHandlers };

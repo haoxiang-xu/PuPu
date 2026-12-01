@@ -1,0 +1,22 @@
+diff --git a/docs/implementation/ticket-329-evidence/live-wire-summary.json b/docs/implementation/ticket-329-evidence/live-wire-summary.json
+new file mode 100644
+index 0000000..3f69a65
+--- /dev/null
++++ b/docs/implementation/ticket-329-evidence/live-wire-summary.json
+@@ -0,0 +1,16 @@
++[
++  {
++    "turn": 1,
++    "bodySha256": "7498275c66217edf9a9b410467276d9fc670e9da0ca91a60eefd5b8d69f9cc5f",
++    "exactBodyOccurrences": 1,
++    "identityPresent": true,
++    "model": "gpt-4.1"
++  },
++  {
++    "turn": 2,
++    "bodySha256": "7498275c66217edf9a9b410467276d9fc670e9da0ca91a60eefd5b8d69f9cc5f",
++    "exactBodyOccurrences": 1,
++    "identityPresent": true,
++    "model": "gpt-4.1"
++  }
++]

@@ -1,0 +1,16 @@
+# #357 / #356 accepted trace display carry-forward
+
+Base: exact reviewed combined tree4e1b56427abe233448e3759d8bef8defd9750d86. Independent clone pupu-357-trace-carry; no commit/push/merge or release qualification. The frozen source and original evidence remain unchanged.
+
+The accepted six-path F-TRACE-02 patch86b3393f85850bb5d98bafb842b83474a754852e154526a7014aebe660662207 was omitted by composition. Base TraceChain equals known pre-fix blob4db3325f; display helper is absent. Import exactly the accepted two product files, fixture/two tests and historical plan. F-TRACE-01 is already fixed by wheela166; do not change runtime behavior or the wheel for this display repair.
+
+BC-AR-001: real V4 native subagent result (existing OPEN artifact envelope or direct legacy object) → actual Main/preload trace frames → subagent-only TraceChain card. A complete inline UTF-8 JSON object may be projected for display; malformed/truncated/non-inline/nonobject previews remain unchanged. No fetch, new wire fields, generic tool projection or durable mutation. Preserve raw event/artifact identity. Exact source/app/binary98e3/wheela166/imported manifestf6 must be identified before claiming new deployed evidence.
+
+SEQ-AR-001: normal selected-resource send → parent tool delegation → child End → parent continuation/End → settled completed child card → second same-chat normal send and correct Journal context. Match root/child attempt, artifact content hash, root final and terminal identities. Retained restart/approval/cancel controls are applicable regressions; unchanged old evidence is not labeled a new current-desktop pass.
+
+AC-AR-001: accepted true producer fixture red against4e1 implementation (6 failures, direct legacy control passes); exact imported bytes green; malformed/truncated/Unicode/failed/cancelled/worker batch/handoff guards.
+AC-AR-002: targeted trace consumers plus inherited native-approval/G1 and Hooks tests/build; fresh private compiled app and exact reused sidecar/wheel needed for new desktop claim. Current desktop status remains NOT_RUN until actually measured. No real provider/key, no ordinary HOME/library, no Chromium sandbox-disable switch.
+
+Own-clone graph built before import. TraceChain upstream UNKNOWN/0 is unresolved; text confirms lazy ordinary chat, character chat, recursive child and UI-testing runners. New helper/test helper pre-import lookups not-found/UNKNOWN; exact path text inventory confirms they are new. No graph-risk waiver. Subsequent full diff and base4e1 comparison are reported separately; no commit is planned.
+
+Independent Hooks review H-4 (after replacement hiding denial), cancelled-tool Pending and sidecar PID provenance observations remain separate. This subagent successful-result display patch does not fix those or complete Builder/CP17/#357. Follow-up readiness ledger remains outside frozen candidates.

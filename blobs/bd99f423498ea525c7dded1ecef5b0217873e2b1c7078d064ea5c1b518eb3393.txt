@@ -1,0 +1,31 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+index f1a815f..50366a5 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+@@ -350,6 +350,26 @@ export async function publish_workflow(workflow_id, expected_edit_token) {
+   return result;
+ }
+ 
++/* ── Importing one resource with its Code (#357) ───────────────────────
++ *
++ * The host's transfer interface, through the strict facade: its closed
++ * capability first, then one import of the file's text exactly as read, with
++ * an explicit local Python for every owned Code node. There is no fallback:
++ * an old or mismatched host leaves import unavailable with its own reason,
++ * and a refusal keeps the host's code, path and message. */
++export async function transfer_capabilities() {
++  return call("getManagedSkeletonTransferCapabilities", (method) => method());
++}
++
++export async function import_resource(payload) {
++  const result = await call("importManagedSkeletonResource", (method) => method(payload));
++  /* A stored resource is a change to what the library lists. */
++  if (result.ok && result.data && result.data.resource) {
++    emitSkeletonLibraryRefresh({ reason: "imported", resource_id: result.data.resource.id });
++  }
++  return result;
++}
++
+ export function edit_conflict_message(error) {
+   return error && error.code === "edit_conflict"
+     ? "This Agent was changed elsewhere since it was opened. Reload it before saving, or the other edit would be replaced."

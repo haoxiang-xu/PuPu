@@ -1,0 +1,85 @@
+/* Independent consumer probes; real controls and panels, no product changes. */
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { ConfigContext } from '../../../../CONTAINERs/config/context';
+import ToolCallSection from '../recipes_page/detail_panel/tool_call_section';
+import SkillReadSection from '../recipes_page/detail_panel/skill_read_section';
+import { api } from '../../../../SERVICEs/api';
+import toolCapture from '../recipes_page/tool_call_capture.json';
+import skillCapture from '../recipes_page/skill_read_capture.json';
+const fs = require('fs');
+const report = '/Users/red/.codex/artifacts/pupu-356/352-independent-review-c-20261023/authoring-observations-original.jsonl';
+jest.mock('../../../../SERVICEs/api', () => ({ api: { unchain: {} } }));
+jest.mock('../../../../SERVICEs/plugin_skill_sync', () => ({ readSkillsIncludeUserDirsSetting: () => true }));
+const catalog = JSON.parse(toolCapture.catalog_v2.body_text);
+const schemas = JSON.parse(toolCapture.core_schemas.body_text);
+const inventory = JSON.parse(skillCapture.inventory.body_text);
+const identity = (({source, source_id, name}) => ({source, source_id, name}))(inventory.skills[0]);
+const lit = (name, value) => ({name, value: {kind:'literal',value},missing:'error'});
+const ref = (name) => ({name,value:{kind:'ref',node_id:'start',path:['message']},missing:'error'});
+let latest, writes;
+function Harness({type='tool_call', inputs=[], skill}) {
+  const [doc,setDoc] = useState({schema_version:1,kind:'agent',id:'review-agent',name:'Review agent',nodes:[
+    {id:'start',type:'start',config:{execution:{outputs:[{name:'message',source:{kind:'result',path:['message']}}]}}},
+    {id:'step',type,config:{execution:{inputs,outputs:[]},...(type==='tool_call'?{tool:{name:'read',on_error:'continue',approval_timeout_ms:60000}}:{skill})}},
+    {id:'end',type:'end',config:{execution:{inputs:[],outputs:[]}}}
+  ],edges:[{id:'one',kind:'flow',source_node_id:'start',source_port_id:'out',target_node_id:'step',target_port_id:'in'},{id:'two',kind:'flow',source_node_id:'step',source_port_id:'out',target_node_id:'end',target_port_id:'in'}]});
+  latest=doc; const Panel=type==='tool_call'?ToolCallSection:SkillReadSection;
+  return <ConfigContext.Provider value={{theme:{}}}><Panel document={doc} node={doc.nodes[1]} isDark={false} onChange={next=>{writes.push(next);setDoc(next);}} /></ConfigContext.Provider>;
+}
+const row = () => screen.getByTestId('tool-call-argument-path');
+const record = (caseName) => fs.appendFileSync(report,JSON.stringify({caseName,html:row().innerHTML,inputs:latest.nodes[1].config.execution.inputs,writes:writes.length})+'\n');
+beforeEach(()=>{
+  writes=[]; latest=null;
+  api.unchain.listToolModalCatalog=jest.fn(async()=>catalog);
+  api.unchain.listSkeletonToolSchemas=jest.fn(async()=>({toolkit_id:schemas.toolkit_id,tools:schemas.tools}));
+  api.unchain.getSkillInventory=jest.fn(async()=>({...inventory,skills:[inventory.skills[0]]}));
+  api.unchain.previewSkeletonSkill=jest.fn(async()=>({identity,body:'preview',bytes:7,revision:'review'}));
+});
+test('required literal can be replaced with an upstream variable',async()=>{
+  render(<Harness inputs={[lit('path','/old.txt')]} />);
+  await screen.findByTestId('tool-call-argument-path');
+  fireEvent.click(within(row()).getByRole('button',{name:'Variable'}));
+  record('literal-to-variable');
+  expect(within(row()).getByRole('combobox')).toBeInTheDocument();
+});
+test('required variable can be replaced with a literal',async()=>{
+  render(<Harness inputs={[ref('path')]} />);
+  await screen.findByTestId('tool-call-argument-path');
+  fireEvent.click(within(row()).getByRole('button',{name:'Value'}));
+  record('variable-to-literal');
+  expect(within(row()).getByPlaceholderText('a value written here')).toBeInTheDocument();
+});
+test('positive control: unset required argument offers a variable picker',async()=>{
+  render(<Harness />);
+  await screen.findByTestId('tool-call-argument-path');
+  fireEvent.click(within(row()).getByRole('button',{name:'Variable'}));
+  record('unset-to-variable');
+  expect(within(row()).getByRole('combobox')).toBeInTheDocument();
+});
+test('positive control: unset required argument accepts literal input',async()=>{
+  render(<Harness />);
+  await screen.findByTestId('tool-call-argument-path');
+  fireEvent.click(within(row()).getByRole('button',{name:'Value'}));
+  fireEvent.change(within(row()).getByPlaceholderText('a value written here'),{target:{value:'/chosen.txt'}});
+  expect(latest.nodes[1].config.execution.inputs).toEqual([lit('path','/chosen.txt')]);
+});
+test('picking the valid identity again repairs an unknown stored identity key',async()=>{
+  render(<Harness type='skill_read' skill={{...identity,unexpected:'bad'}} />);
+  const picker=await screen.findByTestId('skill-read-picker');
+  await act(async()=>{await Promise.resolve();});
+  expect(screen.getByTestId('skill-read-problems')).toHaveTextContent('Pick it again');
+  fireEvent.click(within(picker).getByRole('combobox'));
+  const lists=screen.getAllByRole('listbox',{hidden:true});
+  fireEvent.click(within(lists[lists.length-1]).getByText(new RegExp('^'+identity.name+' ·')));
+  fs.appendFileSync(report,JSON.stringify({caseName:'skill-repick',skill:latest.nodes[1].config.skill,writes:writes.length,text:screen.getByTestId('skill-read-problems').textContent})+'\n');
+  expect(latest.nodes[1].config.skill).toEqual(identity);
+});
+
+test('a saved malformed skill source is drawn without coercing the document object',()=>{
+  const SkillReadNode=require('../recipes_page/nodes/skill_read_node').default;
+  const node={id:'bad-source',type:'skill_read',config:{execution:{inputs:[],outputs:[]},skill:{...identity,source:{toString:null}}}};
+  const old=console.error;console.error=()=>{};
+  try {expect(()=>render(<ConfigContext.Provider value={{theme:{}}}><SkillReadNode node={node} isDark={false}/></ConfigContext.Provider>)).not.toThrow();}
+  finally {console.error=old;}
+});

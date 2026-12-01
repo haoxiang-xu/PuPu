@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/windows_vault_development.test.js b/electron/tests/main/windows_vault_development.test.js
+new file mode 100644
+index 0000000..c689271
+--- /dev/null
++++ b/electron/tests/main/windows_vault_development.test.js
+@@ -0,0 +1 @@
++require("./windows_vault_development.test.cjs");

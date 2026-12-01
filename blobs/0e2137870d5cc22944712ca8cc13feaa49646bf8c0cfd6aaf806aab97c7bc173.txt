@@ -1,0 +1,42 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index 4afb740c..8dbe6660 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -156,6 +156,7 @@ import {
+   admitDurableInteractionCancellation,
+   settleCancelledInteraction,
+ } from "../../../SERVICEs/runtime_events/cancelled_interaction_settlement";
++import { recordCancelledSubagentSettlements } from "../../../SERVICEs/runtime_events/cancelled_subagent_settlement";
+ 
+ const CHAT_STREAM_PROGRESS_ID = "chat_stream_active";
+ const STREAM_REATTACH_FLUSH_MS = 100;
+@@ -3174,7 +3175,9 @@ export const useChatStream = ({
+   );
+ 
+   /* A terminal cancel reply that proves the pending approval itself was
+-     cancelled settles that one call; the record is kept with the message. */
++     cancelled settles that one call; the record is kept with the message.
++     The same admitted reply may carry the producer's settlement for each
++     delegate child it committed as cancelled; each settles only its own call. */
+   const recordCancelledInteraction = useCallback(
+     (chatId, response, target) => {
+       const evidence = admitDurableInteractionCancellation(response, target || {});
+@@ -3185,11 +3188,14 @@ export const useChatStream = ({
+       const current = isActive
+         ? messagesRef.current
+         : storageApi.getChatMessages(chatId);
+-      const { changed, messages: nextMessages } = settleCancelledInteraction(
+-        current,
+-        evidence,
++      const settled = settleCancelledInteraction(current, evidence);
++      const delegates = recordCancelledSubagentSettlements(
++        settled.messages,
++        response,
++        target || {},
+       );
+-      if (!changed) {
++      const nextMessages = delegates.messages;
++      if (!settled.changed && !delegates.changed) {
+         return;
+       }
+       if (activeChatIdRef.current === chatId) {

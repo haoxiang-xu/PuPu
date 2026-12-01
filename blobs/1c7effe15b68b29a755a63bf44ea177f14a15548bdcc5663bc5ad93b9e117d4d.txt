@@ -1,0 +1,277 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+index 48fbf32..9fcd5fe 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+@@ -18,17 +18,22 @@ import {
+   HOOK_KEYS,
+   MAX_ORDER,
+   attached_agents,
++  enable_supported,
+   free_hook_id,
+   hook_entry_problems,
+   hook_pin,
++  hook_runs,
++  hook_scope_entries,
+   hook_workflow_shape,
+   hooks_list,
+   kernel_hook_order,
++  move_hook,
+   pool_problems,
+   remove_hook,
+   scope_duplicate_ids,
+   scope_hook_ids,
+   with_hook,
++  with_hook_enabled,
+   with_hooks,
+   without_pool_setting,
+ } from "../hooks_pool_config";
+@@ -38,12 +43,15 @@ import {
+  *
+  *   - each hook is an id, an order, an event (before or after the tool call),
+  *     a tool matcher (one tool's exact name, or every tool), one pinned
+- *     published Workflow revision, and whether it always asks for approval;
+- *     there is no on/off switch, name or failure policy — it fails closed
++ *     published Workflow revision, whether it always asks for approval and —
++ *     only where the host's Hook contract says the runtime reads it — whether
++ *     it is on; there is no name or failure policy — it fails closed
+  *     (`hooks_runtime`: a wrong before answer blocks the call; a child that
+  *     does not complete, or a wrong after answer, is raised);
+- *   - the run calls every hook of every pool attached to the Agent, by
+- *     (order, id), and the panel says that order;
++ *   - the run calls every hook that is on of every pool attached to the
++ *     Agent, by (order, id), and the panel says that order; dragging a hook
++ *     there writes its `order` (and, only if needed, its own pool's other
++ *     orders), never the position in the stored list;
+  *   - the pinned Workflow's End exports ARE the hook's decision, so the
+  *     returns are read from it and checked against what the event accepts;
+  *   - nothing is written the author did not choose: a new hook carries only
+@@ -101,6 +109,26 @@ function useToolNames() {
+   return state;
+ }
+ 
++/* The Hook contract of the runtime this host runs, read once per panel. Until
++   it answers, and when it cannot, nothing about on/off is guessed. */
++function useHookCapability() {
++  const [state, setState] = useState({ status: "loading" });
++  useEffect(() => {
++    let live = true;
++    const read = api?.unchain?.getSkeletonHookCapabilities;
++    if (typeof read !== "function") {
++      setState({ status: "unavailable", reason: "this app has no Hook contract read" });
++      return undefined;
++    }
++    read().then(
++      (value) => { if (live) setState({ status: "ready", contract: value.hook_entry }); },
++      (error) => { if (live) setState({ status: "unavailable", reason: safe_text(error?.code || error?.message || "the host did not answer") }); },
++    );
++    return () => { live = false; };
++  }, []);
++  return state;
++}
++
+ function OrderInput({ entry, editable, isDark, testid, about, onWrite }) {
+   const stored = has(entry, "order") && Number.isSafeInteger(entry.order) && typeof entry.order === "number" ? String(entry.order) : "";
+   /* Held against the row's identity, not its position (R-HP-04). */
+@@ -159,7 +187,7 @@ function IdInput({ entry, editable, isDark, testid, about, onWrite }) {
+   );
+ }
+ 
+-function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames, editable, isDark, write, remove }) {
++function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames, capability, editable, isDark, write, writeEnabled, remove }) {
+   const set = (key, value) => write({ ...entry, [key]: value });
+   const tool_mode = !has(entry, "tool_name") ? null : entry.tool_name === null ? "every" : "one";
+   const [toolMode, setToolMode] = useState(tool_mode);
+@@ -170,8 +198,12 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+   const version = pin ? cached_workflow_version(pin.workflow_id, pin.revision_id) : null;
+   const shape = version ? hook_workflow_shape(version.document) : null;
+   const event_ok = HOOK_EVENTS.includes(entry.event);
+-  const problems = hook_entry_problems(entry, { siblings, scope_duplicates: scopeDuplicates });
+-  const extras = Object.keys(entry).filter((key) => !HOOK_KEYS.includes(key));
++  const problems = hook_entry_problems(entry, { siblings, scope_duplicates: scopeDuplicates, capability });
++  const supported = enable_supported(capability);
++  /* `enabled` is the on/off control's once the contract is known; before
++     that, and on a runtime without it, a stored value is shown as stored. */
++  const extras = Object.keys(entry).filter((key) => !HOOK_KEYS.includes(key) && !(supported && key === "enabled"));
++  const runs = !has(entry, "enabled") || entry.enabled === true ? "on" : entry.enabled === false ? "off" : null;
+   const stored_tool = typeof entry.tool_name === "string" ? entry.tool_name : null;
+   const tool_options = [
+     ...(stored_tool && !toolNames.names.includes(stored_tool) ? [{ value: stored_tool, label: `${safe_text(stored_tool)} (not in the tool library now)` }] : []),
+@@ -244,6 +276,36 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+         )}
+         <span style={NOTE}>A named tool matches only a call to exactly that name.</span>
+       </div>
++      <div data-testid={`${testid}-runs`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++        <span style={LABEL}>Runs</span>
++        <span style={{ opacity: editable && supported ? 1 : 0.5, pointerEvents: editable && supported ? "auto" : "none" }}>
++          <SegmentedControl
++            size="compact"
++            isDark={isDark}
++            buttonFontWeight={500}
++            sections={[{ key: "on", label: "On" }, { key: "off", label: "Off" }]}
++            selected={supported ? runs : null}
++            onChange={(next) => {
++              if (!editable || !supported) return;
++              /* A missing setting already runs: choosing On writes nothing. */
++              if (next === "on" && !has(entry, "enabled")) return;
++              if ((next === "on") !== entry.enabled || typeof entry.enabled !== "boolean") writeEnabled(next === "on");
++            }}
++          />
++        </span>
++        {supported && has(entry, "enabled") && typeof entry.enabled !== "boolean" && (
++          <span style={problem_style(isDark)}>Stored: <span style={MONO}>{safe_text(raw(entry.enabled))}</span>. Choose on or off to replace it.</span>
++        )}
++        <span data-testid={`${testid}-runs-note`} style={NOTE}>
++          {capability.status === "loading"
++            ? "Checking whether this runtime can turn hooks off…"
++            : !supported
++              ? `This runtime has not confirmed it can turn hooks off${capability.reason ? ` (${safe_text(capability.reason)})` : ""}; nothing is changed here.`
++              : !has(entry, "enabled")
++                ? "On: a hook without this setting runs. Nothing is stored until you turn it off."
++                : "An off hook stays saved here but is not run and needs no Workflow at run time."}
++        </span>
++      </div>
+       <div data-testid={`${testid}-approval`} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+         <span style={LABEL}>Approval</span>
+         <span style={{ opacity: editable ? 1 : 0.5, pointerEvents: editable ? "auto" : "none" }}>
+@@ -290,7 +352,7 @@ function HookEditor({ entry, index, rowId, siblings, scopeDuplicates, toolNames,
+       </div>
+       {extras.map((key) => (
+         <div key={key} data-testid={`${testid}-extra-${key}`} style={{ ...ROW, justifyContent: "space-between" }}>
+-          <span style={problem_style(isDark)}><span style={MONO}>{safe_text(key)}</span> · <span style={MONO}>{safe_text(raw(entry[key]))}</span> is stored; the runtime does not read it.</span>
++          <span style={problem_style(isDark)}><span style={MONO}>{safe_text(key)}</span> · <span style={MONO}>{safe_text(raw(entry[key]))}</span> is stored; {key === "enabled" ? "this runtime has not confirmed it reads it." : "the runtime does not read it."}</span>
+           <Button
+             label="Remove"
+             ariaLabel={`Remove stored setting ${key}`}
+@@ -320,6 +382,9 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+   const list = hooks_list(node);
+   const entries = Array.isArray(list) ? list : [];
+   const toolNames = useToolNames();
++  const capability = useHookCapability();
++  const [moveProblem, setMoveProblem] = useState(null);
++  const [dragging, setDragging] = useState(null);
+   useWorkflowVersions(entries.map((entry) => hook_pin(entry)).filter(Boolean));
+   const unique = Array.isArray(document && document.nodes) && document.nodes.filter((item) => item && item.id === node.id).length === 1;
+   const editable = unique && document.kind === "agent" && document.schema_version === 1 && typeof onChange === "function";
+@@ -361,7 +426,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+     const when = entry.event === "before_tool_call" ? "before" : entry.event === "after_tool_call" ? "after" : "?";
+     const tool = !has(entry, "tool_name") ? "?" : entry.tool_name === null ? "every tool" : typeof entry.tool_name === "string" ? entry.tool_name : "?";
+     const workflow = version ? `${version.document.name || pin.workflow_id} · rev ${version.ordinal}` : pin ? `${pin.workflow_id} · ${pin.revision_id}` : "no Workflow";
+-    return { title: typeof entry.id === "string" && entry.id ? entry.id : "(no id)", detail: `${when} · ${tool} · ${workflow}${entry.force_approval === true ? " · always asks" : ""}` };
++    return { title: typeof entry.id === "string" && entry.id ? entry.id : "(no id)", detail: `${when} · ${tool} · ${workflow}${entry.force_approval === true ? " · always asks" : ""}${hook_runs(entry) ? "" : " · off"}` };
+   };
+ 
+   return (
+@@ -399,7 +464,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+         {entries.map((entry, index) => {
+           const rowId = rows.ids[index];
+           const label = row_label(entry);
+-          const count = hook_entry_problems(entry, { siblings: entries, scope_duplicates: scopeDuplicates }).length;
++          const count = hook_entry_problems(entry, { siblings: entries, scope_duplicates: scopeDuplicates, capability }).length;
+           return (
+             <div key={rowId} data-testid={`hook-row-${index}`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+               <div style={{ ...ROW, justifyContent: "space-between" }}>
+@@ -432,6 +497,7 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+                   siblings={entries}
+                   scopeDuplicates={scopeDuplicates}
+                   toolNames={toolNames}
++                  capability={capability}
+                   editable={editable}
+                   isDark={isDark}
+                   write={(next) => {
+@@ -443,6 +509,13 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+                     if (!Array.isArray(now_list) || index >= now_list.length) return;
+                     commit(with_hook(now, node.id, index, next));
+                   }}
++                  writeEnabled={(enabled) => {
++                    const now = latest.current.document;
++                    const current = now.nodes.find((item) => item && item.id === node.id);
++                    const now_list = hooks_list(current);
++                    if (!Array.isArray(now_list) || index >= now_list.length) return;
++                    commit(with_hook_enabled(now, node.id, index, enabled));
++                  }}
+                   remove={() => {
+                     setOpen(null);
+                     rows.removed(index);
+@@ -462,13 +535,78 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+         {agents.length === 0 && <span style={NOTE}>Not attached to an Agent, so nothing runs.</span>}
+         {agents.map((agent_id) => {
+           const order = kernel_hook_order(document, agent_id);
++          const scope = hook_scope_entries(document, agent_id);
++          const move = (index, position) => {
++            const result = move_hook(latest.current.document, node.id, agent_id, index, position);
++            setMoveProblem(result.ok ? null : { agent_id, message: result.problem.message });
++            if (result.ok) commit(result.document);
++          };
++          /* Where a hook lands, counted in the scope without it. */
++          const landing = (index, target) => {
++            const rest = scope.filter((item) => !(item.pool_id === node.id && item.index === index));
++            return target === null ? rest.length : rest.findIndex((item) => item === target);
++          };
+           return (
+-            <span key={agent_id} data-testid={`hooks-pool-order-${agent_id}`} style={NOTE}>
+-              On <span style={MONO}>{safe_text(agent_id)}</span>, every attached pool's hooks run by order, then id: {order.length ? order.map((item) => `${safe_text(item.id)}${item.pool_id !== node.id ? ` (${safe_text(item.pool_id)})` : ""}`).join(" → ") : "none yet"}.
+-            </span>
++            <div key={agent_id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
++              <span data-testid={`hooks-pool-order-${agent_id}`} style={NOTE}>
++                On <span style={MONO}>{safe_text(agent_id)}</span>, every attached pool's hooks that are on run by order, then id: {order.length ? order.map((item) => `${safe_text(item.id)}${item.pool_id !== node.id ? ` (${safe_text(item.pool_id)})` : ""}`).join(" → ") : "none yet"}.
++              </span>
++              <div data-testid={`hooks-run-list-${agent_id}`} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
++                {scope.map((item, position) => {
++                  const own = item.pool_id === node.id;
++                  const can = own && editable;
++                  return (
++                    <div
++                      key={`${item.pool_id}\u0000${item.index}`}
++                      data-testid={`hooks-run-row-${agent_id}-${item.pool_id}-${item.id}`}
++                      draggable={can}
++                      onDragStart={can ? (event) => {
++                        setDragging({ agent_id, index: item.index });
++                        if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
++                      } : undefined}
++                      onDragEnd={() => setDragging(null)}
++                      onDragOver={editable && dragging && dragging.agent_id === agent_id ? (event) => event.preventDefault() : undefined}
++                      onDrop={editable && dragging && dragging.agent_id === agent_id ? (event) => {
++                        event.preventDefault();
++                        const from = dragging.index;
++                        setDragging(null);
++                        move(from, landing(from, item));
++                      } : undefined}
++                      style={{ ...ROW, justifyContent: "space-between", padding: "2px 6px", borderRadius: 5, cursor: can ? "grab" : "default", opacity: item.runs ? 1 : 0.55 }}
++                    >
++                      <span style={{ ...NOTE, minWidth: 0 }}>
++                        <span style={MONO}>{safe_text(item.id)}</span> · order {item.order}{own ? "" : ` · ${safe_text(item.pool_id)}`}{item.runs ? "" : " · off, not run"}
++                      </span>
++                      {own && (
++                        <span style={ROW}>
++                          <Button label="↑" ariaLabel={`Move ${safe_text(item.id)} earlier on ${safe_text(agent_id)}`} disabled={!editable || position === 0} onClick={() => move(item.index, position - 1)} style={SMALL} />
++                          <Button label="↓" ariaLabel={`Move ${safe_text(item.id)} later on ${safe_text(agent_id)}`} disabled={!editable || position === scope.length - 1} onClick={() => move(item.index, position + 1)} style={SMALL} />
++                        </span>
++                      )}
++                    </div>
++                  );
++                })}
++                {scope.length > 0 && (
++                  <div
++                    data-testid={`hooks-run-end-${agent_id}`}
++                    onDragOver={editable && dragging && dragging.agent_id === agent_id ? (event) => event.preventDefault() : undefined}
++                    onDrop={editable && dragging && dragging.agent_id === agent_id ? (event) => {
++                      event.preventDefault();
++                      const from = dragging.index;
++                      setDragging(null);
++                      move(from, landing(from, null));
++                    } : undefined}
++                    style={{ height: 10 }}
++                  />
++                )}
++              </div>
++              {moveProblem && moveProblem.agent_id === agent_id && (
++                <span data-testid={`hooks-run-problem-${agent_id}`} style={problem_style(isDark)}>{moveProblem.message}</span>
++              )}
++            </div>
+           );
+         })}
+-        <span style={NOTE}>A hook is never skipped. A before hook that answers wrongly blocks the call; a hook whose Workflow does not complete, or an after hook that answers wrongly, is an error for the Agent step.</span>
++        <span style={NOTE}>Drag one of this pool's hooks, or use its arrows, to change when it runs: that writes its order. Where the pools are attached does not matter. A hook that is on is never skipped. A before hook that answers wrongly blocks the call; a hook whose Workflow does not complete, or an after hook that answers wrongly, is an error for the Agent step.</span>
+       </div>
+ 
+       {pool_extras.map((key) => (

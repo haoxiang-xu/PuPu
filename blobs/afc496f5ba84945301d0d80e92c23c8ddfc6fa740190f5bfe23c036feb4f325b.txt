@@ -1,0 +1,11 @@
+diff --git a/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-cleanup.json b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-cleanup.json
+new file mode 100644
+index 0000000..978135a
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/verification-2026-09-11/ticket-224-final3-cleanup.json
+@@ -0,0 +1,4 @@
++{
++  "deleted": "chn-chat-1789174073771-06b80f66ddbe78",
++  "remaining": false
++}
+\ No newline at end of file

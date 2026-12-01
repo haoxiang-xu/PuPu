@@ -1,0 +1,5 @@
+Removing worktrees/pupu-intel-tcp-probe: gitdir file points to non-existent location
+Removing worktrees/memory-v2-tree-view: gitdir file points to non-existent location
+Removing worktrees/PuPu1: gitdir file points to non-existent location
+Removing worktrees/pupu-release-0.1.13: gitdir file points to non-existent location
+Removing worktrees/pupu-release-network-retries: gitdir file points to non-existent location

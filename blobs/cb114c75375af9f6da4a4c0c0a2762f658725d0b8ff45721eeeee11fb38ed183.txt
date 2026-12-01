@@ -1,0 +1,537 @@
+const {
+  PROTOCOL_VERSION, MAX_WIRE_BYTES, assertWireSize,
+  validateSnapshot, validateAction, validateReceiptQuery, validateResyncRequest,
+  validateLayout, validateBlocker, validateEditAck, validateActionReceipt,
+  validateReceiptReply, validateResyncReply, validateStatus,
+} = require("../../shared/liquid_glass_protocol");
+const { LIQUID_GLASS_CHANNELS } = require("../../shared/liquid_glass_channels");
+
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const ACTION_ID = "22222222-2222-4222-8222-222222222222";
+const REQUEST_ID = "33333333-3333-4333-8333-333333333333";
+const OTHER_EPOCH = "44444444-4444-4444-8444-444444444444";
+
+// Consumer tests author their own complete literals. They do not import the
+// production projector, its schemas, or a .local development reference.
+function protocolFixture() {
+  return {
+    protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", revision: 12,
+    value: {
+      draft: { text: "中文 😀 draft", confirmedEditRevision: 7 },
+      status: {
+        canStop: false, sendDisabled: false, modelSelectDisabled: false, toolSelectDisabled: false,
+        attachmentsEnabled: true, attachmentsDisabledReason: "", showAttachments: true,
+        showModelSelector: true, showToolSelector: true, showWorkspaceSelector: true, hasActiveAgentRecipe: false,
+      },
+      selections: { modelId: "ollama:fixture", reasoningEffort: null, contextWindowTokens: null,
+        toolkitIds: ["core", "removed-plugin"], workspaceIds: ["unmounted-workspace"], recipeName: "Default" },
+      options: {
+        models: [{ id: "Ollama", label: "Ollama", iconId: "ollama", isCustom: false, badge: null, collapsed: false,
+          items: [{ id: "ollama:fixture", label: "fixture", triggerLabel: "fixture", disabled: false }] }],
+        reasoningEfforts: ["low", "medium", "high"], defaultReasoningEffort: "medium",
+        contextWindowPresets: [4096, 8192], defaultContextWindow: 4096, maxContextWindow: 8192,
+        toolkits: [{ id: "core", label: "Core", description: null, search: "Core", icon: { kind: "none" },
+          disabled: false, capabilityRequirements: [], settingsKind: null }],
+        workspaces: [{ id: "local", label: "Local", description: null, search: null }],
+        commands: [{ id: "summarize", description: "Summarize", iconId: null, sourceLabel: "Core", sourceToolkitId: "core" }],
+        commandFolders: { roots: ["folder-one"], nodes: [
+          { kind: "folder", id: "folder-one", label: "Work", parentId: null, childIds: ["command-one"] },
+          { kind: "command", id: "command-one", commandId: "summarize", parentId: "folder-one" },
+        ] },
+      },
+      attachments: {
+        items: [{ id: "attachment-one", name: "notes.txt", removable: true }],
+        queue: [{ id: "queue-one", text: "next turn", status: "queued", undoAllowed: true }],
+      },
+      context: {
+        usage: { inputTokens: 30, cacheReadTokens: 5, cacheWriteTokens: 0, uncachedTokens: 25, callCount: 1,
+          provider: "ollama", model: "fixture", contextWindowTokens: 4096, windowPressure: 30 / 4096, percentageAvailable: true },
+        modelCalls: [{ id: "call-one", provider: "ollama", model: "fixture", iteration: 0, retryOrdinal: 0, status: "completed",
+          view: {
+            available: true, reason: null, providerTotalQuality: "reported", providerInputTokens: 30,
+            compositionQuality: "reconciled_estimate",
+            coverage: { status: "complete", manifest_items: 2, matched_items: 2, wire_surfaces: 1, matched_surfaces: 1 },
+            attributedTokens: 20, residualTokens: 10, contextWindowTokens: 4096, percentageAvailable: true,
+            windowPressure: 30 / 4096,
+            groups: [{ id: "history", label: "History", color: "#808080", tokens: 20, sourceCount: 2, share: 20 / 30,
+              subtypes: [{ id: "history-user", categoryId: "history", tokens: 20, sourceCount: 2 }] }],
+          } }],
+        runTree: { available: true, reason: null, callCount: 1, agentCount: 1, providerTotalQuality: "reported",
+          deliveredInputTokens: 30, compositionQuality: "reconciled_estimate", coverageStatus: "complete",
+          attributedTokens: 20, residualTokens: 10,
+          groups: [{ id: "history", label: "History", color: "#808080", tokens: 20, sourceCount: 2, share: null,
+            subtypes: [{ id: "history-user", categoryId: "history", tokens: 20, sourceCount: 2 }] }] },
+      },
+      hold: { operationId: "operation-one", message: "Confirm to continue", canDiscard: true },
+      presentation: {
+        placeholder: "Message PuPu...", disclaimer: null, locale: "en", appearance: "dark",
+        font: { family: "Jost, sans-serif" },
+        colors: { text: "#ffffff", highlight: "#65c466", surface: "#1e1e1e", background: "#121212", border: "#555555" },
+        attachLayout: { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: ["link"] },
+        motion: { reduceMotion: false },
+      },
+    },
+  };
+}
+function protocolCopy(value) { return JSON.parse(JSON.stringify(value)); }
+function protocolActionFixture(kind = "draft.edit", payload = { editRevision: 8, text: "中文 😀 draft", selectionStart: 0, selectionEnd: 11, isComposing: false }) {
+  return { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", actionId: ACTION_ID, baseRevision: 12, kind, payload };
+}
+function protocolLayoutFixture() {
+  return {
+    protocolVersion: 1, windowEpoch: EPOCH, viewportRevision: 8, geometryRevision: 10, units: "dip",
+    anchor: { kind: "conversation", viewportWidth: 1280, viewportHeight: 820, zoom: 1, scale: 2,
+      leftInset: 320, rightInset: 0, bottomInset: 24, minWidth: 300, maxWidth: 780,
+      composerHeight: 211, attachWidth: 300, attachHeight: 42, gap: 8 },
+    surfaces: [
+      { id: "composer", x: 431, y: 568, width: 739, height: 211, cornerRadius: 22, style: "clear", tint: null, groupId: "controls" },
+      { id: "attach-panel", x: 431, y: 518, width: 300, height: 42, cornerRadius: 21, style: "clear", tint: null, groupId: "controls" },
+    ],
+    foreground: { bounds: { x: 431, y: 518, width: 739, height: 261 }, hitRegions: [{ id: "composer", x: 431, y: 568, width: 739, height: 211 }] },
+    appearance: "dark", motion: { reduceMotion: false },
+  };
+}
+function protocolReceiptFixture() {
+  return { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", actionId: ACTION_ID,
+    status: "rejected", committedRevision: 12, result: null, error: { code: "SHADOW_ONLY", message: "Shadow session has no business dispatch" } };
+}
+function protocolStatusFixture() {
+  return { protocolVersion: 1, windowEpoch: EPOCH, status: "shadow", reason: null, chatId: "conversation-one",
+    revision: 12, viewportRevision: 8, geometryRevision: 10, foregroundControls: false };
+}
+function expectInvalidProtocol(validator, value) {
+  let thrown;
+  try { validator(value); } catch (error) { thrown = error; }
+  expect(thrown).toBeInstanceOf(Error);
+  expect(thrown.code).toBe("INVALID_PROTOCOL");
+  expect(thrown.message).toBe("Invalid Liquid Glass protocol message");
+}
+
+describe("Liquid Glass closed v1 consumer", () => {
+  test("keeps channel family explicit and independent", () => {
+    expect(PROTOCOL_VERSION).toBe(1);
+    expect(MAX_WIRE_BYTES).toBe(1048576);
+    expect(Object.isFrozen(LIQUID_GLASS_CHANNELS)).toBe(true);
+    expect(LIQUID_GLASS_CHANNELS).toEqual({
+      HANDSHAKE: "liquid-glass:handshake", SNAPSHOT: "liquid-glass:snapshot", ACTION: "liquid-glass:action",
+      RECEIPT_QUERY: "liquid-glass:receipt-query", RESYNC: "liquid-glass:resync", LAYOUT: "liquid-glass:layout",
+      BLOCKER: "liquid-glass:blocker", DISPOSE: "liquid-glass:dispose", RESYNC_REQUESTED: "liquid-glass:resync-requested",
+      NATIVE_INTENT: "liquid-glass:native-intent", COMPLETE: "liquid-glass:complete", ACTIVATE: "liquid-glass:activate", PREPARE: "liquid-glass:prepare",
+    });
+  });
+
+  test("admits all eight populated groups without mutation, preserving residual selections", () => {
+    const value = protocolFixture();
+    const before = protocolCopy(value);
+    expect(validateSnapshot(value)).toBe(value);
+    expect(value).toEqual(before);
+    value.value.context.modelCalls[0].view = { available: false, reason: "extension_missing" };
+    value.value.context.runTree = { available: false, reason: "extension_invalid" };
+    value.value.options.defaultReasoningEffort = null;
+    value.value.options.defaultContextWindow = null;
+    expect(validateSnapshot(value)).toBe(value);
+    const nullProto = Object.assign(Object.create(null), value);
+    expect(validateSnapshot(nullProto)).toBe(nullProto);
+  });
+
+  test.each(["draft", "status", "selections", "options", "attachments", "context", "hold", "presentation"])("rejects unknown and absent %s group", (key) => {
+    const value = protocolFixture();
+    value.value[key].unexpected = "private object";
+    expectInvalidProtocol(validateSnapshot, value);
+    delete value.value[key];
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("rejects nested variant extensions and alternative representations", () => {
+    const variants = [
+      ["value", "options", "models", 0, "items", 0],
+      ["value", "options", "toolkits", 0, "icon"],
+      ["value", "options", "commandFolders", "nodes", 0],
+      ["value", "options", "commandFolders", "nodes", 1],
+      ["value", "context", "modelCalls", 0, "view", "coverage"],
+      ["value", "context", "modelCalls", 0, "view", "groups", 0, "subtypes", 0],
+      ["value", "context", "runTree"],
+      ["value", "presentation", "colors"],
+    ];
+    for (const path of variants) {
+      const value = protocolFixture();
+      let target = value;
+      for (const key of path) target = target[key];
+      target.unexpected = "must reject";
+      expectInvalidProtocol(validateSnapshot, value);
+    }
+    const value = protocolFixture();
+    value.value.context.runTree = { available: false, reason: "extension_missing", groups: [] };
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.context.runTree = null;
+    value.value.options.toolkits[0].icon = { kind: "asset", assetToken: REQUEST_ID, mimeType: "image/png", displayScale: 1 };
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.options.toolkits[0].icon.path = "/private/file";
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("rejects duplicate IDs, disconnected command trees and mismatched parents", () => {
+    const duplicateModel = protocolFixture();
+    duplicateModel.value.options.models.push({ ...duplicateModel.value.options.models[0], id: "Other" });
+    expectInvalidProtocol(validateSnapshot, duplicateModel);
+    const tree = protocolFixture();
+    tree.value.options.commandFolders.nodes[1].parentId = null;
+    expectInvalidProtocol(validateSnapshot, tree);
+    tree.value.options.commandFolders.nodes[1].parentId = "folder-one";
+    tree.value.options.commandFolders.nodes[1].commandId = "missing-command";
+    expectInvalidProtocol(validateSnapshot, tree);
+    tree.value.options.commandFolders.nodes[1].commandId = "summarize";
+    tree.value.options.commandFolders.roots = [];
+    tree.value.options.commandFolders.nodes[0].parentId = "folder-one";
+    tree.value.options.commandFolders.nodes[0].childIds.push("folder-one");
+    expectInvalidProtocol(validateSnapshot, tree);
+    const layout = protocolFixture();
+    layout.value.presentation.attachLayout.order.pop();
+    expectInvalidProtocol(validateSnapshot, layout);
+    const queue = protocolFixture();
+    queue.value.attachments.queue[0].status = "relayed";
+    expectInvalidProtocol(validateSnapshot, queue);
+  });
+
+  test("preserves unknown cache accounting and absent provider strings instead of inventing zero", () => {
+    const value = protocolFixture();
+    value.value.context.usage.cacheReadTokens = null;
+    value.value.context.usage.cacheWriteTokens = null;
+    value.value.context.usage.uncachedTokens = null;
+    value.value.context.usage.provider = "";
+    value.value.context.usage.model = "";
+    value.value.context.usage.contextWindowTokens = null;
+    value.value.context.usage.windowPressure = null;
+    value.value.context.usage.percentageAvailable = false;
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.context.usage.inputTokens = null;
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("admits normalized hex and rgb tokens but rejects arbitrary CSS and unknown icon IDs", () => {
+    const value = protocolFixture();
+    for (const color of ["#fff", "#abcd", "#Aa01fF", "#abcdef80", "rgb(255, 0, 128)", "rgba(30, 30, 30, 0.32)"]) {
+      value.value.presentation.colors.surface = color;
+      expect(validateSnapshot(value)).toBe(value);
+    }
+    for (const color of ["red", "url(file:///private/asset)", "var(--surface)", "rgba(0,0,0,1.1)", "rgb(256,0,0)", "rgb(NaN,0,0)", "#ff", "#fffff"]) {
+      value.value.presentation.colors.surface = color;
+      expectInvalidProtocol(validateSnapshot, value);
+    }
+    value.value.presentation.colors.surface = "#123456";
+    value.value.options.models[0].iconId = "unknown-icon-not-in-manifest";
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.options.models[0].iconId = "open_ai";
+    value.value.options.commands[0].iconId = "command";
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.options.toolkits[0].icon = { kind: "builtin", iconId: "dynamic-plugin-js", color: null, backgroundColor: null };
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("retains honest estimated, partial and unavailable context display variants", () => {
+    const value = protocolFixture();
+    const view = value.value.context.modelCalls[0].view;
+    view.compositionQuality = "estimated"; view.residualTokens = null;
+    view.percentageAvailable = false; view.groups[0].share = null;
+    expect(validateSnapshot(value)).toBe(value);
+    view.compositionQuality = "partial";
+    view.coverage.status = "partial"; view.coverage.manifest_items = 3;
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.context.runTree.compositionQuality = "partial";
+    value.value.context.runTree.coverageStatus = "partial";
+    value.value.context.runTree.reason = "extension_missing";
+    value.value.context.runTree.residualTokens = null;
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.context.runTree.reason = "extension_invalid";
+    expect(validateSnapshot(value)).toBe(value);
+    view.providerTotalQuality = "unavailable"; view.providerInputTokens = null; view.windowPressure = null;
+    expect(validateSnapshot(value)).toBe(value);
+  });
+
+  test.each([
+    ["coverage.wire_surfaces", 5], ["coverage.matched_surfaces", 5], ["coverage.status", "partial"],
+    ["coverage.matched_items", 1], ["compositionQuality", "partial"], ["compositionQuality", "estimated"],
+    ["residualTokens", null], ["residualTokens", 9], ["attributedTokens", 19], ["providerInputTokens", null],
+    ["reason", "extension_invalid"], ["groups.0.tokens", 19], ["groups.0.sourceCount", 1],
+    ["groups.0.subtypes.0.tokens", 19], ["groups.0.subtypes.0.sourceCount", 1],
+    ["providerTotalQuality", "unavailable"], ["percentageAvailable", false], ["groups.0.share", null],
+  ])("rejects contradictory composition %s", (path, badValue) => {
+    const value = protocolFixture();
+    const keys = path.split(".");
+    let target = value.value.context.modelCalls[0].view;
+    for (const key of keys.slice(0, -1)) target = target[key];
+    target[keys[keys.length - 1]] = badValue;
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("rejects contradictory run-tree totals while preserving actual partial reasons", () => {
+    const value = protocolFixture();
+    value.value.context.runTree.attributedTokens = 21;
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.context.runTree.attributedTokens = 20;
+    value.value.context.runTree.residualTokens = 9;
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.context.runTree.residualTokens = 10;
+    value.value.context.runTree.coverageStatus = "partial";
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.context.runTree.coverageStatus = "complete";
+    value.value.context.runTree.reason = "extension_invalid";
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("enforces bounded draft, attachments, selections, model counts and context counters", () => {
+    const value = protocolFixture();
+    value.value.draft.text = "x".repeat(65536);
+    expect(validateSnapshot(value)).toBe(value);
+    value.value.draft.text += "x";
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.draft.text = "safe";
+    value.value.attachments.items = Array.from({ length: 6 }, (_, i) => ({ id: `file-${i}`, name: "x", removable: true }));
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.attachments.items = [];
+    value.value.selections.toolkitIds = Array.from({ length: 257 }, (_, i) => `tool-${i}`);
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.selections.toolkitIds = ["same", "same"];
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.selections.toolkitIds = [];
+    value.value.context.modelCalls[0].view.coverage.matched_items = 3;
+    expectInvalidProtocol(validateSnapshot, value);
+    value.value.context.modelCalls[0].view.coverage.matched_items = 2;
+    value.value.options.models[0].items = Array.from({ length: 4096 }, (_, i) => ({ id: `m-${i}`, label: "", triggerLabel: "", disabled: false }));
+    value.value.options.models.push({ id: "Other", label: "", iconId: null, isCustom: false, badge: null, collapsed: false,
+      items: [{ id: "extra", label: "", triggerLabel: "", disabled: false }] });
+    expectInvalidProtocol(validateSnapshot, value);
+  });
+
+  test("does not invoke getters and rejects hidden/symbol/prototype/function/File-like values", () => {
+    let calls = 0;
+    const getter = protocolFixture();
+    Object.defineProperty(getter.value.draft, "text", { enumerable: true, get() { calls += 1; return "secret"; } });
+    expectInvalidProtocol(validateSnapshot, getter);
+    expect(calls).toBe(0);
+    const symbol = protocolFixture();
+    symbol[Symbol("private")] = 1;
+    expectInvalidProtocol(validateSnapshot, symbol);
+    const hidden = protocolFixture();
+    Object.defineProperty(hidden, "hidden", { value: "secret" });
+    expectInvalidProtocol(validateSnapshot, hidden);
+    const proto = protocolFixture();
+    Object.setPrototypeOf(proto.value.draft, { text: "inherited" });
+    expectInvalidProtocol(validateSnapshot, proto);
+    const pollution = protocolFixture();
+    Object.defineProperty(pollution.value, "__proto__", { value: {}, enumerable: true });
+    expectInvalidProtocol(validateSnapshot, pollution);
+    const callback = protocolFixture();
+    callback.value.draft.text = () => "not wire";
+    expectInvalidProtocol(validateSnapshot, callback);
+    const file = protocolFixture();
+    file.value.attachments.items[0].name = new Date();
+    expectInvalidProtocol(validateSnapshot, file);
+    const array = protocolFixture();
+    delete array.value.options.reasoningEfforts[1];
+    expectInvalidProtocol(validateSnapshot, array);
+    const arraySymbol = protocolFixture();
+    arraySymbol.value.options.reasoningEfforts[Symbol("extra")] = 1;
+    expectInvalidProtocol(validateSnapshot, arraySymbol);
+    const cycle = protocolFixture();
+    cycle.value.draft.text = cycle;
+    expectInvalidProtocol(validateSnapshot, cycle);
+  });
+
+  test("enforces serialized UTF8 size and traversal limits independently of draft length", () => {
+    const value = { text: "汉".repeat(349520) };
+    expect(Buffer.byteLength(JSON.stringify(value), "utf8")).toBeLessThanOrEqual(1048576);
+    expect(assertWireSize(value)).toBe(value);
+    value.text += "汉汉";
+    expectInvalidProtocol(assertWireSize, value);
+    const escaped = { text: "\n".repeat(524288) };
+    expectInvalidProtocol(assertWireSize, escaped);
+    const depth = { value: null };
+    let target = depth;
+    for (let i = 0; i < 34; i += 1) { target.value = { value: null }; target = target.value; }
+    expectInvalidProtocol(assertWireSize, depth);
+    expectInvalidProtocol(assertWireSize, { number: Infinity });
+    expectInvalidProtocol(assertWireSize, { number: 1n });
+  });
+
+  test.each([
+    ["draft.edit", { editRevision: 8, text: "中😀", selectionStart: 1, selectionEnd: 3, isComposing: true }],
+    ["turn.send", { requiredEditRevision: 8 }], ["turn.stop", {}], ["attachment.pick", {}],
+    ["attachment.screenshot", {}], ["attachment.link", {}], ["attachment.drop", { fileTokens: [REQUEST_ID] }],
+    ["attachment.remove", { attachmentId: "attachment-one" }], ["model.select", { modelId: "ollama:fixture" }],
+    ["model.group-toggle", { groupId: "Ollama" }], ["reasoning.select", { effort: null }], ["context-window.select", { tokens: 4096 }],
+    ["toolkits.select", { toolkitIds: ["core", "missing-plugin"] }], ["workspaces.select", { workspaceIds: ["local"] }],
+    ["workspaces.manage.open", {}], ["recipe.select", { recipeName: "Default" }],
+    ["catalog.refresh", { catalog: "models", reason: "selector_opened" }], ["organizer.open", {}], ["context-composition.open", {}],
+    ["interject.undo", { queueItemId: "queue-one" }], ["turn-mutation.retry", { operationId: "operation-one" }],
+    ["turn-mutation.discard", { operationId: "operation-one" }],
+    ["attach-layout.replace", { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: [] }],
+    ["focus.request", { target: "composer" }],
+  ])("admits only exact %s payload and rejects nested extras", (kind, payload) => {
+    const action = protocolActionFixture(kind, payload);
+    const before = protocolCopy(action);
+    expect(validateAction(action)).toBe(action);
+    expect(action).toEqual(before);
+    action.payload.businessCallback = "forbidden";
+    expectInvalidProtocol(validateAction, action);
+  });
+
+  test("edit positions use UTF16 and send requires a committed edit revision", () => {
+    const action = protocolActionFixture("draft.edit", { editRevision: 1, text: "中😀", selectionStart: 0, selectionEnd: 3, isComposing: false });
+    expect(validateAction(action)).toBe(action);
+    for (const [start, end] of [[2, 1], [0, 4], [-1, 0], [0.5, 1]]) {
+      action.payload.selectionStart = start; action.payload.selectionEnd = end;
+      expectInvalidProtocol(validateAction, action);
+    }
+    expectInvalidProtocol(validateAction, protocolActionFixture("turn.send", {}));
+    expectInvalidProtocol(validateAction, protocolActionFixture("turn.send", { requiredEditRevision: Number.MAX_SAFE_INTEGER + 1 }));
+    expectInvalidProtocol(validateAction, protocolActionFixture("attachment.drop", { fileTokens: ["/private/file"] }));
+    expectInvalidProtocol(validateAction, protocolActionFixture("attachment.drop", { fileTokens: [REQUEST_ID, REQUEST_ID] }));
+    expectInvalidProtocol(validateAction, protocolActionFixture("rpc", {}));
+  });
+
+  test("identity and version admission is strict on every caller envelope", () => {
+    const action = protocolActionFixture();
+    action.windowEpoch = "not-an-epoch";
+    expectInvalidProtocol(validateAction, action);
+    const snapshot = protocolFixture();
+    snapshot.protocolVersion = 2;
+    expectInvalidProtocol(validateSnapshot, snapshot);
+    snapshot.protocolVersion = 1;
+    snapshot.chatId = "";
+    expectInvalidProtocol(validateSnapshot, snapshot);
+    snapshot.chatId = "conversation-one";
+    snapshot.revision = 1.5;
+    expectInvalidProtocol(validateSnapshot, snapshot);
+    const query = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", queryId: REQUEST_ID, actionId: ACTION_ID };
+    expect(validateReceiptQuery(query)).toBe(query);
+    query.queryId = "";
+    expectInvalidProtocol(validateReceiptQuery, query);
+    const request = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", requestId: REQUEST_ID, lastSeenRevision: 12, latestEditRevision: 7 };
+    expect(validateResyncRequest(request)).toBe(request);
+    request.draft = "never cache in main";
+    expectInvalidProtocol(validateResyncRequest, request);
+  });
+
+  test("layout bounds all finite geometry, exact anchors and duplicate surfaces", () => {
+    const layout = protocolLayoutFixture();
+    expect(validateLayout(layout)).toBe(layout);
+    layout.surfaces[0].x = -10;
+    expect(validateLayout(layout)).toBe(layout);
+    for (const value of [NaN, Infinity, 16385]) {
+      layout.surfaces[0].width = value;
+      expectInvalidProtocol(validateLayout, layout);
+    }
+    layout.surfaces[0].width = 739;
+    layout.anchor.zoom = 5.1;
+    expectInvalidProtocol(validateLayout, layout);
+    layout.anchor.zoom = 1;
+    layout.anchor.scale = 0.49;
+    expectInvalidProtocol(validateLayout, layout);
+    layout.anchor.scale = 2;
+    layout.anchor.minWidth = 781;
+    expectInvalidProtocol(validateLayout, layout);
+    layout.anchor.minWidth = 300;
+    layout.surfaces[1].id = "composer";
+    expectInvalidProtocol(validateLayout, layout);
+    layout.surfaces[1].id = "attach-panel";
+    layout.foreground.hitRegions[0].onClick = "no callbacks";
+    expectInvalidProtocol(validateLayout, layout);
+    delete layout.foreground.hitRegions[0].onClick;
+    layout.anchor.dynamic = true;
+    expectInvalidProtocol(validateLayout, layout);
+  });
+
+  test("blockers contain only an epoch-bound UUID token and modal boolean", () => {
+    const blocker = { protocolVersion: 1, windowEpoch: EPOCH, token: REQUEST_ID, kind: "modal", blocked: true };
+    expect(validateBlocker(blocker)).toBe(blocker);
+    blocker.blocked = false;
+    expect(validateBlocker(blocker)).toBe(blocker);
+    blocker.kind = "arbitrary-overlay";
+    expectInvalidProtocol(validateBlocker, blocker);
+    blocker.kind = "modal";
+    blocker.token = "modal-instance";
+    expectInvalidProtocol(validateBlocker, blocker);
+  });
+
+  test("receipts distinguish rejection from pending/completed without opaque results", () => {
+    const receipt = protocolReceiptFixture();
+    expect(validateActionReceipt(receipt)).toBe(receipt);
+    receipt.error.code = "UNKNOWN_FAILURE";
+    expectInvalidProtocol(validateActionReceipt, receipt);
+    receipt.error.code = "SHADOW_ONLY";
+    receipt.result = { durableOperation: "forbidden" };
+    expectInvalidProtocol(validateActionReceipt, receipt);
+    receipt.result = null;
+    receipt.status = "pending";
+    expectInvalidProtocol(validateActionReceipt, receipt);
+    receipt.error = null;
+    expect(validateActionReceipt(receipt)).toBe(receipt);
+    receipt.status = "completed";
+    expect(validateActionReceipt(receipt)).toBe(receipt);
+    const ack = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", actionId: ACTION_ID,
+      editRevision: 7, status: "applied", committedRevision: 12, error: null };
+    expect(validateEditAck(ack)).toBe(ack);
+    ack.status = "rejected";
+    expectInvalidProtocol(validateEditAck, ack);
+    ack.error = { code: "STALE_REVISION", message: "Rejected edit" };
+    expect(validateEditAck(ack)).toBe(ack);
+  });
+
+  test("query replies bind the nested receipt identity and never imply replay", () => {
+    const reply = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", queryId: REQUEST_ID,
+      actionId: ACTION_ID, status: "known", receipt: protocolReceiptFixture() };
+    expect(validateReceiptReply(reply)).toBe(reply);
+    reply.receipt.windowEpoch = OTHER_EPOCH;
+    expectInvalidProtocol(validateReceiptReply, reply);
+    reply.receipt.windowEpoch = EPOCH;
+    reply.receipt.chatId = "other-chat";
+    expectInvalidProtocol(validateReceiptReply, reply);
+    reply.receipt = null;
+    expectInvalidProtocol(validateReceiptReply, reply);
+    reply.status = "unknown";
+    expect(validateReceiptReply(reply)).toBe(reply);
+    reply.status = "expired";
+    expect(validateReceiptReply(reply)).toBe(reply);
+    reply.receipt = protocolReceiptFixture();
+    expectInvalidProtocol(validateReceiptReply, reply);
+  });
+
+  test("ready resync requires an actual matching strict snapshot; metadata-only main rejects", () => {
+    const reply = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "conversation-one", requestId: REQUEST_ID,
+      status: "ready", snapshot: protocolFixture(), error: null };
+    expect(validateResyncReply(reply)).toBe(reply);
+    reply.snapshot = null;
+    expectInvalidProtocol(validateResyncReply, reply);
+    reply.status = "rejected";
+    reply.error = { code: "SNAPSHOT_REQUIRED", message: "Republish required" };
+    expect(validateResyncReply(reply)).toBe(reply);
+    reply.snapshot = protocolFixture();
+    expectInvalidProtocol(validateResyncReply, reply);
+    reply.status = "ready"; reply.error = null;
+    reply.snapshot.windowEpoch = OTHER_EPOCH;
+    expectInvalidProtocol(validateResyncReply, reply);
+    reply.snapshot.windowEpoch = EPOCH;
+    reply.snapshot.value.draft.private = "forbidden";
+    expectInvalidProtocol(validateResyncReply, reply);
+  });
+
+  test("transient stale-layout reasons keep shadow status while fatal failures may return DOM", () => {
+    const status = protocolStatusFixture();
+    expect(validateStatus(status)).toBe(status);
+    for (const reason of ["STALE_VIEWPORT", "STALE_GEOMETRY", "VIEWPORT_MISMATCH", "STALE_REVISION"]) {
+      status.reason = reason;
+      expect(validateStatus(status)).toBe(status);
+    }
+    status.status = "dom"; status.reason = "NATIVE_FAILURE"; status.windowEpoch = null; status.chatId = null;
+    expect(validateStatus(status)).toBe(status);
+    status.status = "shadow";
+    expectInvalidProtocol(validateStatus, status);
+    status.windowEpoch = EPOCH; status.reason = null; status.foregroundControls = true;
+    expect(validateStatus(status)).toBe(status);
+    status.foregroundControls = false; status.reason = "free-form error";
+    expectInvalidProtocol(validateStatus, status);
+    status.reason = null; status.snapshot = protocolFixture();
+    expectInvalidProtocol(validateStatus, status);
+  });
+});

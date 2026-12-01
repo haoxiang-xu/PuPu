@@ -1,0 +1,14 @@
+diff --git a/src/locales/zh-CN.json b/src/locales/zh-CN.json
+index 4cf90886..a9c01db9 100644
+--- a/src/locales/zh-CN.json
++++ b/src/locales/zh-CN.json
+@@ -572,6 +572,9 @@
+     "no_results": "无结果"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "当前任务暂不支持接收，已保留到下一轮"
++    },
+     "placeholder": "向 PuPu 发送消息...",
+     "minimap": {
+       "top": "顶部",

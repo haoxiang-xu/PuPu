@@ -1,0 +1,14 @@
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 8ef11068..b59dc5b5 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -572,6 +572,9 @@
+     "no_results": "No results"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "This task can't take messages yet. Your message is kept for the next turn."
++    },
+     "placeholder": "Message PuPu...",
+     "minimap": {
+       "top": "Top",

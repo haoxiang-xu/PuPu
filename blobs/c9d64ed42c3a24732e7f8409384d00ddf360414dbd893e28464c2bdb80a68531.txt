@@ -1,0 +1,59 @@
+# PuPu Release QA Report
+
+- Mode: lite
+- Version: 0.1.12
+- Deterministic result: PASS
+- Unchain artifact SHA-256: sha256:66be95be91c280871c8c3263696f4aa527087ebf8416a8c0a2b8e14f40c6047d
+- Runtime manifest digest: sha256:b163345c68666cc2dbe766a3a8e75da0246748def8fa9b1be75f446d9148da3f
+- Unchain source ref: 4e9d8c3bb228874bd81e4d80ea1905d4aa71110c
+- Unchain source revision (telemetry): 4e9d8c3bb228874bd81e4d80ea1905d4aa71110c
+- Unchain source dirty: false
+- Unchain analysis: not_run
+
+## Checks
+
+| Platform | Check | Status | Command | Details |
+| --- | --- | --- | --- | --- |
+| deterministic | frontend tests | PASS | npm run test:frontend -- --passWithNoTests |  |
+| deterministic | electron tests | PASS | npm run test:electron -- --detectOpenHandles |  |
+| deterministic | python backend tests | PASS | python -m pytest tests/ -q --tb=short |  |
+| deterministic | Unchain artifact continuity | PASS | node scripts/release-qa/verify-unchain-artifact.mjs --installed true |  |
+| deterministic | Unchain runtime protocol manifest | PASS | node scripts/release-qa/verify-unchain-artifact.mjs --installed true |  |
+| deterministic | Context V2 boundary contracts | PASS | npm run test:context-v2-contract |  |
+| deterministic | RunBundle v1 boundary contracts | PASS | npm run test:run-bundle-contract |  |
+| deterministic | web build and version check | PASS | npm run build |  |
+| deterministic | MCP registry validation | PASS | npm run validate:mcp |  |
+| deterministic | MCP bundled runtime build tests | PASS | npm run test:mcp-runtime |  |
+| deterministic | release QA script tests | PASS | npm run test:release-qa |  |
+| deterministic | third-party notice script tests | PASS | npm run test:notices |  |
+| playwright-Linux | Unchain artifact continuity | PASS | node scripts/release-qa/verify-unchain-artifact.mjs --installed true |  |
+| playwright-Linux | Session guard startup smoke | PASS | python scripts/release-qa/windows-session-guard-smoke.py |  |
+| playwright-Linux | Windows Vault supervisor native probe | SKIPPED | python scripts/release-qa/windows-vault-supervisor-native-probe.py |  |
+| playwright-Linux | Playwright Electron release smoke | PASS | npm run test:e2e |  |
+
+## Artifacts
+
+- playwright-Linux: d648208ba94a4bbb7a1ea3e97c4296ea19ef0634.png
+- playwright-Linux: f8184e0025475bac084d90e5be67c4cc9f9cb662.png
+- playwright-Linux: index.html
+- playwright-Linux: .last-run.json
+- playwright-Linux: Onboarding-1ed598ae25bdb6c0f3134050b3e551caf3494373.png
+- playwright-Linux: Settings-51d99fb4a28d9b6773106c73b41de75a768e1919.png
+- playwright-Linux: onboarding.png
+- playwright-Linux: settings.png
+- playwright-Linux: results.json
+- playwright-Linux: session-guard-smoke.json
+
+## Unchain Advisory
+
+- Status: not_run
+- Recommendation: NEEDS-HUMAN-TEST
+
+## Manual Release QA Still Required
+
+- [ ] macOS Gatekeeper/notarization
+- [ ] Windows installer launch
+- [ ] Linux AppImage/deb install
+- [ ] Ollama real local-model path
+- [ ] API-key provider smoke
+- [ ] workspace attach with real folders

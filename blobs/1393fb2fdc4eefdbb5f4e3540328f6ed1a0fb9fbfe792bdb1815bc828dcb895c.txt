@@ -1,0 +1,211 @@
+# #398 P2 controlled composer interface and action mapping
+
+**Historical P2 checkpoint:** unchanged-entry/preload and inactive-transport statements below describe P2. P3 now adds a separately gated, shadow-only closed transport and native session; its current scope/evidence is in [the implementation plan](ticket-398.md). The authoritative serialized schema is `electron/shared/liquid_glass_protocol.js`, rather than the future normalization examples in this historical in-process inventory. Existing business callbacks and persistence remain authoritative.
+
+Workspace `/Users/red/Desktop/GITRepo/pupu-398`, base `1a0094f3b692323b012905bdafeffed16a8984e4`, inspected 2026-10-10. This document preserves the researched P2 interface/action mapping. The implementation is `ChatInput` → `useChatInputController` → `ChatInputView`, plus `useAttachPanelController` inside the original AttachPanel. ChatInterface/sharedChatInputProps, business writers and platform entry/window/preload/build remain unchanged. The following source line references refer to the pre-extraction base unless stated otherwise. Full current in-process mapping is documented; proposed future transport normalization is explicitly inactive and unimplemented.
+
+## Graph/source evidence and the bounded seam
+
+Graph first: concept query `chat composer input attachment controlled props catalog`; exact contexts ChatInput, ChatInterface.sharedChatInputProps, file-disambiguated AttachPanel, useChatInputModels/Toolkits/Workspaces, InputActionButtons, TurnMutationQuarantine, option builders, AttachmentChipList, QueueAttachSection, ContextCompositionProgress, CommandPalettePanel, selectContextCompositionView, listCommands. JSX incoming edges are sparse; useChatStream context is absent. Corroborated actual sharedChatInputProps/JSX source and P1 authority inventory, not an unused-symbol conclusion. Index is the base snapshot, with known incomplete global process discovery. Root must run actual upstream impact before each production symbol edit; this report is not an impact clearance.
+
+**Implemented P2 seam:** retain ChatInput's public props and canonical business callbacks, extract the existing controller/local interaction calculations into a hook and the exact existing DOM structure into a presenter. Move AttachPanel's catalog/feature/optimistic-selection/reconciliation work to its controller; retain layout/arrange, ref, keyboard, selector-open refresh and focus/measurement in the original component. The presenter consumes same-renderer React props; callbacks, refs, React nodes, File values, and original context objects are legal there. There is still exactly one editable textarea and the original session/stream/attachment/settings writers.
+
+Do not claim these React props are BC-398-001/002 wire payloads. No JSON/stringification, epoch, revision, action replay, token issuance, IPC, native import, or additional renderer is needed for the first controlled DOM extraction. BC001/002/005 transport remains inactive until P3; native ownership/product composition is later. If a new closed display projection/allowlist is implemented now (even for later use), it creates a real contract obligation and needs its own explicit BC, independent exact consumer, rejection tests, and truthful inactive status. Keep future wire schemas distinct from compatibility React props rather than using one schema to admit closures/full domain objects.
+
+## Public business-to-ChatInput props: complete registry
+
+`src/COMPONENTs/chat-input/chat_input.js:37` accepts these keys (defaults are defined there):
+
+- Draft/turn: `value`, `onChange`, `onSend`, `onStop`, `isStreaming=false`, `sendDisabled=false`, `placeholder`, `disclaimer`.
+- Attachment surface: `showAttachments=true`, `onAttachFile`, `onAttachLink`, `onAttachScreenshot`, `attachments=[]`, `onRemoveAttachment`, `attachmentsEnabled=true`, `attachmentsDisabledReason=""`, `onDropFiles=null`.
+- Models: `modelCatalog`, `selectedModelId`, `onSelectModel`, `modelSelectDisabled=false`, `showModelSelector=true`.
+- Effort: `reasoningEffortOptions=[]`, `selectedReasoningEffort=null`, `defaultReasoningEffort=null`, `onSelectReasoningEffort`.
+- Context window: `contextWindowPresets=[]`, `selectedContextWindow=null`, `defaultContextWindow=null`, `maxContextWindow=null`, `onSelectContextWindow`.
+- Tools: `showToolSelector=true`, `toolSelectDisabled=false`, `selectedToolkits=[]`, `onToolkitsChange`.
+- Workspaces: `showWorkspaceSelector=true`, `selectedWorkspaceIds=[]`, `onWorkspaceIdsChange`.
+- Recipe: `selectedRecipeName="Default"`, `onSelectRecipe`, `recipeOptions=[]`.
+- Queue: `interjectState`, `onQueueUndo`.
+- Read-only context: `contextCompositionBundle=null`, `contextUsageView=null`.
+- Mutation hold: `turnMutationHold=null`, `onTurnMutationRetry`, `onTurnMutationDiscard`.
+
+Actual ChatInterface producer (`chat.js:1013`) emits all above except `onAttachLink` (absent optional surface). It sets showAttachments=true, hides model/tools/workspaces for character chats, additionally hides tools/workspaces for models without tools, binds onChange to session.setComposerInputValue and onSend/onStop to stream.sendNewTurn/stopStream. isStreaming is stream.canStop, not an interchangeable aggregate streaming flag. Attachments enabled additionally excludes secret pending; tools disabled is secret pending. `recipeOptions` and `attachmentsDisabledReason` are passed through ChatInput to AttachPanel, but AttachPanel does **not** destructure or use them. Do not turn them into new UI behavior during extraction.
+
+No independent workspace-disabled prop currently exists. Visibility and absence of a callback are not a substitute for disabled gates. Preserve the original model/send/tools/attachment/queue/hold distinctions; adding a unified disabled Boolean would change behavior.
+
+## Local controller and DOM presenter data
+
+ChatInput owns no second canonical draft. Keep these existing local states/ref purposes intact:
+
+- Theme/translation: ConfigContext theme + onThemeMode, `t`, resolved placeholder, color, panelFocusBg/panelFocusShadow. onThemeMode determines isDark today.
+- Retained hold: retainedHold, holdOpen, existing 300ms exit timeout; composerTopDocked is retained operationId AND holdOpen.
+- DOM refs/focus: inputRef, focused, attachPanelRef, panelKbActive, panelSelectorOpen.
+- Active: nonempty value OR focus OR attachment count OR keyboard active OR selector float latch.
+- Models: computed modelOptions and handleGroupToggle from existing model hook, retaining collapsed-provider state.
+- Files: useFileDropOverlay's isDragging/handleDragOver/handleDragLeave/handleDrop (File callback remains same renderer).
+- Commands: commandTokens, activeTokens/names, strippedBody; commandMenuActiveIndex, commandMenuDismissed, prevValueRef, commandVisibleIds, skillFolderState, commandExpandRef, organizerOpen; slashTrigger `{start,query}` or null; pendingCaretRef.
+- Event semantics: next value -> slash detection at actual selectionStart -> onChange; effect restores pending caret after controlled value update; command pick rewrites only the slash token; tree folders use expand API; Backspace atomically removes an active token; composition prevents Enter/Tab command pick/send; Shift+Enter stays newline; Up at caret0 delegates to panel; blur clears trigger and panel keyboard state.
+
+A minimal hook result can group `appearance`, `input`, `panel`, `commands`, `hold`, `drop`, `organizer`, but these names are a design choice rather than a new required schema. The DOM presenter needs exact props of FloatingTextField, existing CommandPalettePanel/AttachPanel/InputActionButtons/TurnMutationQuarantine, and existing organizer. Returning already-rendered content/functional nodes minimizes churn but is a narrower P2 step than a transport-ready controlled presenter; report it honestly. Avoid needless recreation/spreading of every callback/object on every render; preserve memo boundaries and same callback identities.
+
+AttachPanel local presentation:
+
+- openSelector `null/model/tools/workspace/context_composition/more`, workspaceModalOpen, context progress ref.
+- localToolkits and localWorkspaceIds optimistic mirrors; prop resync effects; on changes set local first then original callback in startTransition. Header Clear invokes same change callback with [].
+- kbIndex, kbQueueOpen, opened-selector and return-index refs; imperative enterKeyboard -> Boolean, exitKeyboard, handleKeyboardKey(key,{shift}) -> `handled` or `pass`; existing props onKeyboardActiveChange(Boolean), onSelectorOpenChange(Boolean), onRequestInputFocus().
+- More state/index, arranging, dragGhost `{id,x,y}` or null, dropTarget `{zone:'row'|'menu',index}` or null; measured slot/menu/row geometry refs, long-press timers, drag/cursor refs, cleanup/blur handlers, reduced-motion state.
+- floating is active OR focused; selector-open remembers prior floating state instead of forcing a resting panel to float. Keep this latch and existing focus restoration ordering.
+- Stored layout remains `{version:1, order:[all six IDs], hidden:[IDs]}` via existing SERVICEs settings repository. Exact movable IDs: context_composition, attach, screenshot, tools, workspace, link. Model first and queue last are not movable. Default hidden: attach/screenshot/link. Existing normalization tolerates old/malformed settings; do not replace this persistence reader with a future wire validator.
+
+Catalog/feature controller inputs which must be injected before calling a view transport-ready:
+
+- Model provider configuration, custom provider settings/secret-configured status and live Ollama names; grouped options/collapse action.
+- Toolkit options, refreshToolkits, computerAvailable, computerResolutionKnown; model/runtime/computer capability reads and toolkit catalog subscription. Preserve residual `builtin.computer` reconciliation through original onToolkitsChange only after definitive unavailable.
+- Workspace options from readWorkspaces on mount. Preserve current mount-only refresh behavior; do not invent subscription semantics during extraction.
+- Agents feature flag read/subscription, isAgentsFeatureEnabled, hasActiveAgentRecipe; unavailable Agents resets selected non-Default recipe through original callback; model selection resets active recipe before model callback.
+- Model selector open emits existing catalog refresh `{reason:'model_selector_opened'}` with 1500ms throttle. Tools selector open invokes refreshToolkits. Workspace Add closes selector and opens existing modal. Skill organizer open/get-folder actions use existing SERVICE helpers.
+- Layout snapshot/subscription and write callback using original writeAttachPanelLayout. No replacement persistence store.
+
+## Exact display-only nested shapes currently used (not full-domain wire)
+
+| Area | Current consumed nested fields / producer | P2 preservation / future projection caution |
+|---|---|---|
+| Model options | Builtin group `{group,icon,collapsed,options}`; custom/shipped group `{group,group_key,icon,collapsed,options}` with user-only `{is_custom:true,badge:'Custom'}`. Leaf `{value,label,trigger_label}`. build_model_options normalizes declared default first/de-dupes. | Same-renderer Select consumes those precise variant shapes. Future wire should normalize explicit groupId/label/icon ID/custom/badge null/collapsed/items rather than accepting arbitrary option objects. |
+| Toolkit options | Normal leaf `{value,label,description,search,icon}`, optional capabilityRequirements[], settingsKind. icon is a **React element**, description may be undefined. Loading/failed leaf `{value,label,disabled:true}`. | Cannot serialize these leaves as-is. Future wire must enumerate allowed icon descriptors or controller-provided asset tokens; retain semantic IDs, disabled sentinels and descriptions. |
+| Workspace options | `{value,label,description,search}`; description may be undefined, label falls back name/path/id. | Same-renderer preserve. Future DTO must use nullable strings and retain any displayed path intentionally without leaking full workspace/domain config. |
+| Effort/context | effort array strings, selected/default string|null; presets array positive integers, selected/default/max integer|null. Existing slider derives notches/live pointer preview and commits once. | Do not coerce unset selection to displayed default; keep two separate values. |
+| Attachments | AttachmentChipList reads `id` and `name`; fallback ID attachment-index/name attachment. Remove sends displayed/fallback attId. Streaming disables removal. Full metadata/payload still belongs to original hook. | Future `{id,name,removable}` leaves only; no file bytes/Base64/local payloads/full File/domain object. Decide how invalid/fallback IDs map before exact native admission. |
+| Queue | Queue UI reads `{id,text,status}`; only exact status relayed suppresses Undo, all other status currently renders queued. interjectState?.queueItems||[]. | Preserve local full objects/reference; future normalize closed enum with explicit undoAllowed. Do not admit arbitrary stored status as transport policy. |
+| Hold | UI reads `{operationId,message,canDiscard}`; Retry/Discard supply operationId. Current retained object may contain more business fields. | Future explicit closed three-field projection plus status/open policy; no full hold business object. |
+| Command item | listCommands returns exact `{name,description,icon,insertText,exclusiveGroup,channel,sourceLabel,sourceToolkitId}`; ChatInput translates description. | Existing handler only uses item name/insertText. Do not send callable availability/registry objects. Future pick by registered command ID plus current caret/edit revision, consumer rechecks actual registry rather than trusting supplied replacement text. |
+| Token | findCommandTokens returns `{start,end,name,icon,exclusiveGroup,channel,active}` with end exclusive. SlashTrigger `{start,query}`. Tree visible row IDs include folder IDs. | Local caret/DOM highlight data, not canonical business state. Native UI may recompute local view; remote selection must not authorize an arbitrary insertion/channel. |
+| Context usage | Real selectContextUsage produces `{inputTokens,cacheReadTokens,cacheWriteTokens,uncachedTokens,callCount,provider,model}`; buildContextUsageView adds `{contextWindowTokens,windowPressure,percentageAvailable}`. | Current buildContextUsageView spreads its input, so arbitrary fixture extension keys survive. Exact DTO must allowlist real usage fields instead of relying on spread's apparent shape. |
+| Context composition | Current bundle is complete `unchain.run_bundle.v1` passed to ContextCompositionProgress/Panel. Selected model-call view includes available/reason/scope/calls/selectedCallKey/call/callCount/agentCount/providerTotalQuality/providerInputTokens/compositionQuality/coverage/attributedTokens/residualTokens/contextWindowTokens/percentageAvailable/windowPressure/peakWindowPressure/groups; run_tree also deliveredInputTokens, unavailable view smaller variant. | Full provider_calls/identity/extensions/durable bundle cannot cross display wire. Retain original bundle within same renderer this P2 or explicitly project all rendered model-call/run-tree choices later. |
+| Composition subrecords | callInfo `{key,provider,model,iteration,retryOrdinal,status}`. group `{id,label,color,tokens,sourceCount,subtypes,share}`, subtype `{id,categoryId,tokens,sourceCount}`. Model-call coverage is exactly `{status,manifest_items,matched_items,wire_surfaces,matched_surfaces}`; run-tree aggregated coverage is `{status}`. | Future discriminated closed views must enumerate every variant and all coverage fields; no opaque extensions map or complete receipt. Context panel independently picks model-call/run-tree and call selector, so ring-only projection is not full behavior parity. |
+
+## Complete action/control map
+
+These current calls are ordinary same-renderer props/service calls, not implemented BC002 kinds. Suggested future wire payloads below are **design candidates**, not an admitted schema. Envelope will be BC002's exact protocolVersion/windowEpoch/chatId/actionId/baseRevision/kind/payload when transport exists.
+
+| Control | Actual current authority invocation / local behavior | Future exact payload candidate or missing decision |
+|---|---|---|
+| Type/paste/clear/command/token deletion | onChange(nextValue); raw string retained, no new writer | draft.edit `{editRevision,text,composition}` with explicit composition enum; edit admission/limits still P3. Clear is an edit, not a second durable clear action. |
+| Send/Enter/interject | onSend() after current UI gates/composition/menu logic | turn.send `{}`; edit barrier and latest committed draft P3, no automatic retry. |
+| Stop | onStop(), remains streaming | turn.stop `{}`; consumer rechecks current stream. |
+| File pick | onAttachFile() opens original hidden input | attachment.pick `{}`; result token/ack rules later. |
+| Drop | onDropFiles(files) contains live File objects | attachment.drop `{tokens:[system token]}` only after real token producer; no fake serialization of files. |
+| Screenshot | onAttachScreenshot() original hook/bridge | attachment.screenshot `{}` with modal handover P3+. |
+| Link | optional onAttachLink(), no args, absent product chat | attachment.link decision needed: current callback opens something; no actual link ingestion shape exists here. Do not invent URL payload or add unsupported current UI. |
+| Remove chip | onRemoveAttachment(attachmentId); disabled isStreaming | attachment.remove `{attachmentId}`; token/domain ownership rechecked. |
+| Model choice | reset active recipe Default then onSelectModel(next) | model.select `{modelId}`; recipe reset remains authority side, not two replayable wire actions. |
+| Group collapse | handleGroupToggle(groupName) toggles local hook state | model.group-toggle `{groupId}` if controller holds group presentation; otherwise presenter-local. Keep builtin group name/custom group_key identity distinction. |
+| Effort choice | onSelectReasoningEffort(value) | reasoning.select `{effort}` (string|null as exact real current supported selection). |
+| Context size | onSelectContextWindow(value) | context-window.select `{tokens}` (integer|null); current producer clamps elsewhere. |
+| Tools check/Clear | local preview then onToolkitsChange(next[]) | toolkits.select `{toolkitIds:[string]}`. Reconcile computer uses same setter, not independent command. |
+| Workspace check/Clear | local preview then onWorkspaceIdsChange(next[]) | workspaces.select `{workspaceIds:[string]}`; no invented workspace disabled gate. |
+| Workspace Add | setOpenSelector(null), setWorkspaceModalOpen(true) | Explicit `workspaces.manage.open {}` or named modal intent is **missing from issue's enumerated registry**; required if transport handles this control. Existing issue mentions focus/layout intents but broad generic invoke is forbidden. |
+| Recipe reset/select | onSelectRecipe('Default') in existing model/flag paths; no selector for recipeOptions in this AttachPanel | recipe.select `{recipeName}` only if legitimate visible control exists; auto-reconcile belongs business/controller. |
+| Open model/tools palette | model refresh reason+throttle / refreshToolkits on tools open | catalog.refresh `{catalog:'models'|'toolkits',reason:<closed enum>}` only when actual transport introduced. |
+| Skill organizer | dismiss command menu; setOrganizerOpen(true); mounted modal owns existing storage | organizer.open `{}`; remote close/modal blocker contract later. |
+| Context ring/menu item | controlled openSelector=context_composition | context-composition.open `{}` if routed to business modal, or presenter-local open state if full read-only DTO available. Need call/scope selection local contract too. |
+| Queue Undo | onQueueUndo(item.id), suppressed relayed; keyboard/hover share callback | interject.undo `{queueItemId}`; actual status rechecked by authority. |
+| Mutation Retry/Discard | onTurnMutationRetry/Discard(operationId) | turn-mutation.retry/discard `{operationId}`; actual operation/gates checked. |
+| Arrange reorder/tuck/restore | original writeAttachPanelLayout(next normalized layout) via local operations/settings store | Exact layout preference action needed if view becomes remote: e.g. attach-layout.replace `{version,order,hidden}` with widget allowlist. **Not currently in BC002 registry except undefined layout intents.** Preserve existing store and normalization; no new schema migration. |
+| Focus/keyboard/modal/menu | local textarea/caret/ref, imperative panel keys, selector latches, tab/escape/long press and original DOM events | Define explicit focus target and menu/layout intents only when remote. No sending KeyboardEvent/element refs/document APIs. |
+
+## Validation candidates for the local seam and future transport
+
+Items 1, 2 and 4 below are design candidates, not executed tests or acceptance evidence. P2 instead added three real-DOM integration tests in `chat_input_controller.test.js`: external prop updates preserve the sole textarea, focus and presentation-update selection without emitting edits; edits and Enter use the latest callbacks while composition/Shift+Enter/send-disabled suppress sends; presentation updates retain catalog subscriptions, exercise the existing refresh source and clean up once. These tests do not prove an exact key-set/identity contract, the model/tool disabled presentation, complete OS IME behavior, native protocol admission or package qualification. Existing component suites remain the semantic reference.
+
+1. Render the real ChatInput/controller with a independent strict fake DOM presenter (mock the new presenter module only, not the producer). Fake asserts its exact top-level group key sets, nested known props, actual function/ref type expectations, and controlled value identity; do not import the producer's schema/helper to generate expected keys. For a same-renderer contract validate callbacks/ref/node fields intentionally rather than claiming JSON-safe shape. A fixture literal produced independently is not the real projection evidence; actual hook output is.
+2. Identity tests compare incoming onSend/onStop/onChange/drop/remove/queue/hold functions and attachment/context arrays/objects with what fake receives. Ensure presenter events route to original callbacks without another draft state/persistence writer; no onChange echo from prop updates. Use callbacks spies plus actual hook execution.
+3. Existing actual DOM tests remain the primary semantic regression check: command/caret/IME guards, focus/selectors, attachment display/removal/drop, send/stop, queues/context/hold, organize/overflow/reorder/reduced motion. Preserve supplied refs and DOM structure so old suites still observe real components rather than only synthetic props.
+4. If extracted AttachPanel controller, fake its view and separately validate exact options/refresh/gates/layout/write dispatch, optimistic local state/prop resync, computer unavailable reconciliation, agents disabled reset, recipe-before-model callback order, model refresh throttle, tools open refresh, and original Workspace modal open path. Avoid mocking producer and consumer with one shared object.
+5. A future closed DTO producer needs separate independent strict tests for every nested key set and variant: no callback/File/React element/raw full bundle; unknown key at each level, unsupported protocol/epoch/chat/revision, duplicate/invalid IDs, nonfinite/oversized text/arrays, wrong action payload, disabled gates rejected with zero effects. Those negatives cannot be marked passed by ordinary props tests this P2.
+6. Repeat retained 477 existing tests, source/platform options guard and populated P1 UI comparison; P2 source hash change is expected only for planned component/controller/view files. Entry, preload, native/session, package/lock, authority/writer hashes should remain identical. Actual Windows/Linux packages and exact fixed-wheel run chains remain NOT_RUN, active native rollout OFF.
+
+## Schema ambiguities / no-go for premature transport
+
+- No current editRevision/windowEpoch/actionId/ack protocol exists in this local input seam. Inventing counters here must not become a second draft revision authority.
+- Options are variant/open React shapes with undefined fields and React toolkit icons, not closed data DTOs; provider secret status belongs controller and must not be shipped as complete settings.
+- Full context bundles, command/folder organizer storage and arrange layout need explicit display projection/action decisions before remote/native parity can be claimed.
+- Exact `attachment.link`, Workspace manage action, layout preference write, context panel call/scope selection and focus targets are not fully specified in current issue registry. Record those open obligations honestly; no generic RPC fills gaps.
+- `recipeOptions` / attachmentsDisabledReason currently unused and workspace disabled currently absent. Refactor is not authorization to create new product behavior.
+- Empty incoming graph sets cannot establish unused APIs. Some demo callers still provide optional link/recipe props; preserve public API compatibility in P2.
+- Existing cross-boundary business send/retry/resume/secret/persistence is unchanged, but later native presenter reachability makes exact artifact state sequences applicable. Same-renderer tests cannot satisfy AC-398-012 or release qualification.
+
+Current disposition: P2 controlled DOM extraction is implemented with unchanged authority and platform entry paths. Exact future wire schema completion remains an explicit later inactive obligation; do not activate native transport or label local props as protocol-ready.
+
+## Root's selected P2 local contract (2026-10-10)
+
+Root selected `{inputProps,state}` from real `useChatInputController` -> exact DOM view, without changing ChatInterface.sharedChatInputProps. The definitive local field listing currently lives in `.local/liquid-glass-p2/view-fields.json` and is reproduced here so a zero-context reviewer can distinguish data from functions/refs:
+
+`inputProps` exact view keys:
+
+```
+value, onSend, onStop, isStreaming, sendDisabled, disclaimer,
+showAttachments, onAttachFile, onAttachLink, onAttachScreenshot,
+selectedModelId, onSelectModel, reasoningEffortOptions,
+selectedReasoningEffort, defaultReasoningEffort, onSelectReasoningEffort,
+contextWindowPresets, selectedContextWindow, defaultContextWindow,
+maxContextWindow, onSelectContextWindow, modelSelectDisabled,
+showModelSelector, attachments, onRemoveAttachment, attachmentsEnabled,
+attachmentsDisabledReason, showToolSelector, toolSelectDisabled,
+selectedToolkits, onToolkitsChange, showWorkspaceSelector,
+selectedWorkspaceIds, onWorkspaceIdsChange, selectedRecipeName,
+onSelectRecipe, recipeOptions, interjectState, onQueueUndo,
+contextCompositionBundle, contextUsageView,
+onTurnMutationRetry, onTurnMutationDiscard
+```
+
+`state` exact view keys:
+
+```
+handleDragOver, handleDragLeave, handleDrop, isDragging, isDark,
+inputRef, placeholder, handleValueChange, renderCommandOverlay,
+setFocused, setSlashTrigger, attachPanelRef, handleKeyDown,
+commandMenuOpen, slashTrigger, commandItems, commandMenuActiveIndex,
+handleCommandPick, setCommandMenuActiveIndex, commandRowIds,
+setCommandVisibleIds, skillFolderState, commandExpandRef,
+setCommandMenuDismissed, setOrganizerOpen, t, commandVisibleIds,
+setPanelKbActive, setPanelSelectorOpen, color, chatActive, focused,
+panelFocusBg, panelFocusShadow, modelOptions, handleGroupToggle,
+retainedHold, holdOpen, strippedBody, handleClear, composerTopDocked,
+theme, onThemeMode, organizerOpen
+```
+
+Public onChange is consumed by handleValueChange/handleClear/command rewrite in the controller; onDropFiles/modelCatalog/turnMutationHold likewise become derived local state/handlers, not omitted behavior. Original defaults stay controller-side. Root keeps AttachPanel arrange/ref/layout/measurement in place and extracts catalog/flags/optimistic-selector work to its controller. Strict local tests may assert exact own-key sets of these groups, but nested context/theme/recipe objects deliberately retain their current in-process representation: **this does not validate a closed cross-process DTO**.
+
+## Future BC001 DTO planning registry (inactive, no implementation/admission)
+
+The following is a concrete **proposed normalization** of all display fields needed before P3 transport work. It is useful for completing issue planning, not an assertion that code exports this shape. Every object is listed with explicit keys and no extension bag. Nullable fields must be present as null; array bounds, allowed identifiers, string length caps, enum sets, compatibility manifests and identity/version admission must be frozen and independently tested in P3. Platform options are unchanged in P2.
+
+BC001 envelope remains exactly `{protocolVersion,windowEpoch,chatId,revision,value}`. Proposed value has exactly `draft,status,selections,options,attachments,context,hold,presentation`:
+
+- `draft`: `{text,confirmedEditRevision}`. No full session, secrets, arbitrary metadata or alternative durable writer. Active IME composition/caret are local foreground state; confirmedEditRevision must refer to actual controller acknowledgement semantics defined in P3 rather than a new independent counter.
+- `status`: `{canStop,sendDisabled,modelSelectDisabled,toolSelectDisabled,attachmentsEnabled,attachmentsDisabledReason,showAttachments,showModelSelector,showToolSelector,showWorkspaceSelector,hasActiveAgentRecipe}`. Absence of workspaceDisabled is intentional. Do not derive these gates from visibility, and main/business rechecks actions.
+- `selections`: `{modelId,reasoningEffort,contextWindowTokens,toolkitIds,workspaceIds,recipeName}`. Model/effort/context are nullable; tool/workspace string arrays unique. RecipeName must match controller authority. Defaults do not become selections.
+- `options`: `{models,reasoningEfforts,defaultReasoningEffort,contextWindowPresets,defaultContextWindow,maxContextWindow,toolkits,workspaces,commands,commandFolders}`.
+  - models[] normalized `{id,label,iconId,isCustom,badge,collapsed,items}`; items[] `{id,label,triggerLabel,disabled}`. id uses builtin group identity or custom provider key, never a displayed label as hidden transport permission. iconId restricted to approved icon manifest; no arbitrary path/React node. badge string|null.
+  - reasoningEfforts[] strings; defaultReasoningEffort string|null; contextWindowPresets[] positive integers; default/max context integer|null.
+  - toolkits[] normalized `{id,label,description,search,icon,disabled,capabilityRequirements,settingsKind}`. description/search/settingsKind nullable/strings; capabilityRequirements[] strings. icon variant must be frozen e.g. `{kind:'builtin',iconId}` OR `{kind:'asset',assetToken}` OR `{kind:'none'}` with exact variant keys; **no raw React element/toolkit file path**. Existing loading/failed sentinels map to explicit disabled display entries, not actionable toolkit IDs.
+  - workspaces[] `{id,label,description,search}`. No workspace config, auth, filesystem handle or unrestricted path access; description intentionally matches current displayed path if permitted.
+  - commands[] `{id,label,description,iconId,sourceLabel,sourceToolkitId,disabled}`. Canonical id is command name; send channel/availability/expansion/insertion remain authoritative registry decisions. No function or plugin complete config.
+  - commandFolders `{roots,nodes}`; nodes[] exact variant `{kind:'folder',id,label,parentId,childIds,expanded}` OR `{kind:'command',id,commandId,parentId}`. IDs/roots/children form an acyclic bounded tree and reference registered commands only. Existing storage shape is not this DTO; this is a concrete proposed display projection and must preserve original folder expansion/order rules when implemented.
+- `attachments`: `{items,queue}`; items[] `{id,name,removable}` only. queue[] `{id,text,status,undoAllowed}` with status proposed queued/relayed; exact normalization from current domain statuses must be verified before freezing. No full interjectState, receipt, attachment bytes/File/dataURL or domain metadata. Removal/undo use authority-side identity.
+- `context`: `{usage,modelCalls,runTree,selectedCallId,selectedScope}`. usage null or exact `{inputTokens,cacheReadTokens,cacheWriteTokens,uncachedTokens,callCount,provider,model,contextWindowTokens,windowPressure,percentageAvailable}`. Avoid producer spread; independently reject extra usage fields.
+  - modelCalls[] exact `{id,provider,model,iteration,retryOrdinal,status,view}`. The parent call list already includes selector display data so view has no duplicate callInfo/domain receipt.
+  - view unavailable variant `{available:false,reason}` OR available `{available:true,reason,providerTotalQuality,providerInputTokens,compositionQuality,coverage,attributedTokens,residualTokens,contextWindowTokens,percentageAvailable,windowPressure,groups}`. reason is nullable only for available. Coverage normalized exactly `{status,manifestItems,matchedItems,wireSurfaces,matchedSurfaces}`, from current closed `{status,manifest_items,matched_items,wire_surfaces,matched_surfaces}`; preserve the existing count invariants rather than inventing unmatched counter data. Field spellings are proposed display names, no current runtime shape claim.
+  - groups[] `{id,label,color,tokens,sourceCount,share,subtypes}`; subtypes[] `{id,categoryId,tokens,sourceCount}`. color is constrained display token/color, not arbitrary style payload; share numeric|null. Preserve group order.
+  - runTree null or unavailable `{available:false,reason}` OR available `{available:true,reason,callCount,agentCount,providerTotalQuality,deliveredInputTokens,compositionQuality,coverageStatus,attributedTokens,residualTokens,groups}`. No provider calls/aggregation/identity/extensions complete objects. Aggregated context window and peak pressure are currently unavailable; avoid inventing display metrics. Rendering must preserve unavailable/partial/reconciled distinctions.
+  - selectedScope model_call/run_tree; selectedCallId string|null. Current component owns these choices, so decide foreground-local vs controller-snapshotted ownership before implementing. Ring uses latest usage or current composition as today; full ContextCompositionPanel needs all calls/scopes, not just ring percentage.
+- `hold`: null OR `{operationId,message,canDiscard}`. Native/presenter-local 300ms retention stays local, not second authoritative hold record.
+- `presentation`: `{placeholder,disclaimer,locale,appearance,font,colors,attachLayout,motion}`.
+  - appearance dark/light (focus/contrast/system flags should be specified alongside native appearance later, never inferred from desktop pixels).
+  - font `{family}` initially matches existing theme font family; renderer defaults preserve sizing. If sizes/styles are projected later explicitly version or enumerate them instead of passing complete theme.
+  - colors `{text,highlight,surface,background,border}` restricted to normalized approved theme values; full theme/style objects, CSS-in-JS funcs and style strings are not transported. Exact CSS token mapping for WCV/native must be frozen in P3.
+  - attachLayout `{version,order,hidden}` with six movable widget IDs; existing SERVICEs writer continues to normalize/persist actual settings. Transport validator is strict and must not be substituted for backward-compatible persistence normalization.
+  - motion `{reduceMotion}`; transparency/system native capability and layout geometry remain BC003/004 admission rather than arbitrary theme extensions.
+
+Focus/active/hover/menu open state, drag coordinates/ghost, local live-slider preview, refs, event handlers, React mirror nodes, translation function, native File values, complete model catalogs/provider settings, context bundle/domain records, full theme and folder persistence objects are **explicitly not wire data**. Future DTO transport must use projected normalized records or presenter-local behavior plus explicit actions. Draft final-edit/send barriers, lost ack/query lifecycle and action deduplication remain BC005 obligations.
+
+This planning registry is not yet deployable: exact closed enum/limit values, icon asset token producer, composition coverage mapping, action edit/ack ownership and native foreground selection/modal routes require concrete P3 producer/consumer evidence. P2 completion can only claim controlled local DOM extraction and parity; future full wire schema acceptance remains INCOMPLETE/OFF.

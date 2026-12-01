@@ -1,0 +1,34 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+index b5c6463..4238f96 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+@@ -3,7 +3,7 @@ import { FlowEditor } from "../../../../BUILTIN_COMPONENTs/flow_editor";
+ import usePresentationPlatform from "../../../../BUILTIN_COMPONENTs/mini_react/use_presentation_platform";
+ import ContextMenu from "../../../../BUILTIN_COMPONENTs/context_menu/context_menu";
+ import RecipeNodePalette from "./recipe_node_palette";
+-import { ADDABLE_NODE_TYPES } from "./skeleton_graph_edits";
++import { addable_node_types } from "./skeleton_graph_edits";
+ import { node_toolkit_refs } from "./toolkit_pool_config";
+ import { branch_ports, branch_summary, is_branch_type } from "./skeleton_branch_config";
+ import { NATIVE_PALETTE_ENTRIES, native_pool_ports, native_step_ports } from "./skeleton_node_catalog";
+@@ -180,7 +180,10 @@ function GraphDrawing({
+   managedSources,
+   isDark,
+ }) {
+-  const canEdit = typeof onGraphCommand === "function" && graph?.kind === "agent" && graph?.schema_version === 1;
++  const canEdit = typeof onGraphCommand === "function" && (graph?.kind === "agent" || graph?.kind === "workflow") &&
++    graph?.schema_version === 1;
++  /* A Workflow is offered only what it can hold (#357 G7). */
++  const addableTypes = useMemo(() => addable_node_types(graph?.kind), [graph?.kind]);
+   const containerRef = useRef(null);
+   const [palette, setPalette] = useState(null);
+   /* Finding a node by name: the palette in its find mode, which is also the
+@@ -476,7 +479,7 @@ function GraphDrawing({
+       />
+       {problem && <div data-testid="skeleton-graph-problem" role="alert" style={{ position: "absolute", bottom: 8, left: 8, right: 8, padding: "8px 12px", borderRadius: 8, background: "var(--pupu-surface)", fontSize: 12 }}>{problem}</div>}
+       <RecipeNodePalette visible={canEdit && !!palette} x={palette?.x || 0} y={palette?.y || 0}
+-        allowedTypes={ADDABLE_NODE_TYPES} entries={NATIVE_PALETTE_ENTRIES} onPick={pickNode} onClose={() => setPalette(null)} isDark={isDark} />
++        allowedTypes={addableTypes} entries={NATIVE_PALETTE_ENTRIES} onPick={pickNode} onClose={() => setPalette(null)} isDark={isDark} />
+       <ContextMenu visible={canEdit && !!menu} x={menu?.client_x || 0} y={menu?.client_y || 0}
+         items={contextItems} onClose={() => setMenu(null)} isDark={isDark} />
+       <RecipeNodePalette visible={!!finder} x={finder?.x || 0} y={finder?.y || 0} mode="find"

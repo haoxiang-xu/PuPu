@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/release-close-sprint b/.claude/skills/release-close-sprint
+new file mode 120000
+index 0000000..b957819
+--- /dev/null
++++ b/.claude/skills/release-close-sprint
+@@ -0,0 +1 @@
++../../.agents/skills/release-close-sprint
+\ No newline at end of file

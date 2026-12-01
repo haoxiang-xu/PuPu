@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/skill_repo_download.test.js b/electron/tests/main/skill_repo_download.test.js
+new file mode 100644
+index 0000000..b9a9f70
+--- /dev/null
++++ b/electron/tests/main/skill_repo_download.test.js
+@@ -0,0 +1 @@
++require("./skill_repo_download.test.cjs");

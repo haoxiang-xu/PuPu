@@ -1,0 +1,502 @@
+"""#214 D3: the interim paths the production-chain cases do not reach.
+
+Uses the helpers of ``test_interject_graph_production_chain`` (scripted provider
+client, production patches, ``FyiChannel.post`` spy).  These cases pin what the
+D3 slice adds around the happy path: shadow mode keeps delivering, the
+graph-step resume and the flat resume register their run, a nested recipe run
+leaves the root entry alone, release wakes a waiting route, and no entry
+outlives its run, whichever way the run ends.  Adapted from the independent
+D3 acceptance probes.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+import interaction_channels
+import route_interject
+import test_interject_graph_production_chain as chain
+import unchain_adapter as adapter
+from durable_interaction_host import record_interaction_receipt
+from interaction_channels import FLAT_PATH_CONTEXT_V2, LEGACY_GRAPH_RUNTIME
+from recipe_loader import load_recipe
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch):
+    monkeypatch.delenv("UNCHAIN_AUTH_TOKEN", raising=False)
+    yield
+    interaction_channels._registry.clear()
+
+
+def _entry():
+    return interaction_channels.get_interject_channels(chain.EXECUTION_ID)
+
+
+def _shadow_mode(stack) -> None:
+    """Memory V2 in shadow: the legacy context stays authoritative."""
+
+    stack.enter_context(
+        mock.patch.dict(os.environ, {"PUPU_MEMORY_V2_MODE": "shadow", "PUPU_FEATURE_MEMORY_V2": "all"})
+    )
+    stack.enter_context(
+        mock.patch.object(adapter, "_inspect_memory_v2_rollout_intent", return_value={"target_mode": "shadow"})
+    )
+    stack.enter_context(mock.patch.object(adapter, "_load_recipe_from_options", return_value=None))
+
+
+# -- shadow mode and the flat path without V2 keep delivering -------------------
+
+
+@pytest.mark.parametrize("shape", chain.REQUEST_SHAPES)
+def test_shadow_mode_flat_fyi_is_accepted_and_delivered_once(tmp_path, shape):
+    agents: list = []
+    real_create_agent = adapter._create_agent
+
+    def prepare(stack):
+        _shadow_mode(stack)
+        stack.enter_context(
+            mock.patch.object(
+                adapter,
+                "_create_agent",
+                side_effect=lambda *args, **kwargs: agents.append(real_create_agent(*args, **kwargs)) or agents[-1],
+            )
+        )
+
+    observed = chain._run_chain(
+        tmp_path, flat=False, calls=(("fyi", shape),), options=chain._flat_v2_options(None), prepare=prepare
+    )
+
+    # Premise: the run really is in shadow mode.
+    [agent] = agents
+    assert agent._memory_v2_admission.mode == "shadow"
+    assert getattr(agent, "_memory_v2_unchain_shadow_bridge", None) is not None
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    if shape == "legacy":
+        assert answer == {"http": 200, "resolved_channel": "fyi", "message_id": "fyi-chain-0"}, answer
+    else:
+        assert (answer["outcome"], answer["durability"]) == ("accepted_volatile", "in_memory"), answer
+    second = chain._wire_text(observed["wires"][1])
+    assert chain.V2_COMPILED_MARKER not in second
+    assert second.count(chain.FYI_TEXT) == 1
+
+
+def test_shadow_mode_btw_v2_posts_its_note_and_reports_it(tmp_path):
+    observed = chain._run_chain(
+        tmp_path, flat=False, calls=(("btw", "v2"),), options=chain._flat_v2_options(None), prepare=_shadow_mode
+    )
+
+    [answer] = observed["answers"]
+    assert answer["outcome"] == "btw_answered" and answer["btw"]["answer"] == chain.SIDE_ANSWER, answer
+    assert answer["feedback"]["state"] == "accepted_volatile", answer
+    assert [post["origin"] for post in observed["posts"]] == ["system"]
+    assert chain._wire_text(observed["wires"][1]).count(chain.SIDE_ANSWER) == 1
+
+
+def test_flat_path_without_v2_btw_v2_note_reaches_the_next_request_once(tmp_path):
+    observed = chain._run_chain(tmp_path, flat=True, calls=(("btw", "v2"),))
+
+    [answer] = observed["answers"]
+    assert answer["http"] == 200 and answer["outcome"] == "btw_answered", answer
+    feedback = answer["feedback"]
+    assert feedback["state"] == "accepted_volatile" and feedback["reason"] is None, answer
+    assert isinstance(feedback["message_id"], str) and feedback["message_id"]
+    assert [post["origin"] for post in observed["posts"]] == ["system"]
+    second = chain._wire_text(observed["wires"][1])
+    assert second.count(chain.SIDE_ANSWER) == 1 and second.count(chain.BTW_TEXT) == 1
+
+
+# -- the resumed runs register too ----------------------------------------------
+
+
+def test_fyi_and_btw_during_a_resumed_graph_run_are_refused(tmp_path):
+    observed: dict = {"answers": []}
+
+    def on_request(number: int) -> None:
+        if number == 2:  # the resumed graph run's request
+            observed["entry"] = _entry()
+            observed["capability"] = observed["entry"].fyi_capability.wait(0)
+            for shape in chain.REQUEST_SHAPES:
+                observed["answers"].append(
+                    (shape, chain._interject("fyi", message_id=f"fyi-resume-{shape}", shape=shape))
+                )
+            observed["btw"] = chain._interject("btw", message_id="btw-resume", shape="v2")
+
+    provider = chain._Provider(["ask", "final"], on_request=on_request)
+    with chain._chain_patches(tmp_path, provider, chain.fixture._ask_user_toolkit(), flat=False) as stack:
+        posts = stack.enter_context(chain._channel_posts())
+        first = list(
+            adapter.stream_chat_events(
+                message="ask me which framework",
+                history=[],
+                attachments=[],
+                options=chain._client_options(flat=False),
+                session_id=chain.EXECUTION_ID,
+                attempt_id=chain.ATTEMPT_ID,
+            )
+        )
+        assert not any(event.get("type") == "final_message" for event in first)
+        assert _entry() is None  # the pause ended the first run
+        pending = adapter.get_pending_interaction(chain.EXECUTION_ID)
+        record_interaction_receipt(
+            session_id=chain.EXECUTION_ID,
+            interaction_id=pending["interaction_id"],
+            approved=True,
+            modified_arguments={"user_response": {"selected_values": ["react"]}},
+            submitted_by="ui:test",
+        )
+        resumed = list(
+            adapter.resume_chat_interaction_events(
+                session_id=chain.EXECUTION_ID,
+                interaction_id=pending["interaction_id"],
+                options={
+                    "modelId": "openai:graph-base",
+                    "_memory_v2_requested": True,
+                    "_memory_v2_owner_chat_id": chain.OWNER_CHAT_ID,
+                },
+                attempt_id=chain.RESUME_ATTEMPT_ID,
+                source_attempt_id=pending["source_run_id"],
+            )
+        )
+
+    assert any(event.get("type") == "final_message" for event in resumed)
+    assert observed["capability"] == ("decided", LEGACY_GRAPH_RUNTIME)
+    for shape, answer in observed["answers"]:
+        chain.assert_fyi_refused(
+            answer, shape=shape, reason=LEGACY_GRAPH_RUNTIME, message_id=f"fyi-resume-{shape}"
+        )
+    chain.assert_btw_answered(
+        observed["btw"], shape="v2", reason=LEGACY_GRAPH_RUNTIME, message_id="btw-resume"
+    )
+    assert list(posts) == []
+    assert _entry() is None and observed["entry"].fyi_capability.wait(0) == ("released", None)
+    chain.assert_v2_compiled_without_fyi(provider.wires)
+
+
+def _flat_v2_resume(*, agent_factory, during_resume=None, error_before_try=None) -> dict:
+    """Drive ``resume_chat_interaction_events`` on the flat path with the real
+    registry and route; the agent and the durable host are stand-ins."""
+
+    observed: dict = {"answers": []}
+
+    class ResumedAgent:
+        provider = "ollama"
+        model = "test"
+        _display_model = "ollama:test"
+        _memory_runtime = {
+            "kind": "v2_durability",
+            "requested": True,
+            "required": True,
+            "available": True,
+            "durability_available": True,
+            "legacy_context_available": False,
+            "reason": "",
+        }
+        _memory_v2_admission = SimpleNamespace(
+            is_active=True,
+            is_shadow=False,
+            mode="active",
+            owner_chat_id="chat-resume-active",
+            session_id=chain.EXECUTION_ID,
+            attempt_id="resume-attempt-active",
+            source_attempt_id="source-attempt-active",
+            runtime=None,
+        )
+        _memory_v2_unchain_active_bridge = SimpleNamespace(
+            execution_id=chain.EXECUTION_ID, persist_bound_host_event=lambda bound_event: None
+        )
+        _toolkits: list = []
+        _interject_fyi_unsupported_reason = agent_factory()
+
+        def resume_interaction(self, **kwargs):
+            if during_resume is not None:
+                during_resume(observed)
+            return SimpleNamespace(status="completed", messages=[{"role": "assistant", "content": "resumed"}])
+
+    pending = {
+        "status": "receipt_recorded",
+        "session_id": chain.EXECUTION_ID,
+        "interaction_id": "interaction-active",
+        "source_run_id": "source-attempt-active",
+        "provider": "ollama",
+        "model": "test",
+        "kind": "human_input",
+        "receipt_id": "receipt-active",
+        "resolution": {"outcome": "submitted", "response": {"selected_values": ["continue"]}},
+        "resume_available": True,
+    }
+    patches = [
+        mock.patch.object(adapter, "get_pending_interaction", return_value=pending),
+        mock.patch.object(adapter, "resolve_resume_options", return_value={"modelId": "ollama:test"}),
+        mock.patch.object(adapter, "_create_agent", side_effect=lambda *args, **kwargs: ResumedAgent()),
+        mock.patch.object(adapter, "save_resume_context"),
+        mock.patch.object(adapter, "clear_resume_context"),
+        mock.patch.object(adapter, "_build_bundle_from_result", return_value=None),
+        mock.patch.object(adapter._uuid, "uuid4", return_value="resume-attempt-active"),
+    ]
+    if error_before_try is not None:
+        patches.append(
+            mock.patch.object(adapter, "_memory_v2_root_runtime_context", side_effect=error_before_try)
+        )
+    for patch in patches:
+        patch.start()
+    try:
+        observed["events"] = list(
+            adapter.resume_chat_interaction_events(
+                session_id=chain.EXECUTION_ID,
+                interaction_id="interaction-active",
+                options={"_memory_v2_requested": True, "_memory_v2_owner_chat_id": "chat-resume-active"},
+            )
+        )
+    except Exception as error:  # noqa: BLE001 - reported to the caller
+        observed["error"] = error
+    finally:
+        for patch in reversed(patches):
+            patch.stop()
+    return observed
+
+
+def test_fyi_during_a_resumed_flat_v2_run_is_refused_and_the_entry_released():
+    def during_resume(observed):
+        observed["entry"] = _entry()
+        for shape in chain.REQUEST_SHAPES:
+            observed["answers"].append(
+                (shape, chain._interject("fyi", message_id=f"fyi-flat-resume-{shape}", shape=shape))
+            )
+
+    observed = _flat_v2_resume(agent_factory=lambda: FLAT_PATH_CONTEXT_V2, during_resume=during_resume)
+
+    assert "error" not in observed, observed.get("error")
+    assert observed["entry"] is not None
+    for shape, answer in observed["answers"]:
+        chain.assert_fyi_refused(
+            answer, shape=shape, reason=FLAT_PATH_CONTEXT_V2, message_id=f"fyi-flat-resume-{shape}"
+        )
+    assert _entry() is None
+    assert observed["entry"].fyi_capability.wait(0) == ("released", None)
+
+
+def test_a_flat_resume_failing_before_its_guarded_block_leaves_no_entry():
+    observed = _flat_v2_resume(
+        agent_factory=lambda: FLAT_PATH_CONTEXT_V2,
+        error_before_try=RuntimeError("setup failed before the guarded block"),
+    )
+
+    assert isinstance(observed.get("error"), RuntimeError), observed
+    assert _entry() is None
+
+
+# -- nested recipe runs never touch the root entry ------------------------------
+
+
+def test_a_nested_recipe_run_keeps_the_root_registration(tmp_path):
+    observed: dict = {"during": []}
+
+    def on_request(number: int) -> None:
+        if number == 2:  # the nested Explore graph's request
+            observed["nested_entry"] = _entry()
+            for shape in chain.REQUEST_SHAPES:
+                observed["during"].append(
+                    (shape, chain._interject("fyi", message_id=f"fyi-nested-{shape}", shape=shape))
+                )
+
+    def on_tool() -> None:
+        observed["root_entry"] = _entry()
+        observed["root_capability"] = observed["root_entry"].fyi_capability.wait(0)
+        nested = adapter._WorkflowRecipeSubagentAgent(
+            recipe=load_recipe("Explore"), options={"modelId": "openai:graph-base"}, name="Explore"
+        )
+        nested.run(
+            [{"role": "user", "content": "explore the repository"}],
+            session_id=chain.EXECUTION_ID,
+            run_id="nested-recipe-run",
+        )
+        observed["entry_after_nested"] = _entry()
+        observed["after"] = chain._interject("fyi", message_id="fyi-after-nested", shape="v2")
+
+    provider = chain._Provider(["tool", "final", "final"], on_request=on_request)
+    with chain._chain_patches(tmp_path, provider, chain._probe_toolkit(on_tool), flat=False) as stack:
+        posts = stack.enter_context(chain._channel_posts())
+        events = list(
+            adapter.stream_chat_events(
+                message="call the probe",
+                history=[],
+                attachments=[],
+                options={"modelId": "openai:graph-base", "memory_enabled": False, "_memory_v2_requested": False},
+                session_id=chain.EXECUTION_ID,
+                attempt_id=chain.ATTEMPT_ID,
+            )
+        )
+
+    assert any(event.get("type") == "final_message" for event in events)
+    assert observed["root_capability"] == ("decided", LEGACY_GRAPH_RUNTIME)
+    # Premise: the nested graph ran and made its own model request.
+    assert "nested_entry" in observed and len(provider.wires) == 3
+    assert observed["nested_entry"] is observed["root_entry"]
+    assert observed["entry_after_nested"] is observed["root_entry"]
+    for shape, answer in observed["during"]:
+        chain.assert_fyi_refused(
+            answer, shape=shape, reason=LEGACY_GRAPH_RUNTIME, message_id=f"fyi-nested-{shape}"
+        )
+    chain.assert_fyi_refused(
+        observed["after"], shape="v2", reason=LEGACY_GRAPH_RUNTIME, message_id="fyi-after-nested"
+    )
+    assert list(posts) == []
+    assert _entry() is None
+
+
+# -- no entry outlives its run --------------------------------------------------
+
+
+def test_a_graph_run_that_fails_releases_its_entry(tmp_path):
+    observed: dict = {}
+
+    def failing_graph(**kwargs):
+        observed["entry"] = _entry()
+        yield {"type": "run_started", "run_id": "graph-run", "iteration": 0}
+        raise RuntimeError("the graph failed mid-run")
+
+    provider = chain._Provider([])
+    with chain._chain_patches(tmp_path, provider, chain._probe_toolkit(lambda: None), flat=False) as stack:
+        stack.enter_context(mock.patch.object(adapter, "_stream_recipe_graph_events", side_effect=failing_graph))
+        with pytest.raises(RuntimeError, match="the graph failed mid-run"):
+            list(
+                adapter.stream_chat_events(
+                    message="call the probe",
+                    history=[],
+                    attachments=[],
+                    options=chain._client_options(flat=False),
+                    session_id=chain.EXECUTION_ID,
+                    attempt_id=chain.ATTEMPT_ID,
+                )
+            )
+
+    assert observed["entry"] is not None
+    assert _entry() is None
+    assert observed["entry"].fyi_capability.wait(0) == ("released", None)
+
+
+def _fyi_while_the_agent_is_built(tmp_path, *, shape: str, assembly: str, capability_bound: float) -> dict:
+    """Send an FYI while the flat agent is being built, then let assembly fail
+    or run past the route's capability bound."""
+
+    observed: dict = {}
+    route_entered = threading.Event()
+    real_lookup = route_interject.get_interject_channels
+    real_create_agent = adapter._create_agent
+    senders: list[threading.Thread] = []
+
+    def lookup(session_id):
+        route_entered.set()
+        return real_lookup(session_id)
+
+    def send() -> None:
+        started = time.monotonic()
+        observed["answer"] = chain._interject("fyi", message_id="fyi-setup-1", shape=shape)
+        observed["elapsed"] = time.monotonic() - started
+
+    def create_agent(*args, **kwargs):
+        sender = threading.Thread(target=send, name="fyi-during-setup")
+        senders.append(sender)
+        sender.start()
+        assert route_entered.wait(10), "the FYI request never reached the route"
+        if assembly == "fails":
+            time.sleep(0.3)
+            raise RuntimeError("agent assembly failed")
+        time.sleep(capability_bound + 0.7)
+        return real_create_agent(*args, **kwargs)
+
+    def on_tool() -> None:
+        for sender in senders:
+            sender.join(timeout=30)
+
+    provider = chain._Provider(["tool", "final"])
+    with chain._chain_patches(tmp_path, provider, chain._probe_toolkit(on_tool), flat=True) as stack:
+        posts = stack.enter_context(chain._channel_posts())
+        stack.enter_context(mock.patch.object(route_interject, "get_interject_channels", lookup))
+        stack.enter_context(mock.patch.object(route_interject, "CAPABILITY_TIMEOUT_S", capability_bound))
+        stack.enter_context(mock.patch.object(adapter, "_create_agent", side_effect=create_agent))
+        try:
+            list(
+                adapter.stream_chat_events(
+                    message="call the probe",
+                    history=[],
+                    attachments=[],
+                    options=chain._client_options(flat=True),
+                    session_id=chain.EXECUTION_ID,
+                    attempt_id=chain.ATTEMPT_ID,
+                )
+            )
+        except Exception as error:  # noqa: BLE001 - reported to the caller
+            observed["error"] = error
+        for sender in senders:
+            sender.join(timeout=30)
+    observed["posts"] = list(posts)
+    return observed
+
+
+@pytest.mark.parametrize("shape", chain.REQUEST_SHAPES)
+def test_failing_agent_assembly_wakes_the_waiting_fyi(tmp_path, shape):
+    observed = _fyi_while_the_agent_is_built(tmp_path, shape=shape, assembly="fails", capability_bound=10.0)
+
+    assert isinstance(observed.get("error"), RuntimeError)
+    assert observed["elapsed"] < 5, observed["elapsed"]
+    if shape == "legacy":
+        assert observed["answer"] == {"http": 200, "resolved_channel": "new_run"}, observed["answer"]
+    else:
+        assert (observed["answer"]["outcome"], observed["answer"]["reason"]) == (
+            "no_active_run",
+            "no_registration",
+        ), observed["answer"]
+    assert observed["posts"] == []
+    assert _entry() is None
+
+
+@pytest.mark.parametrize("shape", chain.REQUEST_SHAPES)
+def test_slow_agent_assembly_answers_run_starting_at_the_bound(tmp_path, shape):
+    observed = _fyi_while_the_agent_is_built(tmp_path, shape=shape, assembly="slow", capability_bound=0.3)
+
+    assert "error" not in observed, observed.get("error")
+    answer = observed["answer"]
+    if shape == "legacy":
+        assert answer["http"] == 409 and answer["error"]["reason"] == "run_starting", answer
+    else:
+        assert answer["http"] == 503 and (answer["outcome"], answer["reason"]) == ("retryable", "run_starting"), answer
+    assert observed["posts"] == []
+
+
+def test_a_flat_run_failing_before_its_guarded_block_leaves_no_entry(tmp_path):
+    provider = chain._Provider(["tool", "final"])
+    with chain._chain_patches(tmp_path, provider, chain._probe_toolkit(lambda: None), flat=False) as stack:
+        stack.enter_context(mock.patch.object(adapter, "_load_recipe_from_options", return_value=None))
+        stack.enter_context(
+            mock.patch.object(
+                adapter,
+                "_memory_v2_root_runtime_context",
+                side_effect=RuntimeError("setup failed before the guarded block"),
+            )
+        )
+        with pytest.raises(RuntimeError, match="setup failed before the guarded block"):
+            list(
+                adapter.stream_chat_events(
+                    message="call the probe",
+                    history=[],
+                    attachments=[],
+                    options=chain._flat_v2_options(None),
+                    session_id=chain.EXECUTION_ID,
+                    attempt_id=chain.ATTEMPT_ID,
+                )
+            )
+
+    assert _entry() is None
+    started = time.monotonic()
+    answer = chain._interject("fyi", message_id="fyi-after-failed-setup", shape="v2")
+    assert time.monotonic() - started < 5
+    assert (answer["outcome"], answer["reason"]) == ("no_active_run", "no_registration"), answer

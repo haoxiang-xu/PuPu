@@ -1,0 +1,11 @@
+diff --git a/docs/security/official-plugins-2026-09-13/sandbox-profile.sb b/docs/security/official-plugins-2026-09-13/sandbox-profile.sb
+new file mode 100644
+index 0000000..b3e3f88
+--- /dev/null
++++ b/docs/security/official-plugins-2026-09-13/sandbox-profile.sb
+@@ -0,0 +1,5 @@
++(version 1)
++(allow default)
++(deny network*)
++(deny file-read-data (require-all (subpath "/Users") (require-not (require-any (subpath "/Users/red/Desktop/GITRepo/unchain/.venv") (subpath "/Users/red/.local/share/uv/python/cpython-3.12.11-macos-aarch64-none")))))
++(deny file-write* (require-not (require-any (subpath "/private/tmp/pupu-official-verify-mj1zxup1/sandbox") (subpath "/dev"))))

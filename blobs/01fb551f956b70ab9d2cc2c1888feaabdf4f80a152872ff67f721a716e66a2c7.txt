@@ -1,0 +1,7 @@
+(version 1)
+(allow default)
+(deny network*)
+(allow network-bind (local ip "127.0.0.1:*"))
+(allow network-inbound (local ip "127.0.0.1:*"))
+(allow network-outbound (remote ip "127.0.0.1:*"))
+(deny network-outbound (remote ip "127.0.0.1:11434"))

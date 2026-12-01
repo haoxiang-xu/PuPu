@@ -1,0 +1,59 @@
+"""Verify the currently owned Electron consumer and record runtime evidence."""
+from pathlib import Path
+from urllib.request import ProxyHandler, Request, build_opener
+import json
+import subprocess
+import sys
+import time
+
+root = Path(__file__).resolve().parents[1]
+evidence = root / "evidence"
+opener = build_opener(ProxyHandler({}))
+wheel = json.loads((root / "artifacts-phase-b/unchain-artifact.json").read_text())
+expected_electron = int((evidence / "electron.pid").read_text())
+web_pid = int((evidence / "web.pid").read_text())
+deadline = time.monotonic() + 25
+while time.monotonic() < deadline:
+    try:
+        meta = json.loads((root / "profile/test-api-port").read_text())
+        assert meta["pid"] == expected_electron
+        assert isinstance(meta["port"], int) and 1024 <= meta["port"] <= 65535
+        base_url = f"http://127.0.0.1:{meta['port']}"
+        request = Request(
+            f"{base_url}/v1/debug/eval",
+            data=json.dumps({"code": (root / "guard/controls-current.js").read_text()}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with opener.open(request, timeout=3) as response:
+            control = json.load(response)
+        actual = control["value"]
+        assert actual["status"]["ready"]
+        pid = actual["status"]["pid"]
+        imported = json.loads((evidence / f"consumer-{pid}.json").read_text())
+    except (OSError, AssertionError, KeyError, TypeError, json.JSONDecodeError):
+        time.sleep(.4)
+        continue
+    break
+else:
+    sys.exit("Owned renderer or consumer proof did not become ready.")
+assert imported["pid"] == pid
+assert imported["verdict"] == "MATCH"
+assert imported["wheel_sha256"] == wheel["artifact"]["sha256"].removeprefix("sha256:")
+assert imported["manifest"]["manifest_digest"] == wheel["runtime_manifest"]["manifest_digest"]
+assert all(str(root / "app/.venv") in imported[k] for k in ("unchain_origin", "runtime_protocol_origin"))
+assert [(c.get("status"), c.get("blocked")) for c in actual["controls"]] == [(200, None), (None, True), (None, True)]
+profile = json.loads((evidence / "electron-profile.json").read_text())
+assert profile["pid"] == expected_electron and profile["userData"] == str(root / "profile")
+assert imported["home"] == profile["home"] == str(root / "home")
+processes = {}
+for role, process_pid in (("electron", expected_electron), ("sidecar", pid), ("web", web_pid)):
+    command = subprocess.check_output(["ps", "-p", str(process_pid), "-o", "pid=,ppid=,lstart=,command="], text=True).strip()
+    assert str(root) in command, command
+    processes[role] = {"pid": process_pid, "process": command}
+for filename, obj in (
+    ("process-identity.json", processes),
+    (f"process-identity-{expected_electron}.json", processes),
+    (f"runtime-controls-{expected_electron}.json", control),
+):
+    (evidence / filename).write_text(json.dumps(obj, indent=2) + "\n")
+print(json.dumps({"electron": expected_electron, "sidecar": pid, "web": web_pid, "test_api_port": meta["port"], "runtime": imported["verdict"], "loaded_modules": len(imported["loaded_modules"])}, indent=2))

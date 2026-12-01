@@ -1,0 +1,33 @@
+diff --git a/src/BUILTIN_COMPONENTs/flow_editor/puzzle_defs.js b/src/BUILTIN_COMPONENTs/flow_editor/puzzle_defs.js
+new file mode 100644
+index 0000000..65bb519
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/flow_editor/puzzle_defs.js
+@@ -0,0 +1,27 @@
++import React from "react";
++
++/* Goo filter used to smoothly merge puzzle tabs into the node body.
++ * Render once per canvas (FlowEditor renders it at the viewport root). */
++export default function PuzzleDefs() {
++  return (
++    <svg
++      width="0"
++      height="0"
++      style={{ position: "absolute", pointerEvents: "none" }}
++      aria-hidden
++    >
++      <defs>
++        <filter id="flow-editor-goo">
++          <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
++          <feColorMatrix
++            in="blur"
++            mode="matrix"
++            values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -11"
++            result="goo"
++          />
++          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
++        </filter>
++      </defs>
++    </svg>
++  );
++}

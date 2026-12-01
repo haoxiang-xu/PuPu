@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/ollama_service.test.js b/electron/tests/main/ollama_service.test.js
+new file mode 100644
+index 0000000..68bf3a5
+--- /dev/null
++++ b/electron/tests/main/ollama_service.test.js
+@@ -0,0 +1 @@
++require("./ollama_service.test.cjs");

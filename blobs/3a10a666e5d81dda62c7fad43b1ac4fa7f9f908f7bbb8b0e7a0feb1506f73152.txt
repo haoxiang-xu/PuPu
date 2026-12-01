@@ -1,0 +1,99 @@
+# #459 — bounded offline desktop UI test, 2026-11-24
+
+User authorization: real UI interaction tests before release; absolutely no
+live LLM/provider requests or local model inference. No product fixes, commits,
+PRs, issue closure, or unrelated running-instance restart in this task.
+
+Target assumption pending optional user preference: frozen current PuPu working
+tree, including its uncommitted Builder UI changes. Original checkout stays
+untouched. Existing PuPu-484 instance is not the candidate and is left running.
+Source file hashes/dirty provenance are in evidence/candidate-source.json.
+Fixed dependency copy: APFS clone of the existing lockfile-associated node_modules,
+not a link. Runtime selection and artifact/import proof must precede backend PASS.
+Fresh HOME/profile/workspace/resource store; no credentials or user library copied.
+
+## Expected storage contract before tests
+
+Definition: saved resource document and CAS token change only on an acknowledged
+definition save (or an explicitly observed committed write). Unsaved edits may
+live in the current editor draft but must not silently replace stored content.
+Pending author text: incomplete values are not silently coerced/stored as another
+value. Rejected save retains work and a readable diagnostic.
+Presentation: node layout/viewport may persist independently; do not equate a
+layout write with definition saved. Before each case retain actual resource,
+document/token, layout and current UI. Read authoritative backend/disk after.
+
+## Cases (all initially NOT_RUN)
+
+| ID | Actions through Computer Use | Expected outcome / oracle |
+|---|---|---|
+| U01 | Open Builder, inspect explorer, open/close via Escape and button | Controls reachable; no resource writes merely on inspection |
+| U02 | Create Agent and Workflow, cancel one create, search absent/existing names | Correct kinds/IDs; cancelled create absent; empty search clearable |
+| U03 | Add/inspect Start, Agent/Kernel, End | Required nodes constrained; model/history/iteration/prompt controls reachable; no inference |
+| U04 | Add Toolkit Pool; change entry/subset; detach/reopen | Exact owner/entries retained, no other node receives changes |
+| U05 | Add Subagent Pool; open/cancel picker; inline child navigation | Pending parent edits survive navigation; correct resource identity |
+| U06 | Add If/Else, edit condition and operators | Stable true/false outlets; edits retain identity; invalid partial values diagnosed |
+| U07 | Add Switch/Case, add/reorder/delete cases | Stable case identities; no silent edge rerouting |
+| U08 | Add Tool Call, literal/variable switch, missing inputs | Switching alone does not store another value; missing schema/error visible |
+| U09 | Add Skill Read, inspect picker and preview, cancel | Strict selected identity; preview does not become saved runtime body |
+| U10 | Add Code, paste Unicode/tabs/newline, save and reopen | Exact authored text retained; no automatic execution |
+| U11 | Add Workflow Call, select eligible revision, navigate/back | Correct pinned identity; parent draft retained; unavailable callee explained |
+| U12 | Add Hooks Pool, inspect event/order/enable/editor | Deterministic hook graph does not offer model/Agent where forbidden |
+| S01 | Open saved graph and select every node without edits | Definition/token unchanged; no false dirty indicator |
+| S02 | Two valid edits without save, switch selection | Draft retains edits; authoritative store stays baseline |
+| S03 | Save two edits once; reopen | Acknowledged document equals readback; coherent token |
+| S04 | Invalid/partial field then Save | Clear refusal, last stored value unchanged; no false Saved |
+| S05 | Edit→undo→redo; manually revert baseline | Correct resource-scoped history, dirty semantics coherent |
+| S06 | Close unsaved editor; exercise Stay/Discard/Save if exposed | Each branch matches label; no hidden save/draft loss |
+| S07 | Repeated Save/shortcut plus click | No uncontrolled duplicate writes or stuck Saving |
+| S08 | Save then cold restart this isolated instance | Last acknowledged graph/token survive; do not promise unsaved crash recovery |
+| C01 | Small and far node drag, pan, Fit/Home, reopen | Correct node/config identity; finite geometry; node recoverable |
+| C02 | Zoom limits, pan then drag, reset | Finite viewport, no node scaling/coordinate drift |
+| C03 | Start/cancel wire; connect/delete/undo where exposed | Exact intended edges; no phantom/stuck edge |
+| C04 | Right-click canvas/node/edge at window corners | Correct target; bounded menu; Escape dismisses |
+| C05 | Delete middle node, undo; try required Start/End deletion | Incident edges coherent; required-node rules on every exposed path |
+| K01 | Code Cmd+A/copy/cut/paste/undo/redo/Delete | Text operations isolated from canvas node deletion |
+| K02 | Long Code vertical/horizontal scroll and text selection | No canvas pan/zoom hijack; field remains usable |
+| V01 | Type numeric partials 0→0.→0.5, negatives/blank where reachable | No 0.5→5 rewrite; integer constraints clear; no unsolicited save |
+| V02 | Unicode/emoji and quotes/backslashes in names/text | No composition/coercion crash; exact saved values |
+| R01 | Resource A unsaved→B→A, same local node IDs | Draft/layout isolated to correct resource; no wrong-resource write |
+| W01 | Narrow/short window, panel resize, menu and keyboard focus | Save/close controls reachable, no clipping/trapped focus |
+| W02 | Light/dark and non-English locale if exposed | Readable controls and menus; restore only this isolated profile |
+| F01 | Controlled backend-unavailable read/save and recovery | Draft preserved; readable error; no false success or stuck spinner |
+| Q01 | Seeded bounded mixed actions on disposable graphs | Exact recorded sequence, per-step invariants; any data loss is failure |
+
+CASE_INVENTORY is provisional until actual UI reachability is observed; missing
+promised controls are BLOCKED, not PASS. Expected behavior is not rewritten from
+the observation. One reproducible smaller sequence is retained for each defect.
+
+## Boundaries and evidence
+
+BC-459-001 CLOSED UI→IPC→resource store: identity/kind/document/edit token;
+real Save producer and backend readback are compared exactly. Unknown/malformed
+values use actual admission. AC-459-001 = S01..S07/V01/V02/R01.
+BC-459-002 VERSIONED runtime artifact: fixed wheel, actual consumer module origins,
+strict manifest and same artifact digest throughout. AC-459-002 = runtime proof.
+BC-459-003 CLOSED presentation ownership: resource/node identity + finite layout;
+independent presentation policy recorded, not forced into definition dirty flag.
+AC-459-003 = C01..C05/R01/W01.
+SEQ-459-001 resource ID + visit identity: open→edit→selection/navigation→save→
+readback→cold reopen; repeat/undo/discard/failure outcomes explicit. S01..S08/R01/F01.
+BC-459-004 network: outer inherited OS sandbox permits only loopback, blocks
+remote egress and Ollama port 11434; prove permitted loopback sentinel and denied
+non-loopback plus denied Ollama controls before app launch. No model Run actions.
+AC-459-004 = guard controls and denied-request evidence.
+
+Three verdicts remain separate: UI, persistence/runtime, evidence integrity.
+No full #459 completion claim: large race/fault matrices, 10×100+ seeded actions,
+qualified offline Kernel execution and all future controls remain NOT_RUN unless
+actually executed. Heavy setup/jobs serial; desktop work starts after setup.
+
+
+## Setup qualification amendments (before editor scenarios)
+- Agent access enabled through Settings → Dev UI in disposable profile; defaults are off.
+- Native Chromium sandbox retained. Outer Seatbelt denied Electron native sandbox initialization and Python `ps` process identity; retained failed setup evidence. UI-only final profile uses qualified Python/Node socket guards and Chromium webRequest guard; subprocess/tool execution is NOT qualified and is excluded.
+- Credential-free test uses Chromium use-mock-keychain to avoid accessing login keychain. No credential behavior is certified.
+- Actual consumer PID 5324 imported retained wheel (304 module hashes matched), protocol manifest 6ea8156f…; state ready. Renderer positive /manifest.json =200; TEST-NET and Ollama negative controls blocked.
+
+## Phase B and final evidence
+A pair lacks workflow input_schema; its unknown-field failure is a selection failure, retained. B uses wheel 95217c1e… from clean 9af29599…, manifest 8bb1c7d4…, verified in actual consumers 6420 and 6869. See REPORT.md and evidence/case-results.json for the executed 34-group matrix; unexecuted seeded/fault/size cases remain NOT_RUN. No claim of full #459 PASS.

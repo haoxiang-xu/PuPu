@@ -1,0 +1,34 @@
+diff --git a/electron/main/services/unchain/service.js b/electron/main/services/unchain/service.js
+index ee2c8ca..a906a6a 100644
+--- a/electron/main/services/unchain/service.js
++++ b/electron/main/services/unchain/service.js
+@@ -4,6 +4,7 @@ const { Readable } = require("stream");
+ const { CHANNELS } = require("../../../shared/channels");
+ const { readSkeletonResourceResponse } = require("./skeleton_resource_response");
+ const { buildManagedCodeRequest, validateManagedCodeReply, isManagedCodeAction } = require("./managed_code_transport");
++const { buildManagedTransferRequest, isManagedTransferAction, runManagedTransferCommand } = require("./managed_transfer_transport");
+ const {
+   buildSkeletonCredentialQuery,
+   resolveSkeletonCredentials,
+@@ -81,6 +82,8 @@ const UNCHAIN_CUSTOM_PROVIDER_TEST_ENDPOINT =
+   "/models/custom-providers/test";
+ 
+ const buildSkeletonResourceRequest = (action, payload = {}) => {
++  const transfer = buildManagedTransferRequest(action, payload);
++  if (transfer) return transfer;
+   if (action === "hook_tool_set_capabilities") {
+     if (payload === null || typeof payload !== "object" || Array.isArray(payload) || Object.keys(payload).length !== 0) {
+       throw new Error("Hook tool-set capability reads accept no payload fields");
+@@ -4620,6 +4623,12 @@ const createUnchainService = ({
+ 
+   const runMisoSkeletonResourceCommand = async (action, payload = {}) => {
+     ensureMisoReady();
++    if (isManagedTransferAction(action)) {
++      return runManagedTransferCommand(action, payload, {
++        baseUrl: `http://${UNCHAIN_HOST}:${unchainPort}`, authToken: unchainAuthToken,
++        fetchImpl: (...args) => fetch(...args), readResponse: readSkeletonResourceResponse,
++      });
++    }
+     const request = buildSkeletonResourceRequest(action, payload);
+     if (isManagedCodeAction(action) && action !== "code_capabilities") {
+       const handshake = await fetch(`http://${UNCHAIN_HOST}:${unchainPort}/skeleton_resources/v2/capabilities`, {

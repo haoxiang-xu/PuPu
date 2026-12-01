@@ -1,0 +1,14 @@
+diff --git a/src/locales/ko.json b/src/locales/ko.json
+index 41b2ee9b..fea31837 100644
+--- a/src/locales/ko.json
++++ b/src/locales/ko.json
+@@ -572,6 +572,9 @@
+     "no_results": "결과 없음"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "이 작업은 아직 메시지를 받을 수 없습니다. 메시지는 다음 차례에 보내도록 보관했습니다."
++    },
+     "placeholder": "PuPu에게 메시지 보내기...",
+     "minimap": {
+       "top": "처음",

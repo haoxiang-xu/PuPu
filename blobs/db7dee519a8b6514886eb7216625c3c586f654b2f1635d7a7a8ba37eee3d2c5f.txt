@@ -1,0 +1,334 @@
+const crypto = require("crypto");
+const { fileURLToPath } = require("url");
+const path = require("path");
+const protocol = require("../../../shared/liquid_glass_protocol");
+const activeProtocol = require("../../../shared/liquid_glass_active_protocol");
+const { createLiquidGlassActive } = require("./active_session");
+const { hasClosedNativeData } = require("./runtime");
+
+const canonicalLiquidGlassFingerprint = (value) => {
+  const canonical = (item) => Array.isArray(item) ? item.map(canonical) : item && typeof item === "object" ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, canonical(item[key])])) : item;
+  return crypto.createHash("sha256").update(JSON.stringify(canonical(value))).digest("hex");
+};
+
+const createLiquidGlassStatus = ({ windowEpoch = null, available = false, visible = false, foregroundControls = false, reason = null, chatId = null, revision = 0, viewportRevision = 0, geometryRevision = 0 } = {}) => ({
+  protocolVersion: protocol.PROTOCOL_VERSION, windowEpoch,
+  status: available ? visible ? "native" : "shadow" : "dom", reason, chatId, revision,
+  viewportRevision, geometryRevision, foregroundControls: available && foregroundControls,
+});
+
+const isTrustedLiquidGlassSender = ({ window, event, app, entryUrl }) => {
+  try {
+    const contents = window?.webContents;
+    const frame = event?.senderFrame;
+    if (!window || window.isDestroyed() || !contents || contents.isDestroyed() ||
+      event.sender !== contents || !frame || frame !== contents.mainFrame ||
+      frame.url !== contents.getURL()) return false;
+    const url = new URL(frame.url);
+    if (url.username || url.password || (url.hash && !url.hash.startsWith("#/"))) return false;
+    if (app.isPackaged) {
+      return url.protocol === "file:" && url.hostname === "" && url.search === "" &&
+        path.resolve(fileURLToPath(url)) === path.resolve(app.getAppPath(), "build", "index.html");
+    }
+    const expected = new URL(entryUrl);
+    return ["http:", "https:"].includes(url.protocol) && url.origin === expected.origin &&
+      frame.origin === expected.origin && url.pathname === expected.pathname && url.search === expected.search;
+  } catch (_error) { return false; }
+};
+
+const validateNativeInspection = (value, version = 3) => {
+  const keys = ["attached", "hostCount", "liveHostCount", "windowEpoch", "geometryRevision", "hidden", "rootBounds", "hostFrame", "composerFrame", "attachFrame", "layoutCount", "rootResizeCount"];
+  if (version === 5) keys.push("foregroundReady", "nativeEditSequence", "acknowledgedEditSequence", "isComposing", "fusionProgress", "animating");
+  if (![3, 5].includes(version) || !hasClosedNativeData(value, keys) ||
+    typeof value.attached !== "boolean" || (version === 3 ? value.hidden !== true : typeof value.hidden !== "boolean") || ![0, 1].includes(value.hostCount)) return false;
+  if (version === 5 && (["foregroundReady", "isComposing", "animating"].some((key) => typeof value[key] !== "boolean") ||
+    ["nativeEditSequence", "acknowledgedEditSequence"].some((key) => !Number.isSafeInteger(value[key]) || value[key] < 0) ||
+    value.acknowledgedEditSequence > value.nativeEditSequence || typeof value.fusionProgress !== "number" || !Number.isFinite(value.fusionProgress) || value.fusionProgress < 0 || value.fusionProgress > 1 ||
+    (!value.hidden && (!value.attached || !value.foregroundReady)))) return false;
+  for (const key of ["liveHostCount", "layoutCount", "rootResizeCount"]) {
+    if (!Number.isSafeInteger(value[key]) || value[key] < 0) return false;
+  }
+  if (value.attached ? typeof value.windowEpoch !== "string" || value.hostCount !== 1 : value.windowEpoch !== null || value.hostCount !== 0) return false;
+  if (value.attached && (value.rootBounds === null || value.hostFrame === null || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.windowEpoch))) return false;
+  if (value.geometryRevision !== null && (!Number.isSafeInteger(value.geometryRevision) || value.geometryRevision < 0)) return false;
+  for (const key of ["rootBounds", "hostFrame", "composerFrame", "attachFrame"]) {
+    const rect = value[key];
+    if (rect === null) continue;
+    if (!hasClosedNativeData(rect, ["height", "width", "x", "y"]) ||
+      Object.values(rect).some((number) => typeof number !== "number" || !Number.isFinite(number) || Math.abs(number) > 16384) || rect.width < 0 || rect.height < 0) return false;
+  }
+  return true;
+};
+
+// The shadow path retains only metadata. An explicitly admitted v5 presenter
+// adds transient projection/receipts while business and persistence stay in React.
+const createLiquidGlassSession = ({ window, app, entryUrl, runtime, screen, nativeMode = false, createEpoch = crypto.randomUUID, now = Date.now, receiptLimit = 128, receiptTtlMs = 60000, sendResyncRequest = () => {}, sendNativeIntent = () => {}, activeOptions = {} }) => {
+  const contents = window.webContents;
+  let frame = null;
+  let epoch = null;
+  let chatId = null;
+  let revision = 0;
+  let confirmedEditRevision = 0;
+  let viewportRevision = 0;
+  let geometryRevision = 0;
+  let available = false;
+  let reason = runtime.available ? null : runtime.reason;
+  let handle = null;
+  let disposed = false;
+  let viewport = null;
+  let active = null;
+  let exitLease = null;
+  const nativeVersion = runtime.available ? runtime.addon.manifest.protocolVersion : 3;
+  const receipts = new Map();
+  const expired = new Map();
+  const blockers = new Set();
+  const subscriptions = [];
+  const error = (code) => ({ code, message: "Liquid Glass request rejected." });
+  const status = (override) => {
+    if (override && active && !active.hidden()) throw Object.assign(Error(override), { code: override });
+    return createLiquidGlassStatus({ windowEpoch: epoch, available, visible: active && !active.hidden(), foregroundControls: nativeMode && nativeVersion === 5, reason: override || reason, chatId, revision, viewportRevision, geometryRevision });
+  };
+  const readViewport = () => {
+    const bounds = window.getContentBounds();
+    const zoom = contents.getZoomFactor();
+    const scale = screen.getDisplayMatching(window.getBounds()).scaleFactor;
+    if (![bounds.width, bounds.height, zoom, scale].every((number) => typeof number === "number" && Number.isFinite(number) && number > 0)) throw Error("Invalid viewport");
+    const next = { width: bounds.width, height: bounds.height, zoom, scale };
+    if (viewport && Object.keys(next).some((key) => viewport[key] !== next[key])) viewportRevision += 1;
+    viewport = next;
+    return next;
+  };
+  const detach = () => {
+    active?.dispose(); active = null;
+    if (handle && epoch && runtime.available) {
+      try { runtime.addon.detach(handle, { protocolVersion: nativeVersion, windowEpoch: epoch }); } catch (_error) { /* Window destruction also tears down the native host. */ }
+    }
+    handle = null;
+    available = false;
+  };
+  const revoke = () => {
+    detach(); frame = null; epoch = null; chatId = null; revision = 0; confirmedEditRevision = 0;
+    geometryRevision = 0; viewportRevision = 0; viewport = null;
+    receipts.clear(); expired.clear(); blockers.clear(); exitLease = null;
+    reason = runtime.available ? null : runtime.reason;
+  };
+  const admit = (event, payload, validate) => {
+    if (disposed) throw Object.assign(Error("SESSION_CLOSED"), { code: "SESSION_CLOSED" });
+    if (!isTrustedLiquidGlassSender({ window, event, app, entryUrl }) || !epoch || event.senderFrame !== frame) {
+      throw Object.assign(Error("UNTRUSTED_SENDER"), { code: "UNTRUSTED_SENDER" });
+    }
+    validate(payload);
+    if (payload.windowEpoch !== epoch) return "STALE_EPOCH";
+    return null;
+  };
+  const pruneReceipts = () => {
+    const time = now();
+    for (const [key, item] of receipts) {
+      if (item.expiresAt <= time) {
+        receipts.delete(key); expired.set(key, time + receiptTtlMs);
+      }
+    }
+    for (const [key, expiresAt] of expired) if (expiresAt <= time) expired.delete(key);
+    while (expired.size > receiptLimit) expired.delete(expired.keys().next().value);
+  };
+  const rejectedReceipt = (intent, code) => ({
+    protocolVersion: protocol.PROTOCOL_VERSION, windowEpoch: intent.windowEpoch,
+    chatId: intent.chatId, actionId: intent.actionId, status: "rejected",
+    committedRevision: revision, result: null, error: error(code),
+  });
+  const listen = (target, name, callback) => {
+    target.on(name, callback); subscriptions.push([target, name, callback]);
+  };
+  listen(contents, "did-start-navigation", (_event, _url, isInPlace, isMainFrame) => {
+    if (isMainFrame !== false && !isInPlace) revoke();
+  });
+  listen(contents, "render-process-gone", revoke);
+  listen(window, "resize", () => { if (epoch && !disposed) { try { readViewport(); } catch (_error) { detach(); reason = "NATIVE_FAILURE"; } } });
+  listen(contents, "zoom-changed", () => { if (epoch && !disposed) { try { readViewport(); } catch (_error) { detach(); reason = "NATIVE_FAILURE"; } } });
+
+  const session = {
+    open(event, args = []) {
+      if (disposed) throw Object.assign(Error("SESSION_CLOSED"), { code: "SESSION_CLOSED" });
+      if (args.length) throw Object.assign(Error("INVALID_PROTOCOL"), { code: "INVALID_PROTOCOL" });
+      if (!isTrustedLiquidGlassSender({ window, event, app, entryUrl })) throw Object.assign(Error("UNTRUSTED_SENDER"), { code: "UNTRUSTED_SENDER" });
+      if (epoch && frame !== event.senderFrame) revoke();
+      if (!epoch) {
+        frame = event.senderFrame; epoch = createEpoch();
+        try {
+          readViewport();
+          if (runtime.available) {
+            handle = window.getNativeWindowHandle();
+            const inspection = runtime.addon.attach(handle, { protocolVersion: nativeVersion, windowEpoch: epoch });
+            if (!validateNativeInspection(inspection, nativeVersion) || !inspection.attached || inspection.windowEpoch !== epoch || !inspection.hidden) throw Error("Invalid native admission");
+            available = true; reason = null;
+            if (nativeMode && nativeVersion === 5) {
+              const ownedEpoch = epoch; const ownedFrame = frame;
+              const owned = createLiquidGlassActive({ addon: runtime.addon, getHandle: () => handle, getIdentity: () => ({ windowEpoch: epoch, chatId }), getRevision: () => revision,
+                getGeometryRevision: () => geometryRevision, validateInspection: validateNativeInspection, sendIntent: sendNativeIntent, now, ...activeOptions,
+                fail: (code, recoveryReceipt = null) => {
+                  if (active !== owned) return;
+                  try {
+                    if (hasClosedNativeData(recoveryReceipt, ["kind", "windowEpoch", "chatId"]) &&
+                      recoveryReceipt.kind === "prepared-native-recovery" && recoveryReceipt.windowEpoch === ownedEpoch && epoch === ownedEpoch &&
+                      recoveryReceipt.chatId === chatId && frame === ownedFrame && window.webContents === contents && owned.hidden() &&
+                      isTrustedLiquidGlassSender({ window, event: { sender: contents, senderFrame: ownedFrame }, app, entryUrl })) contents.focus();
+                  } catch (_error) { /* Failed focus still leaves the owned native presenter hidden before DOM recovery. */ }
+                  // Focus may synchronously revoke or replace this presenter.
+                  if (active !== owned) return;
+                  detach(); reason = code;
+                  if (epoch && chatId) sendResyncRequest({ protocolVersion: 1, windowEpoch: epoch, chatId, requestId: crypto.randomUUID(), lastSeenRevision: revision, latestEditRevision: confirmedEditRevision });
+                } });
+              active = owned;
+              active.attach();
+            }
+          }
+        } catch (_error) { detach(); reason = "NATIVE_FAILURE"; }
+      } else {
+        try { readViewport(); } catch (_error) { detach(); reason = "NATIVE_FAILURE"; }
+      }
+      active?.checkHealth();
+      return status();
+    },
+    publish(event, snapshot) {
+      const rejected = admit(event, snapshot, protocol.validateSnapshot);
+      if (rejected) return status(rejected);
+      if (snapshot.revision <= revision) return status("STALE_REVISION");
+      if (snapshot.chatId === chatId && snapshot.value.draft.confirmedEditRevision < confirmedEditRevision) return status("STALE_REVISION");
+      chatId = snapshot.chatId; revision = snapshot.revision; confirmedEditRevision = snapshot.value.draft.confirmedEditRevision;
+      if (active) {
+        try { active.publish(JSON.parse(JSON.stringify(snapshot))); active.checkHealth(); }
+        catch (_error) { detach(); reason = "NATIVE_FAILURE"; }
+      }
+      return status();
+    },
+    layout(event, layout) {
+      const rejected = admit(event, layout, protocol.validateLayout);
+      if (rejected) return status(rejected);
+      if (!available) return status();
+      let current;
+      try { current = readViewport(); } catch (_error) {
+        detach(); reason = "NATIVE_FAILURE";
+        return status();
+      }
+      if (layout.viewportRevision !== viewportRevision) return status("STALE_VIEWPORT");
+      if (layout.geometryRevision <= geometryRevision) return status("STALE_GEOMETRY");
+      const anchor = layout.anchor;
+      if (Math.abs(anchor.viewportWidth - current.width) > 0.5 || Math.abs(anchor.viewportHeight - current.height) > 0.5 ||
+        Math.abs(anchor.zoom - current.zoom) > 0.000001 || Math.abs(anchor.scale - current.scale) > 0.000001) return status("VIEWPORT_MISMATCH");
+      try {
+        const inspection = runtime.addon.updateLayout(handle, { protocolVersion: nativeVersion, windowEpoch: epoch, geometryRevision: layout.geometryRevision, anchor, appearance: layout.appearance, reduceMotion: layout.motion.reduceMotion });
+        if (!validateNativeInspection(inspection, nativeVersion) || !inspection.attached || inspection.windowEpoch !== epoch || inspection.geometryRevision !== layout.geometryRevision) throw Error("Invalid native layout");
+        geometryRevision = layout.geometryRevision;
+        active?.checkHealth();
+      } catch (_error) { detach(); reason = "NATIVE_FAILURE"; }
+      return status();
+    },
+    action(event, intent) {
+      const rejected = admit(event, intent, protocol.validateAction);
+      if (rejected) return rejectedReceipt(intent, rejected);
+      if (intent.chatId !== chatId) return rejectedReceipt(intent, "STALE_CHAT");
+      pruneReceipts();
+      const key = `${intent.chatId}:${intent.actionId}`;
+      const fingerprint = canonicalLiquidGlassFingerprint(intent);
+      const existing = receipts.get(key);
+      if (existing) return existing.fingerprint === fingerprint ? existing.receipt : rejectedReceipt(intent, "ACTION_ID_CONFLICT");
+      if (expired.has(key)) return rejectedReceipt(intent, "RECEIPT_EXPIRED");
+      if (intent.baseRevision !== revision) return rejectedReceipt(intent, "STALE_REVISION");
+      const receipt = rejectedReceipt(intent, "SHADOW_ONLY");
+      receipts.set(key, { fingerprint, receipt, expiresAt: now() + receiptTtlMs });
+      while (receipts.size > receiptLimit) {
+        const oldest = receipts.keys().next().value;
+        receipts.delete(oldest); expired.set(oldest, now() + receiptTtlMs);
+      }
+      pruneReceipts();
+      return receipt;
+    },
+    receipt(event, query) {
+      const rejected = admit(event, query, protocol.validateReceiptQuery);
+      pruneReceipts();
+      const key = `${query.chatId}:${query.actionId}`;
+      const receipt = !rejected && query.chatId === chatId ? receipts.get(key)?.receipt || null : null;
+      return { protocolVersion: protocol.PROTOCOL_VERSION, windowEpoch: query.windowEpoch, chatId: query.chatId, queryId: query.queryId, actionId: query.actionId, status: receipt ? "known" : !rejected && expired.has(key) ? "expired" : "unknown", receipt };
+    },
+    resync(event, request) {
+      const rejected = admit(event, request, protocol.validateResyncRequest);
+      const code = rejected || (request.chatId !== chatId ? "STALE_CHAT" : "SNAPSHOT_REQUIRED");
+      if (code === "SNAPSHOT_REQUIRED") sendResyncRequest(request);
+      return { protocolVersion: protocol.PROTOCOL_VERSION, windowEpoch: request.windowEpoch, chatId: request.chatId, requestId: request.requestId, status: "rejected", snapshot: null, error: error(code) };
+    },
+    blocker(event, envelope) {
+      const rejected = admit(event, envelope, protocol.validateBlocker);
+      if (rejected) return status(rejected);
+      if (envelope.blocked) {
+        if (!blockers.has(envelope.token) && blockers.size >= 32) return status("BLOCKER_LIMIT");
+        blockers.add(envelope.token);
+        if (active && !active.hidden()) return active.prepare().then(() => status()).catch(() => { detach(); reason = "NATIVE_FAILURE"; return status(); });
+      } else blockers.delete(envelope.token);
+      return status();
+    },
+    dispose() {
+      if (disposed) return;
+      revoke(); disposed = true;
+      for (const [target, name, callback] of subscriptions) target.removeListener(name, callback);
+      subscriptions.length = 0;
+    },
+  };
+  if (nativeMode) Object.assign(session, {
+    complete(event, envelope) {
+      const rejected = admit(event, envelope, activeProtocol.validateNativeCompletion);
+      if (rejected || envelope.chatId !== chatId) throw Object.assign(Error(rejected || "STALE_CHAT"), { code: rejected || "STALE_CHAT" });
+      if (!active) throw Object.assign(Error("NOT_READY"), { code: "NOT_READY" });
+      active.complete(envelope); return envelope;
+    },
+    activate(event, request) {
+      const rejected = admit(event, request, (value) => activeProtocol.validateNativeRequest(value, true));
+      if (rejected || request.chatId !== chatId) throw Object.assign(Error(rejected || "STALE_CHAT"), { code: rejected || "STALE_CHAT" });
+      if (!active) throw Object.assign(Error("NOT_READY"), { code: "NOT_READY" });
+      try { active.activate(request.focus, blockers.size > 0 || Boolean(exitLease)); }
+      catch (errorValue) { if (!["BLOCKED", "NOT_READY"].includes(errorValue?.code)) { detach(); reason = "NATIVE_FAILURE"; } throw errorValue; }
+      return { protocolVersion: 2, windowEpoch: epoch, chatId, requestId: request.requestId, status: status() };
+    },
+    async prepare(event, request) {
+      const rejected = admit(event, request, activeProtocol.validateNativeRequest);
+      if (rejected || request.chatId !== chatId) throw Object.assign(Error(rejected || "STALE_CHAT"), { code: rejected || "STALE_CHAT" });
+      if (!active) throw Object.assign(Error("NOT_READY"), { code: "NOT_READY" });
+      const owned = active; const ownedEpoch = epoch; const ownedChat = chatId; const ownedFrame = frame;
+      const nativeWasVisible = !owned.hidden();
+      try {
+        await owned.prepare();
+        const currentRejected = admit(event, request, activeProtocol.validateNativeRequest);
+        if (currentRejected || request.chatId !== chatId || chatId !== ownedChat || epoch !== ownedEpoch || frame !== ownedFrame || active !== owned || window.webContents !== contents) {
+          const code = currentRejected || (request.chatId !== chatId || chatId !== ownedChat ? "STALE_CHAT" : "NOT_READY");
+          throw Object.assign(Error(code), { code });
+        }
+        if (!owned.hidden()) throw Object.assign(Error("NATIVE_FAILURE"), { code: "NATIVE_FAILURE" });
+        // DOM focus alone does not transfer AppKit's keyboard responder from
+        // NSTextView. Return it to the owned Chromium view before replying.
+        if (nativeWasVisible) contents.focus();
+      }
+      catch (errorValue) { if (active === owned) { detach(); reason = "NATIVE_FAILURE"; } throw errorValue; }
+      return { protocolVersion: 2, windowEpoch: epoch, chatId, requestId: request.requestId, status: status() };
+    },
+    async prepareExit(request) {
+      if (!active || active.hidden()) return;
+      const owned = active;
+      exitLease = { requestId: request.requestId, epoch, chatId, active: owned };
+      try { await owned.prepare(); await owned.waitActions(); }
+      catch (errorValue) { if (active === owned) { detach(); reason = "NATIVE_FAILURE"; } throw errorValue; }
+    },
+    abortExit(request) {
+      const lease = exitLease;
+      if (!lease || lease.requestId !== request.requestId) return;
+      exitLease = null;
+      if (active !== lease.active || epoch !== lease.epoch || chatId !== lease.chatId || blockers.size) return;
+      // Cancellation revokes the exit lease, not the renderer's visibility
+      // authority. Only its committed DOM hide may reactivate the foreground.
+      sendResyncRequest({ protocolVersion: 1, windowEpoch: epoch, chatId,
+        requestId: crypto.randomUUID(), lastSeenRevision: revision,
+        latestEditRevision: confirmedEditRevision });
+    },
+  });
+  return session;
+};
+
+module.exports = { createLiquidGlassSession, createLiquidGlassStatus, isTrustedLiquidGlassSender, validateNativeInspection };

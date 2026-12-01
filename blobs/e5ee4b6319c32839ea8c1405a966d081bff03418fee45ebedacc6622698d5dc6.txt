@@ -1,0 +1,44 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+index 78091232..8791704a 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+@@ -16,6 +16,8 @@ import ToolkitPoolSection from "./toolkit_pool_section";
+ import BranchSection from "./branch_section";
+ import ToolCallSection from "./tool_call_section";
+ import SkillReadSection from "./skill_read_section";
++import CodeSection from "./code_section";
++import { code_settings } from "../code_config";
+ import { branch_summary, is_branch_type } from "../skeleton_branch_config";
+ import { node_toolkit_refs } from "../toolkit_pool_config";
+ import OutputVariablesSection from "./output_variables_section";
+@@ -107,7 +109,15 @@ export default function DetailPanel({
+       ? Array.isArray(node_toolkit_refs(skeleton_node)) ? `${node_toolkit_refs(skeleton_node).length} toolkit${node_toolkit_refs(skeleton_node).length === 1 ? "" : "s"}` : "Tool settings incomplete"
+       : !legacy_node && is_branch_type(skeleton_node?.type)
+         ? branch_summary(skeleton_node)
+-        : identity?.subtitle;
++        : !legacy_node && skeleton_node?.type === "code"
++          /* The runtime it runs with, the way an Agent's header names its
++             model (#357). */
++          ? (() => {
++              const code = code_settings(skeleton_node);
++              const profile = code && typeof code.environment_profile_id === "string" && code.environment_profile_id;
++              return profile ? `Python · ${safe_text(profile)}` : "Python in its own process · choose a runtime";
++            })()
++          : identity?.subtitle;
+ 
+   const shell_style = {
+     flex: 1,
+@@ -320,6 +330,13 @@ export default function DetailPanel({
+               <BranchSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
+                 document={document} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
+             )}
++            {/* A Code node (#357): its runtime, source, limits and declared
++                Result sit between what it is given and what it passes on,
++                in the same place an Agent's Kernel and JSON Output sit. */}
++            {skeleton_node.type === "code" && (
++              <CodeSection key={JSON.stringify([document.id, skeleton_node.id, documentRevision])}
++                document={document} revision={documentRevision} node={skeleton_node} isDark={isDark} onChange={onDocumentChange} />
++            )}
+             {/* Between them, and only for an Agent: the model it thinks with,
+                 then a schema declaring what its result holds — which is what
+                 the output rows below offer as sources. Read downwards it is

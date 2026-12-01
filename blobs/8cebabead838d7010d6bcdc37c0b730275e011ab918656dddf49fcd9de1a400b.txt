@@ -1,0 +1,93 @@
+const { validateNativePresentation } = require("../../../shared/liquid_glass_active_protocol");
+
+// Match only the finite color vocabulary already admitted by the v1 producer.
+// This is data normalization; no CSS parser or runtime resource lookup is used.
+const normalizeNativeColor = (token) => {
+  const reject = () => { throw Object.assign(Error("INVALID_PROTOCOL"), { code: "INVALID_PROTOCOL" }); };
+  if (typeof token !== "string" || token.length > 256) reject();
+  if (/^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(token)) {
+    let hex = token.slice(1);
+    if (hex.length < 5) hex = [...hex].map((character) => character + character).join("");
+    if (hex.length === 6) hex += "ff";
+    return [0, 2, 4, 6].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  }
+  const match = /^(rgb|rgba)\(([^()]*)\)$/.exec(token);
+  if (!match) reject();
+  const parts = match[2].split(",");
+  if (parts.length !== (match[1] === "rgba" ? 4 : 3)) reject();
+  const color = parts.map((part, index) => {
+    const component = part.trim();
+    if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(component)) reject();
+    const number = Number(component);
+    if (!Number.isFinite(number) || number > (index === 3 ? 1 : 255)) reject();
+    return index === 3 ? number : number / 255;
+  });
+  if (color.length === 3) color.push(1);
+  return color;
+};
+
+const projectNativeVisual = (value) => {
+  const family = value.presentation.font.family;
+  const fontId = /^(?:Jost|'Jost'|"Jost")(?:,\s*(?:Segoe UI,\s*system-ui,\s*)?sans-serif)?$/.test(family) ? "jost"
+    : /^(?:LXGWWenKai|'LXGWWenKai'|"LXGWWenKai")(?:,\s*sans-serif)?$/.test(family) ? "wenkai" : null;
+  if (!fontId) throw Object.assign(Error("INVALID_PROTOCOL"), { code: "INVALID_PROTOCOL" });
+  // Mirror ContextCompositionProgress's pressure-source choice. The admitted
+  // views already carry the authoritative ratio; never reconstruct token usage.
+  const context = value.context;
+  const view = context.modelCalls.length ? context.modelCalls[context.modelCalls.length - 1].view : null;
+  const source = context.usage?.percentageAvailable ? context.usage : view;
+  const contextPressure = source?.percentageAvailable === true && typeof source.windowPressure === "number" && Number.isFinite(source.windowPressure)
+    ? Math.max(0, source.windowPressure) * 100 : null;
+  return { fontId, textColor: normalizeNativeColor(value.presentation.colors.text),
+    accentColor: normalizeNativeColor(value.presentation.colors.highlight), contextPressure };
+};
+
+// Only display fields from an already admitted v1 snapshot enter AppKit.
+const projectNativeComposer = (snapshot, acknowledgedEditSequence = 0) => {
+  const value = snapshot.value;
+  const zh = value.presentation.locale.toLowerCase().startsWith("zh");
+  const title = (en, chinese) => zh ? chinese : en;
+  const menu = (id, label, kind, data, enabled, selected = false) => ({ id, title: label, kind, value: data === null ? "" : String(data), enabled, selected });
+  const advanced = () => menu("advanced", title("All composer controls…", "全部输入控件…"), "dom", "more", true);
+  const buttons = [];
+  if (value.status.showModelSelector && value.options.models.length) {
+    let selectedTitle = title("Select model", "选择模型");
+    value.options.models.forEach((group) => {
+      group.items.forEach((item) => {
+        if (item.id === value.selections.modelId) selectedTitle = item.triggerLabel || item.label || selectedTitle;
+      });
+    });
+    buttons.push({ id: "models", title: selectedTitle, enabled: !value.status.modelSelectDisabled,
+      menu: [menu("model", selectedTitle, "dom", "model", !value.status.modelSelectDisabled)], badgeCount: 0 });
+  }
+  if (value.context.usage !== null || value.context.modelCalls.length || value.context.runTree !== null) buttons.push({
+    id: "context", title: title("Context usage", "上下文使用情况"), enabled: true, badgeCount: 0,
+    menu: [menu("context", title("Context usage", "上下文使用情况"), "dom", "context_composition", true)],
+  });
+  if (value.status.showToolSelector && !value.status.hasActiveAgentRecipe) buttons.push({
+    id: "toolkits", title: title("Tools", "插件"), enabled: !value.status.toolSelectDisabled, badgeCount: value.selections.toolkitIds.length,
+    menu: [menu("tools", title("Tools", "插件"), "dom", "tools", !value.status.toolSelectDisabled)],
+  });
+  if (value.status.showWorkspaceSelector) buttons.push({
+    id: "workspaces", title: title("Workspace", "工作区"), enabled: true, badgeCount: value.selections.workspaceIds.length,
+    menu: [menu("workspace", title("Workspace", "工作区"), "dom", "workspace", true)],
+  });
+  if (value.status.showAttachments && value.status.attachmentsEnabled) for (const id of value.presentation.attachLayout.order) {
+    if (value.presentation.attachLayout.hidden.includes(id)) continue;
+    const entry = { attach: ["attachment", title("Attach", "附件")], screenshot: ["screenshot", title("Screenshot", "截图")], link: ["link", title("Link", "链接")] }[id];
+    if (entry) buttons.push({ id: entry[0], title: entry[1], enabled: value.status.attachmentsEnabled, menu: [], badgeCount: 0 });
+  }
+  const attachIds = { context_composition: "context", tools: "toolkits", workspace: "workspaces", attach: "attachment", screenshot: "screenshot", link: "link" };
+  const ordered = [...buttons.filter((button) => button.id === "models"),
+    ...value.presentation.attachLayout.order.filter((id) => !value.presentation.attachLayout.hidden.includes(id))
+      .map((id) => buttons.find((button) => button.id === attachIds[id])).filter(Boolean),
+  ];
+  // Selector operation hands off to the complete original React controls.
+  // The bounded no-selector fallback is not an original tucked-widget menu.
+  if (!ordered.some((button) => ["models", "toolkits", "workspaces"].includes(button.id))) ordered.push({ id: "more", title: "…", enabled: true, menu: [advanced()], badgeCount: 0 });
+  return validateNativePresentation({ protocolVersion: 5, windowEpoch: snapshot.windowEpoch, chatId: snapshot.chatId,
+    revision: snapshot.revision, composerRevision: value.draft.confirmedEditRevision, acknowledgedEditSequence,
+    draft: { text: value.draft.text, placeholder: value.presentation.placeholder }, appearance: value.presentation.appearance,
+    fontSize: 14, send: { canStop: value.status.canStop, disabled: value.status.sendDisabled }, buttons: ordered, visual: projectNativeVisual(value) });
+};
+module.exports = { projectNativeComposer };

@@ -1,0 +1,21 @@
+diff --git a/electron/preload/bridges/unchain_bridge.js b/electron/preload/bridges/unchain_bridge.js
+index 8fa93237..852b0c20 100644
+--- a/electron/preload/bridges/unchain_bridge.js
++++ b/electron/preload/bridges/unchain_bridge.js
+@@ -283,6 +283,16 @@ const createMisoBridge = (ipcRenderer, streamClient) => ({
+       action: "kernel_profiles",
+       payload: {},
+     }),
++  previewSkeletonSkill: (skill, includeUserDirs) =>
++    invokeSkeletonResource(ipcRenderer, {
++      action: "skill_preview",
++      payload: { skill, include_user_dirs: includeUserDirs },
++    }),
++  listSkeletonToolSchemas: (toolkitId) =>
++    invokeSkeletonResource(ipcRenderer, {
++      action: "tool_schemas",
++      payload: { toolkit_id: toolkitId },
++    }),
+   listSkeletonPythonProfiles: () =>
+     invokeSkeletonResource(ipcRenderer, {
+       action: "list_profiles",

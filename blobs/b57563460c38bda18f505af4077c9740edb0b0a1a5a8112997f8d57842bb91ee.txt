@@ -1,0 +1,47 @@
+diff --git a/src/PAGEs/chat/chat.js b/src/PAGEs/chat/chat.js
+index ce993274..6777bf28 100644
+--- a/src/PAGEs/chat/chat.js
++++ b/src/PAGEs/chat/chat.js
+@@ -12,6 +12,7 @@ import {
+ } from "../../CONTAINERs/config/context";
+ import ChatMessages from "../../COMPONENTs/chat-messages/chat_messages";
+ import ChatInput from "../../COMPONENTs/chat-input/chat_input";
++import { getLiquidGlassBridge } from "../../SERVICEs/liquid_glass_presentation";
+ import { CONTEXT_WINDOW_PRESETS } from "../../COMPONENTs/chat-input/constants";
+ import SecretCaptureModal from "./secret_capture_modal";
+ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+@@ -19,6 +20,7 @@ import {
+   bootstrapChatsStore,
+   claimChatDraft,
+   getChatMessages,
++  getChatsStore,
+   markChatStarted,
+   refreshCharacterChatMetadata,
+   releaseAllChatDraftClaims,
+@@ -1013,6 +1015,18 @@ const ChatInterface = () => {
+ 
+   const sharedChatInputProps = useMemo(
+     () => ({
++      nativePresentation: getLiquidGlassBridge() ? {
++        chatId: session.activeChatId,
++        editRevision: session.composerRevisionByChatIdRef.current.get(session.activeChatId) || 0,
++        kind: isEmpty ? "home" : "conversation",
++        readAuthority: () => {
++          const chatId = session.activeChatIdRef.current;
++          // Store notifications can precede React's reconciled props. Never
++          // dispatch an old native edit into the new active conversation.
++          if (getChatsStore().activeChatId !== chatId) return null;
++          return { chatId, editRevision: session.composerRevisionByChatIdRef.current.get(chatId) || 0 };
++        },
++      } : undefined,
+       value: session.inputValue,
+       onChange: session.setComposerInputValue,
+       onSend: stream.sendNewTurn,
+@@ -1064,6 +1078,7 @@ const ChatInterface = () => {
+       onTurnMutationDiscard: stream.discardTurnMutation,
+     }),
+     [
++      session.activeChatId, session.activeChatIdRef, session.composerRevisionByChatIdRef, isEmpty,
+       session.inputValue, session.setComposerInputValue, session.selectedModelId,
+       session.isCharacterChat, effectiveSelectedToolkits, handleToolkitsChange,
+       effectiveSelectedWorkspaceIds, handleWorkspaceIdsChange,

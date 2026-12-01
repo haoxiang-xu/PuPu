@@ -1,0 +1,15 @@
+// Runs negative contract/lifecycle cases against the actual addon in Electron.
+const fs = require("node:fs");
+const path = require("node:path");
+const assert = require("node:assert/strict");
+const control = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../../../.local/liquid-glass-p0/control.json")));
+(async () => {
+  const response = await fetch(`http://127.0.0.1:${control.port}/smoke`, {
+    method: "POST", headers: { authorization: `Bearer ${control.token}` },
+  });
+  const result = await response.json();
+  assert.equal(response.status, 200, result.error);
+  assert.equal(result.pass, true);
+  assert.ok(result.results.length >= 10);
+  console.log(JSON.stringify(result, null, 2));
+})().catch((error) => { console.error(error.message); process.exitCode = 1; });

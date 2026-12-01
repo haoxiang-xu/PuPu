@@ -1,0 +1,35 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
+index 4b8dd8b9..21e06d9c 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
+@@ -90,8 +90,29 @@ export function native_step_ports(type) {
+   return STEP_PORTS.map((port) => (type === "code" ? { ...port, anchor: CODE_PORT_ANCHOR } : { ...port }));
+ }
+ 
++/* Hooks Pool (#357): an attach pool, like the Toolkit and Subagent Pools,
++   with the same two attach ports. The icon is the plan's (`anchor`, §8.12).
++   Only an Agent graph has a Kernel to attach it to. */
++const POOL_ENTRIES = [
++  {
++    type: "hooks_pool",
++    label: "Hooks Pool",
++    description: "Workflows that run before or after an agent's tool calls",
++    group: "attachments",
++    icon: "anchor",
++    graph_kinds: ["agent"],
++  },
++];
++const POOL_PORTS = Object.freeze([
++  Object.freeze({ id: "attach_top", side: "top", kind: "attach" }),
++  Object.freeze({ id: "attach_bot", side: "bottom", kind: "attach" }),
++]);
++export function native_pool_ports(type) {
++  return type === "hooks_pool" ? POOL_PORTS.map((port) => ({ ...port })) : null;
++}
++
+ export const NATIVE_PALETTE_ENTRIES = Object.freeze(
+-  [...addable_nodes("agent"), ...BRANCH_ENTRIES, ...STEP_ENTRIES]
++  [...addable_nodes("agent"), ...BRANCH_ENTRIES, ...STEP_ENTRIES, ...POOL_ENTRIES]
+     .filter((entry) => ADDABLE_NODE_TYPES.includes(entry.type))
+     .map((entry) => Object.freeze({ ...entry })),
+ );

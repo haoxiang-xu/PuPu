@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/main/memory_v2_rollout.test.js b/src/electron/tests/main/memory_v2_rollout.test.js
+new file mode 100644
+index 0000000..50f487a
+--- /dev/null
++++ b/src/electron/tests/main/memory_v2_rollout.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/main/memory_v2_rollout.test.cjs");

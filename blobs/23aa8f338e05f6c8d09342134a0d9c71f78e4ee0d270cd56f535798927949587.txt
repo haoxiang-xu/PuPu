@@ -1,0 +1,15 @@
+diff --git a/electron/preload/bridges/app_info_bridge.js b/electron/preload/bridges/app_info_bridge.js
+new file mode 100644
+index 0000000..78d726a
+--- /dev/null
++++ b/electron/preload/bridges/app_info_bridge.js
+@@ -0,0 +1,9 @@
++const { CHANNELS } = require("../../shared/channels");
++
++const createAppInfoBridge = (ipcRenderer) => ({
++  getVersion: () => ipcRenderer.invoke(CHANNELS.APP.GET_VERSION),
++});
++
++module.exports = {
++  createAppInfoBridge,
++};

@@ -1,0 +1,53 @@
+{
+  "summary": {
+    "changed_count": 6,
+    "affected_count": 0,
+    "changed_files": 7,
+    "risk_level": "low"
+  },
+  "changed_symbols": [
+    {
+      "id": "Section:docs/implementation/ticket-411-evidence/README.md:L1:#411 development verification",
+      "name": "#411 development verification",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411-evidence/README.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:docs/implementation/ticket-411-evidence/README.md:L76:Requested close",
+      "name": "Requested close",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411-evidence/README.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:docs/implementation/ticket-411-evidence/audit.md:L1:Ticket #411 feature audit — 2026-10-20 (local date)",
+      "name": "Ticket #411 feature audit — 2026-10-20 (local date)",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411-evidence/audit.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:docs/implementation/ticket-411-evidence/audit.md:L38:Maintainer waiver",
+      "name": "Maintainer waiver",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411-evidence/audit.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:docs/implementation/ticket-411.md:L1:Ticket #411 — Gemini 4 Argon",
+      "name": "Ticket #411 — Gemini 4 Argon",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411.md",
+      "change_type": "touched"
+    },
+    {
+      "id": "Section:docs/implementation/ticket-411.md:L164:Implementation-ready evidence (2026-10-20)",
+      "name": "Implementation-ready evidence (2026-10-20)",
+      "type": "Section",
+      "filePath": "docs/implementation/ticket-411.md",
+      "change_type": "touched"
+    }
+  ],
+  "affected_processes": []
+}

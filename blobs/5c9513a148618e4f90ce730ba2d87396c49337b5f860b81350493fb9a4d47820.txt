@@ -1,0 +1,109 @@
+diff --git a/electron/main/services/settings_storage/quit_coordinator.js b/electron/main/services/settings_storage/quit_coordinator.js
+index 7a4a41ef..20034f31 100644
+--- a/electron/main/services/settings_storage/quit_coordinator.js
++++ b/electron/main/services/settings_storage/quit_coordinator.js
+@@ -19,6 +19,8 @@ const createSettingsQuitCoordinator = ({
+   setTimer = setTimeout,
+   clearTimer = clearTimeout,
+   scheduleAfterEvent = queueMicrotask,
++  beforeDrain,
++  onDrainAbort,
+   logger = console,
+ }) => {
+   if (!app || !ipcMain || typeof getMainWindow !== "function") {
+@@ -57,6 +59,11 @@ const createSettingsQuitCoordinator = ({
+       { requestId: request.requestId },
+     );
+   };
++  const restoreBeforeDrain = (request) => {
++    if (typeof onDrainAbort !== "function") return;
++    try { Promise.resolve(onDrainAbort({ requestId: request.requestId })).catch(() => logFailureCode("native_quit_restore_failed")); }
++    catch (_error) { logFailureCode("native_quit_restore_failed"); }
++  };
+ 
+   const logFailureCode = (code) => {
+     if (logger && typeof logger.warn === "function") {
+@@ -69,6 +76,7 @@ const createSettingsQuitCoordinator = ({
+     if (!request) return false;
+     activeRequest = null;
+     clearTimer(request.timeout);
++    restoreBeforeDrain(request);
+     if (notifyRenderer) sendAbort(request);
+     logFailureCode(code);
+     return true;
+@@ -80,6 +88,7 @@ const createSettingsQuitCoordinator = ({
+     drainedLease = null;
+     appQuitBypass = false;
+     windowCloseBypass = null;
++    restoreBeforeDrain(lease);
+     if (notifyRenderer) sendAbort(lease);
+     if (code) logFailureCode(code);
+     return true;
+@@ -141,6 +150,7 @@ const createSettingsQuitCoordinator = ({
+     const request = activeRequest;
+     if (
+       !request ||
++      request.rendererRequested === false ||
+       event?.sender !== request.webContents ||
+       !isValidResultShape(payload) ||
+       payload.requestId !== request.requestId
+@@ -151,6 +161,7 @@ const createSettingsQuitCoordinator = ({
+     activeRequest = null;
+     clearTimer(request.timeout);
+     if (payload.ok !== true) {
++      restoreBeforeDrain(request);
+       sendAbort(request);
+       logFailureCode(payload.errorCode);
+       return;
+@@ -195,6 +206,7 @@ const createSettingsQuitCoordinator = ({
+       window,
+       webContents: window.webContents,
+       timeout: null,
++      rendererRequested: false,
+     };
+     request.timeout = setTimer(() => {
+       if (activeRequest === request) {
+@@ -203,16 +215,22 @@ const createSettingsQuitCoordinator = ({
+     }, timeoutMs);
+     activeRequest = request;
+ 
+-    if (
+-      !safeSend(
++    const sendRequest = () => {
++      if (disposed || activeRequest !== request) return;
++      request.rendererRequested = true;
++      if (!safeSend(
+         request.webContents,
+         CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_REQUEST,
+         { requestId: request.requestId },
+-      )
+-    ) {
+-      cancelActiveRequest("settings_renderer_unavailable", {
+-        notifyRenderer: false,
+-      });
++      )) cancelActiveRequest("settings_renderer_unavailable", { notifyRenderer: false });
++    };
++    if (typeof beforeDrain !== "function") sendRequest();
++    else {
++      try {
++        Promise.resolve(beforeDrain({ requestId: request.requestId })).then(sendRequest).catch(() => {
++          if (activeRequest === request) cancelActiveRequest("native_quit_prepare_failed");
++        });
++      } catch (_error) { if (activeRequest === request) cancelActiveRequest("native_quit_prepare_failed"); }
+     }
+   };
+ 
+@@ -330,11 +348,11 @@ const createSettingsQuitCoordinator = ({
+     if (disposed && !started) return;
+     if (activeRequest) {
+       clearTimer(activeRequest.timeout);
+-      if (abortRenderer) sendAbort(activeRequest);
++      if (abortRenderer) { restoreBeforeDrain(activeRequest); sendAbort(activeRequest); }
+       activeRequest = null;
+     }
+     if (drainedLease) {
+-      if (abortRenderer) sendAbort(drainedLease);
++      if (abortRenderer) { restoreBeforeDrain(drainedLease); sendAbort(drainedLease); }
+       drainedLease = null;
+     }
+     disposed = true;

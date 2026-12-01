@@ -1,0 +1,15 @@
+diff --git a/src/BUILTIN_COMPONENTs/scatter/index.js b/src/BUILTIN_COMPONENTs/scatter/index.js
+new file mode 100644
+index 0000000..6f17c05
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/scatter/index.js
+@@ -0,0 +1,9 @@
++export { Scatter, Scatter as default } from "./scatter";
++export {
++  normalize_points,
++  build_color_buffer,
++  build_group_legend,
++  world_to_screen,
++  screen_to_world,
++  find_nearest,
++} from "./utils";

@@ -1,0 +1,200 @@
+import { flushSync } from "react-dom";
+
+/* This adapter invokes existing renderer callbacks. It owns no stream,
+   catalog subscription, persisted draft, files or settings writer. */
+export function isNativeComposerSupported({ inputProps: p, state: s, source, hold }) {
+  return Boolean(source && p.showAttachments && !p.onAttachLink &&
+    (!(p.showToolSelector || p.showWorkspaceSelector || p.attachmentsEnabled) || typeof p.onAttachFile === "function") &&
+    (!p.attachmentsEnabled || typeof p.onAttachScreenshot === "function") && !hold && !s.retainedHold &&
+    !s.holdOpen && !s.commandMenuOpen && !s.organizerOpen && !s.isDragging &&
+    !source.arranging && !source.moreOpen && !source.openSelector &&
+    !source.workspaceModalOpen && !(p.attachments || []).length &&
+    !(p.interjectState?.queueItems || []).length &&
+    !/(^|\s)\/[\w-]*/u.test(p.value));
+}
+
+const reject = () => { throw Error("INVALID_PROTOCOL"); };
+const fingerprint = (value) => JSON.stringify(value, (_key, item) => item &&
+  typeof item === "object" && !Array.isArray(item)
+  ? Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]])) : item);
+const authorityFor = (committed, chatId) => {
+  const authority = committed?.nativePresentation?.readAuthority?.();
+  if (!authority || authority.chatId !== chatId || committed.nativePresentation.chatId !== chatId) reject();
+  return authority;
+};
+const admitsSelection = (next, selected, options) => {
+  if (!Array.isArray(next) || new Set(next).size !== next.length) return false;
+  const selectable = new Set(options.filter((item) => !item.disabled).map((item) => item.value));
+  const residual = new Set(selected.filter((id) => !options.some((item) => item.value === id)));
+  return next.every((id) => selectable.has(id) || residual.has(id));
+};
+
+export function createNativeComposerRunner({ bridge, readCommitted, schedule, prepareDOM, focusDOM, publishCommitted }) {
+  let identity = null;
+  let stopped = false;
+  let appliedSequence = 0;
+  let composing = false;
+  let actionChain = Promise.resolve();
+  let editChain = Promise.resolve();
+  const completed = new Map();
+  const pending = new Map();
+
+  const current = (intent) => {
+    const committed = readCommitted();
+    if (stopped || !identity || intent.windowEpoch !== identity.windowEpoch ||
+      intent.chatId !== identity.chatId) reject();
+    authorityFor(committed, intent.chatId);
+    return committed;
+  };
+
+  const dispatch = async (intent) => {
+    let composerRevision = 0;
+    let error = null;
+    try {
+      let committed = current(intent);
+      let { inputProps: p, state: s, source } = committed;
+      composerRevision = authorityFor(committed, intent.chatId).editRevision;
+      if (intent.kind === "draft.edit") {
+        if (intent.nativeEditSequence <= appliedSequence ||
+          intent.payload.editRevision !== intent.nativeEditSequence ||
+          typeof s.handleValueChange !== "function") reject();
+        const before = composerRevision;
+        // This is a real business React commit, not an acknowledgement of the
+        // setter returning. The authority getter also covers same-text edits.
+        flushSync(() => s.handleValueChange(intent.payload.text, {
+          target: { selectionStart: intent.payload.selectionStart },
+        }));
+        committed = current(intent);
+        const authority = authorityFor(committed, intent.chatId);
+        if (committed.inputProps.value !== intent.payload.text || authority.editRevision <= before) reject();
+        composerRevision = authority.editRevision;
+        appliedSequence = intent.nativeEditSequence;
+        composing = intent.payload.isComposing;
+        if (publishCommitted) {
+          const publication = await publishCommitted();
+          if (!publication) reject();
+          composerRevision = publication.snapshot.value.draft.confirmedEditRevision;
+        }
+      } else {
+        if (intent.kind !== "turn.stop" && (composing || intent.nativeEditSequence !== appliedSequence)) reject();
+        switch (intent.kind) {
+          case "turn.send":
+            if (p.sendDisabled || intent.payload.requiredEditRevision !== appliedSequence || typeof p.onSend !== "function") reject();
+            p.onSend();
+            break;
+          case "turn.stop":
+            if (!p.isStreaming || typeof p.onStop !== "function") reject();
+            p.onStop();
+            break;
+          case "model.select": {
+            const option = s.modelOptions.flatMap((group) => group.options).find((item) => item.value === intent.payload.modelId);
+            if (p.modelSelectDisabled || !p.showModelSelector || !option || option.disabled || !source.handleSelectValueChange) reject();
+            source.handleSelectValueChange(option.value);
+            break;
+          }
+          case "reasoning.select":
+            if (p.modelSelectDisabled || !p.showModelSelector ||
+              (intent.payload.effort !== null && !p.reasoningEffortOptions.includes(intent.payload.effort)) ||
+              typeof p.onSelectReasoningEffort !== "function") reject();
+            p.onSelectReasoningEffort(intent.payload.effort);
+            break;
+          case "context-window.select":
+            if (p.modelSelectDisabled || !p.showModelSelector ||
+              (intent.payload.tokens !== null && ((!p.contextWindowPresets.includes(intent.payload.tokens) && intent.payload.tokens !== p.maxContextWindow) ||
+                (p.maxContextWindow && intent.payload.tokens > p.maxContextWindow))) ||
+              typeof p.onSelectContextWindow !== "function") reject();
+            p.onSelectContextWindow(intent.payload.tokens);
+            break;
+          case "toolkits.select":
+            if (p.toolSelectDisabled || !p.showToolSelector || source.hasActiveAgentRecipe ||
+              !admitsSelection(intent.payload.toolkitIds, p.selectedToolkits, source.toolkitOptions) ||
+              !source.handleToolkitsValueChange) reject();
+            source.handleToolkitsValueChange(intent.payload.toolkitIds);
+            break;
+          case "workspaces.select":
+            if (!p.showWorkspaceSelector || !admitsSelection(intent.payload.workspaceIds, p.selectedWorkspaceIds, source.workspaceOptions) ||
+              !source.handleWorkspaceIdsValueChange) reject();
+            source.handleWorkspaceIdsValueChange(intent.payload.workspaceIds);
+            break;
+          case "attachment.pick":
+          case "attachment.screenshot":
+          case "attachment.link": {
+            const callback = intent.kind === "attachment.pick" ? p.onAttachFile :
+              intent.kind === "attachment.screenshot" ? p.onAttachScreenshot : p.onAttachLink;
+            if (!p.attachmentsEnabled || typeof callback !== "function") reject();
+            await prepareDOM(true);
+            const latest = current(intent).inputProps;
+            const admittedCallback = intent.kind === "attachment.pick" ? latest.onAttachFile :
+              intent.kind === "attachment.screenshot" ? latest.onAttachScreenshot : latest.onAttachLink;
+            if (!latest.attachmentsEnabled || typeof admittedCallback !== "function") reject();
+            admittedCallback();
+            break;
+          }
+          case "presenter.dom":
+            await prepareDOM(true, intent.payload.target);
+            committed = current(intent);
+            if (intent.payload.target === "organizer") {
+              committed.state.setCommandMenuDismissed(true);
+              committed.state.setOrganizerOpen(true);
+            } else {
+              committed.source.requestDOM?.(intent.payload.target);
+            }
+            focusDOM();
+            break;
+          default: reject();
+        }
+        composerRevision = authorityFor(readCommitted(), intent.chatId).editRevision;
+      }
+    } catch (_error) {
+      error = { code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." };
+    }
+    const completion = {
+      protocolVersion: 2, windowEpoch: intent.windowEpoch, chatId: intent.chatId,
+      actionId: intent.actionId, nativeEditSequence: intent.nativeEditSequence,
+      composerRevision, status: error ? "rejected" : "completed", error,
+    };
+    pending.delete(intent.actionId);
+    completed.set(intent.actionId, { completion, fingerprint: fingerprint(intent) });
+    while (completed.size > 128) completed.delete(completed.keys().next().value);
+    if (!stopped) {
+      await bridge.complete(completion);
+      schedule();
+    }
+  };
+  return {
+    install(status) {
+      if (!identity || identity.windowEpoch !== status.windowEpoch || identity.chatId !== status.chatId) {
+        identity = { windowEpoch: status.windowEpoch, chatId: status.chatId };
+        appliedSequence = 0; composing = false; completed.clear(); pending.clear();
+      }
+    },
+    onIntent(intent) {
+      if (stopped) return;
+      const prior = completed.get(intent.actionId);
+      const key = fingerprint(intent);
+      const previous = prior?.fingerprint || pending.get(intent.actionId);
+      if (previous) {
+        if (previous !== key) {
+          bridge.complete({ protocolVersion: 2, windowEpoch: intent.windowEpoch,
+            chatId: intent.chatId, actionId: intent.actionId,
+            nativeEditSequence: intent.nativeEditSequence, composerRevision: 0,
+            status: "rejected", error: { code: "ACTION_ID_CONFLICT", message: "Liquid Glass request rejected." },
+          }).catch(() => {});
+        } else if (prior) bridge.complete(prior.completion).catch(() => {});
+        return;
+      }
+      if (pending.size >= 128) return;
+      pending.set(intent.actionId, key);
+      const recover = () => {
+        // Exposing DOM before native hide acknowledgement would create two
+        // editable presenters. Preparation detaches on native failure.
+        return prepareDOM(false).catch(() => {});
+      };
+      // A handoff can finalize marked text while an attachment/menu action
+      // awaits prepare. The text lane must be able to commit that final edit.
+      if (intent.kind === "draft.edit") editChain = editChain.then(() => dispatch(intent)).catch(recover);
+      else actionChain = actionChain.then(() => dispatch(intent)).catch(recover);
+    },
+    stop() { stopped = true; identity = null; completed.clear(); pending.clear(); },
+  };
+}

@@ -1,0 +1,14 @@
+diff --git a/src/locales/it.json b/src/locales/it.json
+index 89d66aa1..bb551086 100644
+--- a/src/locales/it.json
++++ b/src/locales/it.json
+@@ -572,6 +572,9 @@
+     "no_results": "Nessun risultato"
+   },
+   "chat": {
++    "interject": {
++      "unsupported_kept": "Questa attività non può ancora ricevere messaggi. Il tuo messaggio è conservato per il prossimo turno."
++    },
+     "placeholder": "Messaggio a PuPu...",
+     "minimap": {
+       "top": "Inizio",

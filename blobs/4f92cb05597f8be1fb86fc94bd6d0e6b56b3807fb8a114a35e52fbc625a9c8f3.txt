@@ -1,0 +1,212 @@
+/* Client merge of FYI delivery evidence (#214 contract sections 2, 8 and 9).
+   Receipts can arrive late, twice or out of order across stream reattach and
+   replay.  The merge follows each receipt's predecessor instead of a numeric
+   rank, holds receipts whose predecessor has not arrived yet, judges
+   contradictions in journal order (store_seq) rather than arrival order, keeps
+   the state proven before a contradiction, and flags only contradictory
+   evidence.  Assertions read only the entry fields the contract documents. */
+
+const loadDelivery = () => require("./interjection_delivery");
+
+const IDENTITY = { generation_id: "generation-1", root_attempt_id: "root-attempt-1" };
+const RESPONSE = {
+  schema: "pupu.interject_response.v2",
+  execution_id: "execution-1",
+  message_id: "fyi-1",
+  identity: IDENTITY,
+  identity_state: "authoritative",
+};
+const RECEIPT = {
+  schema: "pupu.interjection_receipt.v1",
+  execution_id: "execution-1",
+  message_id: "fyi-1",
+  identity: IDENTITY,
+  receiver: null,
+  assignment_ordinal: null,
+  supersedes_event_id: null,
+  request: null,
+  reason: null,
+};
+
+const admitted = {
+  kind: "response",
+  body: {
+    ...RESPONSE,
+    outcome: "admitted",
+    receipt: { content_sha256: "c".repeat(64), admitted_event_id: "event.admitted", admitted_store_seq: 10 },
+  },
+};
+const assignedTo = (ordinal, eventId, storeSeq, supersedes = null) => ({
+  kind: "receipt",
+  body: {
+    ...RECEIPT,
+    state: "assigned",
+    event_id: eventId,
+    store_seq: storeSeq,
+    predecessor_event_id: "event.admitted",
+    receiver: {
+      graph_invocation_id: "graph-1",
+      node_id: "agent_main",
+      node_invocation_id: "node-1",
+      node_attempt_id: `node-attempt-${ordinal}`,
+    },
+    assignment_ordinal: ordinal,
+    supersedes_event_id: supersedes,
+  },
+});
+const assigned0 = assignedTo(0, "event.assigned.0", 11);
+const assigned1 = assignedTo(1, "event.assigned.1", 13, "event.assigned.0");
+const includedAfter = (predecessor, storeSeq = 12) => ({
+  kind: "receipt",
+  body: {
+    ...RECEIPT,
+    state: "included",
+    event_id: `event.snapshot.${storeSeq}`,
+    store_seq: storeSeq,
+    predecessor_event_id: predecessor,
+    request: {
+      subject_sha256: "s".repeat(64),
+      iteration: 2,
+      route: "primary",
+      retry_ordinal: 0,
+      snapshot_event_id: `event.snapshot.${storeSeq}`,
+    },
+  },
+});
+const undelivered = {
+  kind: "receipt",
+  body: {
+    ...RECEIPT,
+    state: "undelivered",
+    event_id: "event.undelivered",
+    store_seq: 20,
+    predecessor_event_id: "event.admitted",
+    reason: "run_terminated_before_eligible_request",
+  },
+};
+
+const visible = (entry) => ({
+  state: entry.state,
+  reason: entry.reason,
+  retained: entry.retained,
+  retryAfterMs: entry.retryAfterMs,
+  inclusion: entry.inclusion,
+  pendingCount: entry.pendingCount,
+  attention: entry.attention,
+});
+
+const replay = (events) => {
+  const { createInterjectionDelivery, reduceInterjectionDelivery } = loadDelivery();
+  return events.reduce(
+    (entry, event) => reduceInterjectionDelivery(entry, event),
+    createInterjectionDelivery({ executionId: "execution-1", messageId: "fyi-1" }),
+  );
+};
+
+test("receipts in order end in included with the request that carried the FYI", () => {
+  const entry = replay([admitted, assigned0, includedAfter("event.assigned.0")]);
+
+  expect(entry.state).toBe("included");
+  expect(entry.inclusion).toMatchObject({ iteration: 2, route: "primary" });
+  expect(entry.pendingCount).toBe(0);
+  expect(entry.attention).toBeNull();
+});
+
+test("an inclusion that arrives before its assignment waits for it", () => {
+  const early = replay([admitted, includedAfter("event.assigned.0")]);
+  expect(early.state).toBe("admitted");
+  expect(early.pendingCount).toBe(1);
+
+  const { reduceInterjectionDelivery } = loadDelivery();
+  const settled = reduceInterjectionDelivery(early, assigned0);
+  expect(settled.state).toBe("included");
+  expect(settled.pendingCount).toBe(0);
+  expect(settled.attention).toBeNull();
+});
+
+test("a replayed stream delivering every receipt twice changes nothing", () => {
+  const once = replay([admitted, assigned0, includedAfter("event.assigned.0")]);
+  const twice = replay([admitted, assigned0, includedAfter("event.assigned.0"), assigned0, includedAfter("event.assigned.0")]);
+
+  expect(visible(twice)).toEqual(visible(once));
+});
+
+test("a node retry reassigns the FYI and the new assignment can include it", () => {
+  const entry = replay([admitted, assigned0, assigned1, includedAfter("event.assigned.1", 14)]);
+
+  expect(entry.state).toBe("included");
+  expect(entry.attention).toBeNull();
+});
+
+// store_seq values: admitted 10, assigned0 11, assigned1 13, undelivered 20.
+test.each([
+  ["an inclusion for a superseded assignment", [admitted, assigned0, assigned1, includedAfter("event.assigned.0", 14)], "superseded_assignment_included", "assigned"],
+  ["undelivered after an inclusion", [admitted, assigned0, includedAfter("event.assigned.0", 12), undelivered], "undelivered_after_inclusion", "included"],
+  ["an inclusion after undelivered", [admitted, assigned0, undelivered, includedAfter("event.assigned.0", 21)], "inclusion_after_undelivered", "undelivered"],
+  // Arrival order differs from journal order: the inclusion (12) precedes the undelivered (20).
+  ["an earlier inclusion that arrives after undelivered", [admitted, assigned0, undelivered, includedAfter("event.assigned.0", 12)], "undelivered_after_inclusion", "included"],
+])("%s needs attention and keeps the proven state", (_label, events, code, provenState) => {
+  const entry = replay(events);
+
+  expect(entry.attention).toMatchObject({ code });
+  expect(entry.state).toBe(provenState);
+});
+
+test("a receipt for another root attempt is not adopted", () => {
+  const foreign = {
+    ...assigned0,
+    body: { ...assigned0.body, identity: { ...IDENTITY, root_attempt_id: "root-attempt-2" } },
+  };
+  const entry = replay([admitted, foreign]);
+
+  expect(entry.state).toBe("admitted");
+  expect(entry.attention).toMatchObject({ code: "identity_changed" });
+});
+
+test("a receipt whose predecessor never arrives needs attention once the replay completes", () => {
+  const { completeInterjectionReplay } = loadDelivery();
+  const waiting = replay([admitted, includedAfter("event.assigned.0")]);
+  expect(waiting.attention).toBeNull();
+
+  const entry = completeInterjectionReplay(waiting);
+  expect(entry.state).toBe("admitted");
+  expect(entry.attention).toMatchObject({ code: "missing_predecessor" });
+});
+
+test("a retryable save becomes admitted when the retry succeeds", () => {
+  const retryable = {
+    kind: "response",
+    body: { ...RESPONSE, identity: null, identity_state: "unresolved", outcome: "retryable", reason: "journal_unavailable", retry_after_ms: 500 },
+  };
+  const waiting = replay([retryable]);
+  expect(waiting.state).toBe("retryable");
+  expect(waiting.retryAfterMs).toBe(500);
+
+  const { reduceInterjectionDelivery } = loadDelivery();
+  expect(reduceInterjectionDelivery(waiting, admitted).state).toBe("admitted");
+});
+
+test("an unsupported answer keeps the input with its reason", () => {
+  const entry = replay([
+    {
+      kind: "response",
+      body: { ...RESPONSE, outcome: "unsupported", reason: "legacy_graph_runtime", retained: true },
+    },
+  ]);
+
+  expect(entry.state).toBe("unsupported");
+  expect(entry.reason).toBe("legacy_graph_runtime");
+  expect(entry.retained).toBe(true);
+});
+
+test("a volatile acknowledgement without an injection receipt is undelivered when the stream is lost", () => {
+  const { markInterjectionStreamLost } = loadDelivery();
+  const acknowledged = replay([
+    { kind: "response", body: { ...RESPONSE, identity: null, identity_state: "unresolved", outcome: "accepted_volatile", durability: "in_memory" } },
+  ]);
+  expect(acknowledged.state).toBe("accepted_volatile");
+
+  const lost = markInterjectionStreamLost(acknowledged);
+  expect(lost.state).toBe("undelivered_volatile");
+  expect(lost.reason).toBe("stream_lost");
+});

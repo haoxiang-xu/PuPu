@@ -1,0 +1,13 @@
+diff --git a/.github/workflows/_shared-release-windows-restart-update.yml b/.github/workflows/_shared-release-windows-restart-update.yml
+index 25cca98e..d6e84b2a 100644
+--- a/.github/workflows/_shared-release-windows-restart-update.yml
++++ b/.github/workflows/_shared-release-windows-restart-update.yml
+@@ -84,7 +84,7 @@ jobs:
+       - name: Set up Node
+         uses: actions/setup-node@v4
+         with:
+-          node-version: 20
++          node-version: 24
+           cache: npm
+           cache-dependency-path: |
+             pupu/package-lock.json

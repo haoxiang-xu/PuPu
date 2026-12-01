@@ -1,0 +1,80 @@
+import React from "react";
+import { render, screen } from "@testing-library/react";
+import { ConfigContext } from "../../CONTAINERs/config/context";
+import TraceChain from "./trace_chain";
+import capture from "./__fixtures__/ticket_357_cold_child_settlement.json";
+
+/* R-SHARED-COLD-TRACE-01 (#357), minimal reproduction from real evidence:
+   the persisted assistant message of the cold-resumed parked-old chat, the
+   resume stream exactly as the sidecar sent it, and the Journal settlement the
+   runtime recorded for the same delegate call.  The card may only settle from
+   identity-bound terminal evidence the renderer actually receives. */
+
+jest.mock("../../BUILTIN_COMPONENTs/icon/icon", () => () => null);
+
+const CALL_ID = capture.journal_settlement.payload.call_id;
+const CHILD_RUN_ID = capture.journal_settlement.payload.source_attempt.attempt_id;
+const message = capture.persisted_message;
+
+const show = (frames = message.traceFrames, meta = message.subagentMetaByRunId) => render(
+  <ConfigContext.Provider value={{ theme: { color: "#222", font: { fontFamily: "sans-serif" } }, onThemeMode: "light_mode" }}>
+    <TraceChain status="done" messageId="cold-parked-old" frames={frames} subagentMetaByRunId={meta} />
+  </ConfigContext.Provider>,
+);
+
+test("the Journal settled this delegate call as completed", () => {
+  expect(capture.journal_settlement.event_type).toBe("skeleton.subagent_tool_settlement");
+  expect(capture.journal_settlement.payload.status).toBe("completed");
+  expect(message.content).toBe("[offline parent] SOURCE-A|child-approved parked-old");
+});
+
+test("no persisted frame carries terminal evidence for the settled call or its child", () => {
+  const delegateResults = message.traceFrames.filter(
+    (frame) => frame.type === "tool_result" && frame.payload?.call_id === CALL_ID,
+  );
+  expect(delegateResults).toHaveLength(1);
+  expect(JSON.parse(delegateResults[0].payload.result.preview)).toEqual({
+    schema: "unchain.skeleton_subagent_wait_marker.v1",
+    status: "waiting",
+  });
+  expect(message.traceFrames.some((frame) => frame.type === "subagent_completed")).toBe(false);
+  expect(message.subagentMetaByRunId[CHILD_RUN_ID].status).toBe("running");
+});
+
+test("the resume stream carries no identity-bound event for the child or the settled call", () => {
+  const events = capture.resume_sse.map((item) => item.data);
+  // Identity fields only; the ids do occur inside the debug model_request
+  // prompt text (derived handoff input), which is model input, not evidence.
+  const identity = events.map((event) => JSON.stringify({
+    run_id: event.run_id, links: event.links,
+    call_id: event.payload?.call_id, tool_name: event.payload?.tool_name,
+  }));
+  identity.forEach((text) => {
+    expect(text).not.toContain(CHILD_RUN_ID);
+    expect(text).not.toContain(CALL_ID);
+  });
+  const mentions = events.filter((event) => JSON.stringify(event).includes(CHILD_RUN_ID));
+  expect(mentions.map((event) => [event.type, event.payload?.step_type, event.visibility]))
+    .toEqual([["step.started", "model_request", "debug"]]);
+  expect(events.filter((event) => event.type === "run.completed").map((event) => event.run_id))
+    .toEqual([capture.persisted_message.traceFrames[0].run_id]);
+});
+
+test("root completion alone does not settle the child card", () => {
+  show();
+  expect(screen.getByText("waiting", { exact: true })).toBeVisible();
+  expect(screen.queryByText("completed", { exact: true })).not.toBeInTheDocument();
+});
+
+test("a second, different result for the same call is ambiguous and is not adopted", () => {
+  // If the backend only appended another tool_result, the existing
+  // de-duplication would discard both; the gap needs a distinct settlement.
+  const completed = JSON.stringify({ agent_name: "kernel.reviewer.1", template_name: "Reviewer", status: "completed" });
+  const second = {
+    ...message.traceFrames.find((frame) => frame.type === "tool_result" && frame.payload?.call_id === CALL_ID),
+    seq: 99,
+  };
+  second.payload = { ...second.payload, result: { inline: true, preview: completed, content_bytes: new Blob([completed]).size } };
+  show([...message.traceFrames, second]);
+  expect(screen.queryByText("completed", { exact: true })).not.toBeInTheDocument();
+});

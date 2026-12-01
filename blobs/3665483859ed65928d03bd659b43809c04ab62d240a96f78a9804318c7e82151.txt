@@ -1,0 +1,18 @@
+diff --git a/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-tests-js.txt b/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-tests-js.txt
+new file mode 100644
+index 0000000..803205c
+--- /dev/null
++++ b/docs/implementation/ticket-224-evidence/audit-2026-09-11/224-audit-tests-js.txt
+@@ -0,0 +1,12 @@
++
++> PuPu@0.1.10 test
++> react-scripts test --watchAll=false --runInBand --runTestsByPath src/COMPONENTs/chat-bubble/interact/human_input_free_text.test.js src/SERVICEs/api.humanInputFreeText.test.js
++
++PASS src/COMPONENTs/chat-bubble/interact/human_input_free_text.test.js
++PASS src/SERVICEs/api.humanInputFreeText.test.js
++
++Test Suites: 2 passed, 2 total
++Tests:       26 passed, 26 total
++Snapshots:   0 total
++Time:        0.749 s, estimated 1 s
++Ran all test suites within paths "src/COMPONENTs/chat-bubble/interact/human_input_free_text.test.js", "src/SERVICEs/api.humanInputFreeText.test.js".

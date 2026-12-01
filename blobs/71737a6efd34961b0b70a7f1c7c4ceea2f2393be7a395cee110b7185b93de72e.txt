@@ -1,0 +1,756 @@
+"""#214: /fyi and /btw during a live run, through PuPu's production chain.
+
+``test_adapter_interject.py`` mocks the recipe loader to ``None`` and so only
+covers the flat path without Memory V2.  The shipped Default recipe is a graph
+and Memory V2 is active by default since v0.1.12, so ordinary chats run on the
+legacy recipe graph path, and a chat whose recipe has no graph runs on the flat
+path under Memory V2.  These cases drive the real ``stream_chat_events``, the
+real ``_stream_recipe_graph_events``, the real ``_build_developer_agent`` and
+the real ``/chat/interject`` route while the run is live, and assert on the
+exact provider wire.
+
+Substituted, and nothing else:
+
+- the provider SDK client: a scripted fake that records every wire payload;
+- ``_build_developer_agent`` is wrapped to inject that client through
+  ``model_io_factory``, to replace each agent's toolkits, and to run with
+  ``on_human_input=None`` so a durable interaction returns its wait checkpoint
+  (a process boundary owns the answer, as in the active-graph fixtures);
+- ``route_interject._run_side_answer`` returns ``SIDE_ANSWER`` instead of a
+  BTW side model call;
+- the flat control replaces the recipe loader with ``None`` and the rollout
+  intent with ``off``;
+- the recipe-unavailable cases replace the recipe loader with ``None`` and keep
+  the rollout active;
+- ``FyiChannel.post`` is wrapped by a spy that records every post, whatever
+  its origin, and then calls the real method;
+- everything the active-graph fixtures' ``_production_patches`` replaces: the
+  environment (``UNCHAIN_DATA_DIR``, ``PUPU_CONTEXT_V2_STORE_OWNER`` and the
+  Memory V2 feature, mode and canary values), ``Path.home``,
+  ``parse_custom_provider``, ``get_runtime_config``, ``_resolve_agent_api_key``,
+  ``get_max_context_window_tokens``, ``_resolve_agent_max_iterations``,
+  ``_inspect_memory_v2_rollout_intent`` (active), ``get_durable_jobs_runtime``,
+  ``_build_memory_v2_tool_runtime_config``, ``_build_bundle_from_result``,
+  ``_extract_user_prompt_modules``, ``_resolve_graph_agent_toolkits``,
+  ``memory_v2_context.resolve_context_memory_v2_capability`` (ready),
+  ``memory_v2_context._load_runtime``,
+  ``memory_v2_context._core_suppression_available`` and the memory agent
+  selection.
+
+This is not the packaged app.
+
+Contract under test (#214 consolidated contract, interim behaviour D3): on the
+legacy recipe graph path and on the flat path under an active Context V2 owner
+the runtime refuses an FYI with a stable reason.  A legacy-shaped request gets
+HTTP 409 ``interjection_unsupported``; a v2 request gets ``outcome:
+"unsupported"`` with ``retained: true``.  BTW still answers, and its feedback to
+the main task is reported as unsupported instead of being posted silently.
+These graph cases must be retargeted once #356 routes the chat entry through
+Skeleton (D2).  The flat control without Memory V2 shows that this harness does
+observe a delivered FYI.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import threading
+from collections import Counter
+from contextlib import contextmanager
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+import app as miso_app
+import interaction_channels
+import route_interject
+import routes  # noqa: F401  (registers /chat/interject)
+import test_memory_v2_unchain_active_graph_interaction_resume as fixture
+import unchain_adapter as adapter
+from durable_interaction_host import record_interaction_receipt
+from recipe_loader import save_recipe
+from recipe_seeds import ensure_recipe_seeds_written
+from subagent_seeds import ensure_seeds_written
+from unchain.interaction import FyiChannel
+from unchain.providers import OpenAIModelIO
+from unchain.tools import Toolkit
+
+
+FYI_TEXT = "FYI-MARKER-7f3a: the user changed the requirement mid-run"
+BTW_TEXT = "BTW-QUESTION-2d9b: which framework did we settle on?"
+SIDE_ANSWER = "BTW-ANSWER-4c1e: the side assistant's reply"
+OWNER_CHAT_ID = "chat-interject-chain"
+EXECUTION_ID = "execution-interject-chain"
+ATTEMPT_ID = "attempt-interject-chain"
+RESUME_ATTEMPT_ID = "attempt-interject-chain-resume"
+
+# Present in every request that the active Context V2 compiler built.
+V2_COMPILED_MARKER = "MEMORY_V2_UNTRUSTED_PINNED_CONTEXT"
+REQUEST_SHAPES = ("legacy", "v2")
+V2_RESPONSE_BASE_KEYS = frozenset(
+    {"schema", "outcome", "execution_id", "message_id", "identity", "identity_state"}
+)
+
+LEGACY_FLAT_RECIPE = {
+    "name": "LegacyFlat",
+    "description": "recipe saved before workflow graphs",
+    "model": None,
+    "max_iterations": None,
+    "merge_with_user_selected": True,
+    "agent": {"prompt_format": "soul", "prompt": "You are a helpful assistant."},
+    "toolkits": [],
+    "subagent_pool": [],
+}
+
+
+@pytest.fixture(autouse=True)
+def _isolated_channels(monkeypatch):
+    monkeypatch.delenv("UNCHAIN_AUTH_TOKEN", raising=False)
+    yield
+    interaction_channels._registry.clear()
+
+
+class _Provider:
+    """Scripted OpenAI Responses fake that records the exact wire of each request."""
+
+    def __init__(self, script, *, on_request=None):
+        self.script = list(script)
+        self.wires: list[dict] = []
+        self.on_request = on_request
+
+    def _events(self, kind: str, number: int):
+        if kind == "tool":
+            output = [
+                {
+                    "type": "function_call",
+                    "call_id": f"call-probe-{number}",
+                    "name": "probe",
+                    "arguments": '{"query":"durable"}',
+                }
+            ]
+        elif kind == "ask":
+            output = copy.deepcopy(fixture._ask_turn(1).assistant_messages)
+        else:
+            output = [
+                {
+                    "type": "message",
+                    "role": "assistant",
+                    "content": [{"type": "output_text", "text": "chain complete"}],
+                }
+            ]
+        return [
+            SimpleNamespace(
+                type="response.completed",
+                response=SimpleNamespace(
+                    id=f"response-chain-{number}",
+                    output=output,
+                    usage={"input_tokens": 2, "output_tokens": 1, "total_tokens": 3},
+                ),
+            )
+        ]
+
+    def model_io(self, model: str) -> OpenAIModelIO:
+        provider = self
+
+        class Stream:
+            def __init__(self, events):
+                self.events = list(events)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+            def __iter__(self):
+                return iter(self.events)
+
+        class Responses:
+            def create(self, **kwargs):
+                provider.wires.append(copy.deepcopy(kwargs))
+                number = len(provider.wires)
+                if provider.on_request is not None:
+                    provider.on_request(number)
+                return Stream(provider._events(provider.script[number - 1], number))
+
+        class Client:
+            responses = Responses()
+
+        return OpenAIModelIO(
+            model=model,
+            api_key="test-key",
+            client_factory=lambda **_kwargs: Client(),
+            default_payloads={},
+            model_capabilities={},
+        )
+
+
+def _wire_text(wire: dict) -> str:
+    return json.dumps(wire.get("input") or [], ensure_ascii=False, default=str)
+
+
+def interject_body(shape: str, channel: str, message_id: str, text: str = FYI_TEXT) -> dict:
+    """The request the renderer sends: today's legacy shape, or the contract's v2."""
+
+    if shape == "legacy":
+        return {"thread_id": EXECUTION_ID, "text": text, "channel": channel, "message_id": message_id}
+    return {
+        "schema": "pupu.interject_request.v2",
+        "execution_id": EXECUTION_ID,
+        "attempt_id": ATTEMPT_ID,
+        "message_id": message_id,
+        "channel": channel,
+        "text": text,
+        "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "client_submitted_at_ms": 0,
+    }
+
+
+def _interject(channel: str = "fyi", *, message_id: str = "fyi-chain-1", shape: str = "legacy") -> dict:
+    text = BTW_TEXT if channel == "btw" else FYI_TEXT
+    response = miso_app.create_app().test_client().post(
+        "/chat/interject", json=interject_body(shape, channel, message_id, text)
+    )
+    return {"http": response.status_code, **(response.get_json() or {})}
+
+
+def _assert_identity_state(body: dict) -> None:
+    if body["identity_state"] == "authoritative":
+        assert set(body["identity"]) == {"generation_id", "root_attempt_id"}, body
+    else:
+        assert body["identity_state"] == "unresolved" and body["identity"] is None, body
+
+
+def assert_fyi_refused(answer: dict, *, shape: str, reason: str, message_id: str) -> None:
+    """The exact interim refusal of contract section 8 for one request shape."""
+
+    if shape == "legacy":
+        assert answer.get("http") == 409, answer
+        assert set(answer) == {"http", "error"}, answer
+        error = answer["error"]
+        assert set(error) == {"code", "message", "reason"}, answer
+        assert error["code"] == "interjection_unsupported", answer
+        assert error["reason"] == reason, answer
+        assert isinstance(error["message"], str) and error["message"].strip(), answer
+        return
+    assert answer.get("http") == 200, answer
+    body = {key: value for key, value in answer.items() if key != "http"}
+    assert set(body) == V2_RESPONSE_BASE_KEYS | {"reason", "retained"}, answer
+    assert body["schema"] == "pupu.interject_response.v2", answer
+    assert body["outcome"] == "unsupported", answer
+    assert (body["execution_id"], body["message_id"]) == (EXECUTION_ID, message_id), answer
+    assert body["reason"] == reason, answer
+    assert body["retained"] is True, answer
+    _assert_identity_state(body)
+
+
+def assert_v2_compiled_without_fyi(wires: list[dict]) -> None:
+    """Premise and effect: the V2 owner built every request, and none carries the FYI."""
+
+    assert wires, "no provider request was made"
+    for wire in wires:
+        text = _wire_text(wire)
+        assert V2_COMPILED_MARKER in text, "this request was not built by the Context V2 compiler"
+        assert FYI_TEXT not in text
+
+
+def assert_btw_answered(answer: dict, *, shape: str, reason: str, message_id: str) -> None:
+    """The side answer reaches the user; in v2 the feedback status is explicit."""
+
+    assert answer.get("http") == 200, answer
+    if shape == "legacy":
+        # The legacy shape has no feedback field; section 8 keeps it as today.
+        assert answer == {"http": 200, "resolved_channel": "btw", "answer": SIDE_ANSWER}, answer
+        return
+    body = {key: value for key, value in answer.items() if key != "http"}
+    assert set(body) == V2_RESPONSE_BASE_KEYS | {"btw", "feedback"}, answer
+    assert body["schema"] == "pupu.interject_response.v2", answer
+    assert body["outcome"] == "btw_answered", answer
+    assert (body["execution_id"], body["message_id"]) == (EXECUTION_ID, message_id), answer
+    _assert_identity_state(body)
+    assert set(body["btw"]) == {"btw_call_id", "answer", "provider", "model"}, answer
+    assert body["btw"]["answer"] == SIDE_ANSWER, answer
+    assert body["feedback"] == {"state": "unsupported", "message_id": None, "reason": reason}, answer
+
+
+def assert_btw_kept_out_of_the_task(observed: dict) -> None:
+    """Nothing about the side question reaches the main task.
+
+    Nothing may be posted into an in-memory FYI channel (Context V2 would drop
+    it after the harness claimed an injection), and no request of the main task
+    may carry the question or the answer.
+    """
+
+    assert observed["posts"] == [], observed["posts"]
+    for wire in observed["wires"]:
+        text = _wire_text(wire)
+        assert BTW_TEXT not in text and SIDE_ANSWER not in text
+
+
+def _probe_toolkit(on_run) -> Toolkit:
+    toolkit = Toolkit()
+
+    def probe(query: str = "") -> dict[str, str]:
+        on_run()
+        return {"query": query, "status": "ok"}
+
+    toolkit.register(probe, name="probe")
+    return toolkit
+
+
+def _chain_patches(tmp_path: Path, provider: _Provider, toolkit: Toolkit, *, flat: bool):
+    real_build = adapter._build_developer_agent
+    stack = fixture._production_patches(
+        tmp_path=tmp_path,
+        provider_calls=Counter(),
+        provider_requests={},
+        agent_calls=[],
+    )
+
+    class RecordingAgent:
+        def __init__(self, inner) -> None:
+            object.__setattr__(self, "_inner", inner)
+
+        def __getattr__(self, name):
+            return getattr(self._inner, name)
+
+        def __setattr__(self, name, value) -> None:
+            setattr(self._inner, name, value)
+
+        def run(self, **kwargs):
+            # A process boundary owns any durable interaction (as in the
+            # active-graph fixtures): the run returns its wait checkpoint.
+            return self._inner.run(**{**kwargs, "on_human_input": None})
+
+        def resume_interaction(self, **kwargs):
+            return self._inner.resume_interaction(**{**kwargs, "on_human_input": None})
+
+    def build_offline_agent(**kwargs):
+        model = str(kwargs["model"])
+        kwargs["model_io_factory"] = lambda spec, context, _model=model: provider.model_io(_model)
+        kwargs["toolkits"] = [toolkit]
+        return RecordingAgent(real_build(**kwargs))
+
+    stack.enter_context(
+        mock.patch.object(adapter, "_build_developer_agent", side_effect=build_offline_agent)
+    )
+    stack.enter_context(
+        mock.patch.object(route_interject, "_run_side_answer", return_value=SIDE_ANSWER)
+    )
+    if flat:
+        # The path every pre-graph test exercised: no recipe graph, no Context V2.
+        stack.enter_context(
+            mock.patch.object(adapter, "_load_recipe_from_options", return_value=None)
+        )
+        stack.enter_context(
+            mock.patch.object(
+                adapter,
+                "_inspect_memory_v2_rollout_intent",
+                return_value={"target_mode": "off"},
+            )
+        )
+    else:
+        # The shipped Default recipe, seeded by the real seeding code.
+        ensure_recipe_seeds_written(tmp_path / ".pupu" / "agent_recipes")
+        ensure_seeds_written(tmp_path / ".pupu" / "subagents")
+    return stack
+
+
+@contextmanager
+def _channel_posts():
+    """Record every post into any in-memory FYI channel, whatever its origin."""
+
+    posts: list[dict] = []
+    real_post = FyiChannel.post
+
+    def post(self, text, *, origin="user", message_id=None):
+        posts.append({"origin": origin, "text": text})
+        return real_post(self, text, origin=origin, message_id=message_id)
+
+    with mock.patch.object(FyiChannel, "post", post):
+        yield posts
+
+
+def _client_options(*, flat: bool) -> dict:
+    """The option set the v0.1.12 renderer sends for an ordinary chat."""
+
+    if flat:
+        return {
+            "modelId": "openai:graph-base",
+            "memory_enabled": False,
+            "_memory_v2_requested": False,
+        }
+    return {
+        "modelId": "openai:graph-base",
+        "agent_orchestration": {"mode": "default"},
+        "memory_enabled": True,
+        "durable_interactions_required": True,
+        "_memory_v2_requested": True,
+        "_memory_v2_owner_chat_id": OWNER_CHAT_ID,
+        "_memory_v2_session_id": EXECUTION_ID,
+        "_memory_v2_attempt_id": ATTEMPT_ID,
+    }
+
+
+def _run_chain(
+    tmp_path: Path,
+    *,
+    flat: bool,
+    calls=(("fyi", "legacy"),),
+    options: dict | None = None,
+    prepare=None,
+) -> dict:
+    """Run one chat whose tool sends the user's interjections mid-run."""
+
+    observed: dict = {"answers": []}
+
+    def on_tool() -> None:
+        for index, (channel, shape) in enumerate(calls):
+            observed["answers"].append(
+                _interject(channel, message_id=f"fyi-chain-{index}", shape=shape)
+            )
+
+    provider = _Provider(["tool", "final"])
+    with _chain_patches(tmp_path, provider, _probe_toolkit(on_tool), flat=flat) as stack:
+        posts = stack.enter_context(_channel_posts())
+        if prepare is not None:
+            prepare(stack)
+        events = list(
+            adapter.stream_chat_events(
+                message="call the probe",
+                history=[],
+                attachments=[],
+                options=options or _client_options(flat=flat),
+                session_id=EXECUTION_ID,
+                attempt_id=ATTEMPT_ID,
+            )
+        )
+    observed["wires"] = provider.wires
+    observed["posts"] = list(posts)
+    observed["final"] = any(event.get("type") == "final_message" for event in events)
+    return observed
+
+
+def test_flat_path_control_fyi_reaches_the_next_provider_wire_exactly_once(tmp_path):
+    observed = _run_chain(tmp_path, flat=True)
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert answer["resolved_channel"] == "fyi", answer
+    assert V2_COMPILED_MARKER not in _wire_text(observed["wires"][1])
+    assert _wire_text(observed["wires"][1]).count(FYI_TEXT) == 1
+
+
+def test_flat_path_control_v2_fyi_is_accepted_volatile_and_reaches_the_next_wire(tmp_path):
+    """The renderer sends v2 once the interim ships, so the flat path without a
+    V2 owner must keep delivering: the refusal is per path, not per shape."""
+
+    observed = _run_chain(tmp_path, flat=True, calls=(("fyi", "v2"),))
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert answer.get("http") == 200, answer
+    body = {key: value for key, value in answer.items() if key != "http"}
+    assert set(body) == V2_RESPONSE_BASE_KEYS | {"durability"}, answer
+    assert body["schema"] == "pupu.interject_response.v2", answer
+    assert body["outcome"] == "accepted_volatile", answer
+    assert body["durability"] == "in_memory", answer
+    assert (body["execution_id"], body["message_id"]) == (EXECUTION_ID, "fyi-chain-0"), answer
+    _assert_identity_state(body)
+    assert V2_COMPILED_MARKER not in _wire_text(observed["wires"][1])
+    assert _wire_text(observed["wires"][1]).count(FYI_TEXT) == 1
+
+
+def test_v2_request_without_a_live_run_is_no_active_run():
+    answer = _interject("fyi", message_id="fyi-idle-1", shape="v2")
+
+    assert answer.get("http") == 200, answer
+    body = {key: value for key, value in answer.items() if key != "http"}
+    assert body == {
+        "schema": "pupu.interject_response.v2",
+        "outcome": "no_active_run",
+        "execution_id": EXECUTION_ID,
+        "message_id": "fyi-idle-1",
+        "identity": None,
+        "identity_state": "unresolved",
+        "reason": "no_registration",
+    }, answer
+
+
+@pytest.mark.parametrize("shape", REQUEST_SHAPES)
+def test_legacy_graph_live_fyi_is_refused_with_its_reason(tmp_path, shape):
+    observed = _run_chain(tmp_path, flat=False, calls=(("fyi", shape),))
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_fyi_refused(answer, shape=shape, reason="legacy_graph_runtime", message_id="fyi-chain-0")
+    # A refusal that still enqueues would make the harness claim an injection.
+    assert observed["posts"] == [], observed["posts"]
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+def test_legacy_graph_btw_answers_without_posting_feedback_into_the_task(tmp_path):
+    observed = _run_chain(tmp_path, flat=False, calls=(("btw", "legacy"),))
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_btw_answered(answer, shape="legacy", reason="legacy_graph_runtime", message_id="fyi-chain-0")
+    assert_btw_kept_out_of_the_task(observed)
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+def test_legacy_graph_btw_v2_reports_feedback_as_unsupported(tmp_path):
+    observed = _run_chain(tmp_path, flat=False, calls=(("btw", "v2"),))
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_btw_answered(answer, shape="v2", reason="legacy_graph_runtime", message_id="fyi-chain-0")
+    assert_btw_kept_out_of_the_task(observed)
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+def _save_legacy_flat_recipe(_stack) -> None:
+    save_recipe(copy.deepcopy(LEGACY_FLAT_RECIPE))
+
+
+def _make_recipe_unavailable(stack) -> None:
+    stack.enter_context(
+        mock.patch.object(adapter, "_load_recipe_from_options", return_value=None)
+    )
+
+
+# A recipe without a graph, or no loadable recipe, runs on the flat path.
+FLAT_V2_RECIPES = (
+    pytest.param(LEGACY_FLAT_RECIPE["name"], _save_legacy_flat_recipe, id="legacy-flat-recipe"),
+    pytest.param(None, _make_recipe_unavailable, id="recipe-unavailable"),
+)
+
+
+def _flat_v2_options(recipe_name: str | None) -> dict:
+    """The renderer sends memory on and ``memory_v2_requested`` for every chat,
+    and the durable flag only for the Default recipe."""
+
+    return {
+        "modelId": "openai:graph-base",
+        "memory_enabled": True,
+        "_memory_v2_requested": True,
+        "_memory_v2_owner_chat_id": OWNER_CHAT_ID,
+        "_memory_v2_session_id": EXECUTION_ID,
+        "_memory_v2_attempt_id": ATTEMPT_ID,
+        **({"recipe_name": recipe_name} if recipe_name else {}),
+    }
+
+
+@pytest.mark.parametrize("shape", REQUEST_SHAPES)
+@pytest.mark.parametrize(("recipe_name", "prepare"), FLAT_V2_RECIPES)
+def test_flat_path_under_active_memory_v2_fyi_is_refused_with_its_reason(
+    tmp_path, recipe_name, prepare, shape
+):
+    observed = _run_chain(
+        tmp_path,
+        flat=False,
+        calls=(("fyi", shape),),
+        options=_flat_v2_options(recipe_name),
+        prepare=prepare,
+    )
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_fyi_refused(answer, shape=shape, reason="flat_path_context_v2", message_id="fyi-chain-0")
+    assert observed["posts"] == [], observed["posts"]
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+@pytest.mark.parametrize(("recipe_name", "prepare"), FLAT_V2_RECIPES)
+def test_flat_path_under_active_memory_v2_btw_answers_without_posting_feedback_into_the_task(
+    tmp_path, recipe_name, prepare
+):
+    """The flat path registers the in-memory channel today, so a fix that only
+    registers the graph path leaves the Q/A note posted here and then dropped."""
+
+    observed = _run_chain(
+        tmp_path,
+        flat=False,
+        calls=(("btw", "legacy"),),
+        options=_flat_v2_options(recipe_name),
+        prepare=prepare,
+    )
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_btw_answered(answer, shape="legacy", reason="flat_path_context_v2", message_id="fyi-chain-0")
+    assert_btw_kept_out_of_the_task(observed)
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+@pytest.mark.parametrize(("recipe_name", "prepare"), FLAT_V2_RECIPES)
+def test_flat_path_under_active_memory_v2_btw_v2_reports_feedback_as_unsupported(
+    tmp_path, recipe_name, prepare
+):
+    observed = _run_chain(
+        tmp_path,
+        flat=False,
+        calls=(("btw", "v2"),),
+        options=_flat_v2_options(recipe_name),
+        prepare=prepare,
+    )
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    [answer] = observed["answers"]
+    assert_btw_answered(answer, shape="v2", reason="flat_path_context_v2", message_id="fyi-chain-0")
+    assert_btw_kept_out_of_the_task(observed)
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+def _fyi_during_agent_setup(tmp_path, *, flat: bool, shape: str, options: dict, prepare=None) -> dict:
+    """Send an FYI while the flat run's agent is still being built.
+
+    The entry is registered before the agent exists, and only agent assembly
+    knows whether Context V2 owns the run, so the route must neither guess nor
+    turn the FYI away.  Agent assembly starts only after the route has looked
+    the run up, and the probe tool waits for the answer, so the outcome is
+    settled before the run can end.
+    """
+
+    observed: dict = {}
+    senders: list[threading.Thread] = []
+    route_entered = threading.Event()
+    real_create_agent = adapter._create_agent
+    real_lookup = route_interject.get_interject_channels
+
+    def lookup(session_id):
+        route_entered.set()
+        return real_lookup(session_id)
+
+    def send() -> None:
+        observed["answer"] = _interject("fyi", message_id="fyi-setup-0", shape=shape)
+
+    def create_agent_while_an_fyi_arrives(*args, **kwargs):
+        sender = threading.Thread(target=send, name="fyi-during-setup")
+        senders.append(sender)
+        sender.start()
+        assert route_entered.wait(10), "the FYI request never reached the route"
+        return real_create_agent(*args, **kwargs)
+
+    def on_tool() -> None:
+        for sender in senders:
+            sender.join(timeout=30)
+
+    provider = _Provider(["tool", "final"])
+    with _chain_patches(tmp_path, provider, _probe_toolkit(on_tool), flat=flat) as stack:
+        posts = stack.enter_context(_channel_posts())
+        stack.enter_context(mock.patch.object(route_interject, "get_interject_channels", lookup))
+        stack.enter_context(
+            mock.patch.object(adapter, "_create_agent", side_effect=create_agent_while_an_fyi_arrives)
+        )
+        if prepare is not None:
+            prepare(stack)
+        events = list(
+            adapter.stream_chat_events(
+                message="call the probe",
+                history=[],
+                attachments=[],
+                options=options,
+                session_id=EXECUTION_ID,
+                attempt_id=ATTEMPT_ID,
+            )
+        )
+    observed["wires"] = provider.wires
+    observed["posts"] = list(posts)
+    observed["final"] = any(event.get("type") == "final_message" for event in events)
+    return observed
+
+
+def test_flat_path_control_fyi_sent_while_the_agent_is_built_is_delivered_once(tmp_path):
+    observed = _fyi_during_agent_setup(
+        tmp_path, flat=True, shape="legacy", options=_client_options(flat=True)
+    )
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    assert observed["answer"] == {
+        "http": 200,
+        "resolved_channel": "fyi",
+        "message_id": "fyi-setup-0",
+    }, observed["answer"]
+    assert sum(_wire_text(wire).count(FYI_TEXT) for wire in observed["wires"]) == 1
+
+
+def test_flat_path_under_active_memory_v2_fyi_sent_while_the_agent_is_built_is_refused(tmp_path):
+    observed = _fyi_during_agent_setup(
+        tmp_path,
+        flat=False,
+        shape="v2",
+        options=_flat_v2_options(None),
+        prepare=_make_recipe_unavailable,
+    )
+
+    assert observed["final"] and len(observed["wires"]) == 2
+    assert_fyi_refused(
+        observed["answer"], shape="v2", reason="flat_path_context_v2", message_id="fyi-setup-0"
+    )
+    assert observed["posts"] == [], observed["posts"]
+    assert_v2_compiled_without_fyi(observed["wires"])
+
+
+@pytest.mark.parametrize("shape", REQUEST_SHAPES)
+def test_legacy_graph_fyi_before_a_durable_pause_is_refused_and_not_carried(tmp_path, shape):
+    """The FYI arrives while request 1 is in flight; the model then asks the user.
+
+    The pause ends the graph run.  The answer is recorded and the task resumes in
+    the same process: a durable resume, not a sidecar restart (that case lives in
+    ``test_interject_graph_process_restart.py``).  On the graph path the resume
+    keeps the root coordinator attempt and gets new transport and step attempts.
+    The refused FYI must not reappear after the resume.
+    """
+
+    observed: dict = {}
+
+    def on_request(number: int) -> None:
+        if number == 1:
+            observed["answer"] = _interject("fyi", message_id="fyi-pause-1", shape=shape)
+
+    provider = _Provider(["ask", "final"], on_request=on_request)
+    with _chain_patches(tmp_path, provider, fixture._ask_user_toolkit(), flat=False) as stack:
+        posts = stack.enter_context(_channel_posts())
+        first = list(
+            adapter.stream_chat_events(
+                message="ask me which framework",
+                history=[],
+                attachments=[],
+                options=_client_options(flat=False),
+                session_id=EXECUTION_ID,
+                attempt_id=ATTEMPT_ID,
+            )
+        )
+        assert not any(event.get("type") == "final_message" for event in first)
+        pending = adapter.get_pending_interaction(EXECUTION_ID)
+        assert pending["status"] == "awaiting_response"
+        record_interaction_receipt(
+            session_id=EXECUTION_ID,
+            interaction_id=pending["interaction_id"],
+            approved=True,
+            modified_arguments={"user_response": {"selected_values": ["react"]}},
+            submitted_by="ui:test",
+        )
+        resumed = list(
+            adapter.resume_chat_interaction_events(
+                session_id=EXECUTION_ID,
+                interaction_id=pending["interaction_id"],
+                options={
+                    "modelId": "openai:graph-base",
+                    "_memory_v2_requested": True,
+                    "_memory_v2_owner_chat_id": OWNER_CHAT_ID,
+                },
+                attempt_id=RESUME_ATTEMPT_ID,
+                source_attempt_id=pending["source_run_id"],
+            )
+        )
+
+    assert any(event.get("type") == "final_message" for event in resumed)
+    assert len(provider.wires) == 2
+    assert_fyi_refused(observed["answer"], shape=shape, reason="legacy_graph_runtime", message_id="fyi-pause-1")
+    assert posts == [], posts
+    assert_v2_compiled_without_fyi(provider.wires)

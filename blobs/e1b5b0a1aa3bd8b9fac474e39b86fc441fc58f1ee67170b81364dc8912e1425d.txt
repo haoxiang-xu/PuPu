@@ -1,0 +1,7 @@
+diff --git a/electron/tests/main/skeleton_chat_selection_transport.test.js b/electron/tests/main/skeleton_chat_selection_transport.test.js
+new file mode 100644
+index 0000000..29feebc
+--- /dev/null
++++ b/electron/tests/main/skeleton_chat_selection_transport.test.js
+@@ -0,0 +1 @@
++require("./skeleton_chat_selection_transport.test.cjs");

@@ -1,0 +1,273 @@
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import { themeHighlightColor } from "../../../CONTAINERs/config/theme_highlight";
+import { getLiquidGlassBridge, subscribeModalBlockers, registerNativePresenter } from "../../../SERVICEs/liquid_glass_presentation";
+import { createComposerProjection, measureLiquidGlassLayout } from "./composer_projection";
+import { createNativeComposerRunner, isNativeComposerSupported } from "./native_composer_presenter";
+
+/* Default/shadow retains DOM. A manifest-admitted native candidate transfers
+   presentation only after a committed DOM hide and correlated native readiness.
+   Only committed renders become sources; newest observation wins while busy. */
+export default function useLiquidGlassPresentation(inputProps, state, nativePresentation, hold) {
+  const rootRef = useRef(null);
+  const sourceRef = useRef(null);
+  const committedRef = useRef(null);
+  const runnerRef = useRef(null);
+  const domHiddenRef = useRef(false);
+  const [domHidden, setDomHidden] = useState(false);
+  const [nativeCapable, setNativeCapable] = useState(false);
+  const { locale } = useTranslation();
+  const bridge = getLiquidGlassBridge();
+
+  const setAttachSource = useCallback((source) => {
+    sourceRef.current = source;
+    runnerRef.current?.schedule();
+  }, []);
+
+  useLayoutEffect(() => {
+    committedRef.current = { inputProps, state, nativePresentation, hold, locale };
+  });
+  useEffect(() => {
+    runnerRef.current?.schedule();
+  });
+
+  const updateDOMHidden = useCallback((hidden) => {
+    if (domHiddenRef.current === hidden) return;
+    domHiddenRef.current = hidden;
+    setDomHidden(hidden);
+    committedRef.current?.nativePresentation?.onVisibilityChange?.(hidden);
+  }, []);
+  const resumeNative = useCallback(() => runnerRef.current?.resume?.(), []);
+
+  useEffect(() => {
+    if (!bridge) return undefined;
+    let cancelled = false;
+    let busy = false;
+    let pending = false;
+    let animationFrame = null;
+    let status = null;
+    let geometryRevision = 0;
+    let observer = null;
+    let unsubscribeResync = null;
+    let unsubscribeBlockers = null;
+    let previousBlockers = new Set();
+    let nativeRunner = null;
+    let unsubscribeIntent = null;
+    let unregisterPresenter = null;
+    let preparing = null;
+    let domLatched = false;
+    let pendingDOMTarget = null;
+    let focusOnActivate = false;
+    let publicationChain = Promise.resolve();
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const adoptStatus = (next) => {
+      status = next;
+      // A validated DOM status is main's acknowledgement that native has
+      // detached. Restore regardless of which request discovered failure.
+      if (!cancelled && status.status === "dom") updateDOMHidden(false);
+      return next;
+    };
+
+    const prepareDOM = async (latch = false, target = null) => {
+      if (latch) {
+        domLatched = true;
+        pendingDOMTarget = ["model", "tools", "workspace", "context_composition", "more"].includes(target)
+          ? { target, chatId: status?.chatId, windowEpoch: status?.windowEpoch, opened: false } : null;
+      }
+      if (!nativeRunner || !status?.chatId || !status.windowEpoch) return;
+      if (!preparing) {
+        const request = { protocolVersion: 2, windowEpoch: status.windowEpoch,
+          chatId: status.chatId, requestId: window.crypto.randomUUID() };
+        preparing = bridge.prepare(request).then((reply) => {
+          adoptStatus(reply.status);
+          if (!cancelled) flushSync(() => updateDOMHidden(false));
+        }, async (error) => {
+          const actual = adoptStatus(await bridge.open());
+          if (["dom", "shadow"].includes(actual.status)) {
+            if (!cancelled) flushSync(() => updateDOMHidden(false));
+            return;
+          }
+          throw error;
+        }).finally(() => { preparing = null; });
+      }
+      await preparing;
+    };
+
+    const publishCommitted = () => {
+      const publish = async () => {
+        adoptStatus(await bridge.open());
+        if (cancelled || !["shadow", "native"].includes(status.status)) return null;
+        const committed = committedRef.current;
+        const source = sourceRef.current;
+        const root = rootRef.current;
+        if (!committed?.nativePresentation?.chatId || !source || !root) return null;
+        const authority = committed.nativePresentation.readAuthority?.();
+        if (nativeRunner && (!authority || authority.chatId !== committed.nativePresentation.chatId)) return null;
+        const style = window.getComputedStyle(root);
+        const tokens = {
+          text: committed.state.color,
+          highlight: themeHighlightColor(committed.state.theme),
+          surface: style.getPropertyValue("--pupu-surface").trim() || (committed.state.isDark ? "#1e1e1e" : "#ffffff"),
+          background: style.getPropertyValue("--pupu-background").trim() || (committed.state.isDark ? "#121212" : "#ffffff"),
+          border: style.getPropertyValue("--pupu-border-mid").trim() || (committed.state.isDark ? "#555555" : "#dddddd"),
+        };
+        const snapshot = createComposerProjection({ ...committed, source, tokens, reduceMotion: media.matches,
+          identity: { windowEpoch: status.windowEpoch, chatId: committed.nativePresentation.chatId,
+            revision: status.revision + 1, editRevision: authority?.editRevision ?? committed.nativePresentation.editRevision },
+        });
+        // Rejection never trims or mutates the real business draft.
+        if (snapshot.value.draft.text.length > 65536 || new Blob([JSON.stringify(snapshot)]).size > 1048576) return null;
+        adoptStatus(await bridge.publish(snapshot));
+        nativeRunner?.install(status);
+        return { committed, source, root, status, snapshot };
+      };
+      const publication = publicationChain.then(publish);
+      publicationChain = publication.catch(() => {});
+      return publication;
+    };
+
+    const flush = async () => {
+      animationFrame = null;
+      if (cancelled || busy || !pending) return;
+      busy = true;
+      pending = false;
+      try {
+        adoptStatus(await bridge.open());
+        if (cancelled || !["shadow", "native"].includes(status.status)) {
+          if (!cancelled && status.status === "dom") updateDOMHidden(false);
+          return;
+        }
+        let committed = committedRef.current;
+        const source = sourceRef.current;
+        const root = rootRef.current;
+        if (!committed?.nativePresentation?.chatId || !source || !root) return;
+        // Keep the original selector authoritative. An unrelated publication
+        // before its open commit must not reclaim the native foreground.
+        if (pendingDOMTarget) {
+          if (pendingDOMTarget.chatId !== committed.nativePresentation.chatId ||
+            pendingDOMTarget.windowEpoch !== status.windowEpoch) {
+            pendingDOMTarget = null;
+            domLatched = false;
+          } else if (pendingDOMTarget.target === "more" ? source.moreOpen :
+            source.openSelector === pendingDOMTarget.target ||
+            (pendingDOMTarget.target === "workspace" && source.workspaceModalOpen)) {
+            pendingDOMTarget.opened = true;
+          } else if (pendingDOMTarget.opened && !source.openSelector &&
+            !source.moreOpen && !source.workspaceModalOpen && previousBlockers.size === 0) {
+            pendingDOMTarget = null;
+            domLatched = false;
+            focusOnActivate = document.activeElement === committed.state.inputRef.current;
+          }
+        }
+        const supported = !domLatched && previousBlockers.size === 0 &&
+          isNativeComposerSupported({ ...committed, source });
+        if (nativeRunner && !supported && domHiddenRef.current) await prepareDOM();
+        if (preparing) await preparing;
+        const publication = await publishCommitted();
+        if (!publication) return;
+        committed = publication.committed;
+        if (cancelled || !["shadow", "native"].includes(status.status) || committed !== committedRef.current) return;
+        nativeRunner?.install(status);
+        const zoom = typeof bridge.getZoomFactor === "function" ? bridge.getZoomFactor() : 1;
+        const layout = measureLiquidGlassLayout(root, committed.state.inputRef.current, status,
+          ++geometryRevision, zoom, media.matches, committed.state.isDark, committed.nativePresentation.kind);
+        if (layout) adoptStatus(await bridge.layout(layout));
+        if (nativeRunner && layout && supported && !cancelled &&
+          committed === committedRef.current && status.foregroundControls &&
+          ["shadow", "native"].includes(status.status)) {
+          if (!domHiddenRef.current || status.status !== "native") {
+            flushSync(() => updateDOMHidden(true));
+            const reply = await bridge.activate({ protocolVersion: 2,
+              windowEpoch: status.windowEpoch, chatId: status.chatId,
+              requestId: window.crypto.randomUUID(), focus: focusOnActivate });
+            focusOnActivate = false;
+            adoptStatus(reply.status);
+            if (status.status !== "native") flushSync(() => updateDOMHidden(false));
+          }
+        }
+      } catch (_error) {
+        if (nativeRunner && domHiddenRef.current) await prepareDOM().catch(() => {});
+      } finally {
+        busy = false;
+        if (!cancelled && pending) schedule();
+      }
+    };
+    const schedule = () => {
+      if (cancelled) return;
+      pending = true;
+      if (!busy && animationFrame === null) animationFrame = window.requestAnimationFrame(flush);
+    };
+    const publishBlockers = (tokens) => {
+      if (cancelled || !status?.windowEpoch) return;
+      const next = new Set(tokens);
+      const epoch = status.windowEpoch;
+      const changes = [...new Set([...previousBlockers, ...next])].map((token) => {
+        if (next.has(token) === previousBlockers.has(token)) return;
+        return bridge.blocker({ protocolVersion: 1, windowEpoch: epoch, token, kind: "modal", blocked: next.has(token) });
+      });
+      previousBlockers = next;
+      Promise.allSettled(changes).then(() => schedule());
+    };
+    const start = async () => {
+      try {
+        adoptStatus(await bridge.open());
+        if (cancelled || status.status !== "shadow") return;
+        geometryRevision = status.geometryRevision;
+        if (status.foregroundControls && bridge.onIntent && bridge.prepare && bridge.activate && bridge.complete) {
+          nativeRunner = createNativeComposerRunner({ bridge,
+            readCommitted: () => ({ ...committedRef.current, source: sourceRef.current }),
+            setDOMHidden: updateDOMHidden, schedule, prepareDOM, publishCommitted,
+            focusDOM: () => committedRef.current?.state.inputRef.current?.focus(),
+          });
+          unsubscribeIntent = bridge.onIntent((intent) => nativeRunner.onIntent(intent));
+          unregisterPresenter = registerNativePresenter({ prepareDOM });
+          setNativeCapable(true);
+        }
+        runnerRef.current = { schedule, resume: () => {
+          domLatched = false; pendingDOMTarget = null; focusOnActivate = true; schedule();
+        } };
+        unsubscribeResync = bridge.onResync(schedule);
+        unsubscribeBlockers = subscribeModalBlockers(publishBlockers);
+        observer = new ResizeObserver(schedule);
+        if (rootRef.current) observer.observe(rootRef.current);
+        if (state.inputRef.current?.parentElement) observer.observe(state.inputRef.current.parentElement);
+        const row = rootRef.current?.querySelector('[data-testid="attach-row"]');
+        if (row) observer.observe(row);
+        window.addEventListener("resize", schedule);
+        media.addEventListener("change", schedule);
+        schedule();
+      } catch (_error) {
+        // Candidate fallback leaves the existing DOM and writer intact.
+      }
+    };
+    const cleanup = () => {
+      cancelled = true;
+      runnerRef.current = null;
+      if (animationFrame !== null) window.cancelAnimationFrame(animationFrame);
+      observer?.disconnect();
+      nativeRunner?.stop();
+      unsubscribeIntent?.();
+      unregisterPresenter?.();
+      unsubscribeResync?.();
+      unsubscribeBlockers?.();
+      previousBlockers.forEach((token) => {
+        bridge.blocker({ protocolVersion: 1, windowEpoch: status.windowEpoch, token, kind: "modal", blocked: false }).catch(() => {});
+      });
+      window.removeEventListener("resize", schedule);
+      media.removeEventListener("change", schedule);
+      // The main session also revokes on navigation/death. Correlated prepare
+      // makes normal renderer teardown hide the native foreground.
+      if (nativeRunner && status?.chatId && status.windowEpoch) {
+        bridge.prepare({ protocolVersion: 2, windowEpoch: status.windowEpoch,
+          chatId: status.chatId, requestId: window.crypto.randomUUID() }).catch(() => {});
+      }
+      committedRef.current?.nativePresentation?.onVisibilityChange?.(false);
+    };
+    start();
+    return cleanup;
+  }, [bridge, state.inputRef, updateDOMHidden]);
+
+  return { rootRef, onAttachSource: bridge ? setAttachSource : undefined,
+    domHidden, nativeCapable, resumeNative, locale };
+}

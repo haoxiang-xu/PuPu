@@ -1,0 +1,15 @@
+diff --git a/src/BUILTIN_COMPONENTs/flow_editor/context.js b/src/BUILTIN_COMPONENTs/flow_editor/context.js
+new file mode 100644
+index 0000000..0895ceb
+--- /dev/null
++++ b/src/BUILTIN_COMPONENTs/flow_editor/context.js
+@@ -0,0 +1,9 @@
++import { createContext } from "react";
++
++/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
++/*  Flow Editor Context                                                    */
++/* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
++
++const FlowEditorContext = createContext(null);
++
++export { FlowEditorContext as default, FlowEditorContext };

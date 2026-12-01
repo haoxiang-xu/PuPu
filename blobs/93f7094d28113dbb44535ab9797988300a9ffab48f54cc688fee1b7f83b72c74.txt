@@ -1,0 +1,179 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+const { ICON_COMPONENTS, compileIconPath, extractPupuIcons, generatePupuIcons } = require('../../native/liquid-glass/pupu_icons.cjs');
+
+const manifestPath = path.resolve(__dirname, '../../src/BUILTIN_COMPONENTs/icon/icon_manifest.js');
+const canonical = fs.readFileSync(manifestPath, 'utf8');
+const expected = {
+  arrow_down: ['ArrowDown', '7ccfe296dabd7fb2e6d152de4b9165298a653bd230ff733713f36d893239e7bb'],
+  tool: ['Tool', '20a11e5097b8b4a510b1affa8a6c82e1ef9ee54cbe3ae90db5c2694dc8d3d5ac'],
+  folder_2: ['Folder2', '748cd70ad9d73f18af078caa22092025db54cdf25af62adb11e01760eeeba2c8'],
+  attachment: ['Attachment', 'bbc8c865ec70713ba91b51ea0f2ea9ed24f9e294194d2017c332501c6f26921f'],
+  screenshot: ['ScreenShot', '85317cdb003d59347ed2311c4fb2922f89df9563429a56ad0c67751aafd76be0'],
+  link: ['Link', '9c3436e8d92ea53436f4c491574c1d64177dee0f2884121f07ce1f85fcf5b519'],
+  more: ['More', '81fdbcd7011b290e6135ce62804853d29fe474a4ca05405e1494debfd495f36b'],
+  arrow_up: ['ArrowUp', 'fcba36c034cdbe5484b404516ee6ab3d8f132aa44477ef1dc7bc5a593785413f'],
+  close: ['Close', 'e9d6e326ca8648d9e2b50d80c08fc2c69cb4349fa2f822ade9c1adb8bfa637e9'],
+  stop_mini_filled: ['StopMiniFilled', '9aedc7c255a633f8158381a5c35dddc3e5ffb8c48f42c9882044d5416c211d58']
+};
+
+test('the native build uses the ten original PuPu assets and exact canonical path bytes', () => {
+  const icons = extractPupuIcons(canonical);
+  assert.deepEqual(icons.map(icon => icon.id), Object.keys(expected));
+  assert.deepEqual(Object.entries(ICON_COMPONENTS), Object.entries(expected).map(([id, value]) => [id, value[0]]));
+  for (const icon of icons) {
+    assert.equal(icon.component, expected[icon.id][0]);
+    assert.equal(icon.paths.length, 1);
+    assert.equal(icon.paths[0].fillRule, 'nonzero');
+    assert.equal(crypto.createHash('sha256').update(icon.paths[0].data).digest('hex'), expected[icon.id][1]);
+  }
+});
+
+test('arrow-up retains its original chevron points and direction', () => {
+  const icon = extractPupuIcons(canonical).find(value => value.id === 'arrow_up');
+  assert.deepEqual(icon.paths[0].instructions, [
+    { op: 'move', values: [11.9999, 10.8284] },
+    { op: 'line', values: [7.0502, 15.7782] },
+    { op: 'line', values: [5.63599, 14.364] },
+    { op: 'line', values: [11.9999, 8] },
+    { op: 'line', values: [18.3639, 14.364] },
+    { op: 'line', values: [16.9497, 15.7782] },
+    { op: 'line', values: [11.9999, 10.8284] },
+    { op: 'close', values: [] }
+  ]);
+});
+
+test('horizontal, vertical, repeated move pairs, cubic controls and subpath reset preserve SVG semantics', () => {
+  assert.deepEqual(compileIconPath('M1,2 3,4 H5 V6 C7 8 9 10 11 12 Z M2 2 L3 3 Z'), [
+    { op: 'move', values: [1, 2] },
+    { op: 'line', values: [3, 4] },
+    { op: 'line', values: [5, 4] },
+    { op: 'line', values: [5, 6] },
+    { op: 'curve', values: [7, 8, 9, 10, 11, 12] },
+    { op: 'close', values: [] },
+    { op: 'move', values: [2, 2] },
+    { op: 'line', values: [3, 3] },
+    { op: 'close', values: [] }
+  ]);
+});
+
+for (const data of [
+  '', 'M0 0 A1 1 0 0 0 1 1 Z', 'm0 0 l1 1 z', 'M0 0 Q1 1 2 2 Z',
+  'M0 0 S1 1 2 2 Z', 'M0 0 T2 2 Z', 'M0 0 R1 1 Z', 'L1 1 Z',
+  'M0 0 C1 1 2 2 Z', 'M0 0 L1 1', 'M0 0 Z', 'M0 0 L1 1 Z Z',
+  'M0 0 L1 1 M2 2 L3 3 Z', 'M0,,0 L1 1 Z', 'M,0 0 L1 1 Z',
+  'M0 0 L1 1, Z', 'M0 0 L25 1 Z', 'M0 0 L-1 1 Z', 'M0 0 L1e400 1 Z',
+  'M0 0 LNaN 1 Z', 'M0 0 L1 1 Z; system("echo unexpected")'
+]) {
+  test(`unsupported or malformed paths fail closed: ${JSON.stringify(data)}`, () => {
+    assert.throws(() => compileIconPath(data));
+  });
+}
+
+test('path token and input limits reject oversized build assets', () => {
+  assert.throws(() => compileIconPath('M0 0 ' + 'L1 1 '.repeat(1500) + 'Z'), /Too many/);
+  assert.throws(() => compileIconPath(' '.repeat(65537)), /size/);
+  assert.throws(() => extractPupuIcons(' '.repeat(2 * 1024 * 1024 + 1)), /size/);
+});
+
+test('aliases cannot silently substitute another icon or executable expressions', () => {
+  for (const replacement of ['ArrowDown', 'getIcon()', '{ ...ArrowUp }']) {
+    assert.throws(() => extractPupuIcons(canonical.replace('arrow_up: ArrowUp,', `arrow_up: ${replacement},`)), /alias changed/);
+  }
+  assert.throws(() => extractPupuIcons(canonical.replace('arrow_up: ArrowUp,', 'arrow_up: ArrowUp,\n  arrow_up: ArrowUp,')), /alias changed/);
+});
+
+test('duplicate component and manifest definitions are rejected', () => {
+  const arrow = /^const ArrowUp = \(props\) => \(\n[\s\S]*?^\);/m.exec(canonical)[0];
+  assert.throws(() => extractPupuIcons(`${canonical}\n${arrow}`), /one constant component/);
+  assert.throws(() => extractPupuIcons(`${canonical}\nconst UISVGs = {\n};\n`), /one canonical/);
+});
+
+test('unsupported JSX structures, dynamic attributes and paints require explicit review', () => {
+  const start = canonical.indexOf('const ArrowUp =');
+  const end = canonical.indexOf('\n);', start) + 3;
+  const component = canonical.slice(start, end);
+  const mutations = [
+    component.replace('<path ', '<g><path ').replace('</path>', '</path></g>'),
+    component.replace('viewBox="0 0 24 24"', 'viewBox="0 0 20 20"'),
+    component.replace('fill="currentColor"', 'fill="red"'),
+    component.replace('fill="currentColor"', 'fill="currentColor" {...props}'),
+    component.replace('fill="currentColor"', 'fill={getFill()}'),
+    component.replace('<path ', '<path stroke="currentColor" '),
+    component.replace('<path ', '<path fill="none" '),
+    component.replace('<path ', '<path fillRule="unsupported" '),
+    component.replace('<path ', '<path transform="rotate(5)" '),
+    component.replace('viewBox="0 0 24 24"', 'viewBox="0 0 24 24" viewBox="0 0 24 24"'),
+    component.replace(/d="[^"]*"/, 'd={readPath()}')
+  ];
+  for (const mutation of mutations) assert.throws(() => extractPupuIcons(canonical.slice(0, start) + mutation + canonical.slice(end)));
+});
+
+test('the build does not import or execute the canonical module', () => {
+  assert.deepEqual(extractPupuIcons(`${canonical}\nthrow new Error('must not execute');\n`).map(icon => icon.id), Object.keys(expected));
+});
+
+test('header generation is deterministic, y-flipped, template-tinted and limited to canonical assets', t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-icons-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const outputPath = path.join(temporary, 'pupu_icons.generated.h');
+  const first = generatePupuIcons({ outputPath });
+  const header = fs.readFileSync(outputPath, 'utf8');
+  const second = generatePupuIcons({ outputPath });
+  assert.deepEqual(first, second);
+  assert.equal(first.manifestPath, manifestPath);
+  assert.equal(first.headerSHA256, crypto.createHash('sha256').update(header).digest('hex'));
+  assert.deepEqual(first.icons.map(icon => [icon.id, icon.pathSHA256]), Object.entries(expected).map(([id, value]) => [id, value[1]]));
+  assert.equal(new Set([...header.matchAll(/@"([^"]+)"/g)].map(match => match[1])).size, 10);
+  assert.match(header, /flipped:NO/);
+  assert.match(header, /yBy:rect.origin.y \+ rect.size.height/);
+  assert.match(header, /yBy:-rect.size.height \/ 24.0/);
+  assert.match(header, /\[image setTemplate:YES\]/);
+  assert.match(header, /if \(!known\) return nil/);
+  assert.match(header, /side > 128/);
+  assert.match(header, /NSWindingRuleNonZero/);
+  assert.doesNotMatch(header, /SF|symbol|imageNamed|imageWithSystemSymbolName|Apple|Unlink/);
+  assert.match(header, /curveToPoint:NSMakePoint\(12, 9.9967\) controlPoint1:NSMakePoint\(10, 9.10127\) controlPoint2:NSMakePoint\(10.8955, 9.9967\)/);
+});
+
+test('explicit evenodd fill-rule is preserved without changing path geometry', t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-icons-rule-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const fixture = path.join(temporary, 'manifest.js');
+  const outputPath = path.join(temporary, 'icons.h');
+  fs.writeFileSync(fixture, canonical.replace('const More = (props) => (\n  <svg', 'const More = (props) => (\n  <svg fillRule="evenodd"'));
+  const evidence = generatePupuIcons({ manifestPath: fixture, outputPath });
+  assert.equal(evidence.icons.find(icon => icon.id === 'more').pathSHA256, expected.more[1]);
+  assert.match(fs.readFileSync(outputPath, 'utf8'), /NSWindingRuleEvenOdd/);
+});
+
+test('generated images compile as Objective-C++ with warnings treated as errors', { skip: process.platform !== 'darwin' }, t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-icons-objc-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const outputPath = path.join(temporary, 'icons.h');
+  const fixture = path.join(temporary, 'check.mm');
+  generatePupuIcons({ outputPath });
+  fs.writeFileSync(fixture, '#include "icons.h"\nint main() { @autoreleasepool { return LGCreatePupuIcon(@"arrow_up", 24) ? 0 : 1; } }\n');
+  const sdk = execFileSync('xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim();
+  execFileSync('xcrun', ['--sdk', 'macosx', 'clang++', '-std=c++17', '-fobjc-arc', '-fblocks',
+    '-Werror', '-mmacosx-version-min=12.0', '-isysroot', sdk, '-fsyntax-only', fixture], { stdio: 'pipe' });
+});
+
+test('invalid builder input preserves a previously generated output and reports file failures', t => {
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'pupu-icons-errors-'));
+  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const fixture = path.join(temporary, 'invalid.js');
+  const outputPath = path.join(temporary, 'icons.h');
+  fs.writeFileSync(fixture, canonical.replace('tool: Tool,', 'tool: ArrowUp,'));
+  fs.writeFileSync(outputPath, 'retain previous candidate');
+  assert.throws(() => generatePupuIcons({ manifestPath: fixture, outputPath }), /alias changed/);
+  assert.equal(fs.readFileSync(outputPath, 'utf8'), 'retain previous candidate');
+  assert.throws(() => generatePupuIcons(), /outputPath/);
+  assert.throws(() => generatePupuIcons({ manifestPath: path.join(temporary, 'missing.js'), outputPath }), /ENOENT/);
+  assert.throws(() => generatePupuIcons({ outputPath: temporary }), /EISDIR/);
+});

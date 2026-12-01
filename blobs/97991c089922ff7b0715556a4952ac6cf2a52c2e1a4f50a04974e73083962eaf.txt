@@ -1,0 +1,1288 @@
+* Getting build dependencies for wheel...
+running egg_info
+creating src/unchain.egg-info
+writing src/unchain.egg-info/PKG-INFO
+writing dependency_links to src/unchain.egg-info/dependency_links.txt
+writing entry points to src/unchain.egg-info/entry_points.txt
+writing requirements to src/unchain.egg-info/requires.txt
+writing top-level names to src/unchain.egg-info/top_level.txt
+writing manifest file 'src/unchain.egg-info/SOURCES.txt'
+reading manifest file 'src/unchain.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/unchain.egg-info/SOURCES.txt'
+* Building wheel...
+running bdist_wheel
+running build
+running build_py
+creating build/lib/unchain
+copying src/unchain/execution.py -> build/lib/unchain
+copying src/unchain/run_bundle_v2.py -> build/lib/unchain
+copying src/unchain/context_content.py -> build/lib/unchain
+copying src/unchain/__init__.py -> build/lib/unchain
+copying src/unchain/pricing_catalog.py -> build/lib/unchain
+copying src/unchain/tool_outcomes.py -> build/lib/unchain
+copying src/unchain/durability.py -> build/lib/unchain
+copying src/unchain/run_bundle_ledger.py -> build/lib/unchain
+copying src/unchain/run_bundle.py -> build/lib/unchain
+creating build/lib/unchain/journal
+copying src/unchain/journal/interaction_resolution_compat.py -> build/lib/unchain/journal
+copying src/unchain/journal/resource_limits.py -> build/lib/unchain/journal
+copying src/unchain/journal/provider_result.py -> build/lib/unchain/journal
+copying src/unchain/journal/models.py -> build/lib/unchain/journal
+copying src/unchain/journal/ports.py -> build/lib/unchain/journal
+copying src/unchain/journal/__init__.py -> build/lib/unchain/journal
+copying src/unchain/journal/runtime.py -> build/lib/unchain/journal
+copying src/unchain/journal/graph_attempt_quiescence.py -> build/lib/unchain/journal
+copying src/unchain/journal/interaction_cycles.py -> build/lib/unchain/journal
+copying src/unchain/journal/tool_catalog_persistence.py -> build/lib/unchain/journal
+copying src/unchain/journal/provider_wire.py -> build/lib/unchain/journal
+copying src/unchain/journal/snapshot.py -> build/lib/unchain/journal
+copying src/unchain/journal/tool_catalog.py -> build/lib/unchain/journal
+creating build/lib/unchain/artifacts
+copying src/unchain/artifacts/__init__.py -> build/lib/unchain/artifacts
+copying src/unchain/artifacts/core.py -> build/lib/unchain/artifacts
+creating build/lib/unchain/tools
+copying src/unchain/tools/catalog.py -> build/lib/unchain/tools
+copying src/unchain/tools/_diff_helpers.py -> build/lib/unchain/tools
+copying src/unchain/tools/timeline_policy.py -> build/lib/unchain/tools
+copying src/unchain/tools/observation.py -> build/lib/unchain/tools
+copying src/unchain/tools/execution.py -> build/lib/unchain/tools
+copying src/unchain/tools/toolkit.py -> build/lib/unchain/tools
+copying src/unchain/tools/models.py -> build/lib/unchain/tools
+copying src/unchain/tools/discovery.py -> build/lib/unchain/tools
+copying src/unchain/tools/registry.py -> build/lib/unchain/tools
+copying src/unchain/tools/exposure.py -> build/lib/unchain/tools
+copying src/unchain/tools/prompting.py -> build/lib/unchain/tools
+copying src/unchain/tools/__init__.py -> build/lib/unchain/tools
+copying src/unchain/tools/types.py -> build/lib/unchain/tools
+copying src/unchain/tools/runtime.py -> build/lib/unchain/tools
+copying src/unchain/tools/human_input.py -> build/lib/unchain/tools
+copying src/unchain/tools/web_fetch_guard.py -> build/lib/unchain/tools
+copying src/unchain/tools/confirmation.py -> build/lib/unchain/tools
+copying src/unchain/tools/common.py -> build/lib/unchain/tools
+copying src/unchain/tools/handler_registry.py -> build/lib/unchain/tools
+copying src/unchain/tools/messages.py -> build/lib/unchain/tools
+copying src/unchain/tools/result_budget.py -> build/lib/unchain/tools
+copying src/unchain/tools/tool.py -> build/lib/unchain/tools
+copying src/unchain/tools/base.py -> build/lib/unchain/tools
+copying src/unchain/tools/decorators.py -> build/lib/unchain/tools
+creating build/lib/unchain/subagents
+copying src/unchain/subagents/__init__.py -> build/lib/unchain/subagents
+copying src/unchain/subagents/types.py -> build/lib/unchain/subagents
+copying src/unchain/subagents/communication.py -> build/lib/unchain/subagents
+copying src/unchain/subagents/plugin.py -> build/lib/unchain/subagents
+copying src/unchain/subagents/runtime_tools.py -> build/lib/unchain/subagents
+copying src/unchain/subagents/executor.py -> build/lib/unchain/subagents
+creating build/lib/unchain/context
+copying src/unchain/context/tool_boundary.py -> build/lib/unchain/context
+copying src/unchain/context/tool_permits.py -> build/lib/unchain/context
+copying src/unchain/context/task_state_runtime.py -> build/lib/unchain/context
+copying src/unchain/context/journal_view_cache.py -> build/lib/unchain/context
+copying src/unchain/context/semantic_refs.py -> build/lib/unchain/context
+copying src/unchain/context/coordinator.py -> build/lib/unchain/context
+copying src/unchain/context/interaction_acceptance.py -> build/lib/unchain/context
+copying src/unchain/context/harness.py -> build/lib/unchain/context
+copying src/unchain/context/durable_compression.py -> build/lib/unchain/context
+copying src/unchain/context/compiler.py -> build/lib/unchain/context
+copying src/unchain/context/models.py -> build/lib/unchain/context
+copying src/unchain/context/handoff.py -> build/lib/unchain/context
+copying src/unchain/context/health.py -> build/lib/unchain/context
+copying src/unchain/context/host_adapter.py -> build/lib/unchain/context
+copying src/unchain/context/untrusted.py -> build/lib/unchain/context
+copying src/unchain/context/graph_checkpoint.py -> build/lib/unchain/context
+copying src/unchain/context/ingress.py -> build/lib/unchain/context
+copying src/unchain/context/tool_routes.py -> build/lib/unchain/context
+copying src/unchain/context/budget.py -> build/lib/unchain/context
+copying src/unchain/context/graph_harness.py -> build/lib/unchain/context
+copying src/unchain/context/compression.py -> build/lib/unchain/context
+copying src/unchain/context/ports.py -> build/lib/unchain/context
+copying src/unchain/context/node_memory_view.py -> build/lib/unchain/context
+copying src/unchain/context/__init__.py -> build/lib/unchain/context
+copying src/unchain/context/tool_transitions.py -> build/lib/unchain/context
+copying src/unchain/context/factory.py -> build/lib/unchain/context
+copying src/unchain/context/runtime.py -> build/lib/unchain/context
+copying src/unchain/context/checkpoints.py -> build/lib/unchain/context
+copying src/unchain/context/attachments.py -> build/lib/unchain/context
+copying src/unchain/context/suffix_cost.py -> build/lib/unchain/context
+copying src/unchain/context/provider_execution.py -> build/lib/unchain/context
+copying src/unchain/context/model_projection.py -> build/lib/unchain/context
+copying src/unchain/context/projector.py -> build/lib/unchain/context
+copying src/unchain/context/provider_recovery.py -> build/lib/unchain/context
+copying src/unchain/context/request_factory.py -> build/lib/unchain/context
+copying src/unchain/context/provider_turns.py -> build/lib/unchain/context
+copying src/unchain/context/derived_handoff.py -> build/lib/unchain/context
+copying src/unchain/context/long_term_recall_request_factory.py -> build/lib/unchain/context
+copying src/unchain/context/artifacts.py -> build/lib/unchain/context
+copying src/unchain/context/composition.py -> build/lib/unchain/context
+copying src/unchain/context/task_state_bootstrap.py -> build/lib/unchain/context
+copying src/unchain/context/task_state.py -> build/lib/unchain/context
+copying src/unchain/context/provider_toolkit.py -> build/lib/unchain/context
+copying src/unchain/context/tool_harness.py -> build/lib/unchain/context
+copying src/unchain/context/tool_executor.py -> build/lib/unchain/context
+copying src/unchain/context/task_state_request_factory.py -> build/lib/unchain/context
+copying src/unchain/context/subagent_input.py -> build/lib/unchain/context
+copying src/unchain/context/tool_catalog.py -> build/lib/unchain/context
+creating build/lib/unchain/capabilities
+copying src/unchain/capabilities/__init__.py -> build/lib/unchain/capabilities
+creating build/lib/unchain/memory
+copying src/unchain/memory/tool_history.py -> build/lib/unchain/memory
+copying src/unchain/memory/bootstrap.py -> build/lib/unchain/memory
+copying src/unchain/memory/ownership.py -> build/lib/unchain/memory
+copying src/unchain/memory/effects.py -> build/lib/unchain/memory
+copying src/unchain/memory/recall_long_term.py -> build/lib/unchain/memory
+copying src/unchain/memory/config.py -> build/lib/unchain/memory
+copying src/unchain/memory/checkpoint.py -> build/lib/unchain/memory
+copying src/unchain/memory/strategies.py -> build/lib/unchain/memory
+copying src/unchain/memory/qdrant.py -> build/lib/unchain/memory
+copying src/unchain/memory/events.py -> build/lib/unchain/memory
+copying src/unchain/memory/commit.py -> build/lib/unchain/memory
+copying src/unchain/memory/__init__.py -> build/lib/unchain/memory
+copying src/unchain/memory/long_term_recall_v2.py -> build/lib/unchain/memory
+copying src/unchain/memory/stores.py -> build/lib/unchain/memory
+copying src/unchain/memory/runtime.py -> build/lib/unchain/memory
+copying src/unchain/memory/durability.py -> build/lib/unchain/memory
+copying src/unchain/memory/short_term.py -> build/lib/unchain/memory
+copying src/unchain/memory/assembly.py -> build/lib/unchain/memory
+copying src/unchain/memory/revision.py -> build/lib/unchain/memory
+copying src/unchain/memory/module.py -> build/lib/unchain/memory
+copying src/unchain/memory/indexing.py -> build/lib/unchain/memory
+copying src/unchain/memory/manager.py -> build/lib/unchain/memory
+copying src/unchain/memory/base.py -> build/lib/unchain/memory
+copying src/unchain/memory/checkpoint_state.py -> build/lib/unchain/memory
+copying src/unchain/memory/long_term.py -> build/lib/unchain/memory
+creating build/lib/unchain/retry
+copying src/unchain/retry/wrapper.py -> build/lib/unchain/retry
+copying src/unchain/retry/classifier.py -> build/lib/unchain/retry
+copying src/unchain/retry/__init__.py -> build/lib/unchain/retry
+copying src/unchain/retry/types.py -> build/lib/unchain/retry
+copying src/unchain/retry/backoff.py -> build/lib/unchain/retry
+copying src/unchain/retry/executor.py -> build/lib/unchain/retry
+creating build/lib/unchain/input
+copying src/unchain/input/media.py -> build/lib/unchain/input
+copying src/unchain/input/__init__.py -> build/lib/unchain/input
+copying src/unchain/input/human_input.py -> build/lib/unchain/input
+creating build/lib/unchain/character
+copying src/unchain/character/harness.py -> build/lib/unchain/character
+copying src/unchain/character/config.py -> build/lib/unchain/character
+copying src/unchain/character/naming.py -> build/lib/unchain/character
+copying src/unchain/character/instructions.py -> build/lib/unchain/character
+copying src/unchain/character/tools.py -> build/lib/unchain/character
+copying src/unchain/character/__init__.py -> build/lib/unchain/character
+copying src/unchain/character/spec.py -> build/lib/unchain/character
+copying src/unchain/character/decision.py -> build/lib/unchain/character
+copying src/unchain/character/module.py -> build/lib/unchain/character
+copying src/unchain/character/state.py -> build/lib/unchain/character
+creating build/lib/unchain/skeleton
+copying src/unchain/skeleton/kernel_compression.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/kernel_config.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/code_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/durable_protocol.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/hook_raw_seal.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/execution.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/subagent_config.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/recovery.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/legacy.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/subagent_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/workflow_inputs.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/durable_store.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/agent_preparation.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/recovery_journal.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/diagnostics.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/rebase_quiescence.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/durable_execution.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/draft_io.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/io.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/__init__.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/static_io.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/tool_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/conditions.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/hooks_config.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/hooks_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/hook_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/hook_phase_journal.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/kernel_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/errors.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/kernel_output.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/branch_admission.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/kernel_profile.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/workflow_runtime.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/preparation.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/schema.py -> build/lib/unchain/skeleton
+copying src/unchain/skeleton/validation.py -> build/lib/unchain/skeleton
+creating build/lib/unchain/providers
+copying src/unchain/providers/prepared_request_factory.py -> build/lib/unchain/providers
+copying src/unchain/providers/turn_ownership.py -> build/lib/unchain/providers
+copying src/unchain/providers/model_turn_runtime.py -> build/lib/unchain/providers
+copying src/unchain/providers/replay_profile.py -> build/lib/unchain/providers
+copying src/unchain/providers/context_assembler.py -> build/lib/unchain/providers
+copying src/unchain/providers/registry.py -> build/lib/unchain/providers
+copying src/unchain/providers/gemini_schema.py -> build/lib/unchain/providers
+copying src/unchain/providers/request_lease.py -> build/lib/unchain/providers
+copying src/unchain/providers/uncertainty_diagnostic.py -> build/lib/unchain/providers
+copying src/unchain/providers/hyperspace.py -> build/lib/unchain/providers
+copying src/unchain/providers/__init__.py -> build/lib/unchain/providers
+copying src/unchain/providers/gemini.py -> build/lib/unchain/providers
+copying src/unchain/providers/native.py -> build/lib/unchain/providers
+copying src/unchain/providers/model_io.py -> build/lib/unchain/providers
+copying src/unchain/providers/wire_preparer.py -> build/lib/unchain/providers
+copying src/unchain/providers/message_contract.py -> build/lib/unchain/providers
+copying src/unchain/providers/gemini_config.py -> build/lib/unchain/providers
+copying src/unchain/providers/openai.py -> build/lib/unchain/providers
+copying src/unchain/providers/wire_envelope.py -> build/lib/unchain/providers
+copying src/unchain/providers/context_limit.py -> build/lib/unchain/providers
+copying src/unchain/providers/anthropic.py -> build/lib/unchain/providers
+copying src/unchain/providers/resources.py -> build/lib/unchain/providers
+copying src/unchain/providers/physical_send.py -> build/lib/unchain/providers
+copying src/unchain/providers/prepared_turn.py -> build/lib/unchain/providers
+copying src/unchain/providers/durable_turn_runtime.py -> build/lib/unchain/providers
+copying src/unchain/providers/ollama.py -> build/lib/unchain/providers
+copying src/unchain/providers/failure_diagnostic.py -> build/lib/unchain/providers
+copying src/unchain/providers/base.py -> build/lib/unchain/providers
+copying src/unchain/providers/canonical_hash.py -> build/lib/unchain/providers
+copying src/unchain/providers/exact_route_transport.py -> build/lib/unchain/providers
+creating build/lib/unchain/workspace
+copying src/unchain/workspace/__init__.py -> build/lib/unchain/workspace
+copying src/unchain/workspace/pins.py -> build/lib/unchain/workspace
+creating build/lib/unchain/runtime
+copying src/unchain/runtime/completion.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/module_context.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/__init__.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/workspace_artifacts.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/assembly.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/payloads.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/context_memory_contract.py -> build/lib/unchain/runtime
+copying src/unchain/runtime/runtime_protocol.py -> build/lib/unchain/runtime
+creating build/lib/unchain/workspace_changes
+copying src/unchain/workspace_changes/__init__.py -> build/lib/unchain/workspace_changes
+copying src/unchain/workspace_changes/core.py -> build/lib/unchain/workspace_changes
+creating build/lib/unchain/render
+copying src/unchain/render/_colors.py -> build/lib/unchain/render
+copying src/unchain/render/terminal.py -> build/lib/unchain/render
+copying src/unchain/render/__init__.py -> build/lib/unchain/render
+copying src/unchain/render/_format.py -> build/lib/unchain/render
+creating build/lib/unchain/toolkits
+copying src/unchain/toolkits/__init__.py -> build/lib/unchain/toolkits
+copying src/unchain/toolkits/mcp.py -> build/lib/unchain/toolkits
+copying src/unchain/toolkits/base.py -> build/lib/unchain/toolkits
+creating build/lib/unchain/agent
+copying src/unchain/agent/completion.py -> build/lib/unchain/agent
+copying src/unchain/agent/__init__.py -> build/lib/unchain/agent
+copying src/unchain/agent/spec.py -> build/lib/unchain/agent
+copying src/unchain/agent/model_io.py -> build/lib/unchain/agent
+copying src/unchain/agent/builder.py -> build/lib/unchain/agent
+copying src/unchain/agent/agent.py -> build/lib/unchain/agent
+creating build/lib/unchain/cli
+copying src/unchain/cli/repl.py -> build/lib/unchain/cli
+copying src/unchain/cli/__init__.py -> build/lib/unchain/cli
+creating build/lib/unchain/optimizers
+copying src/unchain/optimizers/llm_summary.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/last_n.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/sliding_window.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/context_usage.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/tool_history_compaction.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/tool_pair_safety.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/__init__.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/common.py -> build/lib/unchain/optimizers
+copying src/unchain/optimizers/base.py -> build/lib/unchain/optimizers
+creating build/lib/unchain/schemas
+copying src/unchain/schemas/models.py -> build/lib/unchain/schemas
+copying src/unchain/schemas/__init__.py -> build/lib/unchain/schemas
+copying src/unchain/schemas/response.py -> build/lib/unchain/schemas
+creating build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_context_compiler_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_long_term_memory_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_read_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_curator_review_decision_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_promotion_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_generation_lifecycle_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_generation_rebase_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_memory_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/__init__.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_legacy_bootstrap_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_chat_deletion_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_curator_query_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_memory_host_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_curator_v2.py -> build/lib/unchain/persistence
+copying src/unchain/persistence/sqlite_context_memory_bootstrap_v2.py -> build/lib/unchain/persistence
+creating build/lib/unchain/skills
+copying src/unchain/skills/harness.py -> build/lib/unchain/skills
+copying src/unchain/skills/journal.py -> build/lib/unchain/skills
+copying src/unchain/skills/frontmatter.py -> build/lib/unchain/skills
+copying src/unchain/skills/models.py -> build/lib/unchain/skills
+copying src/unchain/skills/rendering.py -> build/lib/unchain/skills
+copying src/unchain/skills/registry.py -> build/lib/unchain/skills
+copying src/unchain/skills/tools.py -> build/lib/unchain/skills
+copying src/unchain/skills/__init__.py -> build/lib/unchain/skills
+copying src/unchain/skills/activation.py -> build/lib/unchain/skills
+creating build/lib/unchain/jobs
+copying src/unchain/jobs/store.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/models.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/__init__.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/environment.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/plugin.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/process.py -> build/lib/unchain/jobs
+copying src/unchain/jobs/_worker.py -> build/lib/unchain/jobs
+creating build/lib/unchain/events
+copying src/unchain/events/subagent_settlement.py -> build/lib/unchain/events
+copying src/unchain/events/bridge.py -> build/lib/unchain/events
+copying src/unchain/events/__init__.py -> build/lib/unchain/events
+copying src/unchain/events/types.py -> build/lib/unchain/events
+copying src/unchain/events/normalizer.py -> build/lib/unchain/events
+creating build/lib/unchain/interaction
+copying src/unchain/interaction/queue_turns.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/effects.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/durable.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/fyi.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/steer.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/resume.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/__init__.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/runtime.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/human_input.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/btw.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/requests.py -> build/lib/unchain/interaction
+copying src/unchain/interaction/adapters.py -> build/lib/unchain/interaction
+creating build/lib/unchain/kernel
+copying src/unchain/kernel/lifecycle_events.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/harness.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/microcompact.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/provider_replay.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/results.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/replay_handle.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/__init__.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/model_tool_boundary.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/types.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/model_io.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/application.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/run_ledger.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/failure.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/versioning.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/run_outcomes.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/delta.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/loop.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/run_preparation.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/run_limits.py -> build/lib/unchain/kernel
+copying src/unchain/kernel/state.py -> build/lib/unchain/kernel
+creating build/lib/unchain/tools/output_management
+copying src/unchain/tools/output_management/__init__.py -> build/lib/unchain/tools/output_management
+creating build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/promotions.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/service.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/models.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/paths.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/ports.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/__init__.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/operations.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/search.py -> build/lib/unchain/memory/workspace
+copying src/unchain/memory/workspace/task_state.py -> build/lib/unchain/memory/workspace
+creating build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/coordinator.py -> build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/models.py -> build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/host.py -> build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/ports.py -> build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/__init__.py -> build/lib/unchain/memory/curator
+copying src/unchain/memory/curator/_validation.py -> build/lib/unchain/memory/curator
+creating build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/services.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/metadata.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/toolkit.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/models.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/policy.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/__init__.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/context_content_presentation.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/presentation.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/capabilities.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/contracts.py -> build/lib/unchain/memory/toolkit
+copying src/unchain/memory/toolkit/validation.py -> build/lib/unchain/memory/toolkit
+creating build/lib/unchain/runtime/resources
+copying src/unchain/runtime/resources/__init__.py -> build/lib/unchain/runtime/resources
+creating build/lib/unchain/toolkits/builtin
+copying src/unchain/toolkits/builtin/__init__.py -> build/lib/unchain/toolkits/builtin
+creating build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/lsp_runtime.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/web_backend.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/web_fetch.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/__init__.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/core.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/shell_runtime.py -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/core/coding_backend.py -> build/lib/unchain/toolkits/builtin/core
+creating build/lib/unchain/toolkits/builtin/plan
+copying src/unchain/toolkits/builtin/plan/plan.py -> build/lib/unchain/toolkits/builtin/plan
+copying src/unchain/toolkits/builtin/plan/__init__.py -> build/lib/unchain/toolkits/builtin/plan
+creating build/lib/unchain/toolkits/builtin/agent_reach
+copying src/unchain/toolkits/builtin/agent_reach/__init__.py -> build/lib/unchain/toolkits/builtin/agent_reach
+copying src/unchain/toolkits/builtin/agent_reach/agent_reach.py -> build/lib/unchain/toolkits/builtin/agent_reach
+creating build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/subagents.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/tool_optimizer.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/interaction.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/skills.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/memory.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/graph_checkpoint.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/tools.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/__init__.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/optimizers.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/jobs.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/durability.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/context.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/propagation.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/tool_discovery.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/context_composition.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/task_state_bootstrap.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/policies.py -> build/lib/unchain/agent/modules
+copying src/unchain/agent/modules/base.py -> build/lib/unchain/agent/modules
+running egg_info
+writing src/unchain.egg-info/PKG-INFO
+writing dependency_links to src/unchain.egg-info/dependency_links.txt
+writing entry points to src/unchain.egg-info/entry_points.txt
+writing requirements to src/unchain.egg-info/requires.txt
+writing top-level names to src/unchain.egg-info/top_level.txt
+reading manifest file 'src/unchain.egg-info/SOURCES.txt'
+adding license file 'LICENSE'
+writing manifest file 'src/unchain.egg-info/SOURCES.txt'
+copying src/unchain/memory/toolkit/README.md -> build/lib/unchain/memory/toolkit
+copying src/unchain/runtime/resources/model_default_payloads.json -> build/lib/unchain/runtime/resources
+copying src/unchain/runtime/resources/model_capabilities.json -> build/lib/unchain/runtime/resources
+copying src/unchain/toolkits/builtin/core/toolkit.toml -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/plan/toolkit.toml -> build/lib/unchain/toolkits/builtin/plan
+copying src/unchain/toolkits/builtin/agent_reach/toolkit.toml -> build/lib/unchain/toolkits/builtin/agent_reach
+copying src/unchain/toolkits/builtin/core/README.md -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/plan/README.md -> build/lib/unchain/toolkits/builtin/plan
+copying src/unchain/toolkits/builtin/agent_reach/README.md -> build/lib/unchain/toolkits/builtin/agent_reach
+copying src/unchain/toolkits/builtin/core/icon.svg -> build/lib/unchain/toolkits/builtin/core
+copying src/unchain/toolkits/builtin/plan/icon.svg -> build/lib/unchain/toolkits/builtin/plan
+installing to build/bdist.macosx-11.0-arm64/wheel
+running install
+running install_lib
+creating build/bdist.macosx-11.0-arm64/wheel
+creating build/bdist.macosx-11.0-arm64/wheel/unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/journal
+copying build/lib/unchain/journal/interaction_resolution_compat.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/resource_limits.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/provider_result.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/ports.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/graph_attempt_quiescence.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/interaction_cycles.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/tool_catalog_persistence.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/provider_wire.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/snapshot.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+copying build/lib/unchain/journal/tool_catalog.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/journal
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/artifacts
+copying build/lib/unchain/artifacts/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/artifacts
+copying build/lib/unchain/artifacts/core.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/artifacts
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/tools
+copying build/lib/unchain/tools/catalog.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/_diff_helpers.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/timeline_policy.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/observation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/execution.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/toolkit.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/discovery.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/registry.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/exposure.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/prompting.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/types.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/human_input.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/web_fetch_guard.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/tools/output_management
+copying build/lib/unchain/tools/output_management/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools/output_management
+copying build/lib/unchain/tools/confirmation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/common.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/handler_registry.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/messages.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/result_budget.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/tool.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/tools/decorators.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/tools
+copying build/lib/unchain/execution.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/subagents
+copying build/lib/unchain/subagents/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+copying build/lib/unchain/subagents/types.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+copying build/lib/unchain/subagents/communication.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+copying build/lib/unchain/subagents/plugin.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+copying build/lib/unchain/subagents/runtime_tools.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+copying build/lib/unchain/subagents/executor.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/subagents
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/context
+copying build/lib/unchain/context/tool_boundary.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_permits.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/task_state_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/journal_view_cache.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/semantic_refs.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/coordinator.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/interaction_acceptance.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/durable_compression.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/compiler.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/handoff.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/health.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/host_adapter.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/untrusted.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/graph_checkpoint.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/ingress.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_routes.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/budget.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/graph_harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/compression.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/ports.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/node_memory_view.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_transitions.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/factory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/checkpoints.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/attachments.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/suffix_cost.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/provider_execution.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/model_projection.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/projector.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/provider_recovery.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/request_factory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/provider_turns.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/derived_handoff.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/long_term_recall_request_factory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/artifacts.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/composition.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/task_state_bootstrap.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/task_state.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/provider_toolkit.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_executor.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/task_state_request_factory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/subagent_input.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+copying build/lib/unchain/context/tool_catalog.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/context
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/capabilities
+copying build/lib/unchain/capabilities/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/capabilities
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/memory
+copying build/lib/unchain/memory/tool_history.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/bootstrap.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/ownership.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/effects.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/recall_long_term.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/checkpoint.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/strategies.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/qdrant.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/events.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/promotions.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/service.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/paths.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/ports.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/operations.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/search.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/workspace/task_state.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/workspace
+copying build/lib/unchain/memory/commit.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/memory/curator
+copying build/lib/unchain/memory/curator/coordinator.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/curator/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/curator/host.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/curator/ports.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/curator/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/curator/_validation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/curator
+copying build/lib/unchain/memory/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/long_term_recall_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/stores.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/durability.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/short_term.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/assembly.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/revision.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/module.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/indexing.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/services.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/metadata.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/toolkit.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/policy.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/README.md -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/context_content_presentation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/presentation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/capabilities.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/contracts.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/toolkit/validation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory/toolkit
+copying build/lib/unchain/memory/manager.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/checkpoint_state.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/memory/long_term.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/memory
+copying build/lib/unchain/run_bundle_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/retry
+copying build/lib/unchain/retry/wrapper.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+copying build/lib/unchain/retry/classifier.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+copying build/lib/unchain/retry/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+copying build/lib/unchain/retry/types.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+copying build/lib/unchain/retry/backoff.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+copying build/lib/unchain/retry/executor.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/retry
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/input
+copying build/lib/unchain/input/media.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/input
+copying build/lib/unchain/input/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/input
+copying build/lib/unchain/input/human_input.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/input
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/character
+copying build/lib/unchain/character/harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/naming.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/instructions.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/tools.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/spec.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/decision.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/module.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+copying build/lib/unchain/character/state.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/character
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/skeleton
+copying build/lib/unchain/skeleton/kernel_compression.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/kernel_config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/code_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/durable_protocol.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/hook_raw_seal.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/execution.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/subagent_config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/recovery.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/legacy.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/subagent_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/workflow_inputs.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/durable_store.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/agent_preparation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/recovery_journal.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/diagnostics.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/rebase_quiescence.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/durable_execution.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/draft_io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/static_io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/tool_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/conditions.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/hooks_config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/hooks_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/hook_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/hook_phase_journal.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/kernel_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/errors.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/kernel_output.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/branch_admission.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/kernel_profile.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/workflow_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/preparation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/schema.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+copying build/lib/unchain/skeleton/validation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skeleton
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/providers
+copying build/lib/unchain/providers/prepared_request_factory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/turn_ownership.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/model_turn_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/replay_profile.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/context_assembler.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/registry.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/gemini_schema.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/request_lease.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/uncertainty_diagnostic.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/hyperspace.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/gemini.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/native.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/model_io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/wire_preparer.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/message_contract.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/gemini_config.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/openai.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/wire_envelope.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/context_limit.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/anthropic.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/resources.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/physical_send.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/prepared_turn.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/durable_turn_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/ollama.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/failure_diagnostic.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/canonical_hash.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+copying build/lib/unchain/providers/exact_route_transport.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/providers
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/workspace
+copying build/lib/unchain/workspace/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/workspace
+copying build/lib/unchain/workspace/pins.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/workspace
+copying build/lib/unchain/context_content.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/runtime
+copying build/lib/unchain/runtime/completion.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/runtime/resources
+copying build/lib/unchain/runtime/resources/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime/resources
+copying build/lib/unchain/runtime/resources/model_default_payloads.json -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime/resources
+copying build/lib/unchain/runtime/resources/model_capabilities.json -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime/resources
+copying build/lib/unchain/runtime/module_context.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/workspace_artifacts.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/assembly.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/payloads.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/context_memory_contract.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+copying build/lib/unchain/runtime/runtime_protocol.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/runtime
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/workspace_changes
+copying build/lib/unchain/workspace_changes/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/workspace_changes
+copying build/lib/unchain/workspace_changes/core.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/workspace_changes
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/render
+copying build/lib/unchain/render/_colors.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/render
+copying build/lib/unchain/render/terminal.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/render
+copying build/lib/unchain/render/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/render
+copying build/lib/unchain/render/_format.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/render
+copying build/lib/unchain/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/toolkits
+copying build/lib/unchain/toolkits/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits
+copying build/lib/unchain/toolkits/mcp.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/toolkits/builtin
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/lsp_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/web_backend.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/web_fetch.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/icon.svg -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/core.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/shell_runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/README.md -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/toolkit.toml -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+copying build/lib/unchain/toolkits/builtin/core/coding_backend.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/core
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/plan/plan.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/plan/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/plan/icon.svg -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/plan/README.md -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/plan/toolkit.toml -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/plan
+copying build/lib/unchain/toolkits/builtin/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/toolkits/builtin/agent_reach
+copying build/lib/unchain/toolkits/builtin/agent_reach/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/agent_reach
+copying build/lib/unchain/toolkits/builtin/agent_reach/README.md -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/agent_reach
+copying build/lib/unchain/toolkits/builtin/agent_reach/toolkit.toml -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/agent_reach
+copying build/lib/unchain/toolkits/builtin/agent_reach/agent_reach.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits/builtin/agent_reach
+copying build/lib/unchain/toolkits/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/toolkits
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/agent
+copying build/lib/unchain/agent/completion.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+copying build/lib/unchain/agent/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+copying build/lib/unchain/agent/spec.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+copying build/lib/unchain/agent/model_io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+copying build/lib/unchain/agent/builder.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+copying build/lib/unchain/agent/agent.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/agent/modules
+copying build/lib/unchain/agent/modules/subagents.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/tool_optimizer.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/interaction.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/skills.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/memory.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/graph_checkpoint.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/tools.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/optimizers.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/jobs.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/durability.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/context.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/propagation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/tool_discovery.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/context_composition.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/task_state_bootstrap.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/policies.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+copying build/lib/unchain/agent/modules/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/agent/modules
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/cli
+copying build/lib/unchain/cli/repl.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/cli
+copying build/lib/unchain/cli/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/cli
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/optimizers
+copying build/lib/unchain/optimizers/llm_summary.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/last_n.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/sliding_window.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/context_usage.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/tool_history_compaction.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/tool_pair_safety.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/common.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+copying build/lib/unchain/optimizers/base.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/optimizers
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/schemas
+copying build/lib/unchain/schemas/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/schemas
+copying build/lib/unchain/schemas/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/schemas
+copying build/lib/unchain/schemas/response.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/schemas
+copying build/lib/unchain/pricing_catalog.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+copying build/lib/unchain/tool_outcomes.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+copying build/lib/unchain/durability.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/persistence
+copying build/lib/unchain/persistence/sqlite_context_compiler_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_long_term_memory_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_read_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_curator_review_decision_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_promotion_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_generation_lifecycle_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_generation_rebase_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_memory_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_legacy_bootstrap_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_chat_deletion_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_curator_query_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_memory_host_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_curator_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+copying build/lib/unchain/persistence/sqlite_context_memory_bootstrap_v2.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/persistence
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/skills
+copying build/lib/unchain/skills/harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/journal.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/frontmatter.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/rendering.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/registry.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/tools.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+copying build/lib/unchain/skills/activation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/skills
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/jobs
+copying build/lib/unchain/jobs/store.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/models.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/environment.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/plugin.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/process.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+copying build/lib/unchain/jobs/_worker.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/jobs
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/events
+copying build/lib/unchain/events/subagent_settlement.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/events
+copying build/lib/unchain/events/bridge.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/events
+copying build/lib/unchain/events/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/events
+copying build/lib/unchain/events/types.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/events
+copying build/lib/unchain/events/normalizer.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/events
+copying build/lib/unchain/run_bundle_ledger.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/interaction
+copying build/lib/unchain/interaction/queue_turns.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/effects.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/durable.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/fyi.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/steer.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/resume.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/runtime.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/human_input.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/btw.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/requests.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/interaction/adapters.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/interaction
+copying build/lib/unchain/run_bundle.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain
+creating build/bdist.macosx-11.0-arm64/wheel/unchain/kernel
+copying build/lib/unchain/kernel/lifecycle_events.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/harness.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/microcompact.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/provider_replay.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/results.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/replay_handle.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/__init__.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/model_tool_boundary.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/types.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/model_io.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/application.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/run_ledger.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/failure.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/versioning.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/run_outcomes.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/delta.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/loop.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/run_preparation.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/run_limits.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+copying build/lib/unchain/kernel/state.py -> build/bdist.macosx-11.0-arm64/wheel/./unchain/kernel
+running install_egg_info
+Copying src/unchain.egg-info to build/bdist.macosx-11.0-arm64/wheel/./unchain-0.2.0-py3.12.egg-info
+running install_scripts
+creating build/bdist.macosx-11.0-arm64/wheel/unchain-0.2.0.dist-info/WHEEL
+creating '/tmp/ticket-387-wheel/.tmp-l494g4bi/unchain-0.2.0-py3-none-any.whl' and adding 'build/bdist.macosx-11.0-arm64/wheel' to it
+adding 'unchain/__init__.py'
+adding 'unchain/context_content.py'
+adding 'unchain/durability.py'
+adding 'unchain/execution.py'
+adding 'unchain/pricing_catalog.py'
+adding 'unchain/run_bundle.py'
+adding 'unchain/run_bundle_ledger.py'
+adding 'unchain/run_bundle_v2.py'
+adding 'unchain/tool_outcomes.py'
+adding 'unchain/agent/__init__.py'
+adding 'unchain/agent/agent.py'
+adding 'unchain/agent/builder.py'
+adding 'unchain/agent/completion.py'
+adding 'unchain/agent/model_io.py'
+adding 'unchain/agent/spec.py'
+adding 'unchain/agent/modules/__init__.py'
+adding 'unchain/agent/modules/base.py'
+adding 'unchain/agent/modules/context.py'
+adding 'unchain/agent/modules/context_composition.py'
+adding 'unchain/agent/modules/durability.py'
+adding 'unchain/agent/modules/graph_checkpoint.py'
+adding 'unchain/agent/modules/interaction.py'
+adding 'unchain/agent/modules/jobs.py'
+adding 'unchain/agent/modules/memory.py'
+adding 'unchain/agent/modules/optimizers.py'
+adding 'unchain/agent/modules/policies.py'
+adding 'unchain/agent/modules/propagation.py'
+adding 'unchain/agent/modules/skills.py'
+adding 'unchain/agent/modules/subagents.py'
+adding 'unchain/agent/modules/task_state_bootstrap.py'
+adding 'unchain/agent/modules/tool_discovery.py'
+adding 'unchain/agent/modules/tool_optimizer.py'
+adding 'unchain/agent/modules/tools.py'
+adding 'unchain/artifacts/__init__.py'
+adding 'unchain/artifacts/core.py'
+adding 'unchain/capabilities/__init__.py'
+adding 'unchain/character/__init__.py'
+adding 'unchain/character/config.py'
+adding 'unchain/character/decision.py'
+adding 'unchain/character/harness.py'
+adding 'unchain/character/instructions.py'
+adding 'unchain/character/module.py'
+adding 'unchain/character/naming.py'
+adding 'unchain/character/spec.py'
+adding 'unchain/character/state.py'
+adding 'unchain/character/tools.py'
+adding 'unchain/cli/__init__.py'
+adding 'unchain/cli/repl.py'
+adding 'unchain/context/__init__.py'
+adding 'unchain/context/artifacts.py'
+adding 'unchain/context/attachments.py'
+adding 'unchain/context/budget.py'
+adding 'unchain/context/checkpoints.py'
+adding 'unchain/context/compiler.py'
+adding 'unchain/context/composition.py'
+adding 'unchain/context/compression.py'
+adding 'unchain/context/coordinator.py'
+adding 'unchain/context/derived_handoff.py'
+adding 'unchain/context/durable_compression.py'
+adding 'unchain/context/factory.py'
+adding 'unchain/context/graph_checkpoint.py'
+adding 'unchain/context/graph_harness.py'
+adding 'unchain/context/handoff.py'
+adding 'unchain/context/harness.py'
+adding 'unchain/context/health.py'
+adding 'unchain/context/host_adapter.py'
+adding 'unchain/context/ingress.py'
+adding 'unchain/context/interaction_acceptance.py'
+adding 'unchain/context/journal_view_cache.py'
+adding 'unchain/context/long_term_recall_request_factory.py'
+adding 'unchain/context/model_projection.py'
+adding 'unchain/context/models.py'
+adding 'unchain/context/node_memory_view.py'
+adding 'unchain/context/ports.py'
+adding 'unchain/context/projector.py'
+adding 'unchain/context/provider_execution.py'
+adding 'unchain/context/provider_recovery.py'
+adding 'unchain/context/provider_toolkit.py'
+adding 'unchain/context/provider_turns.py'
+adding 'unchain/context/request_factory.py'
+adding 'unchain/context/runtime.py'
+adding 'unchain/context/semantic_refs.py'
+adding 'unchain/context/subagent_input.py'
+adding 'unchain/context/suffix_cost.py'
+adding 'unchain/context/task_state.py'
+adding 'unchain/context/task_state_bootstrap.py'
+adding 'unchain/context/task_state_request_factory.py'
+adding 'unchain/context/task_state_runtime.py'
+adding 'unchain/context/tool_boundary.py'
+adding 'unchain/context/tool_catalog.py'
+adding 'unchain/context/tool_executor.py'
+adding 'unchain/context/tool_harness.py'
+adding 'unchain/context/tool_permits.py'
+adding 'unchain/context/tool_routes.py'
+adding 'unchain/context/tool_transitions.py'
+adding 'unchain/context/untrusted.py'
+adding 'unchain/events/__init__.py'
+adding 'unchain/events/bridge.py'
+adding 'unchain/events/normalizer.py'
+adding 'unchain/events/subagent_settlement.py'
+adding 'unchain/events/types.py'
+adding 'unchain/input/__init__.py'
+adding 'unchain/input/human_input.py'
+adding 'unchain/input/media.py'
+adding 'unchain/interaction/__init__.py'
+adding 'unchain/interaction/adapters.py'
+adding 'unchain/interaction/btw.py'
+adding 'unchain/interaction/durable.py'
+adding 'unchain/interaction/effects.py'
+adding 'unchain/interaction/fyi.py'
+adding 'unchain/interaction/human_input.py'
+adding 'unchain/interaction/queue_turns.py'
+adding 'unchain/interaction/requests.py'
+adding 'unchain/interaction/resume.py'
+adding 'unchain/interaction/runtime.py'
+adding 'unchain/interaction/steer.py'
+adding 'unchain/jobs/__init__.py'
+adding 'unchain/jobs/_worker.py'
+adding 'unchain/jobs/environment.py'
+adding 'unchain/jobs/models.py'
+adding 'unchain/jobs/plugin.py'
+adding 'unchain/jobs/process.py'
+adding 'unchain/jobs/store.py'
+adding 'unchain/journal/__init__.py'
+adding 'unchain/journal/graph_attempt_quiescence.py'
+adding 'unchain/journal/interaction_cycles.py'
+adding 'unchain/journal/interaction_resolution_compat.py'
+adding 'unchain/journal/models.py'
+adding 'unchain/journal/ports.py'
+adding 'unchain/journal/provider_result.py'
+adding 'unchain/journal/provider_wire.py'
+adding 'unchain/journal/resource_limits.py'
+adding 'unchain/journal/runtime.py'
+adding 'unchain/journal/snapshot.py'
+adding 'unchain/journal/tool_catalog.py'
+adding 'unchain/journal/tool_catalog_persistence.py'
+adding 'unchain/kernel/__init__.py'
+adding 'unchain/kernel/application.py'
+adding 'unchain/kernel/delta.py'
+adding 'unchain/kernel/failure.py'
+adding 'unchain/kernel/harness.py'
+adding 'unchain/kernel/lifecycle_events.py'
+adding 'unchain/kernel/loop.py'
+adding 'unchain/kernel/microcompact.py'
+adding 'unchain/kernel/model_io.py'
+adding 'unchain/kernel/model_tool_boundary.py'
+adding 'unchain/kernel/provider_replay.py'
+adding 'unchain/kernel/replay_handle.py'
+adding 'unchain/kernel/results.py'
+adding 'unchain/kernel/run_ledger.py'
+adding 'unchain/kernel/run_limits.py'
+adding 'unchain/kernel/run_outcomes.py'
+adding 'unchain/kernel/run_preparation.py'
+adding 'unchain/kernel/state.py'
+adding 'unchain/kernel/types.py'
+adding 'unchain/kernel/versioning.py'
+adding 'unchain/memory/__init__.py'
+adding 'unchain/memory/assembly.py'
+adding 'unchain/memory/base.py'
+adding 'unchain/memory/bootstrap.py'
+adding 'unchain/memory/checkpoint.py'
+adding 'unchain/memory/checkpoint_state.py'
+adding 'unchain/memory/commit.py'
+adding 'unchain/memory/config.py'
+adding 'unchain/memory/durability.py'
+adding 'unchain/memory/effects.py'
+adding 'unchain/memory/events.py'
+adding 'unchain/memory/indexing.py'
+adding 'unchain/memory/long_term.py'
+adding 'unchain/memory/long_term_recall_v2.py'
+adding 'unchain/memory/manager.py'
+adding 'unchain/memory/module.py'
+adding 'unchain/memory/ownership.py'
+adding 'unchain/memory/qdrant.py'
+adding 'unchain/memory/recall_long_term.py'
+adding 'unchain/memory/revision.py'
+adding 'unchain/memory/runtime.py'
+adding 'unchain/memory/short_term.py'
+adding 'unchain/memory/stores.py'
+adding 'unchain/memory/strategies.py'
+adding 'unchain/memory/tool_history.py'
+adding 'unchain/memory/curator/__init__.py'
+adding 'unchain/memory/curator/_validation.py'
+adding 'unchain/memory/curator/coordinator.py'
+adding 'unchain/memory/curator/host.py'
+adding 'unchain/memory/curator/models.py'
+adding 'unchain/memory/curator/ports.py'
+adding 'unchain/memory/toolkit/README.md'
+adding 'unchain/memory/toolkit/__init__.py'
+adding 'unchain/memory/toolkit/capabilities.py'
+adding 'unchain/memory/toolkit/context_content_presentation.py'
+adding 'unchain/memory/toolkit/contracts.py'
+adding 'unchain/memory/toolkit/metadata.py'
+adding 'unchain/memory/toolkit/models.py'
+adding 'unchain/memory/toolkit/policy.py'
+adding 'unchain/memory/toolkit/presentation.py'
+adding 'unchain/memory/toolkit/services.py'
+adding 'unchain/memory/toolkit/toolkit.py'
+adding 'unchain/memory/toolkit/validation.py'
+adding 'unchain/memory/workspace/__init__.py'
+adding 'unchain/memory/workspace/models.py'
+adding 'unchain/memory/workspace/operations.py'
+adding 'unchain/memory/workspace/paths.py'
+adding 'unchain/memory/workspace/ports.py'
+adding 'unchain/memory/workspace/promotions.py'
+adding 'unchain/memory/workspace/search.py'
+adding 'unchain/memory/workspace/service.py'
+adding 'unchain/memory/workspace/task_state.py'
+adding 'unchain/optimizers/__init__.py'
+adding 'unchain/optimizers/base.py'
+adding 'unchain/optimizers/common.py'
+adding 'unchain/optimizers/context_usage.py'
+adding 'unchain/optimizers/last_n.py'
+adding 'unchain/optimizers/llm_summary.py'
+adding 'unchain/optimizers/sliding_window.py'
+adding 'unchain/optimizers/tool_history_compaction.py'
+adding 'unchain/optimizers/tool_pair_safety.py'
+adding 'unchain/persistence/__init__.py'
+adding 'unchain/persistence/sqlite_chat_deletion_v2.py'
+adding 'unchain/persistence/sqlite_context_compiler_v2.py'
+adding 'unchain/persistence/sqlite_context_memory_bootstrap_v2.py'
+adding 'unchain/persistence/sqlite_curator_query_v2.py'
+adding 'unchain/persistence/sqlite_curator_review_decision_v2.py'
+adding 'unchain/persistence/sqlite_curator_v2.py'
+adding 'unchain/persistence/sqlite_generation_lifecycle_v2.py'
+adding 'unchain/persistence/sqlite_generation_rebase_v2.py'
+adding 'unchain/persistence/sqlite_legacy_bootstrap_v2.py'
+adding 'unchain/persistence/sqlite_long_term_memory_v2.py'
+adding 'unchain/persistence/sqlite_memory_host_v2.py'
+adding 'unchain/persistence/sqlite_memory_v2.py'
+adding 'unchain/persistence/sqlite_promotion_v2.py'
+adding 'unchain/persistence/sqlite_read_v2.py'
+adding 'unchain/persistence/sqlite_v2.py'
+adding 'unchain/providers/__init__.py'
+adding 'unchain/providers/anthropic.py'
+adding 'unchain/providers/base.py'
+adding 'unchain/providers/canonical_hash.py'
+adding 'unchain/providers/context_assembler.py'
+adding 'unchain/providers/context_limit.py'
+adding 'unchain/providers/durable_turn_runtime.py'
+adding 'unchain/providers/exact_route_transport.py'
+adding 'unchain/providers/failure_diagnostic.py'
+adding 'unchain/providers/gemini.py'
+adding 'unchain/providers/gemini_config.py'
+adding 'unchain/providers/gemini_schema.py'
+adding 'unchain/providers/hyperspace.py'
+adding 'unchain/providers/message_contract.py'
+adding 'unchain/providers/model_io.py'
+adding 'unchain/providers/model_turn_runtime.py'
+adding 'unchain/providers/native.py'
+adding 'unchain/providers/ollama.py'
+adding 'unchain/providers/openai.py'
+adding 'unchain/providers/physical_send.py'
+adding 'unchain/providers/prepared_request_factory.py'
+adding 'unchain/providers/prepared_turn.py'
+adding 'unchain/providers/registry.py'
+adding 'unchain/providers/replay_profile.py'
+adding 'unchain/providers/request_lease.py'
+adding 'unchain/providers/resources.py'
+adding 'unchain/providers/turn_ownership.py'
+adding 'unchain/providers/uncertainty_diagnostic.py'
+adding 'unchain/providers/wire_envelope.py'
+adding 'unchain/providers/wire_preparer.py'
+adding 'unchain/render/__init__.py'
+adding 'unchain/render/_colors.py'
+adding 'unchain/render/_format.py'
+adding 'unchain/render/terminal.py'
+adding 'unchain/retry/__init__.py'
+adding 'unchain/retry/backoff.py'
+adding 'unchain/retry/classifier.py'
+adding 'unchain/retry/executor.py'
+adding 'unchain/retry/types.py'
+adding 'unchain/retry/wrapper.py'
+adding 'unchain/runtime/__init__.py'
+adding 'unchain/runtime/assembly.py'
+adding 'unchain/runtime/completion.py'
+adding 'unchain/runtime/context_memory_contract.py'
+adding 'unchain/runtime/module_context.py'
+adding 'unchain/runtime/payloads.py'
+adding 'unchain/runtime/runtime_protocol.py'
+adding 'unchain/runtime/workspace_artifacts.py'
+adding 'unchain/runtime/resources/__init__.py'
+adding 'unchain/runtime/resources/model_capabilities.json'
+adding 'unchain/runtime/resources/model_default_payloads.json'
+adding 'unchain/schemas/__init__.py'
+adding 'unchain/schemas/models.py'
+adding 'unchain/schemas/response.py'
+adding 'unchain/skeleton/__init__.py'
+adding 'unchain/skeleton/agent_preparation.py'
+adding 'unchain/skeleton/branch_admission.py'
+adding 'unchain/skeleton/code_runtime.py'
+adding 'unchain/skeleton/conditions.py'
+adding 'unchain/skeleton/diagnostics.py'
+adding 'unchain/skeleton/draft_io.py'
+adding 'unchain/skeleton/durable_execution.py'
+adding 'unchain/skeleton/durable_protocol.py'
+adding 'unchain/skeleton/durable_store.py'
+adding 'unchain/skeleton/errors.py'
+adding 'unchain/skeleton/execution.py'
+adding 'unchain/skeleton/hook_phase_journal.py'
+adding 'unchain/skeleton/hook_raw_seal.py'
+adding 'unchain/skeleton/hook_runtime.py'
+adding 'unchain/skeleton/hooks_config.py'
+adding 'unchain/skeleton/hooks_runtime.py'
+adding 'unchain/skeleton/io.py'
+adding 'unchain/skeleton/kernel_compression.py'
+adding 'unchain/skeleton/kernel_config.py'
+adding 'unchain/skeleton/kernel_output.py'
+adding 'unchain/skeleton/kernel_profile.py'
+adding 'unchain/skeleton/kernel_runtime.py'
+adding 'unchain/skeleton/legacy.py'
+adding 'unchain/skeleton/preparation.py'
+adding 'unchain/skeleton/rebase_quiescence.py'
+adding 'unchain/skeleton/recovery.py'
+adding 'unchain/skeleton/recovery_journal.py'
+adding 'unchain/skeleton/schema.py'
+adding 'unchain/skeleton/static_io.py'
+adding 'unchain/skeleton/subagent_config.py'
+adding 'unchain/skeleton/subagent_runtime.py'
+adding 'unchain/skeleton/tool_runtime.py'
+adding 'unchain/skeleton/validation.py'
+adding 'unchain/skeleton/workflow_inputs.py'
+adding 'unchain/skeleton/workflow_runtime.py'
+adding 'unchain/skills/__init__.py'
+adding 'unchain/skills/activation.py'
+adding 'unchain/skills/frontmatter.py'
+adding 'unchain/skills/harness.py'
+adding 'unchain/skills/journal.py'
+adding 'unchain/skills/models.py'
+adding 'unchain/skills/registry.py'
+adding 'unchain/skills/rendering.py'
+adding 'unchain/skills/tools.py'
+adding 'unchain/subagents/__init__.py'
+adding 'unchain/subagents/communication.py'
+adding 'unchain/subagents/executor.py'
+adding 'unchain/subagents/plugin.py'
+adding 'unchain/subagents/runtime_tools.py'
+adding 'unchain/subagents/types.py'
+adding 'unchain/toolkits/__init__.py'
+adding 'unchain/toolkits/base.py'
+adding 'unchain/toolkits/mcp.py'
+adding 'unchain/toolkits/builtin/__init__.py'
+adding 'unchain/toolkits/builtin/agent_reach/README.md'
+adding 'unchain/toolkits/builtin/agent_reach/__init__.py'
+adding 'unchain/toolkits/builtin/agent_reach/agent_reach.py'
+adding 'unchain/toolkits/builtin/agent_reach/toolkit.toml'
+adding 'unchain/toolkits/builtin/core/README.md'
+adding 'unchain/toolkits/builtin/core/__init__.py'
+adding 'unchain/toolkits/builtin/core/coding_backend.py'
+adding 'unchain/toolkits/builtin/core/core.py'
+adding 'unchain/toolkits/builtin/core/icon.svg'
+adding 'unchain/toolkits/builtin/core/lsp_runtime.py'
+adding 'unchain/toolkits/builtin/core/shell_runtime.py'
+adding 'unchain/toolkits/builtin/core/toolkit.toml'
+adding 'unchain/toolkits/builtin/core/web_backend.py'
+adding 'unchain/toolkits/builtin/core/web_fetch.py'
+adding 'unchain/toolkits/builtin/plan/README.md'
+adding 'unchain/toolkits/builtin/plan/__init__.py'
+adding 'unchain/toolkits/builtin/plan/icon.svg'
+adding 'unchain/toolkits/builtin/plan/plan.py'
+adding 'unchain/toolkits/builtin/plan/toolkit.toml'
+adding 'unchain/tools/__init__.py'
+adding 'unchain/tools/_diff_helpers.py'
+adding 'unchain/tools/base.py'
+adding 'unchain/tools/catalog.py'
+adding 'unchain/tools/common.py'
+adding 'unchain/tools/confirmation.py'
+adding 'unchain/tools/decorators.py'
+adding 'unchain/tools/discovery.py'
+adding 'unchain/tools/execution.py'
+adding 'unchain/tools/exposure.py'
+adding 'unchain/tools/handler_registry.py'
+adding 'unchain/tools/human_input.py'
+adding 'unchain/tools/messages.py'
+adding 'unchain/tools/models.py'
+adding 'unchain/tools/observation.py'
+adding 'unchain/tools/prompting.py'
+adding 'unchain/tools/registry.py'
+adding 'unchain/tools/result_budget.py'
+adding 'unchain/tools/runtime.py'
+adding 'unchain/tools/timeline_policy.py'
+adding 'unchain/tools/tool.py'
+adding 'unchain/tools/toolkit.py'
+adding 'unchain/tools/types.py'
+adding 'unchain/tools/web_fetch_guard.py'
+adding 'unchain/tools/output_management/__init__.py'
+adding 'unchain/workspace/__init__.py'
+adding 'unchain/workspace/pins.py'
+adding 'unchain/workspace_changes/__init__.py'
+adding 'unchain/workspace_changes/core.py'
+adding 'unchain-0.2.0.dist-info/licenses/LICENSE'
+adding 'unchain-0.2.0.dist-info/METADATA'
+adding 'unchain-0.2.0.dist-info/WHEEL'
+adding 'unchain-0.2.0.dist-info/entry_points.txt'
+adding 'unchain-0.2.0.dist-info/top_level.txt'
+adding 'unchain-0.2.0.dist-info/RECORD'
+removing build/bdist.macosx-11.0-arm64/wheel
+Successfully built unchain-0.2.0-py3-none-any.whl

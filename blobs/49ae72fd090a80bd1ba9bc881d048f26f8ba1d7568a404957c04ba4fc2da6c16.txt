@@ -1,0 +1,8 @@
+diff --git a/.claude/archive/growth/2026-08-07-referrers.json b/.claude/archive/growth/2026-08-07-referrers.json
+new file mode 100644
+index 0000000..f553ef3
+--- /dev/null
++++ b/.claude/archive/growth/2026-08-07-referrers.json
+@@ -0,0 +1 @@
++[{"referrer":"Google","count":40,"uniques":18},{"referrer":"github.com","count":26,"uniques":4},{"referrer":"yandex.com","count":17,"uniques":9},{"referrer":"Bing","count":1,"uniques":1}]
+\ No newline at end of file

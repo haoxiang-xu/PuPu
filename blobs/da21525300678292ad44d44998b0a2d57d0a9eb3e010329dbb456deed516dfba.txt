@@ -1,0 +1,108 @@
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import CodeSection from './code_section';
+import { ConfigContext } from '../../../../../CONTAINERs/config/context';
+import { python_profiles, save_python_profile, probe_python_profile } from '../skeleton_resources';
+
+jest.mock('../skeleton_resources', () => ({
+  is_unavailable: () => false,
+  python_profiles: jest.fn(), save_python_profile: jest.fn(), probe_python_profile: jest.fn(),
+}));
+
+const schema = { type: 'object', properties: {}, additionalProperties: false };
+const complete = () => ({ source: {kind: 'file', path: 'tools/current.py'},
+  environment_profile_id: 'builtin', timeout_ms: 30000, max_result_bytes: 10000,
+  max_log_bytes: 10000, result_schema: schema });
+const graph = code => ({schema_version: 1, kind: 'agent', id: 'edge-agent', name: 'Edge agent',
+  nodes: [{id: 'code', type: 'code', config: {execution: {inputs: [], outputs: []}, code}}], edges: []});
+let latest;
+let writes;
+const observations = [];
+function Harness({ code }) {
+  const [doc, setDoc] = useState(() => graph(code));
+  latest = doc;
+  return <ConfigContext.Provider value={{theme: {}}}><CodeSection document={doc} node={doc.nodes[0]}
+    revision={1} isDark={false} onChange={next => {writes.push(next); setDoc(next);}} /></ConfigContext.Provider>;
+}
+const flush = async () => act(async () => {for (let i=0; i<8; i++) await Promise.resolve();});
+const stored = () => latest.nodes[0].config.code;
+async function show(code=complete()) {render(<Harness code={code}/>); await flush();}
+function deferred() { let resolve; const promise = new Promise(done => {resolve=done;}); return {promise, resolve}; }
+function begin(id) {
+  fireEvent.click(screen.getByRole('button', {name: 'Name a Python…'}));
+  const add = screen.getByTestId('code-runtime-add');
+  fireEvent.change(within(add).getByPlaceholderText(/profile name/), {target: {value: id}});
+  fireEvent.change(within(add).getByPlaceholderText(/absolute path/), {target: {value: '/tmp/python-'+id}});
+  fireEvent.click(within(add).getByRole('button', {name: 'Add', exact:true}));
+}
+function cancel() {fireEvent.click(within(screen.getByTestId('code-runtime-add')).getByRole('button',{name:'Cancel'}));}
+async function answer(request, value) {await act(async () => request.resolve(value)); await flush();}
+const success = id => ({ok: true, data: {id}});
+
+beforeEach(() => {
+  writes=[];
+  python_profiles.mockResolvedValue({ok: true, data: {profiles: [{id:'builtin',kind:'bundled',available:true}]}});
+  probe_python_profile.mockResolvedValue({ok:true,data:{version:'3.12.10',implementation:'CPython'}});
+});
+afterAll(() => require('fs').writeFileSync(process.env.REVIEW_EDGES_OUTPUT, JSON.stringify(observations,null,2)+'\n'));
+
+test.each(['success','failure'])('old %s cannot clear the pending intent of a newer registration', async outcome => {
+  const old=deferred(), current=deferred();
+  save_python_profile.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+  await show(); begin('old-python'); cancel(); begin('current-python');
+  expect(save_python_profile.mock.calls.map(call=>call[0])).toEqual(['old-python','current-python']);
+  fireEvent.change(screen.getByPlaceholderText('tools/score.py'),{target:{value:'tools/after.py'}});
+  await answer(old, outcome==='success' ? success('old-python') : {ok:false,error:{code:'invalid_path'}});
+  expect(stored().environment_profile_id).toBe('builtin');
+  const writesBeforeCurrent=writes.length;
+  await answer(current,success('current-python'));
+  observations.push({case:'old-'+outcome+'-before-current',selected:stored().environment_profile_id,
+    source:stored().source.path,formStillOpen:!!screen.queryByTestId('code-runtime-add'),
+    stillProbing:!!screen.queryByRole('button',{name:'Probing…'}),writesBeforeCurrent,writesAfterCurrent:writes.length});
+  expect(stored().environment_profile_id).toBe('current-python');
+  expect(stored().source.path).toBe('tools/after.py');
+  expect(screen.queryByTestId('code-runtime-add')).toBeNull();
+});
+
+test('control: a late obsolete reply cannot undo an already selected newer registration', async () => {
+  const old=deferred(), current=deferred();
+  save_python_profile.mockReturnValueOnce(old.promise).mockReturnValueOnce(current.promise);
+  await show(); begin('old-python'); cancel(); begin('current-python');
+  await answer(current,success('current-python'));
+  await answer(old,success('old-python'));
+  expect(stored().environment_profile_id).toBe('current-python');
+  expect(screen.queryByTestId('code-runtime-add')).toBeNull();
+});
+
+test.each(['null','[]','0'])('the JSON editor survives a parseable non-object intermediate %s so it can be corrected', async text => {
+  await show({...complete(),result_schema:{...schema,title:'Keep JSON'}});
+  const box=within(screen.getByTestId('code-result')).getByRole('textbox');
+  box.focus();
+  fireEvent.change(box,{target:{value:text}});
+  observations.push({case:'json-intermediate-'+text,stored:stored().result_schema,
+    originalBoxConnected:box.isConnected,focused:document.activeElement===box,
+    currentTextboxCount:within(screen.getByTestId('code-result')).queryAllByRole('textbox').length});
+  expect(stored().result_schema).toEqual(JSON.parse(text));
+  expect(box).toBeInTheDocument();
+  expect(box).toHaveFocus();
+  fireEvent.change(box,{target:{value:JSON.stringify(schema)}});
+  expect(stored().result_schema).toEqual(schema);
+  expect(box).toHaveFocus();
+});
+
+test('control: the JSON editor keeps an object intermediate and the original control', async () => {
+  await show({...complete(),result_schema:{...schema,title:'Keep JSON'}});
+  const box=within(screen.getByTestId('code-result')).getByRole('textbox');
+  box.focus();fireEvent.change(box,{target:{value:'{}'}});
+  expect(box).toHaveFocus();expect(stored().result_schema).toEqual({});
+});
+
+test.each([null,false,0,'',{toString:null}])('malformed artifacts %j has an explicit nondestructive repair', async artifacts => {
+  const original={...complete(),artifacts};
+  await show(original);
+  expect(writes).toHaveLength(0);
+  expect(stored()).toBe(original);
+  fireEvent.click(screen.getByRole('button',{name:'Remove artifacts'}));
+  expect(stored()).toEqual(complete());
+  expect(writes).toHaveLength(1);
+});

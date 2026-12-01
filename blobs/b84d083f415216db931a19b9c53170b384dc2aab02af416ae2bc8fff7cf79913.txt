@@ -1,0 +1,117 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.test.js b/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.test.js
+index ad0f054..75da144 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/import_resource_modal.test.js
+@@ -168,8 +168,10 @@ test("an import answering after another file was chosen does nothing to the new
+   await act(async () => { held.resolve(copy(producer.resource)); });
+   expect(screen.queryByTestId("import-done")).toBeNull();
+   expect(onImported).not.toHaveBeenCalled();
+-  /* The new file starts with nothing chosen. */
+-  expect(within(screen.getByTestId("import-runtime-0")).getByRole("combobox")).toHaveTextContent("choose a Python");
++  /* The new file starts with nothing chosen. Its own read may still be
++     finishing, so wait for its preview rather than racing it. */
++  await screen.findByTestId("import-preview");
++  expect(within(await screen.findByTestId("import-runtime-0")).getByRole("combobox")).toHaveTextContent("choose a Python");
+   expect(importButton()).toBeDisabled();
+ });
+ 
+@@ -358,3 +360,99 @@ describe("owned Hook Code, from the real combined producer", () => {
+     noWrites();
+   });
+ });
++
++/* R-IUI-01 / R-IUI-02: a Python registration belongs to the form that sent
++ * it as it was sent, and the Python list shows the newest read asked. The
++ * independent probe (managed-import-ui-independent-01-20261030) covers the
++ * old-success cases; these are the old-failure controls beside them. */
++describe("registration and list replies only settle their own intent", () => {
++  const ready = async () => {
++    open();
++    await pick(producer.export.source_json);
++    await screen.findByTestId("import-preview");
++    await waitFor(() => expect(within(screen.getByTestId("import-runtime-0")).getByRole("combobox")).not.toBeDisabled());
++  };
++  const fill = (name, executable) => {
++    const form = screen.getByTestId("import-runtime-add");
++    fireEvent.change(within(form).getByPlaceholderText("profile name, e.g. pupu-tools"), { target: { value: name } });
++    fireEvent.change(within(form).getByPlaceholderText("absolute path to its python"), { target: { value: executable } });
++  };
++  /* The real Store's refusal of a relative executable (code_capture.json). */
++  const REFUSED = copy(codeCapture.profiles.save_relative.refusal);
++
++  test("an old registration failing after Cancel says nothing on the new form", async () => {
++    const held = deferred();
++    bridge.saveSkeletonPythonProfile.mockReturnValueOnce(held.promise);
++    await ready();
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-old", "/qa/python-a");
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" }));
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Cancel" }));
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-new", "/qa/python-b");
++    const lists = bridge.listSkeletonPythonProfiles.mock.calls.length;
++    await act(async () => { held.reject(REFUSED); });
++    expect(screen.getByTestId("import-runtime-add")).toBeInTheDocument();
++    expect(screen.getByPlaceholderText("profile name, e.g. pupu-tools")).toHaveValue("qa-new");
++    expect(screen.queryByTestId("import-runtime-add-state")).toBeNull();
++    expect(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" })).not.toBeDisabled();
++    /* A refused Python is not in the store, so nothing is re-read for it. */
++    expect(bridge.listSkeletonPythonProfiles.mock.calls.length).toBe(lists);
++  });
++
++  test("an old registration failing after the form was edited leaves the edit and no error", async () => {
++    const held = deferred();
++    bridge.saveSkeletonPythonProfile.mockReturnValueOnce(held.promise);
++    await ready();
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-old", "/qa/python-a");
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" }));
++    fill("qa-revised", "/qa/python-revised");
++    await act(async () => { held.reject(REFUSED); });
++    expect(screen.getByPlaceholderText("profile name, e.g. pupu-tools")).toHaveValue("qa-revised");
++    expect(screen.queryByTestId("import-runtime-add-state")).toBeNull();
++  });
++
++  test("the current registration's own failure is still said on its form", async () => {
++    bridge.saveSkeletonPythonProfile.mockRejectedValueOnce(REFUSED);
++    await ready();
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-bad", "python");
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" }));
++    expect(await screen.findByTestId("import-runtime-add-state")).toHaveTextContent("Python executable must be an absolute path");
++    expect(screen.getByPlaceholderText("profile name, e.g. pupu-tools")).toHaveValue("qa-bad");
++  });
++
++  test("an old registration succeeding after Cancel refreshes the list and selects nothing", async () => {
++    const held = deferred();
++    bridge.saveSkeletonPythonProfile.mockReturnValueOnce(held.promise);
++    await ready();
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-old", "/qa/python-a");
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" }));
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Cancel" }));
++    const lists = bridge.listSkeletonPythonProfiles.mock.calls.length;
++    await act(async () => { held.resolve({ ...profile("qa-old"), probe: { ok: true, version: "3.12.10", implementation: "cpython" } }); });
++    await waitFor(() => expect(bridge.listSkeletonPythonProfiles.mock.calls.length).toBe(lists + 1));
++    expect(screen.queryByTestId("import-runtime-add-state")).toBeNull();
++    expect(within(screen.getByTestId("import-runtime-0")).getByRole("combobox")).toHaveTextContent("choose a Python");
++    expect(importButton()).toBeDisabled();
++  });
++
++  test("an older list read answering last cannot replace the newest one", async () => {
++    const older = deferred();
++    bridge.listSkeletonPythonProfiles
++      .mockReturnValueOnce(older.promise)
++      .mockResolvedValue({ profiles: [...copy(PROFILES), profile("qa-added")] });
++    open();
++    await pick(producer.export.source_json);
++    await screen.findByTestId("import-preview");
++    fireEvent.click(screen.getByRole("button", { name: "Name a Python…" }));
++    fill("qa-added", "/qa/python-a");
++    fireEvent.click(within(screen.getByTestId("import-runtime-add")).getByRole("button", { name: "Add" }));
++    await waitFor(() => expect(within(screen.getByTestId("import-runtime-0")).getByRole("combobox")).not.toBeDisabled());
++    await act(async () => { older.resolve({ profiles: [copy(PROFILES[0])] }); });
++    choosePython(0, "qa-added");
++    expect(within(screen.getByTestId("import-runtime-0")).getByRole("combobox")).toHaveTextContent("qa-added");
++  });
++});

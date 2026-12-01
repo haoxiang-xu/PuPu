@@ -1,0 +1,185 @@
+diff --git a/docs/implementation/ticket-357-advanced-nodes.md b/docs/implementation/ticket-357-advanced-nodes.md
+new file mode 100644
+index 00000000..721d2ea7
+--- /dev/null
++++ b/docs/implementation/ticket-357-advanced-nodes.md
+@@ -0,0 +1,179 @@
++# #357 Code / Workflow Call / Hooks Pool panels — implementation plan
++
++Ticket: https://github.com/haoxiang-xu/PuPu/issues/357
++Workspace: `/Users/red/Desktop/GITRepo/pupu-357`, branch `claude/ticket-357-advanced-nodes` (local only).
++HEAD `e24e993f`; index and working tree start at the inherited composition tree
++`4117670fe54609cce507c64f8f2b0b715b83d1c5` (frozen #352 UI `d3f29c8a` + sealed #356 lifecycle/shell
++patch from `6ed40b48`; see `~/.codex/artifacts/pupu-356/356-steps-integration-20261023/report.md`).
++Nothing is committed, pushed or merged; each checkpoint is a tree written through a temporary index.
++Frozen inputs (`4117670f`, `d3f29c8a`, the wheel `a166988a…b7ec`, the sidecar `df308db3…23382`, old
++evidence, QA guards) are never edited. Evidence: `~/.codex/artifacts/pupu-357/<slice>/`.
++
++Design authority: the design canvas rows "Code, Workflow call and Hooks Pool", "Showing the code on
++the node" and "Chosen: C, with an expand button" (decided 2026-09-26), plus contract plan §3, §6, §7,
++§8.12, §11. Runtime authority: the installed wheel's `unchain/skeleton/{code_runtime, workflow_runtime,
++hooks_config, hooks_runtime, execution, static_io}.py` and PuPu's `skeleton_resource_store.py` /
++`route_skeleton_resources.py` at the same tree. Where the ticket and the runtime disagree the panel
++follows the runtime and the difference is reported (section 3); the UI invents no substitute protocol.
++
++## 1. What runs today (measured by reading the pinned code, to be re-measured on the fixed pair)
++
++| Node | Stored config (CLOSED) | Admission | Published result |
++| --- | --- | --- | --- |
++| `code` | `config.code = {source:{kind:"file", path}, environment_profile_id, timeout_ms 1…86 400 000, max_result_bytes 1…8 MiB, max_log_bytes 1…8 MiB, result_schema (JSON Schema, `type:"object"`, Draft 2020-12 valid), artifacts?[{name, attachment}]}` + `execution {inputs, outputs}` | `admit_code_config` only when `config.code` exists (a seed without it passes `_validate_all`, fails at run); store `_validate_local_profiles` resolves the profile at preflight | the handler's internal receipt `{_skeleton_code: {schema, result, error, …}}` is unwrapped at `durable_execution.py:253`; an error receipt is refused there (`fail(error.code)`), so only a schema-valid object result is ever published (R-357-02) |
++| `workflow_call` | `config.workflow = {workflow_id, revision_id}` + `execution {inputs, outputs}` | resolver must return the exact revision, kind `workflow`, non-recursive, depth ≤ 32 | the child End's exported outputs; child `cancelled/failed/outcome_unknown` → parent node fails with `child_<status>` (no continue policy) |
++| `hooks_pool` | `config.hooks = [{id, order 0…1 000 000, event ∈ before_tool_call/after_tool_call, tool_name: string or null (= all), workflow:{workflow_id, revision_id}, force_approval: bool}]`, non-empty | attach-only; grouped per attached `agent` by attach edges; sorted by `(order, id)` | n/a (not a flow node) |
++
++Hook Workflow I/O (wire, not the ticket's wording): Start receives `{event, call_id, tool_name,
++arguments}` (before) or `{…, raw_result, visible_result}` (after). End must return a decision object:
++before — `{decision:"continue", require_approval: bool, arguments?}` or `{decision:"block", reason}`;
++after — `{decision:"continue"}` or `{decision:"replace", result}`. Any other shape → the hook fails and
++the dispatcher blocks the call with `hook_<code>` (fail-closed). `force_approval` ORs into the final
++approval requirement.
++
++Host endpoints that exist: `GET/POST/DELETE /skeleton_python_profiles[/<id>[/probe]]` (facade
++`listSkeletonPythonProfiles`, `saveSkeletonPythonProfile`, `probeSkeletonPythonProfile`,
++`deleteSkeletonPythonProfile`), `POST /skeleton_resources/<id>/publish`,
++`GET /skeleton_resources/<id>/versions/<revision_id>` (facade `getSkeletonWorkflowVersion`),
++`GET /skeleton_resources` (workflow rows carry `published_revisions` count only). There is no
++list-versions route and no route that reads or writes a Code source file.
++
++## 2. Slices (owner's order; each slice stops at its checkpoint for independent review)
++
++### Slice 1 — Code (`code-01`)
++Files: `recipes_page/code_config.js` (new pure module: settings read/write, limits, problems),
++`detail_panel/code_section.js` (new: Runtime profile picker + probe, timeout/limits, Result schema
++fields, source, error note), `nodes/code_node.js` (new: fixed-height 3-line block + `+N lines`, expand
++trigger, header fallback below 0.5 zoom), `skeleton_node_catalog.js` (palette entry, icon `code`,
++ports in/out), `skeleton_graph_edits.js` (ADDABLE seed `{execution:{inputs:[],outputs:[]}}`, flow
++source/target types), `skeleton_canvas.js` (render + zoom/drag plumbing), `detail_panel.js` (routing),
++`node_identity.js`, `skeleton_result_roots.js` (code roots = declared schema root fields, closed when
++`additionalProperties:false`), `output_variables_section.js` PRODUCER_LABEL, `skeleton_resources.js`
++(python profile facade reads), tests beside each. BUILTIN touch, kept minimal and mirrored in tests:
++`flow_editor` needs a reactive zoom for the ≤ 0.5 fallback (optional `on_viewport_change` callback or
++equivalent) and a per-port anchor for "ports level with the header"; both are additive, default-off.
++Author flow to prove: add → pick runtime → set timeout → declare Result fields → bind inputs → export
++outputs → connect → save → reopen; malformed drafts (non-object schema, bad limits, stored unknown
++keys, unknown profile id) render and are reported, never coerced; store diagnostics land on the node.
++
++### Slice 2 — Workflow Call (`workflow-call-01`)
++`workflow_call_config.js`, `detail_panel/workflow_call_section.js` (workflow picker from the resource
++list filtered to `kind:"workflow"`, pinned revision read through `getSkeletonWorkflowVersion`, locked
++Input Variables from the callee Start's outputs, outputs from the callee End's outputs, "open
++read-only" through a new read-only drill frame), `nodes/workflow_call_node.js`, catalog/edits/canvas/
++identity/result-roots wiring. Revision selection is bounded by section 3 (G4).
++
++### Slice 3 — Hooks Pool (`hooks-pool-01`)
++`hooks_pool_config.js`, `detail_panel/hooks_pool_section.js` (list rows: order handle, event badge,
++tool matcher, pinned workflow; hook page: event, tool, workflow+revision, force approval, read-only
++returns contract as the wire defines it), `nodes/hooks_pool_node.js` (attach node, rows + `+N more`),
++attach rules (`ATTACH_POOL_TYPES` + `hooks_pool`), palette entry (`anchor`), identity, DetailPanel.
++
++## 3. Ticket/design vs runtime — differences found before implementation (reported, not patched in UI)
++
++- **G1 Code source text.** The runtime stores `source:{kind:"file", path}` and resolves `path`
++  under the *run's* authorized workspace root (`skeleton_production_bindings.py:398`), only at run
++  time. The document holds no code text, and no route reads or writes such a file. The panel's code
++  editor and the canvas's three-line preview therefore have no source of truth today. Slice 1 builds
++  the block/viewer against a `code_source_text(node)` reader that returns null for file sources
++  (node falls back to its header; panel shows the path and says where the code is read from) and
++  records the gap for Codex. Decision for the owner: inline source in the document (contract
++  change), a store-owned source file + route, or path-only.
++- **G2 Code "On error".** `config.code` has no error policy, and nothing of a failed Code node is
++  published: measured on the pinned wheel (independent review, `runtime-result.json`), a return that
++  is not an object or does not match Result ends the run `failed` (`invalid_type` / `output_invalid`),
++  and an exception or a timeout ends it `outcome_unknown` (`handler_error`); `durable_execution.py:253`
++  refuses the error receipt before publication, so End is not reached and no downstream node runs.
++  (The first draft of this plan read the handler's internal `{result: null, error}` receipt as a
++  published shape — corrected under R-357-02.) The panel states the stop/unknown behaviour instead of
++  offering Fail-the-run/Continue.
++- **G3 Workflow Call "On error".** No policy field; a failed child fails the parent node
++  (`child_failed`). Stated, not offered.
++- **G4 Revision enumeration.** Only `published_revisions` (a count) and `GET …/versions/<id>` exist;
++  revision ids are `rev-<ordinal>-<digest16>` and are not listable. The picker can offer only ids it
++  learns (a publish answered in this sitting, or an id typed and verified through the version
++  route). The design's "v5 was published — Compare" needs a list route.
++- **G5 Locked inputs' required marker.** A callee Start declares output names, not required-ness;
++  the `*` in the design is not derivable. Names only; missing-value policy per row as elsewhere.
++- **G6 Hooks.** No `enabled`, no `name`, no failure policy (fail-closed is the only behaviour and
++  §7 forbids a UI fail-open toggle), tool matcher is one stable `tool_name` or all (no set), the
++  workflow is a pinned reference only (no embedded graph), and `force_approval` exists but is not
++  in the ticket. The panel shows what is stored; "disable" is not representable (remove instead);
++  the returns contract shows the wire's `continue{require_approval, arguments?}` / `block{reason}`
++  and `continue` / `replace{result}`, not the ticket's `modify` / `require_approval` names.
++- **G7 Workflow-graph node menu.** The native editor edits Agent documents only
++  (`skeleton_graph_edits.document_issue`, page `onGraphCommand` gated on `kind === "agent"`). The
++  acceptance item about a Workflow graph's menu cannot be exercised until Workflow authoring exists;
++  palette entries carry `graph_kinds` so the filter is ready.
++- **G8 Code node without `config.code`** passes `_validate_all` and fails only at run; the panel
++  reports the missing settings itself (as Tool Call does for `config.tool`).
++- **G9 FlowEditor** exposes no reactive zoom and centres ports along a side; both need small
++  additive BUILTIN changes (see slice 1). `mini_ui`'s flow_editor has neither either.
++
++## 4. Boundary contracts
++
++Producer: this builder (`code_config.js`, `workflow_call_config.js`, `hooks_pool_config.js`).
++Consumer: the pinned wheel's validators above through the real store (`save_draft`, `diagnose`,
++`preflight`). Admission CLOSED. **BC-357-001** Code config wire; **BC-357-002** Workflow Call
++reference wire + callee Start/End projection; **BC-357-003** Hooks Pool entry wire + attach grouping.
++Evidence plan per BC: capture real store answers on the fixed pair for seed/complete/malformed
++documents (`capture_*_store.py`, modelled on steps-352), freeze them as `*_capture.json`, assert the
++builder's emitted shapes against them key-set exactly, negative cases for unknown field / wrong
++variant / limits. **SEQ-357-001** add → configure → save → reopen → edit → save (edit token CAS)
++→ diagnose; cells: first save, second save, reopen cold, conflict. Run/preflight on the fixed pair
++is a `NOT_RUN` cell for a Code node until G1 gives it a source.
++
++## 4a. Slice 1 record (code-01)
++
++Measured on the fixed pair before writing (`code-01/out/code-store-capture.json`, frozen as
++`recipes_page/code_capture.json`): 23 stored shapes all save, round-trip and diagnose clean; only
++preflight refuses (`unknown_field` for `on_error`, `invalid_shape` for an inline source,
++`invalid_value` for limits, `invalid_schema`, `missing_field`, `profile_missing`); a seed without
++`config.code` passes preflight; an absolute source path passes preflight; a result root the schema
++does not declare passes preflight. Python profiles: built-in listed `bundled`, a named venv saved
++with `probe: {ok, version, implementation}`, refusals `invalid_path` / `profile_immutable` /
++`missing_runtime` / `profile_referenced`.
++
++Decisions taken (all within the owner's defaults): no value is written the author did not choose
++— each control writes its own key, `code_problems` names what is missing; the first declared Result
++field creates a closed object schema (the author may open it); the timeout is typed in whole
++seconds and stored in ms, the byte limits as bytes; the Runtime picker lists the store's profiles,
++shows a stored id the store no longer lists as "(not on this machine)", probes on request and can
++name a new Python (absolute executable only; the store probes before keeping); the canvas block,
++expand button and read-only viewer are built and driven by `code_source_text`, which answers "not
++here" for the file source the runtime stores today (G1), so the node shows the path until a text
++source exists; the viewer runs through the Tooltip engine, whose bubbles sit at `Z.TOOLTIP` (the
++engine's own layer, above `Z.POPOVER`; no hand-rolled layer); a press on the node closes the viewer
++and ignores the engine until the button is released; zoom is read from the editor's viewport ref on
++gesture end and after fit/reset (no FlowEditor API change); ports anchor at the header through a
++new additive `port.anchor` honoured by both the drawn dot and the edge endpoint.
++
++Changed existing behaviour: `result_roots_for("code")` is now knowable from the Result schema
++(the #352 test's "its own source returns" expectation updated); `FieldRow` is exported from
++`output_schema_section.js` for reuse; `native_step_ports("code")` carries `anchor: 27`.
++
++Not done in this slice (reported, not patched): a "View code" row in the node context menu (the
++native menu has no per-type rows yet); any Workflow-graph menu behaviour (G7); code text (G1).
++
++### 4b. Review corrections (code-02)
++
++R-357-01 a late `save_python_profile` reply selects the profile only while its request's intent is
++still live (form open for that request, section mounted) and writes one key against the document as
++it is then; Cancel, a newer request and unmount revoke it. R-357-02 On error copy, this plan and the
++module comment now say stop/unknown with nothing published. R-357-03 the Result JSON view is the
++author's choice: typing keeps the box, its text and focus; "Edit as fields" / "Edit as JSON" switch
++explicitly; an externally replaced document remounts the section. R-357-04 a non-list `artifacts`
++is shown raw with one "Remove artifacts" action that deletes the key; unreadable items inside a real
++list are shown raw and removable alone; nothing is normalized on the way in.
++
++## 5. Delegation assessment
++
++Slice 1: **not suitable** for a weaker model — the contract gaps above require judgement at every
++control and two BUILTIN changes. Slices 2–3 are reassessed after slice 1's review.
++
++## 6. Checkpoints
++
++After each slice: receipt (`receipt.json`: candidate tree, patch SHA, file list, red→green logs,
++mutation results, targeted + full-frontend results with baseline failures attributed, graph analysis,
++NOT_RUN list), `candidate.patch` vs `4117670f`, tracked/untracked lists, `heavy-jobs.md`, an English
++comment on #357 with the `release-start-ticket:v1` marker. Stop and wait for review.

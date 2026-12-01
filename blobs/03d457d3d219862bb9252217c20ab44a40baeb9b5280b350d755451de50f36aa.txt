@@ -1,0 +1,64 @@
+diff --git a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
+index 75f31b6d..796a243c 100644
+--- a/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
++++ b/src/SERVICEs/runtime_events/cancelled_interaction_settlement.js
+@@ -11,30 +11,37 @@ const text = (value) => (typeof value === "string" ? value.trim() : "");
+ const isObject = (value) =>
+   value !== null && typeof value === "object" && !Array.isArray(value);
+ 
++/* The current attempt and the original source are separate identities: a run
++   resumed after an earlier approval answers with its own attempt_id and the
++   root it continues as source_attempt_id. Each must match what Stop sent. */
+ export const admitDurableInteractionCancellation = (
+   response,
+-  { sessionId, attemptId, interactionId } = {},
++  { sessionId, attemptId, sourceAttemptId, interactionId } = {},
+ ) => {
+   const expectedSession = text(sessionId);
+   const expectedAttempt = text(attemptId);
++  const expectedSource = text(sourceAttemptId) || expectedAttempt;
+   const expectedInteraction = text(interactionId);
+   if (!isObject(response) || !expectedSession || !expectedAttempt || !expectedInteraction) {
+     return null;
+   }
++  const hasSource = Object.prototype.hasOwnProperty.call(response, "source_attempt_id");
+   if (
+     !["ok", "cancelled"].includes(text(response.status)) ||
+     text(response.state) !== "cancelled" ||
+     response.durable_interaction_cancelled !== true ||
+     text(response.execution_id) !== expectedSession ||
+     text(response.attempt_id) !== expectedAttempt ||
+-    (Object.prototype.hasOwnProperty.call(response, "source_attempt_id") &&
+-      text(response.source_attempt_id) !== expectedAttempt)
++    (hasSource
++      ? text(response.source_attempt_id) !== expectedSource
++      : expectedSource !== expectedAttempt)
+   ) {
+     return null;
+   }
+   return {
+     executionId: expectedSession,
+     attemptId: expectedAttempt,
++    sourceAttemptId: expectedSource,
+     interactionId: expectedInteraction,
+     reason: text(response.cancellation?.reason),
+   };
+@@ -75,7 +82,9 @@ export const settleCancelledInteraction = (messages, evidence, now = Date.now())
+   list.forEach((message, messageIndex) => {
+     if (
+       message?.role !== "assistant" ||
+-      text(message?.meta?.attemptId) !== evidence.attemptId ||
++      ![evidence.attemptId, evidence.sourceAttemptId].includes(
++        text(message?.meta?.attemptId),
++      ) ||
+       (text(message?.meta?.executionSessionId) &&
+         text(message.meta.executionSessionId) !== evidence.executionId)
+     ) {
+@@ -125,6 +134,7 @@ export const settleCancelledInteraction = (messages, evidence, now = Date.now())
+       confirmation_id: evidence.interactionId,
+       execution_id: evidence.executionId,
+       attempt_id: evidence.attemptId,
++      source_attempt_id: evidence.sourceAttemptId,
+       reason: evidence.reason,
+       durable_interaction_cancelled: true,
+       synthetic: true,

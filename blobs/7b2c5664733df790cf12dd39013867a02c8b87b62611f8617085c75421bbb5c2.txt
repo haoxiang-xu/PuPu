@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
+index 5e92993d..29dba394 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
+@@ -1,5 +1,6 @@
+ /* eslint-disable testing-library/no-container, testing-library/no-node-access -- Port gestures use the actual shared editor. */
+ import React from "react";
++import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
+ import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+ import { ConfigContext } from "../../../CONTAINERs/config/context";
+ import SkeletonResourcePage from "./skeleton_resource_page";
+@@ -11,6 +12,8 @@ import { CAPTURED_DUPLICATE_ENTRIES } from "./recipes_page/skeleton_drill_identi
+ import { openAddNode, pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
++/* The editor speaks v2 only (#357 G1); these mocks are graph-only. */
++install_legacy_store_bridge(api.unchain);
+ const draft = { id: "native-tool-page", name: "Tool authoring" };
+ const stored = (document) => ({ ...Object.fromEntries(RESOURCE_RESULT_KEYS.map((key) => [key, key === "diagnostics" ? [] : null])), document, id: document.id, kind: document.kind, name: document.name, edit_token: "saved-token" });
+ const show = async () => {

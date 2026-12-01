@@ -1,0 +1,147 @@
+diff --git a/docs/implementation/native-agents-explorer.md b/docs/implementation/native-agents-explorer.md
+new file mode 100644
+index 00000000..132184d7
+--- /dev/null
++++ b/docs/implementation/native-agents-explorer.md
+@@ -0,0 +1,141 @@
++# Agents side menu: back to the explorer (native Agents only)
++
++Status: implemented in the isolated clone `pupu-351-native-branch`, on top of
++the #351 Branch checkpoint. Not committed, not pushed. Evidence lives in
++`~/.codex/artifacts/pupu-356/356-parallel-dispatch-20261022/native-advanced/explorer-01/`.
++
++## Why
++
++The Agents page showed two stacked lists: a bare list of native Skeleton
++resources (added in #341) above the legacy recipe explorer. Every migrated
++recipe therefore appeared twice, and the native list had none of the
++explorer's folders, inline rename, drag or right-click menu. That contradicts
++design §8 item 1 ("list, create and switch use the existing side menu").
++
++Project-owner decisions, 2026-10-22:
++
++1. Go back to the explorer.
++2. List native resources only. A legacy recipe shows up once, as the Agent the
++   sidecar migrated it into.
++3. Carry the legacy folders over.
++
++## What the author sees
++
++- **One explorer**, the legacy one's look and behaviour: folders, inline name
++  rows, drag to reorder and nest, the same header buttons. Rows are native
++  Agents and Workflows, addressed by resource id.
++- **New Agent** opens an inline name row (in the folder it was asked from).
++  Enter opens an unsaved draft under a fresh opaque id; the draft row says
++  "unsaved" until the first save, after which the stored row replaces it.
++- **Right-click an Agent**: Rename, Duplicate, Archive. Archive replaces
++  Delete because the store keeps, and refuses to delete, any migrated or
++  referenced resource. An archived Agent moves to the **Archived** group and
++  comes back with **Restore**.
++- **Not migrated** lists a legacy recipe only when the store proves it has no
++  Agent for it (`resource_missing`), or when its migration could not be checked.
++  It opens in the old editor; the caption says the sidecar log has the reason.
++- With nothing open, the page opens the chat's default Agent: the single
++  active Agent named "Default", the same rule the store uses.
++
++Disabled items stay in the menu with the reason in the trailing slot:
++
++| Item | Disabled when | Trail |
++|---|---|---|
++| Rename | it is the open Agent and the editor has unsaved work | save first |
++| Archive | same as above | save first |
++| Archive | it is the chat default Agent | chat default |
++
++The Archive item has no icon: the icon manifest has no archive glyph, and
++hand-drawn icons are not allowed.
++
++## Boundaries
++
++### BC-E01 — folder tree persistence (`agent_folder_tree_v1`)
++
++- Producer: `SERVICEs/agent_resource_folders.js` (new) and the legacy writers
++  in `SERVICEs/agent_folder_storage.js`. Consumer: both, through
++  `getFolderState`.
++- Admission: **OPEN**. Every legacy writer reads the whole tree and writes it
++  back, so the new fields survive it. Main validates only the namespace name.
++- New fields, beside and never inside the legacy name-keyed ones:
++  - `resourceFolder`: resource id → folder id.
++  - `resourceOrder`: parent (`__root__` or folder id) → ordered resource ids
++    and `folder:<id>` entries.
++  - `resourceMigration`: `{version: 1, mapped, unresolved}` once the legacy
++    placement has been carried over.
++- Unknown or malformed values: non-record tables read as empty, non-array
++  orders are dropped. Id-keyed tables are read without a prototype
++  (`constructor` is a valid resource id).
++- Legacy `recipeFolder` / `itemOrder` are never written by the new code.
++
++### BC-E02 — legacy alias resolution (`POST /skeleton_resources/resolve`)
++
++- Producer: the sidecar route and `SkeletonResourceStore.resolve`. Consumer:
++  `migrateRecipeFoldersToResources` and the explorer's not-migrated check.
++- Request (**CLOSED**): `{legacy_name, source_scope: "user:agent_recipes"}`.
++- Answers, as measured from the real producer:
++
++| Status | Code | Meaning | Folder migration | Explorer |
++|---|---|---|---|---|
++| 200 | — | the migrated resource | place by its id | migrated: not listed again |
++| 404 | `resource_missing` | no Agent for this recipe | leave unplaced, record in `unresolved` | listed under Not migrated |
++| 409 | `legacy_name_ambiguous` | several sources share the name; each is its own Agent | leave unplaced, record in `unresolved` | migrated: its Agents are listed |
++| other | any | could not check | write nothing; a later visit retries | listed under Not migrated, checked again after the next successful library read |
++
++- No display-name matching anywhere.
++
++### BC-E03 — list, rename, duplicate, archive, restore
++
++Existing facade, preload and Main paths, unchanged. The explorer relies on the
++list summary keys `id, kind, name, archived, edit_token` and on `edit_conflict`
++(409) for a stale token.
++
++### BC-E04 — explorer ↔ Skeleton editor (in-process)
++
++`SkeletonResourcePage` gains an `onDirtyChange(boolean)` prop. After the
++explorer renames, archives or restores the open Agent, the page remounts the
++editor (`key`) so it re-reads the stored version and its new edit token.
++
++## SEQ-E01 — carrying the folders over
++
++Identity: the `agent_folder_tree_v1` namespace and `resourceMigration.version`.
++
++1. Initial: legacy placement only, no `resourceMigration`.
++2. First explorer mount with the library read and a resolver: each placed
++   recipe name is resolved once; placement is written by id;
++   `resourceMigration` is written.
++3. Second mount: `already`, no resolve calls.
++4. Retry: any failure other than 404/409 writes nothing, so the next mount
++   tries again.
++5. A placement the author made before the pass finished is kept.
++6. App restart: covered only through the localStorage fallback.
++
++## Acceptance
++
++| AC | What | Evidence |
++|---|---|---|
++| AC-E01 | One explorer of native Agents; selection by id | `agent_explorer.test.js` |
++| AC-E02 | Absent ≠ empty; a refusal is reported with retry; latest answer wins; unmount stops listening | `agent_explorer.test.js` |
++| AC-E03 | Real producer → strict consumer: migration, not-migrated group, rename, duplicate, archive, restore, stale token | `agent_explorer_producer.test.js` + capture |
++| AC-E04 | Folder migration once, by alias, never by name; 404/409 unplaced; other failures retry | `agent_resource_folders.test.js`, producer test |
++| AC-E05 | Drag writes id placement only | `agent_explorer.test.js`, `workflow_list.test.js` |
++| AC-E06 | Unsaved open Agent cannot be renamed/archived; rename of the open clean Agent re-reads it | `recipes_page_agent_explorer.test.js` |
++| AC-E07 | Default cannot be archived | `agent_explorer.test.js` |
++
++Negative evidence: twelve single-defect mutations (E1–E10, P1–P2) each turn the
++suites red and are restored byte-for-byte (`mutation-red-01.json`,
++`mutation-red-02.json`).
++
++## Not run
++
++- The settings SQLite bridge path for the new fields (only the localStorage
++  fallback is exercised) and a cold app restart: `NOT_RUN`.
++- The desktop app with real migrated user data: `NOT_RUN`.
++- Full frontend suite: `NOT_RUN`. The related directories were run.
++
++## Left as it was
++
++- `recipe_list.js` (the legacy recipe explorer) is no longer rendered by the
++  page; only its `RenameRow` is reused. Removing it is a separate cleanup.
++- Legacy-only actions that lived in its menu (new recipe, delete recipe) are no
++  longer offered on this page, per decision 2.

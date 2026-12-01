@@ -1,0 +1,75 @@
+import React,{useState} from "react";
+import {act,fireEvent,render,screen,waitFor,within} from "@testing-library/react";
+import {ConfigContext} from "../../../CONTAINERs/config/context";
+import {api} from "../../../SERVICEs/api";
+import WorkflowCallSection from "./recipes_page/detail_panel/workflow_call_section";
+import SkeletonResourcePage from "./skeleton_resource_page";
+import {pressCanvasNode} from "./recipes_page/skeleton_canvas_test_helpers";
+import {forget_workflow_versions,remember_workflow_version} from "./recipes_page/workflow_versions";
+jest.mock("../../../SERVICEs/api",()=>({api:{unchain:{}}}));
+const fs=require("fs"),root=process.env.WFC_REVIEW_ROOT;
+const data=JSON.parse(fs.readFileSync(`${root}/out/own-producer.json`,"utf8"));
+const mixed=JSON.parse(fs.readFileSync(`${root}/out/mixed-producer.json`,"utf8"));
+const clone=(x)=>JSON.parse(JSON.stringify(x));const call=(d)=>d.nodes.find((n)=>n.id==="call");
+let current,writes;
+function Harness({initial}){
+ const [document,setDocument]=useState(initial||clone(data.callers.whole.resource.document));current=document;
+ return <ConfigContext.Provider value={{theme:{}}}><WorkflowCallSection document={document} node={call(document)} isDark={false} onChange={(next)=>{writes.push(next);setDocument(next);}}/></ConfigContext.Provider>;
+}
+const ready=()=>waitFor(()=>expect(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox")).not.toBeDisabled());
+const input=(name)=>within(screen.getByTestId(`tool-call-argument-${name}`)).getByPlaceholderText("a value written here");
+const add=async(name)=>{
+ fireEvent.change(screen.getByPlaceholderText("another input name"),{target:{value:name}});
+ fireEvent.click(screen.getByRole("button",{name:"Add input"}));
+ fireEvent.click(within(screen.getByTestId(`tool-call-argument-${name}`)).getByText("Value"));
+ await act(async()=>{fireEvent.change(input(name),{target:{value:"hello"}});});
+};
+beforeEach(()=>{
+ writes=[];forget_workflow_versions();Object.keys(api.unchain).forEach((key)=>delete api.unchain[key]);
+ remember_workflow_version(clone(data.versions.whole.version));
+ api.unchain.listSkeletonResources=jest.fn().mockResolvedValue([...clone(data.list),...clone(mixed.list)]);
+ api.unchain.getManagedSkeletonResource=jest.fn().mockResolvedValue(clone(mixed.resource));
+ api.unchain.publishManagedSkeletonWorkflow=jest.fn().mockResolvedValue(clone(mixed.version));
+});
+test("an added whole-input name is drawn once after pinning a Workflow that names it",async()=>{
+ render(<Harness/>);await ready();await add("extra");
+ expect(screen.getAllByTestId("tool-call-argument-extra")).toHaveLength(1);
+ fireEvent.click(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox"));
+ const lists=screen.getAllByRole("listbox",{hidden:true});fireEvent.click(within(lists.at(-1)).getByText("review-mixed · 1 published",{exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:"Publish its current draft and pin it"}));
+ await waitFor(()=>expect(call(current).config.workflow.workflow_id).toBe("review-mixed"));
+ const rows=screen.getAllByTestId("tool-call-argument-extra");
+ fs.writeFileSync(`${root}/out/mixed-pin-observation.json`,JSON.stringify({workflow:call(current).config.workflow,stored:call(current).config.execution.inputs.filter((b)=>b.name==="extra"),rendered:rows.length,text:rows.map((row)=>row.textContent),valueBoxes:rows.map((row)=>within(row).queryAllByRole("textbox").map((x)=>x.value))},null,2));
+ expect(rows).toHaveLength(1);
+ expect(input("extra")).toHaveValue("hello");
+});
+test("control: Unset removes a newly added and stored whole-input row",async()=>{
+ render(<Harness/>);await ready();await add("extra");
+ fireEvent.click(within(screen.getByTestId("tool-call-argument-extra")).getByRole("button",{name:"Unset extra"}));
+ expect(screen.queryByTestId("tool-call-argument-extra")).toBeNull();
+ expect(call(current).config.execution.inputs).toEqual(call(data.callers.whole.resource.document).config.execution.inputs);
+});
+test("control: deleting an earlier stored input keeps the later whole-input editor",async()=>{
+ const initial=clone(data.callers.whole.resource.document);call(initial).config.execution.inputs.push({name:"keep",value:{kind:"literal",value:"stable"},missing:"error"});
+ render(<Harness initial={initial}/>);await ready();
+ const before=input("keep");await act(async()=>{before.focus();});
+ fireEvent.click(screen.getByRole("button",{name:"Unset unlisted"}));
+ const after=input("keep");expect(after).toBe(before);expect(after).toHaveFocus();expect(after).toHaveValue("stable");
+});
+test("real page: pinning a mixed whole-object revision does not draw a stored input twice",async()=>{
+ const aggregate=clone(data.callers.whole);
+ api.unchain.getManagedSkeletonResource.mockImplementation(async(id)=>clone(id===aggregate.resource.id?aggregate:mixed.resource));
+ api.unchain.listSkeletonKernelProfiles=jest.fn().mockResolvedValue({profiles:[],unavailable:[]});
+ api.unchain.listSkeletonPythonProfiles=jest.fn().mockResolvedValue({profiles:[]});
+ api.unchain.saveManagedSkeletonResource=jest.fn();
+ render(<ConfigContext.Provider value={{theme:{}}}><SkeletonResourcePage resourceId={aggregate.resource.id}/></ConfigContext.Provider>);
+ await screen.findByTestId("skeleton-node-start");pressCanvasNode("call");await screen.findByTestId("workflow-call-section");await ready();await add("extra");
+ fireEvent.click(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox"));
+ const lists=screen.getAllByRole("listbox",{hidden:true});fireEvent.click(within(lists.at(-1)).getByText("review-mixed · 1 published",{exact:true}));
+ fireEvent.click(screen.getByRole("button",{name:"Publish its current draft and pin it"}));
+ await waitFor(()=>expect(screen.getByTestId("workflow-call-pinned")).toHaveTextContent("review-mixed"));
+ await act(async()=>{await Promise.resolve();});
+ const rows=screen.getAllByTestId("tool-call-argument-extra");
+ fs.writeFileSync(`${root}/out/mixed-pin-page-observation.json`,JSON.stringify({pinned:screen.getByTestId("workflow-call-pinned").textContent,rendered:rows.length,valueBoxes:rows.map((row)=>within(row).queryAllByRole("textbox").map((x)=>x.value)),saveCalls:api.unchain.saveManagedSkeletonResource.mock.calls.length,saveState:screen.getByTestId("skeleton-save-state").textContent},null,2));
+ expect(rows).toHaveLength(1);expect(input("extra")).toHaveValue("hello");expect(api.unchain.saveManagedSkeletonResource).not.toHaveBeenCalled();
+});

@@ -1,0 +1,1 @@
+Manual acceptance instance inherits real user configuration and encrypted provider/MCP credentials. Never stage or upload this directory or user-data backup. Preserve any user-created conversations/configuration outside the clone before close cleanup. Candidate wheel and Python launcher remain pinned to ticket #411.

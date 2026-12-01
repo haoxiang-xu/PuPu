@@ -1,0 +1,198 @@
+// Build-time only. Read the canonical JSX as data; never import or evaluate it.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const ICON_COMPONENTS = Object.freeze({
+  arrow_down: 'ArrowDown',
+  tool: 'Tool',
+  folder_2: 'Folder2',
+  attachment: 'Attachment',
+  screenshot: 'ScreenShot',
+  link: 'Link',
+  more: 'More',
+  arrow_up: 'ArrowUp',
+  close: 'Close',
+  stop_mini_filled: 'StopMiniFilled'
+});
+const NUMBER_TOKEN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
+const PATH_ARITY = Object.freeze({ M: 2, L: 2, H: 1, V: 1, C: 6 });
+const sha256 = value => crypto.createHash('sha256').update(value).digest('hex');
+
+function readLiteralAttributes(text, allowed, label) {
+  const attributes = Object.create(null);
+  let offset = 0;
+  while (offset < text.length) {
+    const tail = text.slice(offset);
+    if (/^\s*$/.test(tail)) break;
+    const match = /^\s+([A-Za-z][A-Za-z0-9]*)\s*=\s*"([^"<>\r\n]*)"/.exec(tail);
+    if (!match || !allowed.includes(match[1]) || Object.hasOwn(attributes, match[1])) {
+      throw new Error(`${label}: unsupported or duplicate literal attribute`);
+    }
+    attributes[match[1]] = match[2];
+    offset += match[0].length;
+  }
+  return attributes;
+}
+
+function compileIconPath(data) {
+  if (typeof data !== 'string' || !data || data.length > 65536) throw new Error('Invalid icon path size');
+  const tokens = [];
+  let offset = 0;
+  let previousWasNumber = false;
+  while (offset < data.length) {
+    const whitespace = /^\s*/.exec(data.slice(offset))[0];
+    offset += whitespace.length;
+    if (offset === data.length) break;
+    if (data[offset] === ',') {
+      if (!previousWasNumber) throw new Error('Unexpected path comma');
+      offset += 1;
+      offset += /^\s*/.exec(data.slice(offset))[0].length;
+      if (!NUMBER_TOKEN.test(data.slice(offset))) throw new Error('Unexpected path comma');
+    }
+    const char = data[offset];
+    if ('MLHVCZ'.includes(char)) {
+      tokens.push(char);
+      previousWasNumber = false;
+      offset += 1;
+    } else {
+      const number = NUMBER_TOKEN.exec(data.slice(offset));
+      if (!number) throw new Error(`Unsupported icon path token at ${offset}`);
+      const value = Number(number[0]);
+      if (!Number.isFinite(value) || value < 0 || value > 24) throw new Error('Icon coordinate outside 24x24 viewBox');
+      tokens.push(value);
+      previousWasNumber = true;
+      offset += number[0].length;
+    }
+    if (tokens.length > 4096) throw new Error('Too many icon path tokens');
+  }
+  const instructions = [];
+  let index = 0;
+  let command = null;
+  let current = null;
+  let subpath = null;
+  let hasSegment = false;
+  while (index < tokens.length) {
+    if (typeof tokens[index] === 'string') command = tokens[index++];
+    if (!command) throw new Error('Path requires an initial move');
+    if (command === 'Z') {
+      if (!subpath || !hasSegment) throw new Error('Cannot close an empty icon subpath');
+      instructions.push({ op: 'close', values: [] });
+      current = subpath;
+      subpath = null;
+      command = null;
+      continue;
+    }
+    const arity = PATH_ARITY[command];
+    const values = tokens.slice(index, index + arity);
+    if (values.length !== arity || values.some(value => typeof value !== 'number')) throw new Error('Incomplete icon path command');
+    index += arity;
+    if (command === 'M') {
+      if (subpath) throw new Error('Icon subpaths must be explicitly closed');
+      current = values;
+      subpath = values;
+      hasSegment = false;
+      instructions.push({ op: 'move', values });
+      command = 'L'; // Additional SVG moveto pairs are lineto pairs.
+    } else {
+      if (!subpath || !current) throw new Error('Path requires an initial move');
+      if (command === 'C') {
+        current = values.slice(4);
+        instructions.push({ op: 'curve', values });
+      } else {
+        current = command === 'H' ? [values[0], current[1]] : command === 'V' ? [current[0], values[0]] : values;
+        instructions.push({ op: 'line', values: current });
+      }
+      hasSegment = true;
+    }
+  }
+  if (subpath || !instructions.length) throw new Error('Icon subpaths must be explicitly closed');
+  return instructions;
+}
+
+function extractPupuIcons(source) {
+  if (typeof source !== 'string' || Buffer.byteLength(source, 'utf8') > 2 * 1024 * 1024) throw new Error('Invalid icon manifest size');
+  const manifests = [...source.matchAll(/^const UISVGs = \{([\s\S]*?)^\};/gm)];
+  if (manifests.length !== 1) throw new Error('Expected one canonical UISVGs manifest');
+  return Object.entries(ICON_COMPONENTS).map(([id, component]) => {
+    const aliases = [...manifests[0][1].matchAll(new RegExp(`^\\s*${id}\\s*:\\s*([^\\n]*?)\\s*,?\\s*$`, 'gm'))];
+    if (aliases.length !== 1 || aliases[0][1].replace(/,$/, '') !== component) throw new Error(`Canonical alias changed: ${id}`);
+    const definitions = [...source.matchAll(new RegExp(`^const ${component} = \\(props\\) => \\(\\r?\\n([\\s\\S]*?)^\\);`, 'gm'))];
+    if (definitions.length !== 1) throw new Error(`Expected one constant component: ${component}`);
+    const svg = /^\s*<svg([^>]*)>([\s\S]*?)<\/svg>\s*$/.exec(definitions[0][1]);
+    if (!svg) throw new Error(`${id}: expected a constant SVG`);
+    const root = readLiteralAttributes(svg[1], ['xmlns', 'viewBox', 'fill', 'fillRule'], id);
+    if (root.xmlns !== 'http://www.w3.org/2000/svg' || root.viewBox !== '0 0 24 24' || root.fill !== 'currentColor') {
+      throw new Error(`${id}: expected a monochrome 24x24 SVG`);
+    }
+    if (root.fillRule && !['nonzero', 'evenodd'].includes(root.fillRule)) throw new Error(`${id}: unsupported fill rule`);
+    const paths = [];
+    let offset = 0;
+    while (offset < svg[2].length) {
+      const tail = svg[2].slice(offset);
+      if (/^\s*$/.test(tail)) break;
+      const element = /^\s*<path([^>]*)(?:\/\s*>|>\s*<\/path\s*>)/.exec(tail);
+      if (!element) throw new Error(`${id}: only constant filled paths are supported`);
+      const attributes = readLiteralAttributes(element[1], ['d', 'fill', 'fillRule'], id);
+      if (attributes.fill && attributes.fill !== 'currentColor') throw new Error(`${id}: unsupported path fill`);
+      const fillRule = attributes.fillRule || root.fillRule || 'nonzero';
+      if (!['nonzero', 'evenodd'].includes(fillRule)) throw new Error(`${id}: unsupported fill rule`);
+      paths.push({ data: attributes.d, fillRule, instructions: compileIconPath(attributes.d) });
+      if (paths.length > 16) throw new Error(`${id}: too many paths`);
+      offset += element[0].length;
+    }
+    if (!paths.length) throw new Error(`${id}: missing paths`);
+    return { id, component, paths };
+  });
+}
+
+function pathInstructionObjectiveC(instruction) {
+  const v = instruction.values;
+  if (instruction.op === 'move') return `[path moveToPoint:NSMakePoint(${v[0]}, ${v[1]})];`;
+  if (instruction.op === 'line') return `[path lineToPoint:NSMakePoint(${v[0]}, ${v[1]})];`;
+  if (instruction.op === 'curve') return `[path curveToPoint:NSMakePoint(${v[4]}, ${v[5]}) controlPoint1:NSMakePoint(${v[0]}, ${v[1]}) controlPoint2:NSMakePoint(${v[2]}, ${v[3]})];`;
+  return '[path closePath];';
+}
+
+function generatePupuIcons(options = {}) {
+  const manifestPath = options.manifestPath || path.resolve(__dirname, '../../src/BUILTIN_COMPONENTs/icon/icon_manifest.js');
+  if (!options.outputPath) throw new Error('A generated header outputPath is required');
+  const outputPath = path.resolve(options.outputPath);
+  const source = fs.readFileSync(manifestPath, 'utf8');
+  const icons = extractPupuIcons(source);
+  const manifestSHA256 = sha256(source);
+  const branches = icons.map((icon, index) => {
+    const paths = icon.paths.map(iconPath => [
+      '      {',
+      '        NSBezierPath *path = [NSBezierPath bezierPath];',
+      `        path.windingRule = ${iconPath.fillRule === 'evenodd' ? 'NSWindingRuleEvenOdd' : 'NSWindingRuleNonZero'};`,
+      ...iconPath.instructions.map(instruction => `        ${pathInstructionObjectiveC(instruction)}`),
+      '        [path fill];',
+      '      }'
+    ].join('\n')).join('\n');
+    return `    ${index ? 'else ' : ''}if ([assetID isEqualToString:@"${icon.id}"]) {\n${paths}\n    }`;
+  }).join('\n');
+  const header = `// Generated from src/BUILTIN_COMPONENTs/icon/icon_manifest.js. Do not edit.\n// Canonical manifest SHA256: ${manifestSHA256}\n#pragma once\n#import <AppKit/AppKit.h>\n#include <cmath>\n\nstatic NSImage *LGCreatePupuIcon(NSString *iconID, CGFloat side) {\n  if (![iconID isKindOfClass:[NSString class]] || !std::isfinite(side) || side <= 0 || side > 128) return nil;\n  NSString *assetID = [iconID copy];\n  BOOL known = ${icons.map(icon => `[assetID isEqualToString:@"${icon.id}"]`).join(' || ')};\n  if (!known) return nil;\n  NSImage *image = [NSImage imageWithSize:NSMakeSize(side, side) flipped:NO drawingHandler:^BOOL(NSRect rect) {\n    [NSGraphicsContext saveGraphicsState];\n    NSAffineTransform *transform = [NSAffineTransform transform];\n    [transform translateXBy:rect.origin.x yBy:rect.origin.y + rect.size.height];\n    [transform scaleXBy:rect.size.width / 24.0 yBy:-rect.size.height / 24.0];\n    [transform concat];\n    [[NSColor blackColor] setFill];\n${branches}\n    [NSGraphicsContext restoreGraphicsState];\n    return YES;\n  }];\n  [image setTemplate:YES];\n  return image;\n}\n`;
+  fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+  fs.writeFileSync(outputPath, header);
+  return {
+    outputPath,
+    manifestPath: path.resolve(manifestPath),
+    manifestSHA256,
+    headerSHA256: sha256(header),
+    icons: icons.map(icon => ({
+      id: icon.id,
+      component: icon.component,
+      pathSHA256: sha256(icon.paths.map(iconPath => iconPath.data).join('\n')),
+      pathCount: icon.paths.length,
+      instructionCount: icon.paths.reduce((count, iconPath) => count + iconPath.instructions.length, 0)
+    }))
+  };
+}
+
+if (require.main === module) {
+  if (process.argv.length !== 3) throw new Error('Usage: node pupu_icons.cjs OUTPUT_HEADER');
+  process.stdout.write(`${JSON.stringify(generatePupuIcons({ outputPath: process.argv[2] }), null, 2)}\n`);
+}
+
+module.exports = { ICON_COMPONENTS, compileIconPath, extractPupuIcons, generatePupuIcons };

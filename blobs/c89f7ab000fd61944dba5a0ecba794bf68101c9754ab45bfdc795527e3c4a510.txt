@@ -1,0 +1,415 @@
+/**
+ * Memory V2 P0 secret gate — precise range scanner.
+ *
+ * These tests exist to lock the property the whole gate rests on: every
+ * candidate's [start, end) is EXACT, derived arithmetically from the match
+ * offset rather than by searching for the value's text afterwards. The
+ * "duplicate value" cases below are the ones that would silently pass with an
+ * indexOf/split-join implementation while redacting the wrong span.
+ */
+import {
+  SECRET_CANDIDATE_MAX,
+  applySecretHandleRanges,
+  applySecretPlainRanges,
+  detectLikelySecretAssignment,
+  extractSecretCandidateValues,
+  normalizeSecretLabel,
+  scanOutgoingSecretText,
+} from "./secret_capture";
+
+const HANDLE = (n) => `pvh1_${String(n).repeat(64).slice(0, 64)}`;
+
+/* Every candidate's range must slice back to what the rule claims it found. */
+const sliceAll = (text, scan) =>
+  scan.candidates.map((candidate) => text.slice(candidate.start, candidate.end));
+
+describe("scanOutgoingSecretText — ranges", () => {
+  test("clean prose yields no candidates", () => {
+    const scan = scanOutgoingSecretText(
+      "Please remember to rotate the password policy next quarter.",
+    );
+    expect(scan).toEqual({ ok: true, candidates: [] });
+  });
+
+  test("assignment captures ONLY the value, not the key or separator", () => {
+    const text = "use a[REDACTED]lease";
+    const scan = scanOutgoingSecretText(text);
+    expect(scan.ok).toBe(true);
+    expect(sliceAll(text, scan)).toEqual(["abcd1234efgh"]);
+    expect(scan.candidates[0].kind).toBe("assignment");
+    expect(scan.candidates[0].label).toBe("API key");
+  });
+
+  test("quotes are excluded from the range", () => {
+    const text = 'config: { "password": "[REDACTED]" }';
+    const scan = scanOutgoingSecretText(text);
+    expect(sliceAll(text, scan)).toEqual(["hunter2abc999"]);
+    expect(scan.candidates[0].label).toBe("Password");
+  });
+
+  test("trailing sentence punctuation is excluded from the range", () => {
+    const text = "the t[REDACTED]hanks!";
+    const scan = scanOutgoingSecretText(text);
+    expect(sliceAll(text, scan)).toEqual(["abcd1234efgh"]);
+  });
+
+  test("a value that also appears elsewhere is located by offset, not by search", () => {
+    // The literal `abcd1234efgh` appears BEFORE the assignment as prose. A
+    // search-based implementation would redact the prose copy and leave the
+    // real credential in place.
+    const text = "abcd1234efgh is not the key; the real a[REDACTED]
+    const scan = scanOutgoingSecretText(text);
+    expect(scan.candidates).toHaveLength(1);
+    expect(scan.candidates[0].start).toBe(text.lastIndexOf("abcd1234efgh"));
+    expect(scan.candidates[0].end).toBe(text.length);
+  });
+
+  test("UTF-16 offsets survive astral-plane characters before the match", () => {
+    const text = "🔐🔑 emoji prefix a[REDACTED]
+    const scan = scanOutgoingSecretText(text);
+    expect(sliceAll(text, scan)).toEqual(["abcd1234efgh"]);
+    // Emoji are surrogate PAIRS: the offset must count code units, not chars.
+    expect(text.slice(0, scan.candidates[0].start)).toContain("🔐🔑");
+  });
+
+  test("known tokens capture the WHOLE token", () => {
+    const text = `deploy with ghp_${"a".repeat(24)} now`;
+    const scan = scanOutgoingSecretText(text);
+    expect(sliceAll(text, scan)).toEqual([`ghp_${"a".repeat(24)}`]);
+    expect(scan.candidates[0].kind).toBe("known_token");
+    expect(scan.candidates[0].label).toBe("GitHub token");
+  });
+
+  test("PEM captures the complete BEGIN..END block", () => {
+    const body = "MIIBOgIBAAJBAK\nabc123\n";
+    const text = `key:\n[REDACTED_PEM]\ndone`;
+    const scan = scanOutgoingSecretText(text);
+    expect(scan.ok).toBe(true);
+    expect(scan.candidates).toHaveLength(1);
+    expect(scan.candidates[0].kind).toBe("pem");
+    const captured = text.slice(
+      scan.candidates[0].start,
+      scan.candidates[0].end,
+    );
+    expect(captured.startsWith("[REDACTED_PEM_HEADER]")).toBe(true);
+    expect(captured.endsWith("-----END RSA PRIVATE KEY-----")).toBe(true);
+    expect(captured).toContain(body.trim());
+  });
+
+  test("an unterminated PEM block fails closed as ambiguous", () => {
+    const scan = scanOutgoingSecretText(
+      "[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]
+[REDACTED_PEM]'s regex state", () => {
+    const text = `a[REDACTED]nd ghp_${"d".repeat(24)}`;
+    expect(detectLikelySecretAssignment(text)).toBe(true);
+    scanOutgoingSecretText(text);
+    expect(detectLikelySecretAssignment(text)).toBe(true);
+    scanOutgoingSecretText("nothing here");
+    expect(detectLikelySecretAssignment(text)).toBe(true);
+  });
+});
+
+describe("extractSecretCandidateValues", () => {
+  test("slices exactly the candidate ranges", () => {
+    const text = "a[REDACTED]nd password: zzzz9999yyyy";
+    const scan = scanOutgoingSecretText(text);
+    expect(extractSecretCandidateValues(text, scan.candidates)).toEqual([
+      "abcd1234efgh",
+      "zzzz9999yyyy",
+    ]);
+  });
+});
+
+describe("applySecretHandleRanges", () => {
+  test("replaces each range with its marker and keeps everything else byte-identical", () => {
+    const text = "use a[REDACTED]lease";
+    const scan = scanOutgoingSecretText(text);
+    const out = applySecretHandleRanges(text, scan.candidates, [HANDLE(1)]);
+    expect(out).toBe(
+      `use api_key=<secret-handle label="API key" handle="${HANDLE(1)}"/> please`,
+    );
+    expect(out).not.toContain("abcd1234efgh");
+  });
+
+  test("replaces multiple ranges in order", () => {
+    const text = "a[REDACTED]hen password: zzzz9999yyyy end";
+    const scan = scanOutgoingSecretText(text);
+    const out = applySecretHandleRanges(text, scan.candidates, [
+      HANDLE(1),
+      HANDLE(2),
+    ]);
+    expect(out).toContain(`handle="${HANDLE(1)}"`);
+    expect(out).toContain(`handle="${HANDLE(2)}"`);
+    expect(out).toContain(" then ");
+    expect(out.endsWith(" end")).toBe(true);
+    expect(out).not.toContain("abcd1234efgh");
+    expect(out).not.toContain("zzzz9999yyyy");
+  });
+
+  test("returns null (fail closed) when a handle is missing or blank", () => {
+    const text = "a[REDACTED]
+    const scan = scanOutgoingSecretText(text);
+    expect(applySecretHandleRanges(text, scan.candidates, [])).toBeNull();
+    expect(applySecretHandleRanges(text, scan.candidates, ["  "])).toBeNull();
+  });
+
+  test("returns null when ranges are out of bounds or out of order", () => {
+    const text = "a[REDACTED]
+    expect(
+      applySecretHandleRanges(
+        text,
+        [{ start: 0, end: text.length + 5, label: "x" }],
+        [HANDLE(1)],
+      ),
+    ).toBeNull();
+    expect(
+      applySecretHandleRanges(
+        text,
+        [
+          { start: 10, end: 14, label: "x" },
+          { start: 2, end: 6, label: "y" },
+        ],
+        [HANDLE(1), HANDLE(2)],
+      ),
+    ).toBeNull();
+  });
+
+  test("the marker label is XML-escaped so a name cannot break out of the tag", () => {
+    const text = "a[REDACTED]
+    const scan = scanOutgoingSecretText(text);
+    const out = applySecretHandleRanges(
+      text,
+      scan.candidates.map((c) => ({ ...c, label: 'a"><b>' })),
+      [HANDLE(1)],
+    );
+    expect(out).toContain("&quot;&gt;&lt;b&gt;");
+    expect(out).not.toContain('label="a"><b>"');
+  });
+});
+
+describe("applySecretHandleRanges — explicit spans", () => {
+  test("an explicit block is replaced whole: no wrapper, no value", () => {
+    const text = "use {{secret:API key}}sk-live-PLAINTEXT-99{{/secret}} now";
+    const scan = scanOutgoingSecretText(text);
+    const out = applySecretHandleRanges(text, scan.candidates, [HANDLE(1)]);
+    expect(out).toBe(
+      `use <secret-handle label="API key" handle="${HANDLE(1)}"/> now`,
+    );
+    expect(out).not.toContain("sk-live-PLAINTEXT-99");
+    expect(out).not.toContain("{{secret:");
+    expect(out).not.toContain("{{/secret}}");
+  });
+});
+
+describe("applySecretPlainRanges", () => {
+  test("strips the wrapper but keeps the value the user approved", () => {
+    const text = "use {{secret:API key}}sk-live-PLAINTEXT-99{{/secret}} now";
+    const scan = scanOutgoingSecretText(text);
+    const out = applySecretPlainRanges(text, scan.candidates);
+    expect(out).toBe("use sk-live-PLAINTEXT-99 now");
+    expect(out).not.toContain("{{secret:");
+    expect(out).not.toContain("{{/secret}}");
+  });
+
+  test("a heuristic-only message is returned byte-identical", () => {
+    const text = "my a[REDACTED]lease";
+    const scan = scanOutgoingSecretText(text);
+    expect(applySecretPlainRanges(text, scan.candidates)).toBe(text);
+  });
+
+  test("mixed explicit + heuristic keeps both values and drops both wrappers", () => {
+    const text =
+      "a {{secret:One}}zzzz9999yyyy{{/secret}} b a[REDACTED]";
+    const scan = scanOutgoingSecretText(text);
+    expect(applySecretPlainRanges(text, scan.candidates)).toBe(
+      "a zzzz9999yyyy b a[REDACTED]",
+    );
+  });
+
+  test("no candidates leaves the text untouched", () => {
+    expect(applySecretPlainRanges("plain words", [])).toBe("plain words");
+  });
+
+  test("returns null (fail closed) on out-of-bounds or out-of-order ranges", () => {
+    const text = "a[REDACTED]
+    expect(
+      applySecretPlainRanges(text, [{ start: 0, end: text.length + 5 }]),
+    ).toBeNull();
+    expect(
+      applySecretPlainRanges(text, [
+        { start: 10, end: 14 },
+        { start: 2, end: 6 },
+      ]),
+    ).toBeNull();
+    // A value span that escapes its own replacement span is rejected too.
+    expect(
+      applySecretPlainRanges(text, [
+        { start: 2, end: 6, valueStart: 2, valueEnd: 9 },
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe("normalizeSecretLabel", () => {
+  test("trims and NFC-normalizes", () => {
+    expect(normalizeSecretLabel("  My Key  ")).toBe("My Key");
+    expect(normalizeSecretLabel("é")).toBe("é");
+  });
+
+  test("rejects empty, control-bearing, and oversized names", () => {
+    expect(normalizeSecretLabel("   ")).toBe("");
+    expect(normalizeSecretLabel("ab")).toBe("");
+    expect(normalizeSecretLabel("x".repeat(121))).toBe("");
+    expect(normalizeSecretLabel(null)).toBe("");
+  });
+});

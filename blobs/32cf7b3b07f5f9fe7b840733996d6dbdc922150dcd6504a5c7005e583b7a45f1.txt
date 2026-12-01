@@ -1,0 +1,33 @@
+diff --git a/electron/main/services/unchain/managed_code_transport.js b/electron/main/services/unchain/managed_code_transport.js
+index 5cf1309..9edcdcd 100644
+--- a/electron/main/services/unchain/managed_code_transport.js
++++ b/electron/main/services/unchain/managed_code_transport.js
+@@ -20,15 +20,22 @@ const atCode = (document, path) => {
+   let value = document;
+   for (let i = 0; i < path.length - 2; i += 7) {
+     if (path[i] !== 'nodes' || !Number.isSafeInteger(path[i + 1]) || path[i + 1] < 0 ||
+-        path[i + 2] !== 'config' || path[i + 3] !== 'subagents' || !Number.isSafeInteger(path[i + 4]) || path[i + 4] < 0 ||
+-        path[i + 5] !== 'source' || path[i + 6] !== 'document') fail();
+-    const node = value?.nodes?.[path[i + 1]], entry = node?.config?.subagents?.[path[i + 4]];
+-    if (node?.type !== 'subagent_pool' || entry?.source?.kind !== 'embedded') fail();
+-    value = entry.source.document;
++        path[i + 2] !== 'config' || !Number.isSafeInteger(path[i + 4]) || path[i + 4] < 0 ||
++        path[i + 6] !== 'document' || !Array.isArray(value?.nodes)) fail();
++    const node = value.nodes[path[i + 1]];
++    const subagent = node?.type === 'subagent_pool' && path[i + 3] === 'subagents' && path[i + 5] === 'source';
++    const hook = node?.type === 'hooks_pool' && path[i + 3] === 'hooks' && path[i + 5] === 'workflow';
++    if (!subagent && !hook) fail();
++    const entries = subagent ? node.config?.subagents : node.config?.hooks;
++    if (!Array.isArray(entries)) fail();
++    const entry = entries[path[i + 4]], source = subagent ? entry?.source : entry?.workflow;
++    if (source?.kind !== 'embedded') fail();
++    value = source.document;
+   }
+   const last = path.length - 2;
+   if (path[last] !== 'nodes' || !Number.isSafeInteger(path[last + 1]) || path[last + 1] < 0) fail();
+-  const node = value?.nodes?.[path[last + 1]];
++  if (!Array.isArray(value?.nodes)) fail();
++  const node = value.nodes[path[last + 1]];
+   if (node?.type !== 'code') fail();
+   return node;
+ };

@@ -1,0 +1,526 @@
+diff --git a/scripts/release-qa/run-plugin-contract-probe.mjs b/scripts/release-qa/run-plugin-contract-probe.mjs
+new file mode 100644
+index 00000000..8ad022b4
+--- /dev/null
++++ b/scripts/release-qa/run-plugin-contract-probe.mjs
+@@ -0,0 +1,520 @@
++#!/usr/bin/env node
++
++import crypto from "node:crypto";
++import fs from "node:fs";
++import os from "node:os";
++import path from "node:path";
++import process from "node:process";
++import { spawn, spawnSync } from "node:child_process";
++import { fileURLToPath } from "node:url";
++import { createRequire } from "node:module";
++
++import asar from "@electron/asar";
++import { readAndVerifyUnchainArtifactEvidence } from "./unchain-artifact.mjs";
++
++const require = createRequire(import.meta.url);
++const { parseTree } = require("jsonc-parser");
++const SHA256 = /^sha256:[0-9a-f]{64}$/;
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
++const MAX_REPORT_BYTES = 1024 * 1024;
++const MAX_DETAIL_BYTES = 16384;
++const LOG_BYTES = 32768;
++const REQUIRED_CASES = new Set([
++  "normal_twice", "cancel_before_commit", "cancel_after_commit", "reply_drop_query",
++  "broker_restart_query", "duplicate_conflict", "strict_admission", "stale_scope",
++  "worker_frame_identity", "worker_environment", "unsupported_modes",
++]);
++const EXPECTED_KEYS = [
++  "runId", "appPid", "appVersion", "appAsarSha256", "appExecutableSha256",
++  "sidecarSha256", "wheelSha256", "runtimeManifestDigest", "profileDigest",
++];
++const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
++
++const exactKeys = (value, keys, label) => {
++  if (!value || typeof value !== "object" || Array.isArray(value) ||
++      JSON.stringify(Object.keys(value).sort()) !== JSON.stringify([...keys].sort())) {
++    throw new Error(`${label} must contain exactly the defined keys`);
++  }
++};
++const positiveInteger = (value, label) => {
++  if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${label} must be a positive integer`);
++};
++const scalarString = (value, maxBytes, label) => {
++  if (typeof value !== "string" || Buffer.byteLength(value, "utf8") > maxBytes) {
++    throw new Error(`${label} is not a bounded string`);
++  }
++  for (let i = 0; i < value.length; i += 1) {
++    const current = value.charCodeAt(i);
++    if (current >= 0xd800 && current <= 0xdbff) {
++      const next = value.charCodeAt(i + 1);
++      if (!(next >= 0xdc00 && next <= 0xdfff)) throw new Error(`${label} contains a lone surrogate`);
++      i += 1;
++    } else if (current >= 0xdc00 && current <= 0xdfff) {
++      throw new Error(`${label} contains a lone surrogate`);
++    }
++  }
++};
++const boundedJson = (value, depth = 0, maxCollectionMembers = 1024) => {
++  if (depth > 32) throw new Error("JSON depth exceeds 32");
++  if (value === null || typeof value === "boolean") return;
++  if (typeof value === "string") { scalarString(value, MAX_REPORT_BYTES, "JSON string"); return; }
++  if (typeof value === "number") {
++    if (!Number.isFinite(value) || (Number.isInteger(value) && !Number.isSafeInteger(value))) {
++      throw new Error("JSON number must be finite and any integer must be safe");
++    }
++    return;
++  }
++  if (typeof value !== "object") throw new Error("Unsupported JSON value");
++  const entries = Array.isArray(value) ? value.map((item, index) => [String(index), item]) : Object.entries(value);
++  if (entries.length > maxCollectionMembers) throw new Error(`JSON collection exceeds ${maxCollectionMembers} members`);
++  for (const [key, item] of entries) {
++    scalarString(key, MAX_REPORT_BYTES, "JSON key");
++    boundedJson(item, depth + 1, maxCollectionMembers);
++  }
++};
++
++export function parsePluginProbeArguments(argv) {
++  const allowed = new Map([["--dmg", "dmgPath"], ["--wheel-evidence", "wheelEvidencePath"], ["--out-dir", "outDir"]]);
++  const result = {};
++  for (let i = 0; i < argv.length; i += 2) {
++    const key = allowed.get(argv[i]);
++    if (!key) throw new Error(`unknown argument ${argv[i]}`);
++    if (Object.hasOwn(result, key)) throw new Error(`duplicate argument ${argv[i]}`);
++    const value = argv[i + 1];
++    if (typeof value !== "string" || !value || value.startsWith("--") || value.includes("\0")) {
++      throw new Error(`value required for ${argv[i]}`);
++    }
++    result[key] = path.resolve(value);
++  }
++  for (const key of allowed.values()) if (!result[key]) throw new Error(`${key} is required`);
++  return result;
++}
++
++export function buildPluginProbeEnvironment({ isolatedHome, tempDir, sourceEnv = process.env }) {
++  const environment = {
++    PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
++    HOME: isolatedHome,
++    TMPDIR: `${tempDir}${path.sep}`,
++    NODE_ENV: "production",
++    PUPU_TEST_API_DISABLE: "1",
++    PYTHONNOUSERSITE: "1",
++    PYTHONDONTWRITEBYTECODE: "1",
++    PYTHONIOENCODING: "utf-8",
++    PYTHONUTF8: "1",
++  };
++  for (const key of ["LANG", "LC_CTYPE", "TZ"]) {
++    if (/^[A-Za-z0-9_.@+/-]{1,64}$/.test(sourceEnv[key] || "")) environment[key] = sourceEnv[key];
++  }
++  return environment;
++}
++
++const parseStrictJsonBytes = (bytes, label) => {
++  if (bytes.length > MAX_REPORT_BYTES) throw new Error(`${label} exceeds report byte limit`);
++  let text;
++  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
++  catch { throw new Error(`${label} is not valid UTF-8`); }
++  const errors = [];
++  let tree;
++  try { tree = parseTree(text, errors, { allowTrailingComma: false, disallowComments: true }); }
++  catch { throw new Error(`${label} exceeds JSON parser limits`); }
++  if (!tree || errors.length) throw new Error(`${label} is not strict JSON`);
++  const visit = (node) => {
++    if (node.type === "object") {
++      const seen = new Set();
++      for (const property of node.children || []) {
++        const name = property.children[0].value;
++        if (seen.has(name)) throw new Error(`${label} has duplicate JSON keys`);
++        seen.add(name);
++      }
++    }
++    for (const child of node.children || []) visit(child);
++  };
++  visit(tree);
++  const value = JSON.parse(text);
++  boundedJson(value);
++  return value;
++};
++
++export function readPluginProbeJson(filePath) {
++  const stat = fs.lstatSync(filePath);
++  if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_REPORT_BYTES) {
++    throw new Error("Report must be a bounded regular file");
++  }
++  return parseStrictJsonBytes(fs.readFileSync(filePath), path.basename(filePath));
++}
++
++export function computePluginProbeProfileDigest(contract) {
++  boundedJson(contract);
++  const canonical = (value) => {
++    if (Array.isArray(value)) return value.map(canonical);
++    if (value && typeof value === "object") {
++      return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));
++    }
++    return value;
++  };
++  return `sha256:${crypto.createHash("sha256").update(JSON.stringify(canonical(contract)), "utf8").digest("hex")}`;
++}
++
++export function validatePluginContractProbeReport(report, expected) {
++  exactKeys(expected, EXPECTED_KEYS, "independent expected identity");
++  if (!UUID.test(expected.runId)) throw new Error("Expected runId must be a UUID v4");
++  positiveInteger(expected.appPid, "expected appPid");
++  scalarString(expected.appVersion, 128, "expected app version");
++  if (!expected.appVersion.trim()) throw new Error("Expected app version must be present");
++  for (const key of EXPECTED_KEYS.filter((key) => key.endsWith("Sha256") || key.endsWith("Digest"))) {
++    if (!SHA256.test(expected[key])) throw new Error(`Expected ${key} must be a SHA-256`);
++  }
++  exactKeys(report, ["schema", "runId", "platform", "mode", "profile", "artifacts", "transport", "runtime", "cases", "cleanup", "status"], "app report");
++  if (report.schema !== "pupu.plugin_contract_probe.v1" || report.platform !== "darwin-arm64" || report.mode !== "packaged") {
++    throw new Error("App report must identify the packaged macOS arm64 probe");
++  }
++  if (report.runId !== expected.runId) throw new Error("App report runId mismatch");
++  exactKeys(report.profile, ["version", "digest"], "profile");
++  if (report.profile.version !== "1.0.0" || report.profile.digest !== expected.profileDigest) throw new Error("Profile digest/version mismatch");
++  const artifactKeys = ["appVersion", "appAsarSha256", "appExecutableSha256", "sidecarSha256", "wheelSha256", "runtimeManifestDigest"];
++  exactKeys(report.artifacts, artifactKeys, "artifacts");
++  for (const key of artifactKeys) if (report.artifacts[key] !== expected[key]) throw new Error(`Actual artifact ${key} mismatch`);
++  exactKeys(report.transport, ["hostBinding", "workerBinding", "loopbackOnly", "frameBytes"], "transport");
++  if (report.transport.hostBinding !== "http-loopback-v1" || report.transport.workerBinding !== "be32-json-pipe-v1" ||
++      report.transport.loopbackOnly !== true || report.transport.frameBytes !== 262144) throw new Error("Transport contract mismatch");
++  exactKeys(report.runtime, ["appPid", "controllerPids", "workerPids", "modelApiCalls", "agentRuns", "importedUnchainVersion"], "runtime");
++  if (report.runtime.appPid !== expected.appPid) throw new Error("Actual appPid mismatch");
++  if (report.runtime.modelApiCalls !== 0) throw new Error("Probe must use zero model API calls");
++  positiveInteger(report.runtime.agentRuns, "agentRuns");
++  scalarString(report.runtime.importedUnchainVersion, 128, "importedUnchainVersion");
++  if (!report.runtime.importedUnchainVersion.trim()) throw new Error("importedUnchainVersion must be present");
++  const reportedPids = new Set([report.runtime.appPid]);
++  for (const key of ["controllerPids", "workerPids"]) {
++    const pids = report.runtime[key];
++    if (!Array.isArray(pids) || !pids.length || pids.length > 128) throw new Error(`${key} must contain bounded PID evidence`);
++    for (const pid of pids) {
++      positiveInteger(pid, key);
++      if (reportedPids.has(pid)) throw new Error("Reported PID identities must be unique");
++      reportedPids.add(pid);
++    }
++  }
++  if (!Array.isArray(report.cases) || report.cases.length !== REQUIRED_CASES.size) throw new Error("App report case set is incomplete");
++  const seen = new Set();
++  for (const entry of report.cases) {
++    exactKeys(entry, ["name", "passed", "assertions", "detail"], "case");
++    if (!REQUIRED_CASES.has(entry.name) || seen.has(entry.name)) throw new Error("App report case set has an unknown or duplicate case");
++    seen.add(entry.name);
++    if (entry.passed !== true) throw new Error(`Probe case ${entry.name} did not pass`);
++    positiveInteger(entry.assertions, `case ${entry.name} assertions`);
++    boundedJson(entry.detail, 0, 256);
++    if (Buffer.byteLength(JSON.stringify(entry.detail), "utf8") > MAX_DETAIL_BYTES) throw new Error("Case detail exceeds its byte limit");
++  }
++  exactKeys(report.cleanup, ["brokersClosed", "childrenReaped"], "cleanup");
++  if (report.cleanup.brokersClosed !== true || report.cleanup.childrenReaped !== true) throw new Error("App cleanup must complete");
++  if (report.status !== "PASS") throw new Error("App probe status did not pass");
++  return report;
++}
++
++export function collectOwnedProbePids(observations, appPid) {
++  const owned = new Set([appPid]);
++  let changed = true;
++  while (changed) {
++    changed = false;
++    for (const row of observations) {
++      if (owned.has(row.ppid) && !owned.has(row.pid)) { owned.add(row.pid); changed = true; }
++    }
++  }
++  return owned;
++}
++
++export function validatePluginProbeProcessEvidence(report, { appPid, sidecarPath, observations }) {
++  if (report.runtime.appPid !== appPid) throw new Error("Observed appPid mismatch");
++  const owned = collectOwnedProbePids(observations, appPid);
++  for (const pid of [...report.runtime.controllerPids, ...report.runtime.workerPids]) {
++    if (!owned.has(pid)) throw new Error("Reported child was not independently observed in the owned tree");
++    const row = observations.find((candidate) => candidate.pid === pid);
++    if (!row || row.executable !== sidecarPath) throw new Error("Reported child did not execute the exact installed sidecar");
++  }
++}
++
++export function sanitizePluginProbeDiagnostic(source) {
++  return String(source || "")
++    .replace(/\bBearer\s+[^\s"'<>]+/gi, "Bearer [redacted]")
++    .replace(/\b([A-Za-z0-9_-]*(?:token|secret|password|api[_-]?key|authorization|credential)[A-Za-z0-9_-]*\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi, "$1[redacted]")
++    .replace(/\bsk-[A-Za-z0-9_-]{20,}/g, "[redacted]")
++    .slice(-LOG_BYTES);
++}
++
++const runChecked = (command, args) => {
++  const result = spawnSync(command, args, {
++    encoding: "utf8", timeout: 60000, maxBuffer: MAX_REPORT_BYTES,
++    env: { PATH: "/usr/bin:/bin:/usr/sbin:/sbin", LANG: "en_US.UTF-8" },
++  });
++  if (result.error || result.status !== 0) {
++    throw new Error(`${path.basename(command)} failed: ${sanitizePluginProbeDiagnostic(result.stderr || result.error?.message || "command failed")}`);
++  }
++  return String(result.stdout || "").trim();
++};
++
++export const inspectPid = (pid, inspectProcess = spawnSync) => {
++  if (!Number.isSafeInteger(pid) || pid <= 1) return null;
++  const result = inspectProcess("/bin/ps", ["-p", String(pid), "-o", "ppid=,stat=,lstart=,comm="], {
++    encoding: "utf8", timeout: 2000, maxBuffer: 16384,
++    env: { PATH: "/usr/bin:/bin", LC_ALL: "C" },
++  });
++  if (result.status === 1) return null;
++  if (result.error || result.status !== 0) throw new Error("Could not inspect an owned probe process");
++  const match = String(result.stdout || "").trim().match(/^(\d+)\s+(\S+)\s+(.{24})\s+(.+)$/);
++  if (!match) throw new Error("Owned process identity could not be parsed");
++  // A zombie has no current executable; retain only earlier real OS observations.
++  if (match[2].includes("Z")) return null;
++  return { pid, ppid: Number(match[1]), startTime: match[3], executable: match[4] };
++};
++
++const childPids = (pid) => {
++  const result = spawnSync("/usr/bin/pgrep", ["-P", String(pid)], {
++    encoding: "utf8", timeout: 2000, maxBuffer: 16384,
++    env: { PATH: "/usr/bin:/bin" },
++  });
++  if (result.status === 1) return [];
++  if (result.error || result.status !== 0) throw new Error("Could not enumerate owned probe children");
++  return String(result.stdout || "").trim().split(/\s+/).filter(Boolean).map((value) => {
++    if (!/^\d+$/.test(value) || Number(value) <= 1) throw new Error("Invalid owned process identifier");
++    return Number(value);
++  });
++};
++
++const launchPackagedProbe = ({ executablePath, args, environment, timeoutMs = 120000 }) => {
++  const child = spawn(executablePath, args, { cwd: path.dirname(executablePath), env: environment, stdio: ["ignore", "pipe", "pipe"] });
++  const observations = new Map();
++  let stdout = Buffer.alloc(0); let stderr = Buffer.alloc(0); let outputTruncated = false;
++  let observationError = null; let spawnError = null;
++  const append = (previous, chunk) => {
++    const bytes = Buffer.concat([previous, chunk]);
++    if (bytes.length > LOG_BYTES) outputTruncated = true;
++    return bytes.subarray(Math.max(0, bytes.length - LOG_BYTES));
++  };
++  child.stdout?.on("data", (chunk) => { stdout = append(stdout, chunk); });
++  child.stderr?.on("data", (chunk) => { stderr = append(stderr, chunk); });
++  const observe = () => {
++    if (!child.pid) return;
++    const visit = (pid, expectedParent = null, depth = 0) => {
++      if (depth > 16 || observations.size > 256) throw new Error("Owned process-tree budget exceeded");
++      const row = inspectPid(pid);
++      if (!row || (expectedParent !== null && row.ppid !== expectedParent)) return;
++      observations.set(pid, row);
++      for (const nested of childPids(pid)) visit(nested, pid, depth + 1);
++    };
++    visit(child.pid);
++  };
++  try { observe(); } catch (error) { observationError = error.message; }
++  const monitor = setInterval(() => {
++    try { observe(); } catch (error) { observationError ||= error.message; }
++  }, 25);
++  const liveOwned = () => [...observations.values()].filter((row) => {
++    const current = inspectPid(row.pid);
++    return current && current.startTime === row.startTime && current.executable === row.executable;
++  });
++  const stopOwned = async () => {
++    for (const signal of ["SIGTERM", "SIGKILL"]) {
++      for (const row of liveOwned().reverse()) {
++        try { process.kill(row.pid, signal); } catch (error) { if (error.code !== "ESRCH") throw error; }
++      }
++      const deadline = Date.now() + 2000;
++      while (liveOwned().length && Date.now() < deadline) await pause(25);
++      if (!liveOwned().length) return;
++    }
++  };
++  const finished = (async () => {
++    let timer;
++    const exit = new Promise((resolve) => {
++      child.once("error", (error) => { spawnError = error.message; resolve({ error: true }); });
++      child.once("exit", (code, signal) => resolve({ code, signal }));
++    });
++    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ timeout: true }), timeoutMs); });
++    let result;
++    try {
++      result = await Promise.race([exit, timeout]);
++      clearTimeout(timer);
++      try { observe(); } catch (error) { observationError ||= error.message; }
++      if (!result.timeout && !result.error) {
++        const deadline = Date.now() + 2000;
++        while (liveOwned().length && Date.now() < deadline) await pause(25);
++      }
++      const residualBeforeCleanup = liveOwned().map((row) => row.pid);
++      if (result.timeout || result.error || residualBeforeCleanup.length) await stopOwned();
++      return {
++        exitCode: result.code ?? child.exitCode, signal: result.signal ?? child.signalCode,
++        timedOut: result.timeout === true, spawnError, observationError,
++        outputTruncated, residualBeforeCleanup,
++        stdout: sanitizePluginProbeDiagnostic(stdout.toString("utf8")),
++        stderr: sanitizePluginProbeDiagnostic(stderr.toString("utf8")),
++        observations: [...observations.values()], remainingOwnedPids: liveOwned().map((row) => row.pid),
++      };
++    } finally {
++      clearTimeout(timer); clearInterval(monitor);
++      if (liveOwned().length) await stopOwned();
++    }
++  })();
++  const abort = async () => {
++    try { observe(); } catch (error) { observationError ||= error.message; }
++    if (child.exitCode === null && child.signalCode === null) {
++      try { child.kill("SIGTERM"); } catch (error) { if (error.code !== "ESRCH") throw error; }
++    }
++    await stopOwned();
++  };
++  return { pid: child.pid, finished, abort };
++};
++
++const hashFile = async (filePath) => {
++  const hash = crypto.createHash("sha256");
++  for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
++  return `sha256:${hash.digest("hex")}`;
++};
++const requireRegular = (filePath, label) => {
++  const stat = fs.lstatSync(filePath);
++  if (!stat.isFile() || stat.isSymbolicLink()) throw new Error(`${label} must be a regular file`);
++  return filePath;
++};
++const requireInstalledFile = (appPath, filePath, label) => {
++  requireRegular(filePath, label);
++  const appRoot = fs.realpathSync(appPath);
++  const actual = fs.realpathSync(filePath);
++  if (!actual.startsWith(`${appRoot}${path.sep}`)) throw new Error(`${label} escapes outside the installed app`);
++  return filePath;
++};
++const writeJson = (filePath, value) => fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
++
++export async function runPluginContractProbe({ dmgPath, wheelEvidencePath, outDir }, {
++  platform = process.platform, runCommand = runChecked, launch = launchPackagedProbe,
++} = {}) {
++  if (platform !== "darwin") throw new Error("Installed plugin probe requires macOS");
++  dmgPath = path.resolve(dmgPath); wheelEvidencePath = path.resolve(wheelEvidencePath); outDir = path.resolve(outDir);
++  requireRegular(dmgPath, "DMG");
++  const inputEvidence = readPluginProbeJson(wheelEvidencePath);
++  const wheelName = inputEvidence?.artifact?.name;
++  if (typeof wheelName !== "string" || !wheelName.endsWith(".whl") ||
++      path.posix.basename(wheelName) !== wheelName || path.win32.basename(wheelName) !== wheelName || wheelName.includes("\0")) {
++    throw new Error("Wheel evidence artifact.name must be a wheel basename");
++  }
++  const wheelPath = requireRegular(path.join(path.dirname(wheelEvidencePath), wheelName), "wheel");
++  const evidence = readAndVerifyUnchainArtifactEvidence({ artifactPath: wheelPath, evidencePath: wheelEvidencePath });
++  const dmgSha256 = await hashFile(dmgPath);
++  if (fs.existsSync(outDir) || fs.lstatSync(path.dirname(outDir)).isSymbolicLink()) throw new Error("out-dir must be a new directory under a real parent");
++  fs.mkdirSync(outDir, { mode: 0o700 });
++  const tempRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "pupu-plugin-installed-"));
++  const mountPath = path.join(tempRoot, "mount");
++  const installRoot = path.join(tempRoot, "installed");
++  const isolatedHome = path.join(tempRoot, "home");
++  const userData = path.join(tempRoot, "user-data");
++  const tempDir = path.join(tempRoot, "temp");
++  const probeRoot = path.join(outDir, "probe-root");
++  for (const directory of [mountPath, installRoot, isolatedHome, userData, tempDir, probeRoot]) fs.mkdirSync(directory, { mode: 0o700 });
++  const runId = crypto.randomUUID();
++  writeJson(path.join(probeRoot, ".pupu-plugin-probe.json"), { schema: "pupu.plugin_probe_root.v1", runId });
++  let attachAttempted = false;
++  let failure = null;
++  let observation = null;
++  let launched = null;
++  const runnerReport = {
++    schema: "pupu.installed_plugin_contract_probe.v1", status: "FAIL", runId,
++    candidateClass: "diagnostic_local_unsigned",
++    inputs: { dmg: path.basename(dmgPath), dmgSha256, wheel: wheelName, wheelEvidence: path.basename(wheelEvidencePath) },
++    expected: null, appReportPath: "probe-root/report.json", processEvidence: [],
++    cleanup: { volumeDetached: false, installedCopyRemoved: false, ownedChildrenReaped: false },
++    limitations: ["Unsigned local macOS arm64 probe; not release signing/notarization qualification.", "Mock Chromium keychain and isolated profile; no real Keychain or model API test."],
++  };
++  try {
++    attachAttempted = true;
++    runCommand("/usr/bin/hdiutil", ["attach", "-readonly", "-nobrowse", "-mountpoint", mountPath, dmgPath]);
++    const applications = fs.readdirSync(mountPath, { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name.endsWith(".app"));
++    if (applications.length !== 1) throw new Error("DMG must contain exactly one real app bundle");
++    const appPath = path.join(installRoot, applications[0].name);
++    runCommand("/usr/bin/ditto", [path.join(mountPath, applications[0].name), appPath]);
++    if (!fs.lstatSync(appPath).isDirectory() || fs.lstatSync(appPath).isSymbolicLink()) throw new Error("Installed app must be a real directory");
++    const plist = requireInstalledFile(appPath, path.join(appPath, "Contents", "Info.plist"), "Info.plist");
++    const executableName = runCommand("/usr/bin/plutil", ["-extract", "CFBundleExecutable", "raw", "-o", "-", plist]);
++    if (!executableName || path.basename(executableName) !== executableName || /[\\/\x00-\x1f]/.test(executableName) || [".", ".."].includes(executableName)) {
++      throw new Error("Bundle executable must be a safe basename");
++    }
++    const appVersion = runCommand("/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist]);
++    scalarString(appVersion, 128, "app version");
++    if (!appVersion || /[\x00-\x1f]/.test(appVersion)) throw new Error("Bundle app version is invalid");
++    const resources = path.join(appPath, "Contents", "Resources");
++    const executablePath = requireInstalledFile(appPath, path.join(appPath, "Contents", "MacOS", executableName), "installed executable");
++    const asarPath = requireInstalledFile(appPath, path.join(resources, "app.asar"), "installed app.asar");
++    const sidecarPath = requireInstalledFile(appPath, path.join(resources, "unchain_runtime", "dist", "macos", "unchain-server"), "installed sidecar");
++    const contract = parseStrictJsonBytes(Buffer.from(asar.extractFile(asarPath, "electron/shared/plugin_host_contract_v1.json")), "installed contract artifact");
++    const [appAsarSha256, appExecutableSha256, sidecarSha256] = await Promise.all([asarPath, executablePath, sidecarPath].map(hashFile));
++    const expectedBase = { runId, appVersion, appAsarSha256, appExecutableSha256, sidecarSha256,
++      wheelSha256: evidence.artifact.sha256, runtimeManifestDigest: evidence.runtime_manifest.manifest_digest,
++      profileDigest: computePluginProbeProfileDigest(contract) };
++    const args = ["--plugin-contract-probe", "--plugin-probe-root", probeRoot,
++      "--plugin-probe-report", path.join(probeRoot, "report.json"),
++      `--user-data-dir=${userData}`, "--use-mock-keychain"];
++    launched = launch({ executablePath, args, environment: buildPluginProbeEnvironment({ isolatedHome, tempDir }) });
++    positiveInteger(launched?.pid, "spawned app PID");
++    const expected = { ...expectedBase, appPid: launched.pid };
++    writeJson(path.join(outDir, "expected.json"), expected);
++    runnerReport.expected = expected;
++    observation = await launched.finished;
++    runnerReport.processEvidence = observation.observations;
++    fs.writeFileSync(path.join(outDir, "diagnostics.log"),
++      `[stdout]\n${sanitizePluginProbeDiagnostic(observation.stdout)}\n[stderr]\n${sanitizePluginProbeDiagnostic(observation.stderr)}\n`, { mode: 0o600 });
++    if (observation.exitCode !== 0 || observation.signal || observation.timedOut || observation.spawnError || observation.observationError) {
++      throw new Error("Installed probe process did not complete successfully");
++    }
++    if (observation.remainingOwnedPids.length || observation.residualBeforeCleanup?.length) throw new Error("Installed app left owned processes after completion");
++    runnerReport.cleanup.ownedChildrenReaped = true;
++    const appReport = readPluginProbeJson(path.join(probeRoot, "report.json"));
++    validatePluginContractProbeReport(appReport, expected);
++    validatePluginProbeProcessEvidence(appReport, { appPid: launched.pid, sidecarPath, observations: observation.observations });
++    for (const [file, expectedHash] of [[executablePath, appExecutableSha256], [asarPath, appAsarSha256], [sidecarPath, sidecarSha256]]) {
++      requireInstalledFile(appPath, file, "installed payload");
++      if (await hashFile(file) !== expectedHash) throw new Error("Installed candidate bytes changed during execution");
++    }
++    if (await hashFile(wheelPath) !== evidence.artifact.sha256 || await hashFile(dmgPath) !== dmgSha256) {
++      throw new Error("Input artifact bytes changed during execution");
++    }
++    if (runCommand("/usr/bin/plutil", ["-extract", "CFBundleShortVersionString", "raw", "-o", "-", plist]) !== appVersion) {
++      throw new Error("Installed bundle version changed during execution");
++    }
++    runnerReport.status = "PASS";
++  } catch (error) {
++    failure = error;
++  } finally {
++    if (failure && launched) {
++      try {
++        await launched.abort?.();
++        observation = await launched.finished;
++        runnerReport.processEvidence = observation.observations;
++        runnerReport.cleanup.ownedChildrenReaped = observation.remainingOwnedPids.length === 0;
++      } catch (error) { runnerReport.cleanup.processCleanupError = sanitizePluginProbeDiagnostic(error.message).slice(0, 1024); }
++    }
++    if (attachAttempted) {
++      try {
++        try { runCommand("/usr/bin/hdiutil", ["detach", mountPath]); }
++        catch { runCommand("/usr/bin/hdiutil", ["detach", "-force", mountPath]); }
++        runnerReport.cleanup.volumeDetached = true;
++      } catch (error) { failure ||= error; }
++    }
++    if ((!attachAttempted || runnerReport.cleanup.volumeDetached) && (!launched || runnerReport.cleanup.ownedChildrenReaped)) {
++      try { fs.rmSync(tempRoot, { recursive: true, force: true }); runnerReport.cleanup.installedCopyRemoved = true; }
++      catch (error) { failure ||= error; }
++    } else {
++      runnerReport.retainedTemporaryRoot = tempRoot;
++    }
++    if (failure) {
++      runnerReport.status = "FAIL";
++      runnerReport.error = sanitizePluginProbeDiagnostic(failure.message).slice(0, 1024);
++    }
++    writeJson(path.join(outDir, "runner-report.json"), runnerReport);
++  }
++  if (failure) throw new Error(sanitizePluginProbeDiagnostic(failure.message));
++  return runnerReport;
++}
++
++if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
++  try {
++    const report = await runPluginContractProbe(parsePluginProbeArguments(process.argv.slice(2)));
++    console.log(`[plugin-probe] installed candidate ${report.status}; run=${report.runId}`);
++  } catch (error) {
++    console.error(`[plugin-probe] ${sanitizePluginProbeDiagnostic(error.message)}`);
++    process.exitCode = 1;
++  }
++}

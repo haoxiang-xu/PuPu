@@ -1,0 +1,7 @@
+diff --git a/electron/tests/preload/api_contract.test.js b/electron/tests/preload/api_contract.test.js
+new file mode 100644
+index 0000000..f61f593
+--- /dev/null
++++ b/electron/tests/preload/api_contract.test.js
+@@ -0,0 +1 @@
++require("./api_contract.test.cjs");

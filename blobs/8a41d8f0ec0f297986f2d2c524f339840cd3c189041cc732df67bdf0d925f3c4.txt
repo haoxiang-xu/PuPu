@@ -1,0 +1,24 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index dd2b87f..e1b43ca 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -296,6 +296,10 @@ class SkeletonResourceStore:
+             raise SkeletonResourceError(exc.code, exc.path, str(exc)) from exc
+         try:
+             require_skeleton_runtime()
++            if any(node['type'] == 'hooks_pool' and any('enabled' in hook for hook in node['config']['hooks'])
++                   for node in checked['nodes']):
++                from skeleton_hook_capability import hook_enable_capabilities
++                hook_enable_capabilities()
+         except SkeletonRuntimeCompatibilityError as exc:
+             raise SkeletonResourceError(
+                 exc.code, ("runtime_protocol_manifest",), str(exc), status=409,
+@@ -845,6 +849,8 @@ class SkeletonResourceStore:
+                     yield node["config"]["workflow"], config_path + ("workflow",)
+                 elif node["type"] == "hooks_pool":
+                     for hook_index, hook in enumerate(node["config"]["hooks"]):
++                        if hook.get("enabled") is False:
++                            continue
+                         yield hook["workflow"], config_path + ("hooks", hook_index, "workflow")
+ 
+         def visit(target_id: str, revision_id: str, *, depth: int,

@@ -1,0 +1,56 @@
+diff --git a/src/COMPONENTs/chat-bubble/trace_chain.js b/src/COMPONENTs/chat-bubble/trace_chain.js
+index 8b7886ae..4e7161a4 100644
+--- a/src/COMPONENTs/chat-bubble/trace_chain.js
++++ b/src/COMPONENTs/chat-bubble/trace_chain.js
+@@ -63,6 +63,7 @@ import {
+ } from "./trace_tool_grouping";
+ import { projectToolCallLifecycle } from "../../SERVICEs/runtime_events/tool_call_projection";
+ import { subagentDisplayResult } from "./subagent_display_result";
++import { cancelledInteractionIds } from "../../SERVICEs/runtime_events/cancelled_interaction_settlement";
+ 
+ const coalesceToolCallProjectionFrames = (frames, projection) => {
+   if (!projection?.calls?.length) return frames;
+@@ -1007,6 +1008,11 @@ const TraceChain = ({
+ 
+   const isStreaming = status === "streaming";
+   const isCancelled = status === "cancelled" || status === "canceled";
++  // Approvals the backend proved it cancelled before they were decided.
++  const cancelledApprovalIds = useMemo(
++    () => cancelledInteractionIds(frames),
++    [frames],
++  );
+   const effectiveSubagentFrames = useMemo(
+     () =>
+       subagentFrames && typeof subagentFrames === "object" ? subagentFrames : {},
+@@ -2035,8 +2041,14 @@ const TraceChain = ({
+         let toolStatus = callStatus;
+ 
+         if (isInlineInteraction) {
++          const unsettled =
++            !isResolved && !uiResolved && !hasTerminalResult;
++          const provedCancelled =
++            unsettled && cancelledApprovalIds.has(confirmationId);
+           let statusLabel = "Pending";
+-          if (resolvedDecision === "approved") {
++          if (provedCancelled) {
++            statusLabel = "Cancelled · not run";
++          } else if (resolvedDecision === "approved") {
+             statusLabel = isSelectionInteraction ? "Selected" : "Approved";
+           } else if (resolvedDecision === "denied") {
+             statusLabel = "Denied";
+@@ -2056,6 +2068,7 @@ const TraceChain = ({
+             !isSubmitting &&
+             !hasTerminalResult &&
+             !isCancelled &&
++            !provedCancelled &&
+             typeof onToolConfirmationDecision === "function";
+ 
+           /* approved / denied / pending are success, danger and neutral —
+@@ -2528,6 +2541,7 @@ const TraceChain = ({
+     onStopStream,
+     isStreaming,
+     isCancelled,
++    cancelledApprovalIds,
+     bubbleOwnsLiveText,
+     messageId,
+     lifecycleCallKeyForFrame,

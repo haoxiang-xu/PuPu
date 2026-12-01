@@ -1,0 +1,11 @@
+diff --git a/src/BUILTIN_COMPONENTs/spinner/string_spinner.js b/src/BUILTIN_COMPONENTs/spinner/string_spinner.js
+index bb49cfe0..23cd6d1c 100644
+--- a/src/BUILTIN_COMPONENTs/spinner/string_spinner.js
++++ b/src/BUILTIN_COMPONENTs/spinner/string_spinner.js
+@@ -1,5 +1,5 @@
+ import { useState, useContext, useEffect } from "react";
+-import { useSpring, animated } from "react-spring";
++import { useSpring, animated } from "@react-spring/web";
+ 
+ /* { Contexts } -------------------------------------------------------------------------------------------------------------- */
+ import { ConfigContext } from "../../CONTAINERs/config/context";

@@ -1,0 +1,12 @@
+diff --git a/src/COMPONENTs/side-menu/side_menu_utils.js b/src/COMPONENTs/side-menu/side_menu_utils.js
+new file mode 100644
+index 0000000..082448c
+--- /dev/null
++++ b/src/COMPONENTs/side-menu/side_menu_utils.js
+@@ -0,0 +1,6 @@
++import { getPresentationPlatform } from "../../SERVICEs/platform_presentation";
++
++/* The platform the UI presents as (#256) — the host, or the developer's
++   override in a dev build. Components that must re-render when the override
++   changes use the `usePresentationPlatform` hook instead of this getter. */
++export const getRuntimePlatform = () => getPresentationPlatform();

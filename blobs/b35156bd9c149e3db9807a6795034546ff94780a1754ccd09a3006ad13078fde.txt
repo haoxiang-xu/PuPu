@@ -1,0 +1,228 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index d3179d56..9b4a0430 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -152,6 +152,10 @@ import {
+   stop as progressStop,
+ } from "../../../SERVICEs/progress_bus";
+ import { getChatsStore } from "../../../SERVICEs/chat_storage";
++import {
++  admitDurableInteractionCancellation,
++  settleCancelledInteraction,
++} from "../../../SERVICEs/runtime_events/cancelled_interaction_settlement";
+ 
+ const CHAT_STREAM_PROGRESS_ID = "chat_stream_active";
+ const STREAM_REATTACH_FLUSH_MS = 100;
+@@ -3169,6 +3173,40 @@ export const useChatStream = ({
+     ],
+   );
+ 
++  /* A terminal cancel reply that proves the pending approval itself was
++     cancelled settles that one call; the record is kept with the message. */
++  const recordCancelledInteraction = useCallback(
++    (chatId, response, target) => {
++      const evidence = admitDurableInteractionCancellation(response, target || {});
++      if (!chatId || !evidence) {
++        return;
++      }
++      const isActive = activeChatIdRef.current === chatId;
++      const current = isActive
++        ? messagesRef.current
++        : storageApi.getChatMessages(chatId);
++      const { changed, messages: nextMessages } = settleCancelledInteraction(
++        current,
++        evidence,
++      );
++      if (!changed) {
++        return;
++      }
++      if (activeChatIdRef.current === chatId) {
++        messagesRef.current = nextMessages;
++        setMessages(nextMessages);
++      }
++      storageApi.setChatMessages(chatId, nextMessages, {
++        source: "execution-cancel-settlement",
++      });
++    },
++    [activeChatIdRef, messagesRef, setMessages, storageApi],
++  );
++
++  // The outbox drain effect must not restart when this callback changes.
++  const recordCancelledInteractionRef = useRef(recordCancelledInteraction);
++  recordCancelledInteractionRef.current = recordCancelledInteraction;
++
+   const cancelCurrentStreamAndSettleMessages = useCallback(() => {
+     const currentChatId = activeChatIdRef.current;
+     if (!currentChatId) {
+@@ -3238,6 +3276,11 @@ export const useChatStream = ({
+           queuedCancellation.attemptId,
+           queuedCancellation.interactionId,
+         );
++        recordCancelledInteraction(
++          currentChatId,
++          result.response,
++          queuedCancellation,
++        );
+       }
+     });
+     cancelBackgroundPersist(currentChatId);
+@@ -3284,6 +3327,7 @@ export const useChatStream = ({
+     invalidateRunGeneration,
+     materializeStreamingMessages,
+     messagesRef,
++    recordCancelledInteraction,
+     setMessages,
+     setStreamErrorForChat,
+     storageApi,
+@@ -3328,6 +3372,11 @@ export const useChatStream = ({
+             entry.attemptId,
+             entry.interactionId,
+           );
++          recordCancelledInteractionRef.current(
++            entry.ownerChatId,
++            result.response,
++            entry,
++          );
+         } else if (result?.retryBlocked && !reported.has(key)) {
+           setStreamErrorForChat(entry.ownerChatId, result.error);
+           reported.add(key);
+@@ -5800,6 +5849,41 @@ export const useChatStream = ({
+         (renderRuntime.subagentMetaByRunId.has(runId) ||
+           renderRuntime.subagentFramesByRunId.has(runId));
+ 
++      /* The first time this stream sees a child, its live frame list starts
++         from the frames already saved for that child on this message, so a
++         resumed stream appends to the child's history instead of replacing
++         it when the frames are flushed back. */
++      const adoptChildFrames = (childRunId) => {
++        if (renderRuntime.subagentFramesByRunId.has(childRunId)) {
++          return renderRuntime.subagentFramesByRunId.get(childRunId);
++        }
++        const owner = streamMessages.find(
++          (message) => message.id === assistantMessageId,
++        );
++        const saved = owner?.subagentFrames?.[childRunId];
++        const frames = Array.isArray(saved) ? [...saved] : [];
++        renderRuntime.subagentFramesByRunId.set(childRunId, frames);
++        return frames;
++      };
++      /* A replayed event must not add its frame twice. */
++      const appendChildFrame = (childRunId, frame) => {
++        const frames = adoptChildFrames(childRunId);
++        const eventId =
++          typeof frame?.event_id === "string" ? frame.event_id : "";
++        if (
++          eventId &&
++          frames.some(
++            (existing) =>
++              existing?.event_id === eventId && existing?.type === frame.type,
++          )
++        ) {
++          return false;
++        }
++        frames.push(frame);
++        dirtySubagentFrameRunIds.add(childRunId);
++        return true;
++      };
++
+       const upsertSubagentMeta = (childRunId, updates) => {
+         if (typeof childRunId !== "string" || !childRunId.trim()) {
+           return null;
+@@ -5854,9 +5938,7 @@ export const useChatStream = ({
+         };
+ 
+         renderRuntime.subagentMetaByRunId.set(childRunId, nextMeta);
+-        if (!renderRuntime.subagentFramesByRunId.has(childRunId)) {
+-          renderRuntime.subagentFramesByRunId.set(childRunId, []);
+-        }
++        adoptChildFrames(childRunId);
+         dirtySubagentMetaRunIds.add(childRunId);
+         return nextMeta;
+       };
+@@ -7529,6 +7611,16 @@ export const useChatStream = ({
+                   typeof frame.payload?.child_run_id === "string"
+                     ? frame.payload.child_run_id
+                     : "";
++                /* A child terminal event that carries a settlement is kept as
++                   a frame (validated when shown), appended to that child's
++                   frames already saved on this message, so a reopened chat
++                   still has the evidence. */
++                const carriesSettlement =
++                  (frame.type === "subagent_completed" ||
++                    frame.type === "subagent_failed") &&
++                  frame.payload !== null &&
++                  typeof frame.payload === "object" &&
++                  Object.prototype.hasOwnProperty.call(frame.payload, "settlement");
+                 if (childRunId) {
+                   const lifecycleStatus =
+                     frame.type === "subagent_spawned"
+@@ -7582,6 +7674,9 @@ export const useChatStream = ({
+                       : undefined,
+                     status: lifecycleStatus,
+                   });
++                  if (carriesSettlement) {
++                    appendChildFrame(childRunId, frame);
++                  }
+                   syncAssistantSubagentState(patchTime, {
+                     immediate:
+                       frame.type === "subagent_completed" ||
+@@ -7813,12 +7908,9 @@ export const useChatStream = ({
+                      frames are also routed here. */
+                   upsertSubagentMeta(frameRunId, { status: "running" });
+                 }
+-                if (!renderRuntime.subagentFramesByRunId.has(frameRunId)) {
+-                  renderRuntime.subagentFramesByRunId.set(frameRunId, []);
+-                }
++                adoptChildFrames(frameRunId);
+                 processChildToolInteractionSideEffects();
+-                renderRuntime.subagentFramesByRunId.get(frameRunId).push(frame);
+-                dirtySubagentFrameRunIds.add(frameRunId);
++                appendChildFrame(frameRunId, frame);
+ 
+                 if (
+                   frame.type === "error" &&
+@@ -10048,8 +10140,9 @@ export const useChatStream = ({
+         /* A live stream may still consume the receipt in-process.  Do not
+            disturb that path: live_continues, provider retries, and transport
+            recovery keep their existing ownership.  Once the run is no longer
+-           live, observing a durable receipt alone must not resume it. Only
+-           an identity-matched explicit human-input submission may do so. */
++           live, observing a durable receipt alone must not resume it. An
++           identity-matched explicit human input or native Skeleton tool
++           decision can continue its original suspended execution. */
+         if (
+           (!hasAuthoritativeRecordedReceipt &&
+             streamingChatIdsRef.current.has(normalizedChatId)) ||
+@@ -10066,6 +10159,14 @@ export const useChatStream = ({
+           return pendingWithOwner;
+         }
+ 
++        const isSkeletonToolReceipt =
++          pending.resumeKind === "skeleton" && pending.kind === "tool_approval";
++        // A lookup is not a cancellation request or fresh user authorization.
++        // The explicit decision's matching receipt below owns continuation.
++        if (isSkeletonToolReceipt && !hasAuthoritativeRecordedReceipt) {
++          return pendingWithOwner;
++        }
++
+         const resolutionResponse = pending.resolution?.response;
+         const approved =
+           recoveredDecision === "approved" ||
+@@ -10092,12 +10193,13 @@ export const useChatStream = ({
+           throw error;
+         }
+ 
+-        if (submittedHumanInputId) {
++        if (submittedHumanInputId || isSkeletonToolReceipt) {
+           if (
+             !hasAuthoritativeRecordedReceipt ||
+-            submittedHumanInputId !== pending.interactionId ||
+-            pending.kind !== "human_input" ||
+-            pending.resolution?.outcome !== "submitted"
++            (submittedHumanInputId &&
++              (submittedHumanInputId !== pending.interactionId ||
++                pending.kind !== "human_input" ||
++                pending.resolution?.outcome !== "submitted"))
+           ) {
+             const error = new Error("The submitted answer does not match the suspended interaction.");
+             error.code = "durable_interaction_receipt_identity_mismatch";

@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/main/context_v2_service.test.js b/src/electron/tests/main/context_v2_service.test.js
+new file mode 100644
+index 0000000..aa9a171
+--- /dev/null
++++ b/src/electron/tests/main/context_v2_service.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/main/context_v2_service.test.cjs");

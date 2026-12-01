@@ -1,0 +1,17 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+index 4f6b888c..75ad7b30 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/node_identity.js
+@@ -83,6 +83,12 @@ const IDENTITY = {
+     title: () => "Code",
+     subtitle: () => "Python in its own process",
+   },
++  hooks_pool: {
++    icon: "anchor",
++    gradient: "linear-gradient(135deg, #e0759a, #b94a74)",
++    title: () => "Hooks Pool",
++    subtitle: () => "Workflows around this Agent's tool calls",
++  },
+   workflow_call: {
+     icon: "flow_chart",
+     gradient: "linear-gradient(135deg, #7c8cf5, #4f5fd6)",

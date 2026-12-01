@@ -1,0 +1,489 @@
+// Private, hidden AppKit fixture. No production introspection export or TSFN consumer.
+// Compile the exact production view implementation. This fixture supplies
+// readiness and records action delivery; native_smoke.cjs exercises closed N-API.
+#include <node_api.h>
+#undef NAPI_MODULE
+#define NAPI_MODULE(modname, regfunc)
+#include "../../native/liquid-glass/liquid_glass.mm"
+
+API_AVAILABLE(macos(26.0))
+@interface PupuRoutingFixtureHost : PupuLiquidGlassHost
+@property(nonatomic, strong) NSMutableArray<NSDictionary *> *actions;
+@end
+@implementation PupuRoutingFixtureHost
+- (BOOL)foregroundReady { return self.hasLayout && self.foregroundLayoutFits && self.presentation && !self.tornDown && !self.eventDeliveryFailed; }
+- (void)emitKind:(NSString *)kind value:(NSString *)value {
+  [self.actions addObject:@{@"kind": kind, @"value": value, @"windowEpoch": self.epoch,
+    @"chatId": self.chatId, @"revision": @(self.presentationRevision), @"nativeEditSequence": @(self.nativeEditSequence)}];
+}
+@end
+
+static NSUInteger routingAssertions;
+static void LGCheck(BOOL condition, NSString *message) {
+  routingAssertions += 1;
+  if (!condition) @throw [NSException exceptionWithName:@"RoutingFixtureFailure" reason:message userInfo:nil];
+}
+static BOOL LGRectEqual(NSRect a, NSRect b) {
+  return fabs(a.origin.x - b.origin.x) < 1e-7 && fabs(a.origin.y - b.origin.y) < 1e-7 &&
+    fabs(a.size.width - b.size.width) < 1e-7 && fabs(a.size.height - b.size.height) < 1e-7;
+}
+static void LGVerifyMouseTracking(PupuRoutingFixtureHost *host, PupuLiquidGlassButton *button) API_AVAILABLE(macos(26.0));
+static void LGVerifyMouseTracking(PupuRoutingFixtureHost *host, PupuLiquidGlassButton *button) {
+  NSWindow *window = host.ownerWindow;
+  NSPoint point = [button convertPoint:NSMakePoint(NSMidX(button.bounds),NSMidY(button.bounds)) toView:nil];
+  NSRect originalPanel = host.panel.frame; CGFloat originalFusion = host.fusionProgress, originalFloat = host.floatProgress;
+  NSUInteger before = host.actions.count;
+  __block BOOL held = NO, focusStable = NO, geometryStable = NO, notDispatchedBeforeUp = NO;
+  NSEvent *down = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:point modifierFlags:0 timestamp:CACurrentMediaTime() windowNumber:window.windowNumber context:nil eventNumber:10 clickCount:1 pressure:1];
+  NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:point modifierFlags:0 timestamp:CACurrentMediaTime()+0.02 windowNumber:window.windowNumber context:nil eventNumber:11 clickCount:1 pressure:0];
+  NSTimer *release = [NSTimer timerWithTimeInterval:0.02 repeats:NO block:^(NSTimer *timer) {
+    (void)timer;
+    held = button.trackingMouseDown;
+    focusStable = window.firstResponder == host.textInput && !host.panelFocusedButton;
+    geometryStable = LGRectEqual(host.panel.frame,originalPanel) && host.fusionProgress == originalFusion && host.floatProgress == originalFloat && !host.displayLink;
+    notDispatchedBeforeUp = host.actions.count == before;
+    [NSApp postEvent:up atStart:YES];
+  }];
+  [NSRunLoop.mainRunLoop addTimer:release forMode:NSRunLoopCommonModes];
+  [button mouseDown:down];
+  [release invalidate];
+  LGCheck(held && focusStable && geometryStable && notDispatchedBeforeUp, [NSString stringWithFormat:@"actual synthetic tracking held=%d inputStable=%d geometryStable=%d beforeUp=%d finalResponder=%@ fusion=%.3f float=%.3f",held,focusStable,geometryStable,notDispatchedBeforeUp,NSStringFromClass(window.firstResponder.class),host.fusionProgress,host.floatProgress]);
+  LGCheck(!button.trackingMouseDown && host.actions.count == before + 1 && [host.actions.lastObject[@"kind"] isEqualToString:@"dom"] && [host.actions.lastObject[@"value"] isEqualToString:@"model"], @"actual synthetic mouse-up invokes the original target once and clears tracking");
+}
+static void LGVerifyCanonicalFusion(void) API_AVAILABLE(macos(26.0));
+static void LGVerifyCanonicalFusion(void) {
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,1000,720)
+    styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  window.releasedWhenClosed = NO;
+  NSView *root = window.contentView;
+  PupuRoutingFixtureHost *host = [[PupuRoutingFixtureHost alloc] initWithFrame:root.bounds epoch:NSUUID.UUID.UUIDString.lowercaseString];
+  host.actions = [NSMutableArray array]; host.ownerRoot = root; host.ownerWindow = window; [root addSubview:host];
+  LGAnchor anchor; anchor.viewportWidth = 1000; anchor.viewportHeight = 720;
+  anchor.leftInset = 40; anchor.rightInset = 40; anchor.bottomInset = 24; anchor.maxWidth = 740;
+  anchor.composerHeight = 129; anchor.attachWidth = 216; anchor.attachHeight = 42;
+  host.anchor = anchor; host.hasLayout = YES; host.reduceMotion = YES;
+  NSDictionary *more = @{@"id":@"more",@"title":@"More",@"enabled":@YES,@"badgeCount":@0,
+    @"menu":@[@{@"id":@"more",@"title":@"More",@"enabled":@YES,@"selected":@NO,@"kind":@"dom",@"value":@"more"}]};
+  NSMutableDictionary *presentation = [@{@"chatId":@"canonical-fixture",@"revision":@1,@"composerRevision":@0,
+    @"acknowledgedEditSequence":@0,@"draft":@{@"text":@"",@"placeholder":@"Message PuPu"},
+    @"fontSize":@14,@"appearance":@"dark",@"send":@{@"canStop":@NO,@"disabled":@NO},@"buttons":@[more],
+    @"visual":@{@"fontId":@"jost",@"textColor":@[@1,@1,@1,@1],@"accentColor":@[@0.2,@0.8,@0.4,@1],@"contextPressure":NSNull.null}} mutableCopy];
+  [host installPresentation:presentation]; host.hidden = NO; host.frozen = NO; [host updateActive];
+  NSMutableArray<NSString *> *failures = [NSMutableArray array];
+  auto check = [&](BOOL condition, NSString *message) {
+    routingAssertions += 1; if (!condition) [failures addObject:message];
+  };
+  auto publish = [&](NSString *text, NSUInteger ack) {
+    presentation = [presentation mutableCopy];
+    presentation[@"revision"] = @([presentation[@"revision"] unsignedIntegerValue]+1);
+    presentation[@"composerRevision"] = @([presentation[@"composerRevision"] unsignedIntegerValue]+1);
+    presentation[@"acknowledgedEditSequence"] = @(ack);
+    presentation[@"draft"] = @{@"text":text,@"placeholder":@"Message PuPu"};
+    [host installPresentation:presentation];
+  };
+  check(host.fusionProgress == 0 && host.fusionTarget == 0, @"canonical empty rest does not fuse");
+  check([window makeFirstResponder:host.textInput] && host.fusionProgress == 0 && host.fusionTarget == 0,
+    @"canonical empty input focus does not fuse");
+  NSEvent *enter = [NSEvent enterExitEventWithType:NSEventTypeMouseEntered location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:1 trackingNumber:1 userData:nullptr];
+  [host mouseEntered:enter]; check(host.panelHovered && host.fusionProgress == 0 && host.fusionTarget == 0, @"canonical empty hover does not fuse");
+  [window makeFirstResponder:host.panelButtons[0]]; [host updateActive];
+  check(window.firstResponder == host.panelButtons[0] && host.fusionProgress == 0 && host.fusionTarget == 0, @"canonical empty keyboard button focus does not fuse");
+  [window makeFirstResponder:nil]; host.inputFocused = NO; host.panelFocusedButton = nil; host.panelHovered = NO;
+  anchor.gap = 48; host.anchor = anchor; [host updateActive];
+  check(host.fusionTarget == 0 && host.fusionProgress == 0, @"canonical empty anchor gap does not fuse");
+  anchor.gap = 0; host.anchor = anchor; [host updateActive];
+  host.textInput.string = @"local pending text";
+  [host textDidChange:[NSNotification notificationWithName:NSTextDidChangeNotification object:host.textInput]];
+  check(host.nativeEditSequence == 1 && host.acknowledgedEditSequence == 0 && host.fusionTarget == 0 && host.fusionProgress == 0,
+    @"unacknowledged local-only text cannot substitute for canonical draft");
+  publish(@"",0);
+  check([host.textInput.string isEqualToString:@"local pending text"] && host.fusionTarget == 0,
+    @"unrelated canonical empty publication preserves pending text without fusing");
+  publish(@"local pending text",1);
+  check(!host.inputFocused && !host.panelFocusedButton && host.nativeEditSequence == 1 && host.acknowledgedEditSequence == 1 && host.fusionTarget == 1 && host.fusionProgress == 1 && host.floatProgress == 0,
+    @"canonical nonempty acknowledgement fuses after blur");
+  [window makeFirstResponder:host.textInput]; [window makeFirstResponder:nil]; [host updateActive];
+  check(host.fusionProgress == 1 && host.fusionTarget == 1, @"canonical nonempty focus and blur retain the same fusion target");
+  publish(@" \t\n",1);
+  check([host.textInput.string isEqualToString:@" \t\n"] && host.fusionProgress == 1 && host.fusionTarget == 1,
+    @"canonical raw whitespace remains content and fuses");
+  [host clearClicked:host.clearButton]; [window makeFirstResponder:nil]; [host updateActive];
+  check(host.textInput.string.length == 0 && host.nativeEditSequence == 2 && host.acknowledgedEditSequence == 1 && host.fusionTarget == 1 && host.fusionProgress == 1,
+    @"pending local clear plus blur cannot reverse admitted canonical content");
+  publish(@"",2);
+  check(host.acknowledgedEditSequence == 2 && host.fusionTarget == 0 && host.fusionProgress == 0 && !host.displayLink,
+    @"canonical acknowledged clear reverses fusion");
+  host.hidden = YES; [host setFrozen:YES]; publish(@"restored draft",2);
+  host.hidden = NO; [host setFrozen:NO];
+  check(!host.inputFocused && host.fusionTarget == 1 && host.fusionProgress == 1 && host.floatProgress == 0,
+    @"restored canonical draft uses the same raw content result without focus");
+  NSButton *moreButton = host.panelButtons[0]; NSUInteger before = host.actions.count;
+  [moreButton performClick:nil];
+  check(host.actions.count == before+1 && [host.actions.lastObject[@"kind"] isEqualToString:@"dom"] && [host.actions.lastObject[@"value"] isEqualToString:@"more"],
+    @"owned More mouse-up emits the existing matching more target exactly once");
+  NSMutableDictionary *wrongMore = [more mutableCopy]; NSMutableDictionary *entry = [more[@"menu"][0] mutableCopy]; entry[@"value"] = @"composer"; wrongMore[@"menu"] = @[entry];
+  NSMutableDictionary *wrongPresentation = [host.presentation mutableCopy]; wrongPresentation[@"buttons"] = @[wrongMore]; host.presentation = wrongPresentation;
+  before = host.actions.count; [moreButton performClick:nil];
+  check(host.actions.count == before, @"generic focus-only composer entry cannot masquerade as the More target");
+  host.presentation = presentation;
+  host.reduceMotion = NO; host.fusionProgress = 0.42; host.floatProgress = 0.58;
+  [host applyRootLayout]; NSRect field = host.textScroll.frame, composer = host.composer.frame, send = host.sendButton.frame;
+  publish(@"",2);
+  check(host.fusionProgress == 0.42 && host.fusionStart == 0.42 && host.fusionTarget == 0 && host.displayLink,
+    @"canonical clear reverses from current progress without a geometry jump");
+  publish(@"restored again",2);
+  check(host.fusionProgress == 0.42 && host.fusionStart == 0.42 && host.fusionTarget == 1 && host.displayLink,
+    @"canonical nonempty reversal retains current progress");
+  check(LGRectEqual(host.textScroll.frame,field) && LGRectEqual(host.composer.frame,composer) && LGRectEqual(host.sendButton.frame,send),
+    @"canonical motion reversal keeps text, composer and action bounds fixed");
+  [root setFrameSize:NSMakeSize(900,640)];
+  check(host.fusionProgress == 0.42 && host.fusionTarget == 1 && NSContainsRect(host.bounds,host.composer.frame) && NSContainsRect(host.bounds,host.panel.frame),
+    @"live resize retains canonical target and current progress");
+  [host tearDown]; [host removeFromSuperview]; [window close];
+  if (failures.count) {
+    NSData *data = [NSJSONSerialization dataWithJSONObject:@{@"canonicalFailures":failures} options:0 error:nil];
+    fprintf(stderr,"%s\n",[[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] UTF8String]);
+    @throw [NSException exceptionWithName:@"CanonicalFusionFixtureFailure" reason:[failures componentsJoinedByString:@"; "] userInfo:nil];
+  }
+}
+static void LGVerifyRGBAAlpha(void) {
+  auto maximumAlpha = [](BOOL model, CGFloat sourceAlpha, BOOL enabled) {
+    PupuLiquidGlassButton *button = [[PupuLiquidGlassButton alloc] initWithFrame:NSMakeRect(0,0,model ? 180 : 32,32)];
+    button.zoom = 1; button.dark = YES; button.enabled = enabled; button.modelChip = model;
+    button.ink = [NSColor colorWithSRGBRed:1 green:1 blue:1 alpha:sourceAlpha];
+    button.accent = [NSColor colorWithSRGBRed:0.2 green:0.8 blue:0.4 alpha:sourceAlpha];
+    button.font = LGPupuFont(@"jost",12); button.title = @"MMMM";
+    if (!model) button.image = LGCreatePupuIcon(@"folder_2",16);
+    NSInteger width = (NSInteger)button.bounds.size.width;
+    NSBitmapImageRep *bitmap = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr pixelsWide:width pixelsHigh:32
+      bitsPerSample:8 samplesPerPixel:4 hasAlpha:YES isPlanar:NO colorSpaceName:NSDeviceRGBColorSpace bytesPerRow:width * 4 bitsPerPixel:32];
+    memset(bitmap.bitmapData,0,(size_t)(bitmap.bytesPerRow * bitmap.pixelsHigh));
+    [NSGraphicsContext saveGraphicsState];
+    NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithBitmapImageRep:bitmap];
+    [button drawRect:button.bounds];
+    [NSGraphicsContext restoreGraphicsState];
+    NSUInteger maximum = 0, pixel[4];
+    for (NSInteger y=0;y<32;y++) for (NSInteger x=0;x<width;x++) {
+      [bitmap getPixel:pixel atX:x y:y]; maximum = MAX(maximum,pixel[3]);
+    }
+    return maximum;
+  };
+  LGCheck(maximumAlpha(NO,0,YES) == 0, @"actual icon bitmap preserves fully transparent source RGBA");
+  NSUInteger iconHalf = maximumAlpha(NO,0.5,YES), iconFull = maximumAlpha(NO,1,YES), iconDisabled = maximumAlpha(NO,0.5,NO);
+  LGCheck(iconFull > 245 && fabs((double)iconHalf - iconFull * 0.5) < 3, @"actual icon bitmap preserves half-opacity source RGBA");
+  LGCheck(fabs((double)iconDisabled - iconFull * 0.5 * 0.4) < 3, @"disabled icon multiplies source alpha by control opacity once");
+  NSUInteger labelZero = maximumAlpha(YES,0,YES), labelHalf = maximumAlpha(YES,0.5,YES), labelFull = maximumAlpha(YES,1,YES);
+  LGCheck(labelZero <= 20 && labelFull > 200 && fabs((double)labelHalf - (labelZero + (labelFull-labelZero) * 0.5)) < 8, @"actual model label bitmap preserves transparent and half-opacity source without hiding its fixed7percent pill fill");
+  NSUInteger labelDisabledZero = maximumAlpha(YES,0,NO), labelDisabledHalf = maximumAlpha(YES,0.5,NO);
+  LGCheck(fabs((double)labelDisabledHalf - (labelDisabledZero + (labelFull-labelZero) * 0.5 * 0.4)) < 8, @"disabled model label multiplies source alpha by control opacity once");
+}
+static void LGVerifyRoutingParent(NSView *root) API_AVAILABLE(macos(26.0));
+static void LGVerifyRoutingParent(NSView *root) {
+  NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 1000, 720)
+    styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+  window.releasedWhenClosed = NO;
+  window.contentView = root;
+  PupuRoutingFixtureHost *host = [[PupuRoutingFixtureHost alloc] initWithFrame:root.bounds epoch:NSUUID.UUID.UUIDString.lowercaseString];
+  host.actions = [NSMutableArray array];
+  host.ownerRoot = root; host.ownerWindow = window;
+  [root addSubview:host];
+  LGAnchor anchor; anchor.viewportWidth = 1000; anchor.viewportHeight = 720;
+  anchor.leftInset = 40; anchor.rightInset = 40; anchor.bottomInset = 24;
+  anchor.maxWidth = 740; anchor.composerHeight = 129; anchor.attachWidth = 216; anchor.attachHeight = 42;
+  host.anchor = anchor; host.hasLayout = YES; host.reduceMotion = YES;
+  NSArray *buttons = @[
+    @{@"id": @"models", @"title": @"gemma4:e2b", @"enabled": @YES, @"badgeCount": @0, @"menu": @[@{@"id": @"model", @"title": @"gemma4:e2b", @"enabled": @YES, @"selected": @NO, @"kind": @"dom", @"value": @"model"}]},
+    @{@"id": @"context", @"title": @"Context usage", @"enabled": @YES, @"badgeCount": @0, @"menu": @[@{@"id": @"context", @"title": @"Context usage", @"enabled": @YES, @"selected": @NO, @"kind": @"dom", @"value": @"context_composition"}]},
+    @{@"id": @"toolkits", @"title": @"Tools", @"enabled": @NO, @"badgeCount": @4, @"menu": @[@{@"id": @"tools", @"title": @"Tools", @"enabled": @YES, @"selected": @NO, @"kind": @"dom", @"value": @"tools"}]},
+    @{@"id": @"workspaces", @"title": @"Workspace", @"enabled": @YES, @"badgeCount": @0, @"menu": @[@{@"id": @"workspace", @"title": @"Workspace", @"enabled": @YES, @"selected": @NO, @"kind": @"dom", @"value": @"workspace"}]}];
+  NSDictionary *presentation = @{@"chatId": @"fixture", @"revision": @1, @"composerRevision": @0,
+    @"acknowledgedEditSequence": @0, @"draft": @{@"text": @"", @"placeholder": @"Message PuPu"},
+    @"fontSize": @14, @"appearance": @"dark", @"send": @{@"canStop": @NO, @"disabled": @NO}, @"buttons": buttons,
+    @"visual": @{@"fontId": @"jost", @"textColor": @[@1,@1,@1,@1], @"accentColor": @[@0.2,@0.8,@0.4,@1], @"contextPressure": @280}};
+  [host installPresentation:presentation];
+  host.hidden = NO; host.frozen = NO; [host applyRootLayout];
+  LGCheck(!window.visible, @"fixture must remain hidden");
+  NSRect idleComposer = host.composer.frame;
+  LGCheck(host.composer.cornerRadius == 22 && host.panel.cornerRadius == 21, @"original fixed composer and42px pill contours");
+  LGCheck(host.composer.style == NSGlassEffectViewStyleRegular && !host.composer.tintColor && host.panel.style == NSGlassEffectViewStyleRegular, @"original regular untinted material");
+  LGCheck(fabs(NSMinX(host.panel.frame) - NSMinX(idleComposer) - 1.5) < 1e-7 && fabs(NSMinY(host.panel.frame) - NSMinY(idleComposer) - 1.5) < 1e-7, @"empty rest is the original inside1.5px pill");
+  LGCheck(host.placeholder.hidden && host.clearButton.hidden && host.stopButton.hidden && !host.sendButton.hidden, @"empty original visibility");
+  LGCheck([host.textInput.font.fontName isEqualToString:@"Jost-Regular"] && host.textInput.font.pointSize == 14, @"actual embedded Jost-Regular body14");
+  LGCheck(host.textInput.defaultParagraphStyle.minimumLineHeight == 21 && host.textInput.defaultParagraphStyle.maximumLineHeight == 21 && host.textInput.textContainer.lineFragmentPadding == 0, @"original21px line and no extra native fragment padding");
+  LGCheck(host.textScroll.frame.origin.x == 13 && host.textScroll.frame.origin.y == 55.5 && host.textScroll.frame.size.height == 60.5, @"independent constant header keeps full panel above the editable text viewport");
+  LGCheck(host.composer.bounds.size.width - NSMaxX(host.textScroll.frame) == 40, @"empty horizontal action reserve40");
+  PupuLiquidGlassButton *model = (PupuLiquidGlassButton *)host.panelButtons[0];
+  LGCheck([model isKindOfClass:PupuLiquidGlassButton.class] && [model.font.fontName isEqualToString:@"Jost-Regular"] && model.font.pointSize == 12, @"actual PuPu model label12 regular");
+  LGCheck(fabs(model.frame.size.width - 103.96) < 0.4 && model.frame.size.height == 32 && model.frame.origin.x == 5 && model.image.size.width == 10, @"measured original model proportion and chevron");
+  LGCheck(host.panelButtons[1].frame.origin.x - NSMaxX(model.frame) == 6 && host.panelButtons[2].frame.origin.x - NSMaxX(host.panelButtons[1].frame) == 0, @"original model gap6 with consecutive32px utility cells");
+  PupuLiquidGlassButton *tools = (PupuLiquidGlassButton *)host.panelButtons[2];
+  LGCheck(tools.badgeCount == 4 && tools.badgeFont.pointSize == 8 && tools.image.size.width == 18, @"original tools18 and canonical badge4/font8");
+  LGCheck(host.sendButton.frame.size.width == 31 && host.sendButton.image.size.width == 19 && host.composer.bounds.size.width - NSMaxX(host.sendButton.frame) == 7, @"original primary31/icon19/edge7");
+  NSRect text = [host.textScroll convertRect:host.textScroll.bounds toView:root];
+  NSRect placeholder = [host.placeholder convertRect:host.placeholder.bounds toView:root];
+  NSRect send = [host.sendButton convertRect:host.sendButton.bounds toView:root];
+  NSImage *cached = tools.image;
+  LGCheck([window makeFirstResponder:host.textInput], @"actual text focus is accepted");
+  LGCheck(host.floatProgress == 1 && host.fusionProgress == 0 && !host.displayLink, @"empty text focus retains original floating activity without fusion");
+  LGCheck(NSMaxY(host.panel.frame) == NSMinY(idleComposer) - 12 && LGRectEqual(host.composer.frame,idleComposer), @"empty focus raises the existing pill while keeping the original composer fixed");
+  NSRect emptyFocusedPanel = host.panel.frame;
+  [host mouseEntered:[NSEvent enterExitEventWithType:NSEventTypeMouseEntered location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:1 trackingNumber:1 userData:nullptr]];
+  LGCheck(host.panelHovered && host.fusionProgress == 0 && LGRectEqual(host.panel.frame,emptyFocusedPanel), @"empty hover preserves geometry and never becomes a fusion trigger");
+  NSMutableDictionary *focusedPresentation = [presentation mutableCopy];
+  focusedPresentation[@"revision"] = @2; focusedPresentation[@"draft"] = @{@"text":@"canonical fixture draft",@"placeholder":@"Message PuPu"};
+  [host installPresentation:focusedPresentation];
+  LGCheck(host.floatProgress == 0 && host.fusionProgress == 1 && !host.displayLink && NSMinY(host.panel.frame) == NSMinY(idleComposer) + 1.5, @"canonical nonempty draft merges the whole panel into the independent header");
+  text = [host.textScroll convertRect:host.textScroll.bounds toView:root];
+  placeholder = [host.placeholder convertRect:host.placeholder.bounds toView:root];
+  send = [host.sendButton convertRect:host.sendButton.bounds toView:root];
+  NSRect raisedPanel = host.panel.frame;
+  for (NSNumber *reduced in @[@YES,@NO]) {
+    host.reduceMotion = reduced.boolValue; model.trackingMouseDown = YES;
+    LGCheck(![model acceptsFirstResponder] && ![model becomeFirstResponder], @"held pointer rejects button focus admission before original input resigns");
+    // Follow NSWindow's documented admission: do not force a responder that
+    // rejects focus, because makeFirstResponder would then focus the window.
+    if ([model acceptsFirstResponder]) [window makeFirstResponder:model];
+    LGCheck(window.firstResponder == host.textInput && !host.panelFocusedButton && host.fusionProgress == 1 && LGRectEqual(host.panel.frame,raisedPanel), [NSString stringWithFormat:@"held mouse preserves focus/geometry: input=%d panel=%d fusion=%.3f float=%.3f frameEqual=%d responder=%@", window.firstResponder == host.textInput, host.panelFocusedButton != nil, host.fusionProgress,host.floatProgress,LGRectEqual(host.panel.frame,raisedPanel), NSStringFromClass(window.firstResponder.class)]);
+    model.trackingMouseDown = NO;
+  }
+  host.reduceMotion = YES;
+  for (NSButton *button in host.panelButtons) {
+    NSInteger clickMask = [button sendActionOn:NSEventMaskLeftMouseUp]; [button sendActionOn:clickMask];
+    LGCheck(clickMask == NSEventMaskLeftMouseUp, @"all original controls retain mouse-up action timing");
+  }
+  for (NSNumber *index in @[@0,@1,@3]) {
+    NSButton *button = host.panelButtons[index.unsignedIntegerValue]; NSUInteger before = host.actions.count;
+    [button performClick:nil];
+    NSString *target = @{@"models":@"model", @"context":@"context_composition", @"workspaces":@"workspace"}[button.identifier];
+    LGCheck(host.actions.count == before + 1 && [host.actions.lastObject[@"kind"] isEqualToString:@"dom"] && [host.actions.lastObject[@"value"] isEqualToString:target], @"one ordinary click routes directly to the original DOM UI without a native menu");
+    LGCheck([host.actions.lastObject[@"windowEpoch"] isEqualToString:host.epoch] && [host.actions.lastObject[@"chatId"] isEqualToString:host.chatId] && [host.actions.lastObject[@"revision"] unsignedIntegerValue] == host.presentationRevision, @"action retains installed presentation identity");
+  }
+  NSUInteger beforeDisabled = host.actions.count; [tools performClick:nil]; [host panelClicked:tools];
+  LGCheck(host.actions.count == beforeDisabled, @"disabled button cannot invoke its original callback");
+  LGCheck(LGRectEqual(host.panel.frame, raisedPanel) && host.fusionProgress == 1, @"original click does not move a button before the DOM handoff");
+  for (NSNumber *phase in @[@0,@0.25,@0.5,@0.75,@1,@0.75,@0.5,@0.25,@0]) {
+    host.floatProgress = 1 - phase.doubleValue; host.fusionProgress = phase.doubleValue; [host applyRootLayout];
+    LGCheck(LGRectEqual(host.composer.frame, idleComposer) && host.composer.cornerRadius == 22, @"full containment never expands input or changes radius");
+    LGCheck(LGRectEqual([host.textScroll convertRect:host.textScroll.bounds toView:root], text), @"independent text viewport remains fixed through forward and reverse fusion");
+    LGCheck(LGRectEqual([host.placeholder convertRect:host.placeholder.bounds toView:root], placeholder), @"placeholder remains fixed");
+    LGCheck(LGRectEqual([host.sendButton convertRect:host.sendButton.bounds toView:root], send), @"send remains fixed");
+    LGCheck(tools.image == cached, @"motion reuses original icon");
+    NSRect panelInRoot = [host.panel convertRect:host.panel.bounds toView:root];
+    NSRect fieldInRoot = [host.textScroll convertRect:host.textScroll.bounds toView:root];
+    LGCheck(!NSIntersectsRect(panelInRoot,fieldInRoot), @"whole panel never intersects text at any fusion progress");
+    LGCheck(NSMaxY(host.panel.frame) == NSMinY(idleComposer) - 12 + 55.5 * phase.doubleValue, @"whole42px panel travels55.5px into original inside inset");
+  }
+  [window makeFirstResponder:model]; [host updateActive];
+  LGCheck(window.firstResponder == model && host.floatProgress == 0 && host.fusionProgress == 1 && !host.displayLink, @"canonical content stays fused during real panel keyboard focus");
+  NSBezierPath *inputPath = [NSBezierPath bezierPathWithRoundedRect:host.composer.bounds xRadius:22 yRadius:22];
+  NSBezierPath *panelPath = [NSBezierPath bezierPathWithRoundedRect:host.panel.bounds xRadius:21 yRadius:21];
+  for (CGFloat y=0.25;y<host.panel.bounds.size.height;y+=0.5) for (CGFloat x=0.25;x<host.panel.bounds.size.width;x+=0.5) {
+    NSPoint point=NSMakePoint(x,y);
+    if ([panelPath containsPoint:point]) LGCheck([inputPath containsPoint:[host.composer convertPoint:point fromView:host.panel]], @"entire actual rounded panel contour fits original fixed composer");
+  }
+  LGCheck(host.panelTracking.rect.size.height == 97.5, @"stable envelope covers entire55.5px panel journey");
+  for (NSButton *button in host.panelButtons) {
+    NSPoint point = [root convertPoint:NSMakePoint(NSMidX(button.bounds), NSMidY(button.bounds)) fromView:button];
+    LGCheck([host hitTest:point] == button, @"panel actual controls retain hit priority including disabled button");
+  }
+  LGCheck(!tools.enabled, @"disabled toolkit remains disabled");
+  NSPoint corner = [root convertPoint:NSMakePoint(1,1) fromView:host.composer];
+  LGCheck([host hitTest:corner] == nil, @"transparent fixed composer corner passes through");
+  NSPoint body = [root convertPoint:NSMakePoint(NSMidX(host.composer.bounds), NSMaxY(host.composer.bounds)-5) fromView:host.composer];
+  LGCheck([host hitTest:body] == host, @"original input padding routes to focus host");
+  NSEvent *click = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:window.windowNumber context:nil eventNumber:1 clickCount:1 pressure:1];
+  [[host hitTest:body] mouseDown:click];
+  LGCheck(window.firstResponder == host.textInput, @"body click reaches native input");
+  host.reduceMotion = NO; host.floatProgress = 0.5; host.fusionProgress = 0.5; [host updateActive]; [host applyRootLayout];
+  LGCheck(host.displayLink != nil, @"midpoint resize is a genuine in-flight normal-motion transition");
+  [root setFrameSize:NSMakeSize(500,360)];
+  LGCheck(host.fusionProgress == 0.5 && NSContainsRect(host.bounds,host.composer.frame) && NSContainsRect(host.bounds,host.panel.frame), @"actual root resize retains shared current progress and contains surfaces");
+  host.reduceMotion = YES; [host updateActive];
+  NSMutableDictionary *typed = [presentation mutableCopy]; typed[@"draft"] = @{@"text": @"typed", @"placeholder": @"Message PuPu"}; typed[@"revision"] = @3;
+  [host installPresentation:typed];
+  LGCheck(!host.clearButton.hidden && host.composer.bounds.size.width - NSMaxX(host.textScroll.frame) == 81 && host.sendButton.frame.origin.x - host.clearButton.frame.origin.x == 41, @"typed original Clear gap10/reserve81");
+  typed[@"send"] = @{@"canStop": @YES, @"disabled": @NO}; typed[@"revision"] = @4; [host installPresentation:typed];
+  LGCheck(!host.stopButton.hidden && !host.sendButton.hidden && !host.stopButton.primaryAction && host.composer.bounds.size.width - NSMaxX(host.textScroll.frame) == 112 && host.sendButton.frame.origin.x - host.stopButton.frame.origin.x == 41 && host.stopButton.frame.origin.x - host.clearButton.frame.origin.x == 31, @"typed streaming keeps separate Stop+Send and exact action spacing/reserve112");
+  typed[@"draft"] = @{@"text": @"", @"placeholder": @"Message PuPu"}; typed[@"revision"] = @5; [host installPresentation:typed];
+  LGCheck(host.sendButton.hidden && host.clearButton.hidden && !host.stopButton.hidden && host.stopButton.primaryAction, @"empty streaming shows original primary Stop alone");
+  typed[@"visual"] = @{@"fontId": @"wenkai", @"textColor": @[@0.1,@0.1,@0.1,@1], @"accentColor": @[@0.2,@0.8,@0.4,@1], @"contextPressure": NSNull.null}; typed[@"appearance"] = @"light"; typed[@"revision"] = @6; [host installPresentation:typed];
+  LGCheck([host.textInput.font.fontName isEqualToString:@"LXGWWenKai-Regular"] && host.textInput.font.pointSize == 14 && [model.font.fontName isEqualToString:@"LXGWWenKai-Regular"], @"actual Chinese body and model use embedded regular WenKai");
+  PupuLiquidGlassButton *pressure = (PupuLiquidGlassButton *)host.panelButtons[1];
+  LGCheck(pressure.contextControl && !pressure.pressure && pressure.pressureFont.pointSize == 11, @"unknown pressure preserves dashed ring and en-dash font");
+  NSBitmapImageRep *bitmap = [pressure bitmapImageRepForCachingDisplayInRect:pressure.bounds]; [pressure cacheDisplayInRect:pressure.bounds toBitmapImageRep:bitmap];
+  LGCheck(bitmap.pixelsWide > 0 && bitmap.pixelsHigh > 0, @"actual pressure draw executes with unknown state");
+  NSMutableArray *dispatchButtons = [buttons mutableCopy];
+  NSMutableDictionary *enabledTools = [dispatchButtons[2] mutableCopy]; enabledTools[@"enabled"] = @YES; dispatchButtons[2] = enabledTools;
+  for (NSString *buttonID in @[@"attachment", @"screenshot", @"link", @"more"]) {
+    NSArray *menu = [buttonID isEqualToString:@"more"] ? @[@{@"id": @"advanced", @"title": @"All composer controls", @"enabled": @YES, @"selected": @NO, @"kind": @"dom", @"value": @"more"}] : @[];
+    [dispatchButtons addObject:@{@"id": buttonID, @"title": buttonID, @"enabled": @YES, @"badgeCount": @0, @"menu": menu}];
+  }
+  NSMutableDictionary *dispatchPresentation = [typed mutableCopy]; dispatchPresentation[@"buttons"] = dispatchButtons; dispatchPresentation[@"revision"] = @7;
+  anchor.attachWidth = 420; host.anchor = anchor;
+  [host installPresentation:dispatchPresentation];
+  LGCheck(host.foregroundReady && !host.hidden, @"eight-button fixture supplies a row wide enough for full controls");
+  for (NSButton *button in host.panelButtons) {
+    NSUInteger before = host.actions.count;
+    NSInteger mask = [button sendActionOn:NSEventMaskLeftMouseUp]; [button sendActionOn:mask];
+    LGCheck(mask == NSEventMaskLeftMouseUp, @"all eight controls retain mouse-up timing");
+    [button performClick:nil];
+    NSString *target = @{@"models":@"model", @"toolkits":@"tools", @"workspaces":@"workspace", @"context":@"context_composition", @"more":@"more"}[button.identifier];
+    LGCheck(host.actions.count == before + 1 && [host.actions.lastObject[@"kind"] isEqualToString:target ? @"dom" : button.identifier] && [host.actions.lastObject[@"value"] isEqualToString:target ?: @""], @"every native control dispatches its original entrypoint exactly once");
+  }
+  LGCheck(![host respondsToSelector:NSSelectorFromString(@"menuClicked:")], @"native catalog menu selection UI is removed");
+  NSDictionary *committedPresentation = host.presentation;
+  NSUInteger beforeGates = host.actions.count;
+  for (NSString *failure in @[@"disabled-entry", @"wrong-target", @"catalog-kind", @"missing-entry", @"extra-entry"]) {
+    NSMutableDictionary *invalid = [committedPresentation mutableCopy]; NSMutableArray *invalidButtons = [dispatchButtons mutableCopy];
+    NSMutableDictionary *invalidModel = [invalidButtons[0] mutableCopy]; NSMutableDictionary *entry = [invalidModel[@"menu"][0] mutableCopy];
+    if ([failure isEqualToString:@"disabled-entry"]) entry[@"enabled"] = @NO;
+    if ([failure isEqualToString:@"wrong-target"]) entry[@"value"] = @"workspace";
+    if ([failure isEqualToString:@"catalog-kind"]) { entry[@"kind"] = @"model.select"; entry[@"value"] = @"model-a"; }
+    invalidModel[@"menu"] = [failure isEqualToString:@"missing-entry"] ? @[] : ([failure isEqualToString:@"extra-entry"] ? @[entry,entry] : @[entry]);
+    invalidButtons[0] = invalidModel; invalid[@"buttons"] = invalidButtons; host.presentation = invalid;
+    [model performClick:nil];
+    LGCheck(host.actions.count == beforeGates, @"mismatched or disabled finite entry cannot dispatch or open a native menu");
+  }
+  host.presentation = committedPresentation;
+  NSButton *unowned = [NSButton buttonWithTitle:@"unowned" target:nil action:nil]; unowned.identifier = @"models"; unowned.tag = 0;
+  [host panelClicked:unowned]; LGCheck(host.actions.count == beforeGates, @"unowned sender cannot borrow a current descriptor");
+  NSString *ownedID = model.identifier; model.identifier = @"stale"; [host panelClicked:model]; model.identifier = ownedID;
+  LGCheck(host.actions.count == beforeGates, @"stale sender ID cannot rebind to current descriptor");
+  NSInteger ownedTag = model.tag; model.tag = -1; [host panelClicked:model]; model.tag = ownedTag;
+  LGCheck(host.actions.count == beforeGates, @"out-of-range sender cannot dispatch");
+  host.frozen = YES; [host panelClicked:model]; host.frozen = NO;
+  LGCheck(host.actions.count == beforeGates, @"frozen handoff cannot dispatch an action");
+  host.hidden = YES; [host panelClicked:model]; host.hidden = NO;
+  LGCheck(host.actions.count == beforeGates, @"hidden native controls cannot dispatch an action");
+  host.eventDeliveryFailed = YES; [host panelClicked:model]; host.eventDeliveryFailed = NO;
+  LGCheck(host.actions.count == beforeGates, @"poisoned native delivery cannot dispatch an action");
+  // A real multiline document remains editable beneath a fixed header. Scroll
+  // the final glyph into view instead of clipping or concealing the draft.
+  NSString *multiline = @"one first line\ntwo second line\nthree third line\nfour fourth line\nfive fifth line\nsix sixth line\nseven seventh line\neight eighth line\nnine ninth line\nten final line";
+  NSMutableDictionary *longPresentation = [dispatchPresentation mutableCopy];
+  longPresentation[@"revision"] = @8; longPresentation[@"draft"] = @{@"text":multiline,@"placeholder":@"Message PuPu"};
+  longPresentation[@"appearance"] = @"dark"; longPresentation[@"send"] = @{@"canStop":@NO,@"disabled":@NO};
+  longPresentation[@"visual"] = presentation[@"visual"];
+  [host installPresentation:longPresentation]; host.reduceMotion = YES;
+  [window makeFirstResponder:nil]; [host updateActive];
+  LGCheck(host.floatProgress == 0 && host.fusionProgress == 1 && NSMinY(host.panel.frame) == NSMinY(host.composer.frame)+1.5, @"canonical nonempty draft remains fused after blur");
+  LGCheck([window makeFirstResponder:host.textInput] && host.fusionProgress == 1 && host.floatProgress == 0, @"input focus preserves the canonical fusion target");
+  host.textInput.selectedRange = NSMakeRange(multiline.length,0);
+  [host applyRootLayout]; [host.textInput scrollRangeToVisible:host.textInput.selectedRange];
+  [host.textInput.layoutManager ensureLayoutForTextContainer:host.textInput.textContainer];
+  NSRange lastGlyph = [host.textInput.layoutManager glyphRangeForCharacterRange:NSMakeRange(multiline.length-1,1) actualCharacterRange:nullptr];
+  NSRect lastGlyphRect = [host.textInput.layoutManager boundingRectForGlyphRange:lastGlyph inTextContainer:host.textInput.textContainer];
+  lastGlyphRect.origin.x += host.textInput.textContainerOrigin.x; lastGlyphRect.origin.y += host.textInput.textContainerOrigin.y;
+  LGCheck(host.textInput.frame.size.height > host.textScroll.contentSize.height && host.textInput.visibleRect.origin.y > 0 && NSContainsRect(host.textInput.visibleRect,lastGlyphRect), @"actual multiline NSTextView scrolls its last glyph/caret into the usable viewport");
+  LGCheck([host.textInput.string isEqualToString:multiline] && host.textInput.selectedRange.location == multiline.length && !NSIntersectsRect([host.panel convertRect:host.panel.bounds toView:root],[host.textScroll convertRect:host.textScroll.bounds toView:root]), @"multiline draft and selection survive full containment without any panel/text overlap");
+  NSRect longViewport = host.textScroll.frame;
+  for (NSNumber *phase in @[@0,@0.5,@1,@0.5,@0]) {
+    host.fusionProgress = phase.doubleValue; host.floatProgress = 1-phase.doubleValue; [host applyRootLayout];
+    LGCheck(LGRectEqual(host.textScroll.frame,longViewport) && host.textInput.selectedRange.location == multiline.length && [host.textInput.string isEqualToString:multiline], @"forward/reverse animation does not move text viewport, selection or content");
+  }
+  multiline = [multiline stringByAppendingString:@"\nlocal pending edit"];
+  host.textInput.string = multiline; host.textInput.selectedRange = NSMakeRange(multiline.length,0);
+  [host textDidChange:[NSNotification notificationWithName:NSTextDidChangeNotification object:host.textInput]];
+  LGCheck(host.nativeEditSequence == 1 && host.acknowledgedEditSequence == 0 && !host.sendButton.enabled && [host.actions.lastObject[@"kind"] isEqualToString:@"edit"] && [host.actions.lastObject[@"value"] isEqualToString:multiline], @"real text-change path records the complete unacknowledged draft before a fit failure");
+  [root setFrameSize:NSMakeSize(380,360)];
+  LGCheck(host.foregroundReady && !host.hidden && model.frame.size.width < 103.96 && model.frame.size.width >= 32, @"narrow but usable row compresses only the model label");
+  for (NSButton *button in host.panelButtons) if (button != model) LGCheck(button.frame.size.width == 32 && button.frame.size.height == 32, @"narrow row retains every full utility control");
+  [root setFrameSize:NSMakeSize(500,360)];
+  anchor.composerHeight = 110.5; host.anchor = anchor; [host applyRootLayout];
+  LGCheck(host.foregroundReady && host.textScroll.contentSize.height == 42, @"exact two-line viewport boundary remains eligible");
+  NSUInteger preservedSequence = host.nativeEditSequence, preservedAcknowledged = host.acknowledgedEditSequence;
+  NSRange preservedSelection = host.textInput.selectedRange;
+  anchor.composerHeight = 110.49; host.anchor = anchor; [host applyRootLayout];
+  LGCheck(host.hidden && host.frozen && !host.foregroundReady && !host.textInput.editable && !host.displayLink && window.firstResponder != host.textInput, [NSString stringWithFormat:@"sub-two-line composer hides/freezes: hidden=%d frozen=%d ready=%d editable=%d input=%d scrollFrame=%@ content=%@",host.hidden,host.frozen,host.foregroundReady,host.textInput.editable,window.firstResponder==host.textInput,NSStringFromRect(host.textScroll.frame),NSStringFromSize(host.textScroll.contentSize)]);
+  LGCheck([host.textInput.string isEqualToString:multiline] && NSEqualRanges(host.textInput.selectedRange,preservedSelection) && host.nativeEditSequence == preservedSequence && host.acknowledgedEditSequence == preservedAcknowledged, @"unfit geometry preserves complete text, selection and edit acknowledgement identity");
+  NSDictionary *unfitFinal = [host finalDraft];
+  LGCheck(unfitFinal.count == 8 && [unfitFinal[@"text"] isEqualToString:multiline] && [unfitFinal[@"nativeEditSequence"] unsignedIntegerValue] == preservedSequence && ![unfitFinal[@"isComposing"] boolValue] && [unfitFinal[@"selectionEnd"] unsignedIntegerValue] == preservedSelection.location, @"actual hidden-unfit finalization returns the newest pending draft with honest ordinary-text composition state");
+  anchor.composerHeight = 129; host.anchor = anchor; [host applyRootLayout];
+  LGCheck(host.hidden && host.frozen && host.foregroundReady, @"restored geometry does not reveal a failed native presenter automatically");
+  host.hidden = NO; host.frozen = NO; [host applyRootLayout];
+  [root setFrameSize:NSMakeSize(350,360)];
+  LGCheck(host.hidden && host.frozen && !host.foregroundReady && [host.textInput.string isEqualToString:multiline], @"row too narrow for complete utility cells uses readiness failure instead of clipped controls");
+  [root setFrameSize:NSMakeSize(500,360)]; host.hidden = NO; host.frozen = NO;
+  NSMutableDictionary *legacyPresentation = [longPresentation mutableCopy]; legacyPresentation[@"revision"] = @9;
+  legacyPresentation[@"buttons"] = buttons; legacyPresentation[@"send"] = @{@"canStop":@YES,@"disabled":@NO};
+  legacyPresentation[@"draft"] = @{@"text":multiline,@"placeholder":@"Message PuPu"};
+  legacyPresentation[@"acknowledgedEditSequence"] = @(host.nativeEditSequence);
+  host.textScroll.scrollerStyle = NSScrollerStyleLegacy; [host installPresentation:legacyPresentation];
+  [root setFrameSize:NSMakeSize(245,360)];
+  LGCheck(host.textScroll.frame.size.width >= 28 && host.textScroll.contentSize.width < 28, @"legacy visible scrollbar creates a real narrower editable viewport at the streaming-row boundary");
+  LGCheck(host.hidden && !host.foregroundReady, @"fit admission checks actual editable content size instead of the larger scroll frame");
+  [root setFrameSize:NSMakeSize(500,360)]; host.textScroll.scrollerStyle = NSScrollerStyleOverlay;
+  longPresentation[@"revision"] = @10; [host installPresentation:longPresentation]; host.hidden = NO; host.frozen = NO;
+  // Exercise AppKit's actual marked-text ownership through the new immediate
+  // hide/resign path. This is a synthetic protocol interleaving, not physical IME.
+  longPresentation[@"revision"] = @11; longPresentation[@"draft"] = @{@"text":multiline,@"placeholder":@"Message PuPu"};
+  longPresentation[@"acknowledgedEditSequence"] = @(host.nativeEditSequence); [host installPresentation:longPresentation];
+  [window makeFirstResponder:host.textInput];
+  [host.textInput setMarkedText:@"中文候选" selectedRange:NSMakeRange(4,0) replacementRange:NSMakeRange(multiline.length,0)];
+  LGCheck(host.textInput.hasMarkedText, @"actual NSTextView owns marked text before fit failure");
+  NSString *markedDraft = [host.textInput.string copy]; NSUInteger markedSequence = host.nativeEditSequence;
+  longPresentation[@"revision"] = @12; longPresentation[@"draft"] = @{@"text":markedDraft,@"placeholder":@"Message PuPu"};
+  longPresentation[@"acknowledgedEditSequence"] = @(markedSequence); [host installPresentation:longPresentation];
+  LGCheck(host.textInput.hasMarkedText && host.acknowledgedEditSequence == markedSequence, @"canonical publication acknowledges marked text without replacing native composition");
+  NSUInteger beforeMarkedFinalActions = host.actions.count;
+  anchor.composerHeight = 110.49; host.anchor = anchor; [host applyRootLayout];
+  LGCheck(host.hidden && host.frozen && !host.foregroundReady && [host.textInput.string isEqualToString:markedDraft], @"unfit hide retains real marked draft during responder release");
+  NSDictionary *markedFinal = [host finalDraft];
+  LGCheck([markedFinal[@"text"] isEqualToString:markedDraft] && ![markedFinal[@"isComposing"] boolValue] && [markedFinal[@"nativeEditSequence"] unsignedIntegerValue] == markedSequence+1 && host.actions.count == beforeMarkedFinalActions+1 && [host.actions.lastObject[@"kind"] isEqualToString:@"edit"] && [host.actions.lastObject[@"value"] isEqualToString:markedDraft] && [host.actions.lastObject[@"nativeEditSequence"] unsignedIntegerValue] == markedSequence+1, @"marked-to-final transition issues exactly one owned committing edit after early hide/resign");
+  longPresentation[@"revision"] = @13; longPresentation[@"draft"] = @{@"text":markedDraft,@"placeholder":@"Message PuPu"};
+  longPresentation[@"acknowledgedEditSequence"] = markedFinal[@"nativeEditSequence"]; [host installPresentation:longPresentation];
+  LGCheck(host.acknowledgedEditSequence == host.nativeEditSequence && [host.textInput.string isEqualToString:markedDraft], @"hidden-unfit final composition can receive an exact canonical acknowledgement");
+  anchor.composerHeight = 129; host.anchor = anchor; [host applyRootLayout]; host.hidden = NO; host.frozen = NO;
+  for (NSNumber *zoom in @[@0.75,@1.25,@2]) {
+    CGFloat z = zoom.doubleValue; LGAnchor scaled = anchor; scaled.zoom = z;
+    scaled.viewportWidth = 1000*z; scaled.viewportHeight = 720*z;
+    scaled.leftInset = scaled.rightInset = 40*z; scaled.bottomInset = 24*z;
+    scaled.maxWidth = 740*z; scaled.composerHeight = 129*z; scaled.attachHeight = 42*z; scaled.attachWidth = 420*z;
+    host.anchor = scaled; [root setFrameSize:NSMakeSize(1000*z,720*z)]; [host applyRootLayout];
+    LGCheck(host.foregroundReady && host.textScroll.frame.origin.y == 55.5*z && host.textScroll.frame.size.height == 60.5*z && fabs(host.textScroll.contentSize.height-60.5*z) <= 0.5, @"nonunit zoom scales the independent header once with only AppKit backing-pixel content rounding");
+    LGCheck(host.composer.cornerRadius == 22*z && host.textInput.font.pointSize == 14*z && host.textInput.defaultParagraphStyle.minimumLineHeight == 21*z && host.sendButton.frame.size.width == 31*z && host.sendButton.image.size.width == 19*z, @"nonunit zoom preserves original body, contour and action proportions");
+    NSRect scaledComposer = host.composer.frame, scaledText = host.textScroll.frame, scaledSend = host.sendButton.frame;
+    for (NSNumber *phase in @[@0,@0.5,@1,@0.5,@0]) {
+      host.fusionProgress = phase.doubleValue; host.floatProgress = 1-phase.doubleValue; [host applyRootLayout];
+      LGCheck(LGRectEqual(host.composer.frame,scaledComposer) && LGRectEqual(host.textScroll.frame,scaledText) && LGRectEqual(host.sendButton.frame,scaledSend) && !NSIntersectsRect([host.panel convertRect:host.panel.bounds toView:root],[host.textScroll convertRect:host.textScroll.bounds toView:root]), @"nonunit zoom forward/reverse fusion keeps panel outside fixed text and actions");
+    }
+    scaled.composerHeight = 110.49*z; host.anchor = scaled; [host applyRootLayout];
+    LGCheck(host.hidden && host.frozen && !host.foregroundReady && [host.textInput.string isEqualToString:markedDraft], @"nonunit zoom enforces two-line admission without changing the draft");
+    scaled.composerHeight = 129*z; host.anchor = scaled; [host applyRootLayout]; host.hidden = NO; host.frozen = NO;
+  }
+  host.anchor = anchor; [root setFrameSize:NSMakeSize(500,360)]; [host applyRootLayout];
+  // The isolated fixture explicitly re-admits a valid geometry for tracking;
+  // production main treats a visible-to-unfit epoch as terminal DOM recovery.
+  host.reduceMotion = YES;
+  LGCheck([window makeFirstResponder:host.textInput] && window.firstResponder == host.textInput, @"synthetic tracking begins with actual original input focus");
+  for (NSNumber *reduced in @[@YES,@NO]) {
+    host.reduceMotion = reduced.boolValue;
+    if (!host.reduceMotion) {
+      host.fusionProgress = 0.5; host.floatProgress = 0.5; host.fusionTarget = 1; host.floatTarget = 0;
+      [host applyRootLayout]; [host updateActive];
+      LGCheck(host.displayLink != nil, @"normal-motion tracking starts during an in-flight fusion");
+    }
+    LGVerifyMouseTracking(host,model);
+    if (!host.reduceMotion) LGCheck(host.fusionProgress == 0.5 && host.floatProgress == 0.5 && host.displayLink, @"held release resumes the same target from the paused geometry");
+  }
+  [host tearDown];
+  LGCheck(window.firstResponder != host.textInput && !host.displayLink && !host.superview, @"teardown releases owned text focus, display link and host");
+  [window close];
+}
+
+int main() {
+  @autoreleasepool {
+    @try {
+      [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+      if (@available(macOS 26.0, *)) {
+        LGVerifyCanonicalFusion();
+        LGVerifyRGBAAlpha();
+        LGVerifyRoutingParent([[NSView alloc] initWithFrame:NSMakeRect(0, 0, 1000, 720)]);
+        LGVerifyRoutingParent([[PupuLiquidGlassCoordinates alloc] initWithFrame:NSMakeRect(0, 0, 1000, 720)]);
+        printf("{\"assertions\":%lu,\"parents\":2,\"windowVisibility\":\"HIDDEN\",\"actionDelivery\":\"PRIVATE_FIXTURE_RECORDING\",\"mouseTiming\":\"SYNTHETIC_NATIVE_TRACKING\",\"sourceAlphaDrawing\":\"ACTUAL_BITMAP_PASS\",\"physicalOptics\":\"NOT_RUN\"}\n", (unsigned long)routingAssertions);
+        return 0;
+      }
+      return 77;
+    } @catch (NSException *exception) { fprintf(stderr, "%s: %s\n", exception.name.UTF8String, exception.reason.UTF8String); return 1; }
+  }
+}

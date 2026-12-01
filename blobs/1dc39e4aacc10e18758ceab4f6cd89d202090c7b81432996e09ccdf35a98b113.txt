@@ -1,0 +1,31 @@
+diff --git a/src/SERVICEs/runtime_events/cancelled_subagent_settlement.js b/src/SERVICEs/runtime_events/cancelled_subagent_settlement.js
+index ab7b3540..d2496f6f 100644
+--- a/src/SERVICEs/runtime_events/cancelled_subagent_settlement.js
++++ b/src/SERVICEs/runtime_events/cancelled_subagent_settlement.js
+@@ -37,10 +37,25 @@ export const recordCancelledSubagentSettlements = (messages, response, target, n
+   if (!evidence || !Array.isArray(projections)) {
+     return { changed: false, messages: list };
+   }
+-  let changed = false;
++  // The whole reply is judged per call before anything is written: identical
++  // receipts (by canonical bytes, so key order does not matter) collapse, and
++  // a call that receives two different receipts is left unresolved rather
++  // than settled by whichever came first.
++  const groups = new Map();
+   projections.forEach((projection) => {
+     const admitted = admitSettlementProjection(projection);
+     if (!admitted || admitted.executionId !== evidence.executionId) return;
++    const key = bindingKey(admitted.consumerAttemptId, admitted.callId, admitted.toolName);
++    const group = groups.get(key);
++    if (!group) {
++      groups.set(key, { admitted, projection, conflicted: false });
++    } else if (group.admitted.fingerprint !== admitted.fingerprint) {
++      group.conflicted = true;
++    }
++  });
++  let changed = false;
++  groups.forEach(({ admitted, projection, conflicted }) => {
++    if (conflicted) return;
+     // Exactly one original call, made by the consumer node attempt.
+     const owners = [];
+     list.forEach((message, messageIndex) => {

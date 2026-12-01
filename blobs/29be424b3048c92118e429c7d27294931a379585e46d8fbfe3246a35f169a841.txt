@@ -1,0 +1,171 @@
+diff --git a/src/SERVICEs/api.unchain.interject.test.js b/src/SERVICEs/api.unchain.interject.test.js
+index 4fba1bb2..868f05ee 100644
+--- a/src/SERVICEs/api.unchain.interject.test.js
++++ b/src/SERVICEs/api.unchain.interject.test.js
+@@ -17,7 +17,7 @@ describe("api.unchain.interject", () => {
+     window.unchainAPI = originalUnchainApi;
+   });
+ 
+-  test("converts camelCase payload to snake_case and returns response as-is", async () => {
++  test("sends the v2 request and returns a legacy server's response as-is", async () => {
+     const mockResponse = {
+       resolved_channel: "auto",
+       message_id: "msg_123",
+@@ -27,6 +27,7 @@ describe("api.unchain.interject", () => {
+ 
+     const result = await api.unchain.interject({
+       threadId: "thread_456",
++      attemptId: "  attempt_9  ",
+       text: "Hello world",
+       channel: "auto",
+       messageId: "  fyi_client_1  ",
+@@ -35,11 +36,15 @@ describe("api.unchain.interject", () => {
+ 
+     expect(window.unchainAPI.interject).toHaveBeenCalledTimes(1);
+     const [payload] = window.unchainAPI.interject.mock.calls[0];
++    // content_sha256 is added by the main process, which owns the transport.
+     expect(payload).toEqual({
+-      thread_id: "thread_456",
+-      text: "Hello world",
+-      channel: "auto",
++      schema: "pupu.interject_request.v2",
++      execution_id: "thread_456",
++      attempt_id: "attempt_9",
+       message_id: "fyi_client_1",
++      channel: "auto",
++      text: "Hello world",
++      client_submitted_at_ms: expect.any(Number),
+       options: { key: "value" },
+     });
+     expect(result).toEqual(mockResponse);
+@@ -56,10 +61,27 @@ describe("api.unchain.interject", () => {
+     });
+ 
+     const [payload] = window.unchainAPI.interject.mock.calls[0];
+-    expect(payload.thread_id).toBe("thread_456");
++    expect(payload.execution_id).toBe("thread_456");
+     expect(payload.text).toBe("Hello world");
+   });
+ 
++  test("mints a message id and sends an empty attempt hint when neither is given", async () => {
++    window.unchainAPI.interject.mockResolvedValue({ resolved_channel: "auto" });
++
++    await api.unchain.interject({ threadId: "thread_456", text: "Hello" });
++
++    const [payload] = window.unchainAPI.interject.mock.calls[0];
++    expect(payload.message_id).toMatch(/^[A-Za-z0-9._:-]{1,200}$/);
++    expect(payload.attempt_id).toBe("");
++  });
++
++  test("rejects a channel outside fyi, btw and auto", async () => {
++    await expect(
++      api.unchain.interject({ threadId: "thread_456", text: "Hello", channel: "queue" }),
++    ).rejects.toMatchObject({ code: "invalid_interject_payload" });
++    expect(window.unchainAPI.interject).not.toHaveBeenCalled();
++  });
++
+   test("defaults channel to 'auto' when not provided", async () => {
+     window.unchainAPI.interject.mockResolvedValue({
+       resolved_channel: "auto",
+@@ -91,17 +113,17 @@ describe("api.unchain.interject", () => {
+ 
+   test("preserves channel value when provided", async () => {
+     window.unchainAPI.interject.mockResolvedValue({
+-      resolved_channel: "direct",
++      resolved_channel: "btw",
+     });
+ 
+     await api.unchain.interject({
+       threadId: "thread_456",
+       text: "Hello",
+-      channel: "direct",
++      channel: "btw",
+     });
+ 
+     const [payload] = window.unchainAPI.interject.mock.calls[0];
+-    expect(payload.channel).toBe("direct");
++    expect(payload.channel).toBe("btw");
+   });
+ 
+   test("includes options in request when provided as object", async () => {
+@@ -280,4 +302,80 @@ describe("api.unchain.interject", () => {
+ 
+     expect(result).toEqual({ resolved_channel: "new_run" });
+   });
++
++  describe("v2 responses (#214 contract section 8)", () => {
++    const v2 = (outcome, extra = {}) => ({
++      schema: "pupu.interject_response.v2",
++      outcome,
++      execution_id: "thread_456",
++      message_id: "fyi_client_1",
++      identity: null,
++      identity_state: "unresolved",
++      ...extra,
++    });
++    const send = () =>
++      api.unchain.interject({
++        threadId: "thread_456",
++        text: "Hello",
++        channel: "fyi",
++        messageId: "fyi_client_1",
++      });
++
++    test.each([
++      [
++        "accepted_volatile",
++        v2("accepted_volatile", { durability: "in_memory" }),
++        { resolved_channel: "fyi", message_id: "fyi_client_1" },
++      ],
++      [
++        "unsupported",
++        v2("unsupported", { reason: "legacy_graph_runtime", retained: true }),
++        {
++          resolved_channel: "unsupported",
++          message_id: "fyi_client_1",
++          reason: "legacy_graph_runtime",
++          retained: true,
++        },
++      ],
++      [
++        "btw_answered",
++        v2("btw_answered", {
++          btw: { btw_call_id: "btw_1", answer: "side answer", provider: "openai", model: "m" },
++          feedback: { state: "unsupported", message_id: null, reason: "flat_path_context_v2" },
++        }),
++        {
++          resolved_channel: "btw",
++          answer: "side answer",
++          btw_feedback: { state: "unsupported", message_id: null, reason: "flat_path_context_v2" },
++        },
++      ],
++      ["no_active_run", v2("no_active_run", { reason: "no_registration" }), { resolved_channel: "new_run" }],
++      ["queue", v2("queue"), { resolved_channel: "queue" }],
++      ["clarify", v2("clarify"), { resolved_channel: "clarify" }],
++    ])("maps %s onto the dispatch result", async (_outcome, response, expected) => {
++      window.unchainAPI.interject.mockResolvedValue(response);
++
++      await expect(send()).resolves.toEqual(expected);
++    });
++
++    test.each([
++      ["btw_failed timeout", v2("btw_failed", { reason: "timeout" }), { code: "btw_timeout" }],
++      ["btw_failed provider_error", v2("btw_failed", { reason: "provider_error" }), { code: "btw_failed" }],
++      [
++        "rejected",
++        v2("rejected", { reason: "invalid_request" }),
++        { code: "interject_rejected", details: { reason: "invalid_request" } },
++      ],
++      [
++        "retryable",
++        v2("retryable", { reason: "run_starting", retry_after_ms: 1000 }),
++        { code: "interject_retryable", details: { reason: "run_starting", retryAfterMs: 1000 } },
++      ],
++      ["an unknown outcome", v2("admitted_later"), { code: "interject_unknown_outcome" }],
++    ])("rejects %s with a stable code", async (_label, response, expected) => {
++      window.unchainAPI.interject.mockResolvedValue(response);
++
++      await expect(send()).rejects.toMatchObject(expected);
++    });
++  });
+ });

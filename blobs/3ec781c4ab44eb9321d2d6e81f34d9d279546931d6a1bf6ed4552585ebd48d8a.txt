@@ -1,0 +1,89 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index c092f83f..b254387b 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -45,6 +45,7 @@ import observedBatchFixture from "../../../SERVICEs/runtime_events/fixtures/tick
+ 
+ import observedNativeApproval from "./fixtures/skeleton_approval_observed.json";
+ import settlementFixture from "../../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_subagent_settlement.json";
++import coldMetadataFixture from "./fixtures/ticket_357_cold_child_metadata.json";
+ import { collectSubagentSettlements } from "../../../SERVICEs/runtime_events/subagent_settlement";
+ 
+ const pendingToolInteraction = (sessionId, attemptId, interactionId) => {
+@@ -1256,6 +1257,76 @@ describe("Memory V2 P0 payload seams", () => {
+     expect(untouched).toEqual(usedSecond ? null : saved[second.run_id]);
+   });
+ 
++  /* R-SETTLE-03: the actual desktop sparse child run.completed (status +
++     settlement only) must not erase metadata the message saved for that
++     child before the cold restart. Real before-message and real event from
++     cold-settlement-desktop-03; only the chat/execution ids and the owner's
++     attempt binding are rebound to this test chat (constructed). */
++  const resumeWithSavedMetadata = async ({ withSavedMeta = true, mutateEvent = (event) => event } = {}) => {
++    const { chatId, decision } = await prepareRecoveredHumanInput();
++    const real = JSON.parse(JSON.stringify(coldMetadataFixture));
++    const runId = real.source_run_id;
++    const event = real.resume_runtime_event;
++    event.session_id = chatId;
++    for (const ref of [event.payload.settlement.consumer_attempt, event.payload.settlement.source_attempt]) {
++      ref.generation.execution_id = chatId;
++    }
++    const prior = getChatMessages(chatId);
++    const pending = await window.unchainAPI.getPendingInteraction();
++    const owner = {
++      ...real.before_message,
++      meta: { attemptId: "attempt-path", executionSessionId: chatId },
++      // The harness's own paused interaction, so recovery resumes this message.
++      traceFrames: [...real.before_message.traceFrames, pending.presentation.trace_frame],
++      ...(withSavedMeta ? {} : { subagentMetaByRunId: {} }),
++    };
++    await act(async () => setChatMessages(chatId, [...prior, owner], { source: "test" }));
++    await act(async () => lastChatMessagesProps.onToolConfirmationDecision(decision));
++    await waitFor(() => expect(window.unchainAPI.startStreamV4).toHaveBeenCalledTimes(1));
++    const handlers = window.unchainAPI.startStreamV4.mock.calls[0][1];
++    await act(async () => {
++      handlers.onRuntimeEvent(mutateEvent(event));
++      await new Promise((resolve) => setTimeout(resolve, 100));
++      handlers.onDone({ status: "completed" });
++      await new Promise((resolve) => setTimeout(resolve, 100));
++    });
++    // Cold reopen: the chat store, not the live view.
++    const stored = getChatMessages(chatId).find((message) => message.id === owner.id);
++    return { stored, runId, saved: real.before_message.subagentMetaByRunId[runId], event };
++  };
++
++  test("#357 R-SETTLE-03: a sparse settlement keeps the child's saved metadata and updates only status", async () => {
++    const { stored, runId, saved } = await resumeWithSavedMetadata();
++    expect(saved).toEqual(expect.objectContaining({
++      subagentId: "kernel.reviewer.1", mode: "delegate", template: "Reviewer",
++      parentId: "kernel", lineage: ["kernel", "kernel.reviewer.1"], status: "running",
++    }));
++    expect(stored.subagentMetaByRunId[runId]).toEqual({ ...saved, status: "completed" });
++    expect(stored.subagentFrames[runId].filter((frame) => frame.payload?.settlement)).toHaveLength(1);
++  });
++
++  test("#357 R-SETTLE-03: a child with no saved metadata still gets the existing defaults", async () => {
++    const { stored, runId, event } = await resumeWithSavedMetadata({ withSavedMeta: false });
++    expect(stored.subagentMetaByRunId[runId]).toEqual(expect.objectContaining({
++      subagentId: runId, parentId: event.links.parent_run_id, status: "completed",
++    }));
++  });
++
++  test("#357 R-SETTLE-03: fields the event explicitly provides still replace the saved ones", async () => {
++    const { stored, runId, saved } = await resumeWithSavedMetadata({
++      mutateEvent: (event) => ({
++        ...event,
++        agent_id: "kernel.reviewer.9",
++        payload: { ...event.payload, mode: "handoff", template: "Auditor", parent_id: "kernel-2",
++          lineage: ["kernel-2", "kernel.reviewer.9"] },
++      }),
++    });
++    expect(stored.subagentMetaByRunId[runId]).toEqual({
++      ...saved, subagentId: "kernel.reviewer.9", mode: "handoff", template: "Auditor",
++      parentId: "kernel-2", lineage: ["kernel-2", "kernel.reviewer.9"], status: "completed",
++    });
++  });
++
+   test("explicit answer to recovered human input resumes once without sealing the receipt", async () => {
+     const { chatId, interactionId, decision } = await prepareRecoveredHumanInput();
+     await act(async () => {

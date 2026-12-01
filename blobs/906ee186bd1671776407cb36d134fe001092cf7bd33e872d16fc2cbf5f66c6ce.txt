@@ -1,0 +1,14 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index 7ab000e..5f45b7d 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -1048,7 +1048,8 @@ class SkeletonResourceStore:
+         )
+         try:
+             result = subprocess.run(
+-                [profile.command[0], "-I", "-c", script],
++                # -I ignores PYTHONDONTWRITEBYTECODE, including for bundled resources.
++                [profile.command[0], "-I", "-B", "-c", script],
+                 stdin=subprocess.DEVNULL, capture_output=True, check=False,
+                 timeout=5,
+             )

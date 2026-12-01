@@ -1,0 +1,50 @@
+diff --git a/unchain_runtime/server/skeleton_resource_store.py b/unchain_runtime/server/skeleton_resource_store.py
+index 5f45b7d..93a6791 100644
+--- a/unchain_runtime/server/skeleton_resource_store.py
++++ b/unchain_runtime/server/skeleton_resource_store.py
+@@ -304,6 +304,10 @@ class SkeletonResourceStore:
+                    for hook in node['config']['hooks']) for node in checked['nodes']):
+                 from skeleton_hook_capability import hook_tool_set_capabilities
+                 hook_tool_set_capabilities()
++            from skeleton_embedded_hooks import embedded_hook_bodies
++            if any(embedded_hook_bodies(checked, include_disabled=True)):
++                from skeleton_hook_capability import hook_workflow_capabilities
++                hook_workflow_capabilities()
+         except SkeletonRuntimeCompatibilityError as exc:
+             raise SkeletonResourceError(
+                 exc.code, ("runtime_protocol_manifest",), str(exc), status=409,
+@@ -855,6 +859,8 @@ class SkeletonResourceStore:
+                     for hook_index, hook in enumerate(node["config"]["hooks"]):
+                         if hook.get("enabled") is False:
+                             continue
++                        if hook['workflow'].get('kind') == 'embedded':
++                            continue
+                         yield hook["workflow"], config_path + ("hooks", hook_index, "workflow")
+ 
+         def visit(target_id: str, revision_id: str, *, depth: int,
+@@ -933,6 +939,15 @@ class SkeletonResourceStore:
+                           "revision id must not contain surrounding whitespace")
+                 visit(target_id, revision_id, depth=execution_frames + 1,
+                       stack=ancestors, owner_id=owner_id, path=path)
++            from skeleton_embedded_hooks import embedded_hook_bodies
++            for address, embedded in embedded_hook_bodies(body):
++                path = prefix + tuple(address)
++                if embedded['id'] in ancestors + (owner_id,):
++                    _fail('recursive_reference', path + ('id',), 'embedded Hook repeats an ancestor definition id')
++                if execution_frames >= 32:
++                    _fail('limit_depth', path, 'Workflow dependency depth exceeds 32')
++                collect(embedded, (), path, embedded['id'], execution_frames=execution_frames + 1,
++                        ancestors=ancestors + (owner_id,))
+             pools = {node["id"]: (index, node) for index, node in enumerate(body["nodes"])
+                      if node["type"] == "subagent_pool"}
+             for child in children:
+@@ -1278,6 +1293,9 @@ class SkeletonResourceStore:
+ 
+     def _validate_local_profiles(self, document: dict[str, Any], *,
+                                  path_prefix: tuple[str | int, ...] = ("document",)) -> None:
++        from skeleton_embedded_hooks import embedded_hook_bodies
++        for address, body in embedded_hook_bodies(document):
++            self._validate_local_profiles(body, path_prefix=path_prefix + tuple(address))
+         for index, node in enumerate(document["nodes"]):
+             if node["type"] != "code" or "code" not in node["config"]:
+                 continue

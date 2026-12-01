@@ -1,0 +1,89 @@
+import fs from "fs";
+import producer from "../../COMPONENTs/chat-bubble/__fixtures__/ticket_357_cancelled_subagent_producer.json";
+import {recordCancelledSubagentSettlements as record} from "./cancelled_subagent_settlement";
+import {admitSettlementProjection, collectSubagentSettlements, settlementForToolCall} from "./subagent_settlement";
+
+// Independent tests. Genuine response bytes; the minimal owning message and
+// labelled adversarial variants below are constructed, not desktop captures.
+const clone = x => JSON.parse(JSON.stringify(x));
+const target = r => ({sessionId:r.response.execution_id,attemptId:r.response.attempt_id,
+ sourceAttemptId:r.response.source_attempt_id,interactionId:r.parent_wait.interaction_request.interaction_id});
+const make = r => {
+ const s=r.response.subagent_settlements[0];
+ const call={type:"tool_call",seq:3,event_id:"independent-original-call",run_id:s.consumer_attempt.attempt_id,
+ session_id:r.response.execution_id,payload:{call_id:s.call_id,tool_name:s.tool_name,arguments:{task:"Keep exact content"}}};
+ return {id:"independent-owner",role:"assistant",meta:{executionSessionId:r.response.execution_id,attemptId:"later-resume"},
+ traceFrames:[call,{type:"tool_confirmed",seq:4,payload:{call_id:"approved-earlier",confirmation_id:"earlier"}}],
+ subagentFrames:{[s.source_attempt.attempt_id]:[{type:"response_received",seq:2,event_id:"old-child-frame",payload:{content:"Do not lose"}}]},
+ subagentMetaByRunId:{[s.source_attempt.attempt_id]:{subagentId:"reviewer.1",template:"Reviewer",lineage:["parent","reviewer.1"],status:"running"}}};
+};
+const selected = m => settlementForToolCall(collectSubagentSettlements([m.traceFrames,...Object.values(m.subagentFrames||{})]),m.traceFrames[0],m.traceFrames);
+
+test.each(producer.rows.map((r,i)=>[i,r]))("independent genuine producer %i preserves prior evidence and cold JSON identity", (_i,r)=>{
+ const before=make(r),original=clone(before),reply=clone(r.response);
+ const out=record([before],reply,target(r),1234);expect(out.changed).toBe(true);
+ const m=out.messages[0],s=r.response.subagent_settlements[0];
+ expect(before).toEqual(original);expect(reply).toEqual(r.response);
+ expect(m.traceFrames.slice(0,2)).toEqual(before.traceFrames);expect(m.subagentFrames).toBe(before.subagentFrames);
+ expect(m.subagentMetaByRunId[s.source_attempt.attempt_id]).toEqual({...before.subagentMetaByRunId[s.source_attempt.attempt_id],status:"cancelled"});
+ expect(selected(clone(m))).toMatchObject({status:"cancelled",consumerAttemptId:s.consumer_attempt.attempt_id,sourceAttemptId:s.source_attempt.attempt_id});
+ expect(record(out.messages,clone(reply),target(r),5678)).toEqual({changed:false,messages:out.messages});
+});
+
+test("independent duplicate equal projections in one response store exactly once",()=>{
+ const r=producer.rows[0],reply=clone(r.response);reply.subagent_settlements.push(clone(reply.subagent_settlements[0]));
+ const out=record([make(r)],reply,target(r));expect(out.changed).toBe(true);
+ expect(out.messages[0].traceFrames.filter(f=>f.type==="subagent_settlement")).toHaveLength(1);
+});
+
+test.each(["execution","attempt","source","durable","status"])("independent Stop admission rejects changed %s", key=>{
+ const r=producer.rows[0],reply=clone(r.response);if(key==="execution")reply.execution_id="different";
+ if(key==="attempt")reply.attempt_id="different";if(key==="source")reply.source_attempt_id="different";
+ if(key==="durable")reply.durable_interaction_cancelled=false;if(key==="status")reply.state="running";
+ const messages=[make(r)];expect(record(messages,reply,target(r))).toEqual({changed:false,messages});
+});
+
+test("independent repeated original call across two message containers is ambiguous",()=>{
+ const r=producer.rows[0],m=make(r),s=r.response.subagent_settlements[0];
+ m.subagentFrames[s.source_attempt.attempt_id].push(clone(m.traceFrames[0]));
+ const messages=[m];expect(record(messages,r.response,target(r))).toEqual({changed:false,messages});
+});
+
+test("independent late reply cannot update another execution even with same call spelling",()=>{
+ const r=producer.rows[0],m=make(r);m.meta.executionSessionId="different";
+ const messages=[m];expect(record(messages,r.response,target(r))).toEqual({changed:false,messages});
+});
+
+test("independent binding is consumer node, never root or later resume",()=>{
+ const r=producer.rows[0];for(const attempt of [r.response.attempt_id,"later-resume"]){
+ const m=make(r);m.traceFrames[0].run_id=attempt;expect(record([m],r.response,target(r)).changed).toBe(false);}
+});
+
+test.each([["source",false],["source",true],["cursor",false],["cursor",true]])("independent mutually contradictory %s receipts reverse=%s must remain unresolved", (kind,reverse)=>{
+ const r=producer.rows[0],a=clone(r.response.subagent_settlements[0]),b=clone(a);
+ if(kind==="source")b.source_attempt.attempt_id="different-child-run";
+ else b.cursor.event_id="different-settlement-event";
+ expect(admitSettlementProjection(a)).not.toBeNull();expect(admitSettlementProjection(b)).not.toBeNull();
+ for(const values of [reverse ? [b,a] : [a,b]]){
+  const messages=[make(r)],reply={...clone(r.response),subagent_settlements:values};
+  const out=record(messages,reply,target(r));
+  fs.appendFileSync("/Users/red/.codex/artifacts/pupu-357/delegate-cancel-consumer-review-02-20261027/out/contradictory-observations.jsonl", JSON.stringify({kind,reverse,changed:out.changed,firstSource:values[0].source_attempt.attempt_id,firstCursor:values[0].cursor.event_id,selected:selected(out.messages[0]),metadata:out.messages[0].subagentMetaByRunId})+"\n");
+  expect({changed:out.changed,selected:selected(out.messages[0]),metadata:out.messages[0].subagentMetaByRunId})
+    .toEqual({changed:false,selected:null,metadata:messages[0].subagentMetaByRunId});
+ }
+});
+
+const reversedKeys = value => Array.isArray(value) ? value.map(reversedKeys)
+ : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).reverse().map(k=>[k,reversedKeys(value[k])])) : value;
+
+test.each([false,true])("independent stored/streamed equal receipt key order reverse=%s does not become ambiguous",reverse=>{
+ const r=producer.rows[0],m=record([make(r)],r.response,target(r)).messages[0];
+ const p=clone(r.response.subagent_settlements[0]);
+ const streamed={type:"subagent_failed",run_id:p.source_attempt.attempt_id,
+ session_id:r.response.execution_id,links:{parent_run_id:p.consumer_attempt.attempt_id,tool_call_id:p.call_id},
+ payload:{status:p.status,settlement:reversedKeys(p)}};
+ const stored=m.traceFrames.find(f=>f.type==="subagent_settlement");
+ const entries=reverse?[streamed,stored]:[stored,streamed];
+ const map=collectSubagentSettlements([entries]);
+ expect(settlementForToolCall(map,m.traceFrames[0],m.traceFrames)).toMatchObject({status:"cancelled",sourceAttemptId:p.source_attempt.attempt_id});
+});

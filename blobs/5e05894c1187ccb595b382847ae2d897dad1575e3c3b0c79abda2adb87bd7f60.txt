@@ -1,0 +1,8 @@
+diff --git a/docs/security/third-party-plugins-2026-09-13/environment.json b/docs/security/third-party-plugins-2026-09-13/environment.json
+new file mode 100644
+index 0000000..8a508c2
+--- /dev/null
++++ b/docs/security/third-party-plugins-2026-09-13/environment.json
+@@ -0,0 +1 @@
++{"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/private/var/folders/9w/tdd8py050sv_tdw7syymb1fw0000gn/T/pupu-third-party-l_r9n202/sandbox/home", "TMPDIR": "/private/var/folders/9w/tdd8py050sv_tdw7syymb1fw0000gn/T/pupu-third-party-l_r9n202/sandbox/tmp", "PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "LITELLM_LOCAL_MODEL_COST_MAP": "True", "HF_HUB_OFFLINE": "1", "DO_NOT_TRACK": "1"}
+\ No newline at end of file

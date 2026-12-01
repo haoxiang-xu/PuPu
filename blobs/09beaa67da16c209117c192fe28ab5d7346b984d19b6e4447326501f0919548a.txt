@@ -1,0 +1,34 @@
+// Explicit development fixture build only. Does not load/launch Electron or PuPu.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { execFileSync } = require('node:child_process');
+
+if (process.platform !== 'darwin') throw new Error('AppKit fixture builds only on macOS');
+const arch = { arm64: 'arm64', x64: 'x86_64' }[process.arch];
+if (!arch) throw new Error('Unsupported fixture architecture');
+const root = path.resolve(__dirname, '../..');
+const candidate = path.resolve(process.env.PUPU_LIQUID_GLASS_BUILD_DIRECTORY || path.join(root, '.local/liquid-glass-p4/native-original-candidate'));
+const metadata = JSON.parse(fs.readFileSync(path.join(candidate, 'build.json'), 'utf8'));
+const source = path.join(root, 'native/liquid-glass/liquid_glass.mm');
+const fixture = path.join(__dirname, 'native_routing.mm');
+const output = path.join(path.dirname(candidate), 'native-routing-fixture');
+const digest = filename => crypto.createHash('sha256').update(fs.readFileSync(filename)).digest('hex');
+if (digest(source) !== metadata.sourceSHA256 || digest(metadata.output) !== metadata.addonSHA256 ||
+    digest(path.join(candidate, 'pupu-icons.generated.h')) !== metadata.icons.headerSHA256 ||
+    digest(path.join(candidate, 'pupu-fonts.generated.h')) !== metadata.fonts.headerSHA256 ||
+    metadata.fonts.fonts.some(font => digest(path.join(candidate, `pupu-font-${font.id}.o`)) !== font.objectSHA256)) {
+  throw new Error('Build the exact native candidate before compiling its routing fixture');
+}
+const args = ['--sdk', 'macosx', 'clang++', '-std=c++17', '-O2', '-Werror', '-fobjc-arc', '-fblocks',
+  '-DNAPI_VERSION=8', '-mmacosx-version-min=12.0', '-arch', arch, '-isysroot', metadata.sdk,
+  '-I', metadata.nodeHeaders, '-I', candidate, '-undefined', 'dynamic_lookup',
+  '-framework', 'AppKit', '-framework', 'QuartzCore', '-framework', 'CoreText', fixture, ...metadata.fonts.fonts.map(font => path.join(candidate, `pupu-font-${font.id}.o`)), '-o', output];
+execFileSync('xcrun', args, { stdio: 'inherit' });
+execFileSync('codesign', ['--force', '--sign', '-', output], { stdio: 'inherit' });
+const evidence = { output, fixture, fixtureSHA256: digest(fixture), executableSHA256: digest(output),
+  sourceSHA256: metadata.sourceSHA256, addonSHA256: metadata.addonSHA256,
+  iconHeaderSHA256: metadata.icons.headerSHA256, fontHeaderSHA256: metadata.fonts.headerSHA256, args, builtAt: new Date().toISOString(),
+  readiness: 'PRIVATE_FIXTURE_OVERRIDE', opticalQualification: 'NOT_RUN' };
+fs.writeFileSync(path.join(path.dirname(candidate), 'native-routing-build.json'), JSON.stringify(evidence, null, 2) + '\n');
+process.stdout.write(JSON.stringify(evidence, null, 2) + '\n');

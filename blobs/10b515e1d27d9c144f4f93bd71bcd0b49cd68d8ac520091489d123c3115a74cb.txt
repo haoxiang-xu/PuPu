@@ -1,0 +1,43 @@
+"""Cold-restart the owned visual QA desktop and sidecar, preserving its fixture."""
+from pathlib import Path
+import json
+import os
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+
+root = Path(__file__).resolve().parents[1]
+evidence = root / "evidence"
+processes = json.loads((evidence / "process-identity.json").read_text())
+
+def process_info(pid):
+    return subprocess.run(
+        ["ps", "-p", str(pid), "-o", "pid=,ppid=,lstart=,command="],
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+def stop_owned(role):
+    pid = processes[role]["pid"]
+    observed = process_info(pid)
+    if not observed:
+        return
+    assert str(root) in observed
+    assert observed.split(maxsplit=2)[2] == processes[role]["process"].split(maxsplit=2)[2]
+    os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 8
+    while process_info(pid) and time.monotonic() < deadline:
+        time.sleep(.1)
+    assert not process_info(pid), f"Owned {role} did not exit: {pid}"
+
+with sqlite3.connect(f"file:{root / 'profile/chats.db'}?mode=ro", uri=True) as database:
+    assert not database.execute("SELECT id FROM chats WHERE json_extract(meta,'$.isGenerating')=1").fetchall()
+    assert database.execute("SELECT count(*) FROM messages").fetchone()[0] == 0
+stop_owned("electron")
+stop_owned("sidecar")
+new_pid = subprocess.check_output([sys.executable, str(root / "guard/start-electron.py")], text=True).strip()
+assert new_pid.isdecimal()
+(evidence / "electron.pid").write_text(new_pid + "\n")
+subprocess.run([sys.executable, str(root / "guard/qualify-run.py")], check=True)

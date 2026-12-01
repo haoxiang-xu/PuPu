@@ -1,0 +1,44 @@
+diff --git a/src/SERVICEs/chat_storage.js b/src/SERVICEs/chat_storage.js
+new file mode 100644
+index 0000000..2e285f1
+--- /dev/null
++++ b/src/SERVICEs/chat_storage.js
+@@ -0,0 +1,38 @@
++export {
++  bootstrapChatsStore,
++  cleanupTransientNewChatOnPageLeave,
++  createChatInSelectedContext,
++  createChatMessageAttachment,
++  createChatWithMessagesInSelectedContext,
++  createFolder,
++  deleteTreeNodeCascade,
++  duplicateTreeNodeSubtree,
++  getChatMessages,
++  getChatsStore,
++  markChatStarted,
++  openCharacterChat,
++  refreshCharacterChatMetadata,
++  claimChatDraft,
++  releaseAllChatDraftClaims,
++  releaseChatDraftClaim,
++  replaceClaimedChatDraft,
++  renameTreeNode,
++  selectTreeNode,
++  setChatGeneratedUnread,
++  setChatMessages,
++  setChatAgentOrchestration,
++  setChatModel,
++  setChatSelectedToolkits,
++  setChatSelectedWorkspaceIds,
++  setChatSessionBundle,
++  setChatSystemPromptOverrides,
++  setChatThreadId,
++  setChatTitle,
++  subscribeChatsStore,
++  updateChatDraft,
++  applyExplorerReorder,
++  flushStoreEmitSync,
++} from "./chat_storage/chat_storage_store";
++export { chatsStorageConstants } from "./chat_storage/chat_storage_constants";
++export { buildExplorerFromTree, sanitizeExplorerReorderPayload } from "./chat_storage/chat_storage_tree";
++export { buildCharacterMemorySessionId } from "./chat_storage/chat_storage_sanitize";

@@ -1,0 +1,87 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
+index dcde581..68a5091 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/agent_explorer.js
+@@ -16,7 +16,7 @@ import {
+ } from "../../../../SERVICEs/agent_resource_folders";
+ import { RenameRow } from "./recipe_list";
+ import { buildAgentExplorerMenuItems } from "./agent_explorer_menu_items";
+-import { new_agent_document } from "./skeleton_graph_edits";
++import { new_agent_document, new_workflow_document } from "./skeleton_graph_edits";
+ import { safe_text } from "./document_values";
+ 
+ /* The Agents side menu: the original explorer, listing native Agents.
+@@ -326,14 +326,17 @@ export default function AgentExplorer({
+   const canCreate = typeof onCreate === "function" && library.status === "ready" &&
+     typeof api?.unchain?.saveSkeletonResource === "function";
+ 
++  /* A new Agent or a new native Workflow (#357 G7): named in place, then
++     opened as an unsaved draft of that kind. */
+   const handleNewAgent = useCallback(
+-    (parentId) => {
++    (parentId, kind = "agent") => {
+       closeContextMenu();
+       if (!canCreate) return;
+-      setPending({ parentId: parentId || null });
++      setPending({ parentId: parentId || null, kind: kind === "workflow" ? "workflow" : "agent" });
+     },
+     [closeContextMenu, canCreate],
+   );
++  const handleNewWorkflow = useCallback((parentId) => handleNewAgent(parentId, "workflow"), [handleNewAgent]);
+ 
+   const handleConfirmNewAgent = useCallback(
+     (raw) => {
+@@ -348,11 +351,12 @@ export default function AgentExplorer({
+         setNotice("This Agent could not be created: no random source is available. Nothing was added.");
+         return;
+       }
+-      if (!new_agent_document({ id, name }).ok) return;
++      const workflow = context.kind === "workflow";
++      if (!(workflow ? new_workflow_document : new_agent_document)({ id, name }).ok) return;
+       if (context.parentId) assignResourceToFolder(id, context.parentId);
+       refreshFolders();
+       setNotice("");
+-      onCreate({ id, name });
++      onCreate(workflow ? { id, name, kind: "workflow" } : { id, name });
+     },
+     [pending, refreshFolders, onCreate],
+   );
+@@ -489,11 +493,11 @@ export default function AgentExplorer({
+         resource_id: draftRow.id,
+         name: draftRow.name,
+         label: safe_text(draftRow.name),
+-        prefix_icon: "bot",
++        prefix_icon: draftRow.kind === "workflow" ? "flow_chart" : "bot",
+         postfix: "unsaved",
+       });
+     }
+-    const pendingNode = () => ({ id: PENDING_ID, kind: "pending", label: "", prefix_icon: "bot" });
++    const pendingNode = () => ({ id: PENDING_ID, kind: "pending", label: "", prefix_icon: pending?.kind === "workflow" ? "flow_chart" : "bot" });
+     const children = (parentId) => {
+       const folderIds = parentId
+         ? (folders[parentId].childFolderIds || []).filter((id) => hasOwn(folders, id))
+@@ -604,6 +608,7 @@ export default function AgentExplorer({
+         node: contextMenu.node,
+         activeDirty,
+         onNewAgent: handleNewAgent,
++        onNewWorkflow: handleNewWorkflow,
+         onNewFolder: handleNewFolder,
+         onStartRename: handleStartRename,
+         onDuplicate: handleDuplicate,
+@@ -615,7 +620,7 @@ export default function AgentExplorer({
+           onSelectLegacy(node.name);
+         },
+       }),
+-    [contextMenu.node, activeDirty, handleNewAgent, handleNewFolder, handleStartRename, handleDuplicate,
++    [contextMenu.node, activeDirty, handleNewAgent, handleNewWorkflow, handleNewFolder, handleStartRename, handleDuplicate,
+       handleArchive, handleRestore, handleDeleteFolder, closeContextMenu, onSelectLegacy],
+   );
+ 
+@@ -633,6 +638,7 @@ export default function AgentExplorer({
+           Agents
+         </div>
+         <Button prefix_icon="folder_new" ariaLabel="New folder" onClick={() => handleNewFolder(null)} style={ICON_BUTTON} />
++        <Button prefix_icon="flow_chart" ariaLabel="New Workflow" disabled={!canCreate} onClick={() => handleNewWorkflow(null)} style={ICON_BUTTON} />
+         <Button prefix_icon="add" ariaLabel="New Agent" disabled={!canCreate} onClick={() => handleNewAgent(null)} style={ICON_BUTTON} />
+       </div>
+ 

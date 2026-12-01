@@ -1,0 +1,120 @@
+# #398 P1 DOM feature and authority inventory
+
+Inspection workspace: `/Users/red/Desktop/GITRepo/pupu-398`; base `dev @ 1a0094f3b692323b012905bdafeffed16a8984e4`; branch `codex/ticket-398-liquid-glass-p0`. Read AGENTS/CLAUDE and the cross-boundary rule plus current P0 plan. P1 is behavioral baseline; no P2 extraction or product source edit occurred.
+
+## Graph evidence
+
+Ran GitNexus concept query `chat input attachment composer model tools workspace`, then context on ChatInput, AttachPanel (file-disambiguated), ChatInterface, useChatSessionState, useChatAttachments, useChatInputModels/Toolkits/Workspaces. Index reports commit `1a0094f`, indexed 2026-10-10 12:53:50. Existing index has known globally truncated process discovery, so listed processes are incomplete. JSX component incoming edges are sparse and `useChatStream` context returns not found; actual prop wiring/source corroborates these gaps, not an unused-symbol conclusion. Graph resolves ChatInterface → session/attachments, ChatInput → models/file-drop, AttachPanel → toolkit/workspace feature catalogs and settings. No impact was needed because no function was edited.
+
+## Authority and local presentation
+
+| Area | Authority to preserve | Local presentation to preserve | Sources |
+|---|---|---|---|
+| Text and draft | Session owns controlled input; user setter increments per-chat composer revision, distinct from programmatic stream clear/restore. Store draft is per chat; debounce/defer during any stream, tail flush on chat switch/unload/unmount; secret-safe text gate before persistence. ABA/same-tick switch logic uses refs. | Textarea focus, slash caret trigger, pending caret, token mirror and IME visibility, height/scroll measurement; no second editable control. | `src/PAGEs/chat/hooks/use_chat_session_state.js:228,343,350,362,611`; `src/COMPONENTs/chat-input/chat_input.js:37`; `src/BUILTIN_COMPONENTs/input/textfield.js:25` |
+| Send/Stop/interject | `useChatStream` owns sendNewTurn, stopStream, queue undo, durable interaction and turn-mutation lifecycles. ChatInterface derives current gate booleans and supplies callbacks. | Primary send always exists while idle; while streaming Stop remains and Send appears only with stripped body text; clear only empties controlled text. Enter sends except Shift+Enter, composition and command/menu handling. | `src/PAGEs/chat/chat.js:451,926,1013`; `src/COMPONENTs/chat-input/components/input_action_buttons.js:3`; `chat_input.js:337` |
+| Models / effort / context | Session owns selected model, effort, context window. ChatInterface resolves capability/defaults, validates disabled conditions and delegates setters. Character chats hide selectors. Model callback resets active recipe to Default, then selects model. Defaults shown without injecting a selection. | Catalog groups/collapsed state, searchable palette, selected label, effort/context sliders use local pointer preview then one commit; model pick keeps palette open. Open emits throttled catalog refresh. | `src/PAGEs/chat/chat.js:359,736,761,825,1034`; `src/COMPONENTs/chat-input/hooks/use_chat_input_models.js:80`; `components/attach_panel.js:693,728,752` |
+| Toolkit selection | Session owns selected toolkits; capabilities gate effective payload. Catalog producer owns toolkit/computer-use availability; unavailable residual Computer selection reconciles via normal setter. Secret pending disables toolkit selection. Agent recipe hides toolkit widget. | Optimistic `localToolkits` immediately flips checkbox then `startTransition` invokes authority; mirrors resync props. Refresh on selector open and catalog events; searchable multi-select + count and Clear. | `src/PAGEs/chat/chat.js:408,421,1047`; `hooks/use_chat_input_toolkits.js:27`; `components/attach_panel.js:618,639,674,1800` |
+| Workspace selection | Session owns selectedWorkspaceIds; tools capability gates effective payload. Workspace definitions come from settings readWorkspaces. | Optimistic localWorkspaceIds/transition, searchable multi-select, count/Clear; Add opens WorkspaceModal. Hook reads options on mount; preserve current behavior rather than silently introducing new subscriptions in P1. | `src/PAGEs/chat/chat.js:417,430,1053`; `hooks/use_chat_input_workspaces.js:10`; `components/attach_panel.js:635,1810` |
+| Attachments | useChatAttachments owns per-chat payload caches, metadata/draft append/removal, FileReader, screenshot bridge, storage hydration and model history projection. Current limits 5 files /10 MiB each; images/PDF only and modality validation. Async completion remains bound to initiating chat. | Hidden multi file input is ChatInterface-owned; DOM drop overlay detects Files and routes to hook; row/tucked attach/screenshot actions, filename chips/removal disabled while streaming. Link is optional API/demo surface; current ChatInterface does not supply onAttachLink. | `src/PAGEs/chat/chat.js:64,438,1107`; `hooks/use_chat_attachments.js:23,283,465,479,555`; `hooks/use_file_drop_overlay.js:9`; `components/attachment_chip_list.js:3` |
+| Commands / skills | SERVICEs command registry owns command definitions and contexts, toolkit contributions; send expansion remains stream-owned. Skill folder layout persisted through SERVICE helper, not directly from component. | Slash trigger anywhere after whitespace at caret; tree visible order, arrows/Tab/Enter pick, folders expand/collapse, Escape dismiss, atomic token Backspace, dyed mirror, caret restoration, organizer modal. | `chat_input.js:25,164,265,305,337`; `components/command_palette_panel.js`; `components/command_tree.js`; `src/SERVICEs/command_registry.js` |
+| Attach layout / overflow | SERVICEs attach_panel_layout/settings repository owns versioned widget order/hidden state and synchronous subscription. Preserve stored layout, future unavailable widgets retain slots. | Model and queue not movable; ordered row plus tucked ⋯ menu. Arrange by right click, long press or Shift+Enter; drag between live row/menu geometry; keyboard reorder/tuck/restore; auto-open menu, cursor lock, jiggle with reduced-motion support, portal ghost, cleanup on release/cancel/blur/unmount. | `hooks/use_attach_panel_layout.js:16`; `src/SERVICEs/attach_panel_layout.js`; `components/attach_panel.js:806,923,1113,1209,1306` |
+| Float / menu focus | Active state is text, input focus, attachments, keyboard mode or selector-open hold. Panel keeps state at selector-open time; pointerdown restores input before document dismiss, keyboard menus return focus. | Rest/floated position, panel keyboard navigation via ref; portal search must keep focus; one selector plus nested tucked-menu ownership; measured docked hold banner changes top radius/inset. | `chat_input.js:106,139,511`; `components/attach_panel.js:1292,1404`; `textfield.js:156,232,476` |
+| Context / queue / notice | Stream supplies exact queueItems/onQueueUndo/turnMutationHold retry/discard. Message-derived canonical usage/context bundles are display-only. | Context pressure ring and modal, queue pile/undo/keyboard, hold retained during 300 ms exit and capsule corner transition, disclaimer with error/readiness/durable state. | `src/PAGEs/chat/chat.js:867,976,1058`; `components/context_composition_progress.js`; `components/queue_pile.js`; `src/COMPONENTs/chat-messages/components/turn_mutation_quarantine.js` |
+| Layout / theme / overlay | ChatInterface owns empty/populated branches and sidebar offset, live input height → message-bottom inset, smooth resize frame. Theme/locale contexts and global Z layers remain unchanged. | FloatingTextField contains actual textarea + inert mirror + measurement div, functional buttons and floated panel; semantic surface vars, DOM backdrop blur, custom scrollbar. Settings/Workspace/organizer/secret modals and Select/Tooltip portals must remain reachable above controls. | `src/PAGEs/chat/chat.js:1007,1091,1149,1350,1361`; `src/PAGEs/chat/hooks/use_smooth_resize_frame.js`; `textfield.js:25`; `src/BUILTIN_COMPONENTs/layer/z_layers.js` |
+
+Gate inspection: model UI is disabled for streaming/character/secret/durable/turn-mutation states; Send is disabled for secret/turn-mutation, selected durable statuses, unavailable backend when not streaming, and unset model. Attach props additionally disable on secret pending. Do not derive a new action admission policy from visibility alone. Preserve current callback guard distinctions; specifically workspace has no dedicated disabled prop in this baseline. Treat any improvement as separately evidenced behavior change, not automatic refactor cleanup.
+
+## Baseline actually executed
+
+`dom-baseline-result.json` preserves the exact command and all 25 selected paths. `dom-baseline-result.log` is the captured final summary, not full stdout (original tool stdout truncated). No rerun.
+
+- 25/25 suites, 330/330 tests, 0 snapshots, 8.163 seconds.
+- All current chat-input suites (15): slash/command tree, attach focus, toolkit catalog, effort/context, availability, widget persistence/overflow/arrange/live-target geometry/reduced motion, queue/context/actions, model options, file-drop negatives.
+- Authority suites (10): session draft defer/secret guard/straggler/unload; attachment history/chat isolation/removal errors; stream composer build/secret send; secret gate.
+- Existing asynchronous Icon act warnings appeared; no failures.
+- These are macOS Node/Jest jsdom and mocked authority tests. They do not prove OS IME/candidate placement, native focus/VoiceOver, compositor or packaged Windows/Linux behavior.
+
+## Coverage checklist retained from the initial inventory
+
+The list below was written before the real-window checks. The measured checkpoint that follows is authoritative for what actually ran; unchecked items remain qualification work rather than implied passes.
+
+1. Record current DOM final-window UI in the existing populated isolated profile: both empty and real-chat placement, a long multiline draft, English/Chinese input, command menu, model→tool→workspace transitions, overflow/reorder, attachments and hold/cap. Same sizes/data become later comparison fixture. Avoid recording secrets/content publicly.
+2. Keep current keyboard baseline: Enter vs Shift+Enter, IME Enter suppression, command pick vs Send, Escape focus return, Tab/Shift-Tab, caret/selection/undo/copy/paste. Existing jsdom tests cover commands/focus but no explicit full IME/copy/paste/undo test was found in inspected composer suites; record actual OS results separately.
+3. Use the hidden file input and drop pipeline with allowed/rejected fixture files, screenshot cancel, remove/error clear, async attach then switch chats. Existing authority tests cover isolation/history/removal; real dialog/DnD behavior needs UI evidence.
+4. Exercise existing selected/unset model, character, streaming Stop/send coexistence, secret pending, durable interaction and docked turn mutation states. No real provider send solely to test presentation; use existing deterministic test harness/fixtures where sufficient. Business retry/resume should keep its current authority and baseline tests.
+5. Compare exact production BrowserWindow options, startup/idle IPC/renderer count, populated input/resize timing and memory before later work. P1 introduces no feature bridge/native import/rAF. Actual signed packages, Windows DPI and Linux X11/Wayland require real systems/CI; source/static or jsdom evidence must stay separate.
+6. Before future P2 edits, impact ChatInterface, ChatInput, AttachPanel, FloatingTextField and relevant hook symbols independently; graph misses must be corroborated. Retain source/API signatures and all same controls; controller extraction must not move durable state or callbacks into another writer.
+
+The inventory itself made no product source or native binary change. The checkpoint documentation and issue progress were updated by the primary agent after interactive baseline capture; no commit or rollout occurred.
+
+## Measured development checkpoint, 2026-10-10
+
+**Disposition: development DOM baseline established; full installed-package/OS qualification remains outstanding.** This is enough reference evidence for bounded P2 extraction while retaining the default DOM and existing business authority. It is not complete Liquid Glass acceptance. P0 remains USER_ACCEPTED, with strict visual p95 INCONCLUSIVE.
+
+### Runtime and isolation
+
+Normal `electron .` product entry, with no P0 `--require` and no native host, uses `.local/liquid-glass-p1/profile`. SQLite read-only backup supplied 112 chats / 694 messages; only appearance/UI settings and theme preferences were copied. Credentials, vault, jobs, execution guards, deletion outbox, Cookies, Local/Session Storage and caches were excluded. Profile integrity is OK. P0 profile, binaries and recordings are retained. The test instance's active conversation has 14 messages; no messages were sent or historic tool interactions replayed by these checks.
+
+Environment: macOS 26.6.2 arm64, Electron 40.8.5, installed React 19.2.4, external Node 24.18.0, dark appearance, zoom 1, devicePixelRatio 2. CRA development server is warm at localhost:2948. Unchain uses mutable source development setup, not a fixed release wheel. `PUPU_E2E=1`, test API enabled for isolated observation, `PUPU_COMPUTER_USE=0`. Startup onboarding is skipped interactively; it reappears at restart because provider/setup settings were deliberately excluded from the snapshot.
+
+### Existing tests actually run
+
+| Selection | Result | Evidence / limit |
+|---|---|---|
+| All 15 chat-input suites plus 10 authority hook suites | 25/25 suites, 330/330 tests PASS | `dom-baseline-result.json` contains exact command/paths; `.log` is a transcribed final summary because original output was truncated. Existing Icon `act` warnings; Node/jsdom, not OS UI |
+| Window, quit, chat/settings storage, boot/update, IPC, preload contracts | 8/8 suites, 118/118 tests PASS | Full `electron-baseline.log`; normal `.js` main-window wrapper points to `.cjs` suite |
+| Prepare MCP runtime, release-output verification, sidecar package smoke source tests | 29/29 tests PASS | Full `package-source-baseline.log`; tests of package/runtime guards, not a generated installer launch |
+
+Total: **477/477 tests PASS**. Exact commands:
+
+```sh
+CI=1 node node_modules/react-scripts/bin/react-scripts.js test --watchAll=false --runInBand --testPathPattern='src/COMPONENTs/chat-input/|use_chat_session_state\.(draft_defer|draft_secret_guard|straggler_settle|unload)\.test|use_chat_attachments\.(chat_isolation|remove_error|build_history)\.test|use_secret_capture_gate\.test|use_chat_stream\.(build_composer_send|secret_capture_send)\.test'
+npm run test:electron -- --runTestsByPath electron/tests/main/main_window.test.cjs electron/tests/main/settings_quit_coordinator.test.cjs electron/tests/main/chat_storage_lifecycle.test.cjs electron/tests/main/settings_storage_service.test.cjs electron/tests/main/boot_readiness_service.test.cjs electron/tests/main/update_service.test.cjs electron/tests/main/ipc_channels.test.cjs electron/tests/preload/api_contract.test.cjs
+node --test scripts/prepare-mcp-runtime.test.mjs scripts/release-qa/verify-release-package-output.test.mjs scripts/release-qa/package-sidecar-smoke.test.mjs
+```
+
+### Actual populated DOM interaction
+
+| Check | Observed result | Boundary |
+|---|---|---|
+| Model selector | Catalog loaded 32 models; Ollama group/search opened, selected `ollama:gemma4:e2b`, Escape closed; draft retained | No provider send; selected model does not support image/file inputs and current warning remains visible |
+| Plugin selector | Catalog has 3 toolkits; Plan toggled on then off with count 4→5→4; Escape closed | Residual historic selection IDs remain; no tool runs or reconciliation change |
+| Workspace modal | Existing empty selector/Add opens Workspaces above the composer; Escape closes | Definitions/settings excluded; no real workspace created or selection persisted |
+| Per-chat draft | Switch to another chat shows its empty draft; returning restores exact 62-character mixed-language draft | Actual sidebar interaction; no direct test-API state mutation |
+| Multiline editing | 13 lines / 370 characters via real UI paste; textarea grows 127→211 DIP, scrollHeight 297/clientHeight 211 at 980×620 | Chinese text proves editing/paste, not native IME candidate/composition parity |
+| Keyboard | Shift+Enter newline; Tab leaves textarea and Shift+Tab returns focus; native typing emits 15 input events | Automated typing undo removed one character only; canonical long draft restored via UI. No full clipboard/undo matrix claimed |
+| Quit and restart | Existing app quit coordinator completes, Electron exits 0; SQLite draft exact; same-profile normal entry restores same chat, exact 370-character draft, same model/toolkits | `quit-persistence-result.json` proves draft storage only (`storedModel:null` was an unhelpful meta-key query); model/toolkit restoration is from `restart-result.json` / UI |
+| Separate zoom/restore | Clean 980×620→1512×949→980×620 run keeps exact short draft. Final long-draft 1280×820→1512×949→1280×820 observation records 28 resize events, all with textarea geometry and unchanged text length; settled draft exact | AX window zoom animation, not sustained manual corner drag; geometry samples do not prove painted-frame alignment |
+| Final reference | 1280×820, textarea x431/y568/739×211 DIP, exact 13-line draft, focus in textarea, no open modal/stream; 14 chat messages unchanged | `dom-final-dark.png` is Chromium DOM screenshot, appropriate for DOM baseline only, not native-composite optics |
+
+Selectors, arrange/overflow, queues, context, commands, attachment isolation, secret/durable gates and reduced-motion behavior also have the existing test/source inventory above. Full real dialogs, drag/drop, overflow/reorder, command selection and active streaming/durable states were not exhaustively exercised in the live window. Retain those limits rather than promote mocked tests to complete OS evidence.
+
+Earlier failed/compound observations are retained: initial CUA `typeText` dropped Chinese characters (automation limitation; later paste exact); a compound zoom/editor/arrange sequence ended with empty draft but did not establish a resize cause; `resize-dom-baseline.json` and `resize-edit-dom-baseline.json` used a hidden placeholder selector and had `rect:null`; `resize-edit-dom-stable.json` captured zero events while onboarding blocked interaction. No product bug fix is justified by these attempts. Valid geometry uses the confirmed unique textarea in `resize-dom-stable-success.json`.
+
+### Bounded timing and resource reference
+
+| Observation | Value | What it can establish |
+|---|---|---|
+| Input event → next JS rAF | 15 samples; median 16.9ms, nearest-rank p95/max 35.8ms | Development scheduling under CUA typing; neither physical input latency nor visual p95 |
+| Resize event → next JS rAF | 28 samples; median 0.3ms, nearest-rank p95 1.1ms, max 1.6ms | JS scheduling during AX zoom/restore; existing position transitions remain in the reference, not a native following verdict |
+| Idle rAF spacing | Visible but **unfocused** page, 5.0018s / 600 intervals; median 8.3ms, p95 9.3ms, max 17.3ms, no >50ms interval | Temporary observer only; original file's “foreground” scope label is inaccurate, `focused:false` governs. Not photon/display cadence or proof of no idle work |
+| Electron RSS | Five `ps` sums: 657856–657952 KiB (~642.4 MiB); launcher/main/GPU/utility/one business renderer | Shared pages may be double-counted; Python/CRA excluded. Not whole-app or production memory, no <5% regression acceptance |
+| Restart navigation | One warm-server sample: DOMContentLoaded 251.9ms/load 983.4ms | Browser navigation only; not application ready time, cold startup or startup percentile |
+
+Future comparisons must match source build mode, populated workload, draft length, theme/bounds/DPR/focus, process scope and observer method. These bounded samples are not a performance target waiver.
+
+### Windows/Linux preservation oracle
+
+`platform-baseline.json` records 36 actual window-options constructor cases: darwin/win32/linux × icon/no-icon × six theme inputs. Fourteen window/startup/preload/channels/package/lock/workflow source hashes match the base. Artifact SHA256: `73653e1ae44713ca2979dcf3b8643b8938e4ab561d3257a261f1fea850343d1d`. Injected-platform paths are POSIX fixtures, not OS launches. Eleven composer/authority/entry/dependency hashes rechecked at checkpoint still match the base (`final-source-comparison.json`).
+
+Preserve current 1280×820/min980×620, framed opaque BrowserWindow with hidden titleBarStyle, contextIsolation true/nodeIntegration false, existing preload, platform maximize/fullscreen behavior and theme background. Among Windows/Linux, Windows explicitly sets hasShadow true and Linux omits it; darwin also sets true. No platform uses transparent/vibrancy/native glass. Production entry has no glass/native `loadBinding`/WCV/BaseWindow references. Windows remains NSIS x64; Linux AppImage/deb x64; existing MCP afterPack verifier, lockfile and root postinstall remain unchanged. Do not add native build/probe/session/extra renderer/layout IPC/idle loop to their path in P2.
+
+**NOT_RUN:** actual Windows NSIS/DPI 100/125/150/200% and display changes; actual Linux AppImage/deb X11/Wayland; signed mac arm64/x64 and older-mac fallback; full native IME candidates/composition/caret/VoiceOver/dialog/drop/clipboard matrix; complete runtime second-message/interaction/retry/resume/cold-sidecar sequences; fixed-wheel deployed-artifact pairing. Existing Xvfb Linux source fixture is X11-only and empty-profile, not packaged populated evidence. Active rollout OFF.
+
+### Retained evidence and repeatable comparison
+
+All raw data is private under `.local/liquid-glass-p1/`: profile-metadata/runtime-source-identity, catalog/debug state, DOM/long-draft screenshots, short-draft zoom snapshots, pre-quit/quit/restart snapshots/results, input-event/resize-stable/idle/RSS data, platform/source comparison and existing-test reports. Some contain copied chat content; do not upload screenshots, profile, debug state or logs to the public ticket. Public progress contains only technical metadata and scoped results.
+
+For P2 comparison, run the exact selected tests and recreate the normal no-injection launch in this same isolated profile. Use actual UI to paste the 13-line fixture, operate selectors/modal/Tab, zoom/restore, switch chats and quit/reopen; observe through the existing isolated test API with the confirmed unique textarea. Keep raw pre/post runs separate. Recheck source/options against the retained oracle; any intentional divergence needs an explicit reason and matching BC/SEQ/AC evidence in the implementation plan. P1 introduces no new producer/writer contract; source tests and development runtime do not satisfy AC-398-012.
+
+No production symbol or dependency was edited. Only ticket documentation and existing P0 diagnostic source are pending in this clone; no commit, push, PR, full-feature audit, closure or feature enablement.

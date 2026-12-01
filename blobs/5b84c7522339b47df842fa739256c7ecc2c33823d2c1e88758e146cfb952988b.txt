@@ -1,0 +1,14 @@
+diff --git a/docs/implementation/ticket-283-fix-2026-09-13/cleanup.json b/docs/implementation/ticket-283-fix-2026-09-13/cleanup.json
+new file mode 100644
+index 0000000..ffdaada
+--- /dev/null
++++ b/docs/implementation/ticket-283-fix-2026-09-13/cleanup.json
+@@ -0,0 +1,7 @@
++{
++  "isolated_app_pid": 36902,
++  "stopped": true,
++  "isolated_profile_removed": true,
++  "copied_encrypted_credential_removed": true,
++  "original_user_app_touched": false
++}
+\ No newline at end of file

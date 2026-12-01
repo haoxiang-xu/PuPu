@@ -1,0 +1,54 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { randomUUID } = require("node:crypto");
+const { validateProbeRoot, decodeFrame } = require("../../main/services/plugin_contract_probe/entry");
+
+describe("packaged probe entry isolation", () => {
+  let root;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform");
+  const arch = Object.getOwnPropertyDescriptor(process, "arch");
+  beforeEach(() => {
+    Object.defineProperty(process, "platform", { value: "darwin", configurable: true });
+    Object.defineProperty(process, "arch", { value: "arm64", configurable: true });
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-entry-test-"));
+  });
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+    Object.defineProperty(process, "arch", arch);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  test("unsupported platforms reject before touching any profile", () => {
+    Object.defineProperty(process, "platform", { value: "linux", configurable: true });
+    expect(() => validateProbeRoot(["app"], true)).toThrow("probe_packaged_platform_required");
+  });
+  test("requires packaged app, fresh exact owned marker and local output", () => {
+    const runId = randomUUID();
+    fs.writeFileSync(path.join(root, ".pupu-plugin-probe.json"), JSON.stringify({ schema: "pupu.plugin_probe_root.v1", runId }));
+    const argv = ["app", "--plugin-contract-probe", "--plugin-probe-root", root, "--plugin-probe-report", path.join(root, "report.json")];
+    expect(validateProbeRoot(argv, true).runId).toBe(runId);
+    expect(validateProbeRoot([...argv, `--user-data-dir=${path.join(root, "isolated-profile")}`, "--use-mock-keychain"], true).runId).toBe(runId);
+    expect(() => validateProbeRoot(argv, false)).toThrow();
+    fs.writeFileSync(path.join(root, "existing"), "x");
+    expect(() => validateProbeRoot(argv, true)).toThrow();
+  });
+  test("does not allow a pre-existing or foreign report path", () => {
+    fs.writeFileSync(path.join(root, ".pupu-plugin-probe.json"), JSON.stringify({ schema: "pupu.plugin_probe_root.v1", runId: randomUUID() }));
+    expect(() => validateProbeRoot(["app", "--plugin-contract-probe", "--plugin-probe-root", root, "--plugin-probe-report", path.join(root, "..", "other.json")], true)).toThrow();
+  });
+  test("length framed output rejects oversized/truncated/trailing frames", () => {
+    const body = Buffer.from('{"ok":true}');
+    const header = Buffer.alloc(4); header.writeUInt32BE(body.length);
+    expect(decodeFrame(Buffer.concat([header, body]))).toEqual({ ok: true });
+    expect(() => decodeFrame(Buffer.concat([header, body, body]))).toThrow();
+    expect(() => decodeFrame(Buffer.concat([header, body.subarray(1)]))).toThrow();
+    header.writeUInt32BE(262145);
+    expect(() => decodeFrame(header)).toThrow();
+  });
+  test("default application entry keeps its original startup", () => {
+    jest.resetModules();
+    jest.doMock("../../main/index", () => ({}));
+    jest.doMock("../../main/services/plugin_contract_probe/entry", () => ({ launchProbe: jest.fn(() => { throw new Error("unexpected_probe"); }) }));
+    expect(() => require("../../../public/electron.js")).not.toThrow();
+  });
+});

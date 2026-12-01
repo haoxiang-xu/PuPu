@@ -1,0 +1,7 @@
+diff --git a/src/electron/tests/preload/settings_storage_bridge.test.js b/src/electron/tests/preload/settings_storage_bridge.test.js
+new file mode 100644
+index 0000000..909876e
+--- /dev/null
++++ b/src/electron/tests/preload/settings_storage_bridge.test.js
+@@ -0,0 +1 @@
++require("../../../../electron/tests/preload/settings_storage_bridge.test.cjs");

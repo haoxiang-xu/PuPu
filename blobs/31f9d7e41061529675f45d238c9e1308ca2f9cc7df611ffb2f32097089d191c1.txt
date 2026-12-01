@@ -1,0 +1,19 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_embedded_create.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_embedded_create.test.js
+index ef1988c6..2b505489 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_embedded_create.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_embedded_create.test.js
+@@ -1,4 +1,5 @@
+ import React from "react";
++import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
+ import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+ import { ConfigContext } from "../../../CONTAINERs/config/context";
+ import { api } from "../../../SERVICEs/api";
+@@ -8,6 +9,8 @@ import { RESOURCE_RESULT_KEYS } from "./recipes_page/skeleton_resource_capture";
+ import { openAddNode, pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
++/* The editor speaks v2 only (#357 G1); these mocks are graph-only. */
++install_legacy_store_bridge(api.unchain);
+ const draft = { id: "native-embedded-page", name: "Embedded authoring" };
+ const kernel = capture.rows[1].document.nodes[1].config.kernel;
+ const stored = (document) => ({ ...Object.fromEntries(RESOURCE_RESULT_KEYS.map((key) => [key, key === "diagnostics" ? [] : null])), document, id: document.id, kind: document.kind, name: document.name, edit_token: "embedded-saved", archived: false });

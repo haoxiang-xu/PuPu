@@ -1,0 +1,88 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index 5a1ce51f..f489351a 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -152,6 +152,10 @@ import {
+   stop as progressStop,
+ } from "../../../SERVICEs/progress_bus";
+ import { getChatsStore } from "../../../SERVICEs/chat_storage";
++import {
++  admitDurableInteractionCancellation,
++  settleCancelledInteraction,
++} from "../../../SERVICEs/runtime_events/cancelled_interaction_settlement";
+ 
+ const CHAT_STREAM_PROGRESS_ID = "chat_stream_active";
+ const STREAM_REATTACH_FLUSH_MS = 100;
+@@ -3169,6 +3173,40 @@ export const useChatStream = ({
+     ],
+   );
+ 
++  /* A terminal cancel reply that proves the pending approval itself was
++     cancelled settles that one call; the record is kept with the message. */
++  const recordCancelledInteraction = useCallback(
++    (chatId, response, target) => {
++      const evidence = admitDurableInteractionCancellation(response, target || {});
++      if (!chatId || !evidence) {
++        return;
++      }
++      const isActive = activeChatIdRef.current === chatId;
++      const current = isActive
++        ? messagesRef.current
++        : storageApi.getChatMessages(chatId);
++      const { changed, messages: nextMessages } = settleCancelledInteraction(
++        current,
++        evidence,
++      );
++      if (!changed) {
++        return;
++      }
++      if (activeChatIdRef.current === chatId) {
++        messagesRef.current = nextMessages;
++        setMessages(nextMessages);
++      }
++      storageApi.setChatMessages(chatId, nextMessages, {
++        source: "execution-cancel-settlement",
++      });
++    },
++    [activeChatIdRef, messagesRef, setMessages, storageApi],
++  );
++
++  // The outbox drain effect must not restart when this callback changes.
++  const recordCancelledInteractionRef = useRef(recordCancelledInteraction);
++  recordCancelledInteractionRef.current = recordCancelledInteraction;
++
+   const cancelCurrentStreamAndSettleMessages = useCallback(() => {
+     const currentChatId = activeChatIdRef.current;
+     if (!currentChatId) {
+@@ -3238,6 +3276,11 @@ export const useChatStream = ({
+           queuedCancellation.attemptId,
+           queuedCancellation.interactionId,
+         );
++        recordCancelledInteraction(
++          currentChatId,
++          result.response,
++          queuedCancellation,
++        );
+       }
+     });
+     cancelBackgroundPersist(currentChatId);
+@@ -3284,6 +3327,7 @@ export const useChatStream = ({
+     invalidateRunGeneration,
+     materializeStreamingMessages,
+     messagesRef,
++    recordCancelledInteraction,
+     setMessages,
+     setStreamErrorForChat,
+     storageApi,
+@@ -3328,6 +3372,11 @@ export const useChatStream = ({
+             entry.attemptId,
+             entry.interactionId,
+           );
++          recordCancelledInteractionRef.current(
++            entry.ownerChatId,
++            result.response,
++            entry,
++          );
+         } else if (result?.retryBlocked && !reported.has(key)) {
+           setStreamErrorForChat(entry.ownerChatId, result.error);
+           reported.add(key);

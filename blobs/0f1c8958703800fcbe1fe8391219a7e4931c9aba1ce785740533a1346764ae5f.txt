@@ -1,0 +1,101 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.js b/src/PAGEs/chat/hooks/use_chat_stream.js
+index 9b4a0430..4afb740c 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.js
+@@ -5884,13 +5884,28 @@ export const useChatStream = ({
+         return true;
+       };
+ 
++      /* Metadata this message saved for a child before a cold restart; the
++         first update in a resumed stream starts from it instead of from an
++         empty record, so a sparse event cannot erase it. */
++      const savedChildMeta = (childRunId) => {
++        const owner = streamMessages.find(
++          (message) => message.id === assistantMessageId,
++        );
++        const saved = owner?.subagentMetaByRunId?.[childRunId];
++        return saved && typeof saved === "object" && !Array.isArray(saved)
++          ? saved
++          : null;
++      };
++
+       const upsertSubagentMeta = (childRunId, updates) => {
+         if (typeof childRunId !== "string" || !childRunId.trim()) {
+           return null;
+         }
+ 
+         const previousMeta =
+-          renderRuntime.subagentMetaByRunId.get(childRunId) || {};
++          renderRuntime.subagentMetaByRunId.get(childRunId) ||
++          savedChildMeta(childRunId) ||
++          {};
+         const nextMeta = {
+           subagentId:
+             typeof updates?.subagentId === "string"
+@@ -7648,27 +7663,47 @@ export const useChatStream = ({
+                                     childRunId,
+                                   ).status
+                                 : "";
++                  /* A sparse event (e.g. a cold settlement carrying only
++                     status) leaves out fields; the projection then fills
++                     subagent_id with the run id and parent_id with the parent
++                     run link. Those stand-ins and empty values only fill a
++                     gap: they never replace a value already known for this
++                     child. Values the event really provides still apply. */
++                  const knownMeta =
++                    renderRuntime.subagentMetaByRunId.get(childRunId) ||
++                    savedChildMeta(childRunId) ||
++                    {};
++                  const provided = (value, standIn, known) => {
++                    const text = typeof value === "string" ? value : "";
++                    const isStandIn = text === "" || text === standIn;
++                    return isStandIn && typeof known === "string" && known
++                      ? undefined
++                      : text;
++                  };
+                   upsertSubagentMeta(childRunId, {
+-                    subagentId:
+-                      typeof frame.payload?.subagent_id === "string"
+-                        ? frame.payload.subagent_id
+-                        : "",
+-                    mode:
+-                      typeof frame.payload?.mode === "string"
+-                        ? frame.payload.mode
+-                        : "",
+-                    template:
+-                      typeof frame.payload?.template === "string"
+-                        ? frame.payload.template
+-                        : "",
+-                    batchId:
+-                      typeof frame.payload?.batch_id === "string"
+-                        ? frame.payload.batch_id
+-                        : "",
+-                    parentId:
+-                      typeof frame.payload?.parent_id === "string"
+-                        ? frame.payload.parent_id
++                    subagentId: provided(
++                      frame.payload?.subagent_id,
++                      childRunId,
++                      knownMeta.subagentId,
++                    ),
++                    mode: provided(frame.payload?.mode, "", knownMeta.mode),
++                    template: provided(
++                      frame.payload?.template,
++                      "",
++                      knownMeta.template,
++                    ),
++                    batchId: provided(
++                      frame.payload?.batch_id,
++                      "",
++                      knownMeta.batchId,
++                    ),
++                    parentId: provided(
++                      frame.payload?.parent_id,
++                      typeof frame.links?.parent_run_id === "string"
++                        ? frame.links.parent_run_id
+                         : "",
++                      knownMeta.parentId,
++                    ),
+                     lineage: Array.isArray(frame.payload?.lineage)
+                       ? frame.payload.lineage
+                       : undefined,

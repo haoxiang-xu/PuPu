@@ -1,0 +1,174 @@
+diff --git a/src/PAGEs/chat/hooks/fixtures/skeleton_approval_observed.json b/src/PAGEs/chat/hooks/fixtures/skeleton_approval_observed.json
+new file mode 100644
+index 0000000..e23cb4e
+--- /dev/null
++++ b/src/PAGEs/chat/hooks/fixtures/skeleton_approval_observed.json
+@@ -0,0 +1,168 @@
++{
++  "awaiting": {
++    "active_attempt_id": "unchain-1792802390114-e0e79f07fe7c18",
++    "interaction_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++    "interaction_session_id": "chat-1792802270287-0aea78df7b25eaa01cab63ba5dbd508e",
++    "interaction_source_run_id": "node-attempt.41529ed479d87f0288fb84f56f86875c5dbd14437cfbf88324fba56d6ec9ae56",
++    "kind": "tool_approval",
++    "model": "desktop-qa-model",
++    "presentation": {
++      "tool_call": {
++        "arguments": {
++          "content": "offline-approved\n",
++          "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt"
++        },
++        "call_id": "qa-approve-write-1",
++        "confirmation_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++        "description": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++        "interact_config": {
++          "displayed_lines": 4,
++          "fallback_description": "create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt (+1 -0)",
++          "operation": "create",
++          "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "title": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "total_lines": 4,
++          "truncated": false,
++          "unified_diff": "--- a//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n+++ b//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n@@ -0,0 +1 @@\n+offline-approved\n"
++        },
++        "interact_type": "code_diff",
++        "requires_confirmation": true,
++        "tool_display_name": "",
++        "tool_name": "write",
++        "toolkit_id": "",
++        "toolkit_name": ""
++      },
++      "trace_frame": {
++        "payload": {
++          "arguments": {
++            "content": "offline-approved\n",
++            "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt"
++          },
++          "call_id": "qa-approve-write-1",
++          "confirmation_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++          "description": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "interact_config": {
++            "displayed_lines": 4,
++            "fallback_description": "create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt (+1 -0)",
++            "operation": "create",
++            "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++            "title": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++            "total_lines": 4,
++            "truncated": false,
++            "unified_diff": "--- a//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n+++ b//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n@@ -0,0 +1 @@\n+offline-approved\n"
++          },
++          "interact_type": "code_diff",
++          "requires_confirmation": true,
++          "tool_display_name": "",
++          "tool_name": "write",
++          "toolkit_id": "",
++          "toolkit_name": ""
++        },
++        "run_id": "node-attempt.41529ed479d87f0288fb84f56f86875c5dbd14437cfbf88324fba56d6ec9ae56",
++        "seq": 0,
++        "stage": "durable_recovery",
++        "ts": 1792802391897,
++        "type": "tool_call"
++      }
++    },
++    "provider": "ollama",
++    "resume_available": true,
++    "resume_kind": "skeleton",
++    "resume_options": {},
++    "session_id": "chat-1792802270287-0aea78df7b25eaa01cab63ba5dbd508e",
++    "source_run_id": "unchain-1792802390114-e0e79f07fe7c18",
++    "status": "awaiting_response"
++  },
++  "recorded": {
++    "active_attempt_id": "unchain-1792802390114-e0e79f07fe7c18",
++    "interaction_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++    "interaction_session_id": "chat-1792802270287-0aea78df7b25eaa01cab63ba5dbd508e",
++    "interaction_source_run_id": "node-attempt.41529ed479d87f0288fb84f56f86875c5dbd14437cfbf88324fba56d6ec9ae56",
++    "kind": "tool_approval",
++    "model": "desktop-qa-model",
++    "presentation": {
++      "tool_call": {
++        "arguments": {
++          "content": "offline-approved\n",
++          "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt"
++        },
++        "call_id": "qa-approve-write-1",
++        "confirmation_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++        "description": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++        "interact_config": {
++          "displayed_lines": 4,
++          "fallback_description": "create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt (+1 -0)",
++          "operation": "create",
++          "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "title": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "total_lines": 4,
++          "truncated": false,
++          "unified_diff": "--- a//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n+++ b//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n@@ -0,0 +1 @@\n+offline-approved\n"
++        },
++        "interact_type": "code_diff",
++        "requires_confirmation": true,
++        "tool_display_name": "",
++        "tool_name": "write",
++        "toolkit_id": "",
++        "toolkit_name": ""
++      },
++      "trace_frame": {
++        "payload": {
++          "arguments": {
++            "content": "offline-approved\n",
++            "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt"
++          },
++          "call_id": "qa-approve-write-1",
++          "confirmation_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++          "description": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++          "interact_config": {
++            "displayed_lines": 4,
++            "fallback_description": "create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt (+1 -0)",
++            "operation": "create",
++            "path": "/Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++            "title": "Create /Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt",
++            "total_lines": 4,
++            "truncated": false,
++            "unified_diff": "--- a//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n+++ b//Users/red/.codex/artifacts/pupu-356/356-desktop-interactions-20261024/stage-01/run-01/workspace/approved.txt\n@@ -0,0 +1 @@\n+offline-approved\n"
++          },
++          "interact_type": "code_diff",
++          "requires_confirmation": true,
++          "tool_display_name": "",
++          "tool_name": "write",
++          "toolkit_id": "",
++          "toolkit_name": ""
++        },
++        "run_id": "node-attempt.41529ed479d87f0288fb84f56f86875c5dbd14437cfbf88324fba56d6ec9ae56",
++        "seq": 0,
++        "stage": "durable_recovery",
++        "ts": 1792802412912,
++        "type": "tool_call"
++      }
++    },
++    "provider": "ollama",
++    "receipt_id": "receipt_045f02dd0f26f3a60f16789ba2b3f22c",
++    "resolution": {
++      "outcome": "approved",
++      "response": {
++        "approved": true,
++        "modified_arguments": null,
++        "reason": ""
++      }
++    },
++    "resume_available": true,
++    "resume_kind": "skeleton",
++    "resume_options": {},
++    "session_id": "chat-1792802270287-0aea78df7b25eaa01cab63ba5dbd508e",
++    "source_run_id": "unchain-1792802390114-e0e79f07fe7c18",
++    "status": "receipt_recorded"
++  },
++  "receipt": {
++    "disposition": "receipt_recorded",
++    "durable": true,
++    "interaction_id": "interaction_866c85e0f614c4a9278388afd07a186c",
++    "receipt_id": "receipt_045f02dd0f26f3a60f16789ba2b3f22c",
++    "session_id": "chat-1792802270287-0aea78df7b25eaa01cab63ba5dbd508e",
++    "status": "ok"
++  },
++  "source": "real native compiled UI + Main + packaged sidecar observed in stage-01/run-01; no computed declaration columns"
++}

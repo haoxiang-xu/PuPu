@@ -1,0 +1,47 @@
+diff --git a/unchain_runtime/server/tests/test_plugin_probe_dispatch.py b/unchain_runtime/server/tests/test_plugin_probe_dispatch.py
+new file mode 100644
+index 00000000..8ffbce35
+--- /dev/null
++++ b/unchain_runtime/server/tests/test_plugin_probe_dispatch.py
+@@ -0,0 +1,41 @@
++import importlib.util
++import sys
++import types
++from pathlib import Path
++import pytest
++
++
++@pytest.fixture(autouse=True)
++def forbid_normal_startup(monkeypatch):
++    def unexpected():
++        raise AssertionError("probe must not initialize normal application state")
++    monkeypatch.setitem(sys.modules, "app", types.SimpleNamespace(create_app=unexpected))
++    monkeypatch.setattr(sys, "platform", "darwin")
++
++
++def load_entry():
++    spec = importlib.util.spec_from_file_location("probe_server_entry", Path(__file__).parents[1] / "main.py")
++    entry = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(entry)
++    return entry
++
++
++def test_private_probe_dispatch_precedes_flask(monkeypatch):
++    called = []
++    monkeypatch.setitem(sys.modules, "plugin_contract_probe", types.SimpleNamespace(main=lambda: called.append("controller") or 0))
++    monkeypatch.setitem(sys.modules, "plugin_contract_worker", types.SimpleNamespace(main=lambda: called.append("worker") or 0))
++    entry = load_entry()
++    assert entry.main(["--plugin-contract-probe-controller"]) == 0
++    assert entry.main(["--plugin-contract-probe-worker"]) == 0
++    assert called == ["controller", "worker"]
++
++
++def test_private_probe_dispatch_rejects_extra_args_without_import(monkeypatch):
++    entry = load_entry()
++    assert entry.main(["--plugin-contract-probe-worker", "unexpected"]) == 2
++    assert entry.main(["--plugin-contract-probe-controller", "unexpected"]) == 2
++
++
++def test_private_probe_dispatch_rejects_unsupported_platform(monkeypatch):
++    monkeypatch.setattr(sys, "platform", "linux")
++    assert load_entry().main(["--plugin-contract-probe-controller"]) == 2

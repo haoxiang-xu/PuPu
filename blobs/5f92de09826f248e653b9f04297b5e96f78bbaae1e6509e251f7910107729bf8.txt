@@ -1,0 +1,46 @@
+diff --git a/src/COMPONENTs/ui-testing/scenarios/trace_chain_scenarios.test.js b/src/COMPONENTs/ui-testing/scenarios/trace_chain_scenarios.test.js
+new file mode 100644
+index 0000000..a77aed1
+--- /dev/null
++++ b/src/COMPONENTs/ui-testing/scenarios/trace_chain_scenarios.test.js
+@@ -0,0 +1,40 @@
++import TRACE_CHAIN_SCENARIOS from "./trace_chain_scenarios";
++import { createRuntimeEventStore } from "../../../SERVICEs/runtime_events/event_store";
++import { reduceActivityTree } from "../../../SERVICEs/runtime_events/activity_tree";
++import { adaptActivityTreeToTraceChain } from "../../../SERVICEs/runtime_events/trace_chain_adapter";
++
++describe("TraceChain UI testing scenarios", () => {
++  test("includes a Runtime Events scenario replayed through the service adapter", () => {
++    const scenario = TRACE_CHAIN_SCENARIOS.find(
++      (item) => item.name === "Runtime Events",
++    );
++
++    expect(scenario).toBeTruthy();
++    expect(scenario.frames).toBeUndefined();
++    expect(scenario.events.map((event) => event.type)).toEqual([
++      "session.started",
++      "run.started",
++      "step.delta",
++      "step.started",
++      "step.completed",
++      "step.completed",
++      "run.completed",
++    ]);
++
++    const store = createRuntimeEventStore();
++    store.appendMany(scenario.events);
++    const traceProps = adaptActivityTreeToTraceChain(
++      reduceActivityTree(null, store.getSnapshot()),
++    );
++
++    expect(traceProps.frames.map((frame) => frame.type)).toEqual([
++      "stream_started",
++      "run_started",
++      "reasoning",
++      "tool_call",
++      "tool_result",
++      "final_message",
++      "done",
++    ]);
++  });
++});

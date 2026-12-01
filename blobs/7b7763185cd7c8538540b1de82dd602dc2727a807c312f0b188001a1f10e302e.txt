@@ -1,0 +1,22 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
+index 9e9479b3..4b8dd8b9 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_node_catalog.js
+@@ -55,6 +55,17 @@ const STEP_ENTRIES = [
+     icon: "code",
+     graph_kinds: ["agent", "workflow"],
+   },
++  /* Workflow Call (#357): run one pinned, published Workflow revision as a
++     step. The icon is the one the Agents explorer already draws for a
++     Workflow. */
++  {
++    type: "workflow_call",
++    label: "Workflow call",
++    description: "Run one published Workflow revision as a step",
++    group: "steps",
++    icon: "flow_chart",
++    graph_kinds: ["agent", "workflow"],
++  },
+ ];
+ 
+ /* A step has one way in and one way out. The legacy catalog has no entry for

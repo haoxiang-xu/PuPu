@@ -1,0 +1,70 @@
+diff --git a/src/BUILTIN_COMPONENTs/modal/modal.js b/src/BUILTIN_COMPONENTs/modal/modal.js
+index a26645c1..083268c8 100644
+--- a/src/BUILTIN_COMPONENTs/modal/modal.js
++++ b/src/BUILTIN_COMPONENTs/modal/modal.js
+@@ -3,6 +3,7 @@ import ReactDOM from "react-dom";
+ import Icon from "../icon/icon";
+ import { Z } from "../layer/z_layers";
+ import { ConfigContext } from "../../CONTAINERs/config/context";
++import { registerModalBlocker, hasNativePresenter, acquireModalPresentationBlocker } from "../../SERVICEs/liquid_glass_presentation";
+ 
+ /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+ /*  Modal — base component                                                                                                     */
+@@ -38,21 +39,40 @@ const Modal = ({
+   const [mounted, setMounted] = useState(false);
+   const [visible, setVisible] = useState(false);
+   const timerRef = useRef(null);
++  const presentationBlockerRef = useRef(null);
+ 
+   useEffect(() => {
++    let cancelled = false;
+     if (open) {
+-      setMounted(true);
+-      // next tick → trigger enter animation
+-      requestAnimationFrame(() =>
+-        requestAnimationFrame(() => setVisible(true)),
+-      );
++      const enter = () => {
++        if (cancelled) return;
++        setMounted(true);
++        requestAnimationFrame(() =>
++          requestAnimationFrame(() => { if (!cancelled) setVisible(true); }),
++        );
++      };
++      if (hasNativePresenter()) {
++        presentationBlockerRef.current ||= acquireModalPresentationBlocker();
++        // Native hide and the final business edit must precede the FIRST
++        // mounted modal frame. Failure cannot mount behind native controls.
++        presentationBlockerRef.current.ready.then(enter, () => {});
++      } else enter();
+     } else {
+       setVisible(false);
+-      timerRef.current = setTimeout(() => setMounted(false), ANIM_DURATION);
++      timerRef.current = setTimeout(() => {
++        setMounted(false);
++        presentationBlockerRef.current?.release();
++        presentationBlockerRef.current = null;
++      }, ANIM_DURATION);
+     }
+-    return () => clearTimeout(timerRef.current);
++    return () => { cancelled = true; clearTimeout(timerRef.current); };
+   }, [open]);
+ 
++  useEffect(() => () => {
++    presentationBlockerRef.current?.release();
++    presentationBlockerRef.current = null;
++  }, []);
++
+   /* ── stacking: which modal is on top ─────────────────── */
+   /* Modals nest (a confirm over Settings, the skill organizer over Plugins).
+      Each one used to listen for Escape on its own, so one keypress closed
+@@ -66,7 +86,9 @@ const Modal = ({
+     const token = {};
+     stackTokenRef.current = token;
+     modalStack.push(token);
++    const releasePresentationBlocker = presentationBlockerRef.current ? () => {} : registerModalBlocker();
+     return () => {
++      releasePresentationBlocker();
+       const at = modalStack.indexOf(token);
+       if (at !== -1) modalStack.splice(at, 1);
+       stackTokenRef.current = null;

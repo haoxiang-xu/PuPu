@@ -1,0 +1,8 @@
+diff --git a/src/COMPONENTs/chat-header/index.js b/src/COMPONENTs/chat-header/index.js
+new file mode 100644
+index 0000000..b58b088
+--- /dev/null
++++ b/src/COMPONENTs/chat-header/index.js
+@@ -0,0 +1,2 @@
++export { default } from "./chat_header";
++export { default as ChatHeader } from "./chat_header";

@@ -1,0 +1,7 @@
+diff --git a/src/COMPONENTs/toolkit/index.js b/src/COMPONENTs/toolkit/index.js
+new file mode 100644
+index 0000000..6f21996
+--- /dev/null
++++ b/src/COMPONENTs/toolkit/index.js
+@@ -0,0 +1 @@
++export { ToolkitModal } from "./toolkit_modal";

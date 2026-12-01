@@ -1,0 +1,699 @@
+{
+  "model": "openai:gpt-4.1",
+  "probe_chat_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+  "user_manual_test": "User reported testing complete and authorized PR",
+  "started_at": 1794631590.582138,
+  "reply": {
+    "message_id": "assistant-1794631590617-6df9f83f9c744b0c45531639d5284ecf",
+    "role": "assistant",
+    "content": "PUPU387_AUDIT_OK",
+    "tool_calls": null,
+    "finish_reason": "stop",
+    "latency_ms": 6716,
+    "chat_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+    "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+    "attempt_id": "unchain-1794631590624-d825dddf5f79a8"
+  },
+  "state": {
+    "active_chat_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+    "current_model": "openai:gpt-4.1",
+    "toolkits_active": [],
+    "is_streaming": false,
+    "catalog_loaded": {
+      "models": 40,
+      "toolkits": 7,
+      "characters": 2
+    }
+  },
+  "persisted_probe_messages": [
+    {
+      "id": "user-1794631590617",
+      "role": "user",
+      "content": "Reply exactly PUPU387_AUDIT_OK and nothing else.",
+      "createdAt": 1794631590617,
+      "updatedAt": 1794631590617
+    },
+    {
+      "id": "assistant-1794631590617-6df9f83f9c744b0c45531639d5284ecf",
+      "role": "assistant",
+      "content": "PUPU387_AUDIT_OK",
+      "createdAt": 1794631590617,
+      "updatedAt": 1794631597295,
+      "status": "done",
+      "traceFrames": [
+        {
+          "seq": 1,
+          "ts": 1794631590646,
+          "type": "stream_started",
+          "run_id": "unchain-1794631590624-d825dddf5f79a8",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": null,
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_522f0de3d8014195b9694c734a08ed00",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": null,
+          "payload": {
+            "thread_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+            "model": "openai:gpt-4.1",
+            "trace_level": "minimal",
+            "runtime_event_id": "evt_522f0de3d8014195b9694c734a08ed00"
+          }
+        },
+        {
+          "seq": 2,
+          "ts": 1794631594071,
+          "type": "run_started",
+          "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": null,
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_65ae564718914f48abd6765d6f6239d0",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": 0,
+          "payload": {
+            "status": "running",
+            "provider": "openai",
+            "model": "gpt-4.1",
+            "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+            "runtime_event_id": "evt_65ae564718914f48abd6765d6f6239d0"
+          }
+        },
+        {
+          "seq": 3,
+          "ts": 1794631594076,
+          "type": "iteration_started",
+          "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": null,
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_34bd71ea42194d2581cb13494849c472",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": 0,
+          "payload": {
+            "iteration": 0,
+            "runtime_event_id": "evt_34bd71ea42194d2581cb13494849c472"
+          }
+        },
+        {
+          "seq": 13,
+          "ts": 1794631597154,
+          "type": "response_received",
+          "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": "model:graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3:turn-0:response",
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_61f41734e1f5489f95cadbf2e30c0b89",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": 0,
+          "payload": {
+            "step_id": "model:graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3:turn-0:response",
+            "step_type": "model_response",
+            "status": "running",
+            "response_id": "resp_07ea34633026bbeb006af7e7abbd5487d0ba485b48318afc2d",
+            "has_tool_calls": false,
+            "usage": {
+              "model": "gpt-4.1",
+              "consumed_tokens": 7400,
+              "input_tokens": 7390,
+              "output_tokens": 10,
+              "last_turn_tokens": 7400,
+              "last_turn_input_tokens": 7390,
+              "last_turn_output_tokens": 10,
+              "max_context_window_tokens": 1047576,
+              "context_window_used_pct": 0.71,
+              "status": "completed",
+              "human_input_request": null,
+              "continuation": null,
+              "previous_response_id": "resp_07ea34633026bbeb006af7e7abbd5487d0ba485b48318afc2d",
+              "iteration": 1
+            },
+            "runtime_event_id": "evt_61f41734e1f5489f95cadbf2e30c0b89"
+          }
+        },
+        {
+          "seq": 14,
+          "ts": 1794631597161,
+          "type": "final_message",
+          "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": "model:graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3:turn-0:response",
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_95ec3193b2964ded8ef4086884f19681",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": 0,
+          "payload": {
+            "content": "PUPU387_AUDIT_OK",
+            "runtime_event_id": "evt_95ec3193b2964ded8ef4086884f19681",
+            "finality": "terminal"
+          }
+        },
+        {
+          "seq": 15,
+          "ts": 1794631597165,
+          "type": "done",
+          "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+          "stage": "runtime_event",
+          "links": {
+            "parent_run_id": null,
+            "parent_event_id": null,
+            "caused_by_event_id": null,
+            "step_id": null,
+            "tool_call_id": null,
+            "interaction_id": null,
+            "artifact_id": null,
+            "workspace_change_set_id": null,
+            "plan_id": null,
+            "channel_id": null,
+            "team_id": null
+          },
+          "event_id": "evt_c4225039664643f19048264b20181313",
+          "session_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+          "iteration": 0,
+          "payload": {
+            "status": "completed",
+            "usage": {
+              "model": "gpt-4.1",
+              "consumed_tokens": 7400,
+              "input_tokens": 7390,
+              "output_tokens": 10,
+              "last_turn_tokens": 7400,
+              "last_turn_input_tokens": 7390,
+              "last_turn_output_tokens": 10,
+              "max_context_window_tokens": 1047576,
+              "context_window_used_pct": 0.71,
+              "status": "completed",
+              "human_input_request": null,
+              "continuation": null,
+              "previous_response_id": "resp_07ea34633026bbeb006af7e7abbd5487d0ba485b48318afc2d",
+              "iteration": 1
+            },
+            "bundle": {
+              "model": "gpt-4.1",
+              "consumed_tokens": 7400,
+              "input_tokens": 7390,
+              "output_tokens": 10,
+              "last_turn_tokens": 7400,
+              "last_turn_input_tokens": 7390,
+              "last_turn_output_tokens": 10,
+              "max_context_window_tokens": 1047576,
+              "context_window_used_pct": 0.71,
+              "status": "completed",
+              "human_input_request": null,
+              "continuation": null,
+              "previous_response_id": "resp_07ea34633026bbeb006af7e7abbd5487d0ba485b48318afc2d",
+              "iteration": 1
+            },
+            "runtime_event_id": "evt_c4225039664643f19048264b20181313"
+          }
+        }
+      ],
+      "meta": {
+        "model": "openai:gpt-4.1",
+        "requestId": "unchain-1794631590624-d825dddf5f79a8",
+        "attemptId": "unchain-1794631590624-d825dddf5f79a8",
+        "executionSessionId": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+        "bundle": {
+          "schema": "unchain.run_bundle.v1",
+          "bundle_id": "rb_f2080378d42c4c9c04b5158ec5d6a7ac91be1bb2b0575b509190f32c00b5c771",
+          "revision": 3,
+          "bundle_digest": "4faf2076fc163f3648ac3aa65a888db336b6c10479bb3e09d0e648f0c21ddba6",
+          "identity": {
+            "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+            "attempt_id": "unchain-1794631590624-d825dddf5f79a8",
+            "root_run_id": "unchain-1794631590624-d825dddf5f79a8",
+            "run_id": "unchain-1794631590624-d825dddf5f79a8",
+            "parent_run_id": null,
+            "relation": "root"
+          },
+          "lifecycle": {
+            "status": "completed",
+            "started_at": "2026-11-14T04:46:33.570830000Z",
+            "completed_at": "2026-11-14T04:46:37.206742000Z",
+            "continued_from_run_id": null
+          },
+          "descriptor": {
+            "model": "gpt-4.1",
+            "display_model": "openai:gpt-4.1",
+            "active_agent": "developer",
+            "agent_orchestration": "default",
+            "iteration": 0
+          },
+          "metrics": {
+            "algorithm": "unique_metric_event_set_union.v1",
+            "events": [
+              {
+                "metric_event_id": "me_1286665f7044f2a3bd4c2dbc4b90f3a1e4be66264d6d211c3dfd69f07e4085d6",
+                "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+                "attempt_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "root_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "owner_run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "parent_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "kind": "model_attempt",
+                "subject_id": "pc_3c078bdfd5058a5f1b68516b99dd8a376c97900dd4c7bb444656ef6b15a41484",
+                "outcome": "completed",
+                "error": null,
+                "evidence_refs": []
+              },
+              {
+                "metric_event_id": "me_5b673a5117eb1a50cb26f52221d01c033e9cfc946ddbf8ebf17b33ddb927fb9a",
+                "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+                "attempt_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "root_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "owner_run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "parent_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "kind": "iteration",
+                "subject_id": "iteration:0",
+                "outcome": "completed",
+                "error": null,
+                "evidence_refs": []
+              },
+              {
+                "metric_event_id": "me_9e6702fc2b7364ea56e4db5eb7c46b753c10979946507cad671de125c7dc932c",
+                "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+                "attempt_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "root_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "owner_run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "parent_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "kind": "context_build",
+                "subject_id": "context-build-6cfb5e80a9b797c192aa6ba78a8cddb528a13aeec85e68887d4a0b744ffbeef9",
+                "outcome": "completed",
+                "error": null,
+                "evidence_refs": [
+                  {
+                    "kind": "context_event",
+                    "ref_id": "context_event_5a0039049baa321fb38f33f78821a3b640c911c700c33bcc19eb93cad8df5964"
+                  }
+                ]
+              }
+            ],
+            "direct": {
+              "artifacts": 0,
+              "model_attempts": 0,
+              "iterations": 0,
+              "tool_calls": 0,
+              "tool_results": 0,
+              "interactions": 0,
+              "context_builds": 0,
+              "context_compactions": 0,
+              "errors": 0
+            },
+            "descendant": {
+              "artifacts": 0,
+              "model_attempts": 1,
+              "iterations": 1,
+              "tool_calls": 0,
+              "tool_results": 0,
+              "interactions": 0,
+              "context_builds": 1,
+              "context_compactions": 0,
+              "errors": 0
+            },
+            "all": {
+              "artifacts": 0,
+              "model_attempts": 1,
+              "iterations": 1,
+              "tool_calls": 0,
+              "tool_results": 0,
+              "interactions": 0,
+              "context_builds": 1,
+              "context_compactions": 0,
+              "errors": 0
+            }
+          },
+          "provider_calls": [
+            {
+              "schema": "unchain.provider_call_usage.v1",
+              "provider_call_id": "pc_3c078bdfd5058a5f1b68516b99dd8a376c97900dd4c7bb444656ef6b15a41484",
+              "identity": {
+                "execution_id": "chat-1794631527000-1324e9bf0ec8b0d2f4761d5d662e343e",
+                "attempt_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "root_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "owner_run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+                "parent_run_id": "unchain-1794631590624-d825dddf5f79a8",
+                "iteration": 0,
+                "retry_ordinal": 0,
+                "purpose": "agent_turn",
+                "request_sha256": "cf42a17bcb87f0f2c78b33023a04168763d5247b07619ae4e30d4a03d2694314",
+                "route": "openai.responses.create"
+              },
+              "provider": {
+                "name": "openai",
+                "model": "gpt-4.1",
+                "service_tier": null
+              },
+              "status": "completed",
+              "timing": {
+                "started_at": "2026-11-14T04:46:34.836608Z",
+                "completed_at": "2026-11-14T04:46:37.117603Z"
+              },
+              "provider_ids": {
+                "request_id_sha256": null,
+                "response_id_sha256": "6d5c54505e078ad8f6b8a3bff044aee4ba5bd5b62f93a7765ac47ecc9d44f4de"
+              },
+              "billing_dimensions": {
+                "billing_surface": null,
+                "batch": null,
+                "inference_geo": null
+              },
+              "usage": {
+                "input": {
+                  "uncached_tokens": 7390,
+                  "cache_read_tokens": 0,
+                  "cache_write_tokens": 0,
+                  "cache_write_5m_tokens": null,
+                  "cache_write_1h_tokens": null,
+                  "total_tokens": 7390
+                },
+                "output": {
+                  "visible_tokens": 10,
+                  "reasoning_tokens": 0,
+                  "total_tokens": 10
+                },
+                "total_tokens": 7400,
+                "source": "provider_observed_partial"
+              },
+              "raw_usage_sha256": "5bf62ef073412911b390c4f62043f5043591423df15491a356273a0a10c2ecd2",
+              "pricing": {
+                "status": "unavailable",
+                "basis": null,
+                "snapshot": null,
+                "amount_nano_usd": null,
+                "reason": "pricing_service_tier_unknown",
+                "input_multiplier_ppm": null,
+                "output_multiplier_ppm": null
+              },
+              "extensions": {
+                "unchain.context/context_composition_v1": {
+                  "attributed_tokens": 7390,
+                  "categories": [
+                    {
+                      "id": "instructions",
+                      "source_count": 2,
+                      "subtypes": [
+                        {
+                          "id": "core_system",
+                          "source_count": 2,
+                          "tokens": 2887
+                        }
+                      ],
+                      "tokens": 2887
+                    },
+                    {
+                      "id": "skills",
+                      "source_count": 1,
+                      "subtypes": [
+                        {
+                          "id": "catalog_metadata",
+                          "source_count": 1,
+                          "tokens": 523
+                        }
+                      ],
+                      "tokens": 523
+                    },
+                    {
+                      "id": "tool_definitions",
+                      "source_count": 27,
+                      "subtypes": [
+                        {
+                          "id": "provider_schema",
+                          "source_count": 27,
+                          "tokens": 3687
+                        }
+                      ],
+                      "tokens": 3687
+                    },
+                    {
+                      "id": "conversation",
+                      "source_count": 2,
+                      "subtypes": [
+                        {
+                          "id": "current_input",
+                          "source_count": 1,
+                          "tokens": 14
+                        },
+                        {
+                          "id": "assistant_history",
+                          "source_count": 1,
+                          "tokens": 279
+                        }
+                      ],
+                      "tokens": 293
+                    }
+                  ],
+                  "context_window_tokens": 1047576,
+                  "coverage": {
+                    "manifest_items": 32,
+                    "matched_items": 32,
+                    "matched_surfaces": 2,
+                    "status": "complete",
+                    "wire_surfaces": 2
+                  },
+                  "method": "utf8_heuristic_v2",
+                  "quality": "reconciled_estimate",
+                  "residual_tokens": 0,
+                  "schema": "unchain.context/context_composition_v1",
+                  "wire": {
+                    "context_mode": "semantic",
+                    "envelope_sha256": "sha256:c41165e8683493ccfce9bfb9dbb1b429eb94305977174633d03376b6c7570e26",
+                    "route_name": "primary",
+                    "route_sha256": "sha256:d661e1cce1a59c2e6314213ed20966730895f1f3c50751f42c5f3edd36e4a46a"
+                  }
+                },
+                "unchain.runtime/provider_attempt_classification": "success",
+                "unchain.runtime/usage_capture": "provider_adapter"
+              }
+            }
+          ],
+          "children": [
+            {
+              "run_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+              "attempt_id": "graph-step-1e10a3aef1a2b174c72c17de8ba45ca718388e1b25fb77936585b8c9cbc515e3",
+              "parent_run_id": "unchain-1794631590624-d825dddf5f79a8",
+              "relation": "graph_node",
+              "bundle_id": "rb_a1817235d5349e1b1947aba9b2e7e75ecdc5ecc7c233365abe2c23c26d665ff5",
+              "status": "completed"
+            }
+          ],
+          "aggregation": {
+            "algorithm": "provider_call_set_union.v1",
+            "direct_call_ids": [],
+            "descendant_call_ids": [
+              "pc_3c078bdfd5058a5f1b68516b99dd8a376c97900dd4c7bb444656ef6b15a41484"
+            ],
+            "all_call_ids": [
+              "pc_3c078bdfd5058a5f1b68516b99dd8a376c97900dd4c7bb444656ef6b15a41484"
+            ],
+            "direct_usage": {
+              "input": {
+                "uncached_tokens": null,
+                "cache_read_tokens": null,
+                "cache_write_tokens": null,
+                "cache_write_5m_tokens": null,
+                "cache_write_1h_tokens": null,
+                "total_tokens": null
+              },
+              "output": {
+                "visible_tokens": null,
+                "reasoning_tokens": null,
+                "total_tokens": null
+              },
+              "total_tokens": null,
+              "source": "unavailable"
+            },
+            "descendant_usage": {
+              "input": {
+                "uncached_tokens": 7390,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "cache_write_5m_tokens": null,
+                "cache_write_1h_tokens": null,
+                "total_tokens": 7390
+              },
+              "output": {
+                "visible_tokens": 10,
+                "reasoning_tokens": 0,
+                "total_tokens": 10
+              },
+              "total_tokens": 7400,
+              "source": "provider_observed_partial"
+            },
+            "all_usage": {
+              "input": {
+                "uncached_tokens": 7390,
+                "cache_read_tokens": 0,
+                "cache_write_tokens": 0,
+                "cache_write_5m_tokens": null,
+                "cache_write_1h_tokens": null,
+                "total_tokens": 7390
+              },
+              "output": {
+                "visible_tokens": 10,
+                "reasoning_tokens": 0,
+                "total_tokens": 10
+              },
+              "total_tokens": 7400,
+              "source": "provider_observed_partial"
+            }
+          },
+          "usage_slices": [
+            {
+              "provider": "openai",
+              "model": "gpt-4.1",
+              "service_tier": null,
+              "call_ids": [
+                "pc_3c078bdfd5058a5f1b68516b99dd8a376c97900dd4c7bb444656ef6b15a41484"
+              ],
+              "usage": {
+                "input": {
+                  "uncached_tokens": 7390,
+                  "cache_read_tokens": 0,
+                  "cache_write_tokens": 0,
+                  "cache_write_5m_tokens": null,
+                  "cache_write_1h_tokens": null,
+                  "total_tokens": 7390
+                },
+                "output": {
+                  "visible_tokens": 10,
+                  "reasoning_tokens": 0,
+                  "total_tokens": 10
+                },
+                "total_tokens": 7400,
+                "source": "provider_observed_partial"
+              },
+              "coverage": {
+                "status": "complete",
+                "receipt_count": 1,
+                "observed_usage_count": 1,
+                "missing_usage_count": 0,
+                "uncertain_call_count": 0,
+                "missing_usage_call_ids": []
+              },
+              "cost": {
+                "status": "unavailable",
+                "basis": null,
+                "amount_nano_usd": null,
+                "currency": null,
+                "pricing_snapshot_ids": []
+              }
+            }
+          ],
+          "coverage": {
+            "status": "complete",
+            "receipt_count": 1,
+            "observed_usage_count": 1,
+            "missing_usage_count": 0,
+            "uncertain_call_count": 0,
+            "missing_usage_call_ids": []
+          },
+          "cost": {
+            "status": "unavailable",
+            "basis": null,
+            "amount_nano_usd": null,
+            "currency": null,
+            "pricing_snapshot_ids": []
+          },
+          "legacy": {
+            "status": "canonical",
+            "source": null,
+            "reason": null
+          },
+          "evidence": {
+            "receipt_sha256s": [
+              "4fe303022ea1e886c4a48d7c238a29a0b00226597849267aeafadac88dadd076"
+            ],
+            "raw_usage_sha256s": [
+              "5bf62ef073412911b390c4f62043f5043591423df15491a356273a0a10c2ecd2"
+            ],
+            "pricing_snapshot_ids": []
+          },
+          "extensions": {
+            "pupu.run/completion_diagnostics_ref_v1": {
+              "diagnostics_schema": "pupu.completion_diagnostics.v1",
+              "diagnostics_sha256": "0eed429052a782fe639c171fa4e8363870d6767aede3d8710693310d599111d9",
+              "schema": "pupu.completion_diagnostics_ref.v1"
+            }
+          }
+        },
+        "completion_diagnostics": {
+          "schema": "pupu.completion_diagnostics.v1",
+          "diagnostics_digest": "0eed429052a782fe639c171fa4e8363870d6767aede3d8710693310d599111d9",
+          "memory_v2": {
+            "available_input_tokens": 1035288,
+            "canary_hash_strategy": "sha256_owner_v1",
+            "canary_percent": 5,
+            "canary_selected": true,
+            "compression_threshold_tokens": 931759,
+            "effective_rollout_mode": "all",
+            "mode": "active",
+            "output_reserve_tokens": 8192,
+            "real_context_window_tokens": 1047576,
+            "reason": "",
+            "requested_mode": "all",
+            "requested_rollout_mode": "all",
+            "schema_version": "memory_v2.context.v1",
+            "transport_margin_tokens": 4096
+          }
+        }
+      },
+      "tool_calls": null
+    }
+  ],
+  "result": "PASS",
+  "probe_deleted": true,
+  "previous_chat_restored": true
+}

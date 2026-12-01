@@ -1,0 +1,32 @@
+diff --git a/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js b/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
+index 5ca4b86e..5e92993d 100644
+--- a/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
++++ b/src/COMPONENTs/agents/pages/skeleton_resource_page_toolkits.test.js
+@@ -8,6 +8,7 @@ import capture from "./recipes_page/skeleton_toolkit_capture.json";
+ import { RESOURCE_RESULT_KEYS } from "./recipes_page/skeleton_resource_capture";
+ import { new_agent_document } from "./recipes_page/skeleton_graph_edits";
+ import { CAPTURED_DUPLICATE_ENTRIES } from "./recipes_page/skeleton_drill_identity_capture";
++import { openAddNode, pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+ 
+ jest.mock("../../../SERVICEs/api", () => ({ api: { unchain: {} } }));
+ const draft = { id: "native-tool-page", name: "Tool authoring" };
+@@ -18,7 +19,7 @@ const show = async () => {
+   return view;
+ };
+ const addPool = async () => {
+-  fireEvent.click(screen.getByRole("button", { name: "Add node" }));
++  openAddNode();
+   fireEvent.click(screen.getByTestId("palette-entry-toolkit_pool"));
+   await screen.findByTestId("native-toolkit-library-ready");
+ };
+@@ -93,8 +94,8 @@ test("late catalog answer from the previous pool cannot populate the next pool",
+   api.unchain.getSkeletonResource = jest.fn().mockResolvedValue(stored(graph));
+   api.unchain.listToolModalCatalog.mockReturnValueOnce(new Promise((r) => { first = r; })).mockReturnValueOnce(new Promise((r) => { second = r; }));
+   render(<ConfigContext.Provider value={{ theme: {} }}><SkeletonResourcePage resourceId={graph.id} /></ConfigContext.Provider>);
+-  fireEvent.click(await screen.findByTestId("skeleton-node-one"));
+-  fireEvent.click(screen.getByTestId("skeleton-node-two"));
++  pressCanvasNode(await screen.findByTestId("skeleton-node-one"));
++  pressCanvasNode("two");
+   await act(async () => { second({ toolkits: [] }); first(capture.catalog); });
+   expect(screen.getByText("No toolkits are listed in this library.")).toBeInTheDocument();
+   expect(screen.queryByRole("button", { name: "Add Core" })).not.toBeInTheDocument();

@@ -1,0 +1,68 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+index 3ec9dc4..11a4fb6 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+@@ -146,7 +146,24 @@ export function hook_scope_entries(document, agent_id) {
+   return entries.sort(by_run_key);
+ }
+ 
+-const by_run_key = (a, b) => (a.order - b.order) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
++/* Ids compare as the runtime compares them: Python orders str by Unicode code
++   point. JavaScript's `<` compares UTF-16 code units, which disagrees when a
++   character outside the BMP meets one from U+E000–U+FFFF; locale collation
++   is neither. Ids are compared as stored, never restricted or rewritten. */
++export function code_point_compare(a, b) {
++  const x = Array.from(a);
++  const y = Array.from(b);
++  const n = Math.min(x.length, y.length);
++  for (let i = 0; i < n; i += 1) {
++    const d = x[i].codePointAt(0) - y[i].codePointAt(0);
++    if (d !== 0) return d < 0 ? -1 : 1;
++  }
++  return x.length === y.length ? 0 : x.length < y.length ? -1 : 1;
++}
++const id_after = (a, b) => code_point_compare(a, b) > 0;
++const id_before = (a, b) => code_point_compare(a, b) < 0;
++
++const by_run_key = (a, b) => (a.order - b.order) || code_point_compare(a.id, b.id);
+ 
+ /* Every hook that runs on one Agent, in the order the run calls them. */
+ export function kernel_hook_order(document, agent_id) {
+@@ -166,10 +183,15 @@ export function move_hook(document, pool_id, agent_id, index, position) {
+   const moving = scope.find((item) => item.pool_id === pool_id && item.index === index);
+   if (!moving) return refuse("not_movable", "Give this hook an id and a whole-number order first; only then does it have a place in the run.");
+   const rest = scope.filter((item) => item !== moving);
+-  const at = Math.max(0, Math.min(Number.isSafeInteger(position) ? position : rest.length, rest.length));
++  /* A place is 0 … rest.length; anything else is not a move (a drop on the
++     hook itself, for one), and nothing is written. */
++  if (!Number.isSafeInteger(position) || position < 0 || position > rest.length) {
++    return refuse("not_a_place", "That is not a place in the run. Nothing was changed.");
++  }
++  const at = position;
+   const wanted = [...rest.slice(0, at), moving, ...rest.slice(at)];
+   if (wanted.every((item, i) => item === scope[i])) return { ok: true, document, problem: null };
+-  const after = (key, prev) => !prev || key.order > prev.order || (key.order === prev.order && key.id > prev.id);
++  const after = (key, prev) => !prev || key.order > prev.order || (key.order === prev.order && id_after(key.id, prev.id));
+   const assign = (keep) => {
+     const orders = new Map();
+     let prev = null;
+@@ -180,7 +202,7 @@ export function move_hook(document, pool_id, agent_id, index, position) {
+         prev = item;
+         continue;
+       }
+-      const least = !prev ? 0 : item.id > prev.id ? prev.order : prev.order + 1;
++      const least = !prev ? 0 : id_after(item.id, prev.id) ? prev.order : prev.order + 1;
+       const order = keep && item.order >= least && after(item, prev) ? item.order : least;
+       if (order > MAX_ORDER) return null;
+       orders.set(item.index, order);
+@@ -191,8 +213,8 @@ export function move_hook(document, pool_id, agent_id, index, position) {
+   /* The moved hook alone, between its new neighbours. */
+   const before = wanted[at - 1] || null;
+   const next = wanted[at + 1] || null;
+-  const low = !before ? 0 : moving.id > before.id ? before.order : before.order + 1;
+-  const high = !next ? MAX_ORDER : moving.id < next.id ? next.order : next.order - 1;
++  const low = !before ? 0 : id_after(moving.id, before.id) ? before.order : before.order + 1;
++  const high = !next ? MAX_ORDER : id_before(moving.id, next.id) ? next.order : next.order - 1;
+   let orders = null;
+   if (low <= high) orders = new Map([[moving.index, Math.min(Math.max(moving.order, low), high)]]);
+   if (!orders) orders = assign(true) || assign(false);

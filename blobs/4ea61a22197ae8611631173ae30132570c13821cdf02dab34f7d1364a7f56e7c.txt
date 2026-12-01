@@ -1,0 +1,341 @@
+diff --git a/unchain_runtime/server/unchain_adapter.py b/unchain_runtime/server/unchain_adapter.py
+index a5d391f5..afc71bd1 100644
+--- a/unchain_runtime/server/unchain_adapter.py
++++ b/unchain_runtime/server/unchain_adapter.py
+@@ -1231,6 +1231,9 @@ except ImportError:  # pragma: no cover - compatibility with older unchain build
+         pass
+ 
+ from interaction_channels import (
++    FLAT_PATH_CONTEXT_V2,
++    LEGACY_GRAPH_RUNTIME,
++    FyiCapability,
+     register_interject_channels,
+     release_interject_channels,
+ )
+@@ -3356,6 +3359,18 @@ def build_interject_agent(options: Dict[str, object] | None, *, name: str):
+     )
+ 
+ 
++def interject_side_model(options: Dict[str, object] | None) -> tuple[str, str]:
++    """The (provider, model) ``build_interject_agent`` selects for a side call."""
++
++    opts = options or {}
++    cfg = parse_custom_provider(opts)
++    if cfg is not None:
++        selected = get_runtime_config(opts)
++        return cfg.twin, selected.get("model") or cfg.default_model_id()
++    config = _resolve_general_runtime_config(opts)
++    return config.get("provider") or "openai", config.get("model") or ""
++
++
+ def _default_model_capabilities() -> Dict[str, object]:
+     return {
+         "input_modalities": ["text"],
+@@ -8578,7 +8593,9 @@ def _create_agent(
+         ),
+         options=agent_options,
+         recipe=recipe,
+-        fyi_channel=fyi_channel,
++        # The Context V2 compiler rebuilds the model context from the journal,
++        # so an in-memory FYI would never reach the request (#214 D3).
++        fyi_channel=None if official_context_v2_active else fyi_channel,
+         model_io_factory=custom_factory,
+         memory_v2_run_id=memory_v2_admission.attempt_id,
+         vault_runtime=vault_runtime,
+@@ -8605,6 +8622,9 @@ def _create_agent(
+     agent._developer_model_id = display_model
+     agent._general_model_id = display_model
+     agent._memory_v2_admission = memory_v2_admission
++    agent._interject_fyi_unsupported_reason = (
++        FLAT_PATH_CONTEXT_V2 if official_context_v2_active else None
++    )
+     if memory_v2_agent_selection is not None:
+         agent._memory_v2_memory_agent_selection = memory_v2_agent_selection
+     if memory_v2_shadow_bridge is not None:
+@@ -11374,6 +11394,29 @@ def _public_interject_options(options: Any) -> Dict[str, object]:
+     }
+ 
+ 
++def _register_graph_interject_channels(
++    session_id: str,
++    original_task: str,
++    options: Any,
++):
++    """Register a root recipe-graph run for /chat/interject (#214 D3).
++
++    Graph nodes cannot take an in-memory FYI, so the route refuses FYIs with
++    ``legacy_graph_runtime`` instead of answering new_run while the run is
++    live, and BTW still answers.  Only the root callers register: a nested
++    recipe run shares its parent's session id.
++    """
++
++    if not session_id:
++        return None
++    return register_interject_channels(
++        session_id,
++        original_task,
++        options=_public_interject_options(options),
++        fyi_capability=FyiCapability(unsupported_reason=LEGACY_GRAPH_RUNTIME),
++    )
++
++
+ def _is_ollama_reasoning_preview_event(event: Dict[str, Any]) -> bool:
+     event_type = event.get("type")
+     if "provisional_reasoning_id" not in event:
+@@ -11569,6 +11612,11 @@ def stream_chat_events(
+                 if options.get("_memory_v2_requested") is True
+                 else None
+             )
++            interject_channels = _register_graph_interject_channels(
++                normalized_session_id,
++                str(message or ""),
++                options,
++            )
+             try:
+                 graph_events = _stream_recipe_graph_events(
+                     recipe=recipe,
+@@ -11584,6 +11632,8 @@ def stream_chat_events(
+                     session_guard_owner_attempt_id=normalized_attempt_id,
+                 )
+                 for graph_event in graph_events:
++                    if interject_channels is not None and isinstance(graph_event, dict):
++                        interject_channels.digest(graph_event)
+                     execution_owner.handoff()
+                     yield graph_event
+             except BaseException as graph_error:
+@@ -11592,6 +11642,12 @@ def stream_chat_events(
+                 ) or _execution_is_cancelled(execution_token):
+                     return
+                 raise
++            finally:
++                if interject_channels is not None:
++                    release_interject_channels(
++                        normalized_session_id,
++                        interject_channels,
++                    )
+             execution_owner.handoff()
+         return
+ 
+@@ -11631,44 +11687,52 @@ def stream_chat_events(
+             interject_key,
+             str(message or ""),
+             options=_public_interject_options(options),
++            # Settled once _create_agent knows whether Context V2 owns the run.
++            fyi_capability=FyiCapability(pending=True),
+         )
+ 
+         durable_context_saved = False
+         execution_run_id = normalized_attempt_id or str(_uuid.uuid4())
+         memory_v2_shadow_run = None
+         memory_v2_runtime_context = None
+-        if options.get("_memory_v2_requested") is True:
+-            from memory_v2_unchain_run_binding import PupuMemoryV2TextInputDraft
+-            from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
+-            from unchain.memory import MEMORY_V2_MODULE_KEY
++        try:
++            if options.get("_memory_v2_requested") is True:
++                from memory_v2_unchain_run_binding import PupuMemoryV2TextInputDraft
++                from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
++                from unchain.memory import MEMORY_V2_MODULE_KEY
+ 
+-            memory_v2_runtime_context = _memory_v2_root_runtime_context(
+-                options=options,
+-                execution_id=(normalized_session_id or execution_run_id),
+-                run_id=execution_run_id,
+-            )
+-            memory_v2_grant = memory_v2_runtime_context.grant_for(
+-                MEMORY_V2_MODULE_KEY
+-            )
+-            if memory_v2_grant is None:
+-                raise RuntimeError("root Context V2 run has no Memory V2 grant")
++                memory_v2_runtime_context = _memory_v2_root_runtime_context(
++                    options=options,
++                    execution_id=(normalized_session_id or execution_run_id),
++                    run_id=execution_run_id,
++                )
++                memory_v2_grant = memory_v2_runtime_context.grant_for(
++                    MEMORY_V2_MODULE_KEY
++                )
++                if memory_v2_grant is None:
++                    raise RuntimeError("root Context V2 run has no Memory V2 grant")
+ 
+-            current_input_draft = (
+-                PupuMemoryV2TextInputDraft(content=message)
+-                if isinstance(message, str) and message.strip()
+-                else None
+-            )
+-            memory_v2_shadow_run = PupuUnchainShadowRunDraft(
+-                session_id=(normalized_session_id or execution_run_id),
+-                identity=memory_v2_runtime_context.identity,
+-                grant=memory_v2_grant,
+-                current_input_draft=current_input_draft,
+-                attachment_blocks=tuple(
+-                    copy.deepcopy(item)
+-                    for item in (attachments or [])
+-                    if isinstance(item, dict)
+-                ),
+-            )
++                current_input_draft = (
++                    PupuMemoryV2TextInputDraft(content=message)
++                    if isinstance(message, str) and message.strip()
++                    else None
++                )
++                memory_v2_shadow_run = PupuUnchainShadowRunDraft(
++                    session_id=(normalized_session_id or execution_run_id),
++                    identity=memory_v2_runtime_context.identity,
++                    grant=memory_v2_grant,
++                    current_input_draft=current_input_draft,
++                    attachment_blocks=tuple(
++                        copy.deepcopy(item)
++                        for item in (attachments or [])
++                        if isinstance(item, dict)
++                    ),
++                )
++        except BaseException:
++            # The guarded block below owns the entry; a failure before it is
++            # reached must not leave the run's entry pending (#214).
++            release_interject_channels(interject_key, interject_channels)
++            raise
+         execution_owner.defer_cleanup()
+     agent = None
+     try:
+@@ -11679,6 +11743,9 @@ def stream_chat_events(
+             fyi_channel=interject_channels.fyi,
+             memory_v2_shadow_run=memory_v2_shadow_run,
+         )
++        interject_channels.fyi_capability.resolve(
++            getattr(agent, "_interject_fyi_unsupported_reason", None)
++        )
+         emit_latency_phase(
+             "normal_agent_setup",
+             started_ns=agent_setup_started_ns,
+@@ -12580,6 +12647,11 @@ def resume_chat_interaction_events(
+                 )
+             )
+             graph_summary_seen = False
++            interject_channels = _register_graph_interject_channels(
++                normalized_session_id,
++                "",
++                resolved_options,
++            )
+             try:
+                 graph_events = _stream_recipe_graph_events(
+                     recipe=recipe,
+@@ -12595,6 +12667,8 @@ def resume_chat_interaction_events(
+                     session_guard_owner_attempt_id=normalized_attempt_id,
+                 )
+                 for graph_event in graph_events:
++                    if interject_channels is not None and isinstance(graph_event, dict):
++                        interject_channels.digest(graph_event)
+                     if (
+                         isinstance(graph_event, dict)
+                         and graph_event.get("type") == "stream_summary"
+@@ -12637,6 +12711,11 @@ def resume_chat_interaction_events(
+                     return
+                 raise
+             finally:
++                if interject_channels is not None:
++                    release_interject_channels(
++                        normalized_session_id,
++                        interject_channels,
++                    )
+                 if normalized_attempt_id:
+                     execution_snapshot = _execution_control_call(
+                         "snapshot",
+@@ -12659,46 +12738,54 @@ def resume_chat_interaction_events(
+             interject_key,
+             "",
+             options=_public_interject_options(resolved_options),
++            # Settled once _create_agent knows whether Context V2 owns the run.
++            fyi_capability=FyiCapability(pending=True),
+         )
+ 
+         agent = None
+         resume_run_id = normalized_attempt_id or str(_uuid.uuid4())
+         memory_v2_shadow_run = None
+         memory_v2_runtime_context = None
+-        if resolved_options.get("_memory_v2_requested") is True:
+-            from memory_v2_unchain_run_binding import (
+-                PupuMemoryV2InteractionInputDraft,
+-            )
+-            from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
+-            from unchain.memory import MEMORY_V2_MODULE_KEY
++        try:
++            if resolved_options.get("_memory_v2_requested") is True:
++                from memory_v2_unchain_run_binding import (
++                    PupuMemoryV2InteractionInputDraft,
++                )
++                from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
++                from unchain.memory import MEMORY_V2_MODULE_KEY
+ 
+-            memory_v2_runtime_context = _memory_v2_root_runtime_context(
+-                options=resolved_options,
+-                execution_id=normalized_session_id,
+-                run_id=resume_run_id,
+-                source_run_id=source_run_id,
+-            )
+-            memory_v2_grant = memory_v2_runtime_context.grant_for(
+-                MEMORY_V2_MODULE_KEY
+-            )
+-            if memory_v2_grant is None:
+-                raise RuntimeError("resumed Context V2 run has no Memory V2 grant")
++                memory_v2_runtime_context = _memory_v2_root_runtime_context(
++                    options=resolved_options,
++                    execution_id=normalized_session_id,
++                    run_id=resume_run_id,
++                    source_run_id=source_run_id,
++                )
++                memory_v2_grant = memory_v2_runtime_context.grant_for(
++                    MEMORY_V2_MODULE_KEY
++                )
++                if memory_v2_grant is None:
++                    raise RuntimeError("resumed Context V2 run has no Memory V2 grant")
+ 
+-            pending_resolution = (
+-                pending_state.get("resolution")
+-                if isinstance(pending_state.get("resolution"), dict)
+-                else {}
+-            )
+-            memory_v2_shadow_run = PupuUnchainShadowRunDraft(
+-                session_id=normalized_session_id,
+-                identity=memory_v2_runtime_context.identity,
+-                grant=memory_v2_grant,
+-                current_input_draft=PupuMemoryV2InteractionInputDraft(
+-                    interaction_id=normalized_interaction_id,
+-                    response=pending_resolution.get("response"),
+-                    submitted_by="user",
+-                ),
+-            )
++                pending_resolution = (
++                    pending_state.get("resolution")
++                    if isinstance(pending_state.get("resolution"), dict)
++                    else {}
++                )
++                memory_v2_shadow_run = PupuUnchainShadowRunDraft(
++                    session_id=normalized_session_id,
++                    identity=memory_v2_runtime_context.identity,
++                    grant=memory_v2_grant,
++                    current_input_draft=PupuMemoryV2InteractionInputDraft(
++                        interaction_id=normalized_interaction_id,
++                        response=pending_resolution.get("response"),
++                        submitted_by="user",
++                    ),
++                )
++        except BaseException:
++            # The guarded block below owns the entry; a failure before it is
++            # reached must not leave the run's entry pending (#214).
++            release_interject_channels(interject_key, interject_channels)
++            raise
+         execution_owner.defer_cleanup()
+     try:
+         agent = _create_agent(
+@@ -12707,6 +12794,9 @@ def resume_chat_interaction_events(
+             fyi_channel=interject_channels.fyi,
+             memory_v2_shadow_run=memory_v2_shadow_run,
+         )
++        interject_channels.fyi_capability.resolve(
++            getattr(agent, "_interject_fyi_unsupported_reason", None)
++        )
+         memory_runtime = _memory_runtime_from_agent(agent)
+         if not memory_runtime["durability_available"]:
+             raise DurableInteractionHostError(

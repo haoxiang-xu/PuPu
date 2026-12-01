@@ -1,0 +1,93 @@
+"""When the Memory V2 takeover guard refuses to restart a Skeleton attempt whose
+owner died, the orphaned durable launch must be closed in the same step, so the
+chat is not blocked forever by ``skeleton_execution_already_active``."""
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+SERVER_ROOT = Path(__file__).resolve().parents[1]
+if str(SERVER_ROOT) not in sys.path:
+    sys.path.insert(0, str(SERVER_ROOT))
+
+import skeleton_production_chat as spc  # noqa: E402
+import unchain_adapter as ua  # noqa: E402
+from durable_interaction_host import DurableInteractionHostError  # noqa: E402
+
+
+class _OwnerScope:
+    def __init__(self, **kwargs):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def handoff(self):
+        pass
+
+
+def _takeover(attempt_id):
+    return ua._memory_v2_takeover_recovery_event(attempt_id=attempt_id, inspection_status="history_present")
+
+
+class SkeletonTakeoverTests(unittest.TestCase):
+    def _run(self, *, launch, cancel):
+        record = SimpleNamespace(disposition="applied", status="running")
+        patches = [
+            mock.patch.object(spc, "prepare_skeleton_chat_selection", return_value=SimpleNamespace(to_dict=lambda: {"document": {}})),
+            mock.patch.object(spc, "freeze_skeleton_workflow_dependencies", return_value=SimpleNamespace()),
+            mock.patch.object(spc, "assert_credential_scope"),
+            mock.patch("unchain.skeleton.prepare_agent_graph", return_value=SimpleNamespace()),
+            mock.patch.object(ua, "_extract_workspace_roots_from_options", return_value=[]),
+            mock.patch.object(ua, "_memory_v2_active_graph_candidate", return_value=True),
+            mock.patch.object(ua, "_execution_control_call", return_value=record),
+            mock.patch.object(ua, "_execution_cancellation_token", return_value=object()),
+            mock.patch.object(ua, "_execution_result_is_terminal", return_value=False),
+            mock.patch.object(ua, "_AppliedExecutionOwnerScope", _OwnerScope),
+            mock.patch.object(spc, "SkeletonProductionBindings"),
+            mock.patch.object(ua, "_memory_v2_guard_reclaimed_execution", return_value=_takeover("attempt-1")),
+            mock.patch.object(spc, "load_active_launch", return_value=launch),
+            mock.patch.object(spc, "cancel_skeleton_execution", cancel, create=True),
+        ]
+        for patch in patches:
+            patch.start()
+        try:
+            return list(spc.stream_skeleton_chat_events(message="retry", history=[], attachments=[],
+                options={"_memory_v2_owner_chat_id": "chat-1"}, session_id="chat-1", attempt_id="attempt-1"))
+        finally:
+            for patch in reversed(patches):
+                patch.stop()
+
+    def test_refusal_closes_the_orphaned_launch_before_it_is_yielded(self):
+        launch = SimpleNamespace(descriptor={"root_run_id": "attempt-1"}, store=SimpleNamespace(load=lambda: SimpleNamespace(state={"status": "running"})))
+        cancel = mock.Mock(return_value={"disposition": "cancelled", "state": "cancelled"})
+        events = self._run(launch=launch, cancel=cancel)
+        cancel.assert_called_once_with(session_id="chat-1", attempt_id="attempt-1", owner_chat_id="chat-1", reason=ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE)
+        self.assertEqual(len(events), 1)
+        self.assertEqual((events[0]["type"], events[0]["code"]), ("error", ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE))
+        self.assertEqual(events[0]["execution_closed"], {"disposition": "cancelled", "state": "cancelled"})
+
+    def test_nothing_to_close_when_no_launch_or_another_root_or_already_terminal(self):
+        for launch in (None,
+                       SimpleNamespace(descriptor={"root_run_id": "other"}, store=SimpleNamespace(load=lambda: SimpleNamespace(state={"status": "running"}))),
+                       SimpleNamespace(descriptor={"root_run_id": "attempt-1"}, store=SimpleNamespace(load=lambda: SimpleNamespace(state={"status": "cancelled"})))):
+            cancel = mock.Mock()
+            events = self._run(launch=launch, cancel=cancel)
+            cancel.assert_not_called()
+            self.assertEqual(events[0]["code"], ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE)
+            self.assertIsNone(events[0]["execution_closed"])
+
+    def test_a_failing_close_does_not_hide_the_refusal(self):
+        launch = SimpleNamespace(descriptor={"root_run_id": "attempt-1"}, store=SimpleNamespace(load=lambda: SimpleNamespace(state={"status": "running"})))
+        cancel = mock.Mock(side_effect=DurableInteractionHostError("skeleton_cancel_incomplete", "retry", status_code=409, retryable=True))
+        events = self._run(launch=launch, cancel=cancel)
+        self.assertEqual(events[0]["code"], ua._MEMORY_V2_TAKEOVER_RECOVERY_CODE)
+        self.assertEqual(events[0]["execution_closed"], {"error": "skeleton_cancel_incomplete"})
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,1581 @@
+// #398 P4: native presentation only. The business renderer remains authoritative.
+#define NAPI_VERSION 8
+#include <node_api.h>
+#include <cmath>
+#include <cstring>
+#include <memory>
+#include <vector>
+#import <AppKit/AppKit.h>
+#include "pupu-icons.generated.h"
+#include "pupu-fonts.generated.h"
+#import <CoreText/CoreText.h>
+#import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
+
+static char LGHostAssociation;
+static char LGIconAssociation;
+static NSHashTable<NSView *> *LGClosedRoots;
+static NSHashTable<NSView *> *LGHosts;
+static const NSUInteger LGMaxSafe = 9007199254740991ULL;
+static napi_value LGObject(napi_env env, id object);
+static void LGDeliverEvent(napi_env env, napi_value callback, void *context, void *data);
+static void LGReleaseEventContext(napi_env env, void *data, void *hint);
+
+static NSString *LGPanelIcon(NSString *buttonID) {
+  if ([buttonID isEqualToString:@"models"]) return @"arrow_down";
+  if ([buttonID isEqualToString:@"toolkits"]) return @"tool";
+  if ([buttonID isEqualToString:@"workspaces"]) return @"folder_2";
+  if ([@[@"attachment", @"screenshot", @"link", @"more"] containsObject:buttonID]) return buttonID;
+  return nil;
+}
+
+static void LGSetPupuIcon(NSButton *button, NSString *iconID, CGFloat side) {
+  NSDictionary *prior = objc_getAssociatedObject(button, &LGIconAssociation);
+  if ([prior[@"id"] isEqualToString:iconID] && [prior[@"side"] doubleValue] == side) return;
+  button.image = LGCreatePupuIcon(iconID, side);
+  button.imageScaling = NSImageScaleProportionallyDown;
+  objc_setAssociatedObject(button, &LGIconAssociation,
+    iconID ? @{@"id": iconID, @"side": @(side)} : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+static NSColor *LGPupuColor(NSArray *components) {
+  return [NSColor colorWithSRGBRed:[components[0] doubleValue] green:[components[1] doubleValue]
+    blue:[components[2] doubleValue] alpha:[components[3] doubleValue]];
+}
+static NSFont *LGPupuFont(NSString *fontID, CGFloat size) {
+  static NSDictionary *descriptors;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSMutableDictionary *loaded = [NSMutableDictionary dictionary];
+    for (NSString *identifier in @[@"jost", @"wenkai"]) {
+      BOOL jost = [identifier isEqualToString:@"jost"];
+      const unsigned char *bytes = jost ? LGPupuFontJostBytes : LGPupuFontWenKaiBytes;
+      size_t length = jost ? LGPupuFontJostLength : LGPupuFontWenKaiLength;
+      NSString *expected = [NSString stringWithUTF8String:jost ? LGPupuFontJostPostScriptName : LGPupuFontWenKaiPostScriptName];
+      CFDataRef data = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, bytes, length, kCFAllocatorNull);
+      CFArrayRef faces = data ? CTFontManagerCreateFontDescriptorsFromData(data) : nullptr;
+      if (faces) for (id value in (__bridge NSArray *)faces) {
+        NSString *name = CFBridgingRelease(CTFontDescriptorCopyAttribute((__bridge CTFontDescriptorRef)value, kCTFontNameAttribute));
+        if ([name isEqualToString:expected]) { loaded[identifier] = value; break; }
+      }
+      if (faces) CFRelease(faces);
+      if (data) CFRelease(data);
+    }
+    descriptors = [loaded copy];
+  });
+  id descriptor = descriptors[fontID];
+  return descriptor ? CFBridgingRelease(CTFontCreateWithFontDescriptor((__bridge CTFontDescriptorRef)descriptor, size, nullptr)) : nil;
+}
+
+struct LGIntrinsics {
+  napi_env env = nullptr;
+  napi_ref object = nullptr;
+  napi_ref descriptor = nullptr;
+  napi_ref objectPrototype = nullptr;
+  napi_ref arrayPrototype = nullptr;
+  napi_ref buffer = nullptr;
+  napi_ref isBuffer = nullptr;
+  bool busy = false;
+};
+struct LGAnchor {
+  bool home = false;
+  double viewportWidth = 0, viewportHeight = 0, zoom = 1, scale = 1;
+  double leftInset = 0, rightInset = 0, bottomInset = 0;
+  double minWidth = 0, maxWidth = 0, composerHeight = 0;
+  double attachWidth = 0, attachHeight = 0, gap = 0;
+};
+
+@interface PupuLiquidGlassCoordinates : NSView
+@end
+@implementation PupuLiquidGlassCoordinates
+- (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return NO; }
+@end
+
+@class PupuLiquidGlassHost;
+@interface PupuLiquidGlassButton : NSButton
+@property(nonatomic, weak) PupuLiquidGlassHost *glassHost;
+@property(nonatomic, strong) NSColor *ink;
+@property(nonatomic, strong) NSColor *accent;
+@property(nonatomic, strong) NSFont *badgeFont;
+@property(nonatomic, strong) NSFont *pressureFont;
+@property(nonatomic) NSUInteger badgeCount;
+@property(nonatomic) BOOL modelChip;
+@property(nonatomic) BOOL primaryAction;
+@property(nonatomic) BOOL dark;
+@property(nonatomic) BOOL hovered;
+@property(nonatomic) BOOL trackingMouseDown;
+@property(nonatomic) CGFloat zoom;
+@property(nonatomic, strong) NSNumber *pressure;
+@property(nonatomic) BOOL contextControl;
+@property(nonatomic, strong) NSTrackingArea *hoverTracking;
+@end
+@interface PupuLiquidGlassTextView : NSTextView
+@property(nonatomic, weak) PupuLiquidGlassHost *glassHost;
+@end
+
+@interface PupuLiquidGlassPlaceholder : NSTextField
+@end
+@implementation PupuLiquidGlassPlaceholder
+- (NSView *)hitTest:(NSPoint)point { (void)point; return nil; }
+@end
+
+API_AVAILABLE(macos(26.0))
+@interface PupuLiquidGlassHost : NSView <NSTextViewDelegate>
+@property(nonatomic, weak) NSView *ownerRoot;
+@property(nonatomic, weak) NSWindow *ownerWindow;
+@property(nonatomic) BOOL originalWindowOpaque;
+@property(nonatomic) BOOL normalizedOpaque;
+@property(nonatomic, copy) NSString *epoch;
+@property(nonatomic, strong) NSGlassEffectContainerView *glassContainer;
+@property(nonatomic, strong) PupuLiquidGlassCoordinates *coordinates;
+@property(nonatomic, strong) NSGlassEffectView *composer;
+@property(nonatomic, strong) NSGlassEffectView *panel;
+@property(nonatomic, strong) id closeObserver;
+@property(nonatomic) LGAnchor anchor;
+@property(nonatomic) BOOL hasLayout;
+@property(nonatomic) BOOL foregroundLayoutFits;
+@property(nonatomic) NSUInteger geometryRevision;
+@property(nonatomic) NSUInteger layoutCount;
+@property(nonatomic) NSUInteger rootResizeCount;
+@property(nonatomic) BOOL tornDown;
+@property(nonatomic, strong) NSScrollView *textScroll;
+@property(nonatomic, strong) PupuLiquidGlassTextView *textInput;
+@property(nonatomic, strong) PupuLiquidGlassPlaceholder *placeholder;
+@property(nonatomic, strong) PupuLiquidGlassButton *sendButton;
+@property(nonatomic, strong) PupuLiquidGlassButton *stopButton;
+@property(nonatomic, strong) PupuLiquidGlassButton *clearButton;
+@property(nonatomic, strong) NSMutableArray<NSButton *> *panelButtons;
+@property(nonatomic, copy) NSDictionary *presentation;
+@property(nonatomic, copy) NSString *chatId;
+@property(nonatomic) NSUInteger presentationRevision;
+@property(nonatomic) NSUInteger composerRevision;
+@property(nonatomic) NSUInteger nativeEditSequence;
+@property(nonatomic) NSUInteger acknowledgedEditSequence;
+@property(nonatomic) napi_threadsafe_function eventSink;
+@property(nonatomic) BOOL eventDeliveryFailed;
+@property(nonatomic) BOOL frozen;
+@property(nonatomic) BOOL applyingPresentation;
+@property(nonatomic) BOOL reduceMotion;
+@property(nonatomic) BOOL inputFocused;
+@property(nonatomic, weak) NSButton *panelFocusedButton;
+@property(nonatomic) BOOL panelHovered;
+@property(nonatomic, strong) NSTrackingArea *panelTracking;
+@property(nonatomic, strong) CADisplayLink *displayLink;
+@property(nonatomic) CGFloat fusionProgress;
+@property(nonatomic) CGFloat fusionStart;
+@property(nonatomic) CGFloat fusionTarget;
+@property(nonatomic) CGFloat floatProgress;
+@property(nonatomic) CGFloat floatStart;
+@property(nonatomic) CGFloat floatTarget;
+@property(nonatomic) CFTimeInterval fusionStartedAt;
+- (instancetype)initWithFrame:(NSRect)frame epoch:(NSString *)epoch;
+- (void)applyRootLayout;
+- (void)tearDown;
+- (BOOL)foregroundReady;
+- (void)setFrozen:(BOOL)frozen;
+- (BOOL)canSend;
+- (void)updateSendEnabled;
+- (void)failEventDelivery;
+- (void)emitKind:(NSString *)kind value:(NSString *)value;
+- (void)emitEdit;
+- (void)updateActive;
+- (BOOL)contentActive;
+- (void)stopFusion;
+- (void)installPresentation:(NSDictionary *)presentation;
+- (void)refreshPanelButtons;
+- (NSDictionary *)finalDraft;
+@end
+
+@implementation PupuLiquidGlassButton
+- (BOOL)isFlipped { return YES; }
+- (void)drawRect:(NSRect)dirtyRect {
+  (void)dirtyRect;
+  CGFloat z = MAX(0.25, self.zoom), alpha = self.enabled ? 1 : (self.primaryAction ? 0.35 : 0.4);
+  NSColor *ink = self.ink ?: NSColor.labelColor;
+  NSRect body = self.bounds;
+  if (self.primaryAction || self.modelChip || self.hovered || self.highlighted) {
+    CGFloat fill = self.highlighted ? 0.16 : (self.hovered ? 0.10 : (self.dark ? 0.07 : 0.05));
+    NSColor *background = self.primaryAction ? (self.dark ? [NSColor colorWithSRGBRed:1 green:1 blue:1 alpha:0.88 * alpha]
+      : [NSColor colorWithSRGBRed:28.0/255 green:28.0/255 blue:28.0/255 alpha:0.86 * alpha]) : [ink colorWithAlphaComponent:fill * alpha];
+    [background setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:body xRadius:body.size.height / 2 yRadius:body.size.height / 2] fill];
+  }
+  NSColor *foreground = self.primaryAction ? (self.dark ? [NSColor colorWithSRGBRed:17.0/255 green:17.0/255 blue:17.0/255 alpha:1]
+    : [NSColor colorWithSRGBRed:238.0/255 green:238.0/255 blue:238.0/255 alpha:1]) : (self.badgeCount > 0 ? self.accent : ink);
+  CGFloat foregroundAlpha = foreground.alphaComponent * alpha;
+  CGFloat iconSide = self.image.size.width;
+  NSRect icon = NSMakeRect((body.size.width - iconSide) / 2, (body.size.height - iconSide) / 2, iconSide, iconSide);
+  if (self.modelChip) {
+    icon.origin.x = MAX(0, body.size.width - 10 * z - iconSide);
+    NSDictionary *attributes = @{NSFontAttributeName: self.font, NSForegroundColorAttributeName: [foreground colorWithAlphaComponent:foregroundAlpha]};
+    NSMutableParagraphStyle *style = [[NSMutableParagraphStyle alloc] init]; style.lineBreakMode = NSLineBreakByTruncatingTail;
+    NSMutableDictionary *label = [attributes mutableCopy]; label[NSParagraphStyleAttributeName] = style;
+    CGFloat labelHeight = self.font.ascender - self.font.descender;
+    [self.title drawInRect:NSMakeRect(10 * z, (body.size.height - labelHeight) / 2, MAX(0, icon.origin.x - 16 * z), labelHeight) withAttributes:label];
+  }
+  if (self.contextControl) {
+    NSRect ring = NSInsetRect(body, 6 * z, 6 * z);
+    NSBezierPath *track = [NSBezierPath bezierPathWithOvalInRect:ring]; track.lineWidth = 2.5 * z;
+    NSColor *neutral = self.dark ? NSColor.whiteColor : NSColor.blackColor;
+    [[neutral colorWithAlphaComponent:(self.dark ? 0.15 : 0.13) * alpha] setStroke]; [track stroke];
+    CGFloat percent = MIN(100, MAX(0, self.pressure.doubleValue));
+    NSBezierPath *arc = [NSBezierPath bezierPath]; arc.lineWidth = 2.5 * z; arc.lineCapStyle = NSLineCapStyleRound;
+    [arc appendBezierPathWithArcWithCenter:NSMakePoint(NSMidX(body), NSMidY(body)) radius:ring.size.width / 2
+      startAngle:-90 endAngle:-90 + percent * 3.6 clockwise:NO];
+    NSColor *pressureColor = self.pressure.doubleValue >= 90 ? [NSColor colorWithSRGBRed:230.0/255 green:106.0/255 blue:106.0/255 alpha:1]
+      : (self.pressure.doubleValue >= 75 ? [NSColor colorWithSRGBRed:217.0/255 green:164.0/255 blue:65.0/255 alpha:1] : self.accent);
+    if (!self.pressure) {
+      CGFloat dash[] = {2 * z, 4.5 * z}; [track setLineDash:dash count:2 phase:0];
+      [[neutral colorWithAlphaComponent:(self.dark ? 0.42 : 0.38) * alpha] setStroke]; [track stroke];
+    } else { [[pressureColor colorWithAlphaComponent:pressureColor.alphaComponent * alpha] setStroke]; [arc stroke]; }
+    NSString *label = self.pressure ? [NSString stringWithFormat:@"%.0f", round(self.pressure.doubleValue)] : @"\u2013";
+    NSDictionary *attributes = @{NSFontAttributeName: self.pressureFont,
+      NSForegroundColorAttributeName: self.pressure ? [pressureColor colorWithAlphaComponent:pressureColor.alphaComponent * alpha] : [neutral colorWithAlphaComponent:(self.dark ? 0.42 : 0.38) * alpha],
+      NSKernAttributeName: @(-0.03 * self.pressureFont.pointSize)};
+    NSSize labelSize = [label sizeWithAttributes:attributes];
+    [label drawAtPoint:NSMakePoint(NSMidX(body) - labelSize.width / 2, NSMidY(body) - labelSize.height / 2) withAttributes:attributes];
+  } else if (self.image) {
+    [NSGraphicsContext saveGraphicsState];
+    CGContextRef context = NSGraphicsContext.currentContext.CGContext;
+    CGContextBeginTransparencyLayer(context, nullptr);
+    [self.image drawInRect:icon fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1
+      respectFlipped:YES hints:nil];
+    [[foreground colorWithAlphaComponent:foregroundAlpha] setFill]; NSRectFillUsingOperation(icon, NSCompositingOperationSourceIn);
+    CGContextEndTransparencyLayer(context);
+    [NSGraphicsContext restoreGraphicsState];
+  }
+  if (self.badgeCount > 0) {
+    NSString *count = [NSString stringWithFormat:@"%lu", (unsigned long)self.badgeCount];
+    NSDictionary *attributes = @{NSFontAttributeName: self.badgeFont, NSForegroundColorAttributeName: [NSColor.whiteColor colorWithAlphaComponent:alpha]};
+    NSSize size = [count sizeWithAttributes:attributes];
+    CGFloat badgeWidth = MAX(13 * z, size.width + 4 * z);
+    NSRect badge = NSMakeRect(MAX(0, body.size.width - badgeWidth), 0, badgeWidth, 13 * z);
+    [[self.accent colorWithAlphaComponent:self.accent.alphaComponent * alpha] setFill]; [[NSBezierPath bezierPathWithRoundedRect:badge xRadius:6.5*z yRadius:6.5*z] fill];
+    [count drawAtPoint:NSMakePoint(NSMidX(badge) - size.width / 2, NSMidY(badge) - size.height / 2) withAttributes:attributes];
+  }
+}
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  if (self.hoverTracking) [self removeTrackingArea:self.hoverTracking];
+  self.hoverTracking = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+    options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect owner:self userInfo:nil];
+  [self addTrackingArea:self.hoverTracking];
+}
+- (void)mouseEntered:(NSEvent *)event { (void)event; self.hovered = YES; self.needsDisplay = YES; }
+- (void)mouseExited:(NSEvent *)event { (void)event; self.hovered = NO; self.needsDisplay = YES; }
+- (void)mouseDown:(NSEvent *)event {
+  self.trackingMouseDown = YES;
+  if (@available(macOS 26.0, *)) [self.glassHost updateActive];
+  @try { [super mouseDown:event]; }
+  @finally {
+    self.trackingMouseDown = NO;
+    if (@available(macOS 26.0, *)) [self.glassHost updateActive];
+  }
+}
+- (BOOL)acceptsFirstResponder {
+  NSEventType eventType = NSApp.currentEvent.type;
+  if (self.trackingMouseDown || eventType == NSEventTypeLeftMouseDown || eventType == NSEventTypeLeftMouseDragged) return NO;
+  return [super acceptsFirstResponder];
+}
+- (BOOL)becomeFirstResponder {
+  // Original pointer-down prevents button focus. Preserve that text focus and
+  // keep the control under the pointer until ordinary mouse-up action delivery.
+  NSEventType eventType = NSApp.currentEvent.type;
+  if (self.trackingMouseDown || eventType == NSEventTypeLeftMouseDown || eventType == NSEventTypeLeftMouseDragged) return NO;
+  BOOL result = [super becomeFirstResponder];
+  if (@available(macOS 26.0, *)) if (result) {
+    if ([self isDescendantOf:self.glassHost.panel]) self.glassHost.panelFocusedButton = self;
+    [self.glassHost updateActive];
+  }
+  return result;
+}
+- (BOOL)resignFirstResponder {
+  BOOL result = [super resignFirstResponder];
+  if (@available(macOS 26.0, *)) {
+    if (self.glassHost.panelFocusedButton == self) self.glassHost.panelFocusedButton = nil;
+    __weak PupuLiquidGlassHost *host = self.glassHost;
+    dispatch_async(dispatch_get_main_queue(), ^{ if (@available(macOS 26.0, *)) [host updateActive]; });
+  }
+  return result;
+}
+@end
+
+@implementation PupuLiquidGlassHost
+- (instancetype)initWithFrame:(NSRect)frame epoch:(NSString *)epoch {
+  if ((self = [super initWithFrame:frame])) {
+    _epoch = [epoch copy];
+    self.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    self.hidden = YES;
+    _frozen = YES;
+    _panelButtons = [NSMutableArray array];
+    _glassContainer = [[NSGlassEffectContainerView alloc] initWithFrame:self.bounds];
+    _coordinates = [[PupuLiquidGlassCoordinates alloc] initWithFrame:self.bounds];
+    _glassContainer.contentView = _coordinates;
+    [self addSubview:_glassContainer];
+    _composer = [[NSGlassEffectView alloc] initWithFrame:NSZeroRect];
+    _composer.style = NSGlassEffectViewStyleRegular;
+    _composer.cornerRadius = 22;
+    _composer.contentView = [[PupuLiquidGlassCoordinates alloc] initWithFrame:NSZeroRect];
+    [_coordinates addSubview:_composer];
+    _panel = [[NSGlassEffectView alloc] initWithFrame:NSZeroRect];
+    _panel.style = NSGlassEffectViewStyleRegular;
+    _panel.cornerRadius = 22;
+    _panel.contentView = [[PupuLiquidGlassCoordinates alloc] initWithFrame:NSZeroRect];
+    [_coordinates addSubview:_panel];
+    _textScroll = [[NSScrollView alloc] initWithFrame:NSZeroRect];
+    _textScroll.drawsBackground = NO;
+    _textScroll.borderType = NSNoBorder;
+    _textScroll.hasVerticalScroller = YES;
+    _textScroll.autohidesScrollers = YES;
+    _textInput = [[PupuLiquidGlassTextView alloc] initWithFrame:NSZeroRect];
+    _textInput.glassHost = self;
+    _textInput.delegate = self;
+    _textInput.drawsBackground = NO;
+    _textInput.richText = NO;
+    _textInput.importsGraphics = NO;
+    _textInput.verticallyResizable = YES;
+    _textInput.horizontallyResizable = NO;
+    _textInput.autoresizingMask = NSViewWidthSizable;
+    _textInput.textContainer.widthTracksTextView = YES;
+    _textInput.textContainerInset = NSMakeSize(0, 0);
+    _textInput.textContainer.lineFragmentPadding = 0;
+    _textInput.editable = NO;
+    _textInput.accessibilityLabel = @"Message PuPu";
+    _textScroll.documentView = _textInput;
+    [_composer.contentView addSubview:_textScroll];
+    _placeholder = [[PupuLiquidGlassPlaceholder alloc] initWithFrame:NSZeroRect];
+    _placeholder.editable = NO;
+    _placeholder.selectable = NO;
+    _placeholder.bordered = NO;
+    _placeholder.drawsBackground = NO;
+    _placeholder.textColor = NSColor.placeholderTextColor;
+    [_composer.contentView addSubview:_placeholder];
+    _sendButton = [PupuLiquidGlassButton buttonWithTitle:@"" target:self action:@selector(sendClicked:)];
+    _sendButton.bordered = NO; _sendButton.primaryAction = YES; _sendButton.glassHost = self;
+    _sendButton.imagePosition = NSImageOnly;
+    LGSetPupuIcon(_sendButton, @"arrow_up", 19);
+    _sendButton.enabled = NO;
+    [_composer.contentView addSubview:_sendButton];
+    _clearButton = [PupuLiquidGlassButton buttonWithTitle:@"" target:self action:@selector(clearClicked:)];
+    _clearButton.glassHost = self;
+    _clearButton.bordered = NO;
+    _clearButton.imagePosition = NSImageOnly;
+    LGSetPupuIcon(_clearButton, @"close", 19);
+    _clearButton.enabled = NO;
+    _clearButton.accessibilityLabel = @"Clear message";
+    [_composer.contentView addSubview:_clearButton];
+    _stopButton = [PupuLiquidGlassButton buttonWithTitle:@"" target:self action:@selector(stopClicked:)];
+    _stopButton.glassHost = self; _stopButton.bordered = NO; _stopButton.imagePosition = NSImageOnly;
+    _stopButton.accessibilityLabel = @"Stop"; _stopButton.enabled = NO; _stopButton.hidden = YES;
+    LGSetPupuIcon(_stopButton, @"stop_mini_filled", 19);
+    [_composer.contentView addSubview:_stopButton];
+  }
+  return self;
+}
+- (BOOL)isFlipped { return YES; }
+- (BOOL)isOpaque { return NO; }
+- (BOOL)foregroundReady { return self.hasLayout && self.foregroundLayoutFits && self.presentation && self.eventSink && !self.tornDown && !self.eventDeliveryFailed; }
+- (NSView *)hitTest:(NSPoint)point {
+  if (self.hidden || self.frozen || ![self foregroundReady]) return nil;
+  NSView *hit = [super hitTest:point];
+  NSPoint local = [self convertPoint:point fromView:self.superview];
+  if (!NSPointInRect(local, self.bounds)) return nil;
+  NSPoint composerPoint = [self.composer convertPoint:local fromView:self];
+  NSPoint panelPoint = [self.panel convertPoint:local fromView:self];
+  BOOL insideComposer = [[NSBezierPath bezierPathWithRoundedRect:self.composer.bounds xRadius:self.composer.cornerRadius yRadius:self.composer.cornerRadius] containsPoint:composerPoint];
+  BOOL insidePanel = [[NSBezierPath bezierPathWithRoundedRect:self.panel.bounds xRadius:self.panel.cornerRadius yRadius:self.panel.cornerRadius] containsPoint:panelPoint];
+  // The panel overlaps the composer at full fusion. Its real controls keep priority,
+  // including disabled controls; decorative wrappers cannot steal their clicks.
+  if (insidePanel) for (NSButton *button in self.panelButtons) {
+    NSPoint buttonPoint = [button convertPoint:local fromView:self];
+    if (NSPointInRect(buttonPoint, button.bounds)) return button;
+  }
+  if (insideComposer) {
+    for (NSButton *button in @[self.sendButton, self.clearButton, self.stopButton]) {
+      if (button.hidden) continue;
+      NSPoint buttonPoint = [button convertPoint:local fromView:self];
+      if (NSPointInRect(buttonPoint, button.bounds)) return button;
+    }
+    if (hit == self.textInput || [hit isDescendantOf:self.textScroll]) return hit;
+    // Clicking input padding focuses text without delivering an out-of-bounds
+    // NSTextView mouse event or changing its current selection.
+    return self;
+  }
+  return nil;
+}
+- (void)mouseDown:(NSEvent *)event {
+  (void)event;
+  if (!self.hidden && !self.frozen && [self foregroundReady]) [self.window makeFirstResponder:self.textInput];
+}
+- (void)setFrameSize:(NSSize)size {
+  NSSize prior = self.frame.size;
+  [super setFrameSize:size];
+  if (self.glassContainer && !self.tornDown) {
+    if (!NSEqualSizes(prior, size) && self.rootResizeCount < LGMaxSafe) self.rootResizeCount += 1;
+    [self applyRootLayout];
+  }
+}
+- (void)applyRootLayout {
+  if (!self.glassContainer || self.tornDown) return;
+  LGAnchor a = self.anchor;
+  CGFloat width = MAX(0, self.bounds.size.width), height = MAX(0, self.bounds.size.height);
+  CGFloat z = MAX(0.25, a.zoom);
+  NSRect composer = NSZeroRect, panel = NSZeroRect;
+  if (self.hasLayout) {
+    CGFloat left = MIN(a.leftInset, width), right = MIN(a.rightInset, MAX(0, width - left));
+    CGFloat available = MAX(0, width - left - right);
+    CGFloat composerWidth = MIN(available, MAX(a.minWidth, MIN(a.maxWidth, available)));
+    CGFloat composerHeight = MIN(a.composerHeight, height);
+    CGFloat baseline = a.viewportHeight - a.bottomInset - a.composerHeight;
+    CGFloat y = a.home ? baseline + (height - a.viewportHeight) * 0.5 : height - a.bottomInset - composerHeight;
+    y = MAX(0, MIN(y, height - composerHeight));
+    composer = NSMakeRect(left + (available - composerWidth) * 0.5, y, composerWidth, composerHeight);
+    CGFloat inset = MIN(1.5 * z, MIN(composerWidth, composerHeight) / 2);
+    CGFloat panelWidth = MIN(a.attachWidth, MAX(0, composerWidth - 2 * inset));
+    CGFloat panelHeight = MIN(a.attachHeight, MAX(0, height - MIN(y + inset, height)));
+    CGFloat restY = y + inset;
+    CGFloat raisedY = MAX(0, y - panelHeight - 12 * z);
+    // Interpolate actual lift directly: a panel already inside must not bow
+    // upward merely because both activity and fusion become true together.
+    panel = NSMakeRect(composer.origin.x + inset * (1 - self.floatProgress),
+      MAX(0, MIN(restY + (raisedY - restY) * self.floatProgress, height - panelHeight)), panelWidth, panelHeight);
+  }
+  [CATransaction begin]; [CATransaction setDisableActions:YES];
+  [NSAnimationContext beginGrouping]; NSAnimationContext.currentContext.duration = 0;
+  NSAnimationContext.currentContext.allowsImplicitAnimation = NO;
+  self.glassContainer.frame = self.bounds; self.coordinates.frame = self.glassContainer.bounds;
+  self.glassContainer.spacing = 18 * z * self.fusionProgress;
+  self.composer.cornerRadius = MIN(22 * z, MIN(composer.size.width, composer.size.height) / 2);
+  self.panel.cornerRadius = MIN(22 * z, MIN(panel.size.width, panel.size.height) / 2);
+  self.composer.frame = composer; self.panel.frame = panel;
+  self.composer.contentView.frame = self.composer.bounds; self.panel.contentView.frame = self.panel.bounds;
+  CGFloat padding = 13 * z, buttonSize = 31 * z, edge = 7 * z;
+  if (self.presentation) {
+    NSString *fontID = self.presentation[@"visual"][@"fontId"];
+    CGFloat fontSize = [self.presentation[@"fontSize"] doubleValue] * z;
+    NSString *expected = [fontID isEqualToString:@"jost"] ? @"Jost-Regular" : @"LXGWWenKai-Regular";
+    if (![self.textInput.font.fontName isEqualToString:expected] || self.textInput.font.pointSize != fontSize) {
+      self.textInput.font = LGPupuFont(fontID, fontSize); self.placeholder.font = self.textInput.font;
+      NSMutableParagraphStyle *paragraph = [[NSMutableParagraphStyle alloc] init];
+      paragraph.minimumLineHeight = paragraph.maximumLineHeight = fontSize * 1.5;
+      self.textInput.defaultParagraphStyle = paragraph;
+      NSMutableDictionary *typing = [self.textInput.typingAttributes mutableCopy];
+      typing[NSFontAttributeName] = self.textInput.font; typing[NSParagraphStyleAttributeName] = paragraph;
+      self.textInput.typingAttributes = typing;
+      if (self.textInput.textStorage.length) [self.textInput.textStorage addAttributes:typing range:NSMakeRange(0, self.textInput.textStorage.length)];
+    }
+    NSColor *ink = LGPupuColor(self.presentation[@"visual"][@"textColor"]), *accent = LGPupuColor(self.presentation[@"visual"][@"accentColor"]);
+    self.textInput.textColor = ink; self.textInput.insertionPointColor = ink;
+    self.placeholder.textColor = [ink colorWithAlphaComponent:0.4];
+    NSArray *allButtons = [self.panelButtons arrayByAddingObjectsFromArray:@[self.sendButton, self.clearButton, self.stopButton]];
+    for (PupuLiquidGlassButton *button in allButtons) {
+      button.zoom = z; button.ink = ink; button.accent = accent;
+      button.dark = [self.presentation[@"appearance"] isEqualToString:@"dark"];
+      if (![button.font.fontName isEqualToString:expected] || button.font.pointSize != 12 * z) button.font = LGPupuFont(fontID, 12 * z);
+      if (![button.badgeFont.fontName isEqualToString:expected] || button.badgeFont.pointSize != 8 * z) button.badgeFont = LGPupuFont(fontID, 8 * z);
+      CGFloat pressureSize = (button.pressure ? 9 : 11) * z;
+      if (!button.pressureFont || button.pressureFont.pointSize != pressureSize)
+        button.pressureFont = [NSFont fontWithName:@"Menlo-Bold" size:pressureSize] ?: [NSFont monospacedSystemFontOfSize:pressureSize weight:NSFontWeightSemibold];
+      BOOL action = [@[self.sendButton, self.clearButton, self.stopButton] containsObject:button];
+      NSString *icon = action ? (button == self.sendButton ? @"arrow_up" : (button == self.stopButton ? @"stop_mini_filled" : @"close")) : LGPanelIcon(button.identifier);
+      LGSetPupuIcon(button, icon, (action ? 19 : ([button.identifier isEqualToString:@"models"] ? 10 : ([button.identifier isEqualToString:@"toolkits"] ? 18 : 16))) * z);
+      button.needsDisplay = YES;
+    }
+  }
+  BOOL hasText = self.textInput.string.length > 0, canStop = [self.presentation[@"send"][@"canStop"] boolValue];
+  self.clearButton.hidden = !hasText; self.stopButton.hidden = !canStop;
+  self.stopButton.primaryAction = canStop && !hasText;
+  self.sendButton.hidden = canStop && !hasText;
+  CGFloat bx = MAX(0, composer.size.width - edge - buttonSize), by = MAX(0, composer.size.height - edge - buttonSize);
+  CGFloat reserve = 0;
+  for (PupuLiquidGlassButton *button in @[self.sendButton, self.stopButton, self.clearButton]) {
+    button.frame = NSMakeRect(bx, by, MIN(buttonSize, composer.size.width), MIN(buttonSize, composer.size.height));
+    if (!button.hidden) {
+      reserve += buttonSize;
+      if (button == self.sendButton && (canStop || hasText)) { bx = MAX(0, bx - buttonSize - 10 * z); reserve += 10 * z; }
+      else bx = MAX(0, bx - buttonSize);
+    }
+  }
+  reserve += edge + 2 * z;
+  // This fixed header is independent of fusion progress. The whole panel can
+  // enter the original composer without crossing text, its caret or placeholder.
+  CGFloat headerBottom = 1.5 * z + a.attachHeight + 12 * z;
+  CGFloat textTop = MAX(padding, headerBottom);
+  NSRect textFrame = NSMakeRect(MIN(padding, composer.size.width), MIN(textTop, composer.size.height),
+    MAX(0, composer.size.width - padding - MAX(padding, reserve)), MAX(0, composer.size.height - textTop - padding));
+  BOOL viewportChanged = !NSEqualSizes(self.textScroll.frame.size, textFrame.size);
+  self.textScroll.frame = textFrame;
+  self.textInput.minSize = NSMakeSize(0, self.textScroll.contentSize.height);
+  self.textInput.maxSize = NSMakeSize(CGFLOAT_MAX, CGFLOAT_MAX);
+  self.textInput.frame = NSMakeRect(0, 0, self.textScroll.contentSize.width, MAX(self.textScroll.contentSize.height, self.textInput.frame.size.height));
+  [self.textInput sizeToFit];
+  if (viewportChanged && self.inputFocused && !self.textInput.hasMarkedText) [self.textInput scrollRangeToVisible:self.textInput.selectedRange];
+  self.placeholder.frame = NSMakeRect(MIN(padding, composer.size.width), MIN(textTop, composer.size.height),
+    self.textScroll.frame.size.width, MIN([self.presentation[@"fontSize"] doubleValue] * 1.5 * z, self.textScroll.frame.size.height));
+  self.placeholder.hidden = hasText || ![self contentActive];
+  CGFloat cell = 32 * z, rowInset = 5 * z, total = 0, minimumTotal = 0;
+  NSMutableArray<NSNumber *> *widths = [NSMutableArray array], *minimums = [NSMutableArray array];
+  for (PupuLiquidGlassButton *button in self.panelButtons) {
+    NSDictionary *attributes = @{NSFontAttributeName:button.font};
+    CGFloat labelWidth = [button.title sizeWithAttributes:attributes].width;
+    CGFloat bw = button.modelChip ? MIN(180 * z, MAX(cell, labelWidth + 36 * z)) : cell;
+    CGFloat minimum = button.modelChip ? MIN(bw, MAX(cell, 36 * z + MIN(labelWidth, [@"\u2026" sizeWithAttributes:attributes].width))) : cell;
+    [widths addObject:@(bw)]; [minimums addObject:@(minimum)];
+    total += bw + (button.modelChip ? 6 * z : 0);
+    minimumTotal += minimum + (button.modelChip ? 6 * z : 0);
+  }
+  CGFloat availableButtons = MAX(0, panel.size.width - 2 * rowInset);
+  CGFloat modelReduction = MAX(0, total - availableButtons);
+  CGFloat px = rowInset; NSUInteger buttonIndex = 0;
+  for (PupuLiquidGlassButton *button in self.panelButtons) {
+    CGFloat bw = button.modelChip ? MAX(minimums[buttonIndex].doubleValue, widths[buttonIndex].doubleValue - modelReduction) : cell;
+    bw = MIN(bw, MAX(0, panel.size.width - rowInset - px));
+    button.frame = NSMakeRect(MIN(px, panel.size.width), MIN(rowInset, panel.size.height), bw, MIN(cell, MAX(0, panel.size.height - 2 * rowInset)));
+    px += bw + (button.modelChip ? 6 * z : 0);
+    buttonIndex += 1;
+  }
+  CGFloat fontSize = [self.presentation[@"fontSize"] doubleValue] * z;
+  self.foregroundLayoutFits = self.hasLayout && self.presentation &&
+    panel.size.height + 1e-7 >= cell + 2 * rowInset && availableButtons + 1e-7 >= minimumTotal &&
+    MIN(textFrame.size.width, self.textScroll.contentSize.width) + 1e-7 >= 2 * fontSize &&
+    MIN(textFrame.size.height, self.textScroll.contentSize.height) + 1e-7 >= 3 * fontSize;
+  if (!self.foregroundLayoutFits && !self.hidden) {
+    // Existing health checks finalize and return to the complete DOM presenter.
+    // Hide immediately instead of leaving clipped controls or an unusable field.
+    BOOL wasComposing = self.textInput.hasMarkedText;
+    NSString *beforeRelease = [self.textInput.string copy];
+    _frozen = YES; self.hidden = YES; self.inputFocused = NO; self.panelHovered = NO; self.panelFocusedButton = nil;
+    [self stopFusion]; self.fusionProgress = self.fusionTarget = 0; self.floatProgress = self.floatTarget = 0;
+    self.textInput.editable = NO; self.textInput.selectable = NO;
+    self.sendButton.enabled = NO; self.clearButton.enabled = NO; self.stopButton.enabled = NO;
+    for (NSButton *button in self.panelButtons) button.enabled = NO;
+    NSResponder *responder = self.ownerWindow.firstResponder;
+    if ([responder isKindOfClass:NSView.class] && [(NSView *)responder isDescendantOf:self]) [self.ownerWindow makeFirstResponder:nil];
+    // AppKit may commit marked text while hiding/resigning the editor. That
+    // transition must retain an issued edit before main finalizes and acks it.
+    // If marking survives, finalDraft remains responsible for its final edit.
+    if ((wasComposing && !self.textInput.hasMarkedText) || ![beforeRelease isEqualToString:self.textInput.string]) [self emitEdit];
+  }
+  [self updateSendEnabled];
+  [NSAnimationContext endGrouping]; [CATransaction commit];
+  if (self.layoutCount < LGMaxSafe) self.layoutCount += 1;
+  [self updateTrackingAreas];
+}
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  BOOL tracking = !self.hidden && self.hasLayout && !self.tornDown &&
+    (self.floatProgress > 0.001 || self.fusionTarget > 0 || self.fusionProgress > 0);
+  // The hover envelope includes both endpoints, so the panel's approach cannot
+  // move the tracking area away from the stationary pointer and reverse itself.
+  NSRect trackingRect = self.panel.frame;
+  if (tracking) {
+    CGFloat z = MAX(0.25, self.anchor.zoom), inset = MIN(1.5 * z, MIN(self.composer.bounds.size.width, self.composer.bounds.size.height) / 2);
+    NSRect raised = NSMakeRect(NSMinX(self.composer.frame), MAX(0, NSMinY(self.composer.frame) - trackingRect.size.height - 12*z), trackingRect.size.width, trackingRect.size.height);
+    NSRect inside = NSMakeRect(NSMinX(self.composer.frame)+inset, MIN(NSMinY(self.composer.frame)+inset, self.bounds.size.height-trackingRect.size.height), trackingRect.size.width, trackingRect.size.height);
+    trackingRect = NSIntersectionRect(self.bounds, NSUnionRect(raised, inside));
+  }
+  if (tracking && self.panelTracking && NSEqualRects(self.panelTracking.rect, trackingRect)) return;
+  if (self.panelTracking) [self removeTrackingArea:self.panelTracking];
+  self.panelTracking = nil;
+  BOOL hovered = NO;
+  if (tracking) {
+    self.panelTracking = [[NSTrackingArea alloc] initWithRect:trackingRect
+      options:NSTrackingMouseEnteredAndExited | NSTrackingActiveInKeyWindow owner:self userInfo:nil];
+    [self addTrackingArea:self.panelTracking];
+    NSPoint pointer = [self convertPoint:self.window.mouseLocationOutsideOfEventStream fromView:nil];
+    hovered = self.window.isKeyWindow && NSPointInRect(pointer, trackingRect);
+  }
+  if (self.panelHovered != hovered) { self.panelHovered = hovered; [self updateActive]; }
+}
+- (void)mouseEntered:(NSEvent *)event { (void)event; self.panelHovered = YES; [self updateActive]; }
+- (void)mouseExited:(NSEvent *)event { (void)event; self.panelHovered = NO; [self updateActive]; }
+- (void)stopFusion { [self.displayLink invalidate]; self.displayLink = nil; }
+- (BOOL)contentActive {
+  return self.textInput.string.length > 0 || self.inputFocused || self.panelFocusedButton || self.anchor.gap > 0;
+}
+- (void)updateActive {
+  if (self.tornDown) return;
+  for (PupuLiquidGlassButton *button in self.panelButtons) if (button.trackingMouseDown) { [self stopFusion]; return; }
+  BOOL active = !self.hidden && !self.frozen && [self contentActive];
+  // Only the admitted canonical draft selects fusion. Local unacknowledged
+  // edits, focus, hover and anchor spacing retain their existing activity/float
+  // behavior without becoming an independent fusion authority.
+  CGFloat target = !self.hidden && !self.frozen && [self.presentation[@"draft"][@"text"] length] > 0 ? 1 : 0;
+  CGFloat floated = active && target == 0 ? 1 : 0;
+  if (target == self.fusionTarget && floated == self.floatTarget &&
+      (self.displayLink || (self.fusionProgress == target && self.floatProgress == floated))) return;
+  [self stopFusion];
+  self.fusionStart = self.fusionProgress; self.fusionTarget = target;
+  self.floatStart = self.floatProgress; self.floatTarget = floated;
+  if (self.reduceMotion || self.hidden || self.frozen ||
+      (fabs(target - self.fusionStart) < 0.001 && fabs(floated - self.floatStart) < 0.001)) {
+    self.fusionProgress = target; self.floatProgress = floated; [self applyRootLayout]; return;
+  }
+  self.fusionStartedAt = CACurrentMediaTime();
+  self.displayLink = [self displayLinkWithTarget:self selector:@selector(tickFusion:)];
+  [self.displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+- (void)tickFusion:(CADisplayLink *)link {
+  (void)link;
+  if (self.tornDown || self.hidden) { [self stopFusion]; return; }
+  for (PupuLiquidGlassButton *button in self.panelButtons) if (button.trackingMouseDown) { [self stopFusion]; return; }
+  CGFloat t = MIN(1, MAX(0, (CACurrentMediaTime() - self.fusionStartedAt) / 0.24));
+  CGFloat eased = t * t * (3 - 2 * t);
+  self.fusionProgress = self.fusionStart + (self.fusionTarget - self.fusionStart) * eased;
+  self.floatProgress = self.floatStart + (self.floatTarget - self.floatStart) * eased;
+  [self applyRootLayout];
+  if (t >= 1) [self stopFusion];
+}
+- (void)setFrozen:(BOOL)frozen {
+  _frozen = frozen;
+  self.textInput.editable = !frozen;
+  self.textInput.selectable = !frozen;
+  [self updateSendEnabled];
+  self.clearButton.enabled = !frozen && self.textInput.string.length > 0;
+  for (NSButton *button in self.panelButtons) {
+    NSDictionary *descriptor = nil;
+    for (NSDictionary *candidate in self.presentation[@"buttons"]) if ([candidate[@"id"] isEqualToString:button.identifier]) { descriptor = candidate; break; }
+    button.enabled = !frozen && [descriptor[@"enabled"] boolValue];
+  }
+  [self updateActive];
+}
+- (BOOL)canSend {
+  return !self.frozen && [self foregroundReady] && ![self.presentation[@"send"][@"disabled"] boolValue] &&
+    self.acknowledgedEditSequence == self.nativeEditSequence && !self.textInput.hasMarkedText;
+}
+- (void)updateSendEnabled {
+  // Stop remains available while an edit is awaiting its business-renderer acknowledgement.
+  self.sendButton.enabled = [self canSend];
+  self.stopButton.enabled = !self.frozen && [self foregroundReady] && [self.presentation[@"send"][@"canStop"] boolValue];
+}
+- (void)failEventDelivery {
+  if (self.tornDown || self.eventDeliveryFailed) return;
+  self.eventDeliveryFailed = YES;
+  self.frozen = YES; self.hidden = YES; self.inputFocused = NO; self.panelHovered = NO; self.panelFocusedButton = nil;
+  NSResponder *responder = self.ownerWindow.firstResponder;
+  if ([responder isKindOfClass:NSView.class] && [(NSView *)responder isDescendantOf:self]) [self.ownerWindow makeFirstResponder:nil];
+  [self stopFusion]; self.fusionProgress = 0; self.fusionTarget = 0; self.floatProgress = 0; self.floatTarget = 0;
+  [self applyRootLayout];
+}
+- (void)emitKind:(NSString *)kind value:(NSString *)value {
+  if (!self.eventSink || !self.chatId || self.tornDown || self.eventDeliveryFailed) return;
+  NSRange selection = self.textInput.selectedRange;
+  NSUInteger length = self.textInput.string.length;
+  NSUInteger start = MIN(selection.location, length), end = start + MIN(selection.length, length - start);
+  NSDictionary *event = @{@"protocolVersion": @5, @"windowEpoch": self.epoch, @"chatId": self.chatId,
+    @"revision": @(self.presentationRevision), @"nativeEditSequence": @(self.nativeEditSequence), @"kind": kind,
+    @"value": value ?: @"", @"selectionStart": @(start), @"selectionEnd": @(end), @"isComposing": @(self.textInput.hasMarkedText)};
+  void *retained = (__bridge_retained void *)event;
+  napi_status status = napi_call_threadsafe_function(self.eventSink, retained, napi_tsfn_nonblocking);
+  if (status != napi_ok) { CFBridgingRelease(retained); [self failEventDelivery]; }
+}
+- (void)emitEdit {
+  if (self.nativeEditSequence == LGMaxSafe) { [self failEventDelivery]; return; }
+  self.nativeEditSequence += 1;
+  [self emitKind:@"edit" value:self.textInput.string];
+  [self updateSendEnabled];
+}
+- (void)textDidChange:(NSNotification *)notification {
+  (void)notification;
+  self.placeholder.hidden = self.textInput.string.length > 0;
+  self.clearButton.enabled = !self.frozen && self.textInput.string.length > 0;
+  if (!self.applyingPresentation && !self.frozen) [self emitEdit];
+  [self updateActive]; [self applyRootLayout];
+}
+- (BOOL)textView:(NSTextView *)textView shouldChangeTextInRange:(NSRange)range replacementString:(NSString *)string {
+  return !self.frozen && (!string || textView.string.length - MIN(range.length, textView.string.length) + string.length <= 65536);
+}
+- (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)selector {
+  if (selector == @selector(insertNewline:)) {
+    if (textView.hasMarkedText || (NSApp.currentEvent.modifierFlags & NSEventModifierFlagShift)) return NO;
+    if ([self canSend]) [self emitKind:@"send" value:@""];
+    return YES;
+  }
+  if (selector == @selector(insertTab:) || selector == @selector(insertBacktab:)) {
+    if (textView.hasMarkedText) return NO;
+    if (selector == @selector(insertBacktab:)) [self.window selectPreviousKeyView:nil];
+    else [self.window selectNextKeyView:nil];
+    return YES;
+  }
+  if (selector == @selector(cancelOperation:)) { if (!self.frozen) [self emitKind:@"dom" value:@"composer"]; return YES; }
+  return NO;
+}
+- (void)sendClicked:(NSButton *)sender {
+  (void)sender;
+  if (self.frozen || ![self foregroundReady]) return;
+  if ([self canSend]) [self emitKind:@"send" value:@""];
+}
+- (void)stopClicked:(NSButton *)sender {
+  (void)sender;
+  if (!self.frozen && [self foregroundReady] && [self.presentation[@"send"][@"canStop"] boolValue]) [self emitKind:@"stop" value:@""];
+}
+- (void)clearClicked:(NSButton *)sender {
+  (void)sender;
+  if (self.frozen || self.textInput.hasMarkedText) return;
+  self.textInput.string = @""; self.textInput.selectedRange = NSMakeRange(0, 0);
+  self.placeholder.hidden = NO; self.clearButton.enabled = NO; [self emitEdit];
+  [self updateActive]; [self applyRootLayout];
+}
+- (void)panelClicked:(NSButton *)sender {
+  if (self.hidden || self.frozen || ![self foregroundReady] || !sender.enabled ||
+      ![self.panelButtons containsObject:sender] || sender.tag < 0 || sender.tag >= (NSInteger)[self.presentation[@"buttons"] count]) return;
+  NSDictionary *button = self.presentation[@"buttons"][(NSUInteger)sender.tag];
+  NSString *buttonID = button[@"id"];
+  if (![button[@"enabled"] boolValue] || ![sender.identifier isEqualToString:buttonID]) return;
+  NSString *target = @{@"models": @"model", @"toolkits": @"tools", @"workspaces": @"workspace",
+    @"context": @"context_composition", @"more": @"more"}[buttonID];
+  if (target) {
+    NSArray *entries = button[@"menu"];
+    if (entries.count != 1) return;
+    NSDictionary *entry = entries[0];
+    if ([entry[@"enabled"] boolValue] && [entry[@"kind"] isEqualToString:@"dom"] && [entry[@"value"] isEqualToString:target])
+      [self emitKind:@"dom" value:target];
+  } else if ([@[@"attachment", @"screenshot", @"link"] containsObject:buttonID]) {
+    [self emitKind:buttonID value:@""];
+  }
+}
+- (void)installPresentation:(NSDictionary *)presentation {
+  BOOL newChat = ![self.chatId isEqualToString:presentation[@"chatId"]];
+  if (newChat) { self.nativeEditSequence = 0; self.acknowledgedEditSequence = 0; }
+  self.presentation = presentation; self.chatId = presentation[@"chatId"];
+  self.presentationRevision = [presentation[@"revision"] unsignedIntegerValue];
+  self.composerRevision = [presentation[@"composerRevision"] unsignedIntegerValue];
+  self.acknowledgedEditSequence = [presentation[@"acknowledgedEditSequence"] unsignedIntegerValue];
+  self.applyingPresentation = YES;
+  if (!self.textInput.hasMarkedText && (newChat || self.acknowledgedEditSequence == self.nativeEditSequence)) {
+    NSString *text = presentation[@"draft"][@"text"];
+    if (![self.textInput.string isEqualToString:text]) { NSRange selection = self.textInput.selectedRange; self.textInput.string = text; self.textInput.selectedRange = NSMakeRange(MIN(selection.location, text.length), 0); }
+  }
+  self.applyingPresentation = NO;
+  self.placeholder.stringValue = presentation[@"draft"][@"placeholder"];
+  self.placeholder.hidden = self.textInput.string.length > 0;
+  self.sendButton.title = @"";
+  self.sendButton.accessibilityLabel = @"Send";
+  [self refreshPanelButtons];
+  self.appearance = [NSAppearance appearanceNamed:[presentation[@"appearance"] isEqualToString:@"dark"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+  [self setFrozen:self.frozen]; [self applyRootLayout];
+}
+- (void)refreshPanelButtons {
+  NSMutableArray<NSButton *> *updated = [NSMutableArray array];
+  for (NSUInteger i = 0; i < [self.presentation[@"buttons"] count]; i++) {
+    NSDictionary *descriptor = self.presentation[@"buttons"][i]; PupuLiquidGlassButton *button = nil;
+    for (PupuLiquidGlassButton *candidate in self.panelButtons) if ([candidate.identifier isEqualToString:descriptor[@"id"]]) { button = candidate; break; }
+    if (!button) {
+      button = [PupuLiquidGlassButton buttonWithTitle:descriptor[@"title"] target:self action:@selector(panelClicked:)];
+      button.glassHost = self;
+      button.identifier = descriptor[@"id"]; button.bordered = NO;
+      [self.panel.contentView addSubview:button];
+    }
+    button.title = descriptor[@"title"]; button.tag = (NSInteger)i;
+    [button sendActionOn:NSEventMaskLeftMouseUp];
+    button.modelChip = [descriptor[@"id"] isEqualToString:@"models"];
+    button.contextControl = [descriptor[@"id"] isEqualToString:@"context"];
+    id pressure = self.presentation[@"visual"][@"contextPressure"];
+    button.pressure = button.contextControl && [pressure isKindOfClass:NSNumber.class] ? pressure : nil;
+    button.badgeCount = [descriptor[@"badgeCount"] unsignedIntegerValue];
+    button.imagePosition = [descriptor[@"id"] isEqualToString:@"models"] ? NSImageRight : NSImageOnly;
+    button.accessibilityLabel = descriptor[@"title"]; button.toolTip = descriptor[@"title"];
+    [updated addObject:button];
+  }
+  for (NSButton *button in self.panelButtons) if (![updated containsObject:button]) {
+    if (self.window.firstResponder == button) [self.window makeFirstResponder:(!self.hidden && !self.frozen) ? self.textInput : nil];
+    [button removeFromSuperview];
+  }
+  self.panelButtons = updated;
+  NSView *next = self.clearButton;
+  for (NSButton *button in self.panelButtons.reverseObjectEnumerator) { button.nextKeyView = next; next = button; }
+  self.textInput.nextKeyView = next;
+  self.clearButton.nextKeyView = self.sendButton;
+  self.sendButton.nextKeyView = self.stopButton; self.stopButton.nextKeyView = self.textInput;
+}
+- (NSDictionary *)finalDraft {
+  self.frozen = YES;
+  NSString *before = self.textInput.string; BOOL wasComposing = self.textInput.hasMarkedText;
+  [self.textInput unmarkText];
+  if (wasComposing || ![before isEqualToString:self.textInput.string]) [self emitEdit];
+  NSRange selection = self.textInput.selectedRange; NSUInteger length = self.textInput.string.length;
+  NSUInteger start = MIN(selection.location, length), end = start + MIN(selection.length, length - start);
+  return @{@"protocolVersion": @5, @"windowEpoch": self.epoch, @"chatId": self.chatId ?: NSNull.null,
+    @"nativeEditSequence": @(self.nativeEditSequence), @"isComposing": @(self.textInput.hasMarkedText),
+    @"text": self.textInput.string, @"selectionStart": @(start), @"selectionEnd": @(end)};
+}
+- (void)tearDown {
+  if (self.tornDown) return;
+  self.tornDown = YES;
+  self.hidden = YES; _frozen = YES;
+  self.inputFocused = NO; self.panelHovered = NO;
+  self.panelFocusedButton = nil;
+  NSResponder *responder = self.ownerWindow.firstResponder;
+  if ([responder isKindOfClass:NSView.class] && [(NSView *)responder isDescendantOf:self]) [self.ownerWindow makeFirstResponder:nil];
+  [self stopFusion];
+  if (self.eventSink) { napi_release_threadsafe_function(self.eventSink, napi_tsfn_abort); self.eventSink = nullptr; }
+  @try {
+    if (self.normalizedOpaque && self.ownerWindow) self.ownerWindow.opaque = self.originalWindowOpaque;
+  } @finally {
+    self.normalizedOpaque = NO;
+    if (self.closeObserver) {
+      [NSNotificationCenter.defaultCenter removeObserver:self.closeObserver];
+      self.closeObserver = nil;
+    }
+    [LGHosts removeObject:self];
+    [self removeFromSuperview];
+    self.ownerRoot = nil;
+    self.ownerWindow = nil;
+  }
+}
+- (void)dealloc {
+  [_displayLink invalidate];
+  if (_eventSink) napi_release_threadsafe_function(_eventSink, napi_tsfn_abort);
+  if (_closeObserver) [NSNotificationCenter.defaultCenter removeObserver:_closeObserver];
+}
+@end
+
+@implementation PupuLiquidGlassTextView
+- (BOOL)becomeFirstResponder { BOOL result = [super becomeFirstResponder]; if (result) { self.glassHost.inputFocused = YES; [self.glassHost updateActive]; } return result; }
+- (BOOL)resignFirstResponder { BOOL result = [super resignFirstResponder]; if (result) { self.glassHost.inputFocused = NO; [self.glassHost updateActive]; } return result; }
+- (void)setMarkedText:(id)string selectedRange:(NSRange)selection replacementRange:(NSRange)replacement {
+  [super setMarkedText:string selectedRange:selection replacementRange:replacement];
+  [self.glassHost updateSendEnabled];
+}
+- (void)unmarkText {
+  BOOL wasMarked = self.hasMarkedText;
+  [super unmarkText];
+  if (wasMarked && !self.glassHost.frozen && !self.glassHost.applyingPresentation) [self.glassHost emitEdit];
+  [self.glassHost updateSendEnabled];
+}
+@end
+
+API_AVAILABLE(macos(26.0))
+@interface PupuLiquidGlassEventContext : NSObject
+@property(nonatomic, weak) PupuLiquidGlassHost *host;
+@property(nonatomic) napi_threadsafe_function sink;
+@end
+@implementation PupuLiquidGlassEventContext
+@end
+
+static void LGReleaseEventContext(napi_env env, void *data, void *hint) {
+  (void)env; (void)hint;
+  CFBridgingRelease(data);
+}
+static void LGDeliverEvent(napi_env env, napi_value callback, void *context, void *data) {
+  NSDictionary *event = (__bridge_transfer NSDictionary *)data;
+  if (!env || !callback || ![NSThread isMainThread]) return;
+  if (@available(macOS 26.0, *)) {
+    PupuLiquidGlassEventContext *box = (__bridge PupuLiquidGlassEventContext *)context;
+    PupuLiquidGlassHost *host = box.host;
+    // Aborted/replaced consumers and revoked hosts cannot revive an old chat's authority.
+    if (!host || host.tornDown || host.eventDeliveryFailed || host.eventSink != box.sink ||
+        ![event[@"windowEpoch"] isEqualToString:host.epoch] || ![event[@"chatId"] isEqualToString:host.chatId]) return;
+    napi_value receiver, argument = LGObject(env, event);
+    napi_status status = argument ? napi_get_undefined(env, &receiver) : napi_generic_failure;
+    if (status == napi_ok) status = napi_call_function(env, receiver, callback, 1, &argument, nullptr);
+    if (status != napi_ok) {
+      bool pending = false; napi_is_exception_pending(env, &pending);
+      if (pending) { napi_value ignored; napi_get_and_clear_last_exception(env, &ignored); }
+      // Inspection exposes this as hidden and not ready. Finalize still returns the latest
+      // transient draft directly so main can commit it before restoring the DOM owner.
+      [host failEventDelivery];
+    }
+  }
+}
+
+static napi_value LGThrow(napi_env env, const char *message) {
+  bool pending = false;
+  napi_is_exception_pending(env, &pending);
+  if (!pending) napi_throw_type_error(env, nullptr, message);
+  return nullptr;
+}
+template <typename Callback>
+static napi_value LGGuard(napi_env env, napi_callback_info info, Callback callback) {
+  // This must precede every NSApp/window/view/workspace access, even for bad args.
+  if (![NSThread isMainThread]) return LGThrow(env, "Liquid Glass requires the AppKit main thread");
+  LGIntrinsics *intrinsics = nullptr;
+  if (napi_get_cb_info(env, info, nullptr, nullptr, nullptr, (void **)&intrinsics) != napi_ok || !intrinsics)
+    return LGThrow(env, "Liquid Glass runtime is unavailable");
+  if (intrinsics->busy) return LGThrow(env, "Reentrant Liquid Glass call is not allowed");
+  intrinsics->busy = true;
+  napi_value result = nullptr;
+  @try { result = callback(intrinsics); }
+  @catch (NSException *exception) { result = LGThrow(env, exception.reason.UTF8String ?: "AppKit exception"); }
+  intrinsics->busy = false;
+  return result;
+}
+static bool LGArgs(napi_env env, napi_callback_info info, size_t expected, napi_value *args) {
+  size_t count = 0;
+  if (napi_get_cb_info(env, info, &count, nullptr, nullptr, nullptr) != napi_ok) return false;
+  if (count != expected) { LGThrow(env, "Unexpected Liquid Glass argument count"); return false; }
+  return napi_get_cb_info(env, info, &count, args, nullptr, nullptr) == napi_ok;
+}
+static NSString *LGString(napi_env env, napi_value value, size_t maximum) {
+  napi_valuetype type;
+  size_t length = 0;
+  if (napi_typeof(env, value, &type) != napi_ok || type != napi_string ||
+      napi_get_value_string_utf8(env, value, nullptr, 0, &length) != napi_ok || length > maximum) return nil;
+  std::unique_ptr<char[]> bytes(new char[length + 1]);
+  if (napi_get_value_string_utf8(env, value, bytes.get(), length + 1, &length) != napi_ok) return nil;
+  return [[NSString alloc] initWithBytes:bytes.get() length:length encoding:NSUTF8StringEncoding];
+}
+static bool LGDataValue(napi_env env, LGIntrinsics *intrinsics, napi_value object,
+    napi_value key, napi_value *value) {
+  napi_value constructor, descriptorFunction, descriptor, valueKey;
+  bool ownValue = false;
+  if (napi_get_reference_value(env, intrinsics->object, &constructor) != napi_ok ||
+      napi_get_reference_value(env, intrinsics->descriptor, &descriptorFunction) != napi_ok) return false;
+  napi_value args[] = {object, key};
+  // Captured Object.getOwnPropertyDescriptor reads data values without invoking getters.
+  if (napi_call_function(env, constructor, descriptorFunction, 2, args, &descriptor) != napi_ok ||
+      napi_create_string_utf8(env, "value", NAPI_AUTO_LENGTH, &valueKey) != napi_ok ||
+      napi_has_own_property(env, descriptor, valueKey, &ownValue) != napi_ok || !ownValue ||
+      napi_get_property(env, descriptor, valueKey, value) != napi_ok) return false;
+  return true;
+}
+static bool LGClosedObject(napi_env env, LGIntrinsics *intrinsics, napi_value object, NSArray<NSString *> *expected,
+    napi_value *values) {
+  napi_valuetype type;
+  napi_value keys;
+  uint32_t count = 0;
+  napi_value prototype, objectPrototype, nullValue;
+  bool ordinary = false, nullPrototype = false;
+  if (napi_typeof(env, object, &type) != napi_ok || type != napi_object ||
+      napi_get_prototype(env, object, &prototype) != napi_ok ||
+      napi_get_reference_value(env, intrinsics->objectPrototype, &objectPrototype) != napi_ok ||
+      napi_get_null(env, &nullValue) != napi_ok ||
+      napi_strict_equals(env, prototype, objectPrototype, &ordinary) != napi_ok ||
+      napi_strict_equals(env, prototype, nullValue, &nullPrototype) != napi_ok || (!ordinary && !nullPrototype) ||
+      napi_get_all_property_names(env, object, napi_key_own_only, napi_key_all_properties,
+        napi_key_keep_numbers, &keys) != napi_ok ||
+      napi_get_array_length(env, keys, &count) != napi_ok || count != expected.count) return false;
+  for (uint32_t i = 0; i < count; i++) {
+    napi_value key, value;
+    if (napi_get_element(env, keys, i, &key) != napi_ok) return false;
+    NSString *name = LGString(env, key, 32);
+    NSUInteger index = name ? [expected indexOfObject:name] : NSNotFound;
+    // Symbols, hidden unknown keys, and accessor properties are all rejected.
+    if (index == NSNotFound || !LGDataValue(env, intrinsics, object, key, &value)) return false;
+    values[index] = value;
+  }
+  return true;
+}
+static bool LGNumber(napi_env env, napi_value value, double minimum, double maximum,
+    bool integer, double *result) {
+  napi_valuetype type;
+  return napi_typeof(env, value, &type) == napi_ok && type == napi_number &&
+    napi_get_value_double(env, value, result) == napi_ok && std::isfinite(*result) &&
+    *result >= minimum && *result <= maximum && (!integer || std::floor(*result) == *result);
+}
+static bool LGBoolean(napi_env env, napi_value value, bool *result) {
+  napi_valuetype type;
+  return napi_typeof(env, value, &type) == napi_ok && type == napi_boolean &&
+    napi_get_value_bool(env, value, result) == napi_ok;
+}
+static NSString *LGIdentity(napi_env env, LGIntrinsics *intrinsics, napi_value object) {
+  napi_value values[2];
+  double protocol = 0;
+  if (!LGClosedObject(env, intrinsics, object, @[@"protocolVersion", @"windowEpoch"], values) ||
+      !LGNumber(env, values[0], 5, 5, true, &protocol)) return nil;
+  NSString *epoch = LGString(env, values[1], 36);
+  if (epoch.length != 36 || ![[NSUUID alloc] initWithUUIDString:epoch]) return nil;
+  return epoch.lowercaseString;
+}
+static bool LGReadAnchor(napi_env env, LGIntrinsics *intrinsics, napi_value object, LGAnchor *anchor) {
+  napi_value v[15];
+  if (!LGClosedObject(env, intrinsics, object, @[@"kind", @"viewportWidth", @"viewportHeight", @"zoom", @"scale",
+      @"leftInset", @"rightInset", @"bottomInset", @"minWidth", @"maxWidth", @"composerHeight",
+      @"attachWidth", @"attachHeight", @"gap"], v)) return false;
+  NSString *kind = LGString(env, v[0], 12);
+  if (![@[@"home", @"conversation"] containsObject:kind ?: @""]) return false;
+  anchor->home = [kind isEqualToString:@"home"];
+  return LGNumber(env, v[1], 1, 32768, false, &anchor->viewportWidth) &&
+    LGNumber(env, v[2], 1, 32768, false, &anchor->viewportHeight) &&
+    LGNumber(env, v[3], 0.25, 5, false, &anchor->zoom) &&
+    LGNumber(env, v[4], 0.5, 8, false, &anchor->scale) &&
+    LGNumber(env, v[5], 0, 32768, false, &anchor->leftInset) &&
+    LGNumber(env, v[6], 0, 32768, false, &anchor->rightInset) &&
+    LGNumber(env, v[7], 0, 32768, false, &anchor->bottomInset) &&
+    LGNumber(env, v[8], 0, 32768, false, &anchor->minWidth) &&
+    LGNumber(env, v[9], 1, 32768, false, &anchor->maxWidth) &&
+    anchor->minWidth <= anchor->maxWidth &&
+    LGNumber(env, v[10], 1, 4096, false, &anchor->composerHeight) &&
+    LGNumber(env, v[11], 1, 32768, false, &anchor->attachWidth) &&
+    LGNumber(env, v[12], 1, 1024, false, &anchor->attachHeight) &&
+    LGNumber(env, v[13], 0, 1024, false, &anchor->gap);
+}
+static bool LGSolidWindow(NSView *root) {
+  NSWindow *window = root.window;
+  NSColor *background = [window.backgroundColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+  return window && root.isOpaque && std::isfinite(window.alphaValue) && window.alphaValue == 1 &&
+    background && std::isfinite(background.alphaComponent) && background.alphaComponent == 1;
+}
+static bool LGCanNormalizeWindow(NSView *root) {
+  NSWindow *window = root.window;
+  return (window.styleMask & NSWindowStyleMaskTitled) != 0 && window.titlebarAppearsTransparent &&
+    window.titleVisibility == NSWindowTitleHidden;
+}
+static NSView *LGResolve(napi_env env, LGIntrinsics *intrinsics, napi_value handle, bool requireOpaque) {
+  if (!NSApp) { LGThrow(env, "AppKit application is not ready"); return nil; }
+  bool isBuffer = false;
+  void *bytes = nullptr;
+  size_t length = 0;
+  uintptr_t address = 0;
+  napi_value bufferConstructor, isBufferFunction, branded;
+  bool bufferBrand = false;
+  if (napi_get_reference_value(env, intrinsics->buffer, &bufferConstructor) != napi_ok ||
+      napi_get_reference_value(env, intrinsics->isBuffer, &isBufferFunction) != napi_ok ||
+      napi_call_function(env, bufferConstructor, isBufferFunction, 1, &handle, &branded) != napi_ok ||
+      !LGBoolean(env, branded, &bufferBrand) || !bufferBrand) {
+    LGThrow(env, "Expected a native window handle Buffer"); return nil;
+  }
+  if (napi_is_buffer(env, handle, &isBuffer) != napi_ok || !isBuffer ||
+      napi_get_buffer_info(env, handle, &bytes, &length) != napi_ok || length != sizeof(void *)) {
+    LGThrow(env, "Expected a pointer-sized native window handle Buffer"); return nil;
+  }
+  std::memcpy(&address, bytes, sizeof(address));
+  for (NSWindow *window in NSApp.windows) {
+    NSView *root = window.contentView;
+    // The supplied address is only compared with AppKit-owned live objects, never dereferenced.
+    if (address && address == (uintptr_t)(__bridge void *)root && root.window == window &&
+        ![LGClosedRoots containsObject:root]) {
+      if (requireOpaque && (!window.isOpaque || !LGSolidWindow(root))) {
+        LGThrow(env, "Liquid Glass requires an opaque application window"); return nil;
+      }
+      return root;
+    }
+  }
+  LGThrow(env, "Handle does not belong to a live AppKit content view");
+  return nil;
+}
+static NSString *LGAvailable(void) {
+  if (!NSApp) return @"APP_NOT_READY";
+  if (@available(macOS 26.0, *)) {
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceTransparency) return @"REDUCE_TRANSPARENCY";
+    return nil;
+  }
+  return @"UNSUPPORTED_OS";
+}
+static NSDictionary *LGRect(NSRect rect) {
+  return @{@"x": @(rect.origin.x), @"y": @(rect.origin.y),
+    @"width": @(rect.size.width), @"height": @(rect.size.height)};
+}
+static NSDictionary *LGSnapshot(NSView *root) {
+  NSUInteger live = MIN(LGHosts.count, LGMaxSafe);
+  if (@available(macOS 26.0, *)) {
+    PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+    if (host && !host.tornDown) return @{
+      @"attached": @YES, @"hostCount": @1, @"liveHostCount": @(live), @"windowEpoch": host.epoch,
+      @"geometryRevision": host.hasLayout ? @(host.geometryRevision) : NSNull.null, @"hidden": @(host.hidden),
+      @"rootBounds": LGRect(root.bounds), @"hostFrame": LGRect(host.frame),
+      @"composerFrame": LGRect(host.composer.frame), @"attachFrame": LGRect(host.panel.frame),
+      @"layoutCount": @(host.layoutCount), @"rootResizeCount": @(host.rootResizeCount),
+      @"foregroundReady": @([host foregroundReady]), @"nativeEditSequence": @(host.nativeEditSequence),
+      @"acknowledgedEditSequence": @(host.acknowledgedEditSequence), @"isComposing": @(host.textInput.hasMarkedText),
+      @"fusionProgress": @(host.fusionProgress), @"animating": @(host.displayLink != nil)};
+  }
+  return @{@"attached": @NO, @"hostCount": @0, @"liveHostCount": @(live), @"windowEpoch": NSNull.null,
+    @"geometryRevision": NSNull.null, @"hidden": @YES, @"rootBounds": LGRect(root.bounds),
+    @"hostFrame": NSNull.null, @"composerFrame": NSNull.null, @"attachFrame": NSNull.null,
+    @"layoutCount": @0, @"rootResizeCount": @0, @"foregroundReady": @NO, @"nativeEditSequence": @0,
+    @"acknowledgedEditSequence": @0, @"isComposing": @NO, @"fusionProgress": @0, @"animating": @NO};
+}
+static napi_value LGObject(napi_env env, id object) {
+  napi_value value = nullptr;
+  if (object == NSNull.null) { napi_get_null(env, &value); return value; }
+  if ([object isKindOfClass:NSString.class]) {
+    NSString *text = object;
+    std::vector<char16_t> characters(text.length);
+    if (text.length) [text getCharacters:reinterpret_cast<unichar *>(characters.data()) range:NSMakeRange(0, text.length)];
+    if (napi_create_string_utf16(env, characters.empty() ? u"" : characters.data(), characters.size(), &value) != napi_ok) return nullptr;
+    return value;
+  }
+  if ([object isKindOfClass:NSNumber.class]) {
+    if (CFGetTypeID((__bridge CFTypeRef)object) == CFBooleanGetTypeID())
+      napi_get_boolean(env, [object boolValue], &value);
+    else napi_create_double(env, [object doubleValue], &value);
+    return value;
+  }
+  if ([object isKindOfClass:NSDictionary.class]) {
+    if (napi_create_object(env, &value) != napi_ok) return nullptr;
+    for (NSString *key in object) {
+      napi_value field = LGObject(env, object[key]);
+      if (!field || napi_set_named_property(env, value, key.UTF8String, field) != napi_ok) return nullptr;
+    }
+    return value;
+  }
+  return LGThrow(env, "Cannot encode Liquid Glass metadata");
+}
+static napi_value LGProbe(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    (void)intrinsics;
+    if (!LGArgs(env, info, 0, nullptr)) return nullptr;
+    NSString *reason = LGAvailable();
+    return LGObject(env, @{@"available": @(reason == nil), @"reason": reason ?: NSNull.null});
+  });
+}
+static napi_value LGAttach(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2];
+    if (!LGArgs(env, info, 2, args)) return nullptr;
+    NSString *epoch = LGIdentity(env, intrinsics, args[1]);
+    if (!epoch) return LGThrow(env, "Expected closed native protocol 5 UUID identity");
+    NSView *root = LGResolve(env, intrinsics, args[0], false);
+    if (!root) return nullptr;
+    NSString *reason = LGAvailable();
+    if (reason) return LGThrow(env, reason.UTF8String);
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (host) {
+        if (host.tornDown || ![host.epoch isEqualToString:epoch]) return LGThrow(env, "Native window epoch conflict");
+        if (!root.window.isOpaque || !LGSolidWindow(root)) return LGThrow(env, "Liquid Glass requires an opaque application window");
+        return LGObject(env, LGSnapshot(root));
+      }
+      if (!LGSolidWindow(root)) return LGThrow(env, "Liquid Glass requires a solid opaque root and window background");
+      NSWindow *window = root.window;
+      BOOL originalOpaque = window.isOpaque;
+      BOOL normalized = !originalOpaque;
+      if (normalized && !LGCanNormalizeWindow(root)) return LGThrow(env, "Unsupported nonopaque window configuration");
+      if (!LGClosedRoots) LGClosedRoots = [NSHashTable weakObjectsHashTable];
+      if (!LGHosts) LGHosts = [NSHashTable weakObjectsHashTable];
+      @try {
+        // Electron's hidden title bar clears this flag despite an opaque root/background.
+        // Normalize only the observed titled configuration, and restore our own change.
+        if (normalized) window.opaque = YES;
+        if (!window.isOpaque || !LGSolidWindow(root))
+          @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:@"Opaque admission failed" userInfo:nil];
+        host = [[PupuLiquidGlassHost alloc] initWithFrame:root.bounds epoch:epoch];
+        if (!host) @throw [NSException exceptionWithName:NSInternalInconsistencyException reason:@"Native host construction failed" userInfo:nil];
+        host.ownerRoot = root;
+        host.ownerWindow = window;
+        host.originalWindowOpaque = originalOpaque;
+        host.normalizedOpaque = normalized;
+        __weak PupuLiquidGlassHost *weakHost = host;
+        host.closeObserver = [NSNotificationCenter.defaultCenter addObserverForName:NSWindowWillCloseNotification
+          object:window queue:nil usingBlock:^(NSNotification *note) {
+            (void)note;
+            PupuLiquidGlassHost *strongHost = weakHost;
+            NSView *ownedRoot = strongHost.ownerRoot;
+            if (ownedRoot) [LGClosedRoots addObject:ownedRoot];
+            @try { [strongHost tearDown]; }
+            @finally {
+              if (ownedRoot) objc_setAssociatedObject(ownedRoot, &LGHostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+          }];
+        [root addSubview:host positioned:NSWindowAbove relativeTo:nil];
+        objc_setAssociatedObject(root, &LGHostAssociation, host, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [LGHosts addObject:host];
+        [host applyRootLayout];
+        napi_value result = LGObject(env, LGSnapshot(root));
+        if (!result) {
+          [host tearDown];
+          objc_setAssociatedObject(root, &LGHostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return result;
+      } @catch (NSException *exception) {
+        @try { [host tearDown]; }
+        @finally {
+          objc_setAssociatedObject(root, &LGHostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+          if (normalized) window.opaque = originalOpaque;
+        }
+        @throw exception;
+      }
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+static napi_value LGUpdateLayout(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2], v[6];
+    if (!LGArgs(env, info, 2, args)) return nullptr;
+    if (!LGClosedObject(env, intrinsics, args[1], @[@"protocolVersion", @"windowEpoch", @"geometryRevision",
+        @"anchor", @"appearance", @"reduceMotion"], v)) return LGThrow(env, "Expected closed native layout");
+    double protocol = 0, revision = 0;
+    NSString *epoch = LGString(env, v[1], 36), *appearance = LGString(env, v[4], 5);
+    bool reduceMotion = false;
+    LGAnchor anchor;
+    if (!LGNumber(env, v[0], 5, 5, true, &protocol) || epoch.length != 36 ||
+        ![[NSUUID alloc] initWithUUIDString:epoch] ||
+        !LGNumber(env, v[2], 0, LGMaxSafe, true, &revision) || !LGReadAnchor(env, intrinsics, v[3], &anchor) ||
+        ![@[@"light", @"dark"] containsObject:appearance ?: @""] || !LGBoolean(env, v[5], &reduceMotion))
+      return LGThrow(env, "Invalid native layout values");
+    NSView *root = LGResolve(env, intrinsics, args[0], true);
+    if (!root) return nullptr;
+    NSString *reason = LGAvailable();
+    if (reason) return LGThrow(env, reason.UTF8String);
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (!host || host.tornDown || ![host.epoch isEqualToString:epoch.lowercaseString])
+        return LGThrow(env, "Native host is not attached to this epoch");
+      if (host.hasLayout && revision <= host.geometryRevision) return LGThrow(env, "Stale native geometry revision");
+      if (std::fabs(anchor.viewportWidth - root.bounds.size.width) > 1 ||
+          std::fabs(anchor.viewportHeight - root.bounds.size.height) > 1 ||
+          std::fabs(anchor.scale - root.window.backingScaleFactor) > 0.001)
+        return LGThrow(env, "Stale native viewport or display scale");
+      // Every untrusted field and live identity is admitted before the first mutation.
+      host.anchor = anchor;
+      host.geometryRevision = (NSUInteger)revision;
+      host.hasLayout = YES;
+      host.appearance = [NSAppearance appearanceNamed:[appearance isEqualToString:@"dark"] ?
+        NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+      host.reduceMotion = reduceMotion;
+      [host applyRootLayout];
+      [host updateActive];
+      return LGObject(env, LGSnapshot(root));
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+static napi_value LGInspect(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2];
+    if (!LGArgs(env, info, 2, args)) return nullptr;
+    NSString *epoch = LGIdentity(env, intrinsics, args[1]);
+    if (!epoch) return LGThrow(env, "Expected closed native protocol 5 UUID identity");
+    NSView *root = LGResolve(env, intrinsics, args[0], false);
+    if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (host && ![host.epoch isEqualToString:epoch]) return LGThrow(env, "Native window epoch conflict");
+    }
+    return LGObject(env, LGSnapshot(root));
+  });
+}
+static napi_value LGDetach(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2];
+    if (!LGArgs(env, info, 2, args)) return nullptr;
+    NSString *epoch = LGIdentity(env, intrinsics, args[1]);
+    if (!epoch) return LGThrow(env, "Expected closed native protocol 5 UUID identity");
+    NSView *root = LGResolve(env, intrinsics, args[0], false);
+    if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (host && ![host.epoch isEqualToString:epoch]) return LGThrow(env, "Native window epoch conflict");
+      [host tearDown];
+      objc_setAssociatedObject(root, &LGHostAssociation, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return LGObject(env, LGSnapshot(root));
+  });
+}
+
+static NSString *LGUTF16String(napi_env env, napi_value value, size_t maximum, bool nonempty = false) {
+  napi_valuetype type; size_t length = 0;
+  if (napi_typeof(env, value, &type) != napi_ok || type != napi_string ||
+      napi_get_value_string_utf16(env, value, nullptr, 0, &length) != napi_ok || length > maximum || (nonempty && !length)) return nil;
+  std::unique_ptr<char16_t[]> chars(new char16_t[length + 1]);
+  if (napi_get_value_string_utf16(env, value, chars.get(), length + 1, &length) != napi_ok) return nil;
+  return [[NSString alloc] initWithCharacters:(const unichar *)chars.get() length:length];
+}
+
+static bool LGClosedArray(napi_env env, LGIntrinsics *intrinsics, napi_value value, uint32_t maximum,
+    std::vector<napi_value> *items) {
+  bool array = false, ordinary = false; uint32_t count = 0, keyCount = 0;
+  napi_value prototype, expectedPrototype, keys;
+  if (napi_is_array(env, value, &array) != napi_ok || !array ||
+      napi_get_prototype(env, value, &prototype) != napi_ok ||
+      napi_get_reference_value(env, intrinsics->arrayPrototype, &expectedPrototype) != napi_ok ||
+      napi_strict_equals(env, prototype, expectedPrototype, &ordinary) != napi_ok || !ordinary ||
+      napi_get_array_length(env, value, &count) != napi_ok || count > maximum ||
+      napi_get_all_property_names(env, value, napi_key_own_only, napi_key_all_properties,
+        napi_key_numbers_to_strings, &keys) != napi_ok ||
+      napi_get_array_length(env, keys, &keyCount) != napi_ok || keyCount != count + 1) return false;
+  items->clear(); items->resize(count);
+  bool sawLength = false;
+  for (uint32_t i = 0; i < keyCount; i++) {
+    napi_value key, item;
+    if (napi_get_element(env, keys, i, &key) != napi_ok || !LGDataValue(env, intrinsics, value, key, &item)) return false;
+    NSString *name = LGString(env, key, 16);
+    if ([name isEqualToString:@"length"]) { sawLength = true; continue; }
+    if (!name.length || (name.length > 1 && [name hasPrefix:@"0"]) ||
+        [name rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet.invertedSet].location != NSNotFound) return false;
+    NSUInteger index = name.longLongValue;
+    if (index >= count) return false;
+    (*items)[index] = item;
+  }
+  return sawLength;
+}
+
+static bool LGAddJSONBytes(NSUInteger amount, NSUInteger *bytes) {
+  const NSUInteger limit = 1048576;
+  if (*bytes > limit || amount > limit - *bytes) return false;
+  *bytes += amount;
+  return true;
+}
+static bool LGJSONStringBytes(NSString *text, NSUInteger *bytes) {
+  if (!LGAddJSONBytes(2, bytes)) return false; // Opening and closing quotes.
+  for (NSUInteger i = 0; i < text.length; i++) {
+    unichar character = [text characterAtIndex:i];
+    NSUInteger amount;
+    if (character == '"' || character == '\\' || character == '\b' || character == '\f' ||
+        character == '\n' || character == '\r' || character == '\t') amount = 2;
+    else if (character < 0x20) amount = 6;
+    else if (character >= 0xD800 && character <= 0xDBFF) {
+      unichar next = i + 1 < text.length ? [text characterAtIndex:i + 1] : 0;
+      if (next >= 0xDC00 && next <= 0xDFFF) { amount = 4; i += 1; }
+      else amount = 6; // Well-formed JSON escapes an unpaired UTF16 surrogate.
+    } else if (character >= 0xDC00 && character <= 0xDFFF) amount = 6;
+    else if (character < 0x80) amount = 1;
+    else if (character < 0x800) amount = 2;
+    else amount = 3;
+    if (!LGAddJSONBytes(amount, bytes)) return false;
+  }
+  return true;
+}
+static bool LGJSONBytes(napi_env env, id object, NSUInteger *bytes) {
+  // Count the canonical well-formed JSON representation without converting UTF16
+  // strings through UTF8/Foundation JSON, which rejects unpaired surrogates.
+  if (object == NSNull.null) return LGAddJSONBytes(4, bytes);
+  if ([object isKindOfClass:NSString.class]) return LGJSONStringBytes(object, bytes);
+  if ([object isKindOfClass:NSNumber.class]) {
+    if (CFGetTypeID((__bridge CFTypeRef)object) == CFBooleanGetTypeID())
+      return LGAddJSONBytes([object boolValue] ? 4 : 5, bytes);
+    napi_value number, string; size_t length = 0;
+    // The argument is a newly created primitive, so ToString invokes no user code.
+    if (napi_create_double(env, [object doubleValue], &number) != napi_ok ||
+        napi_coerce_to_string(env, number, &string) != napi_ok ||
+        napi_get_value_string_utf8(env, string, nullptr, 0, &length) != napi_ok) return false;
+    return LGAddJSONBytes(length, bytes);
+  }
+  if ([object isKindOfClass:NSArray.class]) {
+    if (!LGAddJSONBytes(2, bytes)) return false;
+    BOOL first = YES;
+    for (id entry in object) {
+      if (!first && !LGAddJSONBytes(1, bytes)) return false;
+      first = NO;
+      if (!LGJSONBytes(env, entry, bytes)) return false;
+    }
+    return true;
+  }
+  if ([object isKindOfClass:NSDictionary.class]) {
+    if (!LGAddJSONBytes(2, bytes)) return false;
+    BOOL first = YES;
+    for (NSString *key in object) {
+      if (!first && !LGAddJSONBytes(1, bytes)) return false;
+      first = NO;
+      if (!LGJSONStringBytes(key, bytes) || !LGAddJSONBytes(1, bytes) || !LGJSONBytes(env, object[key], bytes)) return false;
+    }
+    return true;
+  }
+  return false;
+}
+static NSArray *LGReadRGBA(napi_env env, LGIntrinsics *intrinsics, napi_value value) {
+  std::vector<napi_value> components;
+  if (!LGClosedArray(env, intrinsics, value, 4, &components) || components.size() != 4) return nil;
+  NSMutableArray *result = [NSMutableArray array];
+  for (napi_value component : components) {
+    double number = 0; if (!LGNumber(env, component, 0, 1, false, &number)) return nil;
+    [result addObject:@(number)];
+  }
+  return result;
+}
+static NSDictionary *LGReadPresentation(napi_env env, LGIntrinsics *intrinsics, napi_value value) {
+  napi_value v[12], draft[2], send[2], visual[4]; double version = 0, revision = 0, composer = 0, ack = 0, font = 0;
+  bool canStop = false, disabled = false;
+  if (!LGClosedObject(env, intrinsics, value, @[@"protocolVersion", @"windowEpoch", @"chatId", @"revision", @"composerRevision",
+      @"acknowledgedEditSequence", @"draft", @"appearance", @"fontSize", @"send", @"buttons", @"visual"], v) ||
+      !LGNumber(env, v[0], 5, 5, true, &version) || !LGNumber(env, v[3], 0, LGMaxSafe, true, &revision) ||
+      !LGNumber(env, v[4], 0, LGMaxSafe, true, &composer) || !LGNumber(env, v[5], 0, LGMaxSafe, true, &ack) ||
+      !LGNumber(env, v[8], 8, 64, false, &font) ||
+      !LGClosedObject(env, intrinsics, v[6], @[@"text", @"placeholder"], draft) ||
+      !LGClosedObject(env, intrinsics, v[9], @[@"canStop", @"disabled"], send) ||
+      !LGClosedObject(env, intrinsics, v[11], @[@"fontId", @"textColor", @"accentColor", @"contextPressure"], visual) ||
+      !LGBoolean(env, send[0], &canStop) || !LGBoolean(env, send[1], &disabled)) return nil;
+  NSString *epoch = LGString(env, v[1], 36), *chat = LGUTF16String(env, v[2], 2048, true);
+  NSString *text = LGUTF16String(env, draft[0], 65536), *placeholder = LGUTF16String(env, draft[1], 2048);
+  NSString *appearance = LGString(env, v[7], 5);
+  NSString *fontID = LGString(env, visual[0], 6);
+  NSArray *textColor = LGReadRGBA(env, intrinsics, visual[1]), *accentColor = LGReadRGBA(env, intrinsics, visual[2]);
+  napi_valuetype pressureType; double pressure = 0;
+  if (napi_typeof(env, visual[3], &pressureType) != napi_ok ||
+      (pressureType != napi_null && !LGNumber(env, visual[3], 0, 1000000, false, &pressure))) return nil;
+  if (epoch.length != 36 || ![[NSUUID alloc] initWithUUIDString:epoch] || !chat || !text || !placeholder ||
+      ![@[@"light", @"dark"] containsObject:appearance ?: @""] ||
+      ![@[@"jost", @"wenkai"] containsObject:fontID ?: @""] || !textColor || !accentColor) return nil;
+  std::vector<napi_value> buttons;
+  if (!LGClosedArray(env, intrinsics, v[10], 8, &buttons)) return nil;
+  NSMutableArray *resultButtons = [NSMutableArray array]; NSMutableSet *buttonIds = [NSMutableSet set];
+  NSUInteger totalEntries = 0;
+  for (napi_value entry : buttons) {
+    napi_value b[5]; bool enabled = false; double badge = 0;
+    if (!LGClosedObject(env, intrinsics, entry, @[@"id", @"title", @"enabled", @"menu", @"badgeCount"], b) ||
+        !LGBoolean(env, b[2], &enabled) || !LGNumber(env, b[4], 0, 32768, true, &badge)) return nil;
+    NSString *id = LGString(env, b[0], 16), *title = LGUTF16String(env, b[1], 1024);
+    if (![@[@"models", @"toolkits", @"workspaces", @"attachment", @"screenshot", @"link", @"more", @"context"] containsObject:id ?: @""] ||
+        !title || [buttonIds containsObject:id] || (badge != 0 && ![@[@"toolkits", @"workspaces"] containsObject:id])) return nil;
+    [buttonIds addObject:id]; std::vector<napi_value> menu;
+    if (!LGClosedArray(env, intrinsics, b[3], 32768, &menu) || totalEntries + menu.size() > 32768) return nil;
+    totalEntries += menu.size(); NSMutableArray *resultMenu = [NSMutableArray array]; NSMutableSet *entryIds = [NSMutableSet set];
+    for (napi_value menuValue : menu) {
+      napi_value m[6]; bool menuEnabled = false, selected = false;
+      if (!LGClosedObject(env, intrinsics, menuValue, @[@"id", @"title", @"enabled", @"selected", @"kind", @"value"], m) ||
+          !LGBoolean(env, m[2], &menuEnabled) || !LGBoolean(env, m[3], &selected)) return nil;
+      NSString *itemId = LGUTF16String(env, m[0], 2048, true), *itemTitle = LGUTF16String(env, m[1], 1024);
+      NSString *kind = LGString(env, m[4], 32), *itemValue = LGUTF16String(env, m[5], 2048);
+      if (!itemId || !itemTitle || !itemValue || [entryIds containsObject:itemId] ||
+          ![@[@"label", @"model.select", @"toolkit.toggle", @"workspace.toggle", @"reasoning.select", @"context-window.select", @"dom"] containsObject:kind ?: @""]) return nil;
+      if ([kind isEqualToString:@"context-window.select"] && itemValue.length &&
+          (itemValue.length > 16 || [itemValue hasPrefix:@"0"] ||
+            [itemValue rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"0123456789"].invertedSet].location != NSNotFound ||
+            itemValue.doubleValue > LGMaxSafe)) return nil;
+      if ([kind isEqualToString:@"dom"] && ![@[@"", @"more", @"model", @"tools", @"workspace", @"context_composition", @"organizer", @"composer"] containsObject:itemValue]) return nil;
+      [entryIds addObject:itemId];
+      [resultMenu addObject:@{@"id": itemId, @"title": itemTitle, @"enabled": @(menuEnabled), @"selected": @(selected), @"kind": kind, @"value": itemValue}];
+    }
+    [resultButtons addObject:@{@"id": id, @"title": title, @"enabled": @(enabled), @"menu": resultMenu, @"badgeCount": @(badge)}];
+  }
+  NSDictionary *result = @{@"protocolVersion": @5, @"windowEpoch": epoch.lowercaseString, @"chatId": chat,
+    @"revision": @(revision), @"composerRevision": @(composer), @"acknowledgedEditSequence": @(ack),
+    @"draft": @{@"text": text, @"placeholder": placeholder}, @"appearance": appearance, @"fontSize": @(font),
+    @"send": @{@"canStop": @(canStop), @"disabled": @(disabled)}, @"buttons": resultButtons,
+    @"visual": @{@"fontId": fontID, @"textColor": textColor, @"accentColor": accentColor,
+      @"contextPressure": pressureType == napi_null ? NSNull.null : @(pressure)}};
+  NSUInteger encodedBytes = 0;
+  return LGJSONBytes(env, result, &encodedBytes) ? result : nil;
+}
+
+static napi_value LGSubscribe(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[3]; napi_valuetype type;
+    if (!LGArgs(env, info, 3, args)) return nullptr;
+    NSString *epoch = LGIdentity(env, intrinsics, args[1]);
+    if (!epoch || napi_typeof(env, args[2], &type) != napi_ok || type != napi_function) return LGThrow(env, "Invalid native subscription");
+    NSView *root = LGResolve(env, intrinsics, args[0], true); if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (!host || host.tornDown || ![host.epoch isEqualToString:epoch] || !host.hidden) return LGThrow(env, "Invalid subscription identity or state");
+      napi_value resourceName; napi_threadsafe_function sink = nullptr;
+      PupuLiquidGlassEventContext *box = [[PupuLiquidGlassEventContext alloc] init]; box.host = host;
+      void *retainedBox = (__bridge_retained void *)box;
+      if (napi_create_string_utf8(env, "PuPuLiquidGlassEvents", NAPI_AUTO_LENGTH, &resourceName) != napi_ok ||
+          napi_create_threadsafe_function(env, args[2], nullptr, resourceName, 256, 1, retainedBox, LGReleaseEventContext, retainedBox, LGDeliverEvent, &sink) != napi_ok) {
+        CFBridgingRelease(retainedBox);
+        return LGThrow(env, "Cannot establish native event consumer");
+      }
+      box.sink = sink;
+      if (napi_unref_threadsafe_function(env, sink) != napi_ok) { napi_release_threadsafe_function(sink, napi_tsfn_abort); return LGThrow(env, "Cannot configure native event consumer"); }
+      if (host.eventSink) napi_release_threadsafe_function(host.eventSink, napi_tsfn_abort);
+      host.eventSink = sink;
+      return LGObject(env, LGSnapshot(root));
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+
+static napi_value LGPresent(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2]; if (!LGArgs(env, info, 2, args)) return nullptr;
+    NSDictionary *presentation = LGReadPresentation(env, intrinsics, args[1]);
+    if (!presentation) return LGThrow(env, "Expected closed native presentation");
+    NSView *root = LGResolve(env, intrinsics, args[0], true); if (!root) return nullptr;
+    NSString *reason = LGAvailable(); if (reason) return LGThrow(env, reason.UTF8String);
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (!host || host.tornDown || ![host.epoch isEqualToString:presentation[@"windowEpoch"]]) return LGThrow(env, "Native presentation identity mismatch");
+      BOOL newChat = ![host.chatId isEqualToString:presentation[@"chatId"]];
+      NSUInteger revision = [presentation[@"revision"] unsignedIntegerValue], ack = [presentation[@"acknowledgedEditSequence"] unsignedIntegerValue];
+      if (host.presentation && revision <= host.presentationRevision) return LGThrow(env, "Stale native presentation revision");
+      if (newChat ? (!host.hidden || !host.frozen || ack != 0 || host.textInput.hasMarkedText) :
+          (ack < host.acknowledgedEditSequence || ack > host.nativeEditSequence || [presentation[@"composerRevision"] unsignedIntegerValue] < host.composerRevision))
+        return LGThrow(env, "Invalid native edit acknowledgement or chat handoff");
+      if (!LGPupuFont(presentation[@"visual"][@"fontId"], [presentation[@"fontSize"] doubleValue] * MAX(0.25, host.anchor.zoom)))
+        return LGThrow(env, "The admitted bundled PuPu font is unavailable");
+      [host installPresentation:presentation];
+      return LGObject(env, LGSnapshot(root));
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+
+static napi_value LGVisibility(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2], v[4]; double version = 0; bool visible = false, focus = false;
+    if (!LGArgs(env, info, 2, args)) return nullptr;
+    if (!LGClosedObject(env, intrinsics, args[1], @[@"protocolVersion", @"windowEpoch", @"visible", @"focus"], v) ||
+        !LGNumber(env, v[0], 5, 5, true, &version) || !LGBoolean(env, v[2], &visible) || !LGBoolean(env, v[3], &focus)) return LGThrow(env, "Invalid native visibility");
+    NSString *epoch = LGString(env, v[1], 36);
+    if (epoch.length != 36 || ![[NSUUID alloc] initWithUUIDString:epoch] || (!visible && focus)) return LGThrow(env, "Invalid native visibility identity");
+    NSView *root = LGResolve(env, intrinsics, args[0], visible); if (!root) return nullptr;
+    if (visible) { NSString *reason = LGAvailable(); if (reason) return LGThrow(env, reason.UTF8String); }
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (!host || host.tornDown || ![host.epoch isEqualToString:epoch.lowercaseString] || (visible && ![host foregroundReady])) return LGThrow(env, "Native foreground is not ready for visibility");
+      if (!visible) {
+        host.frozen = YES; host.hidden = YES; host.inputFocused = NO; host.panelHovered = NO; host.panelFocusedButton = nil;
+        NSResponder *responder = root.window.firstResponder;
+        if ([responder isKindOfClass:NSView.class] && [(NSView *)responder isDescendantOf:host]) [root.window makeFirstResponder:nil];
+        [host stopFusion]; host.fusionProgress = 0; host.fusionTarget = 0; host.floatProgress = 0; host.floatTarget = 0;
+      } else { host.hidden = NO; host.frozen = NO; if (focus) [root.window makeFirstResponder:host.textInput]; }
+      [host applyRootLayout]; [host updateActive];
+      return LGObject(env, LGSnapshot(root));
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+
+static napi_value LGFinalize(napi_env env, napi_callback_info info) {
+  return LGGuard(env, info, [&](LGIntrinsics *intrinsics) -> napi_value {
+    napi_value args[2]; if (!LGArgs(env, info, 2, args)) return nullptr;
+    NSString *epoch = LGIdentity(env, intrinsics, args[1]); if (!epoch) return LGThrow(env, "Invalid native final-edit identity");
+    NSView *root = LGResolve(env, intrinsics, args[0], false); if (!root) return nullptr;
+    if (@available(macOS 26.0, *)) {
+      PupuLiquidGlassHost *host = objc_getAssociatedObject(root, &LGHostAssociation);
+      if (!host || host.tornDown || !host.presentation || ![host.epoch isEqualToString:epoch]) return LGThrow(env, "Native foreground is not ready to finalize");
+      return LGObject(env, [host finalDraft]);
+    }
+    return LGThrow(env, "UNSUPPORTED_OS");
+  });
+}
+static void LGReleaseIntrinsics(void *data) {
+  LGIntrinsics *intrinsics = (LGIntrinsics *)data;
+  napi_env env = intrinsics->env;
+  if (intrinsics->object) napi_delete_reference(env, intrinsics->object);
+  if (intrinsics->descriptor) napi_delete_reference(env, intrinsics->descriptor);
+  if (intrinsics->objectPrototype) napi_delete_reference(env, intrinsics->objectPrototype);
+  if (intrinsics->arrayPrototype) napi_delete_reference(env, intrinsics->arrayPrototype);
+  if (intrinsics->buffer) napi_delete_reference(env, intrinsics->buffer);
+  if (intrinsics->isBuffer) napi_delete_reference(env, intrinsics->isBuffer);
+  delete intrinsics;
+}
+static napi_value LGInit(napi_env env, napi_value exports) {
+  napi_value global, object, descriptor, objectPrototype, array, arrayPrototype, buffer, isBuffer;
+  std::unique_ptr<LGIntrinsics> intrinsics(new LGIntrinsics());
+  intrinsics->env = env;
+  if (napi_get_global(env, &global) != napi_ok || napi_get_named_property(env, global, "Object", &object) != napi_ok ||
+      napi_get_named_property(env, object, "getOwnPropertyDescriptor", &descriptor) != napi_ok ||
+      napi_get_named_property(env, object, "prototype", &objectPrototype) != napi_ok ||
+      napi_get_named_property(env, global, "Array", &array) != napi_ok ||
+      napi_get_named_property(env, array, "prototype", &arrayPrototype) != napi_ok ||
+      napi_get_named_property(env, global, "Buffer", &buffer) != napi_ok ||
+      napi_get_named_property(env, buffer, "isBuffer", &isBuffer) != napi_ok ||
+      napi_create_reference(env, object, 1, &intrinsics->object) != napi_ok ||
+      napi_create_reference(env, descriptor, 1, &intrinsics->descriptor) != napi_ok ||
+      napi_create_reference(env, objectPrototype, 1, &intrinsics->objectPrototype) != napi_ok ||
+      napi_create_reference(env, arrayPrototype, 1, &intrinsics->arrayPrototype) != napi_ok ||
+      napi_create_reference(env, buffer, 1, &intrinsics->buffer) != napi_ok ||
+      napi_create_reference(env, isBuffer, 1, &intrinsics->isBuffer) != napi_ok) {
+    LGReleaseIntrinsics(intrinsics.release()); return nullptr;
+  }
+  if (napi_add_env_cleanup_hook(env, LGReleaseIntrinsics, intrinsics.get()) != napi_ok) {
+    LGReleaseIntrinsics(intrinsics.release()); return nullptr;
+  }
+  LGIntrinsics *callbackData = intrinsics.release();
+  napi_value manifest = LGObject(env, @{@"name": @"pupu-liquid-glass", @"protocolVersion": @5,
+    @"napiVersion": @8, @"features": @{@"nativeHost": @YES, @"rootFrameLayout": @YES,
+      @"opaqueWindowOnly": @YES, @"foregroundControls": @YES, @"fusion": @YES}});
+  napi_value features;
+  if (!manifest || napi_get_named_property(env, manifest, "features", &features) != napi_ok ||
+      napi_object_freeze(env, features) != napi_ok || napi_object_freeze(env, manifest) != napi_ok ||
+      napi_set_named_property(env, exports, "manifest", manifest) != napi_ok) return nullptr;
+  napi_property_descriptor methods[] = {
+    {"probe", nullptr, LGProbe, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"attach", nullptr, LGAttach, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"updateLayout", nullptr, LGUpdateLayout, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"inspect", nullptr, LGInspect, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"detach", nullptr, LGDetach, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"subscribe", nullptr, LGSubscribe, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"present", nullptr, LGPresent, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"visibility", nullptr, LGVisibility, nullptr, nullptr, nullptr, napi_enumerable, callbackData},
+    {"finalize", nullptr, LGFinalize, nullptr, nullptr, nullptr, napi_enumerable, callbackData}
+  };
+  if (napi_define_properties(env, exports, sizeof(methods) / sizeof(methods[0]), methods) != napi_ok) return nullptr;
+  return exports;
+}
+NAPI_MODULE(NODE_GYP_MODULE_NAME, LGInit)

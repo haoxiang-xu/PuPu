@@ -1,0 +1,20 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+index b50f2375..d19d200e 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_canvas.js
+@@ -9,6 +9,7 @@ import { branch_ports, branch_summary, is_branch_type } from "./skeleton_branch_
+ import { NATIVE_PALETTE_ENTRIES, native_step_ports } from "./skeleton_node_catalog";
+ import BranchNode from "./nodes/branch_node";
+ import ToolCallNode from "./nodes/tool_call_node";
++import WorkflowCallNode from "./nodes/workflow_call_node";
+ import SkillReadNode from "./nodes/skill_read_node";
+ import CodeNode, { CODE_LOW_ZOOM } from "./nodes/code_node";
+ import AgentNode from "./nodes/agent_node";
+@@ -89,6 +90,7 @@ function renderNode(node, isDark, onOpenSubagent, view = {}) {
+     return <BranchNode node={node} rows={node.branch.rows} summary={node.branch.summary} isDark={isDark} />;
+   }
+   if (node.type === "tool_call") return <ToolCallNode node={node} isDark={isDark} />;
++  if (node.type === "workflow_call") return <WorkflowCallNode node={node} isDark={isDark} />;
+   if (node.type === "skill_read") return <SkillReadNode node={node} isDark={isDark} />;
+   /* A Code node (#357) reads the canvas's zoom — below half it falls back to
+      its header — and its viewer hands editing to the panel, which is what

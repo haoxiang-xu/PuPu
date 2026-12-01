@@ -1,0 +1,14 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/tool_call_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/tool_call_section.js
+index b1d4fb0..3575654 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/tool_call_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/tool_call_section.js
+@@ -286,7 +286,8 @@ export default function ToolCallSection({ document, node, isDark, onChange }) {
+   const parameters = schema ? schema.parameters : null;
+ 
+   const unique = Array.isArray(document && document.nodes) && document.nodes.filter((item) => item && item.id === node.id).length === 1;
+-  const editable = unique && document.kind === "agent" && document.schema_version === 1 && typeof onChange === "function";
++  const editable = unique && (document.kind === "agent" || document.kind === "workflow") &&
++    document.schema_version === 1 && typeof onChange === "function";
+   const commit = (next) => {
+     if (editable && next !== document) onChange(next);
+   };

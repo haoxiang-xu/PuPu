@@ -1,0 +1,75 @@
+diff --git a/src/COMPONENTs/side-menu/hooks/use_side_menu_actions.js b/src/COMPONENTs/side-menu/hooks/use_side_menu_actions.js
+index 1992ea4e..cf6de781 100644
+--- a/src/COMPONENTs/side-menu/hooks/use_side_menu_actions.js
++++ b/src/COMPONENTs/side-menu/hooks/use_side_menu_actions.js
+@@ -1,4 +1,5 @@
+ import { useCallback } from "react";
++import { runPreparedPresentation } from "../../../SERVICEs/liquid_glass_presentation";
+ import {
+   applyExplorerReorder,
+   createChatInSelectedContext,
+@@ -18,22 +19,26 @@ export const useSideMenuActions = ({
+ }) => {
+   const handleSelectNode = useCallback(
+     (nodeId) => {
+-      const next = selectTreeNode({ nodeId }, { source: "side-menu" });
+-      setChatStore(next);
++      return runPreparedPresentation(() => {
++        const next = selectTreeNode({ nodeId }, { source: "side-menu" });
++        setChatStore(next);
++      });
+     },
+     [setChatStore],
+   );
+ 
+   const handleReorder = useCallback(
+     (newData, newRoot) => {
+-      const next = applyExplorerReorder(
++      return runPreparedPresentation(() => {
++        const next = applyExplorerReorder(
+         {
+           data: newData,
+           root: newRoot,
+         },
+         { source: "side-menu" },
+       );
+-      setChatStore(next);
++        setChatStore(next);
++      });
+     },
+     [setChatStore],
+   );
+@@ -84,11 +89,13 @@ export const useSideMenuActions = ({
+       Array.isArray(activeChat?.messages) && activeChat.messages.length > 0;
+     if (!hasMessages) return;
+ 
+-    const result = createChatInSelectedContext(
+-      { parentFolderId: null },
+-      { source: "side-menu" },
+-    );
+-    setChatStore(result.store);
++    return runPreparedPresentation(() => {
++      const result = createChatInSelectedContext(
++        { parentFolderId: null },
++        { source: "side-menu" },
++      );
++      setChatStore(result.store);
++    });
+   }, [chatStore, setChatStore]);
+ 
+   const handleDelete = useCallback(
+@@ -99,9 +106,11 @@ export const useSideMenuActions = ({
+         return;
+       }
+ 
+-      deleteTreeNodeCascade({ nodeId }, { source: "side-menu" });
+-      setChatStore(getChatsStore());
+-      setConfirmDelete({ open: false, node: null });
++      return runPreparedPresentation(() => {
++        deleteTreeNodeCascade({ nodeId }, { source: "side-menu" });
++        setChatStore(getChatsStore());
++        setConfirmDelete({ open: false, node: null });
++      });
+     },
+     [setChatStore, setConfirmDelete],
+   );

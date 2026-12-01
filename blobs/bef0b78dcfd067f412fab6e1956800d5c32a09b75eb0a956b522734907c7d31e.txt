@@ -1,0 +1,20 @@
+diff --git a/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_resume_integration.py b/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_resume_integration.py
+index 0f0c0f01..0c2f1315 100644
+--- a/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_resume_integration.py
++++ b/unchain_runtime/server/tests/test_memory_v2_unchain_shadow_resume_integration.py
+@@ -7,6 +7,7 @@ from types import SimpleNamespace
+ from unittest import mock
+ 
+ import unchain_adapter as adapter
++from interaction_channels import FyiCapability
+ from memory_v2_unchain_read_adapter import (
+     open_pupu_unchain_memory_v2_reader,
+ )
+@@ -300,6 +301,7 @@ def test_resume_shadow_persists_receipt_before_provider_and_survives_cold_read(
+         register.return_value = SimpleNamespace(
+             fyi=object(),
+             digest=lambda event: None,
++            fyi_capability=FyiCapability(),
+         )
+         emitted = list(
+             adapter.resume_chat_interaction_events(

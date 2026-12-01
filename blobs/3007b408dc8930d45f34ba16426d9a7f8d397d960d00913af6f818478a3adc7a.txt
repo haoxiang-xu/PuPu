@@ -1,0 +1,72 @@
+import React, { useState } from "react";
+import { act, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
+import { ConfigContext } from "../../../CONTAINERs/config/context";
+import { api } from "../../../SERVICEs/api";
+import WorkflowCallSection from "./recipes_page/detail_panel/workflow_call_section";
+import SkeletonResourcePage from "./skeleton_resource_page";
+import { pressCanvasNode } from "./recipes_page/skeleton_canvas_test_helpers";
+import { remember_workflow_version, forget_workflow_versions } from "./recipes_page/workflow_versions";
+
+jest.mock("../../../SERVICEs/api",()=>({api:{unchain:{}}}));
+const fs=require("fs");const root=process.env.WFC_REVIEW_ROOT;
+const data=JSON.parse(fs.readFileSync(`${root}/out/own-producer.json`,"utf8"));
+const clone=(x)=>JSON.parse(JSON.stringify(x));
+const node=(d)=>d.nodes.find((n)=>n.id==="call");
+let current,writes;
+function Harness(){
+ const [document,setDocument]=useState(clone(data.callers.whole.resource.document));current=document;
+ return <ConfigContext.Provider value={{theme:{}}}><WorkflowCallSection document={document} node={node(document)} isDark={false} onChange={(next)=>{writes.push(next);setDocument(next);}}/></ConfigContext.Provider>;
+}
+const observation=(name,value)=>{
+ fs.appendFileSync(`${root}/out/focus-observations.jsonl`,JSON.stringify({name,...value})+"\n");
+};
+beforeEach(()=>{
+ writes=[];forget_workflow_versions();Object.keys(api.unchain).forEach((key)=>delete api.unchain[key]);
+ api.unchain.listSkeletonResources=jest.fn().mockResolvedValue(clone(data.list));
+ remember_workflow_version(clone(data.versions.whole.version));
+});
+test("new whole-object input keeps its editor and focus after the first character",async()=>{
+ render(<Harness/>);
+ await waitFor(()=>expect(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox")).not.toBeDisabled());
+ fireEvent.change(screen.getByPlaceholderText("another input name"),{target:{value:"extra"}});
+ fireEvent.click(screen.getByRole("button",{name:"Add input"}));
+ expect(writes).toHaveLength(0);
+ let row=screen.getByTestId("tool-call-argument-extra");fireEvent.click(within(row).getByText("Value"));
+ const before=within(row).getByPlaceholderText("a value written here");await act(async()=>{before.focus();});expect(before).toHaveFocus();
+ await act(async()=>{fireEvent.change(before,{target:{value:"h"}});});
+ row=screen.getByTestId("tool-call-argument-extra");const after=within(row).getByPlaceholderText("a value written here");
+ observation("new-whole-input",{sameElement:before===after,oldConnected:before.isConnected,newFocused:document.activeElement===after,stored:node(current).config.execution.inputs.find((b)=>b.name==="extra").value});
+ expect(after).toBe(before);expect(after).toHaveFocus();
+ fireEvent.change(after,{target:{value:"hello"}});
+ expect(node(current).config.execution.inputs.find((b)=>b.name==="extra").value).toEqual({kind:"literal",value:"hello"});
+});
+test("control: an existing whole-object input keeps its editor and focus",async()=>{
+ render(<Harness/>);
+ await waitFor(()=>expect(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox")).not.toBeDisabled());
+ const row=screen.getByTestId("tool-call-argument-unlisted");fireEvent.click(within(row).getByText("Value"));
+ const before=within(row).getByPlaceholderText("a value written here");await act(async()=>{before.focus();});expect(before).toHaveFocus();
+ await act(async()=>{fireEvent.change(before,{target:{value:"ordinary"}});});
+ const after=within(screen.getByTestId("tool-call-argument-unlisted")).getByPlaceholderText("a value written here");
+ observation("existing-whole-input",{sameElement:before===after,newFocused:document.activeElement===after});
+ expect(after).toBe(before);expect(after).toHaveFocus();
+});
+
+test("real page: adding and typing an input keeps the actual focused text box",async()=>{
+ const aggregate=clone(data.callers.whole);
+ api.unchain.getManagedSkeletonResource=jest.fn().mockResolvedValue(aggregate);
+ api.unchain.saveManagedSkeletonResource=jest.fn();
+ api.unchain.listSkeletonKernelProfiles=jest.fn().mockResolvedValue({profiles:[],unavailable:[]});
+ api.unchain.listSkeletonPythonProfiles=jest.fn().mockResolvedValue({profiles:[]});
+ render(<ConfigContext.Provider value={{theme:{}}}><SkeletonResourcePage resourceId={aggregate.resource.id}/></ConfigContext.Provider>);
+ await screen.findByTestId("skeleton-node-start");pressCanvasNode("call");await screen.findByTestId("workflow-call-section");
+ await waitFor(()=>expect(within(screen.getByTestId("workflow-call-picker")).getByRole("combobox")).not.toBeDisabled());
+ fireEvent.change(screen.getByPlaceholderText("another input name"),{target:{value:"extra"}});
+ fireEvent.click(screen.getByRole("button",{name:"Add input"}));
+ fireEvent.click(within(screen.getByTestId("tool-call-argument-extra")).getByText("Value"));
+ const before=within(screen.getByTestId("tool-call-argument-extra")).getByPlaceholderText("a value written here");await act(async()=>{before.focus();});expect(before).toHaveFocus();
+ await act(async()=>{fireEvent.change(before,{target:{value:"h"}});});
+ const after=within(screen.getByTestId("tool-call-argument-extra")).getByPlaceholderText("a value written here");
+ observation("real-page-new-whole-input",{sameElement:before===after,oldConnected:before.isConnected,newFocused:document.activeElement===after,focusedTag:document.activeElement.tagName,shown:after.value,saveCalls:api.unchain.saveManagedSkeletonResource.mock.calls.length,saveState:screen.getByTestId("skeleton-save-state").textContent});
+ expect(api.unchain.saveManagedSkeletonResource).not.toHaveBeenCalled();
+ expect(after).toBe(before);expect(after).toHaveFocus();
+});

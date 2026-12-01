@@ -1,0 +1,90 @@
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import CodeSection from './code_section';
+import { ConfigContext } from '../../../../../CONTAINERs/config/context';
+import { python_profiles, save_python_profile, probe_python_profile } from '../skeleton_resources';
+
+jest.mock('../skeleton_resources', () => ({
+  is_unavailable: () => false,
+  python_profiles: jest.fn(),
+  save_python_profile: jest.fn(),
+  probe_python_profile: jest.fn(),
+}));
+
+const complete = () => ({source: {kind: 'file', path: 'tools/before.py'}, environment_profile_id: 'builtin',
+  timeout_ms: 30000, max_result_bytes: 10000, max_log_bytes: 10000,
+  result_schema: {type: 'object', properties: {}, additionalProperties: false}});
+const graph = (code) => ({schema_version: 1, kind: 'agent', id: 'review-code', name: 'Review code',
+  nodes: [{id: 'score', type: 'code', config: {execution: {inputs: [], outputs: []}, code}}], edges: []});
+let latest;
+const observations = [];
+function Harness({code}) {
+  const [doc, setDoc] = useState(() => graph(code));
+  latest = doc;
+  return <ConfigContext.Provider value={{theme: {}}}><CodeSection document={doc} node={doc.nodes[0]}
+    revision={1} isDark={false} onChange={setDoc} /></ConfigContext.Provider>;
+}
+const settle = async () => act(async () => {for (let n=0;n<8;n++) await Promise.resolve();});
+async function show(code=complete()) {render(<Harness code={code}/>);await settle();}
+const stored = () => latest.nodes[0].config.code;
+async function beginAdd() {
+  fireEvent.click(screen.getByRole('button', {name:'Name a Python…'}));
+  fireEvent.change(screen.getByPlaceholderText('profile name, e.g. pupu-tools'), {target:{value:'review-python'}});
+  fireEvent.change(screen.getByPlaceholderText('absolute path to its python, e.g. ~/.venvs/x/bin/python'), {target:{value:'/tmp/owned-python'}});
+  fireEvent.click(within(screen.getByTestId('code-runtime-add')).getByRole('button', {name:'Add', exact:true}));
+}
+beforeEach(() => {
+  python_profiles.mockResolvedValue({ok:true,data:{profiles:[{id:'builtin',kind:'bundled',available:true}]}});
+  probe_python_profile.mockResolvedValue({ok:true,data:{version:'3.12.10',implementation:'CPython'}});
+});
+afterAll(() => {
+  const fs = require('fs');
+  fs.writeFileSync(process.env.REVIEW_OBSERVATIONS_PATH, JSON.stringify(observations,null,2)+'\n');
+});
+
+test('control: a source edit made without pending profile creation is retained', async () => {
+  await show();
+  fireEvent.change(screen.getByPlaceholderText('tools/score.py'), {target:{value:'tools/new.py'}});
+  expect(stored().source.path).toBe('tools/new.py');
+});
+
+test('a late profile creation must preserve edits made after its request', async () => {
+  let resolve;
+  save_python_profile.mockReturnValue(new Promise(r => {resolve=r;}));
+  await show(); await beginAdd();
+  fireEvent.change(screen.getByPlaceholderText('tools/score.py'), {target:{value:'tools/new.py'}});
+  expect(stored().source.path).toBe('tools/new.py');
+  await act(async () => resolve({ok:true,data:{id:'review-python'}})); await settle();
+  observations.push({case:'late-profile-vs-source',actual:stored()});
+  expect(stored().environment_profile_id).toBe('review-python');
+  expect(stored().source.path).toBe('tools/new.py');
+});
+
+test('cancelling the add form must revoke its automatic selection on a late success', async () => {
+  let resolve;
+  save_python_profile.mockReturnValue(new Promise(r => {resolve=r;}));
+  await show(); await beginAdd();
+  fireEvent.click(within(screen.getByTestId('code-runtime-add')).getByRole('button', {name:'Cancel'}));
+  await act(async () => resolve({ok:true,data:{id:'review-python'}})); await settle();
+  observations.push({case:'cancel-add-then-late-success',actual:stored()});
+  expect(stored().environment_profile_id).toBe('builtin');
+});
+
+test('typing valid field-shaped JSON must not remove the textbox from under its author', async () => {
+  await show({...complete(),result_schema:{type:'object',title:'Author JSON',properties:{},additionalProperties:false}});
+  const result=screen.getByTestId('code-result');
+  const box=within(result).getByRole('textbox');box.focus();
+  fireEvent.change(box,{target:{value:'{"type":"object","properties":{},"additionalProperties":false}'}});
+  observations.push({case:'json-to-field-shape',textboxStillMounted:box.isConnected,activeElementSame:document.activeElement===box});
+  expect(stored().result_schema).toEqual({type:'object',properties:{},additionalProperties:false});
+  expect(box).toBeInTheDocument();
+  expect(box).toHaveFocus();
+});
+
+test('a malformed optional artifacts value must have a repair action', async () => {
+  await show({...complete(),artifacts:{stored:'not-a-list'}});
+  expect(screen.getByTestId('code-problems')).toHaveTextContent('not a list');
+  const action=screen.queryByRole('button',{name:/remove.*artifact/i});
+  observations.push({case:'malformed-artifacts',repairAction:!!action});
+  expect(action).not.toBeNull();
+});

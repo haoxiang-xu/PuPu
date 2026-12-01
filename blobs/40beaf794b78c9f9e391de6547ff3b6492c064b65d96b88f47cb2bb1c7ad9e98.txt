@@ -1,0 +1,20 @@
+diff --git a/unchain_runtime/server/tests/test_memory_v2_unchain_active_resume.py b/unchain_runtime/server/tests/test_memory_v2_unchain_active_resume.py
+index 615dceb0..892d0302 100644
+--- a/unchain_runtime/server/tests/test_memory_v2_unchain_active_resume.py
++++ b/unchain_runtime/server/tests/test_memory_v2_unchain_active_resume.py
+@@ -4,6 +4,7 @@ from types import SimpleNamespace
+ from unittest import mock
+ 
+ import unchain_adapter as adapter
++from interaction_channels import FyiCapability
+ from memory_v2_unchain_run_binding import PupuMemoryV2InteractionInputDraft
+ from memory_v2_unchain_shadow_bridge import PupuUnchainShadowRunDraft
+ from unchain.memory import MEMORY_EXECUTION_COMPLETE, MEMORY_V2_MODULE_KEY
+@@ -131,6 +132,7 @@ def test_active_resume_uses_canonical_host_without_legacy_double_write() -> None
+         register.return_value = SimpleNamespace(
+             fyi=object(),
+             digest=lambda event: None,
++            fyi_capability=FyiCapability(),
+         )
+         events = list(
+             adapter.resume_chat_interaction_events(

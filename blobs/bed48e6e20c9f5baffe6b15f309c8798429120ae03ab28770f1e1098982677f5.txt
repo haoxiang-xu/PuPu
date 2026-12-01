@@ -1,0 +1,13 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+index 9fcd5fe..4ef641c 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/hooks_pool_section.js
+@@ -570,6 +570,8 @@ export default function HooksPoolSection({ document, node, isDark, onChange }) {
+                         event.preventDefault();
+                         const from = dragging.index;
+                         setDragging(null);
++                        /* Dropped back on itself: nothing moves, nothing is written. */
++                        if (own && item.index === from) return;
+                         move(from, landing(from, item));
+                       } : undefined}
+                       style={{ ...ROW, justifyContent: "space-between", padding: "2px 6px", borderRadius: 5, cursor: can ? "grab" : "default", opacity: item.runs ? 1 : 0.55 }}

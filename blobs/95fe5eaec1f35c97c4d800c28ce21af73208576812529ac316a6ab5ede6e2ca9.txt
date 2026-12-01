@@ -1,0 +1,93 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+index 11a4fb6..d41d585 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/hooks_pool_config.js
+@@ -21,7 +21,13 @@ import { cached_workflow_version } from "./workflow_versions";
+  *                `SkeletonHookRuntime`; preflight does NOT check this one)
+  *     order      an integer 0 … 1 000 000 (not a boolean, not a float)
+  *     event      before_tool_call | after_tool_call
+- *     tool_name  one tool's exact name, or null for every tool
++ *     tool_name  one tool's exact name, or null for every tool, or — only
++ *                where the host's tool-set contract says the runtime reads it
++ *                (getSkeletonHookToolSetCapabilities) — a non-empty list of
++ *                distinct exact names, kept in its stored order. A name is
++ *                blank by Python's str.strip(), not JavaScript's trim(): "\x1c"
++ *                and "\x85" are blank, "\ufeff" is not
++ *                (hook_tool_set_capture.json, fixed pair 447fe170)
+  *     workflow   CLOSED {workflow_id, revision_id}: one published revision,
+  *                pinned
+  *     force_approval  a boolean; ORed into the tool's approval requirement
+@@ -49,6 +55,49 @@ export const enable_supported = (capability) =>
+   Boolean(capability && capability.status === "ready" && capability.contract &&
+     Array.isArray(capability.contract.optional_fields) && capability.contract.optional_fields.includes("enabled"));
+ 
++export const tool_set_supported = (capability) =>
++  Boolean(capability && capability.status === "ready" && capability.contract &&
++    capability.contract.set_type === "array" && capability.contract.minimum_size === 1);
++
++/* Python str.isspace(): what the runtime's str.strip() removes. */
++const PY_SPACE = new Set([
++  0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x1f, 0x20, 0x85, 0xa0,
++  0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004, 0x2005, 0x2006, 0x2007,
++  0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000,
++]);
++/* A name the runtime accepts: a string with something left after str.strip(). */
++export const tool_name_ok = (value) =>
++  typeof value === "string" && Array.from(value).some((ch) => !PY_SPACE.has(ch.codePointAt(0)));
++
++/* What a stored tool_name is: every tool, one tool, a set, or something else. */
++export function tool_matcher_kind(entry) {
++  if (!has(entry, "tool_name")) return null;
++  const value = entry.tool_name;
++  if (value === null) return "every";
++  if (typeof value === "string") return "one";
++  if (Array.isArray(value)) return "set";
++  return "other";
++}
++
++/* A stored set's problems, in the runtime's terms (empty, a member that is not
++   a name, a repeated name). */
++export function tool_set_problems(list) {
++  if (!Array.isArray(list)) return [];
++  if (list.length === 0) return [{ code: "tool_set_empty", message: "This set of tools is empty; preflight refuses it. Pick at least one tool, or choose every tool." }];
++  const problems = [];
++  const seen = new Set();
++  list.forEach((name, at) => {
++    if (!tool_name_ok(name)) {
++      problems.push({ code: "tool_set_member_invalid", message: `Tool ${at + 1} in the set is ${safe_text(JSON.stringify(name) ?? String(name))}, not a tool name; preflight refuses it.` });
++    } else if (seen.has(name)) {
++      problems.push({ code: "tool_set_duplicate", message: `“${safe_text(name)}” is in the set twice; preflight refuses it.` });
++    } else {
++      seen.add(name);
++    }
++  });
++  return problems;
++}
++
+ /* Whether the run calls this entry: everything but an explicit false. */
+ export const hook_runs = (entry) => !(record(entry) && entry.enabled === false);
+ 
+@@ -300,7 +349,7 @@ export function decision_fit(event, shape) {
+    this event does not hand it, and End exports that cannot be this event's
+    decision (the run then blocks the tool, or fails with
+    hook_invalid_decision after it). */
+-export function hook_entry_problems(entry, { siblings = [], scope_duplicates = new Set(), capability } = {}) {
++export function hook_entry_problems(entry, { siblings = [], scope_duplicates = new Set(), capability, toolSetCapability } = {}) {
+   const problems = [];
+   if (!record(entry)) {
+     problems.push({ code: "entry_invalid", message: "This entry is not an object; the run refuses the whole pool. Remove it." });
+@@ -333,7 +382,13 @@ export function hook_entry_problems(entry, { siblings = [], scope_duplicates = n
+   if (!has(entry, "event")) problems.push({ code: "event_missing", message: "Choose when it runs: before or after the tool call." });
+   else if (!HOOK_EVENTS.includes(entry.event)) problems.push({ code: "event_invalid", message: `“${safe_text(JSON.stringify(entry.event))}” is not an event the runtime knows.` });
+   if (!has(entry, "tool_name")) problems.push({ code: "tool_missing", message: "Choose which tool calls it sees: every tool, or one by name." });
+-  else if (entry.tool_name !== null && !text_ok(entry.tool_name)) problems.push({ code: "tool_invalid", message: "The tool must be named, or every tool." });
++  else if (Array.isArray(entry.tool_name)) {
++    if (!tool_set_supported(toolSetCapability)) {
++      problems.push({ code: "tool_set_unconfirmed", message: `A set of tools is stored, but this runtime has not confirmed it reads one${toolSetCapability && toolSetCapability.reason ? ` (${safe_text(toolSetCapability.reason)})` : ""}. Whether the run accepts it cannot be checked here.` });
++    } else {
++      problems.push(...tool_set_problems(entry.tool_name));
++    }
++  } else if (entry.tool_name !== null && !tool_name_ok(entry.tool_name)) problems.push({ code: "tool_invalid", message: "The tool must be named, or every tool." });
+   if (!has(entry, "force_approval")) problems.push({ code: "force_missing", message: "Say whether this hook always asks for approval." });
+   else if (typeof entry.force_approval !== "boolean") problems.push({ code: "force_invalid", message: "Always ask for approval must be on or off." });
+   const pin = hook_pin(entry);

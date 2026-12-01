@@ -1,0 +1,9 @@
+(version 1)
+(allow default)
+(deny network*)
+(allow network-bind (local ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))
+(allow network-outbound
+  (require-all
+    (remote ip "localhost:*")
+    (require-not (remote ip "localhost:11434"))))

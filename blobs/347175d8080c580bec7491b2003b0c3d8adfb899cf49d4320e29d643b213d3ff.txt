@@ -1,0 +1,8 @@
+diff --git a/.claude/skills/community-repo-tags-optimization b/.claude/skills/community-repo-tags-optimization
+new file mode 120000
+index 0000000..358aa88
+--- /dev/null
++++ b/.claude/skills/community-repo-tags-optimization
+@@ -0,0 +1 @@
++../../.agents/skills/community-repo-tags-optimization
+\ No newline at end of file

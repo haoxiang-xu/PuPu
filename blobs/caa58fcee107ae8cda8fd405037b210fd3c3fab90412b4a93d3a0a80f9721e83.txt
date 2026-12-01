@@ -1,0 +1,516 @@
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { act, render, waitFor } from "@testing-library/react";
+import { ConfigContext, LocaleContext } from "../../../CONTAINERs/config/context";
+import defaultTheme from "../../../BUILTIN_COMPONENTs/theme/default_mini_theme.json";
+import api from "../../../SERVICEs/api";
+import { createChatInSelectedContext, createFolder, getChatsStore, markChatStarted } from "../../../SERVICEs/chat_storage";
+import { acquireModalPresentationBlocker, runPreparedPresentation } from "../../../SERVICEs/liquid_glass_presentation";
+import * as presentationRegistry from "../../../SERVICEs/liquid_glass_presentation";
+import { useChatSessionState } from "../../../PAGEs/chat/hooks/use_chat_session_state";
+import { buildSideMenuContextMenuItems } from "../../side-menu/side_menu_context_menu_items";
+import useChatInputController from "../hooks/use_chat_input_controller";
+import useLiquidGlassPresentation from "./use_liquid_glass_presentation";
+
+// Independently deployed main consumers validate every real hook publication.
+const protocol = require("../../../../electron/shared/liquid_glass_protocol");
+const active = require("../../../../electron/shared/liquid_glass_active_protocol");
+const { projectNativeComposer } = require("../../../../electron/main/services/liquid_glass/native_projection");
+
+jest.mock("../../../SERVICEs/api", () => ({
+  __esModule: true,
+  default: { ollama: { listChatModels: jest.fn() }, unchain: { getModelCatalog: jest.fn() } },
+}));
+jest.mock("../../../SERVICEs/provider_secret_status", () => ({ providerSecretConfigured: jest.fn(() => false) }));
+jest.mock("../../../SERVICEs/custom_provider_store", () => ({
+  ...jest.requireActual("../../../SERVICEs/custom_provider_store"), readRuntimeProviderDefinitions: jest.fn(() => []),
+}));
+jest.mock("../../../SERVICEs/model_catalog_refresh", () => ({
+  subscribeModelCatalogRefresh: jest.fn(() => jest.fn()), emitModelCatalogRefresh: jest.fn(),
+}));
+
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const CATALOG = { providers: { ollama: ["model-a"] } };
+let ordinal;
+let observers;
+let uuidDescriptor;
+let rectSpy;
+let registrationSpy;
+
+function createP4HookBridge() {
+  let available = true;
+  let visible = false;
+  let latest = null;
+  let geometry = 0;
+  let listener;
+  let resync;
+  let sequence = 0;
+  const intents = new Map();
+  const publications = [];
+  const completions = [];
+  const failures = [];
+  const blockers = new Set();
+  const status = () => protocol.validateStatus({
+    protocolVersion: 1, windowEpoch: EPOCH, chatId: latest?.chatId || null,
+    revision: latest?.revision || 0, viewportRevision: 0, geometryRevision: geometry,
+    foregroundControls: available, status: available ? visible ? "native" : "shadow" : "dom",
+    reason: available ? null : "NATIVE_FAILURE",
+  });
+  const reply = (request) => active.validateNativeReply({
+    protocolVersion: 2, windowEpoch: EPOCH, chatId: request.chatId, requestId: request.requestId, status: status(),
+  });
+  const bridge = {
+    readDOMHidden: () => false,
+    detachNext: null,
+    afterCompletion: null,
+    open: jest.fn(async () => status()),
+    publish: jest.fn(async (snapshot) => {
+      try { protocol.validateSnapshot(snapshot); } catch (error) { failures.push(error); throw error; }
+      expect(snapshot.windowEpoch).toBe(EPOCH);
+      expect(snapshot.revision).toBeGreaterThan(latest?.revision || 0);
+      latest = snapshot; publications.push(snapshot);
+      if (bridge.detachNext === "publish") { available = false; visible = false; bridge.detachNext = null; }
+      return status();
+    }),
+    layout: jest.fn(async (layout) => {
+      try { protocol.validateLayout(layout); } catch (error) { failures.push(error); throw error; }
+      geometry = layout.geometryRevision;
+      if (bridge.detachNext === "layout") { available = false; visible = false; bridge.detachNext = null; }
+      return status();
+    }),
+    activate: jest.fn(async (request) => {
+      active.validateNativeRequest(request, true);
+      expect(bridge.readDOMHidden()).toBe(true);
+      expect(blockers.size).toBe(0);
+      expect(available).toBe(true);
+      visible = true; return reply(request);
+    }),
+    prepare: jest.fn(async (request) => {
+      active.validateNativeRequest(request);
+      visible = false; return reply(request);
+    }),
+    complete: jest.fn(async (completion) => {
+      active.validateNativeCompletion(completion);
+      expect(completion.windowEpoch).toBe(EPOCH);
+      const intent = intents.get(completion.actionId);
+      if (intent?.kind === "draft.edit" && completion.status === "completed") {
+        expect(latest.value.draft).toEqual({ text: intent.payload.text, confirmedEditRevision: completion.composerRevision });
+      }
+      completions.push(completion);
+      bridge.afterCompletion?.(completion);
+      return completion;
+    }),
+    blocker: jest.fn(async (request) => {
+      protocol.validateBlocker(request);
+      if (request.blocked) {
+        blockers.add(request.token);
+        if (visible) {
+          try { await bridge.prepare({ protocolVersion: 2, windowEpoch: EPOCH, chatId: latest.chatId, requestId: window.crypto.randomUUID() }); }
+          catch (_error) { bridge.detach(); }
+        }
+      } else blockers.delete(request.token);
+      return status();
+    }),
+    onIntent: jest.fn((callback) => { listener = callback; return () => { listener = null; }; }),
+    onResync: jest.fn((callback) => { resync = callback; return () => { resync = null; }; }),
+    getZoomFactor: () => 1,
+    emitDraft(text) {
+      sequence += 1;
+      const intent = active.validateNativeIntent({
+        protocolVersion: 2, windowEpoch: EPOCH, chatId: latest.chatId,
+        actionId: window.crypto.randomUUID(), baseRevision: latest.revision, nativeEditSequence: sequence,
+        kind: "draft.edit", payload: { text, editRevision: sequence, selectionStart: text.length, selectionEnd: text.length, isComposing: false },
+      });
+      intents.set(intent.actionId, intent); listener(intent);
+    },
+    emitDOM(target) {
+      const intent = active.validateNativeIntent({
+        protocolVersion: 2, windowEpoch: EPOCH, chatId: latest.chatId,
+        actionId: window.crypto.randomUUID(), baseRevision: latest.revision,
+        nativeEditSequence: sequence, kind: "presenter.dom", payload: { target },
+      });
+      intents.set(intent.actionId, intent); listener(intent);
+    },
+    resync() { resync(); },
+    detach() { available = false; visible = false; },
+    acknowledgeHidden(request) { visible = false; return reply(request); },
+    status, publications, completions, failures,
+  };
+  return bridge;
+}
+
+function mountP4Hook(bridge, { mode = "dark_mode", color, deferOpen = false } = {}) {
+  let observed;
+  let session;
+  let setSelector;
+  let setWorkspaceModal;
+  let setMore;
+  const requestDOM = jest.fn((target) => {
+    if (deferOpen) return;
+    if (target === "more") setMore(true);
+    else setSelector(target);
+  });
+  const source = {
+    toolkitOptions: [], workspaceOptions: [], hasActiveAgentRecipe: false,
+    layout: { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: [] },
+  };
+  function ControlledP4Hook() {
+    const [attachments, setAttachments] = useState([]);
+    const [openSelector, updateSelector] = useState(null);
+    const [workspaceModalOpen, updateWorkspaceModal] = useState(false);
+    const [moreOpen, updateMore] = useState(false);
+    setSelector = updateSelector;
+    setWorkspaceModal = updateWorkspaceModal;
+    setMore = updateMore;
+    const streams = useRef(new Map());
+    session = useChatSessionState({ draftAttachments: attachments, setDraftAttachments: setAttachments,
+      activeStreamsRef: streams, setStreamError: () => {} });
+    const controller = useChatInputController({ value: session.inputValue, onChange: session.setComposerInputValue,
+      modelCatalog: CATALOG, selectedModelId: "ollama:model-a", onSend: () => {}, onStop: () => {},
+      onAttachFile: () => {}, onAttachScreenshot: () => {} });
+    const presentation = useLiquidGlassPresentation(controller.inputProps, controller.state, {
+      chatId: session.activeChatId, kind: "conversation",
+      readAuthority: () => ({ chatId: session.activeChatIdRef.current,
+        editRevision: session.composerRevisionByChatIdRef.current.get(session.activeChatIdRef.current) || 0 }),
+    }, null);
+    useLayoutEffect(() => {
+      presentation.onAttachSource({ ...source, moreOpen, openSelector, workspaceModalOpen, requestDOM });
+      observed = { hidden: presentation.domHidden, text: controller.inputProps.value };
+    });
+    return <div ref={presentation.rootRef} style={{ color: "rgb(0, 0, 0)" }}>
+      <div data-testid="attach-row">Current model and tool panel</div>
+      <div style={{ visibility: presentation.domHidden ? "hidden" : "visible" }}>
+        <textarea readOnly ref={controller.state.inputRef} value={controller.inputProps.value} />
+      </div>
+    </div>;
+  }
+  window.runtime = { platform: "darwin" }; window.liquidGlassAPI = bridge;
+  const view = render(<ConfigContext.Provider value={{
+    theme: { ...defaultTheme[mode], ...(color ? { color } : {}) }, onThemeMode: mode,
+  }}>
+    <LocaleContext.Provider value={{ locale: "zh-CN" }}><ControlledP4Hook /></LocaleContext.Provider>
+  </ConfigContext.Provider>);
+  bridge.readDOMHidden = () => observed.hidden;
+  act(() => { markChatStarted(session.activeChatId, { source: "test" }); session.setComposerInputValue("initial 中文"); });
+  return { read: () => observed, session: () => session, destroy: () => view.unmount(), requestDOM,
+    setOriginalUI: (selector, modal = false) => { setSelector(selector); setWorkspaceModal(modal); },
+    setMoreOpen: (next) => setMore(next),
+    prepare: () => registrationSpy.mock.calls[registrationSpy.mock.calls.length - 1][0].prepareDOM(false) };
+}
+
+beforeEach(() => {
+  window.localStorage.clear(); jest.clearAllMocks(); ordinal = 0; observers = [];
+  registrationSpy = jest.spyOn(presentationRegistry, "registerNativePresenter");
+  uuidDescriptor = Object.getOwnPropertyDescriptor(window.crypto, "randomUUID");
+  Object.defineProperty(window.crypto, "randomUUID", { configurable: true,
+    value: () => `00000000-0000-4000-8000-${String(++ordinal).padStart(12, "0")}` });
+  window.ResizeObserver = class { constructor(callback) { observers.push(callback); } observe() {} disconnect() {} };
+  window.matchMedia = jest.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  rectSpy = jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+    const panel = this.dataset?.testid === "attach-row";
+    return { x: 140, y: panel ? 350 : 400, left: 140, right: 880, top: panel ? 350 : 400,
+      bottom: panel ? 390 : 520, width: panel ? 400 : 740, height: panel ? 40 : 120 };
+  });
+  api.ollama.listChatModels.mockResolvedValue([{ name: "model-a" }]);
+  api.unchain.getModelCatalog.mockResolvedValue(CATALOG);
+});
+
+test.each([
+  ["dark_mode", "#CCCCCC"], ["light_mode", "#222222"], ["dark_mode", "#abc123"],
+])("native publication preserves canonical %s control text color %s", async (mode, color) => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge, { mode, color });
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    expect(bridge.failures).toEqual([]);
+    const snapshot = bridge.publications[bridge.publications.length - 1];
+    expect(snapshot.value.presentation.colors.text).toBe(color);
+    const dto = projectNativeComposer(snapshot);
+    expect(dto.visual.textColor).toEqual([0, 2, 4].map((offset) => parseInt(color.slice(offset + 1, offset + 3), 16) / 255).concat(1));
+    expect(dto.visual.accentColor).toEqual([101 / 255, 196 / 255, 102 / 255, 1]);
+  } finally { f.destroy(); }
+});
+
+test.each(["model", "tools", "workspace", "context_composition"])(
+  "original %s handoff waits for open commit, restores after close and can repeat", async (target) => {
+    const bridge = createP4HookBridge(); const f = mountP4Hook(bridge, { deferOpen: true });
+    try {
+      await waitFor(() => expect(bridge.status().status).toBe("native"));
+      for (let iteration = 1; iteration <= 2; iteration += 1) {
+        const activations = bridge.activate.mock.calls.length;
+        act(() => { bridge.emitDOM(target); });
+        await waitFor(() => expect(f.requestDOM).toHaveBeenCalledTimes(iteration));
+        await waitFor(() => expect(bridge.completions).toHaveLength(iteration));
+        expect(f.requestDOM).toHaveBeenLastCalledWith(target);
+        expect(f.read().hidden).toBe(false);
+        const publications = bridge.publications.length;
+        act(() => { bridge.resync(); });
+        await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+        expect(bridge.activate).toHaveBeenCalledTimes(activations);
+        const beforeOpen = bridge.publications.length;
+        act(() => { f.setOriginalUI(target); });
+        await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(beforeOpen));
+        expect(bridge.activate).toHaveBeenCalledTimes(activations);
+        act(() => { f.setOriginalUI(null); });
+        await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+        expect(f.read().hidden).toBe(true);
+        expect(f.read().text).toBe("initial 中文");
+      }
+      expect(bridge.completions.every((completion) => completion.status === "completed")).toBe(true);
+      expect(bridge.failures).toEqual([]);
+    } finally { f.destroy(); }
+  },
+);
+
+test("workspace handoff stays DOM through a nested modal and restores only after its blocker exits", async () => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge); let blocker;
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    const activations = bridge.activate.mock.calls.length;
+    act(() => { bridge.emitDOM("workspace"); });
+    await waitFor(() => expect(f.requestDOM).toHaveBeenCalledTimes(1));
+    await act(async () => { blocker = acquireModalPresentationBlocker(); await blocker.ready; });
+    act(() => { f.setOriginalUI(null, true); });
+    const publications = bridge.publications.length;
+    act(() => { f.setOriginalUI(null, false); });
+    await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+    expect(bridge.activate).toHaveBeenCalledTimes(activations);
+    expect(f.read().hidden).toBe(false);
+    act(() => { blocker.release(); });
+    await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+    expect(f.read().text).toBe("initial 中文");
+  } finally { blocker?.release(); f.destroy(); }
+});
+
+test("an unrelated workspace modal cannot satisfy a pending original model-open commit", async () => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge, { deferOpen: true });
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    const activations = bridge.activate.mock.calls.length;
+    act(() => { bridge.emitDOM("model"); });
+    await waitFor(() => expect(f.requestDOM).toHaveBeenCalledTimes(1));
+    let publications = bridge.publications.length;
+    act(() => { f.setOriginalUI(null, true); });
+    await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+    publications = bridge.publications.length;
+    act(() => { f.setOriginalUI(null, false); });
+    await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+    expect(bridge.activate).toHaveBeenCalledTimes(activations);
+    expect(f.read().hidden).toBe(false);
+    publications = bridge.publications.length;
+    act(() => { f.setOriginalUI("model"); });
+    await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+    act(() => { f.setOriginalUI(null); });
+    await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+  } finally { f.destroy(); }
+});
+
+test("original more handoff waits for actual more open, retains nested selectors and can close and repeat", async () => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge, { deferOpen: true });
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    for (let iteration = 1; iteration <= 2; iteration += 1) {
+      const activations = bridge.activate.mock.calls.length;
+      act(() => { bridge.emitDOM("more"); });
+      await waitFor(() => expect(f.requestDOM).toHaveBeenCalledTimes(iteration));
+      await waitFor(() => expect(bridge.completions).toHaveLength(iteration));
+      expect(f.requestDOM).toHaveBeenLastCalledWith("more");
+      expect(f.read().hidden).toBe(false);
+
+      // Selector names and unrelated modal commits are not proof that the
+      // original overflow has actually opened its own moreOpen state.
+      for (const [selector, modal] of [["more", false], ["model", false], [null, true], [null, false]]) {
+        const publications = bridge.publications.length;
+        act(() => { f.setOriginalUI(selector, modal); });
+        await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+        expect(bridge.activate).toHaveBeenCalledTimes(activations);
+      }
+      let publications = bridge.publications.length;
+      act(() => { bridge.resync(); });
+      await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+      expect(bridge.activate).toHaveBeenCalledTimes(activations);
+
+      publications = bridge.publications.length;
+      act(() => { f.setMoreOpen(true); });
+      await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+      // A tucked palette keeps its overflow anchor, and can outlive the
+      // overflow close while its existing selector handler finishes closing.
+      publications = bridge.publications.length;
+      act(() => { f.setOriginalUI("tools"); });
+      await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+      publications = bridge.publications.length;
+      act(() => { f.setMoreOpen(false); });
+      await waitFor(() => expect(bridge.publications.length).toBeGreaterThan(publications));
+      expect(bridge.activate).toHaveBeenCalledTimes(activations);
+      expect(f.read().hidden).toBe(false);
+      act(() => { f.setOriginalUI(null); });
+      await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+      expect(f.read()).toEqual({ hidden: true, text: "initial 中文" });
+    }
+    expect(bridge.completions.every((value) => value.status === "completed")).toBe(true);
+    expect(bridge.failures).toEqual([]);
+  } finally { f.destroy(); }
+});
+
+test("a pending old-chat more open cannot latch the next canonical conversation", async () => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge, { deferOpen: true });
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    const oldChatId = f.session().activeChatId;
+    act(() => { bridge.emitDOM("more"); });
+    await waitFor(() => expect(bridge.completions).toHaveLength(1));
+    expect(f.read().hidden).toBe(false);
+    act(() => { createChatInSelectedContext({}, { source: "test" }); });
+    await waitFor(() => expect(f.session().activeChatId).not.toBe(oldChatId));
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    expect(bridge.status().chatId).toBe(f.session().activeChatId);
+    expect(f.read()).toEqual({ hidden: true, text: "" });
+    expect(f.requestDOM).toHaveBeenCalledTimes(1);
+  } finally { f.destroy(); }
+});
+
+afterEach(() => {
+  rectSpy.mockRestore(); delete window.runtime; delete window.liquidGlassAPI;
+  registrationSpy.mockRestore();
+  if (uuidDescriptor) Object.defineProperty(window.crypto, "randomUUID", uuidDescriptor);
+  else delete window.crypto.randomUUID;
+});
+
+test.each(["publish", "layout"])("authoritative detached status from %s restores the complete DOM input", async (operation) => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge);
+  try {
+    await waitFor(() => expect(bridge.publish).toHaveBeenCalled());
+    expect(bridge.failures).toEqual([]);
+    await waitFor(() => expect(bridge.layout).toHaveBeenCalled());
+    expect(bridge.failures).toEqual([]);
+    await waitFor(() => expect(bridge.activate).toHaveBeenCalled());
+    await waitFor(() => expect(f.read().hidden).toBe(true));
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    bridge.detachNext = operation;
+    act(() => { bridge.resync(); });
+    await waitFor(() => expect(f.read().hidden).toBe(false));
+    expect(bridge.status().status).toBe("dom");
+    expect(f.read().text).toBe("initial 中文");
+  } finally { f.destroy(); }
+});
+
+test.each([false, true])("prepare rejection rechecks actual hidden state before DOM is exposed (detached=%s)", async (detached) => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge); const action = jest.fn();
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    bridge.prepare.mockImplementation(async () => { if (detached) bridge.detach(); throw Error("hide failed"); });
+    // Exercise the exact presenter registered for native pre-mount handoff.
+    await act(async () => { await f.prepare().then(action, () => undefined); });
+    expect(f.read().hidden).toBe(!detached);
+    expect(action).toHaveBeenCalledTimes(detached ? 1 : 0);
+    expect(f.read().text).toBe("initial 中文");
+  } finally { f.destroy(); }
+});
+
+test.each([false, true])("prepared asynchronous UI action retains its blocker until settlement and releases after exit (reject=%s)", async (rejectAction) => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge);
+  let settleAction;
+  const actionPending = new Promise((resolve, reject) => { settleAction = rejectAction ? reject : resolve; });
+  const action = jest.fn(() => actionPending);
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    let transition;
+    act(() => { transition = runPreparedPresentation(action); });
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    const activations = bridge.activate.mock.calls.length;
+    expect(f.read().hidden).toBe(false); expect(bridge.status().status).toBe("shadow");
+    // An unrelated projection cannot steal the editor back while UI work waits.
+    const publications = bridge.publish.mock.calls.length;
+    act(() => { bridge.resync(); });
+    await waitFor(() => expect(bridge.publish.mock.calls.length).toBeGreaterThan(publications));
+    expect(bridge.activate).toHaveBeenCalledTimes(activations);
+    if (rejectAction) {
+      await act(async () => { const rejection = expect(transition).rejects.toThrow("action failed"); settleAction(Error("action failed")); await rejection; });
+    } else await act(async () => { settleAction(); await transition; });
+    await waitFor(() => expect(bridge.blocker.mock.calls.some(([request]) => !request.blocked)).toBe(true));
+    await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+    expect(f.read().hidden).toBe(true); expect(bridge.status().status).toBe("native");
+  } finally { f.destroy(); }
+});
+
+test("last modal blocker release schedules native restoration without a new render or resize", async () => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge); let blocker;
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    await act(async () => { blocker = acquireModalPresentationBlocker(); await blocker.ready; });
+    expect(f.read().hidden).toBe(false); expect(bridge.status().status).toBe("shadow");
+    const activations = bridge.activate.mock.calls.length;
+    act(() => { blocker.release(); });
+    await waitFor(() => expect(bridge.activate).toHaveBeenCalledTimes(activations + 1));
+    expect(f.read().hidden).toBe(true); expect(bridge.status().status).toBe("native");
+  } finally { blocker?.release(); f.destroy(); }
+});
+
+test.each(["ACTION_TIMEOUT", "NATIVE_FAILURE"])("failed pre-mount preparation releases temporary blocker without invoking action (%s)", async (code) => {
+  window.runtime = { platform: "darwin" }; window.liquidGlassAPI = createP4HookBridge();
+  let tokens = [];
+  const stop = presentationRegistry.subscribeModalBlockers((next) => { tokens = next; });
+  const unregister = presentationRegistry.registerNativePresenter({ prepareDOM: () => Promise.reject(Error(code)) });
+  const action = jest.fn();
+  try {
+    let transition;
+    act(() => { transition = runPreparedPresentation(action); });
+    expect(tokens).toHaveLength(1);
+    await act(async () => { await transition; });
+    expect(action).not.toHaveBeenCalled();
+    await waitFor(() => expect(tokens).toEqual([]));
+    expect(window.liquidGlassAPI.activate).not.toHaveBeenCalled();
+  } finally { unregister(); stop(); }
+});
+
+test.each(["win32", "linux", "darwin"])("default %s UI action preserves its original synchronous return identity", (platform) => {
+  window.runtime = { platform }; window.liquidGlassAPI = createP4HookBridge();
+  const original = {};
+  const action = jest.fn(() => original);
+  expect(runPreparedPresentation(action)).toBe(original);
+  expect(action).toHaveBeenCalledTimes(1);
+  expect(window.liquidGlassAPI.open).not.toHaveBeenCalled();
+});
+
+test.each(["root-new", "folder-new", "chat-paste"])("busy publication drains finalized text before real context-menu %s switches chat", async (entry) => {
+  const bridge = createP4HookBridge(); const f = mountP4Hook(bridge);
+  try {
+    await waitFor(() => expect(bridge.status().status).toBe("native"));
+    const oldChatId = f.session().activeChatId;
+    let releasePublication; const publicationBarrier = new Promise((resolve) => { releasePublication = resolve; });
+    const publish = bridge.publish.getMockImplementation();
+    bridge.publish.mockImplementationOnce(async (snapshot) => { const status = await publish(snapshot); await publicationBarrier; return status; });
+    const count = bridge.publish.mock.calls.length;
+    act(() => { f.session().setComposerInputValue("background publication pending"); });
+    await waitFor(() => expect(bridge.publish.mock.calls.length).toBeGreaterThan(count));
+    let acknowledgeFinal;
+    let finalizing;
+    bridge.afterCompletion = (completion) => { if (completion.status === "completed") acknowledgeFinal(); };
+    bridge.prepare.mockImplementation((request) => {
+      active.validateNativeRequest(request);
+      if (!finalizing) {
+        finalizing = new Promise((resolve) => { acknowledgeFinal = resolve; });
+        bridge.emitDraft("最终中文");
+      }
+      return finalizing.then(() => bridge.acknowledgeHidden(request));
+    });
+    const setChatStore = jest.fn(() => { expect(f.read()).toEqual({ hidden: false, text: "最终中文" }); });
+    let node = null;
+    if (entry === "folder-new") {
+      let folder;
+      act(() => { folder = createFolder({ label: "Target folder" }, { source: "test" }); });
+      node = folder.store.tree.nodesById[folder.folderId];
+    }
+    const clipboard = entry === "chat-paste" ? { type: "chat", chatId: oldChatId, label: "Source chat" } : null;
+    const items = buildSideMenuContextMenuItems({ node, clipboard, chatStore: getChatsStore(), setChatStore,
+      handleStartRename: () => {}, setClipboard: () => {}, setConfirmDelete: () => {} });
+    let switched;
+    act(() => { switched = items.find((item) => item.label === (entry === "chat-paste" ? "context_menu.paste" : "context_menu.new_chat")).onClick(); });
+    await waitFor(() => expect(f.read().text).toBe("最终中文"));
+    expect(getChatsStore().activeChatId).toBe(oldChatId);
+    expect(setChatStore).not.toHaveBeenCalled(); expect(bridge.complete).not.toHaveBeenCalled();
+    await act(async () => { releasePublication(); await switched; });
+    expect(setChatStore).toHaveBeenCalledTimes(1);
+    expect(getChatsStore().activeChatId).not.toBe(oldChatId);
+    expect(getChatsStore().chatsById[oldChatId].draft.text).toBe("最终中文");
+    expect(bridge.completions).toHaveLength(1); expect(bridge.completions[0].status).toBe("completed");
+  } finally { f.destroy(); }
+});

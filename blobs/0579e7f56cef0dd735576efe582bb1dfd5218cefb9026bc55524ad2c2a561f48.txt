@@ -1,0 +1,16 @@
+"""Read the QA profile's saved outer-window and application appearance."""
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+root = Path(__file__).resolve().parents[1]
+profile = root / 'profile'
+with sqlite3.connect(f'file:{profile / "settings.db"}?mode=ro', uri=True) as db:
+    rows = db.execute("SELECT namespace, value_json, revision FROM settings WHERE namespace IN ('appearance','ui') ORDER BY namespace").fetchall()
+data = {
+    'window': json.loads((profile / 'theme-prefs.json').read_text()),
+    'settings': {name: {'values': json.loads(value), 'revision': revision} for name, value, revision in rows},
+}
+(root / 'evidence' / sys.argv[1]).write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n')
+print(json.dumps(data, ensure_ascii=False))

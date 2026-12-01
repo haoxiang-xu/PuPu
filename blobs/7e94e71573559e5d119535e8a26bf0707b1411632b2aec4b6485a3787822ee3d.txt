@@ -1,0 +1,196 @@
+import React from "react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { ConfigContext, LocaleContext } from "../../../CONTAINERs/config/context";
+import defaultTheme from "../../../BUILTIN_COMPONENTs/theme/default_mini_theme.json";
+import api from "../../../SERVICEs/api";
+import { subscribeModelCatalogRefresh } from "../../../SERVICEs/model_catalog_refresh";
+import { subscribeToolkitCatalogRefresh } from "../../../SERVICEs/toolkit_catalog_refresh";
+import { registerModalBlocker, subscribeModalBlockers } from "../../../SERVICEs/liquid_glass_presentation";
+import ChatInput from "../chat_input";
+import { measureLiquidGlassLayout, projectModelOptions, projectUsage } from "./composer_projection";
+import { buildContextUsageView, selectContextUsage } from "../../../SERVICEs/context_usage_v1";
+import useLiquidGlassPresentation from "./use_liquid_glass_presentation";
+
+// Independent production main consumer, never imported by the web application.
+const { validateLayout, validateSnapshot } = require("../../../../electron/shared/liquid_glass_protocol");
+
+jest.mock("../../../SERVICEs/api", () => ({
+  __esModule: true,
+  default: { ollama: { listChatModels: jest.fn() }, unchain: { listToolModalCatalog: jest.fn(), getModelCatalog: jest.fn() } },
+}));
+jest.mock("../../../SERVICEs/provider_secret_status", () => ({ providerSecretConfigured: jest.fn(() => false) }));
+jest.mock("../../../SERVICEs/custom_provider_store", () => ({
+  ...jest.requireActual("../../../SERVICEs/custom_provider_store"), readRuntimeProviderDefinitions: jest.fn(() => []),
+}));
+jest.mock("../../../SERVICEs/model_catalog_refresh", () => ({
+  subscribeModelCatalogRefresh: jest.fn(() => jest.fn()), emitModelCatalogRefresh: jest.fn(),
+}));
+jest.mock("../../../SERVICEs/toolkit_catalog_refresh", () => ({
+  subscribeToolkitCatalogRefresh: jest.fn(() => jest.fn()), emitToolkitCatalogRefresh: jest.fn(),
+}));
+
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const CATALOG = { providers: { ollama: ["model-a", "model-b"] } };
+const snapshots = [];
+const failures = [];
+let revision;
+let shadowBridge;
+let observers;
+
+function makeShadowBridge() {
+  const status = () => ({
+    protocolVersion: 1, windowEpoch: EPOCH, status: "shadow", reason: null, chatId: snapshots[snapshots.length - 1]?.chatId || null,
+    revision, viewportRevision: 0, geometryRevision: 0, foregroundControls: false,
+  });
+  return {
+    open: jest.fn(async () => status()),
+    publish: jest.fn(async (snapshot) => {
+      try { validateSnapshot(snapshot); } catch (error) { failures.push(error); throw error; }
+      snapshots.push(snapshot);
+      revision = snapshot.revision;
+      return status();
+    }),
+    layout: jest.fn(async () => status()), blocker: jest.fn(async () => status()),
+    onResync: jest.fn(() => jest.fn()), getZoomFactor: () => 1,
+  };
+}
+
+function renderShadowComposer(props = {}) {
+  let current = {
+    value: "Chinese 中文 draft", onChange: jest.fn(), onSend: jest.fn(), onStop: jest.fn(),
+    modelCatalog: CATALOG, selectedModelId: "ollama:model-a", selectedToolkits: ["residual.toolkit"],
+    nativePresentation: { chatId: "chat-a", editRevision: 7 }, ...props,
+  };
+  const element = () => (
+    <ConfigContext.Provider value={{ theme: defaultTheme.dark_mode, onThemeMode: "dark_mode" }}>
+      <LocaleContext.Provider value={{ locale: "zh-CN" }}><ChatInput {...current} /></LocaleContext.Provider>
+    </ConfigContext.Provider>
+  );
+  const view = render(element());
+  return { ...view, update(next) { current = { ...current, ...next }; view.rerender(element()); } };
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  revision = 0; snapshots.length = 0; failures.length = 0; observers = [];
+  shadowBridge = makeShadowBridge();
+  window.runtime = { platform: "darwin" };
+  window.liquidGlassAPI = shadowBridge;
+  window.ResizeObserver = class {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe() {} disconnect() {}
+  };
+  window.matchMedia = jest.fn(() => ({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() }));
+  api.ollama.listChatModels.mockResolvedValue([{ name: "model-a" }, { name: "model-b" }]);
+  api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [] });
+  api.unchain.getModelCatalog.mockResolvedValue(CATALOG);
+  let serial = 0;
+  Object.defineProperty(window.crypto, "randomUUID", { configurable: true, value: () => `00000000-0000-4000-8000-${String(++serial).padStart(12, "0")}` });
+});
+
+afterEach(() => { delete window.liquidGlassAPI; delete window.runtime; });
+
+test("real controllers publish a closed DTO to independent consumer without duplicating catalogs or echoing edits", async () => {
+  const change = jest.fn(); const send = jest.fn();
+  const view = renderShadowComposer({ onChange: change, onSend: send });
+  const textarea = screen.getByRole("textbox");
+  await waitFor(() => expect(snapshots.length).toBeGreaterThan(0));
+  expect(failures).toEqual([]);
+  const snapshot = snapshots[snapshots.length - 1];
+  expect(snapshot.value.draft).toEqual({ text: "Chinese 中文 draft", confirmedEditRevision: 7 });
+  expect(snapshot.value.selections.toolkitIds).toEqual(["residual.toolkit"]);
+  expect(snapshot.value.presentation.locale).toBe("zh-CN");
+  expect(snapshot.value.options.models[0].items.map((item) => item.id)).toEqual(["ollama:model-a", "ollama:model-b"]);
+  const usage = buildContextUsageView(selectContextUsage({ provider_calls: [{
+    provider_call_id: "receipt-one", status: "completed", identity: { iteration: 0, retry_ordinal: 0 },
+    provider: { name: "ollama", model: "model-a" }, usage: { input: { total_tokens: 28 } },
+  }] }), 4096);
+  const withUsage = JSON.parse(JSON.stringify(snapshot));
+  withUsage.value.context.usage = projectUsage(usage);
+  expect(withUsage.value.context.usage.cacheReadTokens).toBeNull();
+  expect(() => validateSnapshot(withUsage)).not.toThrow();
+  expect(subscribeModelCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(subscribeToolkitCatalogRefresh).toHaveBeenCalledTimes(1);
+  expect(change).not.toHaveBeenCalled(); expect(send).not.toHaveBeenCalled();
+  act(() => { textarea.focus(); textarea.setSelectionRange(2, 5); });
+  view.update({ value: "Programmatic clear then different draft", nativePresentation: { chatId: "chat-b", editRevision: 0 } });
+  await waitFor(() => expect(snapshots.some((item) => item.chatId === "chat-b")).toBe(true));
+  expect(snapshots[snapshots.length - 1].value.draft.confirmedEditRevision).toBe(0);
+  expect(screen.getByRole("textbox")).toBe(textarea);
+  expect(textarea).toHaveFocus(); expect(change).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+test.each(["win32", "linux"])("%s ignores even an injected bridge without observers or IPC", async (platform) => {
+  window.runtime.platform = platform;
+  const inputRef = { current: null };
+  const view = renderHook(() => useLiquidGlassPresentation({}, { inputRef }, null, null));
+  expect(shadowBridge.open).not.toHaveBeenCalled();
+  expect(shadowBridge.publish).not.toHaveBeenCalled(); expect(observers).toHaveLength(0);
+  view.unmount();
+});
+
+test("oversized draft remains editable in DOM and is not trimmed or sent over the wire", async () => {
+  const long = "字".repeat(65537);
+  const view = renderShadowComposer({ value: long });
+  await waitFor(() => expect(shadowBridge.open).toHaveBeenCalled());
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 40)); });
+  expect(screen.getByRole("textbox")).toHaveValue(long);
+  expect(shadowBridge.publish).not.toHaveBeenCalled(); expect(failures).toEqual([]);
+  view.unmount();
+});
+
+test("custom provider identity comes from its transport key rather than its display name", () => {
+  expect(projectModelOptions([{ group: "Same display name", group_key: "custom.one", icon: "server", is_custom: true, options: [] }])[0])
+    .toMatchObject({ id: "custom.one", label: "Same display name", isCustom: true });
+});
+
+test("nested modal tokens stay blocked until each exit releases its own token", () => {
+  const updates = [];
+  const stop = subscribeModalBlockers((tokens) => updates.push(tokens));
+  const first = registerModalBlocker(); const second = registerModalBlocker();
+  expect(updates[updates.length - 1]).toHaveLength(2);
+  first(); first(); expect(updates[updates.length - 1]).toHaveLength(1);
+  second(); expect(updates[updates.length - 1]).toEqual([]); stop();
+});
+
+function p3LayoutRectFixture() {
+  return { x: 364, y: 580, left: 364, top: 580, right: 1104, bottom: 700, width: 740, height: 120 };
+}
+
+test("observed fractional page zoom stays inside the independent native viewport admission bound", () => {
+  const previousViewport = Object.getOwnPropertyDescriptor(window, "visualViewport");
+  const width = window.innerWidth; const height = window.innerHeight;
+  const root = document.createElement("div"); const composer = document.createElement("div");
+  const input = document.createElement("textarea"); const row = document.createElement("div");
+  row.setAttribute("data-testid", "attach-row"); composer.append(input); root.append(row, composer);
+  const rect = jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(p3LayoutRectFixture);
+  Object.defineProperty(window, "visualViewport", { configurable: true, value: {
+    width: 1168.4747314453125, height: 748.5541381835938, scale: 1, offsetLeft: 0, offsetTop: 0,
+  } });
+  window.innerWidth = 1168; window.innerHeight = 748;
+  try {
+    const layout = measureLiquidGlassLayout(root, input, { windowEpoch: EPOCH, viewportRevision: 3, chatId: "chat-a" },
+      1, 1.0954451150103321, false, true, "conversation");
+    expect(() => validateLayout(layout)).not.toThrow();
+    // The authoritative Electron content bounds were 1280 x 820 DIP.
+    expect(Math.abs(layout.anchor.viewportWidth - 1280)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(layout.anchor.viewportHeight - 820)).toBeLessThanOrEqual(0.5);
+  } finally {
+    rect.mockRestore(); window.innerWidth = width; window.innerHeight = height;
+    if (previousViewport) Object.defineProperty(window, "visualViewport", previousViewport);
+    else delete window.visualViewport;
+  }
+});
+
+test("a home chat with a canonical ID keeps its explicit layout kind through post-commit publication", async () => {
+  const rect = jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(p3LayoutRectFixture);
+  const view = renderShadowComposer({ nativePresentation: { chatId: "empty-chat", editRevision: 0, kind: "home" } });
+  try {
+    await waitFor(() => expect(shadowBridge.layout).toHaveBeenCalled());
+    expect(shadowBridge.layout.mock.calls[shadowBridge.layout.mock.calls.length - 1][0].anchor.kind).toBe("home");
+    view.update({ nativePresentation: { chatId: "empty-chat", editRevision: 0, kind: "conversation" } });
+    await waitFor(() => expect(shadowBridge.layout.mock.calls[shadowBridge.layout.mock.calls.length - 1][0].anchor.kind).toBe("conversation"));
+    expect(screen.getByRole("textbox")).toHaveValue("Chinese 中文 draft");
+  } finally { view.unmount(); rect.mockRestore(); }
+});

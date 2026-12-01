@@ -1,0 +1,29 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+index 8fa191d8..8df60360 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_graph_edits.js
+@@ -84,6 +84,13 @@ const ADDABLE = new Map([
+   /* Likewise refused at `config.skill` until a skill is picked
+      (steps-352/probe/skill-read-store-01, "seed"). It takes no inputs. */
+   ["skill_read", { id_base: "skill", config: () => ({ execution: { inputs: [], outputs: [] } }) }],
++  /* Code (#357): the same unfinished seed. Measured on the fixed pair
++     (code-01/out/code-store-capture.json, "seed"): the store saves it, its
++     draft check says nothing, and — unlike the two above — preflight passes
++     it too, because the runtime admits `config.code` only when it is there;
++     the node then fails at run start. No runtime, source, limit or schema is
++     chosen here; the panel says what is missing. */
++  ["code", { id_base: "code", config: () => ({ execution: { inputs: [], outputs: [] } }) }],
+ ]);
+ 
+ export const ADDABLE_NODE_TYPES = Object.freeze([...ADDABLE.keys()]);
+@@ -106,8 +113,8 @@ const BRANCH_IF = "if_else";
+ const BRANCH_SWITCH = "switch_case";
+ const IF_OUTLETS = Object.freeze(["true", "false"]);
+ const SWITCH_DEFAULT_OUTLET = "default";
+-const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent", BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read"]);
+-const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END, BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read"]);
++const FLOW_SOURCE_TYPES = new Set([FACTORY_NODE_START, "agent", BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code"]);
++const FLOW_TARGET_TYPES = new Set(["agent", FACTORY_NODE_END, BRANCH_IF, BRANCH_SWITCH, "tool_call", "skill_read", "code"]);
+ 
+ /* Attach joins one Agent and one Subagent Pool through attach_top /
+  * attach_bot. Top and bottom are placement, not execution order, so the

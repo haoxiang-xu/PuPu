@@ -1,0 +1,8 @@
+diff --git a/src/electron/tests/main/run_bundle_storage_service.test.js b/src/electron/tests/main/run_bundle_storage_service.test.js
+new file mode 100644
+index 0000000..e93d39d
+--- /dev/null
++++ b/src/electron/tests/main/run_bundle_storage_service.test.js
+@@ -0,0 +1,2 @@
++require("../../../../electron/tests/main/run_bundle_storage_service.test.cjs");
++

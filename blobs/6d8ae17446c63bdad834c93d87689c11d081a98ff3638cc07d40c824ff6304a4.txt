@@ -1,0 +1,14 @@
+diff --git a/src/SERVICEs/__fixtures__/skills/quoted_comments.md b/src/SERVICEs/__fixtures__/skills/quoted_comments.md
+new file mode 100644
+index 0000000..5e11278
+--- /dev/null
++++ b/src/SERVICEs/__fixtures__/skills/quoted_comments.md
+@@ -0,0 +1,8 @@
++---
++name: quote-demo
++description: "Use when: x" # note
++foo: bar#notcomment
++note: hello world # trailing comment
++quoted-single: 'It''s a test'
++---
++Body text.

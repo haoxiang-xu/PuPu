@@ -1,0 +1,52 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+index 11bce357..ae0ddda4 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js
+@@ -214,6 +214,47 @@ export async function kernel_profiles() {
+   return { ok: true, data: { profiles: offered, unavailable } };
+ }
+ 
++/* The Python profiles on this machine, for a Code node's Runtime picker
++ * (#357). The store lists `{id, kind, executable, fingerprint, available,
++ * changed, edit_token}` per profile — the built-in interpreter first, then
++ * the Pythons the author named — and the panel reads only those fields. A
++ * version is not among them: it comes from a probe the author asks for.
++ *
++ * Checked on arrival for the same reason the Kernel catalog is: an answer
++ * that is not a list of profiles is refused, never emptied, because "no
++ * Python on this machine" is a statement about the machine and must not be
++ * how an unreadable answer looks. */
++export const PROFILES_MALFORMED = "skeleton_python_profile_list_malformed";
++
++export async function python_profiles() {
++  const result = await call("listSkeletonPythonProfiles", (method) => method());
++  if (!result.ok) return result;
++  const data = result.data;
++  const shaped =
++    is_entry(data) &&
++    Array.isArray(data.profiles) &&
++    data.profiles.every((profile) => is_entry(profile) && typeof profile.id === "string" && profile.id);
++  if (!shaped) {
++    return refused({
++      code: PROFILES_MALFORMED,
++      message: "The runtime's answer was not a list of Python profiles.",
++    });
++  }
++  return { ok: true, data: { profiles: data.profiles } };
++}
++
++/* Names a Python on this machine: an absolute path to its executable, never a
++   shell string or an `activate` script. The store probes it before storing
++   and answers with the profile plus `probe: {ok, version, implementation}`;
++   a path that is not a CPython ≥ 3.10 is refused with its reason. */
++export async function save_python_profile(profile_id, executable) {
++  return call("saveSkeletonPythonProfile", (method) => method({ profile_id, executable }));
++}
++
++export async function probe_python_profile(profile_id) {
++  return call("probeSkeletonPythonProfile", (method) => method(profile_id));
++}
++
+ export async function preflight(resource_id, legacy_kernel) {
+   return call("preflightSkeletonResource", (method) =>
+     method(resource_id, legacy_kernel === undefined ? null : legacy_kernel),

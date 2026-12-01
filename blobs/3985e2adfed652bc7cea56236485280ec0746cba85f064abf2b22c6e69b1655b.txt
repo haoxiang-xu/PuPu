@@ -1,0 +1,44 @@
+diff --git a/electron/main/services/unchain/service.js b/electron/main/services/unchain/service.js
+index e2b08c39..e045e66f 100644
+--- a/electron/main/services/unchain/service.js
++++ b/electron/main/services/unchain/service.js
+@@ -3,6 +3,7 @@ const { request: nodeHttpsRequest } = require("https");
+ const { Readable } = require("stream");
+ const { CHANNELS } = require("../../../shared/channels");
+ const { readSkeletonResourceResponse } = require("./skeleton_resource_response");
++const { buildManagedCodeRequest, validateManagedCodeReply, isManagedCodeAction } = require("./managed_code_transport");
+ const {
+   buildSkeletonCredentialQuery,
+   resolveSkeletonCredentials,
+@@ -80,6 +81,8 @@ const UNCHAIN_CUSTOM_PROVIDER_TEST_ENDPOINT =
+   "/models/custom-providers/test";
+ 
+ const buildSkeletonResourceRequest = (action, payload = {}) => {
++  const managed = buildManagedCodeRequest(action, payload);
++  if (managed) return managed;
+   const body =
+     payload !== null && typeof payload === "object" && !Array.isArray(payload)
+       ? payload
+@@ -4606,6 +4609,12 @@ const createUnchainService = ({
+   const runMisoSkeletonResourceCommand = async (action, payload = {}) => {
+     ensureMisoReady();
+     const request = buildSkeletonResourceRequest(action, payload);
++    if (isManagedCodeAction(action) && action !== "code_capabilities") {
++      const handshake = await fetch(`http://${UNCHAIN_HOST}:${unchainPort}/skeleton_resources/v2/capabilities`, {
++        method: "GET", headers: unchainAuthToken ? { "x-unchain-auth": unchainAuthToken } : {},
++      });
++      validateManagedCodeReply("code_capabilities", await readSkeletonResourceResponse(handshake));
++    }
+     const response = await fetch(`http://${UNCHAIN_HOST}:${unchainPort}${request.path}`, {
+       method: request.method,
+       headers: {
+@@ -4614,7 +4623,8 @@ const createUnchainService = ({
+       },
+       ...(request.body ? { body: JSON.stringify(request.body) } : {}),
+     });
+-    return readSkeletonResourceResponse(response);
++    const result = await readSkeletonResourceResponse(response);
++    return isManagedCodeAction(action) ? validateManagedCodeReply(action, result) : result;
+   };
+ 
+   const previewMisoCharacterDecision = async (payload = {}) => {

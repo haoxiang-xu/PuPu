@@ -1,0 +1,114 @@
+diff --git a/electron/main/services/plugin_contract_probe/contract.js b/electron/main/services/plugin_contract_probe/contract.js
+new file mode 100644
+index 00000000..596fc8a4
+--- /dev/null
++++ b/electron/main/services/plugin_contract_probe/contract.js
+@@ -0,0 +1,108 @@
++const { createHash } = require("node:crypto");
++const { TextDecoder } = require("node:util");
++const { parseTree, createScanner, SyntaxKind } = require("jsonc-parser");
++const Ajv2020 = require("ajv/dist/2020");
++const bundle = require("../../../shared/plugin_host_contract_v1.json");
++
++const PROFILE_LIMITS = Object.freeze({ ...bundle.limits });
++const hasLoneSurrogate = (s) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/u.test(s);
++
++function canonicalJson(value) {
++  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
++  if (value && typeof value === "object") {
++    return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(",")}}`;
++  }
++  return JSON.stringify(value);
++}
++const hash = (bytes) => `sha256:${createHash("sha256").update(bytes).digest("hex")}`;
++const profileDigest = hash(Buffer.from(canonicalJson(bundle), "utf8"));
++
++function parseStrictJson(bytes) {
++  if (!Buffer.isBuffer(bytes) || bytes.length > PROFILE_LIMITS.frameBytes || !bytes.length) throw new Error("INVALID_JSON");
++  const raw = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
++  // Bound nesting before the parser allocates a recursive tree.
++  const scanner = createScanner(raw, false);
++  let depth = 0;
++  for (let token = scanner.scan(); token !== SyntaxKind.EOF; token = scanner.scan()) {
++    if (token === SyntaxKind.OpenBraceToken || token === SyntaxKind.OpenBracketToken) {
++      if (++depth > 32) throw new Error("INVALID_JSON");
++    } else if (token === SyntaxKind.CloseBraceToken || token === SyntaxKind.CloseBracketToken) depth--;
++  }
++  const errors = [];
++  const tree = parseTree(raw, errors, { disallowComments: true, allowTrailingComma: false, allowEmptyContent: false });
++  if (!tree || errors.length) throw new Error("INVALID_JSON");
++  function inspect(node) {
++    if (node.type === "string" && hasLoneSurrogate(node.value)) throw new Error("INVALID_JSON");
++    if (node.type === "number" && (!Number.isFinite(node.value) || (Number.isInteger(node.value) && !Number.isSafeInteger(node.value)))) throw new Error("INVALID_JSON");
++    if ((node.type === "object" || node.type === "array") && node.children?.length > 1024) throw new Error("INVALID_JSON");
++    if (node.type === "object") {
++      const keys = new Set();
++      for (const property of node.children || []) {
++        const key = property.children[0].value;
++        if (keys.has(key)) throw new Error("INVALID_JSON");
++        keys.add(key);
++      }
++    }
++    for (const child of node.children || []) inspect(child);
++  }
++  inspect(tree);
++  return JSON.parse(raw);
++}
++
++const ajv = new Ajv2020({ strict: true, allowUnionTypes: true, allErrors: false, coerceTypes: false, useDefaults: false, removeAdditional: false });
++const validators = new Map();
++function validateDefinition(name, value) {
++  if (!validators.has(name)) validators.set(name, ajv.compile({ $schema: bundle.$schema, $defs: bundle.$defs, $ref: `#/$defs/${name}` }));
++  return validators.get(name)(value);
++}
++function validateRequest(value) {
++  if (!validateDefinition("Request", value)) return false;
++  if (value.method === "host.initialize") {
++    const p = value.params;
++    return new Set(p.profiles.map((v) => v.version)).size === p.profiles.length
++      && p.profiles.every((v) => v.version.split(".").every((n) => Number(n) <= 65535))
++      && p.requiredFeatures.every((f) => p.features.includes(f));
++  }
++  return value.method !== "host.call" || value.params.method !== "storage.put"
++    || Buffer.byteLength(JSON.stringify(value.params.args.value), "utf8") <= 65536;
++}
++function validateResponse(value, request, admittedMethod = null) {
++  if (!validateDefinition(`${request.method}Response`, value) || value.id !== request.id) return false;
++  if (!value.ok) return Buffer.byteLength(value.error.message, "utf8") <= 1024;
++  if (["host.call", "host.operation.get", "host.operation.cancel"].includes(request.method)) {
++    const status = value.result.status;
++    if (canonicalJson(status.key) !== canonicalJson(request.params.key)) return false;
++    if ((status.state === "reconciling") !== (status.effectStatus === "unknown")) return false;
++    if (status.state === "finished") {
++      const allowed = { succeeded: ["none", "applied"], rejected: ["not_dispatched"], cancelled: ["none", "not_applied"], failed: ["none", "not_applied", "applied"] };
++      if (!allowed[status.outcome]?.includes(status.effectStatus)) return false;
++    } else if (status.outcome !== null) return false;
++    if (status.state === "queued" && !["none", "not_dispatched"].includes(status.effectStatus)) return false;
++    if (request.method === "host.operation.cancel") {
++      return value.result.disposition === "already_finished" ? status.state === "finished" : status.state !== "finished";
++    }
++  }
++  if (request.method === "host.call" || request.method === "host.operation.get") {
++    const snapshot = value.result;
++    const s = snapshot.status;
++    if (admittedMethod && s.method !== admittedMethod) return false;
++    if ((s.state === "reconciling") !== (s.effectStatus === "unknown")) return false;
++    if (s.state !== "finished") return s.outcome === null && snapshot.result === null && snapshot.error === null && snapshot.resultAccess === "pending";
++    if (!s.outcome || ["unknown", "in_flight"].includes(s.effectStatus)) return false;
++    if (s.outcome === "succeeded") {
++      if (!["none", "applied"].includes(s.effectStatus) || snapshot.error !== null) return false;
++      if (snapshot.resultAccess === "available") return validateDefinition(s.method.replaceAll(".", "_") + "Result", snapshot.result);
++      return ["redacted", "expired"].includes(snapshot.resultAccess) && snapshot.result === null;
++    }
++    return snapshot.resultAccess === "available" && snapshot.result === null && snapshot.error !== null
++      && (s.outcome !== "cancelled" || ["none", "not_applied"].includes(s.effectStatus))
++      && (s.outcome !== "failed" || ["none", "not_applied", "applied"].includes(s.effectStatus))
++      && (s.outcome !== "rejected" || s.effectStatus === "not_dispatched");
++  }
++  return true;
++}
++
++function publicError(code, details = {}) {
++  return { code, message: code.toLowerCase().replaceAll("_", " "), details, diagnosticId: null, action: code === "OPERATION_UNAVAILABLE" ? "query_same_operation" : "none" };
++}
++module.exports = { bundle, PROFILE_LIMITS, profileDigest, parseStrictJson, validateDefinition, validateRequest, validateResponse, canonicalJson, hash, publicError };

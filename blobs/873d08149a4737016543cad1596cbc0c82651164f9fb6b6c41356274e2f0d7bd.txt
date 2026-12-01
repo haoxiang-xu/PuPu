@@ -1,0 +1,379 @@
+"""#214 contract section 8: ``/chat/interject`` at the route level.
+
+Registers live entries the way the adapter does and drives the real Flask
+route, so the wire rules hold independently of any run: which bodies cannot be
+keyed (400), which keyed v2 bodies break the closed shape (200
+``rejected{invalid_request}``), and how a run's FYI capability decides the
+answer while it is pending, decided or released.  Adapted from the independent
+D3 acceptance probes.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+
+import pytest
+
+import app as miso_app
+import interaction_channels
+import route_interject
+import routes  # noqa: F401  (registers /chat/interject)
+from interaction_channels import (
+    FLAT_PATH_CONTEXT_V2,
+    LEGACY_GRAPH_RUNTIME,
+    FyiCapability,
+    register_interject_channels,
+    release_interject_channels,
+)
+
+
+EXECUTION_ID = "execution-route-v2"
+FYI_TEXT = "FYI-ROUTE-5c2e: the user changed the requirement"
+SIDE_ANSWER = "BTW-ROUTE-ANSWER-91ad"
+BASE_KEYS = frozenset(
+    {"schema", "outcome", "execution_id", "message_id", "identity", "identity_state"}
+)
+# The renderer gives up on a clarify-BTW after CLARIFY_BTW_SETTLEMENT_TIMEOUT_MS
+# (src/PAGEs/chat/hooks/use_chat_stream.js).
+CLIENT_CLARIFY_BTW_TIMEOUT_S = 40.0
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch):
+    monkeypatch.delenv("UNCHAIN_AUTH_TOKEN", raising=False)
+    monkeypatch.setattr(route_interject, "_run_side_answer", lambda messages, options: SIDE_ANSWER)
+    monkeypatch.setattr(route_interject, "_side_answer_model", lambda options: ("openai", "side-model"))
+    yield
+    interaction_channels._registry.clear()
+
+
+def v2_body(channel: str = "fyi", text: str = FYI_TEXT, message_id: str = "fyi-route-1", **override) -> dict:
+    body = {
+        "schema": "pupu.interject_request.v2",
+        "execution_id": EXECUTION_ID,
+        "attempt_id": "",
+        "message_id": message_id,
+        "channel": channel,
+        "text": text,
+        "content_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+        "client_submitted_at_ms": 0,
+    }
+    body.update(override)
+    return body
+
+
+def legacy_body(channel: str = "fyi", text: str = FYI_TEXT) -> dict:
+    return {"thread_id": EXECUTION_ID, "text": text, "channel": channel}
+
+
+def post(body=None, *, raw: str | None = None):
+    client = miso_app.create_app().test_client()
+    if raw is not None:
+        response = client.post("/chat/interject", data=raw, content_type="application/json")
+    else:
+        response = client.post("/chat/interject", json=body)
+    return response.status_code, response.get_json(silent=True)
+
+
+def register(capability: FyiCapability):
+    return register_interject_channels(EXECUTION_ID, "the original task", fyi_capability=capability)
+
+
+def later(seconds: float, action) -> threading.Timer:
+    timer = threading.Timer(seconds, action)
+    timer.start()
+    return timer
+
+
+# -- bodies that cannot be keyed: HTTP 400 with the existing error envelope ----
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["[]", '"x"', "null", "42", "not json"],
+    ids=["list", "string", "null", "number", "not-json"],
+)
+def test_a_body_that_is_not_a_json_object_gets_the_400_envelope(raw):
+    status, body = post(raw=raw)
+
+    assert status == 400 and set(body) == {"error"}, body
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"schema": "pupu.interject_request.v1"},
+        {"schema": None},
+        {"schema": 2},
+        {"execution_id": ""},
+        {"execution_id": "   "},
+        {"execution_id": 5},
+        {"message_id": ""},
+        {"message_id": "bad id"},
+        {"message_id": "x" * 201},
+        {"message_id": None},
+        # The id must match ^[A-Za-z0-9._:-]{1,200}$ in full.
+        {"message_id": "fyi-route-1\n"},
+    ],
+    ids=lambda override: json.dumps(override)[:40],
+)
+def test_a_v2_request_that_cannot_be_keyed_gets_400(override):
+    status, body = post(v2_body(**override))
+
+    assert status == 400 and set(body) == {"error"}, body
+
+
+# -- keyed bodies outside the closed shape: 200 rejected{invalid_request} ------
+
+REJECTED_SHAPES = [
+    ("unknown-field", lambda body: {**body, "extra": 1}),
+    ("missing-attempt", lambda body: {k: v for k, v in body.items() if k != "attempt_id"}),
+    ("missing-digest", lambda body: {k: v for k, v in body.items() if k != "content_sha256"}),
+    ("missing-submitted-at", lambda body: {k: v for k, v in body.items() if k != "client_submitted_at_ms"}),
+    ("attempt-null", lambda body: {**body, "attempt_id": None}),
+    ("submitted-at-bool", lambda body: {**body, "client_submitted_at_ms": True}),
+    ("submitted-at-float", lambda body: {**body, "client_submitted_at_ms": 1.5}),
+    ("submitted-at-negative", lambda body: {**body, "client_submitted_at_ms": -1}),
+    ("submitted-at-string", lambda body: {**body, "client_submitted_at_ms": "0"}),
+    ("channel-queue", lambda body: {**body, "channel": "queue"}),
+    ("channel-steer", lambda body: {**body, "channel": "steer"}),
+    ("channel-upper-case", lambda body: {**body, "channel": "FYI"}),
+    ("text-not-a-string", lambda body: {**body, "text": 5}),
+    ("text-blank", lambda body: {**body, "text": "   ", "content_sha256": hashlib.sha256(b"   ").hexdigest()}),
+    ("digest-mismatch", lambda body: {**body, "content_sha256": "0" * 64}),
+    ("digest-upper-case", lambda body: {**body, "content_sha256": body["content_sha256"].upper()}),
+    ("options-not-an-object", lambda body: {**body, "options": []}),
+]
+
+
+@pytest.mark.parametrize("live", (False, True), ids=("no-run", "live-run"))
+@pytest.mark.parametrize(("name", "mutate"), REJECTED_SHAPES, ids=[name for name, _ in REJECTED_SHAPES])
+def test_a_keyed_v2_request_outside_the_closed_shape_is_rejected(name, mutate, live):
+    channels = register(FyiCapability()) if live else None
+
+    status, body = post(mutate(v2_body()))
+
+    assert status == 200, body
+    assert set(body) == BASE_KEYS | {"reason"}, body
+    assert (body["outcome"], body["reason"]) == ("rejected", "invalid_request"), body
+    assert (body["execution_id"], body["message_id"]) == (EXECUTION_ID, "fyi-route-1"), body
+    if channels is not None:
+        assert channels.fyi.pending_count() == 0
+
+
+def test_text_with_a_lone_surrogate_is_rejected():
+    raw = json.dumps(v2_body(text="x")).replace('"text": "x"', '"text": "\\ud800"')
+
+    status, body = post(raw=raw)
+
+    assert status == 200, body
+    assert (body["outcome"], body["reason"]) == ("rejected", "invalid_request"), body
+
+
+# -- the run's FYI capability -------------------------------------------------
+
+
+def test_the_capability_bounds_are_finite_and_keep_a_btw_inside_the_client_timeout():
+    """A pending capability is waited for with a bound, and a BTW (side answer
+    plus capability wait) settles before the renderer gives up on it."""
+
+    for bound in (route_interject.CAPABILITY_TIMEOUT_S, route_interject.BTW_TIMEOUT_S):
+        assert isinstance(bound, (int, float)) and not isinstance(bound, bool)
+        assert 0 < bound < CLIENT_CLARIFY_BTW_TIMEOUT_S
+    assert (
+        max(route_interject.CAPABILITY_TIMEOUT_S, route_interject.BTW_TIMEOUT_S)
+        < CLIENT_CLARIFY_BTW_TIMEOUT_S
+    )
+
+
+def test_a_pending_capability_answers_run_starting_at_the_bound(monkeypatch):
+    monkeypatch.setattr(route_interject, "CAPABILITY_TIMEOUT_S", 0.2)
+    channels = register(FyiCapability(pending=True))
+
+    status, body = post(v2_body())
+    assert status == 503 and set(body) == BASE_KEYS | {"reason", "retry_after_ms"}, body
+    assert (body["outcome"], body["reason"]) == ("retryable", "run_starting"), body
+    assert isinstance(body["retry_after_ms"], int) and body["retry_after_ms"] > 0
+
+    status, body = post(legacy_body())
+    assert status == 409, body
+    assert body["error"]["code"] == "interjection_unsupported" and body["error"]["reason"] == "run_starting"
+
+    status, body = post(v2_body(channel="btw", message_id="btw-route-1"))
+    assert status == 200 and body["outcome"] == "btw_answered", body
+    assert body["feedback"] == {"state": "unsupported", "message_id": None, "reason": "run_starting"}
+    assert channels.fyi.pending_count() == 0
+
+
+def test_btw_waits_for_the_capability_only_within_one_shared_bound(monkeypatch):
+    """The side answer and the capability wait share one bound, so a slow side
+    answer during agent setup does not double the BTW's latency."""
+
+    monkeypatch.setattr(route_interject, "CAPABILITY_TIMEOUT_S", 0.8)
+    monkeypatch.setattr(route_interject, "_run_side_answer", lambda messages, options: time.sleep(0.6) or SIDE_ANSWER)
+    channels = register(FyiCapability(pending=True))
+
+    started = time.monotonic()
+    status, body = post(v2_body(channel="btw", message_id="btw-route-2"))
+    elapsed = time.monotonic() - started
+
+    assert status == 200 and body["outcome"] == "btw_answered", body
+    assert body["feedback"]["reason"] == "run_starting", body
+    # One shared bound: about 0.8 s. Sequential waits would take about 1.4 s.
+    assert elapsed < 1.15, elapsed
+    assert channels.fyi.pending_count() == 0
+
+
+def test_releasing_the_run_wakes_a_waiting_route(monkeypatch):
+    monkeypatch.setattr(route_interject, "CAPABILITY_TIMEOUT_S", 10.0)
+
+    channels = register(FyiCapability(pending=True))
+    later(0.3, lambda: release_interject_channels(EXECUTION_ID, channels))
+    started = time.monotonic()
+    status, body = post(v2_body())
+    assert time.monotonic() - started < 5
+    assert status == 200 and (body["outcome"], body["reason"]) == ("no_active_run", "no_registration"), body
+
+    channels = register(FyiCapability(pending=True))
+    later(0.3, lambda: release_interject_channels(EXECUTION_ID, channels))
+    status, body = post(legacy_body())
+    assert (status, body) == (200, {"resolved_channel": "new_run"})
+
+    channels = register(FyiCapability(pending=True))
+    later(0.3, lambda: release_interject_channels(EXECUTION_ID, channels))
+    status, body = post(v2_body(channel="btw", message_id="btw-route-3"))
+    assert body["outcome"] == "btw_answered", body
+    assert body["feedback"] == {"state": "unsupported", "message_id": None, "reason": "run_released"}
+    assert channels.fyi.pending_count() == 0
+
+
+@pytest.mark.parametrize("reason", (None, FLAT_PATH_CONTEXT_V2), ids=("drained", "context-v2"))
+def test_a_capability_resolved_while_the_route_waits_decides_the_answer(monkeypatch, reason):
+    monkeypatch.setattr(route_interject, "CAPABILITY_TIMEOUT_S", 10.0)
+    channels = register(FyiCapability(pending=True))
+    later(0.3, lambda: channels.fyi_capability.resolve(reason))
+
+    status, body = post(v2_body())
+
+    assert status == 200, body
+    if reason is None:
+        assert set(body) == BASE_KEYS | {"durability"}, body
+        assert (body["outcome"], body["durability"]) == ("accepted_volatile", "in_memory"), body
+        assert channels.fyi.pending_count() == 1
+    else:
+        assert set(body) == BASE_KEYS | {"reason", "retained"}, body
+        assert (body["outcome"], body["reason"], body["retained"]) == ("unsupported", reason, True), body
+        assert channels.fyi.pending_count() == 0
+
+
+def test_release_wins_over_a_later_resolve():
+    capability = FyiCapability(pending=True)
+    capability.release()
+    capability.resolve(None)
+
+    assert capability.wait(0) == ("released", None)
+
+
+def test_an_old_run_releasing_leaves_a_newer_entry_alone():
+    old = register(FyiCapability(unsupported_reason=LEGACY_GRAPH_RUNTIME))
+    new = register(FyiCapability())
+
+    release_interject_channels(EXECUTION_ID, old)
+
+    assert interaction_channels.get_interject_channels(EXECUTION_ID) is new
+    assert new.fyi_capability.wait(0) == ("decided", None)
+    status, body = post(v2_body())
+    assert body["outcome"] == "accepted_volatile", body
+
+
+def test_a_repeated_v2_message_id_is_posted_once():
+    channels = register(FyiCapability())
+
+    first = post(v2_body())
+    second = post(v2_body())
+
+    assert first[1]["outcome"] == second[1]["outcome"] == "accepted_volatile"
+    assert channels.fyi.pending_count() == 1
+
+
+# -- routing and BTW ------------------------------------------------------------
+
+
+@pytest.mark.parametrize("label", ("queue", "clarify", "fyi", "btw"))
+def test_v2_auto_routing_on_an_interim_path(monkeypatch, label):
+    monkeypatch.setattr(route_interject, "classify_interject", lambda text, summary, options: label)
+    channels = register(FyiCapability(unsupported_reason=LEGACY_GRAPH_RUNTIME))
+
+    status, body = post(v2_body(channel="auto"))
+
+    assert status == 200, body
+    if label in ("queue", "clarify"):
+        assert set(body) == BASE_KEYS and body["outcome"] == label, body
+    elif label == "fyi":
+        assert (body["outcome"], body["reason"]) == ("unsupported", LEGACY_GRAPH_RUNTIME), body
+    else:
+        assert body["outcome"] == "btw_answered", body
+        assert body["feedback"]["reason"] == LEGACY_GRAPH_RUNTIME, body
+    assert channels.fyi.pending_count() == 0
+
+
+def test_v2_btw_failures_are_reported_as_btw_failed(monkeypatch):
+    channels = register(FyiCapability())
+    monkeypatch.setattr(route_interject, "BTW_TIMEOUT_S", 0.1)
+    monkeypatch.setattr(route_interject, "_run_side_answer", lambda messages, options: time.sleep(1) or "late")
+
+    status, body = post(v2_body(channel="btw"))
+    assert status == 200 and set(body) == BASE_KEYS | {"reason"}, body
+    assert (body["outcome"], body["reason"]) == ("btw_failed", "timeout"), body
+
+    def provider_down(messages, options):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(route_interject, "_run_side_answer", provider_down)
+    status, body = post(v2_body(channel="btw", message_id="btw-route-4"))
+    assert status == 200 and (body["outcome"], body["reason"]) == ("btw_failed", "provider_error"), body
+    assert channels.fyi.pending_count() == 0
+
+
+def test_a_side_model_that_cannot_be_resolved_fails_the_btw_before_anything_is_posted(monkeypatch):
+    channels = register(FyiCapability())
+
+    def unresolvable(options):
+        raise RuntimeError("model configuration is gone")
+
+    monkeypatch.setattr(route_interject, "_side_answer_model", unresolvable)
+
+    status, body = post(v2_body(channel="btw"))
+
+    assert status == 200 and (body["outcome"], body["reason"]) == ("btw_failed", "provider_error"), body
+    assert channels.fyi.pending_count() == 0
+
+
+def test_v2_btw_on_the_flat_path_without_v2_posts_its_note_once():
+    channels = register(FyiCapability())
+
+    status, body = post(v2_body(channel="btw", text="BTW-ROUTE-QUESTION-3f0a"))
+
+    assert body["outcome"] == "btw_answered", body
+    feedback = body["feedback"]
+    assert feedback["state"] == "accepted_volatile" and feedback["reason"] is None, body
+    drained = channels.fyi.drain()
+    assert [(note.origin, note.message_id) for note in drained] == [("system", feedback["message_id"])]
+    assert "BTW-ROUTE-QUESTION-3f0a" in drained[0].text and SIDE_ANSWER in drained[0].text
+
+
+def test_v2_options_reach_the_side_call_only_through_the_public_allowlist(monkeypatch):
+    seen: list[dict] = []
+    monkeypatch.setattr(
+        route_interject, "_run_side_answer", lambda messages, options: seen.append(dict(options)) or SIDE_ANSWER
+    )
+    register(FyiCapability(unsupported_reason=LEGACY_GRAPH_RUNTIME))
+
+    post(v2_body(channel="btw", options={"modelId": "openai:side", "_memory_v2_requested": True}))
+
+    [options] = seen
+    assert options.get("modelId") == "openai:side"
+    assert not [key for key in options if str(key).startswith("_")], options

@@ -1,0 +1,27 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+index 09062560..030b0dfe 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js
+@@ -173,8 +173,10 @@ export default function useSkeletonResource() {
+     return { coalesce };
+   }, []);
+ 
++  /* `sources` is the Code text an edit typed, keyed by the digest the edit
++     wrote into the node's source path (#357 G1); every other edit has none. */
+   const edit = useCallback(
+-    (document) => apply((current) => edited(current, document, record())),
++    (document, sources = null) => apply((current) => edited(current, document, { ...record(), sources })),
+     [apply, record],
+   );
+ 
+@@ -196,7 +198,9 @@ export default function useSkeletonResource() {
+     if (!current.document || !can_save(current)) return current;
+     const issued = session_token(current);
+     apply(save_started(current));
+-    const result = await save_draft(current.document, current.edit_token);
++    /* The text goes with the document it belongs to, from the same session:
++       the set is built from where each Code node is in THIS document. */
++    const result = await save_draft(current.document, current.edit_token, current.sources);
+     return apply((latest) =>
+       result.ok
+         ? save_succeeded(latest, result.data, issued)

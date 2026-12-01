@@ -1,0 +1,22 @@
+diff --git a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
+index b90c48d..4416bb0 100644
+--- a/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
++++ b/src/COMPONENTs/agents/pages/recipes_page/detail_panel/code_section.test.js
+@@ -192,8 +192,16 @@ describe("a stored Code node", () => {
+     expect(stored().artifacts).toEqual([]);
+   });
+ 
+-  test("a Workflow document is read-only here", async () => {
++  /* #357 G7: a Workflow holds Code steps and is edited like an Agent; a
++     document of any other kind stays read-only. */
++  test("a Workflow document is editable here", async () => {
+     await show(graph(codeNode(complete), "workflow"));
++    expect(screen.getByTestId("code-section")).not.toHaveTextContent("read-only here");
++    expect(selectIn("code-runtime-picker")).not.toBeDisabled();
++  });
++
++  test("a document of another kind is read-only here", async () => {
++    await show(graph(codeNode(complete), "recipe"));
+     expect(screen.getByTestId("code-section")).toHaveTextContent("read-only here");
+     expect(selectIn("code-runtime-picker")).toBeDisabled();
+   });

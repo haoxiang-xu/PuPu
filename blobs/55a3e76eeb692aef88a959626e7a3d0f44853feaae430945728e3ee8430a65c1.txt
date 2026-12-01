@@ -1,0 +1,23 @@
+diff --git a/unchain_runtime/server/tests/test_ollama_provisional_reasoning.py b/unchain_runtime/server/tests/test_ollama_provisional_reasoning.py
+index 600d50ee..5cabdef2 100644
+--- a/unchain_runtime/server/tests/test_ollama_provisional_reasoning.py
++++ b/unchain_runtime/server/tests/test_ollama_provisional_reasoning.py
+@@ -6,6 +6,7 @@ from unittest import mock
+ import pytest
+ 
+ import unchain_adapter as adapter
++from interaction_channels import FyiCapability
+ 
+ 
+ PREVIEW_ID = "a" * 32
+@@ -59,7 +60,9 @@ def test_host_stream_forwards_ollama_preview_and_reset_without_semantic_persiste
+          mock.patch.object(adapter, "_finalize_memory_v2_curator"), \
+          mock.patch.object(adapter, "register_interject_channels") as register, \
+          mock.patch.object(adapter, "release_interject_channels"):
+-        register.return_value = SimpleNamespace(fyi=object(), digest=lambda _event: None)
++        register.return_value = SimpleNamespace(
++            fyi=object(), digest=lambda _event: None, fyi_capability=FyiCapability()
++        )
+         events = list(adapter.stream_chat_events(
+             message="hello", history=[], attachments=[],
+             options={"modelId": "ollama:qwen3"},

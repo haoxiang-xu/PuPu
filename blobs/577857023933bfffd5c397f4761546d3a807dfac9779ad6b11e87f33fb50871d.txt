@@ -1,0 +1,43 @@
+diff --git a/src/COMPONENTs/side-menu/side_menu.js b/src/COMPONENTs/side-menu/side_menu.js
+index 05d750ba..0b48d07c 100644
+--- a/src/COMPONENTs/side-menu/side_menu.js
++++ b/src/COMPONENTs/side-menu/side_menu.js
+@@ -16,6 +16,7 @@ import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+ import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
+ import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+ import { buildExplorerFromTree } from "../../SERVICEs/chat_storage";
++import { runPreparedPresentation } from "../../SERVICEs/liquid_glass_presentation";
+ import {
+   ConfirmDeleteModal,
+   ContextMenu,
+@@ -353,10 +354,10 @@ const SideMenu = () => {
+   const handleImport = useCallback(
+     async (parentFolderId) => {
+       setContextMenu((c) => ({ ...c, visible: false }));
+-      const result = await importFromFile({ parentFolderId });
+-      if (result?.store) {
+-        setChatStore(result.store);
+-      }
++      await runPreparedPresentation(async () => {
++        const result = await importFromFile({ parentFolderId });
++        if (result?.store) setChatStore(result.store);
++      });
+     },
+     [setChatStore],
+   );
+@@ -368,12 +369,10 @@ const SideMenu = () => {
+       const files = Array.from(e.dataTransfer?.files || []);
+       const jsonFile = files.find((f) => f.name.endsWith(".json"));
+       if (!jsonFile) return;
+-      const result = await importFromDroppedFile(jsonFile, {
+-        parentFolderId: null,
++      await runPreparedPresentation(async () => {
++        const result = await importFromDroppedFile(jsonFile, { parentFolderId: null });
++        if (result?.store) setChatStore(result.store);
+       });
+-      if (result?.store) {
+-        setChatStore(result.store);
+-      }
+     },
+     [setChatStore],
+   );

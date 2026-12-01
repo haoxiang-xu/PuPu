@@ -1,0 +1,14 @@
+import { memo } from "react";
+import useChatInputController from "./hooks/use_chat_input_controller";
+import ChatInputView from "./components/chat_input_view";
+import useLiquidGlassPresentation from "./presentation/use_liquid_glass_presentation";
+
+export { detectSlashTrigger } from "./utils/detect_slash_trigger";
+
+const ChatInput = (props) => {
+  const { inputProps, state } = useChatInputController(props);
+  const presentation = useLiquidGlassPresentation(inputProps, state, props.nativePresentation, props.turnMutationHold);
+  return <ChatInputView inputProps={inputProps} state={state} presentation={presentation} />;
+};
+
+export default memo(ChatInput);

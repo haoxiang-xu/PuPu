@@ -1,0 +1,18 @@
+/* Deliberately separate from the existing application channel family. */
+const LIQUID_GLASS_CHANNELS = Object.freeze({
+  HANDSHAKE: "liquid-glass:handshake",
+  SNAPSHOT: "liquid-glass:snapshot",
+  ACTION: "liquid-glass:action",
+  RECEIPT_QUERY: "liquid-glass:receipt-query",
+  RESYNC: "liquid-glass:resync",
+  LAYOUT: "liquid-glass:layout",
+  BLOCKER: "liquid-glass:blocker",
+  DISPOSE: "liquid-glass:dispose",
+  RESYNC_REQUESTED: "liquid-glass:resync-requested",
+  NATIVE_INTENT: "liquid-glass:native-intent",
+  COMPLETE: "liquid-glass:complete",
+  ACTIVATE: "liquid-glass:activate",
+  PREPARE: "liquid-glass:prepare",
+});
+
+module.exports = { LIQUID_GLASS_CHANNELS };

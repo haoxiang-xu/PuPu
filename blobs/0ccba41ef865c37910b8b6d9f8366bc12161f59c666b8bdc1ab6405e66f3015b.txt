@@ -1,0 +1,93 @@
+diff --git a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+index f41177f2..c092f83f 100644
+--- a/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
++++ b/src/PAGEs/chat/hooks/use_chat_stream.memory_v2_payload.test.js
+@@ -1174,6 +1174,88 @@ describe("Memory V2 P0 payload seams", () => {
+     return { chatId, interactionId, replacePending: (value) => { pending = value; }, decision: { confirmationId: interactionId, approved: true, userResponse: { value: "__other__", other_text: "/tmp/中文 项目" } } };
+   };
+ 
++  /* R-SETTLE-01: a resumed stream must keep the child's history already saved
++     on the message, whichever child event arrives first. The saved child
++     frames are constructed; the settlement is the real producer event with
++     only its execution id rebound to this chat. */
++  const resumeWithSavedChildren = async (sequence, { settlementAlreadySaved = false } = {}) => {
++    const { chatId, decision } = await prepareRecoveredHumanInput();
++    const first = settlementEventFor(chatId);
++    const second = JSON.parse(JSON.stringify(first));
++    const secondRun = `${first.run_id}-second`;
++    second.run_id = secondRun;
++    second.agent_id = secondRun;
++    second.event_id = "evt-second-child-settlement";
++    second.links.tool_call_id = "second-delegate";
++    second.payload.settlement.call_id = "second-delegate";
++    second.payload.settlement.source_attempt.attempt_id = secondRun;
++    const savedFor = (runId, seq) => ({
++      seq, ts: 100 + seq, type: "response_received", run_id: runId, session_id: chatId,
++      stage: "runtime_event", event_id: `saved-${runId}-${seq}`, payload: { content: `saved ${seq}` },
++    });
++    const saved = {
++      [first.run_id]: [savedFor(first.run_id, 1), savedFor(first.run_id, 2)],
++      [secondRun]: [savedFor(secondRun, 1)],
++    };
++    if (settlementAlreadySaved) {
++      // An earlier delivery of the same settlement event, already saved.
++      saved[first.run_id].push({
++        seq: 3, ts: 103, type: "subagent_completed", run_id: first.run_id, session_id: chatId,
++        stage: "runtime_event", event_id: first.event_id, links: first.links,
++        payload: { status: "completed", settlement: first.payload.settlement },
++      });
++    }
++    // The assistant message the paused run already saved (constructed).
++    const prior = getChatMessages(chatId);
++    const pending = await window.unchainAPI.getPendingInteraction();
++    const owner = {
++      id: "assistant-paused-357", role: "assistant", content: "", status: "done",
++      createdAt: 2, updatedAt: 3,
++      meta: { attemptId: "attempt-path", executionSessionId: chatId },
++      traceFrames: [pending.presentation.trace_frame],
++      subagentFrames: saved,
++      subagentMetaByRunId: {
++        [first.run_id]: { subagentId: "reviewer.1", template: "Reviewer", mode: "delegate", status: "running" },
++        [secondRun]: { subagentId: "reviewer.2", template: "Reviewer", mode: "delegate", status: "running" },
++      },
++    };
++    await act(async () => setChatMessages(chatId, [...prior, owner], { source: "test" }));
++    await waitFor(() => expect(lastChatMessagesProps.messages.find((m) => m.id === owner.id)?.subagentFrames?.[first.run_id]).toEqual(saved[first.run_id]));
++    await act(async () => lastChatMessagesProps.onToolConfirmationDecision(decision));
++    await waitFor(() => expect(window.unchainAPI.startStreamV4).toHaveBeenCalledTimes(1));
++    const handlers = window.unchainAPI.startStreamV4.mock.calls[0][1];
++    const started = (event) => ({ ...event, event_id: `${event.event_id}-started`, type: "run.started", seq: 1, payload: {} });
++    await act(async () => {
++      sequence({ first, second, started }).forEach((event) => handlers.onRuntimeEvent(event));
++      await new Promise((resolve) => setTimeout(resolve, 100));
++      handlers.onDone({ status: "completed" });
++      await new Promise((resolve) => setTimeout(resolve, 100));
++    });
++    return { chatId, ownerId: owner.id, first, second, saved };
++  };
++
++  test.each([
++    ["terminal only", ({ first }) => [first]],
++    ["started before the settlement", ({ first, started }) => [started(first), first]],
++    ["a repeated started and settlement", ({ first, started }) => [started(first), first, started(first), first]],
++    ["two children interleaved", ({ first, second, started }) => [started(first), started(second), second, first]],
++    ["a settlement already saved from an earlier delivery", ({ first, started }) => [started(first), first], true],
++  ])("#357 R-SETTLE-01: %s keeps saved child history and one settlement after reopen", async (_label, sequence, settlementAlreadySaved = false) => {
++    const { chatId, ownerId, first, second, saved } = await resumeWithSavedChildren(sequence, { settlementAlreadySaved });
++    // Cold reopen: read the chat store, not the live view.
++    const stored = getChatMessages(chatId).find((message) => message.id === ownerId);
++    const usedSecond = sequence({ first, second, started: (event) => event }).includes(second);
++    [[first, saved[first.run_id]], ...(usedSecond ? [[second, saved[second.run_id]]] : [])].forEach(([event, history]) => {
++      const frames = stored.subagentFrames[event.run_id];
++      expect(frames.slice(0, history.length)).toEqual(history);
++      expect(frames.filter((frame) => frame.payload?.settlement)).toHaveLength(1);
++      expect(new Set(frames.map((frame) => frame.event_id)).size).toBe(frames.length);
++    });
++    // A child the resumed stream never mentioned keeps exactly its saved history.
++    const untouched = usedSecond ? null : stored.subagentFrames[second.run_id];
++    expect(untouched).toEqual(usedSecond ? null : saved[second.run_id]);
++  });
++
+   test("explicit answer to recovered human input resumes once without sealing the receipt", async () => {
+     const { chatId, interactionId, decision } = await prepareRecoveredHumanInput();
+     await act(async () => {

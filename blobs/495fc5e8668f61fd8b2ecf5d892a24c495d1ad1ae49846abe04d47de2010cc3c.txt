@@ -1,0 +1,709 @@
+const { EventEmitter } = require("events");
+const protocol = require("../../shared/liquid_glass_protocol");
+const active = require("../../shared/liquid_glass_active_protocol");
+const { loadLiquidGlassRuntime } = require("../../main/services/liquid_glass/runtime");
+const { createLiquidGlassSession } = require("../../main/services/liquid_glass/session");
+const EPOCH = "11111111-1111-4111-8111-111111111111";
+const ACTION = "22222222-2222-4222-8222-222222222222";
+const REQUEST = "33333333-3333-4333-8333-333333333333";
+const manifest = { name: "pupu-liquid-glass", protocolVersion: 5, napiVersion: 8, features: { nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true, foregroundControls: true, fusion: true } };
+const event = (changes = {}) => ({ protocolVersion: 5, windowEpoch: EPOCH, chatId: "chat", revision: 1, nativeEditSequence: 1, kind: "edit", value: "draft 中文", selectionStart: 8, selectionEnd: 8, isComposing: false, ...changes });
+const intent = () => ({ protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, baseRevision: 1, nativeEditSequence: 1, kind: "draft.edit", payload: { editRevision: 1, text: "draft 中文", selectionStart: 8, selectionEnd: 8, isComposing: false } });
+const completion = (changes = {}) => ({ protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", actionId: ACTION, nativeEditSequence: 1, composerRevision: 17, status: "completed", error: null, ...changes });
+const request = (changes = {}) => ({ protocolVersion: 2, windowEpoch: EPOCH, chatId: "chat", requestId: REQUEST, ...changes });
+// Independent native consumer fixture: it does not use the production projector.
+const nativePresentationFixture = () => ({ protocolVersion: 5, windowEpoch: EPOCH, chatId: "chat", revision: 1,
+  composerRevision: 16, acknowledgedEditSequence: 0, draft: { text: "initial", placeholder: "Message PuPu..." },
+  appearance: "dark", fontSize: 14, send: { canStop: false, disabled: false },
+  visual: { fontId: "jost", textColor: [1, 1, 1, 0.75], accentColor: [101 / 255, 196 / 255, 102 / 255, 1], contextPressure: null },
+  buttons: [{ id: "models", title: "Model", enabled: true, menu: [], badgeCount: 0 },
+    { id: "context", title: "Context", enabled: true, menu: [{ id: "context", title: "Context", enabled: true, selected: false, kind: "dom", value: "context_composition" }], badgeCount: 0 },
+    { id: "toolkits", title: "Tools", enabled: true, menu: [], badgeCount: 2 }] });
+// Independent adapter consumer for the native selector's finite direct route.
+// Do not reuse the projector or production protocol validator in this check.
+const consumeOriginalSelectorButton = (button) => {
+  const buttonKeys = ["id", "title", "enabled", "menu", "badgeCount"];
+  if (!button || Object.getPrototypeOf(button) !== Object.prototype || Reflect.ownKeys(button).sort().join(",") !== buttonKeys.sort().join(",") ||
+    buttonKeys.some((key) => { const descriptor = Object.getOwnPropertyDescriptor(button, key); return !descriptor?.enumerable || !("value" in descriptor); })) throw Error("native selector metadata rejected");
+  const entries = Object.getOwnPropertyDescriptor(button, "menu").value;
+  if (!Array.isArray(entries) || Object.getPrototypeOf(entries) !== Array.prototype || entries.length !== 1 || Reflect.ownKeys(entries).sort().join(",") !== "0,length") throw Error("native selector metadata rejected");
+  const index = Object.getOwnPropertyDescriptor(entries, "0");
+  if (!index?.enumerable || !("value" in index)) throw Error("native selector metadata rejected");
+  const entry = index.value; const entryKeys = ["id", "title", "enabled", "selected", "kind", "value"];
+  if (!entry || Object.getPrototypeOf(entry) !== Object.prototype || Reflect.ownKeys(entry).sort().join(",") !== entryKeys.sort().join(",") ||
+    entryKeys.some((key) => { const descriptor = Object.getOwnPropertyDescriptor(entry, key); return !descriptor?.enumerable || !("value" in descriptor); })) throw Error("native selector metadata rejected");
+  const target = { models: "model", toolkits: "tools", workspaces: "workspace", context: "context_composition" }[button.id];
+  if (!target ||
+    typeof button.title !== "string" || typeof button.enabled !== "boolean" || !Number.isSafeInteger(button.badgeCount) || button.badgeCount < 0 || button.badgeCount > 32768 ||
+    (!["toolkits", "workspaces"].includes(button.id) && button.badgeCount !== 0) ||
+    typeof entry.id !== "string" || !entry.id || typeof entry.title !== "string" || typeof entry.enabled !== "boolean" || typeof entry.selected !== "boolean" ||
+    entry.kind !== "dom" || entry.value !== target) throw Error("native selector metadata rejected");
+  return button.enabled && entry.enabled ? target : null;
+};
+describe("native5 original PuPu visual admission", () => {
+  test("admits exact closed native5 visual metadata and context button", () => {
+    const value = nativePresentationFixture(); expect(active.validateNativePresentation(value)).toBe(value);
+    value.visual.fontId = "wenkai"; value.visual.contextPressure = 1000000;
+    value.buttons[2].badgeCount = 32768; expect(active.validateNativePresentation(value)).toBe(value);
+  });
+  test.each(["version4", "visual-extra", "font", "color-length", "color-string", "color-negative", "color-infinite", "color-sparse", "color-extra", "color-getter", "font-getter", "pressure-negative", "pressure-infinite", "pressure-limit", "badge-negative", "badge-fraction", "badge-limit", "badge-model", "badge-context", "badge-getter", "button-extra", "button-count"])("rejects %s before native dispatch without executing getters", (kind) => {
+    const value = nativePresentationFixture(); const getter = jest.fn(() => "private");
+    if (kind === "version4") value.protocolVersion = 4;
+    if (kind === "visual-extra") value.visual.future = true;
+    if (kind === "font") value.visual.fontId = "system";
+    if (kind === "color-length") value.visual.textColor.pop();
+    if (kind === "color-string") value.visual.textColor = "#ffffff";
+    if (kind === "color-negative") value.visual.textColor[0] = -0.1;
+    if (kind === "color-infinite") value.visual.accentColor[1] = Infinity;
+    if (kind === "color-sparse") delete value.visual.textColor[1];
+    if (kind === "color-extra") value.visual.textColor.extra = 1;
+    if (kind === "color-getter") Object.defineProperty(value.visual.textColor, "0", { enumerable: true, get: getter });
+    if (kind === "font-getter") Object.defineProperty(value.visual, "fontId", { enumerable: true, get: getter });
+    if (kind === "pressure-negative") value.visual.contextPressure = -1;
+    if (kind === "pressure-infinite") value.visual.contextPressure = NaN;
+    if (kind === "pressure-limit") value.visual.contextPressure = 1000001;
+    if (kind === "badge-negative") value.buttons[2].badgeCount = -1;
+    if (kind === "badge-fraction") value.buttons[2].badgeCount = 1.5;
+    if (kind === "badge-limit") value.buttons[2].badgeCount = 32769;
+    if (kind === "badge-model") value.buttons[0].badgeCount = 1;
+    if (kind === "badge-context") value.buttons[1].badgeCount = 1;
+    if (kind === "badge-getter") Object.defineProperty(value.buttons[2], "badgeCount", { enumerable: true, get: getter });
+    if (kind === "button-extra") value.buttons[2].future = true;
+    if (kind === "button-count") value.buttons.push(...Array.from({ length: 6 }, (_, index) => ({ ...value.buttons[0], id: `unknown-${index}` })));
+    expect(() => active.validateNativePresentation(value)).toThrow(); expect(getter).not.toHaveBeenCalled();
+  });
+});
+describe("independent active protocol admission", () => {
+  test.each(["win32", "linux"])("%s visible opt-in creates no optional native work or handlers", (platform) => {
+    const { createLiquidGlassService } = require("../../main/services/liquid_glass/service");
+    const processObject = { platform, arch: "arm64", env: { PUPU_LIQUID_GLASS: "native" }, getSystemVersion: jest.fn(() => { throw Error("unexpected OS probe"); }) };
+    const loader = jest.fn(); const fs = { existsSync: jest.fn() }; const app = { on: jest.fn() };
+    const ipcMain = { handle: jest.fn() }; const getMainWindow = jest.fn();
+    expect(loadLiquidGlassRuntime({ processObject, loader, fs, app }).available).toBe(false);
+    const service = createLiquidGlassService({ processObject, loader, fs, app, ipcMain, getMainWindow });
+    expect(service.start()).toBe(false); service.dispose();
+    for (const fn of [processObject.getSystemVersion, loader, fs.existsSync, ipcMain.handle, app.on, getMainWindow]) expect(fn).not.toHaveBeenCalled();
+  });
+  test("v2 keeps native sequence distinct from canonical revision", () => {
+    expect(active.validateNativeIntent(intent())).toEqual(intent());
+    expect(active.validateNativeCompletion(completion())).toEqual(completion());
+    expect(active.validateNativeEvent(event())).toEqual(event());
+  });
+  test.each(["extra", "version", "sequence", "selection", "getter"])("rejects %s at native producer boundary", (kind) => {
+    const value = event();
+    if (kind === "extra") value.extra = true;
+    if (kind === "version") value.protocolVersion = 3;
+    if (kind === "sequence") value.nativeEditSequence = -1;
+    if (kind === "selection") value.selectionEnd = 100;
+    if (kind === "getter") Object.defineProperty(value, "value", { enumerable: true, get: () => "secret" });
+    expect(() => active.validateNativeEvent(value)).toThrow();
+  });
+  test("intent/completion/request remain closed and fixed error data only", () => {
+    expect(() => active.validateNativeIntent({ ...intent(), nativeEditSequence: 2 })).toThrow();
+    expect(() => active.validateNativeCompletion({ ...completion(), extra: 1 })).toThrow();
+    expect(() => active.validateNativeCompletion({ ...completion(), status: "rejected", error: { code: "INVALID_PROTOCOL", message: "private draft" } })).toThrow();
+    expect(active.validateNativeRequest(request())).toEqual(request());
+    expect(() => active.validateNativeRequest(request({ focus: false }))).toThrow();
+    expect(active.validateNativeRequest(request({ focus: true }), true).focus).toBe(true);
+  });
+  test("native status requires capability while hidden eligible shadow may carry it", () => {
+    const status = { protocolVersion: 1, windowEpoch: EPOCH, chatId: "chat", status: "native", reason: null, revision: 1, viewportRevision: 0, geometryRevision: 1, foregroundControls: true };
+    expect(protocol.validateStatus(status)).toEqual(status);
+    expect(() => protocol.validateStatus({ ...status, foregroundControls: false })).toThrow();
+    expect(protocol.validateStatus({ ...status, status: "shadow" }).foregroundControls).toBe(true);
+    expect(() => protocol.validateStatus({ ...status, status: "dom" })).toThrow();
+  });
+  test("runtime admits exact v5 only for visible opt-in, v3 stays shadow-only", () => {
+    const addon = { manifest, probe: () => ({ available: true, reason: null }), attach() {}, updateLayout() {}, inspect() {}, detach() {}, subscribe() {}, present() {}, visibility() {}, finalize() {} };
+    const result = loadLiquidGlassRuntime({ processObject: { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "native" }, getSystemVersion: () => "26.6.2" }, app: { isPackaged: false, getAppPath: () => "/clone" }, fs: { existsSync: () => true }, loader: () => addon });
+    expect(result.available).toBe(true);
+    expect(result.addon).toBe(addon);
+    const options = { processObject: { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "native" }, getSystemVersion: () => "26.6.2" }, app: { isPackaged: false, getAppPath: () => "/clone" }, fs: { existsSync: () => true } };
+    const v4 = { ...addon, manifest: { ...manifest, protocolVersion: 4 } };
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => v4 }).reason).toBe("INCOMPATIBLE_NATIVE");
+    const v3 = { manifest: { ...manifest, protocolVersion: 3, features: { nativeHost: true, rootFrameLayout: true, opaqueWindowOnly: true, foregroundControls: false } }, probe: addon.probe, attach() {}, updateLayout() {}, inspect() {}, detach() {} };
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => v3 }).reason).toBe("INCOMPATIBLE_NATIVE");
+    options.processObject.env.PUPU_LIQUID_GLASS = "shadow";
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => v4 }).reason).toBe("INCOMPATIBLE_NATIVE");
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => v3 }).available).toBe(true);
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => addon }).available).toBe(true);
+    const getter = jest.fn(() => addon.manifest); const forged = { ...addon };
+    Object.defineProperty(forged, "manifest", { enumerable: true, get: getter });
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => forged }).reason).toBe("INCOMPATIBLE_NATIVE"); expect(getter).not.toHaveBeenCalled();
+    expect(loadLiquidGlassRuntime({ ...options, loader: () => ({ ...addon, manifest: { ...manifest, features: { ...manifest.features, future: true } } }) }).reason).toBe("INCOMPATIBLE_NATIVE");
+  });
+  test("old native4 events, final text and inspections cannot be admitted as native5", () => {
+    const { validateNativeInspection } = require("../../main/services/liquid_glass/session");
+    expect(() => active.validateNativeEvent(event({ protocolVersion: 4 }))).toThrow();
+    const final = { protocolVersion: 5, windowEpoch: EPOCH, chatId: "chat", nativeEditSequence: 0, isComposing: false, text: "", selectionStart: 0, selectionEnd: 0 };
+    expect(active.validateNativeFinal(final)).toBe(final);
+    expect(() => active.validateNativeFinal({ ...final, protocolVersion: 4 })).toThrow();
+    const h = activeHarness(); h.start();
+    expect(validateNativeInspection(h.inspection(), 5)).toBe(true);
+    expect(validateNativeInspection(h.inspection(), 4)).toBe(false); h.session.dispose();
+  });
+});
+
+const activeSnapshot = (revision = 1, text = "initial", composerRevision = 16, chatId = "chat") => ({ protocolVersion: 1, windowEpoch: EPOCH, chatId, revision,
+  value: {
+    draft: { text, confirmedEditRevision: composerRevision },
+    status: { canStop: false, sendDisabled: false, modelSelectDisabled: false, toolSelectDisabled: false, attachmentsEnabled: true, attachmentsDisabledReason: "", showAttachments: true, showModelSelector: true, showToolSelector: true, showWorkspaceSelector: true, hasActiveAgentRecipe: false },
+    selections: { modelId: null, reasoningEffort: null, contextWindowTokens: null, toolkitIds: ["retained"], workspaceIds: [], recipeName: "Default" },
+    options: { models: [{ id: "group", label: "Models", iconId: null, isCustom: false, badge: null, collapsed: false, items: [{ id: "model", label: "Model", triggerLabel: "Model", disabled: false }] }], reasoningEfforts: ["low"], defaultReasoningEffort: "low", contextWindowPresets: [1024], defaultContextWindow: 1024, maxContextWindow: 2048, toolkits: [{ id: "tool", label: "Tool", disabled: false, icon: { kind: "none" }, description: null, search: null, capabilityRequirements: [], settingsKind: null }], workspaces: [{ id: "workspace", label: "Workspace", description: null, search: null }], commands: [], commandFolders: { roots: [], nodes: [] } },
+    attachments: { items: [], queue: [] }, context: { usage: null, modelCalls: [], runTree: null }, hold: null,
+    presentation: { placeholder: "Message PuPu...", disclaimer: null, locale: "en", appearance: "dark", font: { family: "Jost, sans-serif" }, colors: { text: "#ffffff", highlight: "#65c466", surface: "#1e1e1e", background: "#121212", border: "#555555" }, attachLayout: { version: 1, order: ["context_composition", "attach", "screenshot", "tools", "workspace", "link"], hidden: ["attach", "screenshot", "link"] }, motion: { reduceMotion: false } },
+  } });
+const activeHarness = () => {
+  const app = { isPackaged: false, getAppPath: () => "/clone" };
+  const contents = new EventEmitter(); contents.isDestroyed = () => false;
+  contents.mainFrame = { url: "http://127.0.0.1:2907/#/", origin: "http://127.0.0.1:2907" };
+  contents.getURL = () => contents.mainFrame.url; contents.getZoomFactor = () => 1;
+  const window = new EventEmitter(); window.webContents = contents; window.isDestroyed = () => false;
+  const nativeHandle = Buffer.alloc(8);
+  window.getContentBounds = window.getBounds = () => ({ x: 0, y: 0, width: 1280, height: 820 }); window.getNativeWindowHandle = () => nativeHandle;
+  let installed = null; let listener = null; let hidden = true; let sequence = 0; let text = "initial"; let geometry = null; let poisoned = false; let geometryFits = true;
+  const focusState = { owner: "chromium", transitions: [] };
+  contents.focus = jest.fn(() => { if (!hidden) throw Error("native foreground still visible"); focusState.owner = "chromium"; focusState.transitions.push("chromium"); });
+  const inspection = () => ({ attached: true, hostCount: 1, liveHostCount: 1, windowEpoch: EPOCH, geometryRevision: geometry, hidden,
+    rootBounds: { x: 0, y: 0, width: 1280, height: 820 }, hostFrame: { x: 0, y: 0, width: 1280, height: 820 }, composerFrame: null, attachFrame: null, layoutCount: geometry ? 1 : 0, rootResizeCount: 0,
+    foregroundReady: Boolean(installed && geometry && listener && !poisoned && geometryFits), nativeEditSequence: sequence, acknowledgedEditSequence: installed?.acknowledgedEditSequence || 0, isComposing: false, fusionProgress: 0, animating: false });
+  const inspectOwned = (...args) => {
+    // Independent producer contract: the real addon does not accept the
+    // one-argument inspection that permissive fake methods used to conceal.
+    if (args.length !== 2 || args[0] !== nativeHandle || !args[1] ||
+      Reflect.ownKeys(args[1]).sort().join(",") !== "protocolVersion,windowEpoch" ||
+      args[1].protocolVersion !== 5 || args[1].windowEpoch !== EPOCH) throw Error("owned inspection identity");
+    return inspection();
+  };
+  const addon = { manifest, probe: () => ({ available: true, reason: null }), attach: jest.fn(() => { installed = null; hidden = true; sequence = 0; text = "initial"; geometry = null; poisoned = false; geometryFits = true; return inspection(); }), inspect: jest.fn(inspectOwned),
+    updateLayout: jest.fn((_handle, dto) => { geometry = dto.geometryRevision; return inspection(); }), detach: jest.fn(() => focusState.transitions.push("native-detached")),
+    subscribe: jest.fn((_handle, _identity, callback) => { listener = callback; return inspection(); }),
+    present: jest.fn((_handle, dto) => { active.validateNativePresentation(dto); if (installed && dto.revision <= installed.revision) throw Error("revision"); installed = dto; if (dto.acknowledgedEditSequence >= sequence) text = dto.draft.text; return inspection(); }),
+    visibility: jest.fn((_handle, dto) => { hidden = !dto.visible; focusState.transitions.push(hidden ? "native-hidden" : "native-visible"); if (dto.visible && dto.focus) focusState.owner = "native"; return inspection(); }),
+    finalize: jest.fn(() => ({ protocolVersion: 5, windowEpoch: EPOCH, chatId: installed.chatId, nativeEditSequence: sequence, isComposing: false, text, selectionStart: text.length, selectionEnd: text.length })) };
+  const intents = []; const timers = new Set(); const intervals = new Set(); const sendResyncRequest = jest.fn(() => focusState.transitions.push("dom-resync"));
+  const setIntervalFn = jest.fn((callback, delay) => {
+    const timer = { callback, delay, unref: jest.fn() }; intervals.add(timer); return timer;
+  });
+  const clearIntervalFn = jest.fn((timer) => intervals.delete(timer));
+  const session = createLiquidGlassSession({ window, app, entryUrl: "http://127.0.0.1:2907", runtime: { available: true, reason: null, addon }, screen: { getDisplayMatching: () => ({ scaleFactor: 2 }) }, nativeMode: true,
+    createEpoch: () => EPOCH, sendResyncRequest, sendNativeIntent: (intent) => intents.push(intent), activeOptions: { setTimer: (callback) => { timers.add(callback); return callback; }, clearTimer: (callback) => timers.delete(callback), setIntervalFn, clearIntervalFn } });
+  const sender = () => ({ sender: contents, senderFrame: contents.mainFrame });
+  const publish = (revision, textValue = text, canonical = 16, chatId = "chat") => session.publish(sender(), activeSnapshot(revision, textValue, canonical, chatId));
+  const emit = (changes = {}) => { const next = event({ revision: installed.revision, nativeEditSequence: sequence, kind: "dom", value: "more", selectionStart: 0, selectionEnd: 0, ...changes }); if (next.kind === "edit") { sequence = next.nativeEditSequence; text = next.value; } listener(next); };
+  const commit = (intentValue, revision, canonical) => { publish(revision, intentValue.payload.text, canonical); return session.complete(sender(), completion({ actionId: intentValue.actionId, nativeEditSequence: intentValue.nativeEditSequence, composerRevision: canonical })); };
+  const start = () => { session.open(sender()); publish(1); session.layout(sender(), { protocolVersion: 1, windowEpoch: EPOCH, viewportRevision: 0, geometryRevision: 1, units: "dip", anchor: { kind: "conversation", viewportWidth: 1280, viewportHeight: 820, zoom: 1, scale: 2, leftInset: 320, rightInset: 0, bottomInset: 24, minWidth: 300, maxWidth: 780, composerHeight: 211, attachWidth: 300, attachHeight: 42, gap: 8 }, surfaces: [], foreground: { bounds: { x: 431, y: 518, width: 739, height: 261 }, hitRegions: [] }, appearance: "dark", motion: { reduceMotion: false } }); return session.activate(sender(), request({ focus: false })); };
+  return { session, sender, publish, emit, commit, start, intents, timers, intervals, setIntervalFn, clearIntervalFn, nativeHandle, addon, inspection, sendResyncRequest, contents, window, focusState,
+    loseGeometryFit: () => { geometryFits = false; hidden = true; focusState.owner = "none"; focusState.transitions.push("native-unfit-hidden"); },
+    focusNativeInput: () => { focusState.owner = "native"; focusState.transitions.push("native-input"); }, finalEdit: (value, seq) => { text = value; sequence = seq; }, poison: () => { poisoned = true; hidden = true; } };
+};
+// Exercise the real session consumer independently of the trusted receipt
+// producer, including malformed receipts that production never constructs.
+const automaticRecoveryConsumerHarness = () => {
+  const h = activeHarness(); h.session.dispose(); const callbacks = []; const owners = []; let session;
+  jest.isolateModules(() => {
+    jest.doMock("../../main/services/liquid_glass/active_session", () => ({ createLiquidGlassActive: (options) => {
+      const owner = { attach: jest.fn(), publish: jest.fn(), checkHealth: jest.fn(), dispose: jest.fn(), hidden: () => true };
+      callbacks.push(options.fail); owners.push(owner); return owner;
+    } }));
+    const { createLiquidGlassSession: createSession } = require("../../main/services/liquid_glass/session");
+    session = createSession({ window: h.window, app: { isPackaged: false, getAppPath: () => "/clone" }, entryUrl: "http://127.0.0.1:2907", runtime: { available: true, reason: null, addon: h.addon }, screen: { getDisplayMatching: () => ({ scaleFactor: 2 }) }, nativeMode: true, createEpoch: () => EPOCH, sendResyncRequest: h.sendResyncRequest });
+  });
+  jest.dontMock("../../main/services/liquid_glass/active_session"); session.open(h.sender()); session.publish(h.sender(), activeSnapshot());
+  return { ...h, session, callbacks, owners };
+};
+describe("actual native session acknowledgement and handoff", () => {
+  test.each([["models", "model"], ["toolkits", "tools"], ["workspaces", "workspace"], ["context", "context_composition"]])("actual %s producer enters original %s through the strict direct adapter", (id, target) => {
+    const h = activeHarness(); h.start(); const snapshot = activeSnapshot(2);
+    snapshot.value.context.modelCalls = [{ id: "call", provider: "ollama", model: "fixture", iteration: 0, retryOrdinal: 0, status: "completed", view: { available: false, reason: "extension_missing" } }];
+    const sourceBefore = JSON.stringify(snapshot); h.session.publish(h.sender(), protocol.validateSnapshot(snapshot));
+    const dto = h.addon.present.mock.calls[h.addon.present.mock.calls.length - 1][1];
+    expect(Object.keys(dto).sort()).toEqual(["protocolVersion", "windowEpoch", "chatId", "revision", "composerRevision", "acknowledgedEditSequence", "draft", "appearance", "fontSize", "send", "buttons", "visual"].sort());
+    const button = dto.buttons.find((entry) => entry.id === id);
+    expect(consumeOriginalSelectorButton(button)).toBe(target);
+    expect(button.menu).toEqual([{ id: id === "context" ? "context" : target, title: button.title, enabled: button.enabled, selected: false, kind: "dom", value: target }]);
+    h.emit({ kind: "dom", value: target });
+    expect(h.intents).toHaveLength(1); expect(h.intents[0].kind).toBe("presenter.dom"); expect(h.intents[0].payload).toEqual({ target });
+    expect(JSON.stringify(snapshot)).toBe(sourceBefore); h.session.dispose();
+  });
+  test.each([["models", "modelSelectDisabled"], ["toolkits", "toolSelectDisabled"]])("%s disabled state prevents the normal adapter from opening original UI", (id, gate) => {
+    const h = activeHarness(); h.start(); const snapshot = activeSnapshot(2); snapshot.value.status[gate] = true;
+    h.session.publish(h.sender(), protocol.validateSnapshot(snapshot));
+    const dto = h.addon.present.mock.calls[h.addon.present.mock.calls.length - 1][1]; const button = dto.buttons.find((entry) => entry.id === id);
+    expect(button.enabled).toBe(false); expect(button.menu).toHaveLength(1); expect(button.menu[0].enabled).toBe(false);
+    expect(consumeOriginalSelectorButton(button)).toBe(null); expect(h.intents).toHaveLength(0); h.session.dispose();
+  });
+  test.each([["models", "model"], ["toolkits", "tools"], ["workspaces", "workspace"], ["context", "context_composition"]])("strict adapter rejects a mismatched captured %s target", (id, target) => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.context.modelCalls = [{ id: "call", provider: "ollama", model: "fixture", iteration: 0, retryOrdinal: 0, status: "completed", view: { available: false, reason: "extension_missing" } }];
+    const button = projectNativeComposer(protocol.validateSnapshot(snapshot)).buttons.find((entry) => entry.id === id);
+    expect(consumeOriginalSelectorButton(button)).toBe(target); button.menu[0].value = "composer";
+    expect(() => consumeOriginalSelectorButton(button)).toThrow("native selector metadata rejected");
+  });
+  test.each(["button-menu-getter", "menu-index-getter", "entry-value-getter", "entry-extra", "menu-extra", "catalog-kind"])("strict direct adapter rejects %s without executing metadata accessors", (kind) => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const button = projectNativeComposer(protocol.validateSnapshot(activeSnapshot())).buttons[0]; const getter = jest.fn(() => "private");
+    expect(consumeOriginalSelectorButton(button)).toBe("model");
+    if (kind === "button-menu-getter") Object.defineProperty(button, "menu", { enumerable: true, get: getter });
+    if (kind === "menu-index-getter") Object.defineProperty(button.menu, "0", { enumerable: true, get: getter });
+    if (kind === "entry-value-getter") Object.defineProperty(button.menu[0], "value", { enumerable: true, get: getter });
+    if (kind === "entry-extra") button.menu[0].future = true;
+    if (kind === "menu-extra") button.menu.future = true;
+    if (kind === "catalog-kind") button.menu[0].kind = "model.select";
+    expect(() => consumeOriginalSelectorButton(button)).toThrow("native selector metadata rejected"); expect(getter).not.toHaveBeenCalled();
+  });
+  test("empty model catalog preserves the original absent model pill", () => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.options.models = [];
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).buttons.map((button) => button.id)).toEqual(["toolkits", "workspaces"]);
+  });
+  test.each([["en", "Select model"], ["zh-CN", "选择模型"]])("selected empty model label keeps the original %s placeholder", (locale, expected) => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.presentation.locale = locale;
+    snapshot.value.selections.modelId = "model";
+    const item = snapshot.value.options.models[0].items[0]; item.label = ""; item.triggerLabel = "";
+    const projected = projectNativeComposer(protocol.validateSnapshot(snapshot));
+    expect(projected.buttons.find((button) => button.id === "models").title).toBe(expected);
+    // The original catalog retains empty display data; native emits only the
+    // original selector entrypoint with the displayed placeholder title.
+    expect(projected.buttons[0].menu[0].title).toBe(expected); expect(item.label).toBe("");
+    item.label = "Fallback label";
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).buttons[0].title).toBe("Fallback label");
+  });
+  test.each([
+    ["#abc", [170 / 255, 187 / 255, 204 / 255, 1]],
+    ["#abcd", [170 / 255, 187 / 255, 204 / 255, 221 / 255]],
+    ["#AABBCC", [170 / 255, 187 / 255, 204 / 255, 1]],
+    ["#AABBCCDD", [170 / 255, 187 / 255, 204 / 255, 221 / 255]],
+    ["rgb(255, 127.5, 0)", [1, 0.5, 0, 1]],
+    ["rgba(255, 127.5, 0, .75)", [1, 0.5, 0, 0.75]],
+  ])("projects admitted color %s to a finite copied RGBA array", (token, expected) => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.presentation.colors.text = token;
+    const before = JSON.stringify(snapshot); const projected = projectNativeComposer(protocol.validateSnapshot(snapshot));
+    expect(projected.visual.textColor).toEqual(expected);
+    expect(projected.visual.accentColor).toEqual([101 / 255, 196 / 255, 102 / 255, 1]);
+    expect(JSON.stringify(snapshot)).toBe(before);
+    projected.visual.textColor[0] = 0; projected.buttons[0].title = "changed";
+    expect(JSON.stringify(snapshot)).toBe(before);
+  });
+  test.each([["Jost", "jost"], ["Jost, sans-serif", "jost"], ["Jost, Segoe UI, system-ui, sans-serif", "jost"], ["'Jost', sans-serif", "jost"], ["LXGWWenKai", "wenkai"], ['"LXGWWenKai", sans-serif', "wenkai"]])("projects canonical %s font without system substitution", (family, expected) => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.presentation.font.family = family;
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).visual.fontId).toBe(expected);
+  });
+  test.each(["Onest", "KleeOne", "LXGWWenKaiTC", "LXGWWenKaiKR", "system-ui", "Arial, Jost", "JostCustom", "Jost, evil"]) ("keeps complete DOM for unsupported admitted font %s", (family) => {
+    const h = activeHarness(); h.session.open(h.sender());
+    const snapshot = activeSnapshot(); snapshot.value.presentation.font.family = family;
+    expect(protocol.validateSnapshot(snapshot)).toBe(snapshot);
+    expect(h.session.publish(h.sender(), snapshot).status).toBe("dom");
+    expect(h.addon.present).not.toHaveBeenCalled(); expect(h.addon.detach).toHaveBeenCalledTimes(1);
+    expect(h.intervals.size).toBe(0); h.session.dispose();
+  });
+  test.each(["var(--pupu-text)", "url(file:///secret)", "red", "rgb(-1,0,0)", "rgba(0,0,0,2)", "rgb(100%,0,0)", "#fffffffff", "rgb(1e2,0,0)"])("rejects unsupported source color %s at the authoritative producer boundary", (color) => {
+    const h = activeHarness(); h.session.open(h.sender());
+    const snapshot = activeSnapshot(); snapshot.value.presentation.colors.text = color;
+    expect(() => protocol.validateSnapshot(snapshot)).toThrow();
+    expect(() => h.session.publish(h.sender(), snapshot)).toThrow("Invalid Liquid Glass protocol message");
+    expect(h.addon.present).not.toHaveBeenCalled(); h.session.dispose();
+  });
+  test("source color and family accessors never execute through the actual session", () => {
+    for (const property of ["text", "family"]) {
+      const h = activeHarness(); h.session.open(h.sender()); const snapshot = activeSnapshot(); const getter = jest.fn(() => "private");
+      Object.defineProperty(property === "text" ? snapshot.value.presentation.colors : snapshot.value.presentation.font, property, { enumerable: true, get: getter });
+      expect(() => h.session.publish(h.sender(), snapshot)).toThrow("Invalid Liquid Glass protocol message");
+      expect(getter).not.toHaveBeenCalled(); expect(h.addon.present).not.toHaveBeenCalled(); h.session.dispose();
+    }
+  });
+  test("pressure uses the existing latest composition ratio and preferred usage receipt, never recalculates usage", () => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot();
+    snapshot.value.context.modelCalls = [20, 50].map((tokens, index) => ({ id: `call-${index}`, provider: "ollama", model: "fixture", iteration: index, retryOrdinal: 0, status: "completed",
+      view: { available: true, reason: null, providerTotalQuality: "reported", providerInputTokens: tokens, compositionQuality: "reconciled_estimate",
+        coverage: { status: "complete", manifest_items: 0, matched_items: 0, wire_surfaces: 0, matched_surfaces: 0 },
+        attributedTokens: 0, residualTokens: tokens, contextWindowTokens: 100, percentageAvailable: true, windowPressure: tokens / 100, groups: [] } }));
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).visual.contextPressure).toBe(50);
+    snapshot.value.context.usage = { inputTokens: 5000, cacheReadTokens: null, cacheWriteTokens: null, uncachedTokens: null, callCount: 1,
+      provider: "ollama", model: "fixture", contextWindowTokens: 4096, percentageAvailable: true, windowPressure: 0.25 };
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).visual.contextPressure).toBe(25);
+    snapshot.value.context.usage.percentageAvailable = false;
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).visual.contextPressure).toBe(50);
+    snapshot.value.context.modelCalls[1].view = { available: false, reason: "extension_missing" };
+    const unavailable = projectNativeComposer(protocol.validateSnapshot(snapshot));
+    expect(unavailable.visual.contextPressure).toBe(null); expect(unavailable.buttons.map((button) => button.id)).toContain("context");
+  });
+  test("out-of-range admitted pressure keeps DOM without clamping or inventing a percentage", () => {
+    const h = activeHarness(); h.session.open(h.sender()); const snapshot = activeSnapshot();
+    snapshot.value.context.usage = { inputTokens: 5000, cacheReadTokens: null, cacheWriteTokens: null, uncachedTokens: null, callCount: 1,
+      provider: "ollama", model: "fixture", contextWindowTokens: 4096, percentageAvailable: true, windowPressure: 10000.01 };
+    expect(protocol.validateSnapshot(snapshot)).toBe(snapshot); expect(h.session.publish(h.sender(), snapshot).status).toBe("dom");
+    expect(h.addon.present).not.toHaveBeenCalled(); h.session.dispose();
+  });
+  test("context follows original availability/order/hidden slot and badges count residual canonical IDs", () => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.context.modelCalls = [{ id: "call", provider: "ollama", model: "fixture", iteration: 0, retryOrdinal: 0, status: "completed", view: { available: false, reason: "extension_missing" } }];
+    snapshot.value.selections.toolkitIds = ["tool", "retained"]; snapshot.value.selections.workspaceIds = ["workspace", "unmounted"];
+    snapshot.value.presentation.attachLayout = { version: 1, order: ["workspace", "tools", "context_composition", "link", "attach", "screenshot"], hidden: ["link", "attach", "screenshot"] };
+    const projected = projectNativeComposer(protocol.validateSnapshot(snapshot));
+    expect(projected.buttons.map((button) => button.id)).toEqual(["models", "workspaces", "toolkits", "context"]);
+    expect(projected.buttons.find((button) => button.id === "toolkits").badgeCount).toBe(2);
+    expect(projected.buttons.find((button) => button.id === "workspaces").badgeCount).toBe(2);
+    expect(projected.buttons.find((button) => button.id === "context").menu[0]).toEqual({ id: "context", title: "Context usage", enabled: true, selected: false, kind: "dom", value: "context_composition" });
+    expect(projected.buttons.every((button) => ["toolkits", "workspaces"].includes(button.id) || button.badgeCount === 0)).toBe(true);
+    snapshot.value.presentation.attachLayout.hidden.push("context_composition");
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).buttons.map((button) => button.id)).not.toContain("context");
+  });
+  test("normal selectors retain only original UI targets, with bounded fallback when selectors are absent", () => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); const projected = projectNativeComposer(protocol.validateSnapshot(snapshot));
+    expect(projected.buttons.some((button) => button.id === "more")).toBe(false);
+    for (const button of projected.buttons.filter((button) => ["models", "toolkits", "workspaces"].includes(button.id))) {
+      expect(button.menu).toHaveLength(1); expect(button.menu[0].kind).toBe("dom");
+      expect(consumeOriginalSelectorButton(button)).toBe({ models: "model", toolkits: "tools", workspaces: "workspace" }[button.id]);
+    }
+    snapshot.value.status.showModelSelector = false; snapshot.value.status.showToolSelector = false; snapshot.value.status.showWorkspaceSelector = false;
+    expect(projectNativeComposer(protocol.validateSnapshot(snapshot)).buttons).toEqual([{ id: "more", title: "…", enabled: true, badgeCount: 0, menu: [{ id: "advanced", title: "All composer controls…", enabled: true, selected: false, kind: "dom", value: "more" }] }]);
+  });
+  test("more fallback production target reaches the strict native intent boundary without focusing composer instead", () => {
+    const h = activeHarness(); h.start();
+    const snapshot = activeSnapshot(2);
+    snapshot.value.status.showModelSelector = false;
+    snapshot.value.status.showToolSelector = false;
+    snapshot.value.status.showWorkspaceSelector = false;
+    const before = JSON.stringify(snapshot);
+    h.session.publish(h.sender(), protocol.validateSnapshot(snapshot));
+    const dto = h.addon.present.mock.calls[h.addon.present.mock.calls.length - 1][1];
+    const more = active.validateNativePresentation(dto).buttons.find((button) => button.id === "more");
+    expect(more.menu).toHaveLength(1);
+    expect(more.menu[0].kind).toBe("dom");
+    expect(more.menu[0].value).toBe("more");
+    h.emit({ kind: "dom", value: more.menu[0].value });
+    expect(h.intents).toHaveLength(1);
+    expect(active.validateNativeIntent(h.intents[0]).payload).toEqual({ target: "more" });
+    expect(JSON.stringify(snapshot)).toBe(before);
+    h.session.dispose();
+  });
+  test("activation and health inspection pass the exact owned native identity and arity", () => {
+    const h = activeHarness(); h.start();
+    expect(h.addon.inspect).toHaveBeenCalledWith(h.nativeHandle, { protocolVersion: 5, windowEpoch: EPOCH });
+    expect(h.intervals.size).toBe(1);
+    [...h.intervals][0].callback();
+    for (const args of h.addon.inspect.mock.calls) {
+      expect(args).toHaveLength(2);
+      expect(args[0]).toBe(h.nativeHandle);
+      expect(args[1]).toEqual({ protocolVersion: 5, windowEpoch: EPOCH });
+    }
+    expect(h.addon.detach).not.toHaveBeenCalled(); h.session.dispose();
+  });
+  test("projection uses unscaled font and respects persisted attach order/hidden controls", () => {
+    const { projectNativeComposer } = require("../../main/services/liquid_glass/native_projection");
+    const snapshot = activeSnapshot(); snapshot.value.presentation.attachLayout = { version: 1, order: ["workspace", "link", "screenshot", "tools", "attach", "context_composition"], hidden: ["link", "attach"] };
+    const first = projectNativeComposer(snapshot, 0, 1); const zoomed = projectNativeComposer(snapshot, 0, 2);
+    expect(first.fontSize).toBe(14); expect(zoomed.fontSize).toBe(14);
+    expect(zoomed.buttons.map((button) => button.id)).toEqual(["models", "workspaces", "screenshot", "toolkits"]);
+    expect(zoomed.buttons.some((button) => button.id === "link")).toBe(false);
+    snapshot.value.presentation.attachLayout.hidden = [];
+    snapshot.value.status.attachmentsEnabled = false;
+    const disabled = projectNativeComposer(snapshot);
+    expect(disabled.buttons.map((button) => button.id)).toEqual(["models", "workspaces", "toolkits"]);
+    expect(disabled.buttons.find((button) => button.id === "models").menu[0].value).toBe("model");
+  });
+  test("hidden readiness precedes correlated activation and pure shadow still has no editor", () => {
+    const h = activeHarness(); const initial = h.session.open(h.sender());
+    expect(initial.status).toBe("shadow"); expect(initial.foregroundControls).toBe(true); expect(h.addon.present).not.toHaveBeenCalled();
+    expect(() => h.session.activate(h.sender(), request({ focus: false }))).toThrow("STALE_CHAT");
+    expect(active.validateNativeReply(h.start()).status.status).toBe("native"); h.session.dispose();
+  });
+  test("rapid edits coalesce and old installed revision text can survive asynchronous delivery", () => {
+    const h = activeHarness(); h.start();
+    h.emit({ kind: "edit", nativeEditSequence: 1, value: "a", selectionStart: 1, selectionEnd: 1 });
+    h.emit({ kind: "edit", nativeEditSequence: 2, value: "ab", selectionStart: 2, selectionEnd: 2 });
+    h.emit({ kind: "edit", nativeEditSequence: 3, value: "abc", selectionStart: 3, selectionEnd: 3 });
+    expect(h.intents).toHaveLength(1); h.commit(h.intents[0], 2, 17);
+    expect(h.intents).toHaveLength(2); expect(h.intents[1].nativeEditSequence).toBe(3); expect(h.intents[1].baseRevision).toBe(2);
+    h.commit(h.intents[1], 3, 19); h.publish(4, "abc", 19);
+    h.emit({ kind: "edit", revision: 1, nativeEditSequence: 4, value: "abcd", selectionStart: 4, selectionEnd: 4 });
+    expect(h.intents[2].baseRevision).toBe(4); h.commit(h.intents[2], 5, 20);
+    expect(h.addon.present.mock.calls.map(([, dto]) => dto.revision)).toEqual([1, 2, 3, 4, 5]); h.session.dispose();
+  });
+  test("wrong committed text/revision and unknown/conflicting completion never acknowledge or replay", () => {
+    const h = activeHarness(); h.start(); h.emit({ kind: "edit", nativeEditSequence: 1, value: "a", selectionStart: 1, selectionEnd: 1 });
+    const envelope = completion({ actionId: h.intents[0].actionId });
+    expect(() => h.session.complete(h.sender(), envelope)).toThrow("EDIT_PENDING");
+    h.publish(2, "a", 17); h.session.complete(h.sender(), envelope);
+    h.session.complete(h.sender(), Object.fromEntries(Object.entries(envelope).reverse()));
+    expect(() => h.session.complete(h.sender(), { ...envelope, composerRevision: 18 })).toThrow("ACTION_ID_CONFLICT");
+    expect(() => h.session.complete(h.sender(), { ...envelope, actionId: REQUEST })).toThrow("RECEIPT_EXPIRED");
+    expect(h.intents).toHaveLength(1); h.session.dispose();
+  });
+  test("send cannot cross composition or pending edits; existing selections retain residual IDs", () => {
+    const h = activeHarness(); h.start(); h.emit({ kind: "send" }); expect(h.intents[0].kind).toBe("turn.send");
+    h.session.complete(h.sender(), completion({ actionId: h.intents[0].actionId, nativeEditSequence: 0, composerRevision: 16 }));
+    h.emit({ kind: "send", isComposing: true }); expect(h.intents).toHaveLength(1);
+    h.emit({ kind: "toolkit.toggle", value: "tool" }); expect(h.intents[1].payload.toolkitIds).toEqual(["retained", "tool"]);
+    h.session.dispose();
+  });
+  test("current owned Stop dispatches beside a pending composing edit without rebinding its revision", () => {
+    const h = activeHarness(); h.start();
+    const streaming = activeSnapshot(2); streaming.value.status.canStop = true;
+    h.session.publish(h.sender(), streaming);
+    h.emit({ kind: "edit", nativeEditSequence: 1, value: "a", selectionStart: 1, selectionEnd: 1, isComposing: true });
+    const edit = h.intents[0];
+    h.emit({ kind: "stop", isComposing: true });
+    expect(h.intents).toHaveLength(2);
+    const stop = h.intents[1];
+    expect(stop.kind).toBe("turn.stop"); expect(stop.baseRevision).toBe(2);
+    expect(stop.windowEpoch).toBe(EPOCH); expect(stop.chatId).toBe("chat");
+    expect(stop.nativeEditSequence).toBe(1);
+    // A publication caused by the outstanding edit does not retroactively
+    // rebind the already-admitted Stop or prevent its correlated completion.
+    h.publish(3, "a", 17);
+    const stopCompletion = completion({ actionId: stop.actionId, nativeEditSequence: 1, composerRevision: 17 });
+    h.session.complete(h.sender(), stopCompletion); h.session.complete(h.sender(), stopCompletion);
+    expect(h.intents).toHaveLength(2);
+    h.commit(edit, 4, 17); expect(h.timers.size).toBe(0); h.session.dispose();
+  });
+  test.each(["canStop false", "stale revision", "stale chat", "stale epoch"])("priority Stop refuses %s while an edit is pending", (condition) => {
+    const h = activeHarness(); h.start(); const streaming = activeSnapshot(2);
+    streaming.value.status.canStop = condition !== "canStop false"; h.session.publish(h.sender(), streaming);
+    h.emit({ kind: "edit", nativeEditSequence: 1, value: "a", selectionStart: 1, selectionEnd: 1 });
+    const edits = h.intents.length;
+    h.emit({ kind: "stop", ...(condition === "stale revision" ? { revision: 1 } : {}),
+      ...(condition === "stale chat" ? { chatId: "old" } : {}),
+      ...(condition === "stale epoch" ? { windowEpoch: REQUEST } : {}) });
+    expect(h.intents).toHaveLength(edits);
+    h.commit(h.intents[0], 3, 17);
+    expect(h.intents.filter((item) => item.kind === "turn.stop")).toHaveLength(0); h.session.dispose();
+  });
+  test("priority Stop does not relax model or toolkit menu generation checks", () => {
+    const h = activeHarness(); h.start(); const streaming = activeSnapshot(2); streaming.value.status.canStop = true;
+    h.session.publish(h.sender(), streaming);
+    h.emit({ kind: "edit", nativeEditSequence: 1, value: "a", selectionStart: 1, selectionEnd: 1 });
+    h.emit({ kind: "toolkit.toggle", value: "tool" });
+    expect(h.intents).toHaveLength(1);
+    h.emit({ kind: "stop" }); expect(h.intents).toHaveLength(2);
+    const stop = h.intents[1];
+    h.session.complete(h.sender(), completion({ actionId: stop.actionId, nativeEditSequence: 1, composerRevision: 16 }));
+    h.commit(h.intents[0], 3, 17);
+    expect(h.intents.filter((item) => item.kind === "toolkits.select")).toHaveLength(0); h.session.dispose();
+  });
+  test("stale chat, unknown native revision and malformed native extensions have no business dispatch", () => {
+    const h = activeHarness(); h.start(); h.emit({ chatId: "old" }); h.emit({ revision: 999 }); expect(h.intents).toHaveLength(0);
+    h.emit({ extra: "private" }); expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.session.open(h.sender()).status).toBe("dom");
+    expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); expect(JSON.stringify(h.session.open(h.sender()))).not.toContain("private"); h.session.dispose();
+  });
+  test("prepare invoked inside an attachment callback waits the final edit, never its own completion", async () => {
+    const h = activeHarness(); h.start(); h.emit({ kind: "attachment" }); const action = h.intents[0];
+    h.finalEdit("last 中文", 1); const promise = h.session.prepare(h.sender(), request());
+    expect(h.intents[1].kind).toBe("draft.edit"); h.commit(h.intents[1], 2, 17);
+    expect((await promise).status.status).toBe("shadow"); expect(h.inspection().hidden).toBe(true);
+    h.session.complete(h.sender(), completion({ actionId: action.actionId, nativeEditSequence: 0, composerRevision: 17 }));
+    expect(h.timers.size).toBe(0); h.session.dispose();
+  });
+  test("native multiline input then strict model button returns Chromium focus before original menu callback", async () => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); const draft = "first line\nsecond line\n12345678"; expect(draft).toHaveLength(31);
+    h.emit({ kind: "edit", nativeEditSequence: 1, value: draft, selectionStart: 31, selectionEnd: 31 }); h.commit(h.intents[0], 2, 17);
+    const projected = h.addon.present.mock.calls[h.addon.present.mock.calls.length - 1][1]; const target = consumeOriginalSelectorButton(projected.buttons.find((button) => button.id === "models"));
+    h.emit({ kind: "dom", value: target }); const action = h.intents[1]; expect(action.payload.target).toBe("model");
+    const openOriginalMenu = jest.fn(() => { expect(h.inspection().hidden).toBe(true); expect(h.focusState.owner).toBe("chromium"); });
+    const prepared = h.session.prepare(h.sender(), request()).then((reply) => { openOriginalMenu(); return reply; });
+    expect(h.contents.focus).not.toHaveBeenCalled(); expect((await prepared).status.status).toBe("shadow");
+    expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(openOriginalMenu).toHaveBeenCalledTimes(1);
+    expect(h.focusState.transitions.slice(-2)).toEqual(["native-hidden", "chromium"]);
+    expect(h.addon.finalize.mock.results[0].value.text).toBe(draft);
+    h.session.complete(h.sender(), completion({ actionId: action.actionId, nativeEditSequence: 1, composerRevision: 17 })); h.session.dispose();
+  });
+  test("DOM focus never precedes the final text acknowledgement and hidden native inspection", async () => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); h.finalEdit("first line\nsecond line\n12345678", 1);
+    const prepared = h.session.prepare(h.sender(), request()); expect(h.intents[0].kind).toBe("draft.edit");
+    await Promise.resolve(); expect(h.contents.focus).not.toHaveBeenCalled(); expect(h.inspection().hidden).toBe(false); expect(h.focusState.owner).toBe("native");
+    h.commit(h.intents[0], 2, 17); expect((await prepared).status.status).toBe("shadow");
+    expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(h.focusState.transitions.slice(-2)).toEqual(["native-hidden", "chromium"]); h.session.dispose();
+  });
+  test("already hidden preparation preserves an existing DOM focus target", async () => {
+    const h = activeHarness(); h.start(); await h.session.prepare(h.sender(), request()); h.contents.focus.mockClear(); h.focusState.owner = "original-menu-search";
+    expect((await h.session.prepare(h.sender(), request())).status.status).toBe("shadow");
+    expect(h.contents.focus).not.toHaveBeenCalled(); expect(h.focusState.owner).toBe("original-menu-search"); h.session.dispose();
+  });
+  test.each(["disposed", "destroyed-contents", "changed-frame", "changed-chat"])("%s during the prepare barrier cannot focus Chromium", async (condition) => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); const prepared = h.session.prepare(h.sender(), request());
+    if (condition === "disposed") h.session.dispose();
+    if (condition === "destroyed-contents") h.contents.isDestroyed = () => true;
+    if (condition === "changed-frame") h.contents.mainFrame = { ...h.contents.mainFrame };
+    if (condition === "changed-chat") h.publish(2, "initial", 16, "other");
+    await expect(prepared).rejects.toThrow(); expect(h.contents.focus).not.toHaveBeenCalled();
+    h.session.dispose();
+  });
+  test("replaced owner after confirmed native hide cannot receive the old prepare focus or be detached", async () => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); const visibility = h.addon.visibility.getMockImplementation(); let detachCount = null;
+    h.addon.visibility.mockImplementation((handle, dto) => {
+      const result = visibility(handle, dto);
+      if (!dto.visible) { h.addon.visibility.mockImplementation(visibility); h.contents.emit("did-start-navigation", {}, "http://127.0.0.1:2907/#/", false, true); h.start(); detachCount = h.addon.detach.mock.calls.length; }
+      return result;
+    });
+    await expect(h.session.prepare(h.sender(), request())).rejects.toThrow(); expect(h.contents.focus).not.toHaveBeenCalled();
+    expect(h.addon.detach).toHaveBeenCalledTimes(detachCount); expect(h.session.open(h.sender()).status).toBe("native"); h.session.dispose();
+  });
+  test("a Chromium focus failure rejects the handoff while the native foreground remains hidden", async () => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); h.contents.focus.mockImplementation(() => { throw Error("focus failed"); });
+    await expect(h.session.prepare(h.sender(), request())).rejects.toThrow("focus failed");
+    expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(h.inspection().hidden).toBe(true); expect(h.addon.detach).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test("nested blockers hide before response and releasing one cannot reactivate", async () => {
+    const h = activeHarness(); h.start(); const blocker = { protocolVersion: 1, windowEpoch: EPOCH, token: ACTION, kind: "modal", blocked: true };
+    expect((await h.session.blocker(h.sender(), blocker)).status).toBe("shadow");
+    h.session.blocker(h.sender(), { ...blocker, token: REQUEST }); h.session.blocker(h.sender(), { ...blocker, blocked: false });
+    expect(() => h.session.activate(h.sender(), request({ focus: false }))).toThrow("BLOCKED"); expect(h.inspection().hidden).toBe(true); h.session.dispose();
+  });
+  test("uncertain callback timeout detaches and never replays, with closed recovery request", () => {
+    const h = activeHarness(); h.start(); h.emit(); [...h.timers][0]();
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.intents).toHaveLength(1);
+    expect(protocol.validateResyncRequest(h.sendResyncRequest.mock.calls[0][0]).chatId).toBe("chat");
+    expect(() => h.session.complete(h.sender(), completion({ actionId: h.intents[0].actionId, nativeEditSequence: 0, composerRevision: 16 }))).toThrow("NOT_READY"); h.session.dispose();
+  });
+  test("poisoned delivery recovers owned final text exactly once then detaches, never reactivates", async () => {
+    const h = activeHarness(); h.start(); h.finalEdit("undelivered 中文", 1); h.poison(); h.session.open(h.sender());
+    expect(h.intents).toHaveLength(1); expect(h.intents[0].payload.text).toBe("undelivered 中文");
+    expect(h.addon.detach).not.toHaveBeenCalled(); h.commit(h.intents[0], 2, 17);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.session.open(h.sender()).status).toBe("dom");
+    expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test("silent delivery poison is recovered by an idle health tick without a renderer update", async () => {
+    const h = activeHarness(); h.start(); const tick = [...h.intervals][0];
+    expect(tick.delay).toBe(250); expect(tick.unref).toHaveBeenCalledTimes(1);
+    const visibleCalls = h.addon.visibility.mock.calls.length;
+    h.finalEdit("silent final 中文", 1); h.poison();
+    // No open/publish/layout, native event, resize or React render discovers
+    // the failure. The lifecycle timer is the only source of recovery.
+    tick.callback(); tick.callback();
+    expect(h.intents).toHaveLength(1); expect(h.intents[0].payload.text).toBe("silent final 中文");
+    expect(h.addon.finalize).toHaveBeenCalledTimes(1);
+    expect(h.addon.detach).not.toHaveBeenCalled();
+    h.commit(h.intents[0], 2, 17);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1);
+    expect(h.intervals.size).toBe(0); expect(h.clearIntervalFn).toHaveBeenCalledWith(tick);
+    expect(h.addon.visibility.mock.calls.slice(visibleCalls).every(([, dto]) => dto.visible === false)).toBe(true);
+    tick.callback(); expect(h.intents).toHaveLength(1); expect(h.addon.detach).toHaveBeenCalledTimes(1);
+    expect(h.session.open(h.sender()).status).toBe("dom"); h.session.dispose();
+  });
+  test("actual unfit native producer acknowledges final multiline text before Chromium focus and full DOM resync", async () => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); const draft = "first line\nsecond line\n12345678";
+    h.finalEdit(draft, 1); h.loseGeometryFit(); const tick = [...h.intervals][0];
+    expect(require("../../main/services/liquid_glass/session").validateNativeInspection(h.inspection(), 5)).toBe(true);
+    tick.callback(); tick.callback(); expect(h.addon.finalize).toHaveBeenCalledTimes(1); expect(h.intents[0].payload.text).toBe(draft);
+    expect(h.contents.focus).not.toHaveBeenCalled(); expect(h.sendResyncRequest).not.toHaveBeenCalled(); expect(h.addon.detach).not.toHaveBeenCalled();
+    h.commit(h.intents[0], 2, 17); await new Promise((resolve) => setImmediate(resolve));
+    expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(h.focusState.owner).toBe("chromium");
+    expect(h.focusState.transitions.slice(-3)).toEqual(["chromium", "native-detached", "dom-resync"]);
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); expect(h.session.open(h.sender()).status).toBe("dom");
+    tick.callback(); expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(h.intents).toHaveLength(1); h.session.dispose();
+  });
+  test("an already hidden unfit presenter stays eligible shadow without automatic focus or recovery", async () => {
+    const h = activeHarness(); h.start(); await h.session.prepare(h.sender(), request()); h.contents.focus.mockClear(); h.loseGeometryFit();
+    [...h.intervals][0].callback(); await new Promise((resolve) => setImmediate(resolve));
+    expect(h.session.open(h.sender()).status).toBe("shadow"); expect(h.contents.focus).not.toHaveBeenCalled(); expect(h.sendResyncRequest).not.toHaveBeenCalled();
+    expect(() => h.session.activate(h.sender(), request({ focus: false }))).toThrow("NOT_READY"); h.session.dispose();
+  });
+  test.each(["bad-inspection", "failed-final", "rejected-edit", "timeout"])("%s automatic recovery has no successful focus receipt", async (kind) => {
+    const h = activeHarness(); h.start(); h.focusNativeInput(); h.finalEdit("first line\nsecond line\n12345678", 1); h.loseGeometryFit();
+    if (kind === "bad-inspection") h.addon.inspect.mockImplementation(() => ({ ...h.inspection(), extra: true }));
+    if (kind === "failed-final") h.addon.finalize.mockImplementation(() => { throw Error("final failed"); });
+    [...h.intervals][0].callback();
+    if (kind === "rejected-edit") h.session.complete(h.sender(), completion({ actionId: h.intents[0].actionId, nativeEditSequence: 1, status: "rejected", error: { code: "INVALID_PROTOCOL", message: "Liquid Glass request rejected." } }));
+    if (kind === "timeout") [...h.timers][0]();
+    await new Promise((resolve) => setImmediate(resolve)); expect(h.contents.focus).not.toHaveBeenCalled(); expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test("automatic Chromium focus failure still hides and safely resyncs the owned DOM", async () => {
+    const h = activeHarness(); h.start(); h.loseGeometryFit(); h.contents.focus.mockImplementation(() => { throw Error("focus failed"); });
+    [...h.intervals][0].callback(); await new Promise((resolve) => setImmediate(resolve));
+    expect(h.contents.focus).toHaveBeenCalledTimes(1); expect(h.inspection().hidden).toBe(true); expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test.each(["valid", "absent", "extra", "kind", "epoch", "chat", "getter", "symbol"])("actual session independently admits %s automatic recovery receipt", (kind) => {
+    const h = automaticRecoveryConsumerHarness(); const getter = jest.fn(() => "prepared-native-recovery");
+    let receipt = { kind: "prepared-native-recovery", windowEpoch: EPOCH, chatId: "chat" };
+    if (kind === "absent") receipt = null;
+    if (kind === "extra") receipt.extra = true;
+    if (kind === "kind") receipt.kind = "native-ready";
+    if (kind === "epoch") receipt.windowEpoch = REQUEST;
+    if (kind === "chat") receipt.chatId = "old";
+    if (kind === "getter") Object.defineProperty(receipt, "kind", { enumerable: true, get: getter });
+    if (kind === "symbol") receipt[Symbol("extra")] = true;
+    h.callbacks[0]("NATIVE_FAILURE", receipt);
+    expect(h.contents.focus).toHaveBeenCalledTimes(kind === "valid" ? 1 : 0); expect(getter).not.toHaveBeenCalled();
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test.each(["changed-frame", "destroyed-window", "destroyed-contents", "replaced-contents", "changed-chat", "disposed", "replaced-owner"])("%s cannot receive automatic focus or detach a replacement owner", (kind) => {
+    const h = automaticRecoveryConsumerHarness(); const fail = h.callbacks[0];
+    if (kind === "changed-frame") h.contents.mainFrame = { ...h.contents.mainFrame };
+    if (kind === "destroyed-window") h.window.isDestroyed = () => true;
+    if (kind === "destroyed-contents") h.contents.isDestroyed = () => true;
+    if (kind === "replaced-contents") h.window.webContents = {};
+    if (kind === "changed-chat") h.session.publish(h.sender(), activeSnapshot(2, "initial", 16, "other"));
+    if (kind === "disposed") h.session.dispose();
+    if (kind === "replaced-owner") { h.contents.emit("did-start-navigation", {}, "http://127.0.0.1:2907/#/", false, true); h.session.open(h.sender()); h.session.publish(h.sender(), activeSnapshot()); }
+    const detachCount = h.addon.detach.mock.calls.length;
+    fail("NATIVE_FAILURE", { kind: "prepared-native-recovery", windowEpoch: EPOCH, chatId: "chat" }); expect(h.contents.focus).not.toHaveBeenCalled();
+    if (["disposed", "replaced-owner"].includes(kind)) { expect(h.addon.detach).toHaveBeenCalledTimes(detachCount); expect(h.sendResyncRequest).not.toHaveBeenCalled(); }
+    h.session.dispose();
+  });
+  test.each(["return", "throw"])("a synchronous %s during recovery focus cannot detach or resync a replacement owner", (outcome) => {
+    const h = automaticRecoveryConsumerHarness(); const fail = h.callbacks[0]; let detachCount;
+    h.contents.focus.mockImplementation(() => {
+      h.contents.emit("did-start-navigation", {}, "http://127.0.0.1:2907/#/", false, true);
+      h.session.open(h.sender()); h.session.publish(h.sender(), activeSnapshot());
+      detachCount = h.addon.detach.mock.calls.length;
+      if (outcome === "throw") throw Error("focus failed after replacement");
+    });
+    fail("NATIVE_FAILURE", { kind: "prepared-native-recovery", windowEpoch: EPOCH, chatId: "chat" });
+    expect(h.contents.focus).toHaveBeenCalledTimes(1);
+    expect(h.addon.detach).toHaveBeenCalledTimes(detachCount);
+    expect(h.owners[1].dispose).not.toHaveBeenCalled(); expect(h.sendResyncRequest).not.toHaveBeenCalled();
+    expect(h.session.open(h.sender())).toMatchObject({ status: "shadow", reason: null, chatId: "chat", revision: 1 });
+    h.session.publish(h.sender(), activeSnapshot(2)); expect(h.owners[1].publish).toHaveBeenCalledTimes(2);
+    h.session.dispose();
+  });
+  test("native health timer is cleared on normal session teardown and retained ticks cannot revive it", () => {
+    const h = activeHarness(); h.start(); const tick = [...h.intervals][0];
+    const inspections = h.addon.inspect.mock.calls.length;
+    h.session.dispose(); expect(h.intervals.size).toBe(0); expect(h.clearIntervalFn).toHaveBeenCalledWith(tick);
+    tick.callback(); expect(h.addon.inspect).toHaveBeenCalledTimes(inspections);
+    expect(h.addon.detach).toHaveBeenCalledTimes(1); expect(h.intents).toHaveLength(0);
+  });
+  test("quit preparation waits already dispatched action callback separately from DOM preparation", async () => {
+    const h = activeHarness(); h.start(); h.emit(); const callback = h.intents[0]; let ready = false;
+    const wait = h.session.prepareExit({ requestId: "quit-1" }).then(() => { ready = true; });
+    await Promise.resolve(); await Promise.resolve(); expect(ready).toBe(false); expect(h.inspection().hidden).toBe(true);
+    h.session.complete(h.sender(), completion({ actionId: callback.actionId, nativeEditSequence: 0, composerRevision: 16 })); await wait;
+    h.session.abortExit({ requestId: "wrong" }); expect(h.inspection().hidden).toBe(true); expect(h.sendResyncRequest).not.toHaveBeenCalled();
+    expect(() => h.session.activate(h.sender(), request({ focus: false }))).toThrow("BLOCKED");
+    const visibilityCalls = h.addon.visibility.mock.calls.length;
+    h.session.abortExit({ requestId: "quit-1" });
+    // Abort may find the renderer's DOM already restored. Main must request
+    // the normal committed DOM-hide/activation transfer instead of exposing
+    // native controls independently and creating two editable presenters.
+    expect(h.inspection().hidden).toBe(true); expect(h.addon.visibility).toHaveBeenCalledTimes(visibilityCalls);
+    expect(h.sendResyncRequest).toHaveBeenCalledTimes(1);
+    const resync = protocol.validateResyncRequest(h.sendResyncRequest.mock.calls[0][0]);
+    expect(resync.windowEpoch).toBe(EPOCH); expect(resync.chatId).toBe("chat"); expect(resync.latestEditRevision).toBe(16);
+    h.session.activate(h.sender(), request({ focus: false })); expect(h.inspection().hidden).toBe(false);
+    h.session.abortExit({ requestId: "quit-1" }); expect(h.sendResyncRequest).toHaveBeenCalledTimes(1); h.session.dispose();
+  });
+  test("actual service exposes exactly three extra native handlers and independently admits async prepare", async () => {
+    const { createLiquidGlassService } = require("../../main/services/liquid_glass/service"); const { LIQUID_GLASS_CHANNELS: C } = require("../../shared/liquid_glass_channels");
+    const h = activeHarness(); h.session.dispose(); const handlers = new Map();
+    const app = new EventEmitter(); app.isPackaged = false; app.getAppPath = () => "/clone";
+    const sender = h.sender(); const window = new EventEmitter(); window.webContents = sender.sender; window.isDestroyed = () => false;
+    window.getContentBounds = window.getBounds = () => ({ x: 0, y: 0, width: 1280, height: 820 }); window.getNativeWindowHandle = () => Buffer.alloc(8);
+    const processObject = { platform: "darwin", arch: "arm64", env: { PUPU_LIQUID_GLASS: "native" }, getSystemVersion: () => "26.0" };
+    const service = createLiquidGlassService({ app, ipcMain: { handle: (key, method) => handlers.set(key, method), removeHandler: (key) => handlers.delete(key) }, getMainWindow: () => window, screen: { getDisplayMatching: () => ({ scaleFactor: 2 }) }, processObject, fs: { existsSync: () => true }, loader: () => h.addon, createEpoch: () => EPOCH });
+    expect(service.start()).toBe(true); expect(handlers.size).toBe(10); expect(handlers.has(C.DISPOSE)).toBe(false);
+    expect(handlers.get(C.HANDSHAKE)(sender).foregroundControls).toBe(true);
+    expect(() => handlers.get(C.ACTIVATE)(sender, { ...request({ focus: false }), extra: true })).toThrow("INVALID_PROTOCOL");
+    expect(handlers.get(C.SNAPSHOT)(sender, activeSnapshot()).status).toBe("shadow");
+    const prepared = await handlers.get(C.PREPARE)(sender, request()); expect(active.validateNativeReply(prepared).status.status).toBe("shadow");
+    await expect(handlers.get(C.PREPARE)(sender, request({ chatId: "old" }))).rejects.toThrow("STALE_CHAT");
+    service.dispose(); expect(handlers.size).toBe(0);
+  });
+});
