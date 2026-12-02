@@ -116,14 +116,14 @@ describe("SideMenu", () => {
     expect(toggle.style.left).toBe("14px");
   });
 
-  test("hides the Agents entry when both feature flags are disabled", () => {
+  test("shows the shipped Agents entry without feature flags", () => {
     renderSideMenu();
 
-    expect(screen.queryByText("Agents")).not.toBeInTheDocument();
+    expect(screen.getByText("Agents")).toBeInTheDocument();
   });
 
-  test("shows the Agents entry when only the agents flag is enabled", () => {
-    writeFeatureFlags({ enable_user_access_to_agents: true });
+  test("a retired false Agents override cannot hide its entry", () => {
+    writeFeatureFlags({ enable_user_access_to_agents: false });
 
     renderSideMenu();
 
@@ -408,11 +408,11 @@ describe("SideMenu", () => {
     act(() => setAgentsSidebarSearch(""));
   });
 
-  test("losing both flags while in the Agents pane goes back to the chat", () => {
+  test("the Agents pane stays open without feature flags", () => {
     const setAppMode = jest.fn();
 
     renderSideMenu({ appMode: "agents", setAppMode });
 
-    expect(setAppMode).toHaveBeenCalledWith("chat");
+    expect(setAppMode).not.toHaveBeenCalled();
   });
 });
