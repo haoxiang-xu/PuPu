@@ -44,6 +44,7 @@ export const REQUIRED_RUNTIME_PROTOCOLS = Object.freeze({
     "memory_toolkit",
     "memory_workspace",
     "provider_context_limit_recovery_v1",
+    "subagent_handoff_contract_v1",
     "tool_output_management_v1",
   ]),
   durable_interaction: Object.freeze([

@@ -6968,6 +6968,22 @@ class _WorkflowRecipeSubagentAgent:
         final_text = ""
         error_message = ""
         run_bundle = None
+        inherited_durability_runtime = None
+        if memory_v2_runtime_context is not None and any(
+            bool(getattr(getattr(module, "runtime", None), "provider_turns_enabled", False))
+            for module in self.spec.modules
+        ):
+            from unchain.agent.modules import DurabilityModule
+
+            durability_modules = tuple(
+                module for module in self.spec.modules
+                if isinstance(module, DurabilityModule)
+            )
+            if len(durability_modules) != 1:
+                raise RuntimeError(
+                    "recipe-ref Context V2 requires one inherited durability runtime"
+                )
+            inherited_durability_runtime = durability_modules[0].runtime
         try:
             for event in _stream_recipe_graph_events(
                 recipe=self.recipe,
@@ -6979,6 +6995,14 @@ class _WorkflowRecipeSubagentAgent:
                 cancel_event=None,
                 run_id_override=run_id,
                 runtime_context=runtime_context,
+                **(
+                    {"_execution_guard": _kwargs["_execution_guard"]}
+                    if _kwargs.get("_execution_guard") is not None else {}
+                ),
+                **(
+                    {"_durability_runtime": inherited_durability_runtime}
+                    if inherited_durability_runtime is not None else {}
+                ),
             ):
                 if callable(callback):
                     callback(event)
@@ -6996,6 +7020,11 @@ class _WorkflowRecipeSubagentAgent:
 
                         run_bundle = project_run_bundle(raw_bundle)
         except Exception as exc:
+            from unchain.durability import is_durable_persistence_failure
+            from unchain.subagents.types import SubagentWaitSignal
+
+            if isinstance(exc, SubagentWaitSignal) or is_durable_persistence_failure(exc):
+                raise
             error_message = str(exc)
 
         if error_message:
@@ -7006,6 +7035,8 @@ class _WorkflowRecipeSubagentAgent:
                     {"role": "assistant", "content": error_message},
                 ],
                 human_input_request=None,
+                error=error_message,
+                run_bundle=run_bundle,
             )
 
         return SimpleNamespace(
@@ -9347,6 +9378,8 @@ def _stream_recipe_graph_events(
     execution_token: Any = None,
     runtime_context=None,
     session_guard_owner_attempt_id: str = "",
+    _execution_guard=None,
+    _durability_runtime=None,
 ) -> Iterable[Dict[str, Any]]:
     if _UnchainAgent is None:
         raise RuntimeError("unchain agent is unavailable — check unchain installation")
@@ -9707,11 +9740,30 @@ def _stream_recipe_graph_events(
             "Durable interaction resume requires an active Context V2 recipe graph",
             status_code=422,
         )
-    memory_runtime, memory_manager = _resolve_memory_runtime(
-        options,
-        session_id=graph_execution_id,
-        memory_v2_admission=graph_memory_v2_admission,
-    )
+    if _durability_runtime is not None:
+        from unchain.memory import KernelMemoryRuntime
+
+        if (
+            not graph_memory_v2_admission.is_active
+            or _execution_guard is None
+            or type(_durability_runtime) is not KernelMemoryRuntime
+        ):
+            raise RuntimeError(
+                "inherited graph durability requires active admission and its execution guard"
+            )
+        memory_manager = _durability_runtime
+        memory_runtime = {
+            "kind": "v2_durability", "requested": True, "required": True,
+            "available": True, "reason": "", "durability_available": True,
+            "durability_reason": "", "legacy_context_available": False,
+            "legacy_context_reason": "",
+        }
+    else:
+        memory_runtime, memory_manager = _resolve_memory_runtime(
+            options,
+            session_id=graph_execution_id,
+            memory_v2_admission=graph_memory_v2_admission,
+        )
     durability_unavailable = bool(
         memory_runtime.get("required")
         and not memory_runtime.get("durability_available")
@@ -9974,8 +10026,17 @@ def _stream_recipe_graph_events(
         graph_bundle_started_at = _run_bundle_timestamp()
         materialize_graph_bundle = None
         try:
+            if _execution_guard is not None:
+                from unchain.execution import _borrow_execution_guard
+
+                # The graph owns only this borrowed view. Releasing a nested
+                # graph must never release the plugin's view or root lease.
+                execution_guard = _borrow_execution_guard(
+                    _execution_guard, session_id=graph_execution_id,
+                )
             if (
-                memory_manager is not None
+                execution_guard is None
+                and memory_manager is not None
                 and not graph_memory_v2_admission.is_active
                 and session_id
                 and str(run_id_override or "").strip()
