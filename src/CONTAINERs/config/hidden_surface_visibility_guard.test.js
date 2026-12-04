@@ -18,10 +18,18 @@
 // outside every hidden surface; each is listed in PORTAL_EXEMPT and must
 // still portal to document.body.
 //
+// Adding an exemption: only for an element that is portalled into
+// document.body (createPortal(..., document.body) or a root appended to it).
+// Add its file to PORTAL_EXEMPT with a regex that proves the portal, and a
+// comment saying where it portals. Anything rendered in place is not
+// exempt: drop the "visible" and let it inherit instead.
+//
 // The scan is whole-file over src, not per line, and the pattern test below
 // proves it catches the forms that leaked.
 import fs from "fs";
 import path from "path";
+import { render } from "@testing-library/react";
+import VariableSettings from "../../COMPONENTs/agents/pages/recipes_page/detail_panel/variable_settings";
 
 const ROOT = process.cwd();
 const SCAN_ROOT = "src";
@@ -38,9 +46,10 @@ const PORTAL_EXEMPT = {
 
 // style={{ visibility: cond ? "visible" : "hidden" }}, el.style.visibility =
 // "visible", and CSS text such as "visibility:visible" / "visibility: visible".
-// [^,;}\n] keeps a match inside one declaration.
+// [^,;}] keeps a match inside one declaration. Newlines are allowed on
+// purpose: a formatter can wrap the value onto the next line.
 const FORCED_VISIBLE = [
-  /visibility\s*[:=][^,;}\n]*["'`]visible["'`]/g,
+  /visibility\s*[:=][^,;}]*["'`]visible["'`]/g,
   /visibility\s*:\s*visible\b/g,
 ];
 
@@ -78,6 +87,10 @@ test("the pattern catches the forms that leaked and passes the fixed forms", () 
   expect(findForcedVisible('visibility: inAgents ? "hidden" : "visible",')).toHaveLength(1);
   expect(findForcedVisible('el.style.visibility = visible ? "visible" : "hidden";')).toHaveLength(1);
   expect(findForcedVisible('"[x]{visibility:visible;}"')).toHaveLength(1);
+  // formatter-wrapped value on the next line
+  expect(findForcedVisible('visibility:\n          active ? "visible" : "hidden",')).toHaveLength(1);
+  expect(findForcedVisible('el.style.visibility =\n  shown ? "visible" : "hidden";')).toHaveLength(1);
+  expect(findForcedVisible('visibility:\n          active ? undefined : "hidden",')).toHaveLength(0);
   expect(findForcedVisible('visibility: position ? undefined : "hidden",')).toHaveLength(0);
   expect(findForcedVisible('el.style.visibility = visible ? "" : "hidden";')).toHaveLength(0);
   expect(findForcedVisible('transition: "visibility 0.32s",')).toHaveLength(0);
@@ -113,4 +126,26 @@ test("no element rendered in place forces visibility: visible", () => {
     hits.forEach((hit) => offenders.push(`${rel}:${hit.line}  ${hit.text}`));
   });
   expect(offenders).toEqual([]);
+});
+
+// Runtime check alongside the static scan: a real in-place disclosure
+// (an Agents detail-panel section) opened inside a hidden surface must
+// compute hidden all the way down.
+test("an open detail-panel section inside a hidden surface computes hidden", () => {
+  const host = document.createElement("div");
+  host.style.visibility = "hidden";
+  document.body.appendChild(host);
+  render(
+    <VariableSettings id="v" testid="vs" expanded isDark={false} footer={<button>ok</button>}>
+      <span>body</span>
+    </VariableSettings>,
+    { container: host },
+  );
+  const all = host.querySelectorAll("*");
+  expect(all.length).toBeGreaterThan(3);
+  all.forEach((el) => {
+    expect(el.style.visibility).not.toBe("visible");
+    expect(window.getComputedStyle(el).visibility).toBe("hidden");
+  });
+  document.body.removeChild(host);
 });
