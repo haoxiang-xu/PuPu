@@ -165,6 +165,13 @@ def _initialize_vault_sink_transport() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "--mcp-node-security-proof":
+        if len(args) != 2:
+            return 2
+        # Offline, isolated package verification; no Flask/profile/keychain.
+        from mcp_node_security_proof import main as mcp_proof_main
+
+        return mcp_proof_main(args[1])
     if args and args[0] == "--crypto-runtime-proof":
         if len(args) != 1:
             return 2

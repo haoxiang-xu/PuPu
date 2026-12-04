@@ -13,9 +13,12 @@ import zlib from "node:zlib";
 import test from "node:test";
 
 const require = createRequire(import.meta.url);
-const tar = require("tar");
-const gypRequire = createRequire(require.resolve("node-gyp/package.json"));
-const compatibleTar = gypRequire("tar");
+const bundled = process.env.PUPU_TEST_CURATED_MCP_ROOT;
+const runtimeManifest = bundled && JSON.parse(fs.readFileSync(path.join(bundled, "manifest.json")));
+const dependencyRequire = bundled ? createRequire(path.resolve(bundled, path.dirname(runtimeManifest.runtimes.node.args_prefix[0]), "../package.json")) : require;
+const tar = dependencyRequire("tar");
+const gypRequire = createRequire(dependencyRequire.resolve("node-gyp/package.json"));
+const compatibleTar = bundled ? dependencyRequire("./pupu/tar-node-stream.cjs") : gypRequire("tar");
 const run = promisify(execFile);
 
 async function fixture(t) {
@@ -31,8 +34,14 @@ async function fixture(t) {
 }
 
 test("the real locked node-gyp resolves the first-party bridge over patched tar", () => {
-  assert.match(fs.realpathSync(gypRequire.resolve("tar")), /scripts[/\\]vendor[/\\]node-gyp-tar[/\\]index\.cjs$/);
-  assert.equal(compatibleTar.Parser, require("@pupu/patched-tar").Parser);
+  if (bundled) {
+    // The actual bundled install.js explicitly selects the same bridge.
+    assert.match(fs.readFileSync(gypRequire.resolve("./lib/install.js"), "utf8"), /require\('\.\.\/\.\.\/\.\.\/pupu\/tar-node-stream\.cjs'\)/);
+    assert.equal(compatibleTar.Parser, tar.Parser);
+  } else {
+    assert.match(fs.realpathSync(gypRequire.resolve("tar")), /scripts[/\\]vendor[/\\]node-gyp-tar[/\\]index\.cjs$/);
+    assert.equal(compatibleTar.Parser, require("@pupu/patched-tar").Parser);
+  }
 });
 
 test("stream extraction drains trailing response bytes before SHA completion", async (t) => {
@@ -110,7 +119,7 @@ for (const correctChecksum of [true, false]) {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     t.after(() => { server.closeAllConnections(); server.close(); });
     const devDir = path.join(f.root, "devdir");
-    const command = run(process.execPath, [require.resolve("node-gyp/bin/node-gyp.js"), "install", f.version,
+    const command = run(process.execPath, [dependencyRequire.resolve("node-gyp/bin/node-gyp.js"), "install", f.version,
       `--devdir=${devDir}`, `--dist-url=http://127.0.0.1:${server.address().port}`], {
       timeout: 20_000,
       env: { ...process.env, HTTP_PROXY: "", HTTPS_PROXY: "", ALL_PROXY: "", NO_PROXY: "127.0.0.1", npm_config_nodedir: "" },

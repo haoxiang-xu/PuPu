@@ -10,7 +10,7 @@
     "node": {
       "version": "v24.22.1",
       "curation": {
-        "schema_version": 1,
+        "schema_version": 2,
         "npm": {
           "version": "11.21.1",
           "url": "https://registry.npmjs.org/npm/-/npm-11.21.1.tgz",
@@ -24,7 +24,52 @@
           "sha256": "f9e1d0dd369c002f43770c6ee35942c8078e76d080a1e18e89113eef865f26ff",
           "archive": "ip-address-10.7.4.tgz",
           "expected_base_version": "10.7.2"
-        }
+        },
+        "packages": {
+          "tar": {
+            "version": "8.1.2",
+            "url": "https://registry.npmjs.org/tar/-/tar-8.1.2.tgz",
+            "sha256": "d19d40243adde72d5d9b12a608c86fd541570c2f074f3f55815f13f889ac7574",
+            "archive": "tar-8.1.2.tgz",
+            "expected_base_version": "7.5.22"
+          },
+          "glob": {
+            "version": "14.0.6",
+            "url": "https://registry.npmjs.org/glob/-/glob-14.0.6.tgz",
+            "sha256": "25783530017d408140b709492053f419379b272ecd6ec36b09e23b65bc2e7467",
+            "archive": "glob-14.0.6.tgz",
+            "expected_base_version": "13.0.6"
+          },
+          "minimatch": {
+            "version": "11.0.8",
+            "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.8.tgz",
+            "sha256": "1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a",
+            "archive": "minimatch-11.0.8.tgz",
+            "expected_base_version": "10.2.5"
+          },
+          "undici": {
+            "version": "6.29.1",
+            "url": "https://registry.npmjs.org/undici/-/undici-6.29.1.tgz",
+            "sha256": "29c4b8e0b2d86cb8795571c1959012ce057a14ecfd34858335f47c31e770a04f",
+            "archive": "undici-6.29.1.tgz",
+            "expected_base_version": "6.29.0"
+          },
+          "nonrecursive_glob_match": {
+            "version": "1.1.0",
+            "url": "https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz",
+            "sha256": "d8eab172188bcaa83b950160fcd7c0b9dc68f44f7c470660e5d7f4c8a437d658",
+            "archive": "nonrecursive-glob-match-1.1.0.tgz"
+          },
+          "path_scurry": {
+            "version": "3.0.0",
+            "url": "https://registry.npmjs.org/path-scurry/-/path-scurry-3.0.0.tgz",
+            "sha256": "28d5862f70595973f00d63bb219083d6ed7a28488685a73a1c3340ba55688675",
+            "archive": "path-scurry-3.0.0.tgz",
+            "expected_base_version": "2.0.2"
+          }
+        },
+        "crypto_guard_sha256": "a367bcd6fff809849b6db9d4f9b652ff0ba6bd68a40cb4f60a3aa8b5bda596f6",
+        "node_security_policy": "pupu-node-restricted-crypto-v1"
       },
       "default_env": {
         "NODE_USE_SYSTEM_CA": "1",
