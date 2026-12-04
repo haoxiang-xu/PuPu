@@ -19,6 +19,7 @@ MAX_ACTIONS = 12
 MAX_TYPE_CHARS = 8192
 MAX_DRAG_POINTS = 64
 MAX_DURATION_SECONDS = 5.0
+MAX_KEY_REPEAT = 100
 
 READ_ONLY_ACTIONS = frozenset(
     {"screenshot", "wait", "cursor_position", "locate"}
@@ -106,11 +107,28 @@ def _keys(value: Any) -> List[str]:
     return normalized
 
 
+# Anthropic click, drag and scroll members carry held modifier keys in
+# ``text`` (for example ``"shift"`` or ``"ctrl+shift"``).
+_MODIFIER_TEXT_ACTIONS = frozenset(
+    {
+        "left_click",
+        "right_click",
+        "middle_click",
+        "double_click",
+        "triple_click",
+        "left_click_drag",
+        "scroll",
+    }
+)
+
+
 def _legacy_action(arguments: Dict[str, Any]) -> Dict[str, Any]:
     action = str(arguments.get("action") or "").strip()
     coordinate = arguments.get("coordinate")
     start_coordinate = arguments.get("start_coordinate")
     keys = arguments.get("keys")
+    if keys is None and action in _MODIFIER_TEXT_ACTIONS:
+        keys = arguments.get("text") or None
     if action == "mouse_move":
         action = "move"
     if action in {"left_click", "right_click", "middle_click"}:
@@ -137,7 +155,10 @@ def _legacy_action(arguments: Dict[str, Any]) -> Dict[str, Any]:
             path.append(coordinate)
         return {"type": "drag", "path": path, "button": "left", "keys": keys}
     if action == "key":
-        return {"type": "keypress", "keys": arguments.get("text")}
+        keypress = {"type": "keypress", "keys": arguments.get("text")}
+        if arguments.get("repeat") is not None:
+            keypress["repeat"] = arguments.get("repeat")
+        return keypress
     if action == "left_mouse_down":
         return {"type": "mouse_button", "button": "left", "pressed": True}
     if action == "left_mouse_up":
@@ -167,7 +188,10 @@ def _normalize_action(raw: Any) -> Dict[str, Any]:
         action_type = "click"
         raw = {**raw, "clicks": 2}
     if action_type == "keypress":
-        return {"type": "keypress", "keys": _keys(raw.get("keys"))}
+        keypress = {"type": "keypress", "keys": _keys(raw.get("keys"))}
+        if raw.get("repeat") is not None:
+            keypress["repeat"] = raw.get("repeat")
+        return keypress
     if action_type == "hold_key":
         return {
             "type": "hold_key",
@@ -316,6 +340,18 @@ def validate_batch(
                 )
         if action_type in {"keypress", "hold_key"} and not action.get("keys"):
             raise ComputerControlError("invalid_keys", f"{action_type} requires keys", 400)
+        if action_type == "keypress" and "repeat" in action:
+            repeat = action.get("repeat")
+            if (
+                isinstance(repeat, bool)
+                or not isinstance(repeat, int)
+                or not 1 <= repeat <= MAX_KEY_REPEAT
+            ):
+                raise ComputerControlError(
+                    "invalid_repeat",
+                    f"repeat must be an integer from 1 to {MAX_KEY_REPEAT}",
+                    400,
+                )
         if action_type in {"wait", "hold_key"}:
             raw_duration = action.get("duration")
             duration = 1.0 if raw_duration is None else float(raw_duration)
@@ -344,6 +380,7 @@ def batch_requires_confirmation(batch: Dict[str, Any]) -> bool:
 
 __all__ = [
     "MAX_ACTIONS",
+    "MAX_KEY_REPEAT",
     "READ_ONLY_ACTIONS",
     "SCHEMA",
     "SUPPORTED_ACTIONS",

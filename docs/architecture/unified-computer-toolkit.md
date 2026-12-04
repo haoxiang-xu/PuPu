@@ -13,11 +13,17 @@ toolkit path as every other built-in toolkit.
 
 The toolkit uses the strongest supported protocol for the active provider:
 
-| Provider | Wire protocol | Release status |
-| --- | --- | --- |
-| Anthropic | `computer_20251124`, beta `computer-use-2025-11-24` | Stable route |
-| OpenAI | Responses built-in `{ "type": "computer" }` | Stable route |
-| Ollama | `pupu.local.click3.v1` function adapter | Explicit local Beta |
+| Provider | Models | Wire protocol | Release status |
+| --- | --- | --- | --- |
+| Anthropic | Opus/Sonnet/Haiku 5.5, Fable 5.2 | `computer_toolset_20260801`, no beta header | Stable route (#272) |
+| Anthropic | Sonnet 5, Opus 4.8–4.5, Sonnet 4.6 | `computer_20251124`, beta `computer-use-2025-11-24` | Stable route |
+| OpenAI | `gpt-5.6*`; GPT-6, 6.1, 6.2 Astra/Sol/Terra/Luna | Responses built-in `{ "type": "computer" }` | Stable route |
+| Ollama | `qwen3.5:4b*`, `llama3.2-vision:11b*` | `pupu.local.click3.v1` function adapter | Explicit local Beta |
+
+Model admission is closed: a model reaches a route only when it matches that
+row. The 5.5 models and Fable 5.2 reject `computer_20251124` on the Claude API,
+so they never fall through to the legacy row. `gpt-6-cyber` and other
+specialized variants without Computer use stay unsupported.
 
 Provider routing is strict. PuPu never silently falls back from a provider's
 native Computer protocol to the local adapter.
@@ -142,6 +148,57 @@ coordinates and returned screenshot pixels remain the same coordinate space.
 Native action names normalize to the shared protocol, including modifier keys,
 hold-key, and mouse-button state. `zoom` is intentionally unsupported in this
 release.
+
+## Anthropic tool-set adapter (`computer_toolset_20260801`)
+
+Claude Opus/Sonnet/Haiku 5.5 and Fable 5.2 receive the nameless tool set:
+
+```json
+{ "type": "computer_toolset_20260801", "configs": { "zoom": { "enabled": false } } }
+```
+
+It declares no display size and needs no beta header. Coordinates are the
+returned screenshot's pixel space, which is already this toolkit's contract;
+screenshots stay under the same long-edge budget (1,568 px), well below the
+tool set's 2,576 px / 4,784 visual-token limit. Zoom is disabled because this
+release has no zoom action.
+
+The model calls members as separate `tool_use` blocks (`name` is the member,
+`toolset_name` is `computer`, `input` has no `action`). Unchain folds each
+member into the host `computer` call and projects it back exactly:
+
+```text
+wire  {type: tool_use, id, name: "left_click", toolset_name: "computer", input: {coordinate, text}}
+host  ToolCall(name="computer", arguments={action: "left_click", coordinate, text, toolset_name: "computer"})
+```
+
+`toolset_name` inside the arguments is the only marker that projects a call
+back to member form. Every result echoes `toolset_name`; failed, denied or
+unsupported members are `is_error`. Members run in order and the first failure
+stops the turn: Unchain answers every later member of that turn with
+`Not executed: an earlier computer action in this turn failed.` without
+executing or confirming it. The skip is derived from the turn's durable result
+messages, so a resumed batch skips the same members.
+
+Closed admission: only the registered `computer` tool set is accepted. An
+unknown `toolset_name` fails when the response is parsed (before any host tool
+runs) and in the outbound Messages contract. Member input that contains the
+reserved `action` or `toolset_name` keys is rejected because the fold would be
+ambiguous.
+
+Member mapping: click, drag and scroll members carry held modifiers in `text`
+(`shift`, `ctrl+shift`, …), which become the canonical `keys`; `key.repeat`
+(1–100) presses the combo that many times; `left_mouse_down`/`left_mouse_up`
+map to `mouse_button`; `wait` and `hold_key` keep this release's five-second
+ceiling and fail closed above it.
+
+Privacy: the transcript sanitizer identifies a member by `toolset_name`, not by
+its member `name`. Screenshot results of member calls are stripped like any
+other Computer result, and typed text in a `type` member's `input` moves to the
+TTL media store; the stored member input never gains a host-only `action` key.
+
+Confirmation is per member: each mutating member is one batch of one action
+and gets its own confirmation; `screenshot` and `cursor_position` are exempt.
 
 ## OpenAI adapter
 
@@ -276,6 +333,8 @@ not block the Anthropic or OpenAI routes.
 - [x] Unified action schema and atomic validation
 - [x] Shared confirmation/execution path
 - [x] Anthropic native route
+- [x] Anthropic tool-set route for 5.5 models and Fable 5.2 (#272)
+- [x] OpenAI GPT-6 family admission (#272)
 - [x] OpenAI native route and replay/result support
 - [x] Ollama explicit probe and click3-derived adapter
 - [x] Catalog-native UI; synthetic option path removed

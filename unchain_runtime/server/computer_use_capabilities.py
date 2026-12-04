@@ -8,6 +8,7 @@ route is returned as unsupported and the toolkit is not mounted.
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict
 
 from computer_use_flag import (
@@ -16,13 +17,21 @@ from computer_use_flag import (
 )
 
 ANTHROPIC_PROTOCOL = "anthropic.computer_20251124"
+ANTHROPIC_TOOLSET_PROTOCOL = "anthropic.computer_toolset_20260801"
 OPENAI_PROTOCOL = "openai.responses.computer.v1"
 LOCAL_PROTOCOL = "pupu.local.click3.v1"
 
 OPENAI_COMPUTER_MODEL_PREFIXES = ("gpt-5.6",)
-# These models require computer_toolset_20260801 on the native Claude API.
-# In particular Sonnet 5.5 must not inherit the Sonnet 5 legacy-tool prefix.
+# GPT-6 family tiers whose model pages list Computer use (2026-12). Specialized
+# variants such as gpt-6-cyber list no tools and stay unsupported.
+_OPENAI_GPT6_COMPUTER_MODEL = re.compile(
+    r"^gpt-6(?:\.\d+)?-(?:astra|sol|terra|luna)(?:$|[-@])"
+)
+# On the native Claude API these models accept only computer_toolset_20260801
+# (no beta header); they must never inherit the legacy computer_20251124 tool
+# through a broader prefix such as ``claude-sonnet-5``.
 _ANTHROPIC_TOOLSET_ONLY_MODEL_PREFIXES = (
+    "claude-opus-5-5",
     "claude-sonnet-5-5",
     "claude-haiku-5-5",
     "claude-fable-5-2",
@@ -71,7 +80,13 @@ def resolve_computer_use_capability(provider: str, model: str) -> Dict[str, Any]
 
     if normalized_provider == "anthropic":
         if _matches_prefix(normalized_model, _ANTHROPIC_TOOLSET_ONLY_MODEL_PREFIXES):
-            return _unsupported()
+            return {
+                "supported": True,
+                "mode": "native",
+                "protocol": ANTHROPIC_TOOLSET_PROTOCOL,
+                "stability": "stable",
+                "reason": "",
+            }
         if not _matches_prefix(normalized_model, COMPUTER_USE_MODEL_PREFIXES):
             return _unsupported()
         return {
@@ -83,7 +98,10 @@ def resolve_computer_use_capability(provider: str, model: str) -> Dict[str, Any]
         }
 
     if normalized_provider == "openai":
-        if not _matches_prefix(normalized_model, OPENAI_COMPUTER_MODEL_PREFIXES):
+        if not (
+            _matches_prefix(normalized_model, OPENAI_COMPUTER_MODEL_PREFIXES)
+            or _OPENAI_GPT6_COMPUTER_MODEL.match(normalized_model)
+        ):
             return _unsupported()
         return {
             "supported": True,

@@ -29,6 +29,7 @@ for all real coordinate actions (proof in ``_resolve_display_dims``).
 from __future__ import annotations
 
 import base64
+import copy
 import time
 from typing import Any, Dict, List, Optional
 
@@ -54,6 +55,16 @@ from .screenshot import DEFAULT_MAX_LONG_EDGE
 # ``actions.ACTIONS`` names — so ``_normalize_action`` below translates.
 _ANTHROPIC_COMPUTER_TOOL_TYPE = "computer_20251124"
 _ANTHROPIC_COMPUTER_BETA = "computer-use-2025-11-24"
+# Claude Opus/Sonnet/Haiku 5.5 and Fable 5.2 accept only the tool set on the
+# native Claude API. It is nameless, takes no display size (coordinates are
+# the returned screenshot's pixel space, which is already this toolkit's
+# contract) and needs no beta header. Zoom stays off: this release has no
+# zoom action.
+_ANTHROPIC_TOOLSET_PROTOCOL = "anthropic.computer_toolset_20260801"
+_ANTHROPIC_TOOLSET_SPEC = {
+    "type": "computer_toolset_20260801",
+    "configs": {"zoom": {"enabled": False}},
+}
 _OPENAI_COMPUTER_TOOL_TYPE = "computer"
 _TOOL_NAME = "computer"
 
@@ -200,13 +211,16 @@ class ComputerToolkit(Toolkit):
         # still registers, but as a generic schema that reports unavailability —
         # no wasted beta header, no misleading predefined tool.
         if self._caps.get("screenshot"):
-            native_specs["anthropic"] = {
-                "type": _ANTHROPIC_COMPUTER_TOOL_TYPE,
-                "name": _TOOL_NAME,
-                "display_width_px": display_w,
-                "display_height_px": display_h,
-            }
-            required_betas["anthropic"] = [_ANTHROPIC_COMPUTER_BETA]
+            if self._protocol == _ANTHROPIC_TOOLSET_PROTOCOL:
+                native_specs["anthropic"] = copy.deepcopy(_ANTHROPIC_TOOLSET_SPEC)
+            else:
+                native_specs["anthropic"] = {
+                    "type": _ANTHROPIC_COMPUTER_TOOL_TYPE,
+                    "name": _TOOL_NAME,
+                    "display_width_px": display_w,
+                    "display_height_px": display_h,
+                }
+                required_betas["anthropic"] = [_ANTHROPIC_COMPUTER_BETA]
             native_specs["openai"] = {"type": _OPENAI_COMPUTER_TOOL_TYPE}
             native_specs["ollama"] = local_computer_tool_schema()
 
@@ -577,8 +591,20 @@ class ComputerToolkit(Toolkit):
         elif action_type == "type":
             params = {"text": action.get("text")}
         elif action_type == "keypress":
-            backend_action = "key"
-            params = {"text": "+".join(action.get("keys") or [])}
+            combo = "+".join(action.get("keys") or [])
+            result: Dict[str, Any] = {}
+            for _ in range(int(action.get("repeat") or 1)):
+                try:
+                    result = self._controller.act("key", text=combo)
+                except Exception as exc:
+                    message = getattr(exc, "message", None) or str(exc)
+                    code = getattr(exc, "code", None) or type(exc).__name__
+                    return self._text_result(
+                        action_type, message, ok=False, extra_caveats=[str(code)]
+                    )
+                if result.get("ok") is False:
+                    return result
+            return result
         elif action_type == "hold_key":
             params = {
                 "text": "+".join(action.get("keys") or []),
