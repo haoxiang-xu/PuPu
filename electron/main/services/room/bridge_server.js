@@ -1,0 +1,410 @@
+// Local Agent Bridge API v1 (#556 BC-002).
+//
+// A loopback-only HTTP server owned by Electron Main. External clients (an
+// active Codex/Claude chat, a reference CLI, later a background connector)
+// pair with a one-time invite code and then act ONLY as the member bound to
+// their credential, in that one room, with the operations granted at pairing.
+//
+// Defences applied before any route runs:
+// - bind 127.0.0.1 only; Host header must name that loopback origin;
+// - any Origin header is refused (browser CSRF / DNS rebinding);
+// - every route except /hello requires `Agent-Bridge-Version: 1`;
+// - request bodies are CLOSED JSON objects capped at 64 KiB.
+
+const { RoomError, invalid, forbidden } = require("./errors");
+const v = require("./validate");
+
+const PROTOCOL = "pupu.agent-bridge";
+const SUPPORTED_VERSIONS = Object.freeze([1]);
+const VERSION_HEADER = "agent-bridge-version";
+const BASE_PATH = "/agent-bridge/v1";
+const CAPABILITIES = Object.freeze(["read", "post", "ack", "presence", "long_poll"]);
+const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
+
+const createAgentBridgeServer = ({
+  store,
+  http,
+  fs,
+  path,
+  discoveryPath,
+  appVersion = "unknown",
+  host = "127.0.0.1",
+  logger = console,
+} = {}) => {
+  if (!store || !http || !fs || !path || !discoveryPath) {
+    throw new Error("createAgentBridgeServer: missing dependencies");
+  }
+
+  let server = null;
+  let port = null;
+  const waiters = new Set();
+
+  const limits = () => ({
+    body_bytes: v.LIMITS.BODY_BYTES,
+    text_bytes: v.LIMITS.TEXT_BYTES,
+    page_events: v.LIMITS.PAGE_EVENTS,
+    long_poll_seconds: v.LIMITS.LONG_POLL_SECONDS,
+    mentions: v.LIMITS.MENTIONS,
+  });
+
+  const endpoint = () => (port ? `http://${host}:${port}${BASE_PATH}` : null);
+
+  const send = (res, status, body) => {
+    if (res.writableEnded) return;
+    const json = JSON.stringify(body);
+    res.writeHead(status, {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Length": Buffer.byteLength(json),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    res.end(json);
+  };
+
+  const sendError = (res, error) => {
+    if (error instanceof RoomError) {
+      send(res, error.status, {
+        ok: false,
+        error: { code: error.code, message: error.message },
+      });
+      return;
+    }
+    logger.warn?.("[agent-bridge] internal error:", error?.code || error?.message);
+    send(res, 500, {
+      ok: false,
+      error: { code: "internal_error", message: "Agent Bridge internal error" },
+    });
+  };
+
+  const readBody = (req) =>
+    new Promise((resolve, reject) => {
+      const chunks = [];
+      let size = 0;
+      let failed = false;
+      req.on("data", (chunk) => {
+        if (failed) return;
+        size += chunk.length;
+        if (size > v.LIMITS.BODY_BYTES) {
+          failed = true;
+          reject(invalid("payload_too_large", `Body exceeds ${v.LIMITS.BODY_BYTES} bytes`));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      req.on("end", () => {
+        if (failed) return;
+        const raw = Buffer.concat(chunks).toString("utf8");
+        if (raw.trim() === "") {
+          resolve({});
+          return;
+        }
+        try {
+          resolve(JSON.parse(raw));
+        } catch (_error) {
+          reject(invalid("invalid_json", "Body is not valid JSON"));
+        }
+      });
+      req.on("error", reject);
+    });
+
+  const parseQuery = (url, allowed) => {
+    const out = {};
+    for (const [key, value] of url.searchParams) {
+      if (!allowed.includes(key)) {
+        throw invalid("unknown_field", `Unknown query parameter "${key}"`);
+      }
+      if (!/^\d{1,15}$/.test(value)) {
+        throw invalid("invalid_field", `${key} must be a non-negative integer`);
+      }
+      out[key] = Number(value);
+    }
+    return out;
+  };
+
+  const checkOrigin = (req) => {
+    if (req.headers.origin !== undefined) {
+      throw forbidden("forbidden_origin", "Browser-originated requests are refused");
+    }
+    const expected = new Set([`${host}:${port}`, `localhost:${port}`]);
+    if (!expected.has(String(req.headers.host || "").toLowerCase())) {
+      throw forbidden("forbidden_host", "Host header must name the loopback endpoint");
+    }
+  };
+
+  const checkVersion = (req) => {
+    const raw = req.headers[VERSION_HEADER];
+    if (!SUPPORTED_VERSIONS.includes(Number(raw)) || !/^\d+$/.test(String(raw))) {
+      throw new RoomError(
+        "unsupported_version",
+        `Send ${VERSION_HEADER}: one of ${SUPPORTED_VERSIONS.join(", ")} (call /hello to negotiate)`,
+        426,
+      );
+    }
+  };
+
+  const bearer = (req) => {
+    const header = req.headers.authorization;
+    if (typeof header !== "string") return null;
+    const match = /^Bearer (\S+)$/.exec(header);
+    return match ? match[1] : null;
+  };
+
+  const requireOperation = (actor, operation) => {
+    if (!actor.operations.includes(operation)) {
+      throw forbidden("operation_not_granted", `Credential does not grant "${operation}"`);
+    }
+  };
+
+  const requireSameRoom = (actor, roomId) => {
+    if (roomId !== actor.room_id) {
+      throw forbidden("wrong_room", "Credential is not valid for this room");
+    }
+  };
+
+  const waitForEvents = (res, roomId, after, seconds) =>
+    new Promise((resolve) => {
+      const waiter = { done: false };
+      const finish = () => {
+        if (waiter.done) return;
+        waiter.done = true;
+        clearTimeout(waiter.timer);
+        waiter.unsubscribe();
+        waiters.delete(waiter);
+        resolve();
+      };
+      waiter.finish = finish;
+      waiter.unsubscribe = store.onAppend((event) => {
+        if (event.room_id === roomId && (event.seq > after || event.seq === 0)) {
+          finish();
+        }
+      });
+      waiter.timer = setTimeout(finish, seconds * 1000);
+      // Fires when the client goes away (or the response completes).
+      res.on("close", finish);
+      waiters.add(waiter);
+    });
+
+  const routes = async (req, res, url) => {
+    const pathname = url.pathname;
+    if (!pathname.startsWith(`${BASE_PATH}/`)) {
+      throw new RoomError("not_found", "Unknown route", 404);
+    }
+    const route = pathname.slice(BASE_PATH.length);
+    const method = req.method;
+
+    if (method === "GET" && route === "/hello") {
+      parseQuery(url, []);
+      return {
+        protocol: PROTOCOL,
+        versions: SUPPORTED_VERSIONS,
+        server: { name: "PuPu", version: appVersion },
+        capabilities: CAPABILITIES,
+        unsupported: UNSUPPORTED,
+        limits: limits(),
+      };
+    }
+
+    checkVersion(req);
+
+    if (method === "POST" && route === "/pair") {
+      const body = await readBody(req);
+      v.closedObject(body, "pair request", ["code", "connector"], ["code", "connector"]);
+      const result = store.redeemInvite({ code: body.code, connector: body.connector });
+      return {
+        credential: result.credential,
+        room: { room_id: result.room.room_id, name: result.room.name },
+        member: result.member,
+        operations: result.operations,
+        discovery: discoveryPath,
+      };
+    }
+
+    // Authenticate before parsing any room-scoped input.
+    const actor = store.authenticate(bearer(req));
+
+    if (method === "GET" && route === "/me") {
+      parseQuery(url, []);
+      const room = store.getRoom(actor.room_id);
+      const me = store
+        .listMembers(actor.room_id)
+        .find((member) => member.member_id === actor.member_id);
+      return {
+        room: { room_id: room.room_id, name: room.name, last_seq: room.last_seq },
+        member: me,
+        operations: actor.operations,
+        cursor: store.getCursor(actor.room_id, actor.member_id),
+      };
+    }
+
+    if (method === "POST" && route === "/presence") {
+      requireOperation(actor, "presence");
+      const body = await readBody(req);
+      v.closedObject(body, "presence", ["state"]);
+      const state = body.state === undefined ? null : body.state;
+      if (state === "offline") {
+        throw invalid("invalid_field", "Use /disconnect to go offline");
+      }
+      return { member: store.touchPresence(actor.room_id, actor.member_id, state) };
+    }
+
+    if (method === "POST" && route === "/disconnect") {
+      const body = await readBody(req);
+      v.closedObject(body, "disconnect", []);
+      return {
+        member: store.touchPresence(actor.room_id, actor.member_id, "offline"),
+      };
+    }
+
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack)$/.exec(route);
+    if (!match) throw new RoomError("not_found", "Unknown route", 404);
+    const roomId = decodeURIComponent(match[1]);
+    requireSameRoom(actor, roomId);
+    const resource = match[2];
+
+    if (method === "GET" && resource === "members") {
+      requireOperation(actor, "read");
+      parseQuery(url, []);
+      return { members: store.listMembers(roomId) };
+    }
+
+    if (method === "GET" && resource === "events") {
+      requireOperation(actor, "read");
+      const query = parseQuery(url, ["after", "limit", "wait"]);
+      const after =
+        query.after !== undefined ? query.after : store.getCursor(roomId, actor.member_id);
+      const limit = query.limit !== undefined ? query.limit : v.LIMITS.PAGE_EVENTS;
+      const wait = query.wait !== undefined ? query.wait : 0;
+      v.integer(wait, "wait", { min: 0, max: v.LIMITS.LONG_POLL_SECONDS });
+      let page = store.readEvents(roomId, { after, limit });
+      if (page.events.length === 0 && wait > 0) {
+        await waitForEvents(res, roomId, after, wait);
+        // Re-authenticate: the credential may have been revoked (or the room
+        // deleted) while this request was parked.
+        store.authenticate(bearer(req));
+        page = store.readEvents(roomId, { after, limit });
+      }
+      return page;
+    }
+
+    if (method === "POST" && resource === "messages") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      const result = store.postMessage(roomId, actor.member_id, body);
+      return result;
+    }
+
+    if (method === "POST" && resource === "ack") {
+      requireOperation(actor, "ack");
+      const body = await readBody(req);
+      v.closedObject(body, "ack", ["cursor"], ["cursor"]);
+      return store.ack(roomId, actor.member_id, body.cursor);
+    }
+
+    throw new RoomError("method_not_allowed", "Method not allowed", 405);
+  };
+
+  const handle = async (req, res) => {
+    try {
+      checkOrigin(req);
+      const url = new URL(req.url, `http://${host}:${port}`);
+      const result = await routes(req, res, url);
+      send(res, 200, { ok: true, ...result });
+    } catch (error) {
+      sendError(res, error);
+    }
+  };
+
+  const writeDiscovery = () => {
+    const dir = path.dirname(discoveryPath);
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const tmp = `${discoveryPath}.tmp`;
+    fs.writeFileSync(
+      tmp,
+      JSON.stringify(
+        {
+          protocol: PROTOCOL,
+          versions: SUPPORTED_VERSIONS,
+          endpoint: endpoint(),
+          port,
+          pid: process.pid,
+          started_at: new Date().toISOString(),
+        },
+        null,
+        2,
+      ),
+      { mode: 0o600 },
+    );
+    fs.renameSync(tmp, discoveryPath);
+  };
+
+  const removeDiscovery = () => {
+    try {
+      fs.unlinkSync(discoveryPath);
+    } catch (_error) {
+      // Already absent.
+    }
+  };
+
+  const listenOn = (candidate) =>
+    new Promise((resolve, reject) => {
+      const instance = http.createServer((req, res) => {
+        void handle(req, res);
+      });
+      instance.requestTimeout = (v.LIMITS.LONG_POLL_SECONDS + 10) * 1000;
+      instance.once("error", reject);
+      instance.listen(candidate, host, () => {
+        instance.removeListener("error", reject);
+        resolve(instance);
+      });
+    });
+
+  const start = async ({ preferredPort = 0 } = {}) => {
+    if (server) return status();
+    try {
+      server = await listenOn(preferredPort);
+    } catch (error) {
+      if (preferredPort && error && error.code === "EADDRINUSE") {
+        server = await listenOn(0);
+      } else {
+        throw error;
+      }
+    }
+    port = server.address().port;
+    writeDiscovery();
+    return status();
+  };
+
+  const stop = async () => {
+    for (const waiter of [...waiters]) waiter.finish();
+    removeDiscovery();
+    if (!server) return status();
+    const instance = server;
+    server = null;
+    port = null;
+    await new Promise((resolve) => {
+      instance.close(() => resolve());
+      instance.closeAllConnections?.();
+    });
+    return status();
+  };
+
+  const status = () => ({
+    running: Boolean(server),
+    protocol: PROTOCOL,
+    versions: SUPPORTED_VERSIONS,
+    endpoint: endpoint(),
+    port,
+  });
+
+  return { start, stop, status };
+};
+
+module.exports = {
+  createAgentBridgeServer,
+  PROTOCOL,
+  SUPPORTED_VERSIONS,
+  VERSION_HEADER,
+  BASE_PATH,
+  CAPABILITIES,
+  UNSUPPORTED,
+};

@@ -1,0 +1,225 @@
+// #556 BC-001 (Main side): renderer <-> Main room IPC.
+
+const path = require("path");
+const os = require("os");
+const fs = require("fs");
+const http = require("http");
+const v8 = require("v8");
+
+// jest 27's node env has no global structuredClone; v8 serialization is the
+// same structured-clone algorithm Electron IPC uses.
+const clone = (value) => v8.deserialize(v8.serialize(value));
+
+let sqlite = null;
+try {
+  sqlite = require("node:sqlite");
+} catch (_error) {
+  sqlite = null;
+}
+if (!sqlite && typeof process.getBuiltinModule === "function") {
+  try {
+    sqlite = process.getBuiltinModule("node:sqlite");
+  } catch (_error) {
+    sqlite = null;
+  }
+}
+const describeIfSqlite = sqlite ? describe : describe.skip;
+
+const { CHANNELS } = require("../../shared/channels");
+const { createRoomService } = require("../../main/services/room/service");
+const {
+  registerRoomHandlers,
+  ROOM_INVOKE_CHANNELS,
+} = require("../../main/services/room/register_handlers");
+const { createRoomBridge } = require("../../preload/bridges/room_bridge");
+
+const makeIpcPair = () => {
+  const handlers = new Map();
+  const ipcMain = {
+    handle: (channel, fn) => {
+      if (handlers.has(channel)) throw new Error(`duplicate handler ${channel}`);
+      handlers.set(channel, fn);
+    },
+  };
+  const calls = [];
+  const ipcRenderer = {
+    invoke: async (channel, payload) => {
+      calls.push({ channel, payload });
+      const fn = handlers.get(channel);
+      if (!fn) throw new Error(`No handler registered for '${channel}'`);
+      // Electron structured-clones across the boundary.
+      return clone(await fn({}, clone(payload)));
+    },
+  };
+  return { ipcMain, ipcRenderer, handlers, calls };
+};
+
+describe("room channel parity", () => {
+  test("every ROOM channel has exactly one handler and nothing else is registered", () => {
+    const { ipcMain, handlers } = makeIpcPair();
+    const ops = new Proxy({}, { get: () => () => null });
+    registerRoomHandlers({ ipcMain, roomService: { ops } });
+    expect([...handlers.keys()].sort()).toEqual(Object.values(CHANNELS.ROOM).sort());
+    expect([...ROOM_INVOKE_CHANNELS].sort()).toEqual(Object.values(CHANNELS.ROOM).sort());
+  });
+
+  test("the preload bridge only uses ROOM channels and always sends the v1 schema", async () => {
+    const { ipcMain, ipcRenderer, calls } = makeIpcPair();
+    const ops = new Proxy({}, { get: () => () => ({}) });
+    registerRoomHandlers({ ipcMain, roomService: { ops } });
+    const api = createRoomBridge(ipcRenderer);
+    for (const name of Object.keys(api)) {
+      await api[name]("room_000000000000000000000000", "mem_000000000000000000000000", {});
+    }
+    const used = new Set(calls.map((c) => c.channel));
+    expect([...used].sort()).toEqual(Object.values(CHANNELS.ROOM).sort());
+    for (const call of calls) expect(call.payload.schema).toBe("pupu.room.v1");
+  });
+});
+
+describeIfSqlite("room IPC against the real service", () => {
+  let dir;
+  let service;
+  let api;
+  let rendererPayloads;
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-ipc-"));
+    service = createRoomService({
+      app: { getPath: () => dir, getAppPath: () => dir, getVersion: () => "t" },
+      fs,
+      path,
+      sqlite,
+      http,
+    });
+    await service.init();
+    const pair = makeIpcPair();
+    registerRoomHandlers({ ipcMain: pair.ipcMain, roomService: service });
+    api = createRoomBridge(pair.ipcRenderer);
+    rendererPayloads = [];
+    const original = pair.ipcRenderer.invoke;
+    pair.ipcRenderer.invoke = async (channel, payload) => {
+      const response = await original(channel, payload);
+      rendererPayloads.push(JSON.stringify(response));
+      return response;
+    };
+  });
+
+  afterEach(() => {
+    service.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const rejectCode = async (promise) => {
+    try {
+      await promise;
+    } catch (error) {
+      return error.code;
+    }
+    throw new Error("expected rejection");
+  };
+
+  test("renderer posts only as the owner and errors keep their stable code", async () => {
+    const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
+    const { member } = await api.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Codex",
+      platform: "codex",
+      management: "external",
+    });
+    const posted = await api.postMessage(room.room_id, {
+      client_message_id: "r-1",
+      text: "@Codex hi",
+      mentions: [member.member_id],
+    });
+    expect(posted.event.sender_member_id).toBe(room.owner_member_id);
+    expect(
+      await rejectCode(
+        api.postMessage(room.room_id, {
+          client_message_id: "r-2",
+          text: "spoof",
+          sender_member_id: member.member_id,
+        }),
+      ),
+    ).toBe("unknown_field");
+    expect(await rejectCode(api.renameRoom("room_bad", "x"))).toBe("invalid_field");
+    expect(await rejectCode(api.issueInvite(room.room_id, member.member_id))).toBe(
+      "agent_bridge_disabled",
+    );
+  });
+
+  test("envelopes are closed and versioned", async () => {
+    const handler = (op) => service.ops[op];
+    const call = async (op, payload) => {
+      try {
+        await handler(op)(payload);
+      } catch (error) {
+        return error.code;
+      }
+      return "ok";
+    };
+    expect(await call("listRooms", {})).toBe("missing_field");
+    expect(await call("listRooms", { schema: "pupu.room.v2" })).toBe("unsupported_schema");
+    expect(await call("listRooms", { schema: "pupu.room.v1", extra: 1 })).toBe("unknown_field");
+    expect(await call("listRooms", { schema: "pupu.room.v1" })).toBe("ok");
+    expect(await call("listRooms", null)).toBe("invalid_payload");
+  });
+
+  test("the renderer sees a one-time invite code but never a connector credential", async () => {
+    await api.setBridgeEnabled(true);
+    const { room } = await api.createRoom({ name: "Room" });
+    const { member } = await api.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Codex",
+      platform: "codex",
+      management: "external",
+    });
+    const invite = await api.issueInvite(room.room_id, member.member_id);
+    expect(invite.code).toMatch(/^pupu-inv-/);
+    expect(invite.instruction).toContain("single-use");
+    expect(invite.instruction).toContain("cannot wake this chat");
+    // Redeem out-of-band (as a connector would), then read everything back.
+    service._getStore().redeemInvite({ code: invite.code, connector: { id: "c", name: "c" } });
+    await api.listInvites(room.room_id);
+    await api.listMembers(room.room_id);
+    await api.readEvents(room.room_id);
+    await api.getBridgeStatus();
+    for (const payload of rendererPayloads) {
+      expect(payload).not.toMatch(/pupu-agt-/);
+    }
+  });
+
+  test("bridge enablement persists across a restart", async () => {
+    await api.setBridgeEnabled(true);
+    service.close();
+    service = createRoomService({
+      app: { getPath: () => dir, getAppPath: () => dir, getVersion: () => "t" },
+      fs,
+      path,
+      sqlite,
+      http,
+    });
+    await service.init();
+    expect(service.bridgeStatus().running).toBe(true);
+  });
+
+  test("a broken rooms.db degrades rooms only", async () => {
+    service.close();
+    fs.writeFileSync(path.join(dir, "rooms.db"), "this is not sqlite");
+    service = createRoomService({
+      app: { getPath: () => dir, getAppPath: () => dir, getVersion: () => "t" },
+      fs,
+      path,
+      sqlite,
+      http,
+    });
+    await expect(service.init()).resolves.toBeUndefined();
+    let code = null;
+    try {
+      service.ops.listRooms({ schema: "pupu.room.v1" });
+    } catch (error) {
+      code = error.code;
+    }
+    expect(code).toBe("room_storage_unavailable");
+  });
+});

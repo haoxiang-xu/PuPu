@@ -1,0 +1,1038 @@
+// Multi-participant room authority (#556, slice S1).
+//
+// rooms.db is a NEW SQLite file owned by Electron Main. It never shares
+// tables or a connection with chats.db: chat storage V3 keeps its frozen
+// replace-messages protocol, and a room is not a reinterpreted 1:1 chat.
+//
+// Every state change appends to `room_events` with a per-room, gapless,
+// monotonic `seq` assigned inside the same transaction that changes the
+// projection tables (rooms / members / invites / credentials). Events are
+// never updated or deleted except by an explicit owner room deletion, which
+// purges the whole room.
+//
+// Secrets (invite codes, connector credentials) are stored only as SHA-256
+// hashes. A plaintext credential is returned exactly once, to the connector
+// that redeemed the invite.
+
+const crypto = require("crypto");
+const { createChatDb } = require("../chat_storage/db");
+const {
+  invalid,
+  unauthorized,
+  forbidden,
+  notFound,
+  conflict,
+  gone,
+} = require("./errors");
+const v = require("./validate");
+
+const SCHEMA_VERSION = 1;
+const ROOM_EVENT_SCHEMA = "pupu.room.v1";
+const DEFAULT_INVITE_TTL_MS = 10 * 60 * 1000;
+const MAX_INVITE_TTL_MS = 60 * 60 * 1000;
+const PRESENCE_STALE_MS = 90 * 1000;
+const AGENT_OPERATIONS = Object.freeze(["read", "post", "ack", "presence"]);
+const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status"]);
+const MEMBER_KINDS = Object.freeze(["human", "agent"]);
+const AGENT_MANAGEMENT = Object.freeze(["external", "managed"]);
+const PRESENCE_STATES = Object.freeze(["online", "idle", "offline"]);
+const INVITE_CODE_PREFIX = "pupu-inv-";
+const CREDENTIAL_PREFIX = "pupu-agt-";
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS rooms (
+  room_id         TEXT PRIMARY KEY,
+  name            TEXT NOT NULL,
+  owner_member_id TEXT NOT NULL,
+  last_seq        INTEGER NOT NULL,
+  created_at      INTEGER NOT NULL,
+  updated_at      INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS members (
+  member_id    TEXT PRIMARY KEY,
+  room_id      TEXT NOT NULL,
+  kind         TEXT NOT NULL,
+  role         TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  name_key     TEXT NOT NULL,
+  avatar       TEXT,
+  platform     TEXT,
+  management   TEXT,
+  status       TEXT NOT NULL,
+  presence     TEXT NOT NULL,
+  last_seen_at INTEGER,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_members_room ON members(room_id);
+
+CREATE TABLE IF NOT EXISTS room_events (
+  room_id           TEXT NOT NULL,
+  seq               INTEGER NOT NULL,
+  event_id          TEXT NOT NULL UNIQUE,
+  type              TEXT NOT NULL,
+  sender_member_id  TEXT,
+  client_message_id TEXT,
+  digest            TEXT,
+  payload           TEXT NOT NULL,
+  created_at        INTEGER NOT NULL,
+  PRIMARY KEY (room_id, seq)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_room_events_idempotency
+  ON room_events(room_id, sender_member_id, client_message_id)
+  WHERE client_message_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS invites (
+  invite_id   TEXT PRIMARY KEY,
+  code_hash   TEXT NOT NULL UNIQUE,
+  room_id     TEXT NOT NULL,
+  member_id   TEXT NOT NULL,
+  operations  TEXT NOT NULL,
+  issued_at   INTEGER NOT NULL,
+  expires_at  INTEGER NOT NULL,
+  redeemed_at INTEGER,
+  revoked_at  INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_invites_room ON invites(room_id);
+
+CREATE TABLE IF NOT EXISTS credentials (
+  token_hash TEXT PRIMARY KEY,
+  room_id    TEXT NOT NULL,
+  member_id  TEXT NOT NULL,
+  invite_id  TEXT NOT NULL,
+  connector  TEXT NOT NULL,
+  operations TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  revoked_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_credentials_member ON credentials(member_id);
+
+CREATE TABLE IF NOT EXISTS cursors (
+  room_id    TEXT NOT NULL,
+  member_id  TEXT NOT NULL,
+  acked_seq  INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (room_id, member_id)
+);
+`;
+
+const sha256 = (value) =>
+  crypto.createHash("sha256").update(value, "utf8").digest("hex");
+const randomHex = (bytes) => crypto.randomBytes(bytes).toString("hex");
+const newId = (prefix) => `${prefix}_${randomHex(12)}`;
+const newSecret = (prefix) =>
+  `${prefix}${crypto.randomBytes(32).toString("base64url")}`;
+const nameKey = (name) => name.normalize("NFKC").trim().toLowerCase();
+
+const canonicalJson = (value) => {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (value && typeof value === "object") {
+    return `{${Object.keys(value)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value === undefined ? null : value);
+};
+
+const parseOperations = (raw) => {
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed) ? parsed : [];
+};
+
+const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
+  if (!dbPath || !sqlite) {
+    throw new Error("createRoomStore: missing dependencies");
+  }
+
+  const db = createChatDb({ dbPath, sqlite });
+  db.exec(SCHEMA_SQL);
+  const versionRow = db
+    .prepare("SELECT value FROM meta WHERE key = 'schema_version'")
+    .get();
+  if (!versionRow) {
+    db.prepare(
+      "INSERT INTO meta(key, value) VALUES ('schema_version', ?)",
+    ).run(String(SCHEMA_VERSION));
+  } else if (Number(versionRow.value) !== SCHEMA_VERSION) {
+    // Fail closed: a newer (or corrupt) store must not be silently rewritten
+    // by an older build.
+    db.close();
+    const error = new Error(
+      `rooms.db schema_version ${versionRow.value} is not supported (expected ${SCHEMA_VERSION})`,
+    );
+    error.code = "room_schema_unsupported";
+    throw error;
+  }
+
+  const listeners = new Set();
+  let closed = false;
+
+  const notify = (roomId, seq) => {
+    for (const listener of [...listeners]) {
+      try {
+        listener({ room_id: roomId, seq });
+      } catch (_error) {
+        // A listener failure must not undo a committed append.
+      }
+    }
+  };
+
+  /* ---------- projections ---------- */
+
+  const memberProjection = (row, at = now()) => {
+    if (!row) return null;
+    const live =
+      row.status === "active" &&
+      row.presence !== "offline" &&
+      Number.isFinite(row.last_seen_at) &&
+      at - row.last_seen_at <= PRESENCE_STALE_MS;
+    return {
+      member_id: row.member_id,
+      kind: row.kind,
+      role: row.role,
+      display_name: row.display_name,
+      avatar: row.avatar ?? null,
+      platform: row.platform ?? null,
+      management: row.management ?? null,
+      status: row.status,
+      presence: row.kind === "agent" ? (live ? row.presence : "offline") : null,
+      last_seen_at: row.last_seen_at ?? null,
+      created_at: row.created_at,
+    };
+  };
+
+  const roomProjection = (row) =>
+    row
+      ? {
+          room_id: row.room_id,
+          name: row.name,
+          owner_member_id: row.owner_member_id,
+          last_seq: row.last_seq,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+        }
+      : null;
+
+  const eventProjection = (row) => ({
+    schema: ROOM_EVENT_SCHEMA,
+    room_id: row.room_id,
+    seq: row.seq,
+    event_id: row.event_id,
+    type: row.type,
+    sender_member_id: row.sender_member_id ?? null,
+    client_message_id: row.client_message_id ?? null,
+    payload: JSON.parse(row.payload),
+    created_at: row.created_at,
+  });
+
+  const inviteProjection = (row, at = now()) => {
+    let state = "pending";
+    if (row.revoked_at) state = "revoked";
+    else if (row.redeemed_at) state = "redeemed";
+    else if (at >= row.expires_at) state = "expired";
+    return {
+      invite_id: row.invite_id,
+      member_id: row.member_id,
+      operations: parseOperations(row.operations),
+      issued_at: row.issued_at,
+      expires_at: row.expires_at,
+      redeemed_at: row.redeemed_at ?? null,
+      revoked_at: row.revoked_at ?? null,
+      state,
+    };
+  };
+
+  /* ---------- internal reads ---------- */
+
+  const roomRow = (roomId) =>
+    db.prepare("SELECT * FROM rooms WHERE room_id = ?").get(roomId);
+  const requireRoom = (roomId) => {
+    const row = roomRow(v.id(roomId, "room"));
+    if (!row) throw notFound("room_not_found", "Room does not exist");
+    return row;
+  };
+  const memberRow = (roomId, memberId) =>
+    db
+      .prepare("SELECT * FROM members WHERE room_id = ? AND member_id = ?")
+      .get(roomId, memberId);
+  const requireActiveMember = (roomId, memberId) => {
+    const row = memberRow(roomId, v.id(memberId, "member"));
+    if (!row) throw notFound("member_not_found", "Member is not in this room");
+    if (row.status !== "active") {
+      throw forbidden("member_removed", "Member has been removed");
+    }
+    return row;
+  };
+
+  const assertUniqueName = (roomId, key, exceptMemberId = null) => {
+    const clash = db
+      .prepare(
+        `SELECT member_id FROM members
+          WHERE room_id = ? AND name_key = ? AND status = 'active'
+            AND member_id IS NOT ?`,
+      )
+      .get(roomId, key, exceptMemberId);
+    if (clash) {
+      throw conflict(
+        "display_name_taken",
+        "Another active member already uses this display name",
+      );
+    }
+  };
+
+  /* ---------- the only write path for events ---------- */
+
+  const appendEvent = (
+    roomId,
+    { type, sender = null, payload, clientMessageId = null, digest = null },
+  ) => {
+    const room = roomRow(roomId);
+    const seq = room.last_seq + 1;
+    const at = now();
+    const eventId = newId("evt");
+    db.prepare(
+      `INSERT INTO room_events
+         (room_id, seq, event_id, type, sender_member_id, client_message_id,
+          digest, payload, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      roomId,
+      seq,
+      eventId,
+      type,
+      sender,
+      clientMessageId,
+      digest,
+      JSON.stringify(payload),
+      at,
+    );
+    db.prepare(
+      "UPDATE rooms SET last_seq = ?, updated_at = ? WHERE room_id = ?",
+    ).run(seq, at, roomId);
+    return seq;
+  };
+
+  // Runs `fn` in one transaction and notifies long-poll waiters only after
+  // COMMIT, so a reader never observes an event that could still roll back.
+  const writeTx = (roomIdForNotify, fn) => {
+    if (closed) throw new Error("room store is closed");
+    const before = roomIdForNotify ? roomRow(roomIdForNotify)?.last_seq : null;
+    const result = db.tx(fn);
+    const roomId =
+      roomIdForNotify || (result && result.__notifyRoomId) || null;
+    if (roomId) {
+      const after = roomRow(roomId)?.last_seq;
+      if (after !== undefined && after !== before) notify(roomId, after);
+    }
+    return result;
+  };
+
+  /* ---------- rooms ---------- */
+
+  const createRoom = ({ name, ownerDisplayName = "Owner" }) => {
+    const roomName = v.displayName(name, "name");
+    const ownerName = v.displayName(ownerDisplayName, "owner_display_name");
+    const roomId = newId("room");
+    const ownerId = newId("mem");
+    const at = now();
+    writeTx(null, () => {
+      db.prepare(
+        `INSERT INTO rooms(room_id, name, owner_member_id, last_seq, created_at, updated_at)
+         VALUES (?, ?, ?, 0, ?, ?)`,
+      ).run(roomId, roomName, ownerId, at, at);
+      db.prepare(
+        `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
+           avatar, platform, management, status, presence, last_seen_at, created_at, updated_at)
+         VALUES (?, ?, 'human', 'owner', ?, ?, NULL, NULL, NULL, 'active', 'offline', NULL, ?, ?)`,
+      ).run(ownerId, roomId, ownerName, nameKey(ownerName), at, at);
+      appendEvent(roomId, {
+        type: "room.created",
+        sender: ownerId,
+        payload: { name: roomName },
+      });
+      appendEvent(roomId, {
+        type: "member.added",
+        sender: ownerId,
+        payload: { member: memberProjection(memberRow(roomId, ownerId), at) },
+      });
+      return { __notifyRoomId: roomId };
+    });
+    return {
+      room: roomProjection(roomRow(roomId)),
+      owner: memberProjection(memberRow(roomId, ownerId)),
+    };
+  };
+
+  const listRooms = () =>
+    db
+      .prepare("SELECT * FROM rooms ORDER BY updated_at DESC, room_id ASC")
+      .all()
+      .map(roomProjection);
+
+  const getRoom = (roomId) => roomProjection(requireRoom(roomId));
+
+  const renameRoom = (roomId, name) => {
+    const room = requireRoom(roomId);
+    const roomName = v.displayName(name, "name");
+    writeTx(room.room_id, () => {
+      db.prepare("UPDATE rooms SET name = ? WHERE room_id = ?").run(
+        roomName,
+        room.room_id,
+      );
+      appendEvent(room.room_id, {
+        type: "room.renamed",
+        sender: room.owner_member_id,
+        payload: { name: roomName },
+      });
+    });
+    return getRoom(room.room_id);
+  };
+
+  const deleteRoom = (roomId) => {
+    const room = requireRoom(roomId);
+    db.tx(() => {
+      for (const table of [
+        "room_events",
+        "members",
+        "invites",
+        "credentials",
+        "cursors",
+      ]) {
+        db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
+      }
+      db.prepare("DELETE FROM rooms WHERE room_id = ?").run(room.room_id);
+    });
+    // Wake long-pollers so they observe the room is gone instead of hanging.
+    notify(room.room_id, 0);
+    return { room_id: room.room_id, deleted: true };
+  };
+
+  /* ---------- members ---------- */
+
+  const listMembers = (roomId) => {
+    const room = requireRoom(roomId);
+    const at = now();
+    return db
+      .prepare(
+        "SELECT * FROM members WHERE room_id = ? ORDER BY created_at ASC, member_id ASC",
+      )
+      .all(room.room_id)
+      .map((row) => memberProjection(row, at));
+  };
+
+  const addMember = (roomId, input) => {
+    const room = requireRoom(roomId);
+    v.closedObject(
+      input,
+      "member",
+      ["kind", "display_name", "avatar", "platform", "management"],
+      ["kind", "display_name"],
+    );
+    const kind = v.oneOf(input.kind, "kind", MEMBER_KINDS);
+    const name = v.displayName(input.display_name);
+    const avatar =
+      input.avatar === undefined || input.avatar === null
+        ? null
+        : v.text(input.avatar, "avatar", { maxChars: v.LIMITS.AVATAR_CHARS });
+    let platform = null;
+    let management = null;
+    if (kind === "agent") {
+      if (input.platform === undefined || input.management === undefined) {
+        throw invalid(
+          "missing_field",
+          "An agent member requires platform and management",
+        );
+      }
+      platform = v.text(input.platform, "platform", {
+        maxChars: v.LIMITS.PLATFORM_CHARS,
+      });
+      if (!/^[a-z0-9][a-z0-9._-]*$/.test(platform)) {
+        throw invalid("invalid_field", "platform must be a lowercase slug");
+      }
+      management = v.oneOf(input.management, "management", AGENT_MANAGEMENT);
+    } else if (input.platform !== undefined || input.management !== undefined) {
+      throw invalid(
+        "invalid_field",
+        "A human member cannot declare platform or management",
+      );
+    }
+    const key = nameKey(name);
+    const memberId = newId("mem");
+    const at = now();
+    writeTx(room.room_id, () => {
+      assertUniqueName(room.room_id, key);
+      db.prepare(
+        `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
+           avatar, platform, management, status, presence, last_seen_at, created_at, updated_at)
+         VALUES (?, ?, ?, 'member', ?, ?, ?, ?, ?, 'active', 'offline', NULL, ?, ?)`,
+      ).run(
+        memberId,
+        room.room_id,
+        kind,
+        name,
+        key,
+        avatar,
+        platform,
+        management,
+        at,
+        at,
+      );
+      appendEvent(room.room_id, {
+        type: "member.added",
+        sender: room.owner_member_id,
+        payload: { member: memberProjection(memberRow(room.room_id, memberId), at) },
+      });
+    });
+    return memberProjection(memberRow(room.room_id, memberId));
+  };
+
+  const updateMember = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "member update", ["display_name", "avatar"]);
+    if (input.display_name === undefined && input.avatar === undefined) {
+      throw invalid("missing_field", "Nothing to update");
+    }
+    const changes = {};
+    const at = now();
+    writeTx(room.room_id, () => {
+      if (input.display_name !== undefined) {
+        const name = v.displayName(input.display_name);
+        const key = nameKey(name);
+        assertUniqueName(room.room_id, key, member.member_id);
+        db.prepare(
+          "UPDATE members SET display_name = ?, name_key = ?, updated_at = ? WHERE member_id = ?",
+        ).run(name, key, at, member.member_id);
+        changes.display_name = name;
+      }
+      if (input.avatar !== undefined) {
+        const avatar =
+          input.avatar === null
+            ? null
+            : v.text(input.avatar, "avatar", { maxChars: v.LIMITS.AVATAR_CHARS });
+        db.prepare(
+          "UPDATE members SET avatar = ?, updated_at = ? WHERE member_id = ?",
+        ).run(avatar, at, member.member_id);
+        changes.avatar = avatar;
+      }
+      appendEvent(room.room_id, {
+        type: "member.updated",
+        sender: room.owner_member_id,
+        payload: { member_id: member.member_id, ...changes },
+      });
+    });
+    return memberProjection(memberRow(room.room_id, member.member_id));
+  };
+
+  const revokeMemberAccess = (roomId, memberId, at) => {
+    db.prepare(
+      "UPDATE credentials SET revoked_at = ? WHERE room_id = ? AND member_id = ? AND revoked_at IS NULL",
+    ).run(at, roomId, memberId);
+    const pending = db
+      .prepare(
+        `SELECT invite_id FROM invites
+          WHERE room_id = ? AND member_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`,
+      )
+      .all(roomId, memberId);
+    db.prepare(
+      `UPDATE invites SET revoked_at = ?
+        WHERE room_id = ? AND member_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`,
+    ).run(at, roomId, memberId);
+    return pending.map((row) => row.invite_id);
+  };
+
+  const removeMember = (roomId, memberId) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (member.role === "owner") {
+      throw forbidden("owner_not_removable", "The room owner cannot be removed");
+    }
+    const at = now();
+    writeTx(room.room_id, () => {
+      const revokedInvites = revokeMemberAccess(room.room_id, member.member_id, at);
+      for (const inviteId of revokedInvites) {
+        appendEvent(room.room_id, {
+          type: "invite.revoked",
+          sender: room.owner_member_id,
+          payload: { invite_id: inviteId, member_id: member.member_id },
+        });
+      }
+      db.prepare(
+        "UPDATE members SET status = 'removed', presence = 'offline', updated_at = ? WHERE member_id = ?",
+      ).run(at, member.member_id);
+      appendEvent(room.room_id, {
+        type: "member.removed",
+        sender: room.owner_member_id,
+        payload: { member_id: member.member_id },
+      });
+    });
+    return memberProjection(memberRow(room.room_id, member.member_id));
+  };
+
+  // Revokes the member's live connector credential without removing the
+  // member, so the owner can re-pair it with a fresh invite.
+  const revokeMemberCredentials = (roomId, memberId) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (member.kind !== "agent") {
+      throw invalid("not_an_agent", "Only agent members hold connector credentials");
+    }
+    const at = now();
+    writeTx(room.room_id, () => {
+      const revokedInvites = revokeMemberAccess(room.room_id, member.member_id, at);
+      for (const inviteId of revokedInvites) {
+        appendEvent(room.room_id, {
+          type: "invite.revoked",
+          sender: room.owner_member_id,
+          payload: { invite_id: inviteId, member_id: member.member_id },
+        });
+      }
+      db.prepare(
+        "UPDATE members SET presence = 'offline', updated_at = ? WHERE member_id = ?",
+      ).run(at, member.member_id);
+      appendEvent(room.room_id, {
+        type: "member.credentials_revoked",
+        sender: room.owner_member_id,
+        payload: { member_id: member.member_id },
+      });
+    });
+    return memberProjection(memberRow(room.room_id, member.member_id));
+  };
+
+  /* ---------- invites (SEQ-001) ---------- */
+
+  const issueInvite = (roomId, memberId, { ttlMs = DEFAULT_INVITE_TTL_MS } = {}) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (member.kind !== "agent") {
+      throw invalid("not_an_agent", "Invites can only pair an agent member");
+    }
+    v.integer(ttlMs, "ttl_ms", { min: 1000, max: MAX_INVITE_TTL_MS });
+    const code = newSecret(INVITE_CODE_PREFIX);
+    const inviteId = newId("inv");
+    const at = now();
+    const expiresAt = at + ttlMs;
+    writeTx(room.room_id, () => {
+      // One pending invite per member: issuing a new one revokes older,
+      // still-pending invites so a leaked earlier code is dead.
+      const older = db
+        .prepare(
+          `SELECT invite_id FROM invites
+            WHERE room_id = ? AND member_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`,
+        )
+        .all(room.room_id, member.member_id);
+      for (const row of older) {
+        db.prepare("UPDATE invites SET revoked_at = ? WHERE invite_id = ?").run(
+          at,
+          row.invite_id,
+        );
+        appendEvent(room.room_id, {
+          type: "invite.revoked",
+          sender: room.owner_member_id,
+          payload: { invite_id: row.invite_id, member_id: member.member_id },
+        });
+      }
+      db.prepare(
+        `INSERT INTO invites(invite_id, code_hash, room_id, member_id, operations,
+           issued_at, expires_at, redeemed_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NULL)`,
+      ).run(
+        inviteId,
+        sha256(code),
+        room.room_id,
+        member.member_id,
+        JSON.stringify(AGENT_OPERATIONS),
+        at,
+        expiresAt,
+      );
+      appendEvent(room.room_id, {
+        type: "invite.issued",
+        sender: room.owner_member_id,
+        payload: {
+          invite_id: inviteId,
+          member_id: member.member_id,
+          expires_at: expiresAt,
+        },
+      });
+    });
+    const invite = db
+      .prepare("SELECT * FROM invites WHERE invite_id = ?")
+      .get(inviteId);
+    return { invite: inviteProjection(invite), code };
+  };
+
+  const listInvites = (roomId) => {
+    const room = requireRoom(roomId);
+    const at = now();
+    return db
+      .prepare(
+        "SELECT * FROM invites WHERE room_id = ? ORDER BY issued_at DESC, invite_id ASC",
+      )
+      .all(room.room_id)
+      .map((row) => inviteProjection(row, at));
+  };
+
+  const revokeInvite = (roomId, inviteId) => {
+    const room = requireRoom(roomId);
+    const invite = db
+      .prepare("SELECT * FROM invites WHERE room_id = ? AND invite_id = ?")
+      .get(room.room_id, v.id(inviteId, "invite"));
+    if (!invite) throw notFound("invite_not_found", "Invite does not exist");
+    if (invite.revoked_at || invite.redeemed_at) {
+      return inviteProjection(invite);
+    }
+    const at = now();
+    writeTx(room.room_id, () => {
+      db.prepare("UPDATE invites SET revoked_at = ? WHERE invite_id = ?").run(
+        at,
+        invite.invite_id,
+      );
+      appendEvent(room.room_id, {
+        type: "invite.revoked",
+        sender: room.owner_member_id,
+        payload: { invite_id: invite.invite_id, member_id: invite.member_id },
+      });
+    });
+    return inviteProjection(
+      db.prepare("SELECT * FROM invites WHERE invite_id = ?").get(invite.invite_id),
+    );
+  };
+
+  const normalizeConnector = (connector) => {
+    v.closedObject(connector, "connector", ["id", "name", "platform", "version"], [
+      "id",
+      "name",
+    ]);
+    const field = (value, name) =>
+      value === undefined
+        ? null
+        : v.text(value, `connector.${name}`, {
+            maxChars: v.LIMITS.CONNECTOR_FIELD_CHARS,
+          });
+    return {
+      id: field(connector.id, "id"),
+      name: field(connector.name, "name"),
+      platform: field(connector.platform, "platform"),
+      version: field(connector.version, "version"),
+    };
+  };
+
+  // Redeem is atomic: the invite is consumed, any previous credential for the
+  // member is revoked (re-pair replaces), and the new credential is created
+  // in one transaction. All failure checks run before any write.
+  const redeemInvite = ({ code, connector }) => {
+    if (typeof code !== "string" || !code.startsWith(INVITE_CODE_PREFIX)) {
+      throw unauthorized("Invite code is invalid");
+    }
+    const normalizedConnector = normalizeConnector(connector);
+    const invite = db
+      .prepare("SELECT * FROM invites WHERE code_hash = ?")
+      .get(sha256(code));
+    if (!invite) throw unauthorized("Invite code is invalid");
+    const at = now();
+    if (invite.revoked_at) throw gone("invite_revoked", "Invite was revoked");
+    if (invite.redeemed_at) {
+      throw gone("invite_already_redeemed", "Invite was already used");
+    }
+    if (at >= invite.expires_at) throw gone("invite_expired", "Invite expired");
+    const room = roomRow(invite.room_id);
+    if (!room) throw gone("room_deleted", "Room no longer exists");
+    const member = memberRow(invite.room_id, invite.member_id);
+    if (!member || member.status !== "active") {
+      throw gone("member_removed", "Invited member was removed");
+    }
+    const credential = newSecret(CREDENTIAL_PREFIX);
+    writeTx(room.room_id, () => {
+      const claimed = db
+        .prepare(
+          `UPDATE invites SET redeemed_at = ?
+            WHERE invite_id = ? AND redeemed_at IS NULL AND revoked_at IS NULL`,
+        )
+        .run(at, invite.invite_id);
+      if (claimed.changes !== 1) {
+        throw gone("invite_already_redeemed", "Invite was already used");
+      }
+      db.prepare(
+        "UPDATE credentials SET revoked_at = ? WHERE room_id = ? AND member_id = ? AND revoked_at IS NULL",
+      ).run(at, room.room_id, member.member_id);
+      db.prepare(
+        `INSERT INTO credentials(token_hash, room_id, member_id, invite_id, connector,
+           operations, created_at, revoked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+      ).run(
+        sha256(credential),
+        room.room_id,
+        member.member_id,
+        invite.invite_id,
+        JSON.stringify(normalizedConnector),
+        invite.operations,
+        at,
+      );
+      appendEvent(room.room_id, {
+        type: "invite.redeemed",
+        sender: member.member_id,
+        payload: {
+          invite_id: invite.invite_id,
+          member_id: member.member_id,
+          connector: {
+            name: normalizedConnector.name,
+            platform: normalizedConnector.platform,
+            version: normalizedConnector.version,
+          },
+        },
+      });
+    });
+    return {
+      credential,
+      room: roomProjection(roomRow(room.room_id)),
+      member: memberProjection(memberRow(room.room_id, member.member_id)),
+      operations: parseOperations(invite.operations),
+    };
+  };
+
+  // Every Bridge call except hello/pair goes through here before any read or
+  // write. Identity comes only from the credential row; nothing in a request
+  // body can change who the sender is.
+  const authenticate = (credential) => {
+    if (typeof credential !== "string" || !credential.startsWith(CREDENTIAL_PREFIX)) {
+      throw unauthorized();
+    }
+    const row = db
+      .prepare("SELECT * FROM credentials WHERE token_hash = ?")
+      .get(sha256(credential));
+    if (!row || row.revoked_at) throw unauthorized();
+    const room = roomRow(row.room_id);
+    const member = room ? memberRow(row.room_id, row.member_id) : null;
+    if (!room || !member || member.status !== "active") throw unauthorized();
+    return {
+      room_id: row.room_id,
+      member_id: row.member_id,
+      operations: parseOperations(row.operations),
+    };
+  };
+
+  /* ---------- messages ---------- */
+
+  const postMessage = (roomId, senderMemberId, input) => {
+    const room = requireRoom(roomId);
+    const sender = requireActiveMember(room.room_id, senderMemberId);
+    v.closedObject(
+      input,
+      "message",
+      ["client_message_id", "kind", "text", "reply_to", "mentions"],
+      ["client_message_id", "text"],
+    );
+    const clientMessageId = v.clientMessageId(input.client_message_id);
+    const kind =
+      input.kind === undefined ? "message" : v.oneOf(input.kind, "kind", MESSAGE_KINDS);
+    const body = v.text(input.text, "text", { maxBytes: v.LIMITS.TEXT_BYTES });
+    const replyTo =
+      input.reply_to === undefined || input.reply_to === null
+        ? null
+        : v.integer(input.reply_to, "reply_to", { min: 1 });
+    let mentions = [];
+    if (input.mentions !== undefined) {
+      if (!Array.isArray(input.mentions) || input.mentions.length > v.LIMITS.MENTIONS) {
+        throw invalid(
+          "invalid_field",
+          `mentions must be an array of at most ${v.LIMITS.MENTIONS} member ids`,
+        );
+      }
+      mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
+    }
+    const payload = { kind, text: body, reply_to: replyTo, mentions };
+    const digest = sha256(canonicalJson(payload));
+
+    const existing = db
+      .prepare(
+        `SELECT * FROM room_events
+          WHERE room_id = ? AND sender_member_id = ? AND client_message_id = ?`,
+      )
+      .get(room.room_id, sender.member_id, clientMessageId);
+    if (existing) {
+      if (existing.digest !== digest) {
+        throw conflict(
+          "conflicting_retry",
+          "client_message_id was already used with different content",
+        );
+      }
+      return { event: eventProjection(existing), duplicate: true };
+    }
+
+    let seq;
+    writeTx(room.room_id, () => {
+      const current = roomRow(room.room_id);
+      if (replyTo !== null && replyTo > current.last_seq) {
+        throw invalid("invalid_field", "reply_to refers to an unknown event");
+      }
+      for (const memberId of mentions) {
+        const target = memberRow(room.room_id, memberId);
+        if (!target || target.status !== "active") {
+          throw invalid("invalid_mention", "mentions must name active members of this room");
+        }
+        if (memberId === sender.member_id) {
+          throw invalid("invalid_mention", "A member cannot mention itself");
+        }
+      }
+      seq = appendEvent(room.room_id, {
+        type: "message.posted",
+        sender: sender.member_id,
+        payload,
+        clientMessageId,
+        digest,
+      });
+    });
+    const row = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(room.room_id, seq);
+    return { event: eventProjection(row), duplicate: false };
+  };
+
+  const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
+    const room = requireRoom(roomId);
+    v.integer(after, "after", { min: 0 });
+    v.integer(limit, "limit", { min: 1, max: v.LIMITS.PAGE_EVENTS });
+    const rows = db
+      .prepare(
+        "SELECT * FROM room_events WHERE room_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?",
+      )
+      .all(room.room_id, after, limit);
+    const events = rows.map(eventProjection);
+    const nextAfter = events.length ? events[events.length - 1].seq : after;
+    return {
+      events,
+      next_after: nextAfter,
+      latest_seq: room.last_seq,
+      has_more: nextAfter < room.last_seq,
+    };
+  };
+
+  /* ---------- cursors and presence ---------- */
+
+  const getCursor = (roomId, memberId) => {
+    const row = db
+      .prepare("SELECT acked_seq FROM cursors WHERE room_id = ? AND member_id = ?")
+      .get(roomId, memberId);
+    return row ? row.acked_seq : 0;
+  };
+
+  const ack = (roomId, memberId, cursor) => {
+    const room = requireRoom(roomId);
+    requireActiveMember(room.room_id, memberId);
+    v.integer(cursor, "cursor", { min: 0 });
+    if (cursor > room.last_seq) {
+      throw invalid("cursor_out_of_range", "cursor is beyond the latest event");
+    }
+    const current = getCursor(room.room_id, memberId);
+    // Monotonic: an older or equal ack is an idempotent no-op, never a rewind.
+    if (cursor > current) {
+      db.prepare(
+        `INSERT INTO cursors(room_id, member_id, acked_seq, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(room_id, member_id) DO UPDATE SET acked_seq = excluded.acked_seq,
+           updated_at = excluded.updated_at`,
+      ).run(room.room_id, memberId, cursor, now());
+    }
+    return { cursor: Math.max(cursor, current) };
+  };
+
+  const touchPresence = (roomId, memberId, state = null) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    // A plain heartbeat (state === null) keeps the declared state, or brings
+    // an offline member back online.
+    let next;
+    if (state !== null) {
+      next = v.oneOf(state, "state", PRESENCE_STATES);
+    } else {
+      next = member.presence === "offline" ? "online" : member.presence;
+    }
+    const at = now();
+    const wasLive =
+      member.presence !== "offline" &&
+      Number.isFinite(member.last_seen_at) &&
+      at - member.last_seen_at <= PRESENCE_STALE_MS;
+    const visibleBefore = wasLive ? member.presence : "offline";
+    writeTx(room.room_id, () => {
+      db.prepare(
+        "UPDATE members SET presence = ?, last_seen_at = ?, updated_at = ? WHERE member_id = ?",
+      ).run(next, at, at, member.member_id);
+      if (visibleBefore !== next) {
+        appendEvent(room.room_id, {
+          type: "presence.changed",
+          sender: member.member_id,
+          payload: { member_id: member.member_id, presence: next },
+        });
+      }
+    });
+    return memberProjection(memberRow(room.room_id, member.member_id));
+  };
+
+  const onAppend = (listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+
+  const getMeta = (key) =>
+    db.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value ?? null;
+  const setMeta = (key, value) =>
+    db
+      .prepare(
+        "INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      )
+      .run(key, String(value));
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    listeners.clear();
+    db.close();
+  };
+
+  return {
+    createRoom,
+    listRooms,
+    getRoom,
+    renameRoom,
+    deleteRoom,
+    listMembers,
+    addMember,
+    updateMember,
+    removeMember,
+    revokeMemberCredentials,
+    issueInvite,
+    listInvites,
+    revokeInvite,
+    redeemInvite,
+    authenticate,
+    postMessage,
+    readEvents,
+    getCursor,
+    ack,
+    touchPresence,
+    onAppend,
+    getMeta,
+    setMeta,
+    close,
+  };
+};
+
+module.exports = {
+  createRoomStore,
+  SCHEMA_VERSION,
+  ROOM_EVENT_SCHEMA,
+  AGENT_OPERATIONS,
+  MESSAGE_KINDS,
+  PRESENCE_STALE_MS,
+  DEFAULT_INVITE_TTL_MS,
+  INVITE_CODE_PREFIX,
+  CREDENTIAL_PREFIX,
+};

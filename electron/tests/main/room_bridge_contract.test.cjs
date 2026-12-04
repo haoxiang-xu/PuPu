@@ -1,0 +1,404 @@
+// #556 BC-002 contract tests: the REAL reference client (producer) against the
+// REAL loopback Agent Bridge (strict consumer). Raw HTTP is used only for the
+// negative cells a well-behaved client cannot produce.
+
+const path = require("path");
+const os = require("os");
+const fs = require("fs");
+const http = require("http");
+
+let sqlite = null;
+try {
+  sqlite = require("node:sqlite");
+} catch (_error) {
+  sqlite = null;
+}
+if (!sqlite && typeof process.getBuiltinModule === "function") {
+  try {
+    sqlite = process.getBuiltinModule("node:sqlite");
+  } catch (_error) {
+    sqlite = null;
+  }
+}
+const describeIfSqlite = sqlite ? describe : describe.skip;
+
+const { createRoomService } = require("../../main/services/room/service");
+const client = require("../../../scripts/agent-bridge/pupu-room.cjs");
+
+const SCHEMA = "pupu.room.v1";
+
+const rawRequest = (port, { method = "GET", route, headers = {}, body }) =>
+  new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : typeof body === "string" ? body : JSON.stringify(body);
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port,
+        method,
+        path: `/agent-bridge/v1${route}`,
+        headers: {
+          ...(payload !== null
+            ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
+            : {}),
+          ...headers,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }),
+        );
+      },
+    );
+    req.on("error", reject);
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+
+const cli = async (...argv) => client.run(argv);
+const cliError = async (...argv) => {
+  try {
+    await client.run(argv);
+  } catch (error) {
+    return error;
+  }
+  throw new Error(`expected ${argv[0]} to fail`);
+};
+
+describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-003)", () => {
+  let dir;
+  let service;
+  let ops;
+  let room;
+  let codex;
+  let claude;
+  let port;
+  let origin;
+  const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
+
+  const app = () => ({
+    getPath: () => dir,
+    getAppPath: () => path.resolve(__dirname, "../../.."),
+    getVersion: () => "0.0.0-test",
+  });
+
+  const startService = async () => {
+    service = createRoomService({ app: app(), fs, path, sqlite, http });
+    await service.init();
+    ops = service.ops;
+  };
+
+  const invite = (memberId) =>
+    ops.issueInvite({ schema: SCHEMA, room_id: room.room_id, member_id: memberId });
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-agent-bridge-"));
+    process.env.PUPU_AGENT_BRIDGE_HOME = path.join(dir, "client-home");
+    await startService();
+    const status = await ops.setBridgeEnabled({ schema: SCHEMA, enabled: true });
+    expect(status.running).toBe(true);
+    port = Number(new URL(status.endpoint).port);
+    origin = `http://127.0.0.1:${port}`;
+    ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
+    codex = ops.addMember({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
+    }).member;
+    claude = ops.addMember({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      member: { kind: "agent", display_name: "Claude", platform: "claude", management: "external" },
+    }).member;
+  });
+
+  afterEach(() => {
+    service.close();
+    if (prevHome === undefined) delete process.env.PUPU_AGENT_BRIDGE_HOME;
+    else process.env.PUPU_AGENT_BRIDGE_HOME = prevHome;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("hello negotiates an exact, closed capability document", async () => {
+    const hello = await cli("hello", "--endpoint", origin);
+    expect(Object.keys(hello).sort()).toEqual(
+      ["capabilities", "limits", "protocol", "server", "unsupported", "versions"].sort(),
+    );
+    expect(hello.protocol).toBe("pupu.agent-bridge");
+    expect(hello.versions).toEqual([1]);
+    expect(hello.capabilities).toEqual(["read", "post", "ack", "presence", "long_poll"]);
+    expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
+    expect(Object.keys(hello.limits).sort()).toEqual(
+      ["body_bytes", "long_poll_seconds", "mentions", "page_events", "text_bytes"].sort(),
+    );
+  });
+
+  test("pairing stores the credential privately and never prints it", async () => {
+    const { code, instruction } = invite(codex.member_id);
+    expect(instruction).toContain(code);
+    expect(instruction).toContain(origin);
+    const result = await cli("pair", "--endpoint", origin, "--code", code, "--profile", "codex");
+    expect(JSON.stringify(result)).not.toMatch(/pupu-agt-/);
+    expect(result.member.member_id).toBe(codex.member_id);
+    expect(result.member.role).toBe("member");
+    const file = path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json");
+    expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(fs.readFileSync(file, "utf8")).credential).toMatch(/^pupu-agt-/);
+
+    const me = await cli("whoami", "--profile", "codex");
+    expect(me.member.member_id).toBe(codex.member_id);
+    expect(me.room.room_id).toBe(room.room_id);
+
+    const again = await cliError("pair", "--endpoint", origin, "--code", code, "--profile", "codex-2");
+    expect(again.code).toBe("invite_already_redeemed");
+  });
+
+  test("version, origin, host, unknown fields and size limits fail before routing", async () => {
+    const { code } = invite(codex.member_id);
+    const pairBody = { code, connector: { id: "x", name: "x" } };
+
+    const noVersion = await rawRequest(port, { method: "POST", route: "/pair", body: pairBody });
+    expect(noVersion.status).toBe(426);
+    expect(noVersion.body.error.code).toBe("unsupported_version");
+
+    const v2 = await rawRequest(port, {
+      method: "POST",
+      route: "/pair",
+      headers: { "Agent-Bridge-Version": "2" },
+      body: pairBody,
+    });
+    expect(v2.status).toBe(426);
+
+    const browser = await rawRequest(port, {
+      route: "/hello",
+      headers: { Origin: "https://evil.example" },
+    });
+    expect(browser.status).toBe(403);
+    expect(browser.body.error.code).toBe("forbidden_origin");
+
+    const rebinding = await rawRequest(port, {
+      route: "/hello",
+      headers: { Host: `evil.example:${port}` },
+    });
+    expect(rebinding.status).toBe(403);
+    expect(rebinding.body.error.code).toBe("forbidden_host");
+
+    const unknown = await rawRequest(port, {
+      method: "POST",
+      route: "/pair",
+      headers: { "Agent-Bridge-Version": "1" },
+      body: { ...pairBody, role: "owner" },
+    });
+    expect(unknown.body.error.code).toBe("unknown_field");
+
+    const huge = await rawRequest(port, {
+      method: "POST",
+      route: "/pair",
+      headers: { "Agent-Bridge-Version": "1" },
+      body: JSON.stringify({ code, connector: { id: "x", name: "x" }, pad: "x".repeat(70 * 1024) }),
+    });
+    expect(huge.status).toBe(400);
+    expect(huge.body.error.code).toBe("payload_too_large");
+
+    // None of the rejected attempts consumed the invite.
+    const ok = await cli("pair", "--endpoint", origin, "--code", code, "--profile", "codex");
+    expect(ok.paired).toBe(true);
+  });
+
+  test("AC-002: wrong room, revoked and stale credentials fail before any read or write", async () => {
+    const other = ops.createRoom({ schema: SCHEMA, name: "Other room" }).room;
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const profile = JSON.parse(
+      fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json"), "utf8"),
+    );
+    const auth = { "Agent-Bridge-Version": "1", Authorization: `Bearer ${profile.credential}` };
+
+    const crossRead = await rawRequest(port, { route: `/rooms/${other.room_id}/events`, headers: auth });
+    expect(crossRead.status).toBe(403);
+    expect(crossRead.body.error.code).toBe("wrong_room");
+    const crossPost = await rawRequest(port, {
+      method: "POST",
+      route: `/rooms/${other.room_id}/messages`,
+      headers: auth,
+      body: { client_message_id: "x", text: "leak" },
+    });
+    expect(crossPost.body.error.code).toBe("wrong_room");
+    expect(ops.readEvents({ schema: SCHEMA, room_id: other.room_id }).events.map((e) => e.type)).toEqual([
+      "room.created",
+      "member.added",
+    ]);
+
+    const forged = await rawRequest(port, {
+      method: "POST",
+      route: `/rooms/${room.room_id}/messages`,
+      headers: auth,
+      body: { client_message_id: "x", text: "I am the owner", sender_member_id: room.owner_member_id },
+    });
+    expect(forged.body.error.code).toBe("unknown_field");
+
+    const noAuth = await rawRequest(port, {
+      route: `/rooms/${room.room_id}/events`,
+      headers: { "Agent-Bridge-Version": "1" },
+    });
+    expect(noAuth.status).toBe(401);
+
+    ops.revokeMemberAccess({ schema: SCHEMA, room_id: room.room_id, member_id: codex.member_id });
+    const revoked = await cliError("read", "--profile", "codex");
+    expect(revoked.code).toBe("unauthorized");
+    const revokedPost = await cliError("send", "--profile", "codex", "--text", "still here?");
+    expect(revokedPost.code).toBe("unauthorized");
+
+    // Re-pair with a fresh invite gives a working, different credential.
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex-2");
+    expect((await cli("whoami", "--profile", "codex-2")).member.member_id).toBe(codex.member_id);
+    expect((await cliError("whoami", "--profile", "codex")).code).toBe("unauthorized");
+  });
+
+  test("AC-003: two clients posting concurrently get one gapless total order", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const start = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const N = 25;
+    await Promise.all(
+      Array.from({ length: N }, (_, i) => [
+        cli("send", "--profile", "codex", "--text", `codex ${i}`, "--client-message-id", `codex-${i}`),
+        cli("send", "--profile", "claude", "--text", `claude ${i}`, "--client-message-id", `claude-${i}`),
+      ]).flat(),
+    );
+    const events = [];
+    let after = start;
+    for (;;) {
+      const page = await cli("read", "--profile", "codex", "--after", String(after));
+      events.push(...page.events);
+      after = page.next_after;
+      if (!page.has_more) break;
+    }
+    const messages = events.filter((e) => e.type === "message.posted");
+    expect(messages).toHaveLength(2 * N);
+    const seqs = events.map((e) => e.seq);
+    expect(seqs).toEqual(Array.from({ length: seqs.length }, (_, i) => start + 1 + i));
+    for (const [who, member] of [
+      ["codex", codex],
+      ["claude", claude],
+    ]) {
+      const mine = messages.filter((e) => e.sender_member_id === member.member_id);
+      expect(mine.map((e) => e.payload.text).sort()).toEqual(
+        Array.from({ length: N }, (_, i) => `${who} ${i}`).sort(),
+      );
+    }
+  });
+
+  test("idempotent retry, conflicting retry, and cursor semantics", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const first = await cli("send", "--profile", "codex", "--text", "hi", "--client-message-id", "k-1");
+    const retry = await cli("send", "--profile", "codex", "--text", "hi", "--client-message-id", "k-1");
+    expect(retry.duplicate).toBe(true);
+    expect(retry.event.seq).toBe(first.event.seq);
+    const conflict = await cliError("send", "--profile", "codex", "--text", "bye", "--client-message-id", "k-1");
+    expect(conflict.code).toBe("conflicting_retry");
+
+    const page1 = await cli("read", "--profile", "codex");
+    const page2 = await cli("read", "--profile", "codex");
+    expect(page2.events).toEqual(page1.events);
+    await cli("ack", "--profile", "codex", "--cursor", String(first.event.seq));
+    const afterAck = await cli("read", "--profile", "codex");
+    expect(afterAck.events.every((e) => e.seq > first.event.seq)).toBe(true);
+    expect((await cli("whoami", "--profile", "codex")).cursor).toBe(first.event.seq);
+  });
+
+  test("long poll wakes on a new owner message and re-checks the credential", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const latest = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const started = Date.now();
+    const pending = cli("read", "--profile", "codex", "--after", String(latest), "--wait", "10");
+    setTimeout(() => {
+      ops.postMessage({
+        schema: SCHEMA,
+        room_id: room.room_id,
+        message: { client_message_id: "owner-1", text: "@Codex look", mentions: [codex.member_id] },
+      });
+    }, 200);
+    const page = await pending;
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(page.events).toHaveLength(1);
+    expect(page.events[0].sender_member_id).toBe(room.owner_member_id);
+    expect(page.events[0].payload.mentions).toEqual([codex.member_id]);
+
+    const latest2 = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const parked = cliError("read", "--profile", "codex", "--after", String(latest2), "--wait", "10");
+    setTimeout(() => {
+      ops.removeMember({ schema: SCHEMA, room_id: room.room_id, member_id: codex.member_id });
+    }, 200);
+    expect((await parked).code).toBe("unauthorized");
+  });
+
+  test("presence and disconnect are visible to the owner", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("presence", "--profile", "codex");
+    const member = () =>
+      ops
+        .listMembers({ schema: SCHEMA, room_id: room.room_id })
+        .members.find((m) => m.member_id === codex.member_id);
+    expect(member().presence).toBe("online");
+    await cli("presence", "--profile", "codex", "--state", "idle");
+    expect(member().presence).toBe("idle");
+    await cli("disconnect", "--profile", "codex");
+    expect(member().presence).toBe("offline");
+    expect((await cliError("presence", "--profile", "codex", "--state", "owner")).code).toBe("invalid_field");
+  });
+
+  test("a disabled bridge removes discovery, so clients fail without sending a credential", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await ops.setBridgeEnabled({ schema: SCHEMA, enabled: false });
+    expect(fs.existsSync(path.join(dir, "agent-bridge", "endpoint.json"))).toBe(false);
+    expect((await cliError("whoami", "--profile", "codex")).code).toBe("bridge_unreachable");
+    const blocked = await (async () => {
+      try {
+        return ops.issueInvite({ schema: SCHEMA, room_id: room.room_id, member_id: claude.member_id });
+      } catch (error) {
+        return error;
+      }
+    })();
+    expect(blocked.code).toBe("agent_bridge_disabled");
+  });
+
+  test("the client rediscovers a new port after PuPu restarts the bridge", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    service.close();
+    // Another program takes the old port, so the restarted bridge must move
+    // and the client must not trust whatever now answers there.
+    const blocker = http.createServer((_req, res) => {
+      res.writeHead(404, { "Content-Type": "text/html" });
+      res.end("<html>not PuPu</html>");
+    });
+    const listenBlocker = () =>
+      new Promise((resolve, reject) => {
+        blocker.once("error", reject);
+        blocker.listen(port, "127.0.0.1", () => {
+          blocker.removeListener("error", reject);
+          resolve();
+        });
+      });
+    // The closed listener releases its port asynchronously.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        await listenBlocker();
+        break;
+      } catch (error) {
+        if (error.code !== "EADDRINUSE" || attempt > 50) throw error;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    }
+    try {
+      await startService();
+      const status = ops.getBridgeStatus({ schema: SCHEMA });
+      expect(status.running).toBe(true);
+      expect(Number(new URL(status.endpoint).port)).not.toBe(port);
+      const me = await cli("whoami", "--profile", "codex");
+      expect(me.member.member_id).toBe(codex.member_id);
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve));
+    }
+  });
+});
