@@ -96,6 +96,9 @@ const ChatInput = ({
      no other Agent to switch to, and the panel is narrow. */
   showAgentSelector = true,
   compact = false,
+  /* A chat room (#556) borrows this composer for plain text: no "/" command
+     palette and no command tokens, since nothing there runs them. */
+  showCommands = true,
 }) => {
   const { t } = useTranslation();
   const placeholder = placeholderProp || t("chat.placeholder");
@@ -166,16 +169,20 @@ const ChatInput = ({
   const [organizerOpen, setOrganizerOpen] = useState(false);
 
   /* ── Inline command tokens (overlay-dyed; the value string is untouched) ── */
-  const commandTokens = findCommandTokens(value, {
-    isStreaming,
-    selectedToolkits,
-  });
+  const commandTokens = showCommands
+    ? findCommandTokens(value, {
+        isStreaming,
+        selectedToolkits,
+      })
+    : [];
   const activeTokens = commandTokens.filter((t) => t.active);
   const activeCommandNames = activeTokens.map((t) => t.name);
-  const { body: strippedBody } = extractCommands(value, {
-    isStreaming,
-    selectedToolkits,
-  });
+  const { body: strippedBody } = showCommands
+    ? extractCommands(value, {
+        isStreaming,
+        selectedToolkits,
+      })
+    : { body: value };
 
   /* Slash trigger at the caret (anywhere in the text) */
   const [slashTrigger, setSlashTrigger] = useState(null);
@@ -188,10 +195,10 @@ const ChatInput = ({
         event?.target && Number.isFinite(event.target.selectionStart)
           ? event.target.selectionStart
           : nextValue.length;
-      setSlashTrigger(detectSlashTrigger(nextValue, caret));
+      setSlashTrigger(showCommands ? detectSlashTrigger(nextValue, caret) : null);
       onChange(nextValue);
     },
-    [onChange],
+    [onChange, showCommands],
   );
 
   // restore the caret after a pick rewrote the value
@@ -215,6 +222,7 @@ const ChatInput = ({
      the transparent textarea text exactly */
   const renderCommandOverlay = useCallback(
     (text) => {
+      if (!showCommands) return text;
       const tokens = findCommandTokens(text, {
         isStreaming,
         selectedToolkits,
@@ -254,7 +262,7 @@ const ChatInput = ({
       parts.push(text.slice(cursor));
       return parts;
     },
-    [isStreaming, isDark, selectedToolkits],
+    [isStreaming, isDark, selectedToolkits, showCommands],
   );
 
   /* descriptions are i18n keys (default English; t() passes unknown raw

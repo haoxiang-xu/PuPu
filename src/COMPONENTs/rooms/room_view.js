@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
+import ChatInput from "../chat-input/chat_input";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
@@ -17,6 +18,7 @@ import {
 } from "./room_atoms";
 import { buildTranscript, mentionReadState, mentionsInText } from "./room_transcript";
 import { useRoomFeed } from "./use_room_feed";
+import { newClientMessageId } from "../../SERVICEs/rooms_store";
 import RoomMembersModal from "./room_members_modal";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
@@ -124,7 +126,7 @@ const MemberMessage = ({ item }) => {
   );
 };
 
-/* The "@" picker: members other than the owner whose name starts with what
+/* The "@" picker: members other than the owner whose name contains what
    follows the "@" before the caret. */
 const findMentionQuery = (value, caret) => {
   const before = value.slice(0, caret);
@@ -136,7 +138,11 @@ const findMentionQuery = (value, caret) => {
   return { start: at, query };
 };
 
-const Composer = ({ members, onSend, disabled }) => {
+/* The room's composer is the chat's own ChatInput, with no attach panel and
+   no "/" commands: a room takes text only. The "@" member picker sits above
+   it; while the picker is open it takes the arrow keys, Enter, Tab and
+   Escape in the capture phase, before the input sees them. */
+const RoomComposer = ({ members, onSend, disabled }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const [value, setValue] = useState("");
@@ -144,9 +150,13 @@ const Composer = ({ members, onSend, disabled }) => {
   const [error, setError] = useState("");
   const [picker, setPicker] = useState(null);
   const [pickIndex, setPickIndex] = useState(0);
-  const areaRef = useRef(null);
+  const wrapRef = useRef(null);
   const pendingIdRef = useRef(null);
   const caretRef = useRef(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const textarea = () => wrapRef.current?.querySelector("textarea") || null;
 
   const candidates = useMemo(() => {
     if (!picker) return [];
@@ -156,52 +166,59 @@ const Composer = ({ members, onSend, disabled }) => {
       .filter((m) => m.display_name.toLowerCase().includes(q))
       .slice(0, 8);
   }, [picker, members]);
+  const pickerOpen = Boolean(picker) && candidates.length > 0;
 
+  /* After a mention is inserted the caret goes right after it, in the same
+     commit as the new text. */
   useLayoutEffect(() => {
-    const el = areaRef.current;
+    if (caretRef.current === null) return;
+    const el = textarea();
+    const pos = caretRef.current;
+    caretRef.current = null;
     if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
-    // After a mention is inserted, the caret goes right after it, in the
-    // same commit as the new text, so the next keystroke lands there.
-    if (caretRef.current !== null) {
-      const pos = caretRef.current;
-      caretRef.current = null;
-      el.focus();
+    el.focus();
+    try {
       el.setSelectionRange(pos, pos);
+    } catch {
+      /* not a text state; ignore */
     }
   }, [value]);
 
-  const updatePicker = (nextValue, caret) => {
-    const found = findMentionQuery(nextValue, caret);
-    setPicker(found);
+  const syncPicker = (nextValue) => {
+    const el = textarea();
+    const caret = el && Number.isFinite(el.selectionStart) ? el.selectionStart : nextValue.length;
+    setPicker(findMentionQuery(nextValue, caret));
     setPickIndex(0);
+  };
+
+  const onChange = (nextValue) => {
+    setValue(nextValue);
+    pendingIdRef.current = null;
+    setError("");
+    syncPicker(nextValue);
   };
 
   const insertMention = (member) => {
     if (!picker) return;
-    const el = areaRef.current;
-    const caret = el ? el.selectionStart : value.length;
+    const el = textarea();
+    const caret = el && Number.isFinite(el.selectionStart) ? el.selectionStart : value.length;
     const token = `@${member.display_name} `;
-    const next = value.slice(0, picker.start) + token + value.slice(caret);
     caretRef.current = picker.start + token.length;
-    setValue(next);
+    setValue(value.slice(0, picker.start) + token + value.slice(caret));
     setPicker(null);
     pendingIdRef.current = null;
   };
 
   const send = async () => {
-    const text = value.trim();
+    const text = valueRef.current.trim();
     if (!text || sending || disabled) return;
     if (new TextEncoder().encode(text).length > TEXT_LIMIT_BYTES) {
       setError(t("rooms.composer.too_long"));
       return;
     }
-    // Keep one id across retries of the same draft, so a send that reached
-    // Main but whose answer was lost does not post twice.
-    if (!pendingIdRef.current) {
-      pendingIdRef.current = `ui-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    }
+    // One id across retries of the same draft, so a send that reached Main
+    // but whose answer was lost does not post twice.
+    if (!pendingIdRef.current) pendingIdRef.current = newClientMessageId();
     setSending(true);
     setError("");
     try {
@@ -216,44 +233,42 @@ const Composer = ({ members, onSend, disabled }) => {
     }
   };
 
-  const onKeyDown = (event) => {
-    if (event.nativeEvent?.isComposing) return;
-    if (picker && candidates.length) {
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-        event.preventDefault();
-        const step = event.key === "ArrowDown" ? 1 : -1;
-        setPickIndex((i) => (i + step + candidates.length) % candidates.length);
-        return;
-      }
-      if (event.key === "Enter" || event.key === "Tab") {
-        event.preventDefault();
-        insertMention(candidates[pickIndex] || candidates[0]);
-        return;
-      }
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setPicker(null);
-        return;
-      }
-    }
-    if (event.key === "Enter" && !event.shiftKey) {
+  const onKeyDownCapture = (event) => {
+    if (!pickerOpen || event.nativeEvent?.isComposing) return;
+    const stop = () => {
       event.preventDefault();
-      send();
+      event.stopPropagation();
+    };
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      stop();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setPickIndex((i) => (i + step + candidates.length) % candidates.length);
+    } else if (event.key === "Enter" || event.key === "Tab") {
+      stop();
+      insertMention(candidates[pickIndex] || candidates[0]);
+    } else if (event.key === "Escape") {
+      stop();
+      setPicker(null);
     }
   };
 
-  const canSend = Boolean(value.trim()) && !sending && !disabled;
-
   return (
-    <div style={{ position: "relative" }}>
-      {picker && candidates.length > 0 && (
+    <div
+      ref={wrapRef}
+      data-testid="room-composer"
+      style={{ position: "relative" }}
+      onKeyDownCapture={onKeyDownCapture}
+      onClickCapture={() => syncPicker(valueRef.current)}
+      onBlurCapture={() => setPicker(null)}
+    >
+      {pickerOpen && (
         <div
           data-testid="room-mention-picker"
           role="listbox"
           style={{
             position: "absolute",
-            left: 12,
-            bottom: "calc(100% + 6px)",
+            left: 52,
+            bottom: "calc(100% - 4px)",
             minWidth: 220,
             padding: 4,
             borderRadius: DETAIL_RADIUS,
@@ -292,78 +307,16 @@ const Composer = ({ members, onSend, disabled }) => {
           ))}
         </div>
       )}
-      <div
-        style={{
-          borderRadius: DETAIL_RADIUS,
-          background: c.card,
-          boxShadow: c.shadow,
-          border: `1px solid ${c.border}`,
-          padding: "10px 10px 10px 16px",
-          display: "flex",
-          alignItems: "flex-end",
-          gap: 10,
-        }}
-      >
-        <textarea
-          ref={areaRef}
-          data-testid="room-composer-input"
-          value={value}
-          rows={1}
-          disabled={disabled}
-          placeholder={t("rooms.composer.placeholder")}
-          onChange={(e) => {
-            setValue(e.target.value);
-            pendingIdRef.current = null;
-            updatePicker(e.target.value, e.target.selectionStart);
-          }}
-          onKeyDown={onKeyDown}
-          onClick={(e) => updatePicker(e.target.value, e.target.selectionStart)}
-          onBlur={() => setPicker(null)}
-          style={{
-            flex: 1,
-            resize: "none",
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: c.text,
-            fontFamily: c.font,
-            fontSize: 14.5,
-            lineHeight: 1.55,
-            padding: "5px 0",
-            minHeight: 24,
-            maxHeight: 180,
-          }}
-        />
-        <button
-          type="button"
-          data-testid="room-composer-send"
-          aria-label={t("rooms.composer.send")}
-          disabled={!canSend}
-          onClick={send}
-          style={{
-            width: 32,
-            height: 32,
-            flexShrink: 0,
-            borderRadius: PILL,
-            border: "none",
-            padding: 0,
-            cursor: canSend ? "pointer" : "default",
-            background: c.isDark ? "#eee" : "#222",
-            opacity: canSend ? 1 : 0.25,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            transition: "opacity 0.15s ease",
-          }}
-        >
-          <span style={{ width: 16, height: 16, display: "block" }}>
-            <Icon src="arrow_up" color={c.isDark ? "#111" : "#fff"} />
-          </span>
-        </button>
-      </div>
-      {error && (
-        <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), padding: "6px 4px 0" }}>{error}</div>
-      )}
+      <ChatInput
+        value={value}
+        onChange={onChange}
+        onSend={send}
+        sendDisabled={disabled || sending || !value.trim()}
+        placeholder={t("rooms.composer.placeholder")}
+        disclaimer={error || undefined}
+        showAttachments={false}
+        showCommands={false}
+      />
     </div>
   );
 };
@@ -401,6 +354,22 @@ const RoomView = ({ room, active }) => {
   const [membersIntent, setMembersIntent] = useState(null);
   const scrollRef = useRef(null);
   const stickRef = useRef(true);
+  /* The composer floats over the transcript; the transcript keeps a bottom
+     inset of its live height so the last message scrolls clear of it. */
+  const composerRef = useRef(null);
+  const [composerHeight, setComposerHeight] = useState(160);
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const next = Math.ceil(entry.contentRect.height);
+        if (next > 0) setComposerHeight(next);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room?.room_id]);
 
   const membersById = useMemo(
     () => Object.fromEntries(feed.members.map((m) => [m.member_id, m])),
@@ -420,7 +389,7 @@ const RoomView = ({ room, active }) => {
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [items.length]);
+  }, [items.length, composerHeight]);
 
   useEffect(() => {
     stickRef.current = true;
@@ -445,6 +414,8 @@ const RoomView = ({ room, active }) => {
 
   if (!room) return null;
 
+  const agentsLabel = t("rooms.header.summary", { members: activeMembers.length, online: agentsOnline });
+
   return (
     <div
       data-testid="room-view"
@@ -455,92 +426,120 @@ const RoomView = ({ room, active }) => {
         left: onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : 0,
         right: 0,
         bottom: 0,
-        display: "flex",
-        flexDirection: "column",
+        overflow: "hidden",
         fontFamily: c.font,
         color: c.text,
         transition: sideMenuResizing ? "none" : "left 0.3s ease",
       }}
     >
-      <div
+      {/* No header bar: like a chat, the transcript runs the full height.
+          Who is here sits at the top right as one quiet control that opens
+          the members panel. */}
+      <button
+        type="button"
+        data-testid="room-members-button"
+        aria-label={`${t("rooms.header.members")} · ${agentsLabel}`}
+        title={agentsLabel}
+        onClick={() => openMembers()}
         style={{
+          position: "absolute",
+          top: 8,
+          right: 16,
+          zIndex: Z.CONTENT_RAISED,
           display: "flex",
           alignItems: "center",
-          gap: 12,
-          padding: "14px 24px 12px",
-          borderBottom: `1px solid ${c.hairline}`,
+          gap: 8,
+          padding: "4px 8px 4px 4px",
+          border: "none",
+          borderRadius: PILL,
+          background: "transparent",
+          color: c.muted,
+          fontFamily: c.font,
+          fontSize: 12,
+          cursor: "pointer",
           WebkitAppRegion: "no-drag",
         }}
       >
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            data-testid="room-title"
-            style={{ fontSize: 16, fontWeight: 500, color: c.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-          >
-            {room.name}
-          </div>
-          <div style={{ fontSize: 12, color: c.muted }}>
-            {t("rooms.header.summary", { members: activeMembers.length, online: agentsOnline })}
-          </div>
-        </div>
-        <div style={{ display: "flex" }} aria-hidden="true">
-          {activeMembers.slice(0, 6).map((m, i) => (
-            <div key={m.member_id} style={{ marginLeft: i ? -6 : 0 }}>
-              <RoomAvatar member={m} size={24} />
-            </div>
+        <span style={{ display: "flex" }} aria-hidden="true">
+          {activeMembers.slice(0, 5).map((m, i) => (
+            <span key={m.member_id} style={{ marginLeft: i ? -6 : 0, display: "flex" }}>
+              <RoomAvatar member={m} size={22} />
+            </span>
           ))}
-        </div>
-        <Button
-          prefix_icon="user"
-          label={t("rooms.header.members")}
-          onClick={() => openMembers()}
-          style={{ fontSize: 13, padding: "4px 10px", borderRadius: CONTROL_RADIUS, iconSize: 14 }}
-        />
-      </div>
+        </span>
+        <span>{activeMembers.length}</span>
+      </button>
 
-      <div
-        ref={scrollRef}
-        onScroll={onScroll}
-        className="scrollable"
-        data-testid="room-transcript"
-        style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "20px 24px", display: "flex" }}
-      >
+      {/* Own stacking context, as the chat's list has: the overlay
+          scrollbar must not paint over the composer or the members button. */}
+      <div style={{ position: "absolute", inset: 0, isolation: "isolate" }}>
         <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          className="scrollable"
+          data-testid="room-transcript"
+          data-sb-edge-top="44"
+          data-sb-edge-bottom={String(composerHeight + 8)}
           style={{
-            width: "100%",
-            maxWidth: COLUMN_WIDTH,
-            margin: "0 auto",
-            display: "flex",
-            flexDirection: "column",
-            gap: 18,
-            minHeight: "100%",
+            height: "100%",
+            overflowY: "auto",
+            boxSizing: "border-box",
+            padding: `48px 24px ${composerHeight + 24}px`,
           }}
         >
-          {!hasMessages && feed.loaded && agents.length === 0 ? (
-            <EmptyRoom onInvite={() => openMembers("add")} />
-          ) : (
-            <div style={{ marginTop: "auto" }} />
-          )}
-          {items.map((item) => {
-            if (item.type === "system") return <SystemLine key={item.key} item={item} />;
-            if (item.isOwner) {
-              return (
-                <OwnerMessage key={item.key} item={item} readCursors={feed.readCursors} membersById={membersById} />
-              );
-            }
-            return <MemberMessage key={item.key} item={item} />;
-          })}
+          <div
+            style={{
+              width: "100%",
+              maxWidth: COLUMN_WIDTH,
+              minHeight: "100%",
+              margin: "0 auto",
+              display: "flex",
+              flexDirection: "column",
+              gap: 18,
+            }}
+          >
+            {!hasMessages && feed.loaded && agents.length === 0 ? (
+              <EmptyRoom onInvite={() => openMembers("add")} />
+            ) : (
+              <div style={{ marginTop: "auto" }} />
+            )}
+            {items.map((item) => {
+              if (item.type === "system") return <SystemLine key={item.key} item={item} />;
+              if (item.isOwner) {
+                return (
+                  <OwnerMessage key={item.key} item={item} readCursors={feed.readCursors} membersById={membersById} />
+                );
+              }
+              return <MemberMessage key={item.key} item={item} />;
+            })}
+          </div>
         </div>
       </div>
 
-      <div style={{ padding: "0 24px 20px" }}>
-        <div style={{ maxWidth: COLUMN_WIDTH, margin: "0 auto" }}>
+      {/* The chat's floating composer: the transcript scrolls under it and
+          fades out across its band. */}
+      <div
+        ref={composerRef}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+      >
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            background: `linear-gradient(to top, var(--pupu-background, ${
+              c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"
+            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) 44px, transparent 100%)`,
+          }}
+        />
+        <div style={{ position: "relative" }}>
           {feed.error && (
-            <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), padding: "0 4px 8px" }}>
+            <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}>
               {t("rooms.error.load")} {feed.error.message || ""}
             </div>
           )}
-          <Composer members={feed.members} onSend={onSend} disabled={!feed.loaded} />
+          <RoomComposer members={feed.members} onSend={onSend} disabled={!feed.loaded} />
         </div>
       </div>
 

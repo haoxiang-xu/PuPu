@@ -986,11 +986,15 @@ const SideMenu = () => {
               onDragOver={handleDragOver}
             >
               {roomExplorer.root.length > 0 && (
+                /* Rooms and chats read as one list: the room explorer gives
+                   up its bottom padding and minimum height, the chat
+                   explorer its top padding, so the rows keep the list's
+                   one rhythm across the seam. */
                 <Explorer
                   data={roomExplorerData}
                   root={roomExplorer.root}
                   draggable={false}
-                  style={{ width: "100%", fontSize: 13 }}
+                  style={{ width: "100%", fontSize: 13, padding: "4px 0 0", minHeight: 0 }}
                   active_node_id={activeRoomId ? roomNodeId(activeRoomId) : null}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
@@ -1021,7 +1025,11 @@ const SideMenu = () => {
                   }
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
-                  style={{ width: "100%", fontSize: 13 }}
+                  style={{
+                    width: "100%",
+                    fontSize: 13,
+                    ...(roomExplorer.root.length > 0 ? { paddingTop: 0 } : null),
+                  }}
                   active_node_id={activeRoomId ? null : selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined

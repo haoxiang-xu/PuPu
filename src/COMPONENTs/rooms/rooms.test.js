@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
 import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
 import { getChatsStore } from "../../SERVICEs/chat_storage";
@@ -217,12 +217,10 @@ describe("room members panel", () => {
     render(
       <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
     );
-    await act(async () => {});
-    const input = screen.getByPlaceholderText("Name");
+    const input = await screen.findByPlaceholderText("Name");
     fireEvent.change(input, { target: { value: "Codex" } });
-    await act(async () => {
-      fireEvent.click(screen.getByText("Add and invite"));
-    });
+    fireEvent.click(await screen.findByText("Add and invite"));
+    await screen.findByTestId("room-invite-instruction");
     expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
       kind: "agent",
       display_name: "Codex",
