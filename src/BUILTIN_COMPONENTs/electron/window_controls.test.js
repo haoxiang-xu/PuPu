@@ -1,6 +1,6 @@
 import React from "react";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import WindowControls from "./window_controls";
+import WindowControls, { windowControlsWidth } from "./window_controls";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 
 let mockPlatform = "win32";
@@ -65,6 +65,17 @@ describe("WindowControls", () => {
     render(wrap(<WindowControls />));
     fireEvent.click(screen.getByLabelText("Close"));
     expect(mockActions).toEqual(["close"]);
+  });
+
+  test.each([["win32", false], ["linux", true]])("the reserved width matches the rendered controls and gap (%s)", (platform, isLinux) => {
+    mockPlatform = platform;
+    const { container } = render(wrap(<WindowControls />));
+    const row = container.firstChild;
+    const buttons = ["Minimize", "Maximize", "Close"].map((label) => screen.getByLabelText(label));
+    const buttonWidth = Number.parseFloat(buttons[0].style.width);
+    const gap = Number.parseFloat(row.style.gap);
+    expect(buttons.map((button) => Number.parseFloat(button.style.width))).toEqual([buttonWidth, buttonWidth, buttonWidth]);
+    expect(windowControlsWidth(isLinux)).toBe(3 * buttonWidth + 2 * gap);
   });
 });
 
