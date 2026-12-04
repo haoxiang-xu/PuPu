@@ -70,7 +70,9 @@ const FIRST_PARTY_PY = ["unchain"];
 // availability). Note: some copyleft addenda (e.g. LGPL-3.0) incorporate a base
 // license (GPL-3.0) by reference; the upstream source named in the offer carries
 // the complete corresponding license text.
-const COPYLEFT_LICENSE_RE = /gpl|mpl|epl|cddl|eupl/i;
+// License metadata can contain the complete permissive text (pip-licenses 6).
+// Match license identifiers, not MPL inside ordinary words such as IMPLIED.
+const COPYLEFT_LICENSE_RE = /\b(?:[al]?gpl|mpl|epl|cddl|eupl)(?:v?\d+(?:\.\d+)*)?\b/i;
 
 // name (as reported by the license tooling) -> upstream source repository.
 // A copyleft component NOT registered here fails the --check gate, so a new
