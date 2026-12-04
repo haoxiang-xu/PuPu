@@ -309,6 +309,8 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
 
   test("long poll wakes on a new owner message and re-checks the credential", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    // Already online, so the long poll's own heartbeat adds no event.
+    await cli("presence", "--profile", "codex");
     const latest = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
     const started = Date.now();
     const pending = cli("read", "--profile", "codex", "--after", String(latest), "--wait", "10");
@@ -346,6 +348,42 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     await cli("disconnect", "--profile", "codex");
     expect(member().presence).toBe("offline");
     expect((await cliError("presence", "--profile", "codex", "--state", "owner")).code).toBe("invalid_field");
+  });
+
+  test("reading, posting and acking count as a heartbeat; disconnect still wins until the next call", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const member = () =>
+      ops
+        .listMembers({ schema: SCHEMA, room_id: room.room_id })
+        .members.find((m) => m.member_id === codex.member_id);
+    expect(member().presence).toBe("offline");
+
+    const sent = await cli("send", "--profile", "codex", "--text", "hello");
+    expect(member().presence).toBe("online");
+    const events = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: 0 }).events;
+    const cameOnline = events.findIndex(
+      (e) => e.type === "presence.changed" && e.payload.member_id === codex.member_id,
+    );
+    expect(cameOnline).toBeGreaterThan(-1);
+    expect(events[cameOnline].payload.presence).toBe("online");
+    expect(events[cameOnline].seq).toBeLessThan(sent.event.seq);
+
+    // A declared state is kept by activity, and repeated activity adds no
+    // presence events.
+    await cli("presence", "--profile", "codex", "--state", "idle");
+    const before = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: 0 }).latest_seq;
+    await cli("read", "--profile", "codex");
+    await cli("members", "--profile", "codex");
+    await cli("ack", "--profile", "codex", "--cursor", String(before));
+    expect(member().presence).toBe("idle");
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: before }).events).toEqual([]);
+
+    await cli("disconnect", "--profile", "codex");
+    expect(member().presence).toBe("offline");
+    // Back from offline a heartbeat means "online"; the old "idle" was
+    // cleared by the disconnect.
+    await cli("read", "--profile", "codex");
+    expect(member().presence).toBe("online");
   });
 
   test("a disabled bridge removes discovery, so clients fail without sending a credential", async () => {

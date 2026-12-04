@@ -14,6 +14,8 @@
 const { RoomError, invalid, forbidden } = require("./errors");
 const v = require("./validate");
 
+// Throttle for presence heartbeats implied by ordinary Bridge calls.
+const ACTIVITY_HEARTBEAT_MS = 15 * 1000;
 const PROTOCOL = "pupu.agent-bridge";
 const SUPPORTED_VERSIONS = Object.freeze([1]);
 const VERSION_HEADER = "agent-bridge-version";
@@ -155,6 +157,21 @@ const createAgentBridgeServer = ({
     }
   };
 
+  /* Reading, posting or acking is a sign of life: it counts as a presence
+     heartbeat (state kept, offline brought back online), so an agent that
+     works without calling /presence still shows as online. Only for a
+     credential that holds "presence"; at most one write per member per
+     ACTIVITY_HEARTBEAT_MS, so a busy agent does not write on every call. */
+  const lastActivity = new Map();
+  const noteActivity = (actor) => {
+    if (!actor.operations.includes("presence")) return;
+    const at = Date.now();
+    const previous = lastActivity.get(actor.member_id);
+    if (previous !== undefined && at - previous < ACTIVITY_HEARTBEAT_MS) return;
+    lastActivity.set(actor.member_id, at);
+    store.touchPresence(actor.room_id, actor.member_id, null);
+  };
+
   const requireSameRoom = (actor, roomId) => {
     if (roomId !== actor.room_id) {
       throw forbidden("wrong_room", "Credential is not valid for this room");
@@ -240,6 +257,7 @@ const createAgentBridgeServer = ({
       requireOperation(actor, "presence");
       const body = await readBody(req);
       v.closedObject(body, "presence", ["state"]);
+      lastActivity.set(actor.member_id, Date.now());
       const state = body.state === undefined ? null : body.state;
       if (state === "offline") {
         throw invalid("invalid_field", "Use /disconnect to go offline");
@@ -250,6 +268,7 @@ const createAgentBridgeServer = ({
     if (method === "POST" && route === "/disconnect") {
       const body = await readBody(req);
       v.closedObject(body, "disconnect", []);
+      lastActivity.delete(actor.member_id);
       return {
         member: store.touchPresence(actor.room_id, actor.member_id, "offline"),
       };
@@ -264,6 +283,7 @@ const createAgentBridgeServer = ({
     if (method === "GET" && resource === "members") {
       requireOperation(actor, "read");
       parseQuery(url, []);
+      noteActivity(actor);
       return { members: store.listMembers(roomId) };
     }
 
@@ -275,6 +295,7 @@ const createAgentBridgeServer = ({
       const limit = query.limit !== undefined ? query.limit : v.LIMITS.PAGE_EVENTS;
       const wait = query.wait !== undefined ? query.wait : 0;
       v.integer(wait, "wait", { min: 0, max: v.LIMITS.LONG_POLL_SECONDS });
+      noteActivity(actor);
       let page = store.readEvents(roomId, { after, limit });
       if (page.events.length === 0 && wait > 0) {
         await waitForEvents(res, roomId, after, wait);
@@ -289,6 +310,8 @@ const createAgentBridgeServer = ({
     if (method === "POST" && resource === "messages") {
       requireOperation(actor, "post");
       const body = await readBody(req);
+      // Before the message, so "came online" precedes what it said.
+      noteActivity(actor);
       const result = store.postMessage(roomId, actor.member_id, body);
       return result;
     }
@@ -297,6 +320,7 @@ const createAgentBridgeServer = ({
       requireOperation(actor, "ack");
       const body = await readBody(req);
       v.closedObject(body, "ack", ["cursor"], ["cursor"]);
+      noteActivity(actor);
       return store.ack(roomId, actor.member_id, body.cursor);
     }
 
