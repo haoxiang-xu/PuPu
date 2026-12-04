@@ -322,3 +322,98 @@ class RedactionContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AnthropicToolsetTests(unittest.TestCase):
+    """#272: Claude 5.5 / Fable 5.2 use computer_toolset_20260801."""
+
+    _PROTOCOL = "anthropic.computer_toolset_20260801"
+
+    def _toolkit(self):
+        return _make_toolkit(_caps(), provider="anthropic", protocol=self._PROTOCOL)
+
+    def test_toolset_spec_is_nameless_sizeless_and_needs_no_beta(self):
+        tk, _ = self._toolkit()
+        self.assertEqual(
+            tk.to_provider_json("anthropic"),
+            [{"type": "computer_toolset_20260801", "configs": {"zoom": {"enabled": False}}}],
+        )
+        self.assertEqual(tk.required_betas("anthropic"), [])
+        # The spec is a copy: mutating one toolkit cannot leak into another.
+        tk.get("computer").provider_native_specs["anthropic"]["configs"]["zoom"]["enabled"] = True
+        other, _ = self._toolkit()
+        self.assertFalse(
+            other.to_provider_json("anthropic")[0]["configs"]["zoom"]["enabled"]
+        )
+
+    def test_legacy_protocol_keeps_the_legacy_spec(self):
+        tk, _ = _make_toolkit(
+            _caps(), provider="anthropic", protocol="anthropic.computer_20251124"
+        )
+        self.assertEqual(tk.to_provider_json("anthropic")[0]["type"], "computer_20251124")
+        self.assertEqual(tk.required_betas("anthropic"), ["computer-use-2025-11-24"])
+
+    def _call(self, tk, **arguments):
+        return tk.execute("computer", {**arguments, "toolset_name": "computer"})
+
+    def test_member_with_modifier_text_holds_the_modifiers(self):
+        tk, ctrl = self._toolkit()
+        self._call(tk, action="screenshot")
+        result = self._call(tk, action="left_click", coordinate=[10, 20], text="ctrl+shift")
+        self.assertTrue(result["ok"])
+        action, params = ctrl.act_calls[-1]
+        self.assertEqual(action, "left_click")
+        self.assertEqual(params["coordinate"], [10, 20])
+        self.assertEqual(params["keys"], ["ctrl", "shift"])
+
+    def test_scroll_member_uses_modifier_text_not_typed_text(self):
+        tk, ctrl = self._toolkit()
+        self._call(tk, action="screenshot")
+        self._call(
+            tk, action="scroll", coordinate=[5, 5],
+            scroll_direction="down", scroll_amount=3, text="shift",
+        )
+        action, params = ctrl.act_calls[-1]
+        self.assertEqual(action, "scroll")
+        self.assertEqual(params["keys"], ["shift"])
+
+    def test_key_repeat_presses_the_combo_repeat_times(self):
+        tk, ctrl = self._toolkit()
+        result = self._call(tk, action="key", text="Down", repeat=3)
+        self.assertTrue(result["ok"])
+        self.assertEqual(ctrl.act_calls, [("key", {"text": "Down"})] * 3)
+
+    def test_key_repeat_out_of_range_fails_closed_without_input(self):
+        tk, ctrl = self._toolkit()
+        for repeat in (0, 101, 2.5, True, "3"):
+            result = self._call(tk, action="key", text="Down", repeat=repeat)
+            self.assertFalse(result["ok"], repeat)
+            self.assertIn("invalid_repeat", result["caveats"])
+        self.assertEqual(ctrl.act_calls, [])
+
+    def test_mouse_down_up_and_cursor_position_members(self):
+        tk, ctrl = self._toolkit()
+        self._call(tk, action="left_mouse_down")
+        self._call(tk, action="left_mouse_up")
+        self._call(tk, action="cursor_position")
+        self.assertEqual(
+            [call[0] for call in ctrl.act_calls],
+            ["mouse_button", "mouse_button", "cursor_position"],
+        )
+
+    def test_typed_text_member_still_requires_confirmation_without_leaking_text(self):
+        tk, _ = self._toolkit()
+        policy = tk.get("computer").confirmation_resolver(
+            {"action": "type", "text": "secret words", "toolset_name": "computer"},
+            None,
+        )
+        self.assertTrue(policy["requires_confirmation"])
+        self.assertNotIn("secret", policy["description"])
+        self.assertIn("12 characters", policy["description"])
+
+    def test_read_only_members_skip_confirmation(self):
+        tk, _ = self._toolkit()
+        resolver = tk.get("computer").confirmation_resolver
+        for action in ("screenshot", "cursor_position"):
+            policy = resolver({"action": action, "toolset_name": "computer"}, None)
+            self.assertFalse(policy["requires_confirmation"], action)

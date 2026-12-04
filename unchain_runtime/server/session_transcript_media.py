@@ -98,7 +98,39 @@ def _non_empty_string(value: Any) -> str:
     return value.strip() if isinstance(value, str) else ""
 
 
+def _is_computer_toolset_member(node: dict) -> bool:
+    """A native Anthropic tool-set member (computer_toolset_20260801).
+
+    Its ``name`` is the member (``type``, ``left_click``...), so identity comes
+    from ``toolset_name`` and its ``input`` has no ``action`` field.
+    """
+    return node.get("type") == "tool_use" and node.get("toolset_name") == "computer"
+
+
+def _computer_arguments_view(node: dict, key: str) -> dict | None:
+    """Arguments in the shape the typed-text helpers read (with ``action``)."""
+    value = node.get(key)
+    if not isinstance(value, dict):
+        return None
+    if key == "input" and _is_computer_toolset_member(node):
+        return {**value, "action": _non_empty_string(node.get("name")) or ""}
+    return value
+
+
+def _store_computer_arguments_view(node: dict, key: str, view: dict) -> None:
+    if key == "input" and _is_computer_toolset_member(node):
+        view = {k: v for k, v in view.items() if k != "action"}
+    node[key] = view
+
+
 def _tool_identity_scope(node: dict) -> str | None:
+    if "toolset_name" in node and node.get("type") in {"tool_use", "tool_result"}:
+        # Tool-set identity is explicit; the member ``name`` is not a tool name.
+        return (
+            _RESULT_SCOPE_COMPUTER
+            if node.get("toolset_name") == "computer"
+            else _RESULT_SCOPE_OTHER
+        )
     scopes: set[str] = set()
     toolkit_id = _non_empty_string(node.get("toolkit_id"))
     if toolkit_id:
@@ -405,7 +437,9 @@ def _contains_computer_typed_text(state: Any) -> bool:
             return
         if _tool_identity_scope(node) != _RESULT_SCOPE_COMPUTER:
             return
-        if has_typed_text(node.get("arguments")) or has_typed_text(node.get("input")):
+        if has_typed_text(
+            _computer_arguments_view(node, "arguments")
+        ) or has_typed_text(_computer_arguments_view(node, "input")):
             found["hit"] = True
 
     _walk(state, visit, call_scopes=call_scopes)
@@ -568,8 +602,11 @@ def strip_transcript_sensitive_data(state: Any, session_id: str) -> Any:
         if _tool_identity_scope(node) != _RESULT_SCOPE_COMPUTER:
             return
         for key in ("arguments", "input"):
-            if isinstance(node.get(key), dict):
-                node[key] = _strip_typed_text_arguments(node[key], session_id)
+            view = _computer_arguments_view(node, key)
+            if view is not None:
+                _store_computer_arguments_view(
+                    node, key, _strip_typed_text_arguments(view, session_id)
+                )
 
     _walk(out, visit, call_scopes=call_scopes)
     return out

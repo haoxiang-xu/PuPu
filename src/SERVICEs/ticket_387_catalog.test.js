@@ -11,7 +11,9 @@ test.each(Object.entries(fixture))("%s reaches the existing model and effort con
   expect(normalized.activeCapabilities).toEqual(cap);
   expect(cap.reasoning_efforts).toEqual(entry.catalog.model_capabilities[modelId].reasoning_efforts);
   expect(cap.default_reasoning_effort).toBe(entry.catalog.model_capabilities[modelId].default_reasoning_effort);
-  expect(cap.computer_use.supported).toBe(false);
+  // #272: each refreshed model has a native Computer route.
+  expect(cap.computer_use).toEqual(entry.catalog.model_capabilities[modelId].computer_use);
+  expect(cap.computer_use.supported).toBe(true);
   expect(cap.max_context_window_tokens).toBe(provider === "openai" ? 1050000 : 1000000);
   const wireKey = provider === "openai" ? "reasoning" : "output_config";
   for (const effort of cap.reasoning_efforts) {
