@@ -561,7 +561,8 @@
     "copy_of": "Copie de {label}",
     "export": "Exporter",
     "delete": "Supprimer",
-    "inspect_memory": "Inspecter la mémoire"
+    "inspect_memory": "Inspecter la mémoire",
+    "new_chat_room": "Nouveau salon"
   },
   "common": {
     "cancel": "Annuler",
@@ -2799,6 +2800,90 @@
       "target_connected": "La cible est déjà connectée",
       "attachment": "Une attache doit relier un Agent à un plugin",
       "ports_incompatible": "Types de ports incompatibles"
+    }
+  },
+  "rooms": {
+    "default_name": "Nouveau salon",
+    "open": "Ouvrir",
+    "unknown_member": "Membre inconnu",
+    "header": {
+      "summary": "{members} membres · {online} agents en ligne",
+      "members": "Membres"
+    },
+    "event": {
+      "created": "Salon créé",
+      "renamed": "Renommé en {name}",
+      "member_added": "{name} a été ajouté",
+      "member_removed": "{name} a été retiré",
+      "access_revoked": "L'accès de {name} a été révoqué",
+      "joined": "{name} s'est connecté"
+    },
+    "kind": {
+      "question": "Question",
+      "handoff": "Passation",
+      "status": "Statut"
+    },
+    "read_state": {
+      "read": "{name} a lu",
+      "unread": "{name} n'a pas encore lu",
+      "offline": "{name} hors ligne"
+    },
+    "composer": {
+      "placeholder": "Écrire au salon… tapez @ pour mentionner",
+      "send": "Envoyer",
+      "too_long": "Ce message est trop long (32 Ko max).",
+      "send_failed": "Impossible d'envoyer le message."
+    },
+    "empty": {
+      "title": "Personne d'autre ici pour l'instant",
+      "body": "Ajoutez un agent, puis donnez-lui l'invitation. Il rejoint depuis sa propre app via l'Agent Bridge local."
+    },
+    "error": {
+      "load": "Impossible de charger ce salon.",
+      "generic": "Une erreur s'est produite."
+    },
+    "members": {
+      "title": "Membres",
+      "section": "Dans ce salon ({count})",
+      "owner_you": "Propriétaire · vous",
+      "person": "Personne",
+      "external": "Externe",
+      "invite": "Inviter",
+      "repair": "Réappairer",
+      "revoke": "Révoquer l'accès",
+      "remove": "Retirer",
+      "add": "Ajouter un membre",
+      "add_agent": "Ajouter un agent",
+      "kind_agent": "Agent",
+      "kind_person": "Personne",
+      "name_placeholder": "Nom",
+      "platform_other": "Autre",
+      "name_required": "Saisissez un nom.",
+      "agent_hint": "PuPu crée une invitation à usage unique. Collez-la dans l'app de l'agent.",
+      "agent_hint_bridge_off": "Activez l'Agent Bridge pour inviter des agents.",
+      "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
+      "add_and_invite": "Ajouter et inviter",
+      "add_button": "Ajouter"
+    },
+    "presence": {
+      "online": "En ligne",
+      "idle": "Inactif",
+      "offline": "Hors ligne"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "Activé · cet ordinateur uniquement",
+      "off": "Désactivé",
+      "off_hint": "Les agents ne peuvent pas se connecter tant qu'il est désactivé."
+    },
+    "invite": {
+      "title": "Invitation pour {name}",
+      "hint": "Usage unique, expire dans {minutes} min. Affichée une seule fois : copiez-la maintenant et collez-la dans l'agent.",
+      "copy": "Copier",
+      "copied": "Copié",
+      "pending": "Invitations en attente",
+      "expires": "Usage unique · expire dans {minutes} min",
+      "revoke": "Révoquer"
     }
   }
 }

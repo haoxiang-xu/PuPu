@@ -561,7 +561,8 @@
     "copy_of": "Copy of {label}",
     "export": "Export",
     "delete": "Delete",
-    "inspect_memory": "Inspect Memory"
+    "inspect_memory": "Inspect Memory",
+    "new_chat_room": "New Chat Room"
   },
   "common": {
     "cancel": "Cancel",
@@ -2799,6 +2800,90 @@
       "target_connected": "Target already connected",
       "attachment": "Attach must connect an agent to a plugin",
       "ports_incompatible": "Incompatible port kinds"
+    }
+  },
+  "rooms": {
+    "default_name": "New chat room",
+    "open": "Open",
+    "unknown_member": "Unknown member",
+    "header": {
+      "summary": "{members} members · {online} agents online",
+      "members": "Members"
+    },
+    "event": {
+      "created": "Room created",
+      "renamed": "Renamed to {name}",
+      "member_added": "{name} was added",
+      "member_removed": "{name} was removed",
+      "access_revoked": "{name}'s access was revoked",
+      "joined": "{name} connected"
+    },
+    "kind": {
+      "question": "Question",
+      "handoff": "Handoff",
+      "status": "Status"
+    },
+    "read_state": {
+      "read": "{name} read",
+      "unread": "{name} not read yet",
+      "offline": "{name} offline"
+    },
+    "composer": {
+      "placeholder": "Message the room… type @ to mention",
+      "send": "Send",
+      "too_long": "This message is too long (32 KB max).",
+      "send_failed": "Could not send the message."
+    },
+    "empty": {
+      "title": "No one else is here yet",
+      "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
+    },
+    "error": {
+      "load": "Could not load this room.",
+      "generic": "Something went wrong."
+    },
+    "members": {
+      "title": "Members",
+      "section": "In this room ({count})",
+      "owner_you": "Owner · you",
+      "person": "Person",
+      "external": "External",
+      "invite": "Invite",
+      "repair": "Re-pair",
+      "revoke": "Revoke access",
+      "remove": "Remove",
+      "add": "Add a member",
+      "add_agent": "Add an agent",
+      "kind_agent": "Agent",
+      "kind_person": "Person",
+      "name_placeholder": "Name",
+      "platform_other": "Other",
+      "name_required": "Enter a name.",
+      "agent_hint": "PuPu makes a single-use invite for it. Paste it into the agent's app.",
+      "agent_hint_bridge_off": "Turn on the Agent Bridge to invite agents.",
+      "person_hint": "A person is listed in the room. People can't connect in this version.",
+      "add_and_invite": "Add and invite",
+      "add_button": "Add"
+    },
+    "presence": {
+      "online": "Online",
+      "idle": "Idle",
+      "offline": "Offline"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "On · this computer only",
+      "off": "Off",
+      "off_hint": "Agents can't connect while it is off."
+    },
+    "invite": {
+      "title": "Invite for {name}",
+      "hint": "Single use, expires in {minutes} min. It is shown once: copy it now and paste it into the agent.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "pending": "Pending invites",
+      "expires": "Single use · expires in {minutes} min",
+      "revoke": "Revoke"
     }
   }
 }

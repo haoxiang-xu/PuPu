@@ -1,0 +1,236 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
+import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
+import { getChatsStore } from "../../SERVICEs/chat_storage";
+import {
+  __resetRoomsStoreForTests,
+  closeRoom,
+  createRoom,
+  deleteRoom,
+  getRoomsState,
+  openRoom,
+  refreshRooms,
+  sortRooms,
+} from "../../SERVICEs/rooms_store";
+import {
+  buildTranscript,
+  mentionReadState,
+  mentionsInText,
+} from "./room_transcript";
+import RoomMembersModal from "./room_members_modal";
+
+const t = (key, vars = {}) =>
+  Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
+
+const owner = { member_id: "mem_o", kind: "human", role: "owner", display_name: "Hao", status: "active" };
+const codex = { member_id: "mem_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online" };
+const codexReviewer = { ...codex, member_id: "mem_cr", display_name: "Codex reviewer" };
+const gone = { member_id: "mem_g", kind: "agent", role: "member", display_name: "Gone", status: "removed", presence: null };
+
+const ev = (seq, type, payload, sender = "mem_o", at = 1000 * seq) => ({
+  schema: "pupu.room.v1",
+  room_id: "room_1",
+  seq,
+  event_id: `evt_${seq}`,
+  type,
+  sender_member_id: sender,
+  client_message_id: null,
+  payload,
+  created_at: at,
+});
+
+describe("room transcript", () => {
+  test("messages and quiet lines; presence, edits and invites stay out", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, codex],
+      events: [
+        ev(1, "room.created", { name: "R" }),
+        ev(2, "member.added", { member: owner }),
+        ev(3, "member.added", { member: codex }),
+        ev(4, "invite.issued", { invite_id: "inv_1", member_id: "mem_c", expires_at: 9 }),
+        ev(5, "invite.redeemed", { invite_id: "inv_1", member_id: "mem_c", connector: { name: "x", platform: "codex" } }, "mem_c"),
+        ev(6, "presence.changed", { member_id: "mem_c", presence: "online" }, "mem_c"),
+        ev(7, "message.posted", { kind: "message", text: "hi @Codex", reply_to: null, mentions: ["mem_c"] }),
+        ev(8, "message.posted", { kind: "handoff", text: "done", reply_to: null, mentions: [] }, "mem_c"),
+      ],
+    });
+    expect(items.map((i) => i.type)).toEqual(["system", "system", "system", "message", "message"]);
+    expect(items[1].text).toBe("rooms.event.member_added(Codex,)");
+    expect(items[2].text).toBe("rooms.event.joined(Codex,codex)");
+    expect(items[3]).toMatchObject({ isOwner: true, mentionNames: ["Codex"], seq: 7 });
+    expect(items[4]).toMatchObject({ isOwner: false, kind: "handoff", senderName: "Codex" });
+  });
+
+  test("a removed member keeps its name; close messages from one sender group", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, gone],
+      events: [
+        ev(1, "message.posted", { kind: "message", text: "a", mentions: [] }, "mem_g", 1000),
+        ev(2, "message.posted", { kind: "message", text: "b", mentions: [] }, "mem_g", 2000),
+        ev(3, "message.posted", { kind: "message", text: "c", mentions: [] }, "mem_g", 2000 + 6 * 60 * 1000),
+        ev(4, "member.removed", { member_id: "mem_g" }),
+      ],
+    });
+    expect(items.map((i) => i.grouped)).toEqual([false, true, false, undefined]);
+    expect(items[0].senderName).toBe("Gone");
+    expect(items[3].text).toBe("rooms.event.member_removed(Gone,)");
+  });
+
+  test("read state follows each mentioned member's ack cursor", () => {
+    const item = { seq: 5, mentions: ["mem_c", "mem_x"] };
+    const offline = { ...codex, member_id: "mem_x", display_name: "X", presence: "offline" };
+    expect(
+      mentionReadState({ item, readCursors: { mem_c: 5, mem_x: 4 }, membersById: { mem_c: codex, mem_x: offline } }),
+    ).toEqual([
+      { memberId: "mem_c", name: "Codex", state: "read" },
+      { memberId: "mem_x", name: "X", state: "offline" },
+    ]);
+  });
+
+  test("mentions in a draft: active non-owners only, longest name wins", () => {
+    const members = [owner, codex, codexReviewer, gone];
+    expect(mentionsInText("@Codex reviewer and @Hao and @Gone", members)).toEqual(["mem_cr"]);
+    expect(mentionsInText("@Codex reviewer @Codex", members).sort()).toEqual(["mem_c", "mem_cr"]);
+    expect(mentionsInText("no mention", members)).toEqual([]);
+  });
+});
+
+describe("rooms in the side menu", () => {
+  test("room rows: chat_room icon, filtered by the search, room: ids", () => {
+    const onSelect = jest.fn();
+    const rooms = [
+      { room_id: "room_a", name: "Alpha", updated_at: 1 },
+      { room_id: "room_b", name: "Beta", updated_at: 2 },
+    ];
+    const all = buildRoomExplorer({ rooms, relativeNow: 10, handlers: { onSelect } });
+    expect(all.root).toEqual(["room:room_a", "room:room_b"]);
+    expect(all.data["room:room_a"]).toMatchObject({ type: "file", entity: "room", prefix_icon: "chat_room", label: "Alpha" });
+    all.data["room:room_b"].on_click();
+    expect(onSelect).toHaveBeenCalledWith("room_b");
+    expect(buildRoomExplorer({ rooms, query: "bet" }).root).toEqual([roomNodeId("room_b")]);
+  });
+
+  test("the + menu offers New Chat Room only when rooms are available", () => {
+    const base = {
+      node: null,
+      clipboard: null,
+      chatStore: getChatsStore(),
+      setChatStore: jest.fn(),
+      handleStartRename: jest.fn(),
+      setClipboard: jest.fn(),
+      setConfirmDelete: jest.fn(),
+      t: (k) => k,
+    };
+    const onNewRoom = jest.fn();
+    const withRooms = buildSideMenuContextMenuItems({ ...base, onNewRoom });
+    expect(withRooms.map((i) => i.label).slice(0, 3)).toEqual([
+      "context_menu.new_chat",
+      "context_menu.new_chat_room",
+      "context_menu.new_folder",
+    ]);
+    withRooms[1].onClick();
+    expect(onNewRoom).toHaveBeenCalled();
+    const without = buildSideMenuContextMenuItems(base);
+    expect(without.some((i) => i.label === "context_menu.new_chat_room")).toBe(false);
+  });
+
+  test("a room's menu: open, rename, delete", () => {
+    const node = { id: "room:room_a", roomId: "room_a" };
+    const onOpen = jest.fn();
+    const items = buildRoomContextMenuItems({ node, onOpen, t: (k) => k });
+    expect(items.filter((i) => i.label).map((i) => i.label)).toEqual([
+      "rooms.open",
+      "context_menu.rename",
+      "context_menu.delete",
+    ]);
+    items[0].onClick();
+    expect(onOpen).toHaveBeenCalledWith(node);
+  });
+});
+
+describe("rooms store", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
+  });
+
+  test("without window.roomAPI rooms are unavailable and nothing throws", async () => {
+    await refreshRooms();
+    expect(getRoomsState()).toMatchObject({ available: false, loaded: true, rooms: [] });
+    await expect(createRoom({ name: "x" })).rejects.toMatchObject({ code: "rooms_unavailable" });
+  });
+
+  test("create opens the new room; deleting it closes it", async () => {
+    let rooms = [];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      createRoom: jest.fn(async ({ name }) => {
+        const room = { room_id: "room_n", name, updated_at: 5, last_seq: 2 };
+        rooms = [...rooms, room];
+        return { room };
+      }),
+      deleteRoom: jest.fn(async (id) => {
+        rooms = rooms.filter((r) => r.room_id !== id);
+        return { room_id: id, deleted: true };
+      }),
+    };
+    await createRoom({ name: "New" });
+    expect(window.roomAPI.createRoom).toHaveBeenCalledWith({ name: "New" });
+    expect(getRoomsState()).toMatchObject({ available: true, activeRoomId: "room_n" });
+    await deleteRoom("room_n");
+    expect(getRoomsState()).toMatchObject({ activeRoomId: null, rooms: [] });
+  });
+
+  test("an open room that disappears from the list is closed; order is newest first", async () => {
+    let rooms = [
+      { room_id: "room_a", name: "A", updated_at: 1 },
+      { room_id: "room_b", name: "B", updated_at: 9 },
+    ];
+    window.roomAPI = { listRooms: async () => ({ rooms }) };
+    await refreshRooms();
+    expect(getRoomsState().rooms.map((r) => r.room_id)).toEqual(["room_b", "room_a"]);
+    openRoom("room_a");
+    rooms = rooms.slice(1);
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    openRoom("room_b");
+    closeRoom();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    expect(sortRooms([{ name: "b", updated_at: 1 }, { name: "a", updated_at: 1 }]).map((r) => r.name)).toEqual(["a", "b"]);
+  });
+});
+
+describe("room members panel", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("adding an agent with the bridge on shows its single-use invite once", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      addMember: jest.fn(async (_room, member) => ({ member: { ...member, member_id: "mem_new", status: "active" } })),
+      issueInvite: jest.fn(async () => ({ invite: { expires_at: Date.now() + 600000 }, code: "pupu-inv-x", instruction: "JOIN pupu-inv-x" })),
+    };
+    const onChanged = jest.fn();
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
+    );
+    await act(async () => {});
+    const input = screen.getByPlaceholderText("Name");
+    fireEvent.change(input, { target: { value: "Codex" } });
+    await act(async () => {
+      fireEvent.click(screen.getByText("Add and invite"));
+    });
+    expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
+      kind: "agent",
+      display_name: "Codex",
+      platform: "codex",
+      management: "external",
+    });
+    expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_new", undefined);
+    expect(screen.getByTestId("room-invite-instruction").textContent).toContain("JOIN pupu-inv-x");
+    expect(onChanged).toHaveBeenCalled();
+  });
+});

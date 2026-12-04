@@ -561,7 +561,8 @@
     "copy_of": "{label} 的副本",
     "export": "匯出",
     "delete": "刪除",
-    "inspect_memory": "檢視記憶"
+    "inspect_memory": "檢視記憶",
+    "new_chat_room": "新增聊天室"
   },
   "common": {
     "cancel": "取消",
@@ -2799,6 +2800,90 @@
       "target_connected": "目標連接埠已有連線",
       "attachment": "附加連線必須連接智慧體和外掛",
       "ports_incompatible": "連接埠類型不相容"
+    }
+  },
+  "rooms": {
+    "default_name": "新聊天室",
+    "open": "開啟",
+    "unknown_member": "未知成員",
+    "header": {
+      "summary": "{members} 位成員 · {online} 個 agent 在線",
+      "members": "成員"
+    },
+    "event": {
+      "created": "聊天室已建立",
+      "renamed": "已重新命名為 {name}",
+      "member_added": "已新增 {name}",
+      "member_removed": "已移除 {name}",
+      "access_revoked": "已撤銷 {name} 的存取權限",
+      "joined": "{name} 已連線"
+    },
+    "kind": {
+      "question": "提問",
+      "handoff": "交接",
+      "status": "狀態"
+    },
+    "read_state": {
+      "read": "{name} 已讀",
+      "unread": "{name} 未讀",
+      "offline": "{name} 離線"
+    },
+    "composer": {
+      "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
+      "send": "傳送",
+      "too_long": "訊息太長（最多 32 KB）。",
+      "send_failed": "訊息傳送失敗。"
+    },
+    "empty": {
+      "title": "這裡還沒有其他人",
+      "body": "先新增一個 agent，再把邀請交給它。它會在自己的應用程式裡透過本機 Agent Bridge 加入。"
+    },
+    "error": {
+      "load": "無法載入這個聊天室。",
+      "generic": "發生了一些問題。"
+    },
+    "members": {
+      "title": "成員",
+      "section": "房間成員（{count}）",
+      "owner_you": "房主 · 你",
+      "person": "真人",
+      "external": "外部",
+      "invite": "邀請",
+      "repair": "重新配對",
+      "revoke": "撤銷存取",
+      "remove": "移除",
+      "add": "新增成員",
+      "add_agent": "新增 agent",
+      "kind_agent": "Agent",
+      "kind_person": "真人",
+      "name_placeholder": "名稱",
+      "platform_other": "其他",
+      "name_required": "請輸入名稱。",
+      "agent_hint": "PuPu 會為它產生一次性邀請，貼到該 agent 的應用程式裡即可。",
+      "agent_hint_bridge_off": "開啟 Agent Bridge 後才能邀請 agent。",
+      "person_hint": "真人只會列在房間裡，這一版還不能連線。",
+      "add_and_invite": "新增並邀請",
+      "add_button": "新增"
+    },
+    "presence": {
+      "online": "在線",
+      "idle": "閒置",
+      "offline": "離線"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "已開啟 · 僅限本機",
+      "off": "已關閉",
+      "off_hint": "關閉時 agent 無法連線。"
+    },
+    "invite": {
+      "title": "{name} 的邀請",
+      "hint": "一次性使用，{minutes} 分鐘後過期。只顯示這一次：現在複製，貼給 agent。",
+      "copy": "複製",
+      "copied": "已複製",
+      "pending": "待使用的邀請",
+      "expires": "一次性 · {minutes} 分鐘後過期",
+      "revoke": "撤銷"
     }
   }
 }

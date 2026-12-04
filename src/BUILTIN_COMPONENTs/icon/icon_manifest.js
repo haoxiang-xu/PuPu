@@ -161,6 +161,27 @@ const Chat = (props) => (
     <path d="M7.29117 20.8242L2 22L3.17581 16.7088C2.42544 15.3056 2 13.7025 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12C22 17.5228 17.5228 22 12 22C10.2975 22 8.6944 21.5746 7.29117 20.8242ZM7.58075 18.711L8.23428 19.0605C9.38248 19.6745 10.6655 20 12 20C16.4183 20 20 16.4183 20 12C20 7.58172 16.4183 4 12 4C7.58172 4 4 7.58172 4 12C4 13.3345 4.32549 14.6175 4.93949 15.7657L5.28896 16.4192L4.63416 19.3658L7.58075 18.711Z"></path>
   </svg>
 );
+/* A multi-participant room (#556): the chat bubble in front of a second
+   one, so a room reads as "a chat with several voices" beside plain chats. */
+const ChatRoom = (props) => (
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+    <path
+      d="M7.07 20.53L3.8 21.6L4.9 19.1A6.5 6.5 0 1 1 7.07 20.53Z"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M9.36 7.45A6 6 0 1 1 19.24 13.74L20.6 16.3L17.34 15.02"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 const ChatNew = (props) => (
   <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -1791,6 +1812,7 @@ const UISVGs = {
   calendar_check: CalendarCheck,
   chat: Chat,
   chat_new: ChatNew,
+  chat_room: ChatRoom,
   check: Check,
   check_box_blank: CheckBoxBlank,
   check_box_checked: CheckBoxChecked,

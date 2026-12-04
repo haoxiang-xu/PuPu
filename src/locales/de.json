@@ -561,7 +561,8 @@
     "copy_of": "Kopie von {label}",
     "export": "Exportieren",
     "delete": "Löschen",
-    "inspect_memory": "Speicher prüfen"
+    "inspect_memory": "Speicher prüfen",
+    "new_chat_room": "Neuer Chatraum"
   },
   "common": {
     "cancel": "Abbrechen",
@@ -2799,6 +2800,90 @@
       "target_connected": "Ziel bereits verbunden",
       "attachment": "Eine Anheftung muss einen Agent mit einem Plugin verbinden",
       "ports_incompatible": "Inkompatible Portarten"
+    }
+  },
+  "rooms": {
+    "default_name": "Neuer Chatraum",
+    "open": "Öffnen",
+    "unknown_member": "Unbekanntes Mitglied",
+    "header": {
+      "summary": "{members} Mitglieder · {online} Agenten online",
+      "members": "Mitglieder"
+    },
+    "event": {
+      "created": "Raum erstellt",
+      "renamed": "Umbenannt in {name}",
+      "member_added": "{name} wurde hinzugefügt",
+      "member_removed": "{name} wurde entfernt",
+      "access_revoked": "Zugriff von {name} widerrufen",
+      "joined": "{name} hat sich verbunden"
+    },
+    "kind": {
+      "question": "Frage",
+      "handoff": "Übergabe",
+      "status": "Status"
+    },
+    "read_state": {
+      "read": "{name} gelesen",
+      "unread": "{name} noch nicht gelesen",
+      "offline": "{name} offline"
+    },
+    "composer": {
+      "placeholder": "Nachricht an den Raum… @ zum Erwähnen",
+      "send": "Senden",
+      "too_long": "Die Nachricht ist zu lang (max. 32 KB).",
+      "send_failed": "Die Nachricht konnte nicht gesendet werden."
+    },
+    "empty": {
+      "title": "Noch niemand sonst hier",
+      "body": "Füge einen Agenten hinzu und gib ihm die Einladung. Er tritt aus seiner eigenen App über die lokale Agent Bridge bei."
+    },
+    "error": {
+      "load": "Dieser Raum konnte nicht geladen werden.",
+      "generic": "Etwas ist schiefgelaufen."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "section": "In diesem Raum ({count})",
+      "owner_you": "Eigentümer · du",
+      "person": "Person",
+      "external": "Extern",
+      "invite": "Einladen",
+      "repair": "Neu koppeln",
+      "revoke": "Zugriff widerrufen",
+      "remove": "Entfernen",
+      "add": "Mitglied hinzufügen",
+      "add_agent": "Agent hinzufügen",
+      "kind_agent": "Agent",
+      "kind_person": "Person",
+      "name_placeholder": "Name",
+      "platform_other": "Andere",
+      "name_required": "Gib einen Namen ein.",
+      "agent_hint": "PuPu erstellt eine Einmal-Einladung. Füge sie in die App des Agenten ein.",
+      "agent_hint_bridge_off": "Schalte die Agent Bridge ein, um Agenten einzuladen.",
+      "person_hint": "Eine Person wird im Raum nur aufgeführt. Personen können sich in dieser Version nicht verbinden.",
+      "add_and_invite": "Hinzufügen und einladen",
+      "add_button": "Hinzufügen"
+    },
+    "presence": {
+      "online": "Online",
+      "idle": "Inaktiv",
+      "offline": "Offline"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "An · nur dieser Computer",
+      "off": "Aus",
+      "off_hint": "Agenten können sich nicht verbinden, solange sie aus ist."
+    },
+    "invite": {
+      "title": "Einladung für {name}",
+      "hint": "Einmalig, läuft in {minutes} Min. ab. Wird nur einmal angezeigt: jetzt kopieren und beim Agenten einfügen.",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "pending": "Offene Einladungen",
+      "expires": "Einmalig · läuft in {minutes} Min. ab",
+      "revoke": "Widerrufen"
     }
   }
 }

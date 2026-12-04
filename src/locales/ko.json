@@ -561,7 +561,8 @@
     "copy_of": "{label}의 복사본",
     "export": "내보내기",
     "delete": "삭제",
-    "inspect_memory": "메모리 확인"
+    "inspect_memory": "메모리 확인",
+    "new_chat_room": "새 채팅방"
   },
   "common": {
     "cancel": "취소",
@@ -2799,6 +2800,90 @@
       "target_connected": "대상 포트가 이미 연결되어 있습니다",
       "attachment": "부착 연결은 에이전트와 플러그인을 연결해야 합니다",
       "ports_incompatible": "호환되지 않는 포트 종류"
+    }
+  },
+  "rooms": {
+    "default_name": "새 채팅방",
+    "open": "열기",
+    "unknown_member": "알 수 없는 멤버",
+    "header": {
+      "summary": "멤버 {members}명 · 에이전트 {online}개 온라인",
+      "members": "멤버"
+    },
+    "event": {
+      "created": "채팅방을 만들었습니다",
+      "renamed": "이름을 {name}(으)로 변경했습니다",
+      "member_added": "{name}을(를) 추가했습니다",
+      "member_removed": "{name}을(를) 제거했습니다",
+      "access_revoked": "{name}의 접근 권한을 취소했습니다",
+      "joined": "{name}이(가) 연결되었습니다"
+    },
+    "kind": {
+      "question": "질문",
+      "handoff": "인계",
+      "status": "상태"
+    },
+    "read_state": {
+      "read": "{name} 읽음",
+      "unread": "{name} 안 읽음",
+      "offline": "{name} 오프라인"
+    },
+    "composer": {
+      "placeholder": "채팅방에 메시지… @로 멘션",
+      "send": "보내기",
+      "too_long": "메시지가 너무 깁니다(최대 32 KB).",
+      "send_failed": "메시지를 보내지 못했습니다."
+    },
+    "empty": {
+      "title": "아직 다른 사람이 없습니다",
+      "body": "에이전트를 추가한 뒤 초대를 전달하세요. 에이전트는 자신의 앱에서 로컬 Agent Bridge를 통해 참여합니다."
+    },
+    "error": {
+      "load": "이 채팅방을 불러오지 못했습니다.",
+      "generic": "문제가 발생했습니다."
+    },
+    "members": {
+      "title": "멤버",
+      "section": "이 방의 멤버 ({count})",
+      "owner_you": "소유자 · 나",
+      "person": "사람",
+      "external": "외부",
+      "invite": "초대",
+      "repair": "다시 페어링",
+      "revoke": "접근 취소",
+      "remove": "제거",
+      "add": "멤버 추가",
+      "add_agent": "에이전트 추가",
+      "kind_agent": "에이전트",
+      "kind_person": "사람",
+      "name_placeholder": "이름",
+      "platform_other": "기타",
+      "name_required": "이름을 입력하세요.",
+      "agent_hint": "PuPu가 일회용 초대를 만듭니다. 에이전트 앱에 붙여 넣으세요.",
+      "agent_hint_bridge_off": "에이전트를 초대하려면 Agent Bridge를 켜세요.",
+      "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
+      "add_and_invite": "추가하고 초대",
+      "add_button": "추가"
+    },
+    "presence": {
+      "online": "온라인",
+      "idle": "유휴",
+      "offline": "오프라인"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "켜짐 · 이 컴퓨터만",
+      "off": "꺼짐",
+      "off_hint": "꺼져 있는 동안에는 에이전트가 연결할 수 없습니다."
+    },
+    "invite": {
+      "title": "{name} 초대",
+      "hint": "일회용이며 {minutes}분 후 만료됩니다. 한 번만 표시되니 지금 복사해 에이전트에 붙여 넣으세요.",
+      "copy": "복사",
+      "copied": "복사됨",
+      "pending": "대기 중인 초대",
+      "expires": "일회용 · {minutes}분 후 만료",
+      "revoke": "취소"
     }
   }
 }

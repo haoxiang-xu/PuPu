@@ -189,6 +189,28 @@ describeIfSqlite("room IPC against the real service", () => {
     }
   });
 
+  test("list-members carries each member's read cursor for the owner UI", async () => {
+    await api.setBridgeEnabled(true);
+    const { room } = await api.createRoom({ name: "Cursors" });
+    const { member } = await api.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Reader",
+      platform: "codex",
+      management: "external",
+    });
+    const before = await api.listMembers(room.room_id);
+    expect(Object.keys(before).sort()).toEqual(["members", "read_cursors"]);
+    expect(before.read_cursors[member.member_id]).toBe(0);
+    const s = service._getStore();
+    const latest = s.getRoom(room.room_id).last_seq;
+    s.ack(room.room_id, member.member_id, latest);
+    const after = await api.listMembers(room.room_id);
+    expect(after.read_cursors[member.member_id]).toBe(latest);
+    expect(Object.keys(after.read_cursors).sort()).toEqual(
+      after.members.map((m) => m.member_id).sort(),
+    );
+  });
+
   test("bridge enablement persists across a restart", async () => {
     await api.setBridgeEnabled(true);
     service.close();

@@ -175,7 +175,15 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
     },
     listMembers: (payload) => {
       const p = envelope(payload, ["room_id"], ["room_id"]);
-      return { members: requireStore().listMembers(p.room_id) };
+      const s = requireStore();
+      const members = s.listMembers(p.room_id);
+      // Owner UI only: how far each member has acked, so the transcript can
+      // say who has read a mention. The Bridge's member shape is unchanged.
+      const read_cursors = {};
+      for (const m of members) {
+        read_cursors[m.member_id] = s.getCursor(p.room_id, m.member_id);
+      }
+      return { members, read_cursors };
     },
     addMember: (payload) => {
       const p = envelope(payload, ["room_id", "member"], ["room_id", "member"]);

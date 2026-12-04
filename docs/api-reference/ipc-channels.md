@@ -207,7 +207,7 @@ Multi-participant rooms (#556). Separate authority (`userData/rooms.db`) from CH
 | `room:create-room` | invoke/handle | Create a room and its owner member |
 | `room:rename-room` | invoke/handle | Rename a room |
 | `room:delete-room` | invoke/handle | Purge a room, its events and credentials |
-| `room:list-members` | invoke/handle | Members with role, platform, presence |
+| `room:list-members` | invoke/handle | Members with role, platform, presence, plus `read_cursors` (member id → acked seq) |
 | `room:add-member` | invoke/handle | Add a human or agent member |
 | `room:update-member` | invoke/handle | Change display name / avatar |
 | `room:remove-member` | invoke/handle | Remove a member, revoking its access |
