@@ -165,6 +165,13 @@ def _initialize_vault_sink_transport() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "--crypto-runtime-proof":
+        if len(args) != 1:
+            return 2
+        # Offline package evidence, before Flask/profile/keychain startup.
+        from unchain._crypto_runtime import main as crypto_proof_main
+
+        return crypto_proof_main()
     worker_exit_code = _dispatch_vault_sink_supervisor(args)
     if worker_exit_code is not None:
         return worker_exit_code

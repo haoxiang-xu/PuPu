@@ -192,6 +192,11 @@ $env:PYTHONPATH = ""
   --installed true
 if ($LASTEXITCODE -ne 0) { Write-Error "Unchain artifact verification failed"; exit 1 }
 
+$cryptoProof = Join-Path $ROOT_DIR "unchain_runtime\build\crypto-runtime-proof.json"
+New-Item -ItemType Directory -Force -Path (Split-Path $cryptoProof) | Out-Null
+& $VENV_PY -I -m unchain._crypto_runtime | Set-Content -Encoding UTF8 $cryptoProof
+if ($LASTEXITCODE -ne 0) { Write-Error "Patched crypto runtime verification failed"; exit 1 }
+
 # Validate Python version
 $pyVersionCheck = @"
 import sys
