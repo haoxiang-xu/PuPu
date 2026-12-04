@@ -10,7 +10,7 @@ Environment variables:
   UNCHAIN_ARTIFACT_PATH    Immutable Unchain wheel built by release QA
   UNCHAIN_ARTIFACT_EVIDENCE_PATH
                         Evidence JSON containing wheel and protocol digests
-  UNCHAIN_PYTHON_BIN       Python 3.12 executable to create build venv
+  UNCHAIN_PYTHON_BIN       Python 3.12.16+ executable to create build venv
                         (default resolution: python3.12 -> python3 -> python)
   UNCHAIN_BUILD_VENV       Build venv path (default: ./.venv-unchain-build)
   UNCHAIN_TARGET_ARCH      macOS target arch for PyInstaller
@@ -177,6 +177,12 @@ if [[ -z "$VENV_PY" ]]; then
     exit 1
   fi
 fi
+
+"$VENV_PY" - <<'PY'
+import sys
+if sys.version_info[:2] != (3, 12) or sys.version_info[:3] < (3, 12, 16):
+    raise SystemExit("Python 3.12.16+ is required for patched ssl/tarfile; select a fresh UNCHAIN_BUILD_VENV with that interpreter")
+PY
 
 PYTHONPATH= node "$ROOT_DIR/scripts/release-qa/verify-unchain-artifact.mjs" \
   --artifact "$UNCHAIN_ARTIFACT_PATH" \

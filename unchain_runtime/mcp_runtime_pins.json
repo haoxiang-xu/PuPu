@@ -225,23 +225,7 @@
       }
     },
     "python": {
-      "version": "3.12.15+20261021",
-      "curation": {
-        "schema_version": 1,
-        "pip": {
-          "version": "26.2.2",
-          "url": "https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl",
-          "sha256": "fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70",
-          "archive": "pip-26.2.2-py3-none-any.whl"
-        },
-        "urllib3": {
-          "version": "2.8.0",
-          "url": "https://files.pythonhosted.org/packages/92/9d/c4e665119135114480843e7ab388fa94d8480650450e6f8e26b70d323a4c/urllib3-2.8.0-py3-none-any.whl",
-          "sha256": "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3",
-          "archive": "urllib3-2.8.0-py3-none-any.whl",
-          "expected_base_version": "2.7.0"
-        }
-      },
+      "version": "3.12.16+20261201",
       "default_env": {
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONNOUSERSITE": "1",
@@ -256,7 +240,7 @@
         ],
         "copy_directories": [
           {
-            "from": "lib/python3.12/site-packages/pip-26.2.2.dist-info/licenses",
+            "from": "lib/python3.12/site-packages/pip-26.3.dist-info/licenses",
             "to": "licenses/pip"
           }
         ],
@@ -292,9 +276,9 @@
       },
       "targets": {
         "darwin-arm64": {
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-aarch64-apple-darwin-install_only_stripped.tar.gz",
-          "sha256": "7b8d00b751db21cea87dc551a8f8165147c5fbc5251d5537d7e5497dde00a219",
-          "archive": "cpython-3.12.15+20261021-aarch64-apple-darwin-install_only_stripped.tar.gz",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-aarch64-apple-darwin-install_only_stripped.tar.gz",
+          "sha256": "36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65",
+          "archive": "cpython-3.12.16+20261201-aarch64-apple-darwin-install_only_stripped.tar.gz",
           "archive_type": "tar.gz",
           "archive_root": "python",
           "command": "python/bin/python3",
@@ -313,9 +297,9 @@
           ]
         },
         "darwin-x64": {
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-apple-darwin-install_only_stripped.tar.gz",
-          "sha256": "f12e0504397683d6be0745ffd4c39ef45a455cec169adf35c628840d06133773",
-          "archive": "cpython-3.12.15+20261021-x86_64-apple-darwin-install_only_stripped.tar.gz",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-apple-darwin-install_only_stripped.tar.gz",
+          "sha256": "67787e702e1deee0e5b718668371b122ae3df669298890c47a5a1b03874b1607",
+          "archive": "cpython-3.12.16+20261201-x86_64-apple-darwin-install_only_stripped.tar.gz",
           "archive_type": "tar.gz",
           "archive_root": "python",
           "command": "python/bin/python3",
@@ -334,9 +318,9 @@
           ]
         },
         "win32-x64": {
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
-          "sha256": "aac5d331fc3307343f95928fdbea4583f0d53973d08c7e1d081884fbd229a0e1",
-          "archive": "cpython-3.12.15+20261021-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+          "sha256": "952f83b16f7e8023bac5e1c48dba9e4c1b9a14d63341eb5433c05869093acb97",
+          "archive": "cpython-3.12.16+20261201-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
           "archive_type": "tar.gz",
           "archive_root": "python",
           "command": "python/python.exe",
@@ -359,7 +343,7 @@
             ],
             "copy_directories": [
               {
-                "from": "Lib/site-packages/pip-26.2.2.dist-info/licenses",
+                "from": "Lib/site-packages/pip-26.3.dist-info/licenses",
                 "to": "licenses/pip"
               }
             ],
@@ -370,9 +354,9 @@
           ]
         },
         "linux-x64": {
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.12.15+20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
-          "sha256": "6d7521138fd33afddc1ccd08abb007d9a2829e38117c2576f9efdc0ec73ce772",
-          "archive": "cpython-3.12.15+20261021-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.12.16+20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+          "sha256": "9c494efad4224aa6f6ed2e0083ff26abd2a743c6698451fd99758974b453a617",
+          "archive": "cpython-3.12.16+20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
           "archive_type": "tar.gz",
           "archive_root": "python",
           "command": "python/bin/python3",

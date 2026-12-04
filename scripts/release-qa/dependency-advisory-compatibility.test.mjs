@@ -80,6 +80,33 @@ const listen = server => new Promise((resolve, reject) => {
 });
 const close = server => new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
 
+test("patched websocket-driver preserves modern developer-server message exchange", { timeout: 5000 }, async () => {
+  const Faye = require("faye-websocket");
+  const WebSocket = require("ws");
+  const sockets = new Set();
+  const server = http.createServer();
+  server.on("upgrade", (request, socket, head) => {
+    sockets.add(socket);
+    socket.on("close", () => sockets.delete(socket));
+    const peer = new Faye(request, socket, head);
+    peer.on("message", event => peer.send(event.data));
+  });
+  const port = await listen(server);
+  const client = new WebSocket(`ws://127.0.0.1:${port}/hot-reload-fixture`);
+  try {
+    const message = await new Promise((resolve, reject) => {
+      client.on("error", reject);
+      client.on("open", () => client.send("PuPu modern WebSocket ✓"));
+      client.on("message", data => resolve(String(data)));
+    });
+    assert.equal(message, "PuPu modern WebSocket ✓");
+  } finally {
+    client.terminate();
+    for (const socket of sockets) socket.destroy();
+    await close(server);
+  }
+});
+
 test("redirects strip cross-realm custom credentials while preserving same-origin requests", { timeout: 10000 }, async () => {
   // GHSA-mrwp-f3q8-3g9p: these two ephemeral servers are loopback-only.
   // No provider or real credential participates in the redirect boundary.
