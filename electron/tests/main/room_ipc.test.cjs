@@ -178,6 +178,7 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(invite.code).toMatch(/^pupu-inv-/);
     expect(invite.instruction).toContain("single-use");
     expect(invite.instruction).toContain("cannot wake this chat");
+    expect(invite.instruction).toContain(`watch --profile ${member.member_id} --on-mention`);
     // Redeem out-of-band (as a connector would), then read everything back.
     service._getStore().redeemInvite({ code: invite.code, connector: { id: "c", name: "c" } });
     await api.listInvites(room.room_id);

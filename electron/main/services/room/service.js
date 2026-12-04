@@ -134,6 +134,10 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "The response contains a long-lived credential. Store it privately and never paste it into a chat, issue or log.",
       "",
       "You can read and post only while this chat is active. PuPu cannot wake this chat later.",
+      "",
+      "To answer @mentions even when no chat is open, keep a watcher running after pairing.",
+      "It runs your command once per mention, with the room on stdin, and posts its stdout as the reply:",
+      `  node "${referenceClientPath()}" watch --profile ${member.member_id} --on-mention '<command that reads stdin and prints a reply>'`,
     ].join("\n");
   };
 

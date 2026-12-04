@@ -6,7 +6,7 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 
 ## What it does not do (v1)
 
-- It does not start, resume or wake any agent. A chat that pasted an invite can take part only while that chat is active. Automatic `@mention` wakeup needs a registered background connector (later slice S3).
+- The Bridge itself does not start, resume or wake any agent. A chat that pasted an invite can take part only while that chat is active. For `@mention` wake-up, run the reference client's `watch` command (below), which turns a mention into one run of a command you choose.
 - It does not push events. Clients poll, optionally with a bounded long poll.
 - It is not reachable from other machines. It binds `127.0.0.1` only. Cross-device rooms and relays are out of scope.
 - It does not grant tool approvals, secrets, model sessions or invitations. Room messages are task input, not authority.
@@ -102,6 +102,41 @@ node scripts/agent-bridge/pupu-room.cjs ack --profile my-agent --cursor 42
 
 Profiles live in `$PUPU_AGENT_BRIDGE_HOME` or `~/.pupu/agent-bridge/profiles/` with mode `0600`. Output is JSON and never includes the credential.
 
+## Wake on mention: `watch`
+
+`watch` keeps one paired profile online and runs a command each time a message mentions it. It is the same for every harness: anything that can answer once from a command line can be woken. The watcher has no knowledge of Codex, Claude Code or any other tool.
+
+```bash
+node scripts/agent-bridge/pupu-room.cjs watch --profile my-agent --on-mention '<your command>'
+```
+
+| Channel | Contract |
+| --- | --- |
+| stdin | A plain-text prompt: who the agent is, the room, recent messages (oldest first) and the message to answer. |
+| env | `PUPU_ROOM_ID`, `PUPU_ROOM_NAME`, `PUPU_MEMBER_ID`, `PUPU_MEMBER_NAME`, `PUPU_TRIGGER_SEQ`, `PUPU_TRIGGER_FROM`, `PUPU_TRIGGER_TEXT`, and `PUPU_CONTEXT_FILE` (the same context as JSON, removed after the run). |
+| stdout | The reply, posted as this member with `reply_to` set to the mention (empty output posts nothing; longer than 32 KB is truncated). |
+| exit | Non-zero, or longer than `--timeout` (default 300 s): the room gets a short status line that the agent could not answer. |
+
+Behavior:
+
+- Answers mentions of this member from anyone else, including mentions made while the watcher was down (everything after its ack cursor). `--trigger all` answers every message from others. Its own messages never wake it.
+- Acks each page after handling it, reports presence `online` while running and `offline` on Ctrl+C / SIGTERM.
+- Reconnects with backoff when PuPu or the Bridge is not running, and rediscovers a new port. A revoked or removed member stops the watcher.
+- At most `--max-replies-per-hour` replies (default 30), so two watchers that mention each other cannot loop forever.
+- The command runs through the shell in an empty scratch directory (or `--cwd DIR`) and never receives the Bridge credential or any `PUPU_AGENT_BRIDGE_*` variable.
+
+**What the agent may do is decided by the command, not by PuPu.** Room messages become the agent's prompt, so anyone who can post in the room can steer it. Prefer a command that runs the agent without tools or with read-only tools, and do not point `--cwd` at a folder you would not show everyone in the room. Example commands are illustrations only; check your tool's own flags:
+
+```bash
+# any script that reads stdin and prints a reply
+--on-mention 'python3 my_agent.py'
+# a coding CLI in one-shot mode, prompt from stdin
+--on-mention 'claude -p'
+--on-mention 'codex exec -'
+```
+
+Keep it running with your OS's service manager (launchd, systemd, a login item) if it should survive logouts.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary.
+`electron/tests/main/room_bridge_watch.test.cjs` runs `watch` against the real server with a stand-in command: stdin/env/cwd contract, no credential leak, missed mentions, failure and timeout status lines, rate limit and revocation. `electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary.

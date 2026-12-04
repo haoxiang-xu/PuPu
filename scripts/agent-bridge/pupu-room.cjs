@@ -14,6 +14,7 @@ const os = require("os");
 const path = require("path");
 const http = require("http");
 const crypto = require("crypto");
+const { spawn } = require("child_process");
 
 const BASE_PATH = "/agent-bridge/v1";
 const CLIENT_VERSION = "1.0.0";
@@ -33,6 +34,13 @@ Commands:
   ack        --profile NAME --cursor N
   presence   --profile NAME [--state online|idle]
   disconnect --profile NAME
+  watch      --profile NAME --on-mention COMMAND [--cwd DIR] [--timeout SECONDS]
+             [--context N] [--trigger mention|all] [--max-replies-per-hour N]
+
+watch stays running: whenever a message mentions this member it runs COMMAND
+(through the shell), writes the room context to its stdin and posts its
+stdout back to the room as the reply. Any harness that can run once from a
+command line works; the command decides what the agent may do.
 
 read never advances your cursor; ack only what you fully handled. Reuse the
 same --client-message-id when retrying a send whose response was lost.
@@ -333,11 +341,286 @@ const commands = {
     );
   },
 
+  watch: (options, profileName, profile) => watchRoom(options, profileName, profile),
+
   async disconnect(options, profileName, profile) {
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "POST", "/disconnect", { credential: profile.credential, body: {} }),
     );
   },
+};
+
+/* ── watch: a mention runs a command, its stdout is the reply ──────────────
+
+   One generic contract, the same for every harness:
+     stdin   the prompt: who and where the agent is, recent messages, and the
+             message to answer;
+     env     PUPU_ROOM_ID, PUPU_ROOM_NAME, PUPU_MEMBER_ID, PUPU_MEMBER_NAME,
+             PUPU_TRIGGER_SEQ, PUPU_TRIGGER_FROM, PUPU_TRIGGER_TEXT and
+             PUPU_CONTEXT_FILE (the same context as JSON);
+     stdout  the reply, posted as this member (empty: no reply);
+     exit    non-zero, or past --timeout: a short status line says the agent
+             could not answer, and the watcher moves on.
+   The command never receives the Bridge credential or any PUPU_AGENT_BRIDGE_*
+   variable, and runs by default in an empty scratch directory, so a command
+   that does not name a folder sees none. What it may do beyond that is the
+   command's own business: the watcher does not special-case any harness. */
+
+const WATCH_DEFAULTS = Object.freeze({
+  timeoutSeconds: 300,
+  context: 30,
+  maxRepliesPerHour: 30,
+  waitSeconds: 25,
+});
+const REPLY_LIMIT_BYTES = 32 * 1024;
+const RETRYABLE = new Set(["bridge_unreachable", "network_error", "timeout", "bad_response"]);
+
+const positiveOption = (options, key, fallback) => {
+  const value = integerOption(options, key);
+  if (value === undefined) return fallback;
+  if (value < 1) throw new CliError("usage", `--${key} must be at least 1`);
+  return value;
+};
+
+const clipBytes = (text, limit) => {
+  const buffer = Buffer.from(text, "utf8");
+  if (buffer.length <= limit) return text;
+  return `${buffer.subarray(0, limit - 32).toString("utf8").replace(/�+$/, "")}\n… (truncated)`;
+};
+
+const childEnv = (extra) => {
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (!key.startsWith("PUPU_AGENT_BRIDGE")) env[key] = value;
+  }
+  return { ...env, ...extra };
+};
+
+/* Runs the wake command once. Resolves { ok, stdout, reason }. */
+const runWakeCommand = ({ command, cwd, input, env, timeoutMs }) =>
+  new Promise((resolve) => {
+    const child = spawn(command, {
+      cwd,
+      env,
+      shell: true,
+      stdio: ["pipe", "pipe", "pipe"],
+      windowsHide: true,
+    });
+    const out = [];
+    let outBytes = 0;
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    };
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      setTimeout(() => child.kill("SIGKILL"), 2000).unref();
+      finish({ ok: false, reason: "timeout" });
+    }, timeoutMs);
+    child.stdout.on("data", (chunk) => {
+      outBytes += chunk.length;
+      if (outBytes <= REPLY_LIMIT_BYTES * 2) out.push(chunk);
+    });
+    child.stderr.on("data", () => {});
+    child.on("error", (error) => finish({ ok: false, reason: error.code || "spawn_failed" }));
+    child.on("close", (code) => {
+      const stdout = Buffer.concat(out).toString("utf8").trim();
+      finish(code === 0 ? { ok: true, stdout } : { ok: false, reason: `exit ${code}` });
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(input);
+  });
+
+const buildWakePrompt = ({ me, room, history, trigger, names }) => {
+  const line = (event) =>
+    `[#${event.seq}] ${names.get(event.sender_member_id) || "unknown"}: ${event.payload.text}`;
+  return [
+    `You are "${me.display_name}", a member of the PuPu chat room "${room.name}".`,
+    `Someone mentioned you. Write your reply to the last message below.`,
+    `Output only the reply text; it is posted to the room as you.`,
+    ``,
+    `Recent messages, oldest first:`,
+    ...history.map(line),
+    ``,
+    `Message to answer:`,
+    line(trigger),
+    ``,
+  ].join("\n");
+};
+
+/**
+ * Watches the room and answers mentions until stopped. `hooks` is for tests:
+ * shouldStop() ends the loop between pages, sleep(ms) replaces the timer,
+ * log(obj) receives one line per event (default: JSON on stderr).
+ */
+const watchRoom = async (options, profileName, profile, hooks = {}) => {
+  const command = requireOption(options, "on-mention");
+  const trigger = options.trigger || "mention";
+  if (trigger !== "mention" && trigger !== "all") {
+    throw new CliError("usage", "--trigger must be mention or all");
+  }
+  const timeoutMs = positiveOption(options, "timeout", WATCH_DEFAULTS.timeoutSeconds) * 1000;
+  const contextSize = positiveOption(options, "context", WATCH_DEFAULTS.context);
+  const maxPerHour = positiveOption(
+    options,
+    "max-replies-per-hour",
+    WATCH_DEFAULTS.maxRepliesPerHour,
+  );
+  const wait = hooks.waitSeconds ?? WATCH_DEFAULTS.waitSeconds;
+  const sleep = hooks.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
+  const log =
+    hooks.log || ((entry) => process.stderr.write(`${JSON.stringify(entry)}\n`));
+  const shouldStop = hooks.shouldStop || (() => false);
+
+  const scratch =
+    options.cwd ||
+    fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-watch-"));
+  const call = (method, route, extra = {}) =>
+    withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, method, route, { credential: profile.credential, ...extra }),
+    );
+
+  const me = await call("GET", "/me");
+  const self = me.member;
+  const room = me.room;
+  const names = new Map();
+  const refreshNames = async () => {
+    const { members } = await call("GET", `/rooms/${room.room_id}/members`);
+    for (const m of members) names.set(m.member_id, m.display_name);
+  };
+  await refreshNames();
+
+  // Context from before the watcher started: the last messages up to the
+  // stored cursor. Mentions after the cursor are answered below, so a mention
+  // made while the watcher was down still gets its reply.
+  const history = [];
+  const remember = (event) => {
+    if (event.type !== "message.posted") return;
+    history.push(event);
+    if (history.length > contextSize) history.shift();
+  };
+  if (me.cursor > 0) {
+    const page = await call("GET", `/rooms/${room.room_id}/events`, {
+      query: { after: Math.max(0, me.cursor - contextSize * 2), limit: 100 },
+    });
+    page.events.filter((e) => e.seq <= me.cursor).forEach(remember);
+  }
+
+  await call("POST", "/presence", { body: { state: "online" } });
+  log({ watching: true, room: room.name, member: self.display_name, cwd: scratch });
+
+  const replies = [];
+  let cursor = me.cursor;
+  let backoff = 1000;
+  let stopping = false;
+  const stop = () => {
+    stopping = true;
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+
+  const answer = async (event) => {
+    const now = Date.now();
+    while (replies.length && now - replies[0] > 3600 * 1000) replies.shift();
+    if (replies.length >= maxPerHour) {
+      log({ skipped: event.seq, reason: "rate_limited" });
+      return;
+    }
+    replies.push(now);
+    if (!names.has(event.sender_member_id)) await refreshNames();
+    const context = {
+      room: { room_id: room.room_id, name: room.name },
+      me: { member_id: self.member_id, display_name: self.display_name },
+      messages: history.map((e) => ({
+        seq: e.seq,
+        from: names.get(e.sender_member_id) || null,
+        text: e.payload.text,
+      })),
+      trigger: {
+        seq: event.seq,
+        from: names.get(event.sender_member_id) || null,
+        text: event.payload.text,
+      },
+    };
+    const contextFile = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-ctx-")),
+      "context.json",
+    );
+    fs.writeFileSync(contextFile, JSON.stringify(context, null, 2), { mode: 0o600 });
+    log({ waking: event.seq });
+    const result = await runWakeCommand({
+      command,
+      cwd: scratch,
+      input: buildWakePrompt({ me: self, room, history, trigger: event, names }),
+      env: childEnv({
+        PUPU_ROOM_ID: room.room_id,
+        PUPU_ROOM_NAME: room.name,
+        PUPU_MEMBER_ID: self.member_id,
+        PUPU_MEMBER_NAME: self.display_name,
+        PUPU_TRIGGER_SEQ: String(event.seq),
+        PUPU_TRIGGER_FROM: context.trigger.from || "",
+        PUPU_TRIGGER_TEXT: event.payload.text,
+        PUPU_CONTEXT_FILE: contextFile,
+      }),
+      timeoutMs,
+    });
+    fs.rmSync(path.dirname(contextFile), { recursive: true, force: true });
+    const body = result.ok
+      ? result.stdout
+        ? { text: clipBytes(result.stdout, REPLY_LIMIT_BYTES), reply_to: event.seq }
+        : null
+      : {
+          kind: "status",
+          text: `Could not answer #${event.seq} (${result.reason}).`,
+          reply_to: event.seq,
+        };
+    log({ answered: event.seq, ok: result.ok, reason: result.reason || null });
+    if (!body) return;
+    await call("POST", `/rooms/${room.room_id}/messages`, {
+      body: { client_message_id: `watch-${self.member_id}-${event.seq}`, ...body },
+    });
+  };
+
+  while (!stopping && !shouldStop()) {
+    let page;
+    try {
+      page = await call("GET", `/rooms/${room.room_id}/events`, {
+        query: { after: cursor, wait },
+      });
+      backoff = 1000;
+    } catch (error) {
+      if (!RETRYABLE.has(error.code)) throw error;
+      log({ disconnected: error.code, retry_in_ms: backoff });
+      await sleep(backoff);
+      backoff = Math.min(backoff * 2, 30000);
+      continue;
+    }
+    for (const event of page.events) {
+      if (event.type === "member.added" || event.type === "member.removed") {
+        await refreshNames();
+      }
+      const fromOther =
+        event.type === "message.posted" && event.sender_member_id !== self.member_id;
+      const addressed =
+        fromOther &&
+        (trigger === "all" || (event.payload.mentions || []).includes(self.member_id));
+      if (addressed) await answer(event);
+      remember(event);
+    }
+    if (page.next_after > cursor) {
+      cursor = page.next_after;
+      await call("POST", `/rooms/${room.room_id}/ack`, { body: { cursor } });
+    }
+  }
+
+  process.removeListener("SIGINT", stop);
+  process.removeListener("SIGTERM", stop);
+  await call("POST", "/disconnect", { body: {} }).catch(() => {});
+  if (!options.cwd) fs.rmSync(scratch, { recursive: true, force: true });
+  return { watching: false, cursor, replies: replies.length };
 };
 
 const PROFILE_FREE = new Set(["hello", "pair"]);
@@ -367,4 +650,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { run, normalizeEndpoint };
+module.exports = { run, normalizeEndpoint, watchRoom, buildWakePrompt };
