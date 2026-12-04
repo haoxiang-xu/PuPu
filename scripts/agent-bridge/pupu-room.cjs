@@ -100,10 +100,21 @@ const normalizeEndpoint = (raw) => {
   } catch (_error) {
     throw new CliError("usage", "--endpoint must be a URL like http://127.0.0.1:PORT");
   }
-  if (url.protocol !== "http:" || !["127.0.0.1", "localhost"].includes(url.hostname)) {
+  // Every request (and the credential it carries) goes only to the literal
+  // IPv4 loopback address PuPu binds. "localhost" is refused: name
+  // resolution (a hosts file, IPv6 ::1) could send the credential elsewhere.
+  // The endpoint may come from a file (a profile or the discovery file), so
+  // this check is what keeps file contents from steering the request.
+  if (
+    url.protocol !== "http:" ||
+    url.hostname !== "127.0.0.1" ||
+    !url.port ||
+    url.username ||
+    url.password
+  ) {
     throw new CliError("usage", "The Agent Bridge is loopback-only (http://127.0.0.1:PORT)");
   }
-  return `${url.protocol}//${url.host}${BASE_PATH}`;
+  return `http://127.0.0.1:${url.port}${BASE_PATH}`;
 };
 
 const request = (endpoint, method, route, { body, credential, query } = {}) =>

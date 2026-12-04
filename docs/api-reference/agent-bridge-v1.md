@@ -16,7 +16,7 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 ## Transport and discovery
 
 - Base URL: `http://127.0.0.1:<port>/agent-bridge/v1`. PuPu keeps the same port across restarts when it is free, and otherwise picks a new one.
-- Discovery file: `<PuPu userData>/agent-bridge/endpoint.json` (mode `0600`). It contains `{ protocol, versions, endpoint, port, pid, started_at }` and no secrets. PuPu removes it when the bridge stops. The pairing response tells the client where it is. Clients should read it **before** sending a credential, so the credential never goes to a stale port.
+- Discovery file: `<PuPu userData>/agent-bridge/endpoint.json` (mode `0600`). It contains `{ protocol, versions, endpoint, port, pid, started_at }` and no secrets. PuPu removes it when the bridge stops. The pairing response tells the client where it is. Clients should read it **before** sending a credential, so the credential never goes to a stale port. Clients should also accept only `http://127.0.0.1:<port>` from it (the reference client refuses `localhost`, other hosts, HTTPS and URLs with user info), because the file's contents decide where the credential is sent.
 - Requests carrying an `Origin` header are refused (`403 forbidden_origin`). The `Host` header must be `127.0.0.1:<port>` or `localhost:<port>` (`403 forbidden_host`). This blocks browser pages and DNS rebinding.
 
 ## Versioning

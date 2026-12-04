@@ -120,6 +120,33 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
+  test("the client only ever talks to the literal IPv4 loopback address", () => {
+    expect(client.normalizeEndpoint("http://127.0.0.1:4040")).toBe("http://127.0.0.1:4040/agent-bridge/v1");
+    expect(client.normalizeEndpoint("http://127.0.0.1:4040/agent-bridge/v1")).toBe(
+      "http://127.0.0.1:4040/agent-bridge/v1",
+    );
+    for (const raw of [
+      "http://localhost:4040",
+      "http://[::1]:4040",
+      "https://127.0.0.1:4040",
+      "http://127.0.0.1",
+      "http://user:pw@127.0.0.1:4040",
+      "http://127.0.0.1.example.com:4040",
+      "http://10.0.0.2:4040",
+      "not a url",
+    ]) {
+      expect(() => client.normalizeEndpoint(raw)).toThrow(/loopback-only|must be a URL/);
+    }
+  });
+
+  test("a discovery file pointing off loopback is refused before the credential is sent", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const discovery = path.join(dir, "agent-bridge", "endpoint.json");
+    const doc = JSON.parse(fs.readFileSync(discovery, "utf8"));
+    fs.writeFileSync(discovery, JSON.stringify({ ...doc, endpoint: "http://localhost:" + port }));
+    expect((await cliError("whoami", "--profile", "codex")).code).toBe("usage");
+  });
+
   test("hello negotiates an exact, closed capability document", async () => {
     const hello = await cli("hello", "--endpoint", origin);
     expect(Object.keys(hello).sort()).toEqual(
