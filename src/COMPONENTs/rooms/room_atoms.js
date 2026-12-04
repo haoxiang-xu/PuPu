@@ -121,6 +121,42 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   );
 };
 
+/* A room's mark in the Chats list: its members' avatars at the row's icon
+   size. One member besides the owner shows whole; two or more show the first
+   two as an overlapping pair, the front one cut out of the row by a ring in
+   the sidebar colour. The preview lists the owner last, so a room with only
+   its owner shows the owner. */
+export const RoomIconMark = ({ members = [], size = 15 }) => {
+  const shown = members.slice(0, 2);
+  if (!shown.length) return null;
+  if (shown.length === 1) {
+    return <RoomAvatar member={shown[0]} size={size} dot={false} />;
+  }
+  const small = Math.round(size * 0.74);
+  return (
+    <div
+      data-testid="room-icon-mark"
+      style={{ position: "relative", width: size, height: size, flexShrink: 0 }}
+    >
+      <div style={{ position: "absolute", left: 0, top: 0 }}>
+        <RoomAvatar member={shown[0]} size={small} dot={false} />
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          right: -1,
+          bottom: -1,
+          padding: 1,
+          borderRadius: PILL,
+          background: "var(--pupu-sidebar)",
+        }}
+      >
+        <RoomAvatar member={shown[1]} size={small} dot={false} />
+      </div>
+    </div>
+  );
+};
+
 export const RoomTag = ({ children, tone }) => {
   const c = useRoomPalette();
   return (

@@ -1,4 +1,5 @@
 import { formatRelativeAgeShort } from "../../SERVICEs/chat_storage/chat_storage_sanitize";
+import { RoomIconMark } from "../rooms/room_atoms";
 
 /* Chat rooms (#556) in the Chats list. They sit at the top level above the
    chats, in their own non-draggable Explorer: a room is not a chat-tree node
@@ -12,6 +13,7 @@ export const roomNodeId = (roomId) => `${ROOM_NODE_PREFIX}${roomId}`;
 
 export const buildRoomExplorer = ({
   rooms = [],
+  memberPreviews = {},
   query = "",
   relativeNow = Date.now(),
   handlers = {},
@@ -36,6 +38,15 @@ export const buildRoomExplorer = ({
       label,
       postfix: formatRelativeAgeShort(room.updated_at, relativeNow) || undefined,
       prefix_icon: "chat_room",
+      /* The room's members as its icon; until they are read, or in a room
+         with nobody in it, the chat_room icon stands in. */
+      ...(memberPreviews[room.room_id]?.length
+        ? {
+            prefix_render: (size) => (
+              <RoomIconMark members={memberPreviews[room.room_id]} size={size} />
+            ),
+          }
+        : {}),
       on_click: () => handlers.onSelect?.(room.room_id),
       on_double_click: () => handlers.onStartRename?.(node),
       on_context_menu: (_node, event) => handlers.onContextMenu?.(node, event),

@@ -290,3 +290,56 @@ describe("ChatInput slash-command menu wiring", () => {
     });
   });
 });
+
+describe("ChatInput @ mentions in the command palette (#556)", () => {
+  const MentionInput = ({ onSend = () => {} }) => {
+    const [value, setValue] = useState("");
+    const items = [
+      { name: "@Codex", description: "Codex" },
+      { name: "@Codex reviewer", description: "Codex" },
+      { name: "@Claude", description: "Claude Code" },
+    ];
+    return (
+      <LocaleContext.Provider value={{ locale: "en", setLocale: () => {} }}>
+        <ChatInput
+          value={value}
+          onChange={setValue}
+          onSend={onSend}
+          showAttachments={false}
+          showCommands={false}
+          mentionItems={items}
+        />
+      </LocaleContext.Provider>
+    );
+  };
+
+  test("'@' opens the same palette with members; spaces narrow by name", () => {
+    render(<MentionInput />);
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "hi @" } });
+    expect(screen.getByText("@Codex")).toBeInTheDocument();
+    expect(screen.getByText("@Claude")).toBeInTheDocument();
+    expect(screen.getByText(/^MEMBERS · /)).toBeInTheDocument();
+    fireEvent.change(textarea, { target: { value: "hi @codex r" } });
+    expect(screen.getByText("@Codex reviewer")).toBeInTheDocument();
+    expect(screen.queryByText("@Claude")).not.toBeInTheDocument();
+  });
+
+  test("Enter picks the member in place instead of sending; '/' stays plain text", () => {
+    const onSend = jest.fn();
+    render(<MentionInput onSend={onSend} />);
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "ask @cla" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("ask @Claude ");
+    fireEvent.change(textarea, { target: { value: "/" } });
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  test("an '@' inside a word is not a mention", () => {
+    render(<MentionInput />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me@co" } });
+    expect(screen.queryByText("@Codex")).not.toBeInTheDocument();
+  });
+});

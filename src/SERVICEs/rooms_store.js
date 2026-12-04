@@ -19,6 +19,10 @@ const EMPTY = Object.freeze({
   rooms: Object.freeze([]),
   activeRoomId: null,
   error: null,
+  /* room_id → the members the sidebar draws as the room's icon, in list
+     order, owner last. Filled after the room list, one listMembers per room
+     whose activity changed since it was last read. */
+  memberPreviews: Object.freeze({}),
 });
 
 let state = EMPTY;
@@ -31,7 +35,8 @@ const setState = (patch) => {
     next.loaded === state.loaded &&
     next.rooms === state.rooms &&
     next.activeRoomId === state.activeRoomId &&
-    next.error === state.error
+    next.error === state.error &&
+    next.memberPreviews === state.memberPreviews
   ) {
     return;
   }
@@ -70,6 +75,57 @@ const sameRooms = (a, b) =>
   );
 
 let inflight = null;
+/* room_id → updated_at the preview was read at. Member add/remove/connect
+   appends a room event, which moves updated_at, so this is enough to know
+   when to read again. */
+let previewStamps = {};
+
+const PREVIEW_FIELDS = ["member_id", "kind", "role", "display_name", "avatar", "presence"];
+
+export const toMemberPreview = (members = []) => {
+  const active = members.filter((m) => m && m.status !== "removed");
+  const others = active.filter((m) => m.role !== "owner");
+  const owners = active.filter((m) => m.role === "owner");
+  return [...others, ...owners].map((m) =>
+    Object.fromEntries(PREVIEW_FIELDS.map((k) => [k, m[k] ?? null])),
+  );
+};
+
+const refreshMemberPreviews = async (api, rooms) => {
+  if (typeof api?.listMembers !== "function") return;
+  const stale = rooms.filter(
+    (room) => previewStamps[room.room_id] !== room.updated_at,
+  );
+  const live = new Set(rooms.map((room) => room.room_id));
+  const gone = Object.keys(state.memberPreviews).filter((id) => !live.has(id));
+  if (!stale.length && !gone.length) return;
+  const read = await Promise.all(
+    stale.map(async (room) => {
+      try {
+        const { members = [] } = (await api.listMembers(room.room_id)) || {};
+        return [room, toMemberPreview(members)];
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const next = { ...state.memberPreviews };
+  let changed = gone.length > 0;
+  gone.forEach((id) => {
+    delete next[id];
+    delete previewStamps[id];
+  });
+  for (const entry of read) {
+    if (!entry) continue;
+    const [room, preview] = entry;
+    previewStamps[room.room_id] = room.updated_at;
+    if (JSON.stringify(next[room.room_id]) !== JSON.stringify(preview)) {
+      next[room.room_id] = preview;
+      changed = true;
+    }
+  }
+  if (changed) setState({ memberPreviews: next });
+};
 
 export const refreshRooms = async () => {
   const api = roomAPI();
@@ -92,6 +148,7 @@ export const refreshRooms = async () => {
         error: null,
         ...(activeGone ? { activeRoomId: null } : {}),
       });
+      await refreshMemberPreviews(api, sorted);
     } catch (error) {
       setState({
         available: true,
@@ -180,5 +237,6 @@ export const newClientMessageId = () => {
 export const __resetRoomsStoreForTests = () => {
   state = EMPTY;
   inflight = null;
+  previewStamps = {};
   listeners.clear();
 };

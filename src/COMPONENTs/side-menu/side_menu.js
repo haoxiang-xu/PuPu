@@ -569,6 +569,7 @@ const SideMenu = () => {
     () =>
       buildRoomExplorer({
         rooms: roomsState.rooms,
+        memberPreviews: roomsState.memberPreviews,
         query: searchQuery,
         relativeNow,
         handlers: {
@@ -577,7 +578,14 @@ const SideMenu = () => {
           onStartRename: handleStartRoomRename,
         },
       }),
-    [roomsState.rooms, searchQuery, relativeNow, handleContextMenu, handleStartRoomRename],
+    [
+      roomsState.rooms,
+      roomsState.memberPreviews,
+      searchQuery,
+      relativeNow,
+      handleContextMenu,
+      handleStartRoomRename,
+    ],
   );
 
   const roomExplorerData = useMemo(() => {

@@ -24,6 +24,24 @@ import SkillOrganizerModal from "../command-organizer/skill_organizer_modal";
  * { start, query } (query includes the leading "/") or null. This is what
  * opens the command menu — anywhere in the text, not just at the start.
  */
+/**
+ * Detect an in-progress "@" mention at the caret: an "@" at the start or after
+ * whitespace, then up to 40 characters with no newline or second "@". Spaces
+ * are allowed, since a member's name can have them; the menu closes by itself
+ * once nothing matches. Returns { start, query } (query includes the "@").
+ */
+export const detectMentionTrigger = (text, caret) => {
+  if (typeof text !== "string") return null;
+  const at = Number.isFinite(caret) ? caret : text.length;
+  const before = text.slice(0, at);
+  const idx = before.lastIndexOf("@");
+  if (idx === -1) return null;
+  if (idx > 0 && !/\s/.test(before[idx - 1])) return null;
+  const between = before.slice(idx + 1);
+  if (/[\n@]/.test(between) || between.length > 40) return null;
+  return { start: idx, query: before.slice(idx) };
+};
+
 export const detectSlashTrigger = (text, caret) => {
   if (typeof text !== "string") return null;
   const at = Number.isFinite(caret) ? caret : text.length;
@@ -99,6 +117,10 @@ const ChatInput = ({
   /* A chat room (#556) borrows this composer for plain text: no "/" command
      palette and no command tokens, since nothing there runs them. */
   showCommands = true,
+  /* "@" mentions, opened in the same palette as "/" commands: rows of
+     { name: "@Name", description, renderIcon?, sourceLabel? }. A pick writes
+     `${name} ` in place of the typed "@query". Null: "@" is plain text. */
+  mentionItems = null,
 }) => {
   const { t } = useTranslation();
   const placeholder = placeholderProp || t("chat.placeholder");
@@ -195,10 +217,19 @@ const ChatInput = ({
         event?.target && Number.isFinite(event.target.selectionStart)
           ? event.target.selectionStart
           : nextValue.length;
-      setSlashTrigger(showCommands ? detectSlashTrigger(nextValue, caret) : null);
+      const slash = showCommands ? detectSlashTrigger(nextValue, caret) : null;
+      const mention =
+        !slash && mentionItems ? detectMentionTrigger(nextValue, caret) : null;
+      setSlashTrigger(
+        slash
+          ? { ...slash, kind: "command" }
+          : mention
+            ? { ...mention, kind: "mention" }
+            : null,
+      );
       onChange(nextValue);
     },
-    [onChange, showCommands],
+    [onChange, showCommands, mentionItems],
   );
 
   // restore the caret after a pick rewrote the value
@@ -268,7 +299,15 @@ const ChatInput = ({
   /* descriptions are i18n keys (default English; t() passes unknown raw
      strings through unchanged, so custom commands with literal text still
      render as-is) */
-  const commandItems = (
+  const mentionOpen = slashTrigger?.kind === "mention";
+  const mentionQuery = mentionOpen
+    ? slashTrigger.query.slice(1).toLowerCase()
+    : "";
+  const commandItems = mentionOpen
+    ? (mentionItems || []).filter((item) =>
+        String(item.name).slice(1).toLowerCase().includes(mentionQuery),
+      )
+    : (
     slashTrigger
       ? listCommands(
           {
@@ -286,7 +325,7 @@ const ChatInput = ({
   /* Re-read the user's categories each time the palette opens. It is the only
      moment they can have changed (the organizer is modal), so there is no bus
      to subscribe to and no stale tree to worry about mid-session. */
-  const paletteOpen = !!slashTrigger;
+  const paletteOpen = !!slashTrigger && !mentionOpen;
   useEffect(() => {
     if (paletteOpen && !organizerOpen) {
       setSkillFolderState(getSkillFolderState());
@@ -572,12 +611,17 @@ const ChatInput = ({
                     )
                   }
                   onVisibleChange={setCommandVisibleIds}
-                  folderState={skillFolderState}
+                  folderState={mentionOpen ? null : skillFolderState}
                   expandRef={commandExpandRef}
-                  onOrganize={() => {
-                    setCommandMenuDismissed(true);
-                    setOrganizerOpen(true);
-                  }}
+                  hintLabel={mentionOpen ? "MEMBERS" : undefined}
+                  onOrganize={
+                    mentionOpen
+                      ? null
+                      : () => {
+                          setCommandMenuDismissed(true);
+                          setOrganizerOpen(true);
+                        }
+                  }
                   organizeLabel={t("commands.organize_action")}
                   visibleRowCount={commandVisibleIds.length}
                   isDark={isDark}

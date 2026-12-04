@@ -1,9 +1,13 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import ChatInput from "../chat-input/chat_input";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
+import usePresentationPlatform from "../../BUILTIN_COMPONENTs/mini_react/use_presentation_platform";
+import useWindowFullscreen from "../../BUILTIN_COMPONENTs/mini_react/use_window_fullscreen";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
@@ -22,8 +26,8 @@ import { newClientMessageId } from "../../SERVICEs/rooms_store";
 import RoomMembersModal from "./room_members_modal";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
-   right, everyone else's on the left with avatar, name and platform; a
-   header with who is here; a text-only composer that mentions members with
+   right, everyone else's on the left with avatar, name and platform; who is
+   here in the app's top bar; a text-only composer that mentions members with
    "@". Version 1 is text only: no files, no edits, no wake-up. */
 
 const COLUMN_WIDTH = 720;
@@ -126,87 +130,37 @@ const MemberMessage = ({ item }) => {
   );
 };
 
-/* The "@" picker: members other than the owner whose name contains what
-   follows the "@" before the caret. */
-const findMentionQuery = (value, caret) => {
-  const before = value.slice(0, caret);
-  const at = before.lastIndexOf("@");
-  if (at < 0) return null;
-  if (at > 0 && !/\s/.test(before[at - 1])) return null;
-  const query = before.slice(at + 1);
-  if (/[\n@]/.test(query) || query.length > 40) return null;
-  return { start: at, query };
-};
-
 /* The room's composer is the chat's own ChatInput, with no attach panel and
-   no "/" commands: a room takes text only. The "@" member picker sits above
-   it; while the picker is open it takes the arrow keys, Enter, Tab and
-   Escape in the capture phase, before the input sees them. */
+   no "/" commands: a room takes text only. "@" opens the same palette "/"
+   opens in a chat, listing the members other than the owner. */
 const RoomComposer = ({ members, onSend, disabled }) => {
-  const c = useRoomPalette();
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [picker, setPicker] = useState(null);
-  const [pickIndex, setPickIndex] = useState(0);
-  const wrapRef = useRef(null);
   const pendingIdRef = useRef(null);
-  const caretRef = useRef(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  const textarea = () => wrapRef.current?.querySelector("textarea") || null;
-
-  const candidates = useMemo(() => {
-    if (!picker) return [];
-    const q = picker.query.toLowerCase();
-    return members
-      .filter((m) => m.status === "active" && m.role !== "owner")
-      .filter((m) => m.display_name.toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [picker, members]);
-  const pickerOpen = Boolean(picker) && candidates.length > 0;
-
-  /* After a mention is inserted the caret goes right after it, in the same
-     commit as the new text. */
-  useLayoutEffect(() => {
-    if (caretRef.current === null) return;
-    const el = textarea();
-    const pos = caretRef.current;
-    caretRef.current = null;
-    if (!el) return;
-    el.focus();
-    try {
-      el.setSelectionRange(pos, pos);
-    } catch {
-      /* not a text state; ignore */
-    }
-  }, [value]);
-
-  const syncPicker = (nextValue) => {
-    const el = textarea();
-    const caret = el && Number.isFinite(el.selectionStart) ? el.selectionStart : nextValue.length;
-    setPicker(findMentionQuery(nextValue, caret));
-    setPickIndex(0);
-  };
+  const mentionItems = useMemo(
+    () =>
+      members
+        .filter((m) => m.status === "active" && m.role !== "owner")
+        .map((m) => ({
+          name: `@${m.display_name}`,
+          description:
+            m.kind === "agent"
+              ? platformLabel(m.platform) || t("rooms.members.kind_agent")
+              : t("rooms.members.kind_person"),
+          renderIcon: (size) => <RoomAvatar member={m} size={size} dot={false} />,
+        })),
+    [members, t],
+  );
 
   const onChange = (nextValue) => {
     setValue(nextValue);
     pendingIdRef.current = null;
     setError("");
-    syncPicker(nextValue);
-  };
-
-  const insertMention = (member) => {
-    if (!picker) return;
-    const el = textarea();
-    const caret = el && Number.isFinite(el.selectionStart) ? el.selectionStart : value.length;
-    const token = `@${member.display_name} `;
-    caretRef.current = picker.start + token.length;
-    setValue(value.slice(0, picker.start) + token + value.slice(caret));
-    setPicker(null);
-    pendingIdRef.current = null;
   };
 
   const send = async () => {
@@ -225,7 +179,6 @@ const RoomComposer = ({ members, onSend, disabled }) => {
       await onSend({ text, mentions: mentionsInText(text, members), clientMessageId: pendingIdRef.current });
       pendingIdRef.current = null;
       setValue("");
-      setPicker(null);
     } catch (err) {
       setError(err?.message || t("rooms.composer.send_failed"));
     } finally {
@@ -233,80 +186,8 @@ const RoomComposer = ({ members, onSend, disabled }) => {
     }
   };
 
-  const onKeyDownCapture = (event) => {
-    if (!pickerOpen || event.nativeEvent?.isComposing) return;
-    const stop = () => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      stop();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setPickIndex((i) => (i + step + candidates.length) % candidates.length);
-    } else if (event.key === "Enter" || event.key === "Tab") {
-      stop();
-      insertMention(candidates[pickIndex] || candidates[0]);
-    } else if (event.key === "Escape") {
-      stop();
-      setPicker(null);
-    }
-  };
-
   return (
-    <div
-      ref={wrapRef}
-      data-testid="room-composer"
-      style={{ position: "relative" }}
-      onKeyDownCapture={onKeyDownCapture}
-      onClickCapture={() => syncPicker(valueRef.current)}
-      onBlurCapture={() => setPicker(null)}
-    >
-      {pickerOpen && (
-        <div
-          data-testid="room-mention-picker"
-          role="listbox"
-          style={{
-            position: "absolute",
-            left: 52,
-            bottom: "calc(100% - 4px)",
-            minWidth: 220,
-            padding: 4,
-            borderRadius: DETAIL_RADIUS,
-            background: c.card,
-            border: `1px solid ${c.border}`,
-            boxShadow: c.shadow,
-            zIndex: Z.CONTENT_RAISED,
-          }}
-        >
-          {candidates.map((m, i) => (
-            <div
-              key={m.member_id}
-              role="option"
-              aria-selected={i === pickIndex}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                insertMention(m);
-              }}
-              onMouseEnter={() => setPickIndex(i)}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 8,
-                padding: "5px 8px",
-                borderRadius: CONTROL_RADIUS,
-                background: i === pickIndex ? c.bubble : "transparent",
-                cursor: "pointer",
-                fontSize: 13,
-                color: c.text,
-              }}
-            >
-              <RoomAvatar member={m} size={20} dot={false} />
-              <span style={{ flex: 1 }}>{m.display_name}</span>
-              {m.kind === "agent" && <span style={{ fontSize: 11, color: c.muted }}>{platformLabel(m.platform)}</span>}
-            </div>
-          ))}
-        </div>
-      )}
+    <div data-testid="room-composer" style={{ position: "relative" }}>
       <ChatInput
         value={value}
         onChange={onChange}
@@ -316,6 +197,7 @@ const RoomComposer = ({ members, onSend, disabled }) => {
         disclaimer={error || undefined}
         showAttachments={false}
         showCommands={false}
+        mentionItems={mentionItems}
       />
     </div>
   );
@@ -338,6 +220,77 @@ const EmptyRoom = ({ onInvite }) => {
         style={{ margin: "0 auto", fontSize: 13, padding: "5px 12px", borderRadius: CONTROL_RADIUS }}
       />
     </div>
+  );
+};
+
+/* Where the chip starts when the side menu is closed: clear of the title
+   bar's side-menu button, which sits at the left edge, or after the macOS
+   traffic lights (the title bar's own 90 / 14 plus its 12px margin). */
+const TITLE_BAR_BUTTON_CENTER = (clearsTrafficLights) => (clearsTrafficLights ? 90 : 14) + 12;
+const TITLE_BAR_BUTTON_HALF = 15;
+const CHIP_GAP = 12;
+/* The app's content box starts 4px in from the window (container.js). */
+const CONTENT_INSET = 4;
+
+/* The room's members in the app's top bar. A body portal at the title bar's
+   own layer, after it in the DOM, so it paints over the bar's fade instead
+   of being washed out by it; the side menu (one layer up) still covers it. */
+const RoomMembersChip = ({
+  members,
+  label,
+  title,
+  onClick,
+  sideMenuOpen,
+  sideMenuWidth,
+  sideMenuResizing,
+}) => {
+  const c = useRoomPalette();
+  const isDarwin = usePresentationPlatform() === "darwin";
+  const isFullScreen = useWindowFullscreen();
+  if (typeof document === "undefined") return null;
+  const closedLeft =
+    TITLE_BAR_BUTTON_CENTER(isDarwin && !isFullScreen) + TITLE_BAR_BUTTON_HALF + CHIP_GAP;
+  const left = sideMenuOpen
+    ? `calc(${sideMenuWidthCss(sideMenuWidth)} + ${CONTENT_INSET + 16}px)`
+    : `${closedLeft}px`;
+  return createPortal(
+    <button
+      type="button"
+      data-testid="room-members-button"
+      aria-label={label}
+      title={title}
+      onClick={onClick}
+      style={{
+        position: "fixed",
+        top: TOP_BAR_HEIGHT / 2,
+        left,
+        transform: "translateY(-50%)",
+        zIndex: Z.APP_CHROME,
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "3px 8px 3px 3px",
+        border: "none",
+        borderRadius: PILL,
+        background: "transparent",
+        color: c.muted,
+        fontFamily: c.font,
+        fontSize: 12,
+        cursor: "pointer",
+        WebkitAppRegion: "no-drag",
+        transition: sideMenuResizing ? "none" : "left 0.3s ease",
+      }}
+    >
+      <span style={{ display: "flex" }} aria-hidden="true">
+        {members.slice(0, 5).map((m, i) => (
+          <span key={m.member_id} style={{ marginLeft: i ? -6 : 0, display: "flex" }}>
+            <RoomAvatar member={m} size={22} />
+          </span>
+        ))}
+      </span>
+      <span>{members.length}</span>
+    </button>,
+    document.body,
   );
 };
 
@@ -433,42 +386,19 @@ const RoomView = ({ room, active }) => {
       }}
     >
       {/* No header bar: like a chat, the transcript runs the full height.
-          Who is here sits at the top right as one quiet control that opens
-          the members panel. */}
-      <button
-        type="button"
-        data-testid="room-members-button"
-        aria-label={`${t("rooms.header.members")} · ${agentsLabel}`}
-        title={agentsLabel}
-        onClick={() => openMembers()}
-        style={{
-          position: "absolute",
-          top: 8,
-          right: 16,
-          zIndex: Z.CONTENT_RAISED,
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
-          padding: "4px 8px 4px 4px",
-          border: "none",
-          borderRadius: PILL,
-          background: "transparent",
-          color: c.muted,
-          fontFamily: c.font,
-          fontSize: 12,
-          cursor: "pointer",
-          WebkitAppRegion: "no-drag",
-        }}
-      >
-        <span style={{ display: "flex" }} aria-hidden="true">
-          {activeMembers.slice(0, 5).map((m, i) => (
-            <span key={m.member_id} style={{ marginLeft: i ? -6 : 0, display: "flex" }}>
-              <RoomAvatar member={m} size={22} />
-            </span>
-          ))}
-        </span>
-        <span>{activeMembers.length}</span>
-      </button>
+          Who is here sits in the app's top bar, at the left of the room's
+          side, above the bar's fade rather than under it. */}
+      {active && (
+        <RoomMembersChip
+          members={activeMembers}
+          label={`${t("rooms.header.members")} · ${agentsLabel}`}
+          title={agentsLabel}
+          onClick={() => openMembers()}
+          sideMenuOpen={onFragment === "side_menu"}
+          sideMenuWidth={sideMenuWidth}
+          sideMenuResizing={sideMenuResizing}
+        />
+      )}
 
       {/* Own stacking context, as the chat's list has: the overlay
           scrollbar must not paint over the composer or the members button. */}

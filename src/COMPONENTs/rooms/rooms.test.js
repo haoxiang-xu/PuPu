@@ -11,6 +11,7 @@ import {
   openRoom,
   refreshRooms,
   sortRooms,
+  toMemberPreview,
 } from "../../SERVICEs/rooms_store";
 import {
   buildTranscript,
@@ -110,6 +111,43 @@ describe("rooms in the side menu", () => {
     all.data["room:room_b"].on_click();
     expect(onSelect).toHaveBeenCalledWith("room_b");
     expect(buildRoomExplorer({ rooms, query: "bet" }).root).toEqual([roomNodeId("room_b")]);
+  });
+
+  test("a room's icon is its members' avatars once they are read", () => {
+    const rooms = [
+      { room_id: "room_a", name: "Alpha", updated_at: 1 },
+      { room_id: "room_b", name: "Beta", updated_at: 2 },
+    ];
+    const previews = { room_a: toMemberPreview([owner, codex, gone, codexReviewer]) };
+    expect(previews.room_a.map((m) => m.member_id)).toEqual(["mem_c", "mem_cr", "mem_o"]);
+    expect(Object.keys(previews.room_a[0]).sort()).toEqual(
+      ["avatar", "display_name", "kind", "member_id", "presence", "role"],
+    );
+    const built = buildRoomExplorer({ rooms, memberPreviews: previews });
+    expect(built.data["room:room_b"].prefix_render).toBeUndefined();
+    render(<div>{built.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.getByTestId("room-icon-mark")).toBeInTheDocument();
+    expect(screen.getAllByText("C")).toHaveLength(2);
+  });
+
+  test("member previews are read once per room activity and dropped with the room", async () => {
+    let rooms = [{ room_id: "room_a", name: "A", updated_at: 1 }];
+    const listMembers = jest.fn(async () => ({ members: [owner, codex] }));
+    window.roomAPI = { listRooms: async () => ({ rooms }), listMembers };
+    await refreshRooms();
+    expect(getRoomsState().memberPreviews.room_a.map((m) => m.member_id)).toEqual(["mem_c", "mem_o"]);
+    const first = getRoomsState().memberPreviews;
+    await refreshRooms();
+    expect(listMembers).toHaveBeenCalledTimes(1);
+    expect(getRoomsState().memberPreviews).toBe(first);
+    rooms = [{ ...rooms[0], updated_at: 2 }];
+    await refreshRooms();
+    expect(listMembers).toHaveBeenCalledTimes(2);
+    rooms = [];
+    await refreshRooms();
+    expect(getRoomsState().memberPreviews).toEqual({});
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
   });
 
   test("the + menu offers New Chat Room only when rooms are available", () => {
