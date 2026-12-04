@@ -1,0 +1,116 @@
+// src/CONTAINERs/config/hidden_surface_visibility_guard.test.js
+//
+// The shell keeps whole surfaces mounted and hides them with
+// `visibility: hidden` instead of unmounting them: the chat page while the
+// Agents workspace (or, with chat rooms, a room) is in front, the Agents
+// workspace and its detail panel while the chat is in front, and the two
+// halves of the side menu. That keeps a stream in flight, a draft, a
+// selection and a viewport alive across a visit.
+//
+// CSS lets any descendant opt back in: `visibility: visible` on an element
+// under a hidden box overrides the inherited `hidden` and paints that element
+// over the view in front. That is how the chat minimap's rail and the
+// new-chat model chips leaked into the chat room.
+//
+// Rule: an element rendered in place never sets visibility to "visible". To
+// show it, leave visibility unset so it inherits, and only ever set "hidden".
+// The only exceptions are elements portalled into document.body, which sit
+// outside every hidden surface; each is listed in PORTAL_EXEMPT and must
+// still portal to document.body.
+//
+// The scan is whole-file over src, not per line, and the pattern test below
+// proves it catches the forms that leaked.
+import fs from "fs";
+import path from "path";
+
+const ROOT = process.cwd();
+const SCAN_ROOT = "src";
+const SKIP_DIRS = new Set(["node_modules", "__fixtures__", "build", "dist", "coverage"]);
+
+const PORTAL_EXEMPT = {
+  // The bubble portals into a shared root appended to document.body.
+  [path.join("src", "BUILTIN_COMPONENTs", "tooltip", "tooltip.js")]:
+    /document\.body\.appendChild\(_sharedPortalRoot\)/,
+  // The popover portals straight into document.body.
+  [path.join("src", "BUILTIN_COMPONENTs", "color_picker", "color_picker.js")]:
+    /createPortal\([\s\S]*document\.body/,
+};
+
+// style={{ visibility: cond ? "visible" : "hidden" }}, el.style.visibility =
+// "visible", and CSS text such as "visibility:visible" / "visibility: visible".
+// [^,;}\n] keeps a match inside one declaration.
+const FORCED_VISIBLE = [
+  /visibility\s*[:=][^,;}\n]*["'`]visible["'`]/g,
+  /visibility\s*:\s*visible\b/g,
+];
+
+const walk = (dir, out) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIP_DIRS.has(entry.name)) walk(full, out);
+      continue;
+    }
+    if (/\.(js|jsx|cjs|mjs|css)$/.test(entry.name) && !/\.test\.[cm]?jsx?$/.test(entry.name)) {
+      out.push(path.relative(ROOT, full));
+    }
+  }
+  return out;
+};
+
+const findForcedVisible = (source) => {
+  const hits = [];
+  FORCED_VISIBLE.forEach((regex) => {
+    regex.lastIndex = 0;
+    let match;
+    while ((match = regex.exec(source))) {
+      hits.push({
+        line: source.slice(0, match.index).split("\n").length,
+        text: match[0],
+      });
+    }
+  });
+  return hits;
+};
+
+test("the pattern catches the forms that leaked and passes the fixed forms", () => {
+  expect(findForcedVisible('visibility: position ? "visible" : "hidden",')).toHaveLength(1);
+  expect(findForcedVisible('visibility: inAgents ? "hidden" : "visible",')).toHaveLength(1);
+  expect(findForcedVisible('el.style.visibility = visible ? "visible" : "hidden";')).toHaveLength(1);
+  expect(findForcedVisible('"[x]{visibility:visible;}"')).toHaveLength(1);
+  expect(findForcedVisible('visibility: position ? undefined : "hidden",')).toHaveLength(0);
+  expect(findForcedVisible('el.style.visibility = visible ? "" : "hidden";')).toHaveLength(0);
+  expect(findForcedVisible('transition: "visibility 0.32s",')).toHaveLength(0);
+});
+
+test("the scan reaches the surfaces that are hidden in place", () => {
+  const files = walk(path.join(ROOT, SCAN_ROOT), []);
+  // A broken walk would scan nothing and pass trivially.
+  [
+    path.join("src", "CONTAINERs", "config", "container.js"),
+    path.join("src", "PAGEs", "chat", "model_chip_row.js"),
+    path.join("src", "COMPONENTs", "chat-messages", "components", "message_minimap.js"),
+    path.join("src", "COMPONENTs", "agents", "agents_workspace.js"),
+    path.join("src", "COMPONENTs", "side-menu", "side_menu.js"),
+  ].forEach((rel) => expect(files).toContain(rel));
+});
+
+test("no element rendered in place forces visibility: visible", () => {
+  const offenders = [];
+  walk(path.join(ROOT, SCAN_ROOT), []).forEach((rel) => {
+    const source = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    const hits = findForcedVisible(source);
+    if (!hits.length) return;
+    if (PORTAL_EXEMPT[rel]) {
+      // An exempt file must still portal to document.body; if it stops,
+      // its "visible" is in place again and has to go.
+      expect({ rel, portalsToBody: PORTAL_EXEMPT[rel].test(source) }).toEqual({
+        rel,
+        portalsToBody: true,
+      });
+      return;
+    }
+    hits.forEach((hit) => offenders.push(`${rel}:${hit.line}  ${hit.text}`));
+  });
+  expect(offenders).toEqual([]);
+});

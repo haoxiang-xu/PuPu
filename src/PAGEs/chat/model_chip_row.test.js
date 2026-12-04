@@ -18,3 +18,61 @@ test("waits until every slot and the container are measured", () => {
   expect(layoutChipRows([{ w: 10, h: 10 }, undefined], 300)).toBeNull();
   expect(layoutChipRows([{ w: 10, h: 10 }], 0)).toBeNull();
 });
+
+describe("inside a hidden chat page", () => {
+  const { render, act } = require("@testing-library/react");
+  const ModelChipRow = require("./model_chip_row").default;
+  const descriptors = {};
+  const stub = (prop, value) => {
+    descriptors[prop] = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+    Object.defineProperty(HTMLElement.prototype, prop, {
+      configurable: true,
+      get: () => value,
+    });
+  };
+
+  beforeEach(() => {
+    stub("clientWidth", 600);
+    stub("offsetWidth", 80);
+    stub("offsetHeight", 26);
+  });
+  afterEach(() => {
+    Object.entries(descriptors).forEach(([prop, descriptor]) => {
+      if (descriptor) Object.defineProperty(HTMLElement.prototype, prop, descriptor);
+      else delete HTMLElement.prototype[prop];
+    });
+    document.body.innerHTML = "";
+  });
+
+  test("placed chips inherit the page's visibility:hidden instead of forcing visible", () => {
+    // The chat stays mounted under a chat room / the Agents workspace with
+    // its box at visibility:hidden; a placed chip must not opt back in.
+    const host = document.createElement("div");
+    host.style.visibility = "hidden";
+    document.body.appendChild(host);
+    const chips = [
+      { id: "a", label: "Model A" },
+      { id: "b", label: "Model B" },
+    ];
+    const { getByTestId } = render(
+      <ModelChipRow
+        chips={chips}
+        selectedModelId={null}
+        pinnedIds={["a", "b"]}
+        onTogglePin={() => {}}
+        renderChip={(chip) => <span data-chip={chip.id}>{chip.label}</span>}
+      />,
+      { container: host },
+    );
+    act(() => {});
+    const row = getByTestId("model-chip-row");
+    const slots = [...row.children];
+    expect(slots).toHaveLength(2);
+    // laid out (so the slot is in its "shown" state), yet still hidden
+    expect(slots[0].style.transform).toMatch(/translate\(/);
+    slots.forEach((slot) => {
+      expect(slot.style.visibility).not.toBe("visible");
+      expect(window.getComputedStyle(slot).visibility).toBe("hidden");
+    });
+  });
+});
