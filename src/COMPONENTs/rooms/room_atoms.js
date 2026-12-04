@@ -127,7 +127,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
    the sidebar colour. The preview lists the owner last, so a room with only
    its owner shows the owner. */
 export const RoomIconMark = ({ members = [], size = 15 }) => {
-  const shown = members.slice(0, 2);
+  const others = members.filter((m) => m.role !== "owner");
+  const shown = (others.length ? others : members).slice(0, 2);
   if (!shown.length) return null;
   if (shown.length === 1) {
     return <RoomAvatar member={shown[0]} size={size} dot={false} />;

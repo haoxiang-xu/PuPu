@@ -130,6 +130,24 @@ describe("rooms in the side menu", () => {
     expect(screen.getAllByText("C")).toHaveLength(2);
   });
 
+  test("one member besides the owner shows alone; an empty room shows the owner", () => {
+    const one = buildRoomExplorer({
+      rooms: [{ room_id: "room_a", name: "A", updated_at: 1 }],
+      memberPreviews: { room_a: toMemberPreview([owner, codex]) },
+    });
+    const { unmount } = render(<div>{one.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.queryByTestId("room-icon-mark")).not.toBeInTheDocument();
+    expect(screen.getByText("C")).toBeInTheDocument();
+    expect(screen.queryByText("H")).not.toBeInTheDocument();
+    unmount();
+    const alone = buildRoomExplorer({
+      rooms: [{ room_id: "room_a", name: "A", updated_at: 1 }],
+      memberPreviews: { room_a: toMemberPreview([owner]) },
+    });
+    render(<div>{alone.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.getByText("H")).toBeInTheDocument();
+  });
+
   test("member previews are read once per room activity and dropped with the room", async () => {
     let rooms = [{ room_id: "room_a", name: "A", updated_at: 1 }];
     const listMembers = jest.fn(async () => ({ members: [owner, codex] }));
