@@ -10,7 +10,7 @@ Environment variables:
   UNCHAIN_ARTIFACT_PATH    Immutable Unchain wheel built by release QA
   UNCHAIN_ARTIFACT_EVIDENCE_PATH
                         Evidence JSON containing wheel and protocol digests
-  UNCHAIN_PYTHON_BIN       Python 3.12 executable to create build venv
+  UNCHAIN_PYTHON_BIN       Python 3.12.16+ executable to create build venv
                         (default resolution: python3.12 -> python3 -> python)
   UNCHAIN_BUILD_VENV       Build venv path (default: ./.venv-unchain-build)
   UNCHAIN_TARGET_ARCH      macOS target arch for PyInstaller
@@ -178,11 +178,37 @@ if [[ -z "$VENV_PY" ]]; then
   fi
 fi
 
+"$VENV_PY" - <<'PY'
+import sys
+if sys.version_info[:2] != (3, 12) or sys.version_info[:3] < (3, 12, 16):
+    raise SystemExit("Python 3.12.16+ is required for patched ssl/tarfile; select a fresh UNCHAIN_BUILD_VENV with that interpreter")
+PY
+
+PYTHONPATH= node "$ROOT_DIR/scripts/release-qa/verify-unchain-artifact.mjs" \
+  --artifact "$UNCHAIN_ARTIFACT_PATH" \
+  --evidence "$UNCHAIN_ARTIFACT_EVIDENCE_PATH" --bytes-only true
+
+if [[ "$TARGET_OS" == "macos" ]]; then
+  BUILD_ARCH="$("$VENV_PY" -c 'import platform; print(platform.machine())')"
+  if [[ -n "$TARGET_ARCH" && "$TARGET_ARCH" != "universal2" && "$TARGET_ARCH" != "$BUILD_ARCH" ]]; then
+    echo "macOS build Python must run as $TARGET_ARCH; observed $BUILD_ARCH" >&2
+    exit 1
+  fi
+fi
+
 if [[ "${UNCHAIN_BUILD_SKIP_INSTALL:-0}" != "1" ]]; then
+  "$VENV_PIP" install --force-reinstall --no-deps "$UNCHAIN_ARTIFACT_PATH"
+  if [[ "$TARGET_OS" == "macos" && "$BUILD_ARCH" == "x86_64" ]]; then
+    CRYPTO_BUILD_DIR="$ROOT_DIR/unchain_runtime/build/intel-crypto"
+    # Upstream stopped publishing Intel wheels. Build the patched dependency
+    # with verified, statically linked OpenSSL instead of retaining 48.x.
+    PYTHONPATH= "$VENV_PY" -I -m unchain._crypto_build --output-dir "$CRYPTO_BUILD_DIR"
+    CRYPTO_WHEEL="$("$VENV_PY" -c 'import json,sys; from pathlib import Path; print(json.loads(Path(sys.argv[1]).read_text())["wheel"])' "$CRYPTO_BUILD_DIR/crypto-build-evidence.json")"
+    "$VENV_PIP" install --force-reinstall --no-deps "$CRYPTO_WHEEL"
+  fi
   "$VENV_PIP" install \
     -r "$ROOT_DIR/unchain_runtime/server/requirements.txt" \
     "pyinstaller==$PYINSTALLER_VERSION"
-  "$VENV_PIP" install --force-reinstall --no-deps "$UNCHAIN_ARTIFACT_PATH"
   "$VENV_PIP" install --constraint "$ROOT_DIR/unchain_runtime/server/requirements.txt" "$UNCHAIN_ARTIFACT_PATH"
 fi
 
@@ -193,6 +219,25 @@ PYTHONPATH= node "$ROOT_DIR/scripts/release-qa/verify-unchain-artifact.mjs" \
   --evidence "$UNCHAIN_ARTIFACT_EVIDENCE_PATH" \
   --python "$VENV_PY" \
   --installed true
+
+CRYPTO_PROOF="$ROOT_DIR/unchain_runtime/build/crypto-runtime-proof.json"
+mkdir -p "$(dirname "$CRYPTO_PROOF")"
+PYTHONPATH= "$VENV_PY" -I -m unchain._crypto_runtime > "$CRYPTO_PROOF"
+if [[ "$TARGET_OS" == "macos" && "$BUILD_ARCH" == "x86_64" ]]; then
+  "$VENV_PY" - "$CRYPTO_PROOF" <<'PY'
+import json
+import subprocess
+import sys
+from pathlib import Path
+proof = json.loads(Path(sys.argv[1]).read_text())
+if proof["architecture"] != "x86_64" or not proof["openssl_version"].startswith("OpenSSL 3.5.10 "):
+    raise SystemExit("Intel crypto runtime does not match the patched build contract")
+links = subprocess.check_output(["otool", "-L", proof["native_extension"]], text=True)
+if any(name in links for name in ("libcrypto", "libssl", "/opt/homebrew/", "/usr/local/opt/")):
+    raise SystemExit("Intel crypto must not depend on build-machine OpenSSL libraries")
+Path(sys.argv[1] + ".linkage.txt").write_text(links)
+PY
+fi
 
 # Validate the resolved Python runtime early to avoid confusing startup failures.
 "$VENV_PY" - <<PY

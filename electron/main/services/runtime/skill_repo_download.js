@@ -172,7 +172,30 @@ const createSkillRepoDownloader = (deps = {}) => {
       const retained = new Map(); // relPath -> Buffer (verified)
 
       const gunzip = zlib.createGunzip();
-      const parser = new tar.Parser();
+      const parserState = new tar.Parser({ strict: true });
+      let currentEntry = null;
+      // tar 8 exposes a pull parser rather than Node streams. Feed only the
+      // already size-limited gunzip output: no implicit nested decompression.
+      const parser = new nodeStream.Writable({
+        write(chunk, _encoding, callback) {
+          try {
+            parserState.push(chunk);
+            drainParser();
+            callback();
+          } catch (error) {
+            callback(error);
+          }
+        },
+        final(callback) {
+          try {
+            parserState.end();
+            drainParser();
+            callback();
+          } catch (error) {
+            callback(error);
+          }
+        },
+      });
 
       const compressedGate = new nodeStream.Transform({
         transform(chunk, _enc, cb) {
@@ -233,20 +256,18 @@ const createSkillRepoDownloader = (deps = {}) => {
       };
 
       const handleEntry = (entry) => {
+        currentEntry = null;
         if (settled) {
-          entry.resume();
           return;
         }
         entryCount += 1;
         if (entryCount > limits.MAX_ENTRIES) {
           abort("too_large");
-          entry.resume();
           return;
         }
 
         const relPath = stripTopLevel(entry.path);
         if (!relPath) {
-          entry.resume();
           return;
         }
 
@@ -259,59 +280,61 @@ const createSkillRepoDownloader = (deps = {}) => {
         // manifest path → abort; otherwise skip. (spec 裁决 3 entry-type row)
         if (!isFile && !isDir) {
           if (inManifest) abort("malformed", { path: relPath });
-          else entry.resume();
           return;
         }
 
         // Path-shape violations: manifest path → abort; otherwise skip.
         if (!isSafeRelPath(relPath, limits)) {
           if (inManifest) abort("malformed", { path: relPath });
-          else entry.resume();
           return;
         }
 
         if (isDir) {
-          entry.resume(); // we build our own dirs on write
           return;
         }
 
         // Regular file. Subset filter = manifest: only manifest hits retained.
         if (!inManifest) {
-          entry.resume();
           return;
         }
+        currentEntry = { relPath, chunks: [], fileBytes: 0 };
+      };
 
-        const chunks = [];
-        let fileBytes = 0;
-        entry.on("data", (chunk) => {
-          if (settled) return;
-          fileBytes += chunk.length;
-          if (fileBytes > limits.MAX_FILE_BYTES) {
-            abort("too_large", { path: relPath });
-            return;
+      const drainParser = () => {
+        let event;
+        while (!settled && (event = parserState.next())) {
+          if (event.type === "entry") {
+            handleEntry(event.entry);
+          } else if (event.type === "body" && currentEntry) {
+            const chunk = event.data;
+            currentEntry.fileBytes += chunk.length;
+            if (currentEntry.fileBytes > limits.MAX_FILE_BYTES) {
+              abort("too_large", { path: currentEntry.relPath });
+              return;
+            }
+            totalRetained += chunk.length;
+            if (totalRetained > limits.MAX_TOTAL_RETAINED_BYTES) {
+              abort("too_large");
+              return;
+            }
+            // Parser body data is a view into its input, so retain a copy.
+            currentEntry.chunks.push(Buffer.from(chunk));
+          } else if (event.type === "entryEnd" && currentEntry) {
+            const { relPath, chunks } = currentEntry;
+            const buffer = Buffer.concat(chunks);
+            // Hash the RAW extracted bytes, zero normalization (r1.1 §4).
+            const digest = crypto
+              .createHash("sha256")
+              .update(buffer)
+              .digest("hex");
+            if (digest !== manifestByPath.get(relPath)) {
+              abort("integrity", { path: relPath });
+              return;
+            }
+            retained.set(relPath, buffer);
+            currentEntry = null;
           }
-          totalRetained += chunk.length;
-          if (totalRetained > limits.MAX_TOTAL_RETAINED_BYTES) {
-            abort("too_large");
-            return;
-          }
-          chunks.push(chunk);
-        });
-        entry.on("end", () => {
-          if (settled) return;
-          const buffer = Buffer.concat(chunks);
-          // Hash the RAW extracted bytes, zero normalization (r1.1 §4).
-          const digest = crypto
-            .createHash("sha256")
-            .update(buffer)
-            .digest("hex");
-          if (digest !== manifestByPath.get(relPath)) {
-            abort("integrity", { path: relPath });
-            return;
-          }
-          retained.set(relPath, buffer);
-        });
-        entry.on("error", () => abort("malformed", { path: relPath }));
+        }
       };
 
       nodeBody.on("error", onStreamError("network"));
@@ -319,8 +342,7 @@ const createSkillRepoDownloader = (deps = {}) => {
       gunzip.on("error", onStreamError("malformed"));
       decompressedGate.on("error", onStreamError(null));
       parser.on("error", onStreamError("malformed"));
-      parser.on("entry", handleEntry);
-      parser.on("end", () => {
+      parser.on("finish", () => {
         if (settled) return;
         // Coverage: every manifest path must have been retained & verified.
         for (const wanted of manifestPaths) {

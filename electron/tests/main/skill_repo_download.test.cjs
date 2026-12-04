@@ -78,6 +78,26 @@ const makeFetch = ({
 const VALID_REPO = "obra/superpowers";
 const VALID_SHA = "a".repeat(40);
 
+test("pull parser preserves a manifest file across fragmented network chunks", async () => {
+  const body = "fragmented markdown\n";
+  const compressed = gzip(buildTarball([{ name: "pkg/skill.md", body }]));
+  const result = await makeDownloader({
+    fetchImpl: async () => ({ status: 200, headers: { get: () => null },
+      body: Readable.from(Array.from(compressed, byte => Buffer.from([byte]))) }),
+  }).downloadSkillRepo({ repo: VALID_REPO, sha: VALID_SHA, manifest: [{ path: "skill.md", sha256: sha256(body) }] });
+  expect(result.ok).toBe(true);
+  expect(fs.readFileSync(path.join(result.dir, "skill.md"), "utf8")).toBe(body);
+});
+
+test("a valid gzip envelope with a truncated tar body fails without staging files", async () => {
+  const body = "longer than the three retained bytes";
+  const partial = buildTarball([{ name: "pkg/skill.md", body }]).subarray(0, 515);
+  const result = await makeDownloader({ fetchImpl: makeFetch({ gzipBuffer: gzip(partial) }) })
+    .downloadSkillRepo({ repo: VALID_REPO, sha: VALID_SHA, manifest: [{ path: "skill.md", sha256: sha256(body) }] });
+  expect(result).toEqual({ ok: false, error: "malformed" });
+  expect(leftoverDirs()).toEqual([]);
+});
+
 let tempRoot;
 const makeDownloader = (overrides = {}) =>
   createSkillRepoDownloader({

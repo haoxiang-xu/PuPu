@@ -14,6 +14,9 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 
 test("Context V2 release contract keeps all three blocking evidence layers", () => {
   assert.deepEqual(UNCHAIN_CORE_CONTRACT_TESTS, [
+    "tests/context_v2/test_subagent_handoff_lifecycle_contract.py",
+    "tests/context_v2/test_subagent_production_handoff.py",
+    "tests/test_subagent_durability_propagation.py",
     "tests/test_tool_output_management.py",
     "tests/test_toolkit_design.py::test_tool_output_policy_is_declared_through_every_public_tool_api",
     "tests/test_toolkit_design.py::test_tool_output_policy_rejects_unknown_declarations_at_registration",
@@ -54,6 +57,8 @@ test("Context V2 release contract keeps all three blocking evidence layers", () 
     "tests/context_v2/test_sqlite_generation_rebase_v2.py::test_noncanonical_graph_resume_cycles_are_nonretryable_and_zero_write",
   ]);
   assert.deepEqual(PUPU_ADAPTER_CONTRACT_TESTS, [
+    "tests/test_memory_v2_recipe_ref_active_integration.py",
+    "tests/test_context_memory_v2_capability.py",
     "tests/test_memory_v2_context.py::MemoryV2ContextTests::test_tool_result_projection_respects_head_tail_policy",
     "tests/test_memory_v2_context.py::MemoryV2ContextTests::test_tool_result_projection_respects_artifact_only_policy",
     "tests/test_memory_v2_context.py::MemoryV2ContextTests::test_build_tool_runtime_config_leaves_active_snapshot_to_unchain",

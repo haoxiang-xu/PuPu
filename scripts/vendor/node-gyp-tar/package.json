@@ -1,0 +1,8 @@
+{
+  "name": "@pupu/node-gyp-tar",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "main": "index.cjs",
+  "dependencies": { "@pupu/patched-tar": "npm:tar@8.1.2" }
+}
