@@ -14,9 +14,10 @@ import { useTranslation } from "../../../../BUILTIN_COMPONENTs/mini_react/use_tr
 import { renderAgentMessage } from "./agents_i18n";
 import useReducedMotion from "../../../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { TOP_BAR_HEIGHT } from "../../../../BUILTIN_COMPONENTs/electron/title_bar";
-import WindowControls, { windowControlsInset } from "../../../../BUILTIN_COMPONENTs/electron/window_controls";
+import WindowControls, { WINDOWS_CONTROL_BUTTON_WIDTH, windowControlsInset, windowControlsWidth } from "../../../../BUILTIN_COMPONENTs/electron/window_controls";
 import { windowStateBridge } from "../../../../SERVICEs/bridges/window_state_bridge";
 import { CONTROL_RADIUS, REGION_RADIUS } from "./detail_panel/panel_style";
+import { Z } from "../../../../BUILTIN_COMPONENTs/layer/z_layers";
 
 const hasWindowControls = () =>
   typeof window !== "undefined" &&
@@ -55,22 +56,23 @@ export const CHROME_CARD_RADIUS = 12;
 export const CHROME_BUTTON_RADIUS = 7;
 export const DETAIL_INSET = 8;
 export const DETAIL_RADIUS = 14;
-/* The docked panel's toggle: the same icon at the same centre as the left
-   side menu's, on a smaller backing (24px instead of 31px) so it reads as
-   sitting inside the rounded panel. */
+const DETAIL_BORDER_WIDTH = 1;
+/* The docked panel's toggle has a fitted 24px-high backing. On Windows it
+   shares the window buttons' width; Linux keeps its circular shape. */
 const DETAIL_TOGGLE_PADDING = 4.5;
 /* Its corners follow the panel's: the panel's 14px less the ~5px between
    them, so the two curves run side by side. */
 const DETAIL_TOGGLE_RADIUS = DETAIL_RADIUS - 5;
+const DETAIL_CONTROLS_INSET = DETAIL_RADIUS - DETAIL_TOGGLE_RADIUS;
+const DETAIL_CONTROLS_HEIGHT = TOP_BAR_HEIGHT - 2 * (DETAIL_INSET + DETAIL_CONTROLS_INSET);
 /* Its grab bar, hovered or dragged: nearly the panel's full height, but
    stopping short of the rounded corners — the corner radius plus 10px clear
    at each end. The hit strip stays along the whole edge. */
 const DETAIL_HANDLE_END_CLEARANCE = DETAIL_RADIUS + 10;
 export const DETAIL_HANDLE_ACTIVE_HEIGHT = `calc(100% - ${DETAIL_HANDLE_END_CLEARANCE * 2}px)`;
 
-/* What the docked panel tells the detail panel inside it. On macOS the node
-   header shares the title bar's row with the pinned toggle: centred on the
-   toggle's line, its text kept clear of it, and it drags the window. */
+/* Docked headers share the title-bar row, reserving space for its controls.
+   macOS keeps its existing toggle-only reserve. */
 export const DetailChromeContext = React.createContext(null);
 export const DETAIL_HEADER_TOGGLE_RESERVE = 44;
 const HEADER_IN_TITLE_ROW = Object.freeze({ headerInTitleRow: true, toggleReserve: DETAIL_HEADER_TOGGLE_RESERVE });
@@ -543,13 +545,12 @@ function DockedDetailPanel({
   const backdropFilter = resizing ? "none" : SIDEBAR_GLASS_FILTER;
   /* The left side menu's frost, through the same compositing pass. */
   const surface = useSurfaceComposite({ backgroundColor, backdropFilter, enabled: !resizing });
-  /* On macOS the toggle is one element pinned to the window's right edge, in
-     the title bar band, outside the sliding panel, like the left side menu's
-     toggle: it never moves or remounts, only its glyph changes, solid while
-     the panel is open and hollow while it is closed. Elsewhere the window
-     buttons own that corner, so the close button rides in the band's inner
-     end and the panel reopens from the canvas. */
+  /* One persistent toggle sits outside the sliding panel, like the left side
+     menu's toggle. On macOS it keeps its title-bar position; elsewhere it is
+     reserved beyond the window-control cluster. */
   const pinnedRight = platform === "darwin";
+  const isLinux = platform === "linux";
+  const fittedToggleWidth = pinnedRight || isLinux ? DETAIL_CONTROLS_HEIGHT : WINDOWS_CONTROL_BUTTON_WIDTH;
   const canClose = typeof onClose === "function";
   const canOpen = typeof onOpen === "function";
   /* `fitted`: the smaller backing that sits inside the open panel's corner.
@@ -566,16 +567,28 @@ function DockedDetailPanel({
           onClick={onClick}
           dom_props={{ "data-testid": testid }}
           style={{ fontSize: 14, color: "var(--pupu-text)", WebkitAppRegion: "no-drag",
-            ...(fitted ? { borderRadius: DETAIL_TOGGLE_RADIUS, iconOnlyPaddingVertical: DETAIL_TOGGLE_PADDING, iconOnlyPaddingHorizontal: DETAIL_TOGGLE_PADDING } : null) }}
+            ...(fitted ? { borderRadius: DETAIL_TOGGLE_RADIUS, iconOnlyPaddingVertical: DETAIL_TOGGLE_PADDING, iconOnlyPaddingHorizontal: DETAIL_TOGGLE_PADDING } : null),
+            ...(!pinnedRight && fitted ? { width: fittedToggleWidth, height: DETAIL_CONTROLS_HEIGHT, boxSizing: "border-box" } : null),
+            ...(isLinux ? { borderRadius: 999 } : null) }}
         />
       </div>
   );
   const pinnedShown = open ? canClose : canOpen;
-  const pinnedToggle = pinnedRight && (canClose || canOpen) && (
+  const toggleRight = TOP_BAR_HEIGHT / 2 + (!pinnedRight && hasWindowControls()
+    ? windowControlsInset(isLinux) + windowControlsWidth(isLinux)
+    : 0);
+  const toggleRowOffset = toggleRight - TOP_BAR_HEIGHT / 2 + (fittedToggleWidth - DETAIL_CONTROLS_HEIGHT) / 2;
+  const headerChrome = pinnedRight ? HEADER_IN_TITLE_ROW : {
+    headerInTitleRow: true,
+    toggleReserve: DETAIL_HEADER_TOGGLE_RESERVE + toggleRowOffset,
+    toggleRowOffset,
+    splitDragRegion: true,
+  };
+  const pinnedToggle = (canClose || canOpen) && (
     <div data-testid={`${testId}-toggle`} style={{
       position: "absolute",
       top: TOP_BAR_HEIGHT / 2,
-      right: TOP_BAR_HEIGHT / 2,
+      right: toggleRight,
       transform: "translate(50%, -50%)",
       opacity: pinnedShown ? 1 : 0,
       pointerEvents: pinnedShown ? "auto" : "none",
@@ -584,21 +597,6 @@ function DockedDetailPanel({
       {open
         ? glyph("side_menu_close", t("common.close"), onClose, !canClose, `${testId}-close`)
         : glyph("side_menu_left", t("agents.editor.show_details"), onOpen, !canOpen, `${testId}-open`, false)}
-    </div>
-  );
-  const closeButton = !pinnedRight && canClose && (
-    <div style={{
-      position: "absolute",
-      /* Centred in the band, which is the title bar less the panel's inset. */
-      top: "50%",
-      left: TOP_BAR_HEIGHT / 2,
-      transform: "translate(-50%, -50%)",
-      opacity: open ? 1 : 0,
-      pointerEvents: open ? "auto" : "none",
-      transition: `opacity ${SLIDE}`,
-      WebkitAppRegion: "no-drag",
-    }}>
-      {glyph("side_menu_close", t("common.close"), onClose, !open, `${testId}-close`)}
     </div>
   );
   return (
@@ -613,16 +611,13 @@ function DockedDetailPanel({
         aria-hidden={open ? undefined : true}
         style={{
           position: "absolute",
-          /* A rounded panel one ring inside the window. The content still
-             starts below the title bar band (shortened by the inset, so it
-             starts at the same window height as before), which keeps this
-             panel's close button (and on Windows / Linux the window
-             buttons) on every platform alike. */
+          /* A rounded panel one ring inside the window. Its header shares
+             the top row with the toggle and any window controls. */
           top: DETAIL_INSET,
           right: DETAIL_INSET,
           bottom: DETAIL_INSET,
           borderRadius: DETAIL_RADIUS,
-          border: "1px solid var(--pupu-border)",
+          border: `${DETAIL_BORDER_WIDTH}px solid var(--pupu-border)`,
           boxSizing: "border-box",
           width: liveWidth,
           minWidth,
@@ -666,29 +661,31 @@ function DockedDetailPanel({
         <div
           data-testid={`${testId}-band`}
           style={{
-            position: "relative",
-            /* On macOS the node header takes the title bar's row itself. */
-            height: pinnedRight ? 0 : TOP_BAR_HEIGHT - DETAIL_INSET,
+            /* A real no-drag toolbar overlays the header without consuming
+               layout height. Keep its bounds tight to the window buttons. */
+            position: pinnedRight ? "relative" : "absolute",
+            ...(!pinnedRight ? {
+              top: DETAIL_CONTROLS_INSET - DETAIL_BORDER_WIDTH,
+              right: DETAIL_CONTROLS_INSET - DETAIL_BORDER_WIDTH,
+            } : null),
+            height: pinnedRight ? 0 : DETAIL_CONTROLS_HEIGHT,
+            zIndex: Z.CONTENT_RAISED,
             flexShrink: 0,
-            /* Still the window's title bar: it drags the window. */
-            WebkitAppRegion: "drag",
+            WebkitAppRegion: pinnedRight ? "drag" : "no-drag",
           }}
         >
-          {closeButton}
           {/* The panel's colour covers the title bar's window buttons, so
               it carries its own while open. */}
           {platform !== "darwin" && hasWindowControls() && (
             <WindowControls
-              style={{
-                position: "absolute",
-                top: "50%",
-                right: windowControlsInset(platform === "linux"),
-                transform: "translateY(-50%)",
+              buttonStyle={{
+                height: DETAIL_CONTROLS_HEIGHT,
+                ...(!isLinux ? { borderRadius: DETAIL_TOGGLE_RADIUS } : null),
               }}
             />
           )}
         </div>
-        <DetailChromeContext.Provider value={pinnedRight ? HEADER_IN_TITLE_ROW : null}>
+        <DetailChromeContext.Provider value={headerChrome}>
           {children}
         </DetailChromeContext.Provider>
       </div>

@@ -21,6 +21,13 @@ import usePresentationPlatform from "../mini_react/use_presentation_platform";
  * in exactly the same place instead of a near-miss.
  */
 export const windowControlsInset = (isLinux) => (isLinux ? 12 : 10);
+export const WINDOWS_CONTROL_BUTTON_WIDTH = 40;
+const WINDOWS_CONTROL_GAP = 1;
+const LINUX_CONTROL_BUTTON_WIDTH = 24;
+const LINUX_CONTROL_GAP = 8;
+export const windowControlsWidth = (isLinux) =>
+  3 * (isLinux ? LINUX_CONTROL_BUTTON_WIDTH : WINDOWS_CONTROL_BUTTON_WIDTH) +
+  2 * (isLinux ? LINUX_CONTROL_GAP : WINDOWS_CONTROL_GAP);
 
 const WINDOWS_CONTROL_ICONS = {
   close: "windows_close_button",
@@ -41,7 +48,7 @@ const LINUX_CONTROL_ICONS = {
    when pressed; close gets no special colour; 8px between buttons */
 const linuxControlButtonStyle = (theme, themeForeground) => ({
   root: {
-    width: 24,
+    width: LINUX_CONTROL_BUTTON_WIDTH,
     height: 24,
     borderRadius: 999,
     color: `var(--pupu-text, ${theme?.icon?.color || themeForeground})`,
@@ -80,7 +87,7 @@ const buildControlButtonStyle = ({ action, isLinux, theme, onThemeMode }) => {
       : "rgba(255, 255, 255, 0.14)";
   return {
     root: {
-      width: 40,
+      width: WINDOWS_CONTROL_BUTTON_WIDTH,
       height: 30,
       borderRadius: 3,
       color: `var(--pupu-text, ${theme?.icon?.color || themeForeground})`,
@@ -130,7 +137,8 @@ export const useWindowControlButtonStyle = () => {
     buildControlButtonStyle({ action, isLinux, theme, onThemeMode });
 };
 
-const WindowControls = ({ style }) => {
+// buttonStyle overrides only the per-button root for an inset host surface.
+const WindowControls = ({ style, buttonStyle }) => {
   const { theme, onThemeMode } = useContext(ConfigContext);
   const [windowIsMaximized, setWindowIsMaximized] = useState(false);
 
@@ -154,15 +162,17 @@ const WindowControls = ({ style }) => {
     windowStateBridge.sendWindowAction(action);
   };
 
-  const controlButtonStyle = (action) =>
-    buildControlButtonStyle({ action, isLinux, theme, onThemeMode });
+  const controlButtonStyle = (action) => {
+    const base = buildControlButtonStyle({ action, isLinux, theme, onThemeMode });
+    return { ...base, root: { ...base.root, ...buttonStyle } };
+  };
 
   return (
     <div
       style={{
         display: "flex",
         alignItems: "center",
-        gap: isLinux ? 8 : 1,
+        gap: isLinux ? LINUX_CONTROL_GAP : WINDOWS_CONTROL_GAP,
         WebkitAppRegion: "no-drag",
         ...style,
       }}
