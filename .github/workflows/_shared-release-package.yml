@@ -464,6 +464,9 @@ jobs:
           path: |
             pupu/dist/**/*
             pupu/unchain_runtime/dist/**/*
+            pupu/packaged-crypto-runtime-proof.json
+            pupu/unchain_runtime/build/crypto-runtime-proof.json*
+            pupu/unchain_runtime/build/intel-crypto/crypto-build-evidence.json
             pupu/windows-signing-evidence.v1.json
 
       - name: Enforce package build result

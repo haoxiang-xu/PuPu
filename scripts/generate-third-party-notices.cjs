@@ -182,6 +182,14 @@ function collectNode() {
   return pkgs;
 }
 
+function pythonLicenseText(info) {
+  // PEP 639 packages can carry several license files, including licenses for
+  // statically linked dependencies. Keep every text returned by pip-licenses.
+  const texts = Array.isArray(info.LicenseTexts) ? info.LicenseTexts : [info.LicenseText];
+  return texts.filter((text) => typeof text === "string" && text !== "UNKNOWN")
+    .map((text) => text.trim()).filter(Boolean).join("\n\n");
+}
+
 function collectPython() {
   const py =
     process.platform === "win32"
@@ -210,7 +218,7 @@ function collectPython() {
         "install",
         "--quiet",
         "--disable-pip-version-check",
-        "pip-licenses",
+        "pip-licenses==6.0.1",
       ],
       { cwd: root, stdio: "ignore" },
     );
@@ -220,8 +228,8 @@ function collectPython() {
         "-m",
         "piplicenses",
         "--format=json",
-        "--with-license-file",
-        "--no-license-path",
+        "--with-license-files",
+        "--without-license-paths",
         "--ignore-packages",
         ...PY_IGNORE,
       ],
@@ -240,9 +248,7 @@ function collectPython() {
     if (!p.License || /unknown|unlicensed/i.test(license)) {
       problems.push(`[python] ${id}: unresolved license "${license}"`);
     }
-    const text = (
-      p.LicenseText && p.LicenseText !== "UNKNOWN" ? p.LicenseText : ""
-    ).trim();
+    const text = pythonLicenseText(p);
     const sourceOffer = resolveSourceOffer(
       "python",
       p.Name,
@@ -524,6 +530,7 @@ module.exports = {
   resolveSourceOffer,
   renderSection,
   collectVendored,
+  pythonLicenseText,
   collectBundledMcpRuntimes,
   problems,
 };

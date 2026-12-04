@@ -38,21 +38,14 @@ test("both packaging minimatch copies bound globparts amplification and skip qua
   // honoring an expansion bound, then feed every pair to the second pass.
   for (const owner of [builderRequire, universalRequire]) {
     const { Minimatch } = owner("minimatch");
-    let expanded = 0;
-    class Observed extends Minimatch {
-      firstPhasePreProcess(parts) {
-        const result = super.firstPhasePreProcess(parts);
-        expanded = result.length;
-        return result;
-      }
-    }
-    new Observed("a/**/../".repeat(8) + "target", { optimizationLevel: 2, braceExpandMax: 16 });
-    assert.ok(expanded <= 16, `preprocessing expanded ${expanded} patterns despite the bound`);
+    assert.throws(() => new Minimatch("a/**/../".repeat(8) + "target",
+      { optimizationLevel: 2, braceExpandMax: 16 }),
+    /optimizationLevel 2: too many patterns/);
     const matcher = new Minimatch("*.js");
     let comparisons = 0;
     matcher.partsMatch = () => { comparisons += 1; return false; };
     const large = Array.from({ length: 1024 }, (_, i) => [String(i), "**", "target"]);
-    assert.equal(matcher.secondPhasePreProcess(large), large);
+    assert.deepEqual(matcher.secondPhasePreProcess(large), large);
     assert.equal(comparisons, 0);
     assert.equal(matcher.match("fixture.js"), true);
     assert.equal(matcher.match("fixture.txt"), false);

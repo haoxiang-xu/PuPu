@@ -13,6 +13,18 @@ const require = createRequire(import.meta.url);
 // Guarded behind require.main, so importing does not shell out to the tooling.
 const notices = require("./generate-third-party-notices.cjs");
 
+test("notices retain every PEP 639 license including static OpenSSL", () => {
+  const text = notices.pythonLicenseText({ LicenseTexts: ["Cryptography BSD license", "OpenSSL Apache license"] });
+  const section = notices.renderSection("PYTHON", [{ id: "cryptography@51.0.0", license: "Apache-2.0 OR BSD-3-Clause", text }]);
+  assert.match(section, /Cryptography BSD license/);
+  assert.match(section, /OpenSSL Apache license/);
+});
+
+test("legacy single-license reports still render, without UNKNOWN markers", () => {
+  assert.equal(notices.pythonLicenseText({ LicenseText: " BSD license \n" }), "BSD license");
+  assert.equal(notices.pythonLicenseText({ LicenseTexts: ["UNKNOWN", "", "MIT license"] }), "MIT license");
+});
+
 test("copyleft regex matches (L)GPL/MPL/EPL, not permissive licenses", () => {
   const re = notices.COPYLEFT_LICENSE_RE;
   for (const s of [
