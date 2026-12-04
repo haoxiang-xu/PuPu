@@ -52,6 +52,9 @@ export function ChatSurface({ appMode, children }) {
   return (
     <div
       aria-hidden={hidden ? true : undefined}
+      /* inert: nothing under the hidden chat takes focus or clicks, even a
+         descendant that sets its own visibility or pointer-events. */
+      inert={hidden ? true : undefined}
       style={{
         position: "absolute",
         inset: 0,
