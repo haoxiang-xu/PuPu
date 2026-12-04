@@ -614,7 +614,7 @@ const ConfigContainer = ({ children }) => {
                 style={{
                   position: "absolute",
                   inset: 0,
-                  visibility: appMode === "agents" ? "hidden" : "visible",
+                  visibility: appMode === "agents" ? "hidden" : undefined,
                 }}
               >
                 {children}

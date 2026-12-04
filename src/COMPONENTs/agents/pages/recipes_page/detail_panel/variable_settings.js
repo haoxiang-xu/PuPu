@@ -11,7 +11,7 @@ export default function VariableSettings({ id, testid, expanded, isDark, childre
         display: "grid",
         gridTemplateRows: expanded ? "1fr" : "0fr",
         opacity: expanded ? 1 : 0,
-        visibility: expanded ? "visible" : "hidden",
+        visibility: expanded ? undefined : "hidden",
         minWidth: 0,
         transition: reducedMotion ? "none"
           : `grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease, visibility 0s ${expanded ? "0s" : "200ms"}`,
