@@ -14,7 +14,9 @@ const {
 } = require("./prepare-mcp-runtime.cjs");
 
 const execFileAsync = promisify(execFile);
-const NATIVE_SMOKE_TIMEOUT_MS = 15_000;
+// A freshly copied, signed Intel Node can take ~20s on its first macOS launch.
+// Keep the cold-start probe bounded without killing a valid packaged runtime.
+const NATIVE_SMOKE_TIMEOUT_MS = 60_000;
 
 function targetFromAfterPackContext(context) {
   const platform =
