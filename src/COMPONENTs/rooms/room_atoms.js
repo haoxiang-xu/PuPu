@@ -11,7 +11,7 @@ import {
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
-import { BeamFace } from "./room_beam_avatar";
+import { LineFace } from "./room_line_face";
 
 /* Shared pieces of the chat room view (#556, layout A "conversation"). Radii
    come from the shared tiers only: controls and tags CONTROL_RADIUS, an
@@ -66,11 +66,13 @@ const idHash = (memberId = "") => {
 };
 export const agentTint = (memberId = "") => AGENT_TINTS[idHash(memberId) % AGENT_TINTS.length];
 
-/* A member's face is a beam face drawn from a seed. The stored avatar is
-   "beam:<seed>"; an agent that has not chosen one gets the face of its id,
-   a person shows their initial until they choose. Anything else stored
-   (an older emoji pick) falls back to that default. */
-export const AVATAR_PREFIX = "beam:";
+/* A member's face is a line face drawn from a seed. The stored avatar is
+   "face:<seed>" ("beam:<seed>" from the earlier beam faces reads the same);
+   an agent that has not chosen one gets the face of its id, a person shows
+   their initial until they choose. Anything else stored (an older emoji
+   pick) falls back to that default. */
+export const AVATAR_PREFIX = "face:";
+const AVATAR_PREFIXES = [AVATAR_PREFIX, "beam:"];
 export const AVATAR_CHOICE_COUNT = 18;
 /* A set of faces for a member to choose from; set 0 starts with the
    default face, each later set ("shuffle") is new. */
@@ -83,9 +85,9 @@ export const avatarChoices = (member, batch = 0) => {
 };
 export const memberAvatar = (member) => {
   const stored = member?.avatar;
-  if (typeof stored === "string" && stored.startsWith(AVATAR_PREFIX)) {
-    return stored.slice(AVATAR_PREFIX.length) || null;
-  }
+  const prefix =
+    typeof stored === "string" ? AVATAR_PREFIXES.find((p) => stored.startsWith(p)) : null;
+  if (prefix) return stored.slice(prefix.length) || null;
   if (member?.kind === "agent") return member.member_id || null;
   return null;
 };
@@ -119,7 +121,7 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const isAgent = member?.kind === "agent";
   const reach = agentReach(member);
   const avatar = memberAvatar(member);
-  const glyph = avatar ? <BeamFace seed={avatar} size={size} /> : initial(member?.display_name);
+  const glyph = avatar ? <LineFace seed={avatar} size={size} isDark={c.isDark} /> : initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <div

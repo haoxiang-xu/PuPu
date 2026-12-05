@@ -23,7 +23,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
-import { BeamFace } from "./room_beam_avatar";
+import { LineFace } from "./room_line_face";
 
 /* Who is in a room (#556), and how an agent gets in: add it, then hand it a
    single-use invite through the local Agent Bridge. Agents added here are
@@ -166,7 +166,7 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
           style={cell(current === seed)}
         >
           <div style={face}>
-            <BeamFace seed={seed} size={26} />
+            <LineFace seed={seed} size={26} isDark={c.isDark} />
           </div>
         </button>
       ))}

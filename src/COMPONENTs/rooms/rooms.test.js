@@ -21,7 +21,7 @@ import {
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
 import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, memberAvatar } from "./room_atoms";
-import { beamFace } from "./room_beam_avatar";
+import { lineFace } from "./room_line_face";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
@@ -165,7 +165,7 @@ describe("rooms in the side menu", () => {
     render(<div>{built.data["room:room_a"].prefix_render(15)}</div>);
     expect(screen.getByTestId("room-icon-mark")).toBeInTheDocument();
     // Both agents wear their faces.
-    expect(screen.getAllByTestId("room-beam-face")).toHaveLength(2);
+    expect(screen.getAllByTestId("room-avatar-face")).toHaveLength(2);
   });
 
   test("one member besides the owner shows alone; an empty room shows the owner", () => {
@@ -175,7 +175,7 @@ describe("rooms in the side menu", () => {
     });
     const { unmount } = render(<div>{one.data["room:room_a"].prefix_render(15)}</div>);
     expect(screen.queryByTestId("room-icon-mark")).not.toBeInTheDocument();
-    expect(screen.getByTestId("room-beam-face").getAttribute("data-seed")).toBe(memberAvatar(codex));
+    expect(screen.getByTestId("room-avatar-face").getAttribute("data-seed")).toBe(memberAvatar(codex));
     expect(screen.queryByText("H")).not.toBeInTheDocument();
     unmount();
     const alone = buildRoomExplorer({
@@ -546,23 +546,27 @@ describe("agent reach", () => {
     expect(agentReach({ ...owner, role: "member", presence: "offline" })).toBeNull();
   });
 
-  test("beam avatars: agents get a steady face, anyone can pick another from the members panel (#556)", async () => {
+  test("line-face avatars: agents get a steady face, anyone can pick another from the members panel (#556)", async () => {
     // An agent without a choice wears the face of its id; a person shows their initial.
     const { unmount } = render(<RoomAvatar member={live} size={28} dot={false} />);
-    const drawn = screen.getByTestId("room-beam-face");
+    const drawn = screen.getByTestId("room-avatar-face");
     expect(drawn.getAttribute("data-seed")).toBe("mem_live");
     expect(memberAvatar(live)).toBe("mem_live");
     expect(memberAvatar(owner)).toBeNull();
     // A chosen face wins; an older emoji pick falls back to the default.
+    expect(memberAvatar({ ...live, avatar: "face:mem_live#3" })).toBe("mem_live#3");
+    // A pick from the earlier beam faces keeps its seed.
     expect(memberAvatar({ ...live, avatar: "beam:mem_live#3" })).toBe("mem_live#3");
     expect(memberAvatar({ ...live, avatar: "🦊" })).toBe("mem_live");
     expect(memberAvatar({ ...owner, avatar: "🦊" })).toBeNull();
     // The same seed draws the same face; another seed draws another.
-    expect(beamFace("mem_live")).toEqual(beamFace("mem_live"));
-    expect(beamFace("mem_live")).not.toEqual(beamFace("mem_live#1"));
+    expect(lineFace("mem_live")).toEqual(lineFace("mem_live"));
+    expect(lineFace("mem_live")).not.toEqual(lineFace("mem_live#1"));
+    // The face is drawn in ink on its own hue.
+    expect(drawn.querySelectorAll("path").length).toBeGreaterThan(2);
     unmount();
 
-    const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "beam:mem_live#2" } }));
+    const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "face:mem_live#2" } }));
     window.roomAPI = {
       getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
       updateMember,
@@ -594,7 +598,7 @@ describe("agent reach", () => {
     await act(async () => {
       fireEvent.click(choices.find((b) => b.getAttribute("data-avatar") === "mem_live#2"));
     });
-    expect(updateMember).toHaveBeenCalledWith("room_1", "mem_live", { avatar: "beam:mem_live#2" });
+    expect(updateMember).toHaveBeenCalledWith("room_1", "mem_live", { avatar: "face:mem_live#2" });
     expect(onChanged).toHaveBeenCalled();
     expect(screen.queryByTestId("room-avatar-choices")).toBeNull();
 
