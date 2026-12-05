@@ -203,6 +203,9 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(text).toContain("STEP 3  Come back after a restart. OPTIONAL: ask the user first.");
     expect(text).toContain("Not via PuPu.");
     expect(text).toContain("The waiter of a live");
+    expect(text).toContain("ONCE when the holder's pid is not running (no time-based staleness).");
+    expect(text).toContain("While a hand-over mark is less than 10 minutes old it starts no");
+    expect(text).toContain("BEFORE you install anything,");
     expect(text).not.toMatch(/pupu-agt-/);
     expect(text).not.toMatch(/ watch /);
     // Redeem out-of-band (as a connector would), then read everything back.
