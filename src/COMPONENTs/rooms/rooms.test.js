@@ -19,7 +19,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
-import { agentReach } from "./room_atoms";
+import { RoomAvatar, agentReach } from "./room_atoms";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
@@ -661,7 +661,7 @@ describe("room reactions and typing", () => {
     expect(below.transformOrigin).toBe("right top");
   });
 
-  const mountRoom = async ({ react, extra = [] }) => {
+  const mountRoom = async ({ react, extra = [], members = null }) => {
     const log = [
       ev(1, "room.created", { name: "R" }),
       ev(2, "message.posted", { kind: "message", text: "Reviewing now", mentions: [] }, "mem_c"),
@@ -670,7 +670,7 @@ describe("room reactions and typing", () => {
     ];
     window.roomAPI = {
       listRooms: jest.fn(async () => ({ rooms: [] })),
-      listMembers: jest.fn(async () => ({ members: [owner, codex, membersById.mem_l], read_cursors: {} })),
+      listMembers: jest.fn(async () => ({ members: members || [owner, codex, membersById.mem_l], read_cursors: {} })),
       listInvites: jest.fn(async () => ({ invites: [] })),
       listTyping: jest.fn(async () => ({ typing: ["mem_c"] })),
       getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
@@ -762,6 +762,29 @@ describe("room reactions and typing", () => {
     // The line under the bubble does not set the bubble's width.
     expect(mine.style.alignItems).toBe("flex-end");
     expect(mine.querySelector('[data-send-morph-target="true"]').parentElement.style.maxWidth).toBe("78%");
+  });
+
+  test("the members chip groups who is online in colour, greys the rest, and counts both (#556)", async () => {
+    const offline = { ...codex, member_id: "mem_off", display_name: "Off", presence: "offline", last_seen_at: 5 };
+    await mountRoom({ react: () => ({}), members: [offline, owner, codex] });
+    await screen.findByTestId("room-members-button");
+    const faces = screen.getAllByTestId("room-chip-avatar");
+    expect(faces.map((f) => f.getAttribute("data-online"))).toEqual(["true", "true", "false"]);
+    expect(faces[2].style.filter).toBe("grayscale(1)");
+    expect(faces[0].style.filter).toBe("none");
+    // No presence dots on the chip.
+    expect(screen.getByTestId("room-members-button").querySelector('[data-testid="room-avatar-reach"]')).toBeNull();
+    expect(screen.getByTestId("room-chip-counts").textContent).toBe("2 / 3");
+  });
+
+  test("a presence dot is solid green when live and a hollow ring otherwise", () => {
+    const { rerender } = render(<RoomAvatar member={codex} size={30} />);
+    const dot = () => screen.getByTestId("room-avatar-reach");
+    expect(dot().getAttribute("data-reach")).toBe("live");
+    expect(dot().style.border).not.toMatch(/solid/);
+    rerender(<RoomAvatar member={{ ...codex, presence: "offline", last_seen_at: 5 }} size={30} />);
+    expect(dot().getAttribute("data-reach")).toBe("away");
+    expect(dot().style.border).toMatch(/^2px solid/);
   });
 
   test("a reaction Main refuses says why", async () => {

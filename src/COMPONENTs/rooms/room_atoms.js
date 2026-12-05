@@ -89,7 +89,6 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const c = useRoomPalette();
   const isAgent = member?.kind === "agent";
   const reach = agentReach(member);
-  const tone = reachTone(reach);
   const glyph = member?.avatar || initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
@@ -117,6 +116,9 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
         {glyph}
       </div>
       {isAgent && dot && (
+        /* Presence, readable at a glance: a solid green dot while it
+           answers on its own, a hollow grey ring otherwise. The avatar
+           itself never greys out. */
         <div
           data-testid="room-avatar-reach"
           data-reach={reach}
@@ -124,16 +126,13 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
             position: "absolute",
             right: -2,
             bottom: -2,
-            width: Math.max(8, Math.round(size * 0.32)),
-            height: Math.max(8, Math.round(size * 0.32)),
+            width: Math.max(9, Math.round(size * 0.36)),
+            height: Math.max(9, Math.round(size * 0.36)),
             boxSizing: "border-box",
             borderRadius: PILL,
-            background: tone
-              ? statusColor(tone, c.isDark)
-              : c.isDark
-                ? "#55555c"
-                : "#c4c4ca",
-            border: `2px solid ${c.ring}`,
+            background: reach === "live" ? statusColor("good", c.isDark) : c.ring,
+            border: reach === "live" ? "none" : `2px solid ${c.isDark ? "#8a8a92" : "#9a9aa2"}`,
+            boxShadow: `0 0 0 2px ${c.ring}`,
           }}
         />
       )}

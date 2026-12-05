@@ -385,14 +385,12 @@ const CONTENT_INSET = 4;
 /* The room's members in the app's top bar. A body portal at the title bar's
    own layer, after it in the DOM, so it paints over the bar's fade instead
    of being washed out by it; the side menu (one layer up) still covers it. */
-/* The chip shows five faces: agents first, the ones that will not answer an
-   @ by themselves ahead, so one that needs fetching is never cut off. */
-const CHIP_REACH_ORDER = { away: 0, unjoined: 1, live: 2 };
-const chipOrder = (members) =>
-  members
-    .map((m, i) => ({ m, i, rank: CHIP_REACH_ORDER[agentReach(m)] ?? 3 }))
-    .sort((a, b) => a.rank - b.rank || a.i - b.i)
-    .map(({ m }) => m);
+/* Who can answer right now: an agent whose waiter polls (live) and the
+   owner, who is here. Everyone else is offline for the chip. */
+const isOnline = (m) => m.role === "owner" || agentReach(m) === "live";
+/* The chip shows five faces: the online ones first, as one group in
+   colour, then the offline ones greyed, without presence dots. */
+const chipOrder = (members) => [...members.filter(isOnline), ...members.filter((m) => !isOnline(m))];
 
 const RoomMembersChip = ({
   members,
@@ -408,6 +406,7 @@ const RoomMembersChip = ({
   const isDarwin = usePresentationPlatform() === "darwin";
   const isFullScreen = useWindowFullscreen();
   if (typeof document === "undefined") return null;
+  const onlineCount = members.filter(isOnline).length;
   const closedLeft =
     TITLE_BAR_BUTTON_CENTER(isDarwin && !isFullScreen) + TITLE_BAR_BUTTON_HALF + CHIP_GAP;
   const left = sideMenuOpen
@@ -442,17 +441,33 @@ const RoomMembersChip = ({
       }}
     >
       <span style={{ display: "flex" }} aria-hidden="true">
-        {chipOrder(members).slice(0, 5).map((m, i) => (
-          <span
-            key={m.member_id}
-            title={agentReach(m) ? `${m.display_name} · ${t(`rooms.reach.${agentReach(m)}`)}` : m.display_name}
-            style={{ marginLeft: i ? -6 : 0, display: "flex" }}
-          >
-            <RoomAvatar member={m} size={22} />
-          </span>
-        ))}
+        {chipOrder(members).slice(0, 5).map((m, i, shown) => {
+          const online = isOnline(m);
+          // A small gap where the online group ends.
+          const groupBreak = i > 0 && !online && isOnline(shown[i - 1]);
+          return (
+            <span
+              key={m.member_id}
+              data-testid="room-chip-avatar"
+              data-online={online ? "true" : "false"}
+              title={agentReach(m) ? `${m.display_name} · ${t(`rooms.reach.${agentReach(m)}`)}` : m.display_name}
+              style={{
+                marginLeft: i ? (groupBreak ? 4 : -6) : 0,
+                display: "flex",
+                filter: online ? "none" : "grayscale(1)",
+                opacity: online ? 1 : 0.45,
+              }}
+            >
+              <RoomAvatar member={m} size={22} dot={false} />
+            </span>
+          );
+        })}
       </span>
-      <span>{members.length}</span>
+      <span data-testid="room-chip-counts">
+        <span style={{ color: statusColor("good", c.isDark) }}>{onlineCount}</span>
+        {" / "}
+        {members.length}
+      </span>
     </button>,
     document.body,
   );
