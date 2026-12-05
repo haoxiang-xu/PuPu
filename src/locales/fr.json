@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "L'Agent Bridge ne fonctionne pas, les agents ne peuvent pas encore être invités.",
       "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
       "add_and_invite": "Ajouter et inviter",
-      "add_button": "Ajouter"
+      "add_button": "Ajouter",
+      "avatar_pick": "Choisir un avatar pour {name}",
+      "avatar_initial": "Utiliser l’initiale"
     },
     "reach": {
       "live": "Répond tout seul",

@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
       "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
       "add_and_invite": "追加して招待",
-      "add_button": "追加"
+      "add_button": "追加",
+      "avatar_pick": "{name} のアバターを選ぶ",
+      "avatar_initial": "イニシャルを使う"
     },
     "reach": {
       "live": "オンライン・自動で返信",

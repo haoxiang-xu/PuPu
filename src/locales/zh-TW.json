@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "Agent Bridge 未執行，暫時無法邀請 agent。",
       "person_hint": "真人只會列在房間裡，這一版還不能連線。",
       "add_and_invite": "新增並邀請",
-      "add_button": "新增"
+      "add_button": "新增",
+      "avatar_pick": "為 {name} 選擇頭像",
+      "avatar_initial": "使用首字母"
     },
     "reach": {
       "live": "在線，會自動回覆",

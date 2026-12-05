@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import Modal from "../../BUILTIN_COMPONENTs/modal/modal";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import { useModalLifecycle } from "../../BUILTIN_COMPONENTs/mini_react/use_modal_lifecycle";
@@ -11,7 +11,17 @@ import {
   statusColor,
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { roomsClient } from "../../SERVICEs/rooms_store";
-import { PILL, RoomAvatar, agentReach, platformLabel, reachTone, useRoomPalette } from "./room_atoms";
+import {
+  ANIMAL_AVATARS,
+  PILL,
+  RoomAvatar,
+  agentReach,
+  memberAvatar,
+  platformLabel,
+  reachTone,
+  useRoomPalette,
+} from "./room_atoms";
+import { renderFluentEmoji } from "../emoji/fluent_emoji";
 
 /* Who is in a room (#556), and how an agent gets in: add it, then hand it a
    single-use invite through the local Agent Bridge. Agents added here are
@@ -90,6 +100,66 @@ const Row = ({ children, last, testId }) => {
   );
 };
 
+/* The animals to choose from, under the member's row; a person can go
+   back to their initial. */
+const AvatarChoices = ({ member, disabled, onPick }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const current = memberAvatar(member);
+  const cell = (selected) => ({
+    width: 34,
+    height: 34,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 0,
+    borderRadius: CONTROL_RADIUS,
+    border: `1px solid ${selected ? c.accent : "transparent"}`,
+    background: selected ? c.mention : "transparent",
+    color: c.text,
+    cursor: disabled ? "default" : "pointer",
+    fontSize: 20,
+    lineHeight: 1,
+  });
+  return (
+    <div
+      data-testid="room-avatar-choices"
+      role="group"
+      aria-label={t("rooms.members.avatar_pick", { name: member.display_name })}
+      style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "4px 12px 10px 50px" }}
+    >
+      {member.kind !== "agent" && (
+        <button
+          type="button"
+          data-testid="room-avatar-choice"
+          data-avatar=""
+          aria-pressed={!current}
+          title={t("rooms.members.avatar_initial")}
+          disabled={disabled}
+          onClick={() => onPick(null)}
+          style={{ ...cell(!current), fontSize: 13 }}
+        >
+          Aa
+        </button>
+      )}
+      {ANIMAL_AVATARS.map((animal) => (
+        <button
+          key={animal}
+          type="button"
+          data-testid="room-avatar-choice"
+          data-avatar={animal}
+          aria-pressed={current === animal}
+          disabled={disabled}
+          onClick={() => onPick(animal)}
+          style={cell(current === animal)}
+        >
+          {renderFluentEmoji(animal, "pick")}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], intent, onChanged }) => {
   useModalLifecycle("room-members-modal", open);
   const c = useRoomPalette();
@@ -100,6 +170,8 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
   const [draft, setDraft] = useState({ kind: "agent", name: "", platform: "codex" });
+  // Whose avatar choices are open under their row.
+  const [picking, setPicking] = useState(null);
 
   const roomId = room?.room_id;
 
@@ -275,8 +347,19 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
             const reach = agentReach(m);
             const tone = reachTone(reach);
             return (
-              <Row key={m.member_id} last={i === active.length - 1} testId="room-member-row">
-                <RoomAvatar member={m} size={28} />
+              <Fragment key={m.member_id}>
+              <Row last={i === active.length - 1 && picking !== m.member_id} testId="room-member-row">
+                <button
+                  type="button"
+                  data-testid="room-avatar-edit"
+                  aria-label={t("rooms.members.avatar_pick", { name: m.display_name })}
+                  title={t("rooms.members.avatar_pick", { name: m.display_name })}
+                  aria-expanded={picking === m.member_id}
+                  onClick={() => setPicking((prev) => (prev === m.member_id ? null : m.member_id))}
+                  style={{ padding: 0, border: "none", background: "transparent", cursor: "pointer", display: "flex" }}
+                >
+                  <RoomAvatar member={m} size={28} />
+                </button>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.display_name}</div>
                   <div style={{ fontSize: 11, color: c.muted }}>{subtitle(m)}</div>
@@ -316,6 +399,16 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                   />
                 )}
               </Row>
+              {picking === m.member_id && (
+                <AvatarChoices
+                  member={m}
+                  disabled={busy}
+                  onPick={(avatar) =>
+                    run(() => roomsClient.updateMember(roomId, m.member_id, { avatar })).then(() => setPicking(null))
+                  }
+                />
+              )}
+              </Fragment>
             );
           })}
         </Section>

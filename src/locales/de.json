@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "Die Agent Bridge läuft nicht, daher können noch keine Agenten eingeladen werden.",
       "person_hint": "Eine Person wird im Raum nur aufgeführt. Personen können sich in dieser Version nicht verbinden.",
       "add_and_invite": "Hinzufügen und einladen",
-      "add_button": "Hinzufügen"
+      "add_button": "Hinzufügen",
+      "avatar_pick": "Avatar für {name} wählen",
+      "avatar_initial": "Initiale verwenden"
     },
     "reach": {
       "live": "Antwortet selbst",

@@ -55,10 +55,27 @@ export const platformLabel = (slug) =>
 
 /* A steady tint per agent, from its id, so one agent keeps one colour. */
 const AGENT_TINTS = ["#4f6bed", "#d97745", "#2f9e6e", "#9b5de5", "#c2417a", "#2f8fb3", "#b08a1e"];
-export const agentTint = (memberId = "") => {
+const idHash = (memberId = "") => {
   let h = 0;
   for (let i = 0; i < memberId.length; i += 1) h = (h * 31 + memberId.charCodeAt(i)) >>> 0;
-  return AGENT_TINTS[h % AGENT_TINTS.length];
+  return h;
+};
+export const agentTint = (memberId = "") => AGENT_TINTS[idHash(memberId) % AGENT_TINTS.length];
+
+/* The animals a member can wear, drawn as Fluent 3D emoji on the member's
+   tile. An agent that has not chosen one gets a steady one from its id;
+   a person shows their initial until they choose. */
+export const ANIMAL_AVATARS = [
+  "🦊", "🐼", "🦉", "🐨", "🐯", "🦁", "🐸", "🐧", "🐙",
+  "🦄", "🐰", "🐻", "🐱", "🐶", "🦔", "🪿", "🐳", "🦦",
+];
+export const memberAvatar = (member) => {
+  if (member?.avatar) return member.avatar;
+  if (member?.kind === "agent") {
+    // A different walk of the hash than the tint, so colour and animal vary apart.
+    return ANIMAL_AVATARS[Math.floor(idHash(member.member_id) / 7) % ANIMAL_AVATARS.length];
+  }
+  return null;
 };
 
 /* Whether an agent will answer an @ by itself, from what the member list
@@ -89,7 +106,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const c = useRoomPalette();
   const isAgent = member?.kind === "agent";
   const reach = agentReach(member);
-  const glyph = member?.avatar || initial(member?.display_name);
+  const avatar = memberAvatar(member);
+  const glyph = avatar ? renderFluentEmoji(avatar, "av") : initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <div
@@ -107,7 +125,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: member?.avatar ? size * 0.55 : size * 0.45,
+          fontSize: avatar ? size * 0.62 : size * 0.45,
+          lineHeight: 1,
           fontFamily: c.font,
           fontWeight: 500,
           userSelect: "none",

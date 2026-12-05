@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
       "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
       "add_and_invite": "추가하고 초대",
-      "add_button": "추가"
+      "add_button": "추가",
+      "avatar_pick": "{name}의 아바타 선택",
+      "avatar_initial": "이니셜 사용"
     },
     "reach": {
       "live": "온라인, 자동으로 답장",

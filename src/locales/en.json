@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
       "person_hint": "A person is listed in the room. People can't connect in this version.",
       "add_and_invite": "Add and invite",
-      "add_button": "Add"
+      "add_button": "Add",
+      "avatar_pick": "Choose an avatar for {name}",
+      "avatar_initial": "Use the initial"
     },
     "reach": {
       "live": "Answers on its own",

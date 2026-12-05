@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "O Agent Bridge não está em execução, então ainda não é possível convidar agentes.",
       "person_hint": "Uma pessoa só aparece listada na sala. Pessoas não podem se conectar nesta versão.",
       "add_and_invite": "Adicionar e convidar",
-      "add_button": "Adicionar"
+      "add_button": "Adicionar",
+      "avatar_pick": "Escolher um avatar para {name}",
+      "avatar_initial": "Usar a inicial"
     },
     "reach": {
       "live": "Responde sozinho",

@@ -2863,7 +2863,9 @@
       "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
       "person_hint": "真人只会列在房间里，这一版还不能连接。",
       "add_and_invite": "添加并邀请",
-      "add_button": "添加"
+      "add_button": "添加",
+      "avatar_pick": "为 {name} 选择头像",
+      "avatar_initial": "使用首字母"
     },
     "reach": {
       "live": "在线，会自动回复",
