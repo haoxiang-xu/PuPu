@@ -42,8 +42,6 @@ const REACT_ERRORS = {
   invalid_emoji: "rooms.reactions.invalid",
 };
 const TEXT_LIMIT_BYTES = 32 * 1024;
-/* The add-reaction chip (30 px) and its gap from the time line. */
-const ADD_SLOT_WIDTH = 36;
 
 const formatTime = (ms) => {
   if (!Number.isFinite(ms)) return "";
@@ -92,7 +90,7 @@ const KindTag = ({ kind }) => {
 const useReactionSlot = ({ item, reacting }) => {
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
-  if (!canReact) return { rowProps: {}, chips: null, loose: null, active: false };
+  if (!canReact) return { rowProps, chips: null, loose: null, active: hover };
   const pickerOpen = reacting.pickerSeq === item.seq;
   const addButton = (
     <ReactionAddButton
@@ -194,32 +192,31 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           marginTop: 2,
         }}
       >
-        <span>
-        {formatTime(item.createdAt)}
-        {reads.map((r) => (
-          <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
-            {" · "}
-            {t(`rooms.read_state.${r.state}`, { name: r.name })}
+        {/* Shown only while the line is hovered (or its picker is open):
+            your own time and read state need not sit under every bubble.
+            Its space stays, so hovering moves nothing. The morph above
+            fades the outer line; this inner one is the hover's. */}
+        <div
+          data-testid="room-owner-meta"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            opacity: slot.active ? 1 : 0,
+            transition: reducedMotion ? "none" : "opacity 140ms ease",
+          }}
+        >
+          <span>
+            {formatTime(item.createdAt)}
+            {reads.map((r) => (
+              <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
+                {" · "}
+                {t(`rooms.read_state.${r.state}`, { name: r.name })}
+              </span>
+            ))}
           </span>
-        ))}
-        </span>
-        {slot.loose && (
-          /* Flush right until hovered; then the time line glides left and
-             the add action fades in where it was. */
-          <span
-            data-testid="room-reaction-add-slot"
-            style={{
-              display: "inline-flex",
-              justifyContent: "flex-end",
-              flexShrink: 0,
-              overflow: "hidden",
-              width: slot.active ? ADD_SLOT_WIDTH : 0,
-              transition: reducedMotion ? "none" : "width 220ms cubic-bezier(0.2, 0.8, 0.2, 1)",
-            }}
-          >
-            {slot.loose}
-          </span>
-        )}
+          {slot.loose}
+        </div>
       </div>
     </div>
   );
