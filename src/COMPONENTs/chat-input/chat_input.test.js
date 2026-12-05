@@ -343,3 +343,35 @@ describe("ChatInput @ mentions in the command palette (#556)", () => {
     expect(screen.queryByText("@Codex")).not.toBeInTheDocument();
   });
 });
+
+describe("ChatInput single-line pill (chat room)", () => {
+  /* The field box: the nearest ancestor of the textarea that sizes itself. */
+  const fieldBox = () => {
+    let el = getTextarea().parentElement;
+    while (el && !el.style.height) el = el.parentElement;
+    return el;
+  };
+  const renderInput = (props) =>
+    render(
+      <LocaleContext.Provider value={{ locale: "en", setLocale: () => {} }}>
+        <ChatInput value="" onChange={() => {}} onSend={() => {}} showAttachments={false} {...props} />
+      </LocaleContext.Provider>,
+    );
+
+  test("rests on one line, rounded to half its height", () => {
+    renderInput({ singleLine: true });
+    expect(fieldBox().style.height).toBe("48px");
+    expect(fieldBox().style.borderRadius).toBe("24px");
+  });
+
+  test("the chat's composer keeps its five-line card", () => {
+    renderInput({});
+    expect(fieldBox().style.height).toBe("144px");
+    expect(fieldBox().style.borderRadius).toBe("22px");
+  });
+
+  test("reserves the disclaimer's line when there is nothing to say", () => {
+    const { container } = renderInput({ reserveDisclaimerLine: true });
+    expect([...container.querySelectorAll("div")].some((d) => d.textContent === " " && d.style.paddingTop === "8px")).toBe(true);
+  });
+});

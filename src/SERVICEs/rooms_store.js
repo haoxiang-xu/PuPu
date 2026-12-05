@@ -5,8 +5,8 @@ import { useSyncExternalStore } from "react";
    an Error carrying a `.code`. This module keeps the room list and which room
    is open, so the side menu (the list) and the room view (what is open) share
    one source without a new context: a store read with useSyncExternalStore,
-   like agents_sidebar_search. Nothing here is persisted by the renderer; which
-   room is open is session-only, like the Agents pane. */
+   like agents_sidebar_search. Which room is open is remembered across
+   restarts, as the open chat is: picking a chat clears it. */
 
 const roomAPI = () =>
   (typeof window !== "undefined" && window.roomAPI) || null;
@@ -28,6 +28,28 @@ const EMPTY = Object.freeze({
 let state = EMPTY;
 const listeners = new Set();
 
+/* The open room, kept for the next launch. Restored once, after the first
+   room list arrives, and only if that room still exists. */
+const ACTIVE_ROOM_KEY = "pupu.rooms.active_room_id.v1";
+let restoreChecked = false;
+
+const readSavedActiveRoom = () => {
+  try {
+    return window.localStorage.getItem(ACTIVE_ROOM_KEY) || null;
+  } catch {
+    return null;
+  }
+};
+
+const saveActiveRoom = (roomId) => {
+  try {
+    if (roomId) window.localStorage.setItem(ACTIVE_ROOM_KEY, roomId);
+    else window.localStorage.removeItem(ACTIVE_ROOM_KEY);
+  } catch {
+    /* storage unavailable: the room just is not remembered */
+  }
+};
+
 const setState = (patch) => {
   const next = { ...state, ...patch };
   if (
@@ -40,6 +62,7 @@ const setState = (patch) => {
   ) {
     return;
   }
+  if (next.activeRoomId !== state.activeRoomId) saveActiveRoom(next.activeRoomId);
   state = next;
   listeners.forEach((listener) => listener());
 };
@@ -141,12 +164,23 @@ export const refreshRooms = async () => {
       const activeGone =
         state.activeRoomId &&
         !sorted.some((room) => room.room_id === state.activeRoomId);
+      let restored = null;
+      if (!restoreChecked) {
+        restoreChecked = true;
+        const saved = readSavedActiveRoom();
+        if (saved && !state.activeRoomId && sorted.some((room) => room.room_id === saved)) {
+          restored = saved;
+        } else if (saved && !state.activeRoomId) {
+          saveActiveRoom(null);
+        }
+      }
       setState({
         available: true,
         loaded: true,
         rooms: sameRooms(sorted, state.rooms) ? state.rooms : sorted,
         error: null,
         ...(activeGone ? { activeRoomId: null } : {}),
+        ...(restored ? { activeRoomId: restored } : {}),
       });
       await refreshMemberPreviews(api, sorted);
     } catch (error) {
@@ -222,6 +256,15 @@ export const roomsClient = {
   readEvents: (roomId, options) => requireApi().readEvents(roomId, options),
   getBridgeStatus: () => requireApi().getBridgeStatus(),
   setBridgeEnabled: (enabled) => requireApi().setBridgeEnabled(enabled),
+  /* A room is only usable with the Agent Bridge running, so there is no
+     switch: opening a room turns it on (and Main remembers that for the
+     next launch). Resolves to the bridge status either way. */
+  ensureBridge: async () => {
+    const api = requireApi();
+    const status = await api.getBridgeStatus();
+    if (status?.running || status?.available === false) return status;
+    return api.setBridgeEnabled(true);
+  },
 };
 
 /* A fresh id per send: Main de-duplicates retries of the same message on it. */
@@ -237,6 +280,7 @@ export const newClientMessageId = () => {
 export const __resetRoomsStoreForTests = () => {
   state = EMPTY;
   inflight = null;
+  restoreChecked = false;
   previewStamps = {};
   listeners.clear();
 };

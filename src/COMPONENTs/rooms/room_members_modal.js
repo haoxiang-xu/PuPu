@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import Modal from "../../BUILTIN_COMPONENTs/modal/modal";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
-import { SemiSwitch } from "../../BUILTIN_COMPONENTs/input/switch";
 import { useModalLifecycle } from "../../BUILTIN_COMPONENTs/mini_react/use_modal_lifecycle";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 import PanelSelect from "../agents/pages/recipes_page/detail_panel/panel_select";
 import {
   CONTROL_RADIUS,
-  PANEL_SWITCH,
   REGION_RADIUS,
   statusColor,
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
@@ -28,7 +26,7 @@ const CLOSE_BUTTON_STYLE = {
   right: 12,
   paddingVertical: 6,
   paddingHorizontal: 6,
-  borderRadius: 6,
+  borderRadius: CONTROL_RADIUS,
   opacity: 0.45,
   zIndex: 2,
   content: {
@@ -107,7 +105,7 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
 
   const loadBridge = useCallback(async () => {
     try {
-      setBridge(await roomsClient.getBridgeStatus());
+      setBridge(await roomsClient.ensureBridge());
     } catch (err) {
       setError(err?.message || "");
     }
@@ -163,11 +161,6 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
         setIssued({ memberName: created.display_name, instruction: result.instruction, expiresAt: result.invite?.expires_at });
       }
       return created;
-    });
-
-  const toggleBridge = (enabled) =>
-    run(async () => {
-      setBridge(await roomsClient.setBridgeEnabled(enabled));
     });
 
   const copyInstruction = async () => {
@@ -229,16 +222,16 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
               }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 13 }}>{bridgeOn ? t("rooms.bridge.on") : t("rooms.bridge.off")}</div>
+              {/* Nothing to say until the first status arrives: it is
+                  turned on as the window opens, so "not running" would
+                  flash for a moment on every open. */}
+              <div style={{ fontSize: 13 }}>
+                {bridge ? (bridgeOn ? t("rooms.bridge.on") : t("rooms.bridge.off")) : "\u00A0"}
+              </div>
               <div style={{ fontSize: 11, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {bridgeOn ? `${bridge.endpoint} · v1` : t("rooms.bridge.off_hint")}
+                {bridge ? (bridgeOn ? `${bridge.endpoint} · v1` : t("rooms.bridge.off_hint")) : "\u00A0"}
               </div>
             </div>
-            <SemiSwitch
-              on={bridgeOn}
-              set_on={() => !busy && toggleBridge(!bridgeOn)}
-              style={{ width: PANEL_SWITCH.width, height: PANEL_SWITCH.height }}
-            />
           </Row>
         </Section>
 

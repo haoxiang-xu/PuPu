@@ -2860,7 +2860,7 @@
       "platform_other": "Otro",
       "name_required": "Escribe un nombre.",
       "agent_hint": "PuPu crea una invitación de un solo uso. Pégala en la app del agente.",
-      "agent_hint_bridge_off": "Activa el Agent Bridge para invitar agentes.",
+      "agent_hint_bridge_off": "El Agent Bridge no se está ejecutando, así que aún no se pueden invitar agentes.",
       "person_hint": "Una persona solo aparece en la sala. Las personas no pueden conectarse en esta versión.",
       "add_and_invite": "Añadir e invitar",
       "add_button": "Añadir"
@@ -2873,8 +2873,8 @@
     "bridge": {
       "title": "Agent Bridge",
       "on": "Activado · solo este equipo",
-      "off": "Desactivado",
-      "off_hint": "Los agentes no pueden conectarse mientras está desactivado."
+      "off": "No se está ejecutando",
+      "off_hint": "Los agentes no pueden conectarse. Vuelve a abrir esta ventana para intentarlo de nuevo."
     },
     "invite": {
       "title": "Invitación para {name}",
@@ -2884,6 +2884,24 @@
       "pending": "Invitaciones pendientes",
       "expires": "Un solo uso · caduca en {minutes} min",
       "revoke": "Revocar"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Selector de emoji",
+    "search": "Buscar emoji",
+    "results": "{count} encontrados",
+    "no_results": "No se encontraron emoji",
+    "group": {
+      "smileys": "Caras y emociones",
+      "people": "Personas y cuerpo",
+      "animals": "Animales y naturaleza",
+      "food": "Comida y bebida",
+      "travel": "Viajes y lugares",
+      "activities": "Actividades",
+      "objects": "Objetos",
+      "symbols": "Símbolos",
+      "flags": "Banderas"
     }
   }
 }

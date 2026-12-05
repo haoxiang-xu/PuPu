@@ -212,6 +212,32 @@ describe("rooms store", () => {
     __resetRoomsStoreForTests();
   });
 
+  test("the open room comes back after a restart, and only while it exists", async () => {
+    const rooms = [{ room_id: "room_a", name: "A", updated_at: 1 }];
+    window.roomAPI = { listRooms: async () => ({ rooms }) };
+    window.localStorage.clear();
+    await refreshRooms();
+    openRoom("room_a");
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBe("room_a");
+
+    __resetRoomsStoreForTests(); // a new launch: memory gone, storage kept
+    expect(getRoomsState().activeRoomId).toBeNull();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBe("room_a");
+
+    closeRoom(); // picking a chat
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBeNull();
+    __resetRoomsStoreForTests();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+
+    window.localStorage.setItem("pupu.rooms.active_room_id.v1", "room_gone");
+    __resetRoomsStoreForTests();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBeNull();
+  });
+
   test("without window.roomAPI rooms are unavailable and nothing throws", async () => {
     await refreshRooms();
     expect(getRoomsState()).toMatchObject({ available: false, loaded: true, rooms: [] });
@@ -286,5 +312,32 @@ describe("room members panel", () => {
     expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_new", undefined);
     expect(screen.getByTestId("room-invite-instruction").textContent).toContain("JOIN pupu-inv-x");
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  test("the bridge has no switch: opening the window turns it on", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: false, running: false, endpoint: null, available: true })),
+      setBridgeEnabled: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledTimes(1);
+    expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId("room-members-modal").querySelector('[role="switch"]')).toBeNull();
+    expect(screen.getByText("Add and invite")).toBeTruthy();
+  });
+
+  test("a bridge that is already running is left alone", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      setBridgeEnabled: jest.fn(),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    expect(window.roomAPI.setBridgeEnabled).not.toHaveBeenCalled();
   });
 });

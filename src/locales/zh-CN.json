@@ -2860,7 +2860,7 @@
       "platform_other": "其他",
       "name_required": "请输入名称。",
       "agent_hint": "PuPu 会为它生成一次性邀请，粘贴到该 agent 的应用里即可。",
-      "agent_hint_bridge_off": "打开 Agent Bridge 后才能邀请 agent。",
+      "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
       "person_hint": "真人只会列在房间里，这一版还不能连接。",
       "add_and_invite": "添加并邀请",
       "add_button": "添加"
@@ -2873,8 +2873,8 @@
     "bridge": {
       "title": "Agent Bridge",
       "on": "已开启 · 仅限本机",
-      "off": "已关闭",
-      "off_hint": "关闭时 agent 无法连接。"
+      "off": "未运行",
+      "off_hint": "agent 暂时无法连接，重新打开此窗口可重试。"
     },
     "invite": {
       "title": "{name} 的邀请",
@@ -2884,6 +2884,24 @@
       "pending": "待使用的邀请",
       "expires": "一次性 · {minutes} 分钟后过期",
       "revoke": "撤销"
+    }
+  },
+  "emoji": {
+    "button": "表情",
+    "picker": "表情选择",
+    "search": "搜索表情",
+    "results": "找到 {count} 个",
+    "no_results": "没有找到表情",
+    "group": {
+      "smileys": "笑脸与情感",
+      "people": "人物与身体",
+      "animals": "动物与自然",
+      "food": "食物与饮料",
+      "travel": "旅行与地点",
+      "activities": "活动",
+      "objects": "物品",
+      "symbols": "符号",
+      "flags": "旗帜"
     }
   }
 }

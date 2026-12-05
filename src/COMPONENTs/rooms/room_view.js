@@ -22,7 +22,7 @@ import {
 } from "./room_atoms";
 import { buildTranscript, mentionReadState, mentionsInText } from "./room_transcript";
 import { useRoomFeed } from "./use_room_feed";
-import { newClientMessageId } from "../../SERVICEs/rooms_store";
+import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersModal from "./room_members_modal";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
@@ -198,6 +198,9 @@ const RoomComposer = ({ members, onSend, disabled }) => {
         showAttachments={false}
         showCommands={false}
         mentionItems={mentionItems}
+        singleLine
+        reserveDisclaimerLine
+        fluentEmoji
       />
     </div>
   );
@@ -348,6 +351,13 @@ const RoomView = ({ room, active }) => {
     stickRef.current = true;
     setMembersOpen(false);
   }, [room?.room_id]);
+
+  /* Agents reach a room only through the Agent Bridge, so a room that is
+     open keeps it running; there is no switch for it. */
+  useEffect(() => {
+    if (!active || !room?.room_id) return;
+    roomsClient.ensureBridge().catch(() => {});
+  }, [active, room?.room_id]);
 
   const onScroll = useCallback(() => {
     const el = scrollRef.current;

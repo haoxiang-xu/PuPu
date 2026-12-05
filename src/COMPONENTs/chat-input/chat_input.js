@@ -6,6 +6,8 @@ import AttachPanel from "./components/attach_panel";
 import TurnMutationQuarantine from "../chat-messages/components/turn_mutation_quarantine";
 import CommandPalettePanel from "./components/command_palette_panel";
 import InputActionButtons from "./components/input_action_buttons";
+import EmojiPickerPanel, { EmojiPickerToggle } from "../emoji/emoji_picker";
+import { renderFluentEmoji } from "../emoji/fluent_emoji";
 import { useChatInputModels } from "./hooks/use_chat_input_models";
 import { useFileDropOverlay } from "./hooks/use_file_drop_overlay";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
@@ -121,6 +123,15 @@ const ChatInput = ({
      { name: "@Name", description, renderIcon?, sourceLabel? }. A pick writes
      `${name} ` in place of the typed "@query". Null: "@" is plain text. */
   mentionItems = null,
+  /* A chat room (#556) rests on one line, as a pill, and grows with what is
+     typed; the chat's composer keeps its five-line card. */
+  singleLine = false,
+  /* Keep the disclaimer's line even when there is nothing to say, so the
+     composer sits as far from the window's bottom as the chat's does. */
+  reserveDisclaimerLine = false,
+  /* Fluent emoji (#556): a picker beside the send button, and emoji drawn
+     as Fluent pictures in the field itself. */
+  fluentEmoji = false,
 }) => {
   const { t } = useTranslation();
   const placeholder = placeholderProp || t("chat.placeholder");
@@ -253,7 +264,7 @@ const ChatInput = ({
      the transparent textarea text exactly */
   const renderCommandOverlay = useCallback(
     (text) => {
-      if (!showCommands) return text;
+      if (!showCommands) return fluentEmoji ? renderFluentEmoji(text) : text;
       const tokens = findCommandTokens(text, {
         isStreaming,
         selectedToolkits,
@@ -293,7 +304,24 @@ const ChatInput = ({
       parts.push(text.slice(cursor));
       return parts;
     },
-    [isStreaming, isDark, selectedToolkits, showCommands],
+    [isStreaming, isDark, selectedToolkits, showCommands, fluentEmoji],
+  );
+
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const closeEmoji = useCallback(() => setEmojiOpen(false), []);
+  /* Insert at the caret (the field keeps its selection while the picker
+     has focus), then hand the caret back just after the emoji. */
+  const insertEmoji = useCallback(
+    (glyph) => {
+      if (!onChange) return;
+      const el = inputRef.current;
+      const current = value || "";
+      const start = Number.isFinite(el?.selectionStart) ? el.selectionStart : current.length;
+      const end = Number.isFinite(el?.selectionEnd) ? el.selectionEnd : start;
+      pendingCaretRef.current = start + glyph.length;
+      onChange(current.slice(0, start) + glyph + current.slice(end));
+    },
+    [onChange, value],
   );
 
   /* descriptions are i18n keys (default English; t() passes unknown raw
@@ -520,11 +548,34 @@ const ChatInput = ({
     ],
   );
 
+  /* One line is a pill: half the resting height, from the same textfield
+     tokens FloatingTextField sizes itself with. Taller, it stays a softly
+     rounded card at that radius. */
+  const tf = theme?.textfield || {};
+  const composerRadius = singleLine
+    ? (Math.round((tf.fontSize || 16) * (tf.lineHeight || 1.5)) +
+        2 * (tf.padding ?? 12)) /
+      2
+    : 22;
+
   const handleClear = () => {
     if (onChange) {
       onChange("");
     }
   };
+
+  const actionButtons = (
+    <InputActionButtons
+      value={strippedBody}
+      color={color}
+      isDark={isDark}
+      isStreaming={isStreaming}
+      sendDisabled={sendDisabled}
+      onClear={handleClear}
+      onSend={onSend}
+      onStop={onStop}
+    />
+  );
 
   return (
     <div
@@ -550,6 +601,9 @@ const ChatInput = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
+          {fluentEmoji && emojiOpen && (
+            <EmojiPickerPanel onPick={insertEmoji} onClose={closeEmoji} />
+          )}
           {isDragging && (
             <div
               style={{
@@ -585,8 +639,8 @@ const ChatInput = ({
             textarea_ref={inputRef}
             aria_label={placeholder}
             value={value}
-            min_rows={compact ? 3 : 5}
-            max_display_rows={compact ? 7 : 9}
+            min_rows={singleLine ? 1 : compact ? 3 : 5}
+            max_display_rows={singleLine ? 6 : compact ? 7 : 9}
             set_value={handleValueChange}
             placeholder={placeholder}
             overlay_render={renderCommandOverlay}
@@ -697,21 +751,35 @@ const ChatInput = ({
             }
             force_content_active={chatActive}
             functional_section={
-              <InputActionButtons
-                value={strippedBody}
-                color={color}
-                isDark={isDark}
-                isStreaming={isStreaming}
-                sendDisabled={sendDisabled}
-                onClear={handleClear}
-                onSend={onSend}
-                onStop={onStop}
-              />
+              fluentEmoji ? (
+                /* The pill's end is a half circle; the send circle sits on
+                   its centre. InputActionButtons pulls itself out by 6px on
+                   every side (margin -6), which the field would otherwise
+                   measure as a smaller box and centre off by that much: the
+                   6px padding gives the field the button's true size back.
+                   The emoji button keeps its distance from the send pair. */
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <EmojiPickerToggle
+                    open={emojiOpen}
+                    onToggle={() => setEmojiOpen((o) => !o)}
+                    label={t("emoji.button")}
+                    color={color}
+                    style={{ marginRight: 12 }}
+                  />
+                  <div style={{ padding: 6 }}>
+                    {actionButtons}
+                  </div>
+                </div>
+              ) : (
+                actionButtons
+              )
             }
             style={{
               width: "100%",
               margin: 0,
-              borderRadius: composerTopDocked ? "0px 0px 22px 22px" : 22,
+              borderRadius: composerTopDocked
+                ? `0px 0px ${composerRadius}px ${composerRadius}px`
+                : composerRadius,
               /* border: textfield's own default (theme-aware); softness
                  comes from the wider, lower-alpha shadow */
               boxShadow: isDark
@@ -732,7 +800,7 @@ const ChatInput = ({
           />
         </div>
 
-        {disclaimer && (
+        {(disclaimer || reserveDisclaimerLine) && (
           <div
             style={{
               textAlign: "center",
@@ -745,7 +813,7 @@ const ChatInput = ({
               WebkitUserSelect: "none",
             }}
           >
-            {disclaimer}
+            {disclaimer || "\u00A0"}
           </div>
         )}
       </div>

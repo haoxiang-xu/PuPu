@@ -2860,7 +2860,7 @@
       "platform_other": "Other",
       "name_required": "Enter a name.",
       "agent_hint": "PuPu makes a single-use invite for it. Paste it into the agent's app.",
-      "agent_hint_bridge_off": "Turn on the Agent Bridge to invite agents.",
+      "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
       "person_hint": "A person is listed in the room. People can't connect in this version.",
       "add_and_invite": "Add and invite",
       "add_button": "Add"
@@ -2873,8 +2873,8 @@
     "bridge": {
       "title": "Agent Bridge",
       "on": "On · this computer only",
-      "off": "Off",
-      "off_hint": "Agents can't connect while it is off."
+      "off": "Not running",
+      "off_hint": "Agents can't connect. Reopen this window to try again."
     },
     "invite": {
       "title": "Invite for {name}",
@@ -2884,6 +2884,24 @@
       "pending": "Pending invites",
       "expires": "Single use · expires in {minutes} min",
       "revoke": "Revoke"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Emoji picker",
+    "search": "Search emoji",
+    "results": "{count} found",
+    "no_results": "No emoji found",
+    "group": {
+      "smileys": "Smileys & emotion",
+      "people": "People & body",
+      "animals": "Animals & nature",
+      "food": "Food & drink",
+      "travel": "Travel & places",
+      "activities": "Activities",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
     }
   }
 }

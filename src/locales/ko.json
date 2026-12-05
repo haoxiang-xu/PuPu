@@ -2860,7 +2860,7 @@
       "platform_other": "기타",
       "name_required": "이름을 입력하세요.",
       "agent_hint": "PuPu가 일회용 초대를 만듭니다. 에이전트 앱에 붙여 넣으세요.",
-      "agent_hint_bridge_off": "에이전트를 초대하려면 Agent Bridge를 켜세요.",
+      "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
       "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
       "add_and_invite": "추가하고 초대",
       "add_button": "추가"
@@ -2873,8 +2873,8 @@
     "bridge": {
       "title": "Agent Bridge",
       "on": "켜짐 · 이 컴퓨터만",
-      "off": "꺼짐",
-      "off_hint": "꺼져 있는 동안에는 에이전트가 연결할 수 없습니다."
+      "off": "실행 안 됨",
+      "off_hint": "에이전트가 연결할 수 없습니다. 이 창을 다시 열면 다시 시도합니다."
     },
     "invite": {
       "title": "{name} 초대",
@@ -2884,6 +2884,24 @@
       "pending": "대기 중인 초대",
       "expires": "일회용 · {minutes}분 후 만료",
       "revoke": "취소"
+    }
+  },
+  "emoji": {
+    "button": "이모지",
+    "picker": "이모지 선택",
+    "search": "이모지 검색",
+    "results": "{count}개 찾음",
+    "no_results": "이모지를 찾을 수 없습니다",
+    "group": {
+      "smileys": "스마일리 및 감정",
+      "people": "사람 및 신체",
+      "animals": "동물 및 자연",
+      "food": "음식 및 음료",
+      "travel": "여행 및 장소",
+      "activities": "활동",
+      "objects": "사물",
+      "symbols": "기호",
+      "flags": "깃발"
     }
   }
 }

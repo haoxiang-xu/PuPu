@@ -9,6 +9,7 @@ import {
   text as textColor,
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
+import { renderFluentEmoji } from "../emoji/fluent_emoji";
 
 /* Shared pieces of the chat room view (#556, layout A "conversation"). Radii
    come from the shared tiers only: controls and tags CONTROL_RADIUS, an
@@ -183,7 +184,7 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const RoomRichText = ({ text, mentionNames = [] }) => {
   const c = useRoomPalette();
   const tokens = mentionNames.filter(Boolean).map((n) => `@${n}`);
-  if (!tokens.length) return text;
+  if (!tokens.length) return renderFluentEmoji(text);
   const parts = String(text).split(
     new RegExp(`(${tokens.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`),
   );
@@ -201,7 +202,7 @@ export const RoomRichText = ({ text, mentionNames = [] }) => {
         {part}
       </span>
     ) : (
-      <span key={i}>{part}</span>
+      <span key={i}>{renderFluentEmoji(part, `p${i}`)}</span>
     ),
   );
 };

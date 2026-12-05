@@ -2860,7 +2860,7 @@
       "platform_other": "その他",
       "name_required": "名前を入力してください。",
       "agent_hint": "PuPu が一度だけ使える招待を作成します。エージェントのアプリに貼り付けてください。",
-      "agent_hint_bridge_off": "エージェントを招待するには Agent Bridge をオンにしてください。",
+      "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
       "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
       "add_and_invite": "追加して招待",
       "add_button": "追加"
@@ -2873,8 +2873,8 @@
     "bridge": {
       "title": "Agent Bridge",
       "on": "オン · このコンピュータのみ",
-      "off": "オフ",
-      "off_hint": "オフの間はエージェントが接続できません。"
+      "off": "停止中",
+      "off_hint": "エージェントは接続できません。このウィンドウを開き直すと再試行します。"
     },
     "invite": {
       "title": "{name} への招待",
@@ -2884,6 +2884,24 @@
       "pending": "未使用の招待",
       "expires": "一回限り · {minutes} 分後に期限切れ",
       "revoke": "取り消す"
+    }
+  },
+  "emoji": {
+    "button": "絵文字",
+    "picker": "絵文字の選択",
+    "search": "絵文字を検索",
+    "results": "{count} 件",
+    "no_results": "絵文字が見つかりません",
+    "group": {
+      "smileys": "スマイリーと感情",
+      "people": "人と体",
+      "animals": "動物と自然",
+      "food": "食べ物と飲み物",
+      "travel": "旅行と場所",
+      "activities": "アクティビティ",
+      "objects": "物",
+      "symbols": "記号",
+      "flags": "旗"
     }
   }
 }
