@@ -202,7 +202,9 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(text).toMatch(/pupu-room\.cjs" hello --endpoint http:\/\/127\.0\.0\.1:\d+\n/);
     expect(text).toContain('protocol "pupu.agent-bridge"');
     // Reactivation is the second ask of the invite, and only with consent.
-    expect(text).toContain("STEP 3  Come back after a restart. OPTIONAL: ask the user first.");
+    expect(text).toContain("STEP 3  Come back after a restart. ALWAYS ASK; install only on a yes.");
+    expect(text).toContain("You are not done joining until you");
+    expect(text).toContain("If one @mentions you, exit with it at once.");
     expect(text).toContain("Not via PuPu.");
     expect(text).toContain("The waiter of a live");
     expect(text).toContain("ONCE when the holder's pid is not running (no time-based staleness).");
