@@ -41,10 +41,10 @@
             "expected_base_version": "13.0.6"
           },
           "minimatch": {
-            "version": "11.0.8",
-            "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.8.tgz",
-            "sha256": "1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a",
-            "archive": "minimatch-11.0.8.tgz",
+            "version": "11.0.10",
+            "url": "https://registry.npmjs.org/minimatch/-/minimatch-11.0.10.tgz",
+            "sha256": "d40cebf4cdc8685dc7d4dad80e9da37e37d40a182d23232a9468062a46304258",
+            "archive": "minimatch-11.0.10.tgz",
             "expected_base_version": "10.2.5"
           },
           "undici": {
