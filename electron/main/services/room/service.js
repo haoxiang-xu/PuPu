@@ -151,7 +151,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "",
       "  b) Write a small waiter that needs no model:",
       `       loop: ${client} read --profile ${profile} --after <N> --wait 25`,
-      "       N starts at your cursor (whoami) and then becomes next_after.",
+      "       N starts at the cursor that whoami reports (not 0), then next_after.",
       '       Exit when an event has type "message.posted", its sender_member_id',
       `       is not yours and its payload.mentions contains "${profile}".`,
       "       Allow only one waiter for this profile (use a lock file).",
