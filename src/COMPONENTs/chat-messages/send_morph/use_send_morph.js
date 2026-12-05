@@ -62,7 +62,7 @@ const measureLastRow = (host) => {
   };
 };
 
-const makeTextLayer = (text, { width, font, color }) => {
+const makeTextLayer = (text, { width, font, color, whiteSpace = "pre-wrap" }) => {
   const layer = document.createElement("div");
   layer.textContent = text;
   Object.assign(layer.style, {
@@ -71,7 +71,7 @@ const makeTextLayer = (text, { width, font, color }) => {
     top: "0px",
     width: `${Math.max(0, width)}px`,
     margin: "0",
-    whiteSpace: "pre-wrap",
+    whiteSpace,
     wordBreak: "break-word",
     fontFamily: font.fontFamily,
     fontSize: font.fontSize,
@@ -139,6 +139,9 @@ export const runSendMorph = ({
   const targetText = makeTextLayer(text, {
     width: contentWidth,
     font: bubbleFont,
+    // Plain user bubbles collapse soft newlines and repeated spaces. The
+    // landing text must use that layout, while the draft layer stays pre-wrap.
+    whiteSpace: bubbleStyle.whiteSpace || "normal",
   });
   ghost.appendChild(targetText);
   const originText = multiLine

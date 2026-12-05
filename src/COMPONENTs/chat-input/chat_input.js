@@ -138,7 +138,9 @@ const ChatInput = ({
     const origin = captureSendOrigin({
       textarea: inputRef.current,
       text: value,
-      skip: composerTopDocked || attachments.length > 0,
+      // Active-run sends can queue or fall back to a new turn before the
+      // origin TTL expires. They must stay instant even when the text matches.
+      skip: isStreaming || composerTopDocked || attachments.length > 0,
     });
     if (origin) {
       clearTimeout(hushTimerRef.current);
@@ -149,7 +151,7 @@ const ChatInput = ({
       );
     }
     onSend();
-  }, [onSend, value, composerTopDocked, attachments.length]);
+  }, [onSend, value, isStreaming, composerTopDocked, attachments.length]);
   useEffect(() => {
     if (!placeholderHushed || value) return undefined;
     const timer = setTimeout(

@@ -3,6 +3,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LocaleContext } from "../../CONTAINERs/config/context";
 import ChatInput from "./chat_input";
 import { registerCommand, unregisterBySource } from "../../SERVICEs/command_registry";
+import {
+  clearSendOrigin,
+  consumeSendOrigin,
+} from "../chat-messages/send_morph/send_morph_origin";
 
 // Renders ChatInput as a controlled component so keyboard interaction can
 // actually mutate `value`, the way the real chat page wires onChange.
@@ -29,6 +33,41 @@ const ControlledChatInput = ({
 };
 
 const getTextarea = () => screen.getByPlaceholderText(/./i);
+
+describe("ChatInput send morph eligibility", () => {
+  afterEach(() => clearSendOrigin());
+
+  test.each([false, true])(
+    "only normal sends leave an animation origin (streaming=%s)",
+    (isStreaming) => {
+      const onSend = jest.fn();
+      const { container } = render(
+        <ControlledChatInput
+          isStreaming={isStreaming}
+          initialValue="hello"
+          onSend={onSend}
+        />,
+      );
+      const textarea = container.querySelector("textarea");
+      const surface = textarea.parentElement;
+      surface.style.borderTopLeftRadius = "22px";
+      surface.style.borderTopWidth = "1px";
+      surface.style.borderTopStyle = "solid";
+      const rect = { left: 20, top: 400, width: 600, height: 120 };
+      surface.getBoundingClientRect = () => rect;
+      textarea.getBoundingClientRect = () => rect;
+
+      fireEvent.keyDown(textarea, { key: "Enter" });
+
+      expect(onSend).toHaveBeenCalledTimes(1);
+      // A quick queue relay or interject fallback may append this same text
+      // before the TTL expires; it must not inherit a composer animation.
+      const origin = consumeSendOrigin("hello");
+      if (isStreaming) expect(origin).toBeNull();
+      else expect(origin?.text).toBe("hello");
+    },
+  );
+});
 
 describe("ChatInput slash-command menu wiring", () => {
   test("exposes a stable accessible name for AI and screen-reader control", () => {

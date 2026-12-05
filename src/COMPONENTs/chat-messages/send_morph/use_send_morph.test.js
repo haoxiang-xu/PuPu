@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { act, render } from "@testing-library/react";
-import { useSendMorph } from "./use_send_morph";
+import { runSendMorph, useSendMorph } from "./use_send_morph";
 import {
   captureSendOrigin,
   clearSendOrigin,
@@ -135,6 +135,25 @@ const runFrames = (count, stepMs = 16) => {
 const bubbleOf = (container, id) =>
   container.querySelector(`[data-message-id="${id}"] [data-send-morph-target]`);
 const ghost = () => document.querySelector("[data-send-morph-ghost]");
+
+test("target text follows the bubble's whitespace while the draft keeps its line breaks", () => {
+  const text = "First line\nSecond line";
+  const origin = captureSendOrigin({ textarea: composer(), text });
+  const bubble = document.createElement("div");
+  bubble.textContent = text;
+  bubble.style.whiteSpace = "normal";
+  bubble.getBoundingClientRect = () => rect(500, 100, 180, 41);
+  document.body.appendChild(bubble);
+
+  const morph = runSendMorph({ origin, bubble, text, hiddenRows: [] });
+  try {
+    const [targetText, originText] = ghost().children;
+    expect(targetText.style.whiteSpace).toBe("normal");
+    expect(originText.style.whiteSpace).toBe("pre-wrap");
+  } finally {
+    morph.finish();
+  }
+});
 
 test("morphs a matching send, then restores every node it touched", () => {
   const { container, rerender } = render(<Harness messages={history} />);
