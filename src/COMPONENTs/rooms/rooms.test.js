@@ -1,0 +1,845 @@
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
+import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
+import { getChatsStore } from "../../SERVICEs/chat_storage";
+import {
+  __resetRoomsStoreForTests,
+  closeRoom,
+  createRoom,
+  deleteRoom,
+  getRoomsState,
+  openRoom,
+  refreshRooms,
+  sortRooms,
+  toMemberPreview,
+} from "../../SERVICEs/rooms_store";
+import {
+  buildTranscript,
+  mentionReadState,
+  mentionsInText,
+} from "./room_transcript";
+import RoomMembersModal from "./room_members_modal";
+import { ANIMAL_AVATARS, RoomAvatar, agentReach, memberAvatar } from "./room_atoms";
+import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
+
+const t = (key, vars = {}) =>
+  Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
+
+const owner = { member_id: "mem_o", kind: "human", role: "owner", display_name: "Hao", status: "active" };
+const codex = { member_id: "mem_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online" };
+const codexReviewer = { ...codex, member_id: "mem_cr", display_name: "Codex reviewer" };
+const gone = { member_id: "mem_g", kind: "agent", role: "member", display_name: "Gone", status: "removed", presence: null };
+
+const ev = (seq, type, payload, sender = "mem_o", at = 1000 * seq) => ({
+  schema: "pupu.room.v1",
+  room_id: "room_1",
+  seq,
+  event_id: `evt_${seq}`,
+  type,
+  sender_member_id: sender,
+  client_message_id: null,
+  payload,
+  created_at: at,
+});
+
+describe("room transcript", () => {
+  test("messages and quiet lines; presence, edits and invites stay out", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, codex],
+      events: [
+        ev(1, "room.created", { name: "R" }),
+        ev(2, "member.added", { member: owner }),
+        ev(3, "member.added", { member: codex }),
+        ev(4, "invite.issued", { invite_id: "inv_1", member_id: "mem_c", expires_at: 9 }),
+        ev(5, "invite.redeemed", { invite_id: "inv_1", member_id: "mem_c", connector: { name: "x", platform: "codex" } }, "mem_c"),
+        ev(6, "presence.changed", { member_id: "mem_c", presence: "online" }, "mem_c"),
+        ev(7, "message.posted", { kind: "message", text: "hi @Codex", reply_to: null, mentions: ["mem_c"] }),
+        ev(8, "message.posted", { kind: "handoff", text: "done", reply_to: null, mentions: [] }, "mem_c"),
+      ],
+    });
+    expect(items.map((i) => i.type)).toEqual(["system", "system", "system", "message", "message"]);
+    expect(items[1].text).toBe("rooms.event.member_added(Codex,)");
+    expect(items[2].text).toBe("rooms.event.joined(Codex,codex)");
+    expect(items[3]).toMatchObject({ isOwner: true, mentionNames: ["Codex"], seq: 7 });
+    expect(items[4]).toMatchObject({ isOwner: false, kind: "handoff", senderName: "Codex" });
+  });
+
+  test("a removed member keeps its name; close messages from one sender group", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, gone],
+      events: [
+        ev(1, "message.posted", { kind: "message", text: "a", mentions: [] }, "mem_g", 1000),
+        ev(2, "message.posted", { kind: "message", text: "b", mentions: [] }, "mem_g", 2000),
+        ev(3, "message.posted", { kind: "message", text: "c", mentions: [] }, "mem_g", 2000 + 6 * 60 * 1000),
+        ev(4, "member.removed", { member_id: "mem_g" }),
+      ],
+    });
+    expect(items.map((i) => i.grouped)).toEqual([false, true, false, undefined]);
+    expect(items[0].senderName).toBe("Gone");
+    expect(items[3].text).toBe("rooms.event.member_removed(Gone,)");
+  });
+
+  test("read state follows each mentioned member's ack cursor", () => {
+    const item = { seq: 5, mentions: ["mem_c", "mem_x"] };
+    const offline = { ...codex, member_id: "mem_x", display_name: "X", presence: "offline" };
+    expect(
+      mentionReadState({ item, readCursors: { mem_c: 5, mem_x: 4 }, membersById: { mem_c: codex, mem_x: offline } }),
+    ).toEqual([
+      { memberId: "mem_c", name: "Codex", state: "read" },
+      { memberId: "mem_x", name: "X", state: "offline" },
+    ]);
+  });
+
+  test("a send shows at once as the owner's row, and its event keeps the row's key", () => {
+    const pending = [{ clientMessageId: "cm_1", text: "hi @Codex", mentions: ["mem_c"], createdAt: 5000 }];
+    const before = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" })], pending });
+    expect(before[1]).toMatchObject({ isOwner: true, pending: true, seq: null, text: "hi @Codex", mentionNames: ["Codex"] });
+    // Nobody has read a message Main has not logged.
+    expect(mentionReadState({ item: before[1], readCursors: { mem_c: 99 }, membersById: { mem_c: codex } })[0].state).toBe("unread");
+
+    const logged = { ...ev(2, "message.posted", { kind: "message", text: "hi @Codex", mentions: ["mem_c"] }), client_message_id: "cm_1" };
+    const after = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" }), logged], pending });
+    // Drawn once, from the log, under the same key.
+    expect(after.filter((i) => i.type === "message")).toHaveLength(1);
+    expect(after[1]).toMatchObject({ key: before[1].key, pending: false, seq: 2 });
+    // Without an owner seat there is nobody to draw it as.
+    expect(buildTranscript({ t, members: [codex], events: [], pending })).toEqual([]);
+  });
+
+  test("mentions in a draft: active non-owners only, longest name wins", () => {
+    const members = [owner, codex, codexReviewer, gone];
+    expect(mentionsInText("@Codex reviewer and @Hao and @Gone", members)).toEqual(["mem_cr"]);
+    expect(mentionsInText("@Codex reviewer @Codex", members).sort()).toEqual(["mem_c", "mem_cr"]);
+    expect(mentionsInText("no mention", members)).toEqual([]);
+  });
+});
+
+describe("rooms in the side menu", () => {
+  test("room rows: chat_room icon, filtered by the search, room: ids", () => {
+    const onSelect = jest.fn();
+    const rooms = [
+      { room_id: "room_a", name: "Alpha", updated_at: 1 },
+      { room_id: "room_b", name: "Beta", updated_at: 2 },
+    ];
+    const all = buildRoomExplorer({ rooms, relativeNow: 10, handlers: { onSelect } });
+    expect(all.root).toEqual(["room:room_a", "room:room_b"]);
+    expect(all.data["room:room_a"]).toMatchObject({ type: "file", entity: "room", prefix_icon: "chat_room", label: "Alpha" });
+    all.data["room:room_b"].on_click();
+    expect(onSelect).toHaveBeenCalledWith("room_b");
+    expect(buildRoomExplorer({ rooms, query: "bet" }).root).toEqual([roomNodeId("room_b")]);
+  });
+
+  test("a room's icon is its members' avatars once they are read", () => {
+    const rooms = [
+      { room_id: "room_a", name: "Alpha", updated_at: 1 },
+      { room_id: "room_b", name: "Beta", updated_at: 2 },
+    ];
+    const previews = { room_a: toMemberPreview([owner, codex, gone, codexReviewer]) };
+    expect(previews.room_a.map((m) => m.member_id)).toEqual(["mem_c", "mem_cr", "mem_o"]);
+    expect(Object.keys(previews.room_a[0]).sort()).toEqual(
+      ["avatar", "display_name", "kind", "member_id", "presence", "role"],
+    );
+    const built = buildRoomExplorer({ rooms, memberPreviews: previews });
+    expect(built.data["room:room_b"].prefix_render).toBeUndefined();
+    render(<div>{built.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.getByTestId("room-icon-mark")).toBeInTheDocument();
+    // Both agents wear their animals.
+    expect(document.querySelectorAll("[data-fluent-emoji]")).toHaveLength(2);
+  });
+
+  test("one member besides the owner shows alone; an empty room shows the owner", () => {
+    const one = buildRoomExplorer({
+      rooms: [{ room_id: "room_a", name: "A", updated_at: 1 }],
+      memberPreviews: { room_a: toMemberPreview([owner, codex]) },
+    });
+    const { unmount } = render(<div>{one.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.queryByTestId("room-icon-mark")).not.toBeInTheDocument();
+    expect(screen.getByText(memberAvatar(codex))).toBeInTheDocument();
+    expect(screen.queryByText("H")).not.toBeInTheDocument();
+    unmount();
+    const alone = buildRoomExplorer({
+      rooms: [{ room_id: "room_a", name: "A", updated_at: 1 }],
+      memberPreviews: { room_a: toMemberPreview([owner]) },
+    });
+    render(<div>{alone.data["room:room_a"].prefix_render(15)}</div>);
+    expect(screen.getByText("H")).toBeInTheDocument();
+  });
+
+  test("member previews are read once per room activity and dropped with the room", async () => {
+    let rooms = [{ room_id: "room_a", name: "A", updated_at: 1 }];
+    const listMembers = jest.fn(async () => ({ members: [owner, codex] }));
+    window.roomAPI = { listRooms: async () => ({ rooms }), listMembers };
+    await refreshRooms();
+    expect(getRoomsState().memberPreviews.room_a.map((m) => m.member_id)).toEqual(["mem_c", "mem_o"]);
+    const first = getRoomsState().memberPreviews;
+    await refreshRooms();
+    expect(listMembers).toHaveBeenCalledTimes(1);
+    expect(getRoomsState().memberPreviews).toBe(first);
+    rooms = [{ ...rooms[0], updated_at: 2 }];
+    await refreshRooms();
+    expect(listMembers).toHaveBeenCalledTimes(2);
+    rooms = [];
+    await refreshRooms();
+    expect(getRoomsState().memberPreviews).toEqual({});
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
+  });
+
+  test("the + menu offers New Chat Room only when rooms are available", () => {
+    const base = {
+      node: null,
+      clipboard: null,
+      chatStore: getChatsStore(),
+      setChatStore: jest.fn(),
+      handleStartRename: jest.fn(),
+      setClipboard: jest.fn(),
+      setConfirmDelete: jest.fn(),
+      t: (k) => k,
+    };
+    const onNewRoom = jest.fn();
+    const withRooms = buildSideMenuContextMenuItems({ ...base, onNewRoom });
+    expect(withRooms.map((i) => i.label).slice(0, 3)).toEqual([
+      "context_menu.new_chat",
+      "context_menu.new_chat_room",
+      "context_menu.new_folder",
+    ]);
+    withRooms[1].onClick();
+    expect(onNewRoom).toHaveBeenCalled();
+    const without = buildSideMenuContextMenuItems(base);
+    expect(without.some((i) => i.label === "context_menu.new_chat_room")).toBe(false);
+  });
+
+  test("a room's menu: open, rename, delete", () => {
+    const node = { id: "room:room_a", roomId: "room_a" };
+    const onOpen = jest.fn();
+    const items = buildRoomContextMenuItems({ node, onOpen, t: (k) => k });
+    expect(items.filter((i) => i.label).map((i) => i.label)).toEqual([
+      "rooms.open",
+      "context_menu.rename",
+      "context_menu.delete",
+    ]);
+    items[0].onClick();
+    expect(onOpen).toHaveBeenCalledWith(node);
+  });
+});
+
+describe("rooms store", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
+  });
+
+  test("the open room comes back after a restart, and only while it exists", async () => {
+    const rooms = [{ room_id: "room_a", name: "A", updated_at: 1 }];
+    window.roomAPI = { listRooms: async () => ({ rooms }) };
+    window.localStorage.clear();
+    await refreshRooms();
+    openRoom("room_a");
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBe("room_a");
+
+    __resetRoomsStoreForTests(); // a new launch: memory gone, storage kept
+    expect(getRoomsState().activeRoomId).toBeNull();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBe("room_a");
+
+    closeRoom(); // picking a chat
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBeNull();
+    __resetRoomsStoreForTests();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+
+    window.localStorage.setItem("pupu.rooms.active_room_id.v1", "room_gone");
+    __resetRoomsStoreForTests();
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    expect(window.localStorage.getItem("pupu.rooms.active_room_id.v1")).toBeNull();
+  });
+
+  test("without window.roomAPI rooms are unavailable and nothing throws", async () => {
+    await refreshRooms();
+    expect(getRoomsState()).toMatchObject({ available: false, loaded: true, rooms: [] });
+    await expect(createRoom({ name: "x" })).rejects.toMatchObject({ code: "rooms_unavailable" });
+  });
+
+  test("create opens the new room; deleting it closes it", async () => {
+    let rooms = [];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      createRoom: jest.fn(async ({ name }) => {
+        const room = { room_id: "room_n", name, updated_at: 5, last_seq: 2 };
+        rooms = [...rooms, room];
+        return { room };
+      }),
+      deleteRoom: jest.fn(async (id) => {
+        rooms = rooms.filter((r) => r.room_id !== id);
+        return { room_id: id, deleted: true };
+      }),
+    };
+    await createRoom({ name: "New" });
+    expect(window.roomAPI.createRoom).toHaveBeenCalledWith({ name: "New" });
+    expect(getRoomsState()).toMatchObject({ available: true, activeRoomId: "room_n" });
+    await deleteRoom("room_n");
+    expect(getRoomsState()).toMatchObject({ activeRoomId: null, rooms: [] });
+  });
+
+  test("an open room that disappears from the list is closed; order is newest first", async () => {
+    let rooms = [
+      { room_id: "room_a", name: "A", updated_at: 1 },
+      { room_id: "room_b", name: "B", updated_at: 9 },
+    ];
+    window.roomAPI = { listRooms: async () => ({ rooms }) };
+    await refreshRooms();
+    expect(getRoomsState().rooms.map((r) => r.room_id)).toEqual(["room_b", "room_a"]);
+    openRoom("room_a");
+    rooms = rooms.slice(1);
+    await refreshRooms();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    openRoom("room_b");
+    closeRoom();
+    expect(getRoomsState().activeRoomId).toBeNull();
+    expect(sortRooms([{ name: "b", updated_at: 1 }, { name: "a", updated_at: 1 }]).map((r) => r.name)).toEqual(["a", "b"]);
+  });
+});
+
+describe("room members panel", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("adding an agent with the bridge on shows its single-use invite once", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      addMember: jest.fn(async (_room, member) => ({ member: { ...member, member_id: "mem_new", status: "active" } })),
+      issueInvite: jest.fn(async () => ({ invite: { expires_at: Date.now() + 600000 }, code: "pupu-inv-x", instruction: "JOIN pupu-inv-x" })),
+    };
+    const onChanged = jest.fn();
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
+    );
+    const input = await screen.findByPlaceholderText("Name");
+    fireEvent.change(input, { target: { value: "Codex" } });
+    fireEvent.click(await screen.findByText("Add and invite"));
+    await screen.findByTestId("room-invite-instruction");
+    expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
+      kind: "agent",
+      display_name: "Codex",
+      platform: "codex",
+      management: "external",
+    });
+    expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_new", undefined);
+    expect(screen.getByTestId("room-invite-instruction").textContent).toContain("JOIN pupu-inv-x");
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  test("the bridge has no switch: opening the window turns it on", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: false, running: false, endpoint: null, available: true })),
+      setBridgeEnabled: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledTimes(1);
+    expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId("room-members-modal").querySelector('[role="switch"]')).toBeNull();
+    expect(screen.getByText("Add and invite")).toBeTruthy();
+  });
+
+  test("a bridge that is already running is left alone", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      setBridgeEnabled: jest.fn(),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    expect(window.roomAPI.setBridgeEnabled).not.toHaveBeenCalled();
+  });
+});
+
+describe("room feed sends", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const feedApi = (postMessage) => {
+    const log = [];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async (room, message) => postMessage(log, message)),
+    };
+    return log;
+  };
+
+  test("the message is pending until its event is read, then drawn from the log", async () => {
+    let release;
+    feedApi(
+      (log, message) =>
+        new Promise((resolve) => {
+          release = () => {
+            log.push({ ...ev(1, "message.posted", { kind: "message", text: message.text, mentions: [] }), client_message_id: message.client_message_id });
+            resolve({ event: log[0] });
+          };
+        }),
+    );
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    let sent;
+    act(() => {
+      sent = result.current.send({ text: "hello", clientMessageId: "cm_1" });
+    });
+    expect(result.current.pending.map((p) => p.clientMessageId)).toEqual(["cm_1"]);
+    await act(async () => {
+      release();
+      await sent;
+    });
+    expect(result.current.pending).toEqual([]);
+    expect(result.current.events.map((e) => e.client_message_id)).toEqual(["cm_1"]);
+  });
+
+  test("a send Main refuses takes its row back out", async () => {
+    feedApi(async () => {
+      throw new Error("refused");
+    });
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    let error;
+    await act(async () => {
+      await result.current.send({ text: "hello", clientMessageId: "cm_1" }).catch((e) => {
+        error = e;
+      });
+    });
+    expect(error?.message).toBe("refused");
+    expect(result.current.pending).toEqual([]);
+  });
+});
+
+describe("room composer sends", () => {
+  beforeAll(() => {
+    // jsdom has no TextEncoder; the composer measures the draft with it.
+    if (typeof global.TextEncoder === "undefined") {
+      global.TextEncoder = require("util").TextEncoder;
+    }
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const mount = async (postMessage) => {
+    const log = [ev(1, "room.created", { name: "R" })];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(postMessage),
+    };
+    const { default: RoomView } = await import("./room_view");
+    const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByTestId("room-system-line");
+    const textarea = view.container.querySelector('[data-testid="room-composer"] textarea');
+    fireEvent.change(textarea, { target: { value: "hello room" } });
+    return { view, textarea, log };
+  };
+
+  const ownerRows = () => screen.queryAllByTestId("room-message-owner");
+
+  test("the composer empties in the frame the message appears", async () => {
+    let release;
+    const { textarea } = await mount(() => new Promise((resolve) => (release = resolve)));
+    fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    expect(textarea.value).toBe("");
+    expect(ownerRows()).toHaveLength(1);
+    expect(ownerRows()[0].getAttribute("data-pending")).toBe("true");
+    expect(ownerRows()[0].querySelector("[data-send-morph-target]").textContent).toBe("hello room");
+    await act(async () => release({}));
+  });
+
+  test("the @ menu says, before mentioning, whether an agent answers on its own", async () => {
+    const { textarea } = await mount(async () => ({}));
+    fireEvent.change(textarea, { target: { value: "@", selectionStart: 1, selectionEnd: 1 } });
+    expect(await screen.findByText("Replies on its own")).toBeTruthy();
+  });
+
+  test("a refused send withdraws the row and gives the draft back", async () => {
+    const { textarea } = await mount(async () => {
+      throw new Error("refused");
+    });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
+    expect(ownerRows()).toHaveLength(0);
+    expect(textarea.value).toBe("hello room");
+    expect(screen.getByText("refused")).toBeTruthy();
+  });
+});
+
+describe("agent reach", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const live = { ...codex, member_id: "mem_live", display_name: "Live", presence: "idle", last_seen_at: 5 };
+  const away = { ...codex, member_id: "mem_away", display_name: "Away", presence: "offline", last_seen_at: 5 };
+  const unjoined = { ...codex, member_id: "mem_new", display_name: "New", presence: "offline", last_seen_at: null };
+
+  test("live while a waiter polls, away once it paired and stopped, unjoined before it ever paired", () => {
+    expect(agentReach({ ...codex, last_seen_at: 1 })).toBe("live");
+    expect(agentReach(live)).toBe("live");
+    expect(agentReach(away)).toBe("away");
+    expect(agentReach(unjoined)).toBe("unjoined");
+    expect(agentReach({ ...unjoined, last_seen_at: undefined })).toBe("unjoined");
+    // People, the owner included, carry no reach.
+    expect(agentReach(owner)).toBeNull();
+    expect(agentReach({ ...owner, role: "member", presence: "offline" })).toBeNull();
+  });
+
+  test("animal avatars: agents get a steady one, anyone can pick another from the members panel (#556)", async () => {
+    // An agent without a choice wears an animal from its id; a person shows their initial.
+    const { unmount } = render(<RoomAvatar member={live} size={28} dot={false} />);
+    const drawn = document.querySelector("[data-fluent-emoji]");
+    expect(drawn).toBeTruthy();
+    expect(ANIMAL_AVATARS).toContain(memberAvatar(live));
+    expect(memberAvatar(live)).toBe(memberAvatar({ ...live }));
+    expect(memberAvatar(owner)).toBeNull();
+    unmount();
+
+    const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "🦊" } }));
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      updateMember,
+    };
+    const onChanged = jest.fn();
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    const edits = screen.getAllByTestId("room-avatar-edit");
+    fireEvent.click(edits[1]);
+    const choices = screen.getAllByTestId("room-avatar-choice");
+    // Agents choose among animals only; their current one is marked.
+    expect(choices).toHaveLength(ANIMAL_AVATARS.length);
+    expect(choices.find((b) => b.getAttribute("aria-pressed") === "true").getAttribute("data-avatar")).toBe(memberAvatar(live));
+    await act(async () => {
+      fireEvent.click(choices.find((b) => b.getAttribute("data-avatar") === "🦊"));
+    });
+    expect(updateMember).toHaveBeenCalledWith("room_1", "mem_live", { avatar: "🦊" });
+    expect(onChanged).toHaveBeenCalled();
+    expect(screen.queryByTestId("room-avatar-choices")).toBeNull();
+
+    // A person can also go back to their initial.
+    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
+    expect(screen.getAllByTestId("room-avatar-choice")[0].getAttribute("data-avatar")).toBe("");
+    expect(screen.getAllByTestId("room-avatar-choice")).toHaveLength(ANIMAL_AVATARS.length + 1);
+  });
+
+  test("the members panel names each agent's reach; people get none", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live, away, unjoined]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    const reaches = screen.getAllByTestId("room-member-reach");
+    expect(reaches.map((el) => [el.getAttribute("data-reach"), el.textContent])).toEqual([
+      ["live", "Answers on its own"],
+      ["away", "Offline, bring it back by hand"],
+      ["unjoined", "Not joined yet"],
+    ]);
+    expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined"]);
+  });
+});
+
+describe("room reactions and typing (#556 BC-005 / BC-006)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("reactions replay from the log: add, repeat, remove, per member", () => {
+    const r = (seq, sender, emoji, on) =>
+      ev(seq, "reaction.changed", { target_seq: 2, emoji, on }, sender);
+    const events = [
+      ev(2, "message.posted", { kind: "message", text: "ship it?", mentions: [] }),
+      r(3, "mem_c", "👍", true),
+      r(4, "mem_o", "👍", true),
+      r(5, "mem_c", "👀", true),
+      r(6, "mem_c", "👍", false),
+      r(7, "mem_o", "👍", true), // a repeat Main would not log; still harmless
+      r(8, "mem_c", "👀", false),
+    ];
+    expect(reactionsFromEvents(events)).toEqual({ 2: [{ emoji: "👍", memberIds: ["mem_o"] }] });
+    expect(reactionsFromEvents(events.slice(0, 4))).toEqual({
+      2: [
+        { emoji: "👍", memberIds: ["mem_c", "mem_o"] },
+        { emoji: "👀", memberIds: ["mem_c"] },
+      ],
+    });
+  });
+
+  test("the feed polls who is typing and sends the owner's reaction as the owner", async () => {
+    const log = [ev(1, "message.posted", { kind: "message", text: "hi", mentions: [] }, "mem_c")];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: ["mem_c"] })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      react: jest.fn(async (_room, reaction) => {
+        log.push(ev(2, "reaction.changed", { target_seq: reaction.seq, emoji: reaction.emoji, on: reaction.on }));
+        return { reaction: { ...reaction, changed: true } };
+      }),
+    };
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    await act(async () => {});
+    expect(result.current.typing).toEqual(["mem_c"]);
+    await act(async () => {
+      await result.current.react(1, "👍");
+    });
+    expect(window.roomAPI.react).toHaveBeenCalledWith("room_1", { seq: 1, emoji: "👍", on: true });
+    expect(result.current.reactions).toEqual({ 1: [{ emoji: "👍", memberIds: ["mem_o"] }] });
+  });
+});
+
+describe("room reactions and typing", () => {
+  const { ReactionChips, TypingIndicator, TYPING_EXIT_MS } = require("./room_reactions");
+  const { anchoredPanelPlacement } = require("../emoji/emoji_picker");
+  const { Z } = require("../../BUILTIN_COMPONENTs/layer/z_layers");
+  const membersById = { mem_o: owner, mem_c: codex, mem_l: { ...codex, member_id: "mem_l", display_name: "Claude builder" } };
+
+  beforeAll(() => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+    window.matchMedia = undefined;
+  });
+
+  test("chips: one per emoji with its count; the owner's own is marked and toggles off", () => {
+    const onToggle = jest.fn();
+    render(
+      <ReactionChips
+        reactions={[
+          { emoji: "👀", memberIds: ["mem_c", "mem_l"] },
+          { emoji: "👍", memberIds: ["mem_c", "mem_o"] },
+        ]}
+        ownerId="mem_o"
+        membersById={membersById}
+        onToggle={onToggle}
+      />,
+    );
+    const chips = screen.getAllByTestId("room-reaction");
+    expect(chips.map((c) => [c.getAttribute("data-emoji"), c.textContent.replace(/\D/g, ""), c.getAttribute("data-mine")])).toEqual([
+      ["👀", "2", "false"],
+      ["👍", "2", "true"],
+    ]);
+    // Who reacted, the owner as "you".
+    expect(chips[0].getAttribute("aria-label")).toBe("👀 2 · Codex, Claude builder");
+    expect(chips[1].getAttribute("aria-label")).toBe("👍 2 · Codex, You");
+    fireEvent.click(chips[1]);
+    expect(onToggle).toHaveBeenLastCalledWith("👍", false);
+    fireEvent.click(chips[0]);
+    expect(onToggle).toHaveBeenLastCalledWith("👀", true);
+  });
+
+  test("typing: avatar, dots and '… is typing'; several overlap; the owner never shows; it rises in and fades out", () => {
+    jest.useFakeTimers();
+    const { rerender } = render(<TypingIndicator memberIds={["mem_o"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.queryByTestId("room-typing")).toBeNull();
+
+    rerender(<TypingIndicator memberIds={["mem_c"]} ownerId="mem_o" membersById={membersById} />);
+    const row = screen.getByTestId("room-typing");
+    expect(row.getAttribute("aria-label")).toBe("Codex is typing");
+    expect(row.textContent).toContain("Codex is typing");
+    expect(row.textContent).not.toContain("keyframes");
+    expect(row.style.animation).toContain("pupu-room-typing-in");
+    expect(screen.getAllByTestId("room-typing-dot")[0].style.animation).toContain("pupu-room-typing-dot");
+
+    // Stopping fades the row out before it leaves.
+    rerender(<TypingIndicator memberIds={[]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getByTestId("room-typing").getAttribute("data-leaving")).toBe("true");
+    expect(screen.getByTestId("room-typing").style.opacity).toBe("0");
+    act(() => {
+      jest.advanceTimersByTime(TYPING_EXIT_MS);
+    });
+    expect(screen.queryByTestId("room-typing")).toBeNull();
+    jest.useRealTimers();
+
+    rerender(<TypingIndicator memberIds={["mem_c", "mem_l"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getByTestId("room-typing").getAttribute("aria-label")).toBe("Codex, Claude builder are typing");
+    expect(screen.getByTestId("room-typing").textContent).toContain("Codex, Claude builder");
+  });
+
+  test("typing dots hold still under reduced motion", () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+    render(<TypingIndicator memberIds={["mem_c"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getAllByTestId("room-typing-dot").every((d) => d.style.animation === "none")).toBe(true);
+  });
+
+  test("a picker opened from a bubble sits above it at the popover layer, or below when there is no room", () => {
+    const view = { width: 1280, height: 800 };
+    const above = anchoredPanelPlacement({ left: 600, right: 626, top: 500, bottom: 526 }, "left", view);
+    expect(above).toMatchObject({ position: "fixed", left: 600, bottom: 308, zIndex: Z.POPOVER, transformOrigin: "left bottom" });
+    const below = anchoredPanelPlacement({ left: 1250, right: 1276, top: 100, bottom: 126 }, "right", view);
+    expect(below.top).toBe(134);
+    expect(below.left + 8 + 40 + 7 + 8 * 34 + 8).toBeLessThanOrEqual(1280 - 12);
+    expect(below.transformOrigin).toBe("right top");
+  });
+
+  const mountRoom = async ({ react, extra = [], members = null }) => {
+    const log = [
+      ev(1, "room.created", { name: "R" }),
+      ev(2, "message.posted", { kind: "message", text: "Reviewing now", mentions: [] }, "mem_c"),
+      ev(3, "reaction.changed", { target_seq: 2, emoji: "👍", on: true }, "mem_l"),
+      ...extra,
+    ];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: members || [owner, codex, membersById.mem_l], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: ["mem_c"] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+      react: jest.fn(async (room, reaction) => react(log, reaction)),
+    };
+    const { default: RoomView } = await import("./room_view");
+    render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByTestId("room-reaction");
+    return log;
+  };
+
+  test("in a room: chips under the bubble, the picker adds one, a chip toggles, typing shows at the foot", async () => {
+    await mountRoom({
+      react: (log, { seq, emoji, on }) => {
+        log.push(ev(log.length + 1, "reaction.changed", { target_seq: seq, emoji, on }, "mem_o"));
+        return {};
+      },
+    });
+    expect(await screen.findByTestId("room-typing")).toBeTruthy();
+    const row = screen.getByTestId("room-message");
+    expect(row.querySelector('[data-testid="room-reaction"]').getAttribute("data-emoji")).toBe("👍");
+
+    // The add action is under the message: after the chips, on their row.
+    const add = screen.getByTestId("room-reaction-add");
+    expect(add.style.opacity).toBe("0");
+    expect(add.parentElement.getAttribute("data-testid")).toBe("room-reactions");
+    fireEvent.mouseEnter(row);
+    expect(add.style.opacity).toBe("1");
+    fireEvent.click(add);
+    const picker = await screen.findByTestId("emoji-picker");
+    // A body portal, not clipped by the scrolling transcript.
+    expect(picker.parentElement).toBe(document.body);
+    expect(picker.style.position).toBe("fixed");
+    const cell = picker.querySelector('[data-testid="emoji-cell"]');
+    const glyph = "😀";
+    expect(cell.getAttribute("aria-label")).toMatch(/grinning face/i);
+    await act(async () => {
+      fireEvent.click(cell);
+    });
+    expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: glyph, on: true });
+    await screen.findByText((_, el) => el?.getAttribute?.("data-emoji") === glyph && el.getAttribute("data-mine") === "true");
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId("room-reaction").find((c) => c.getAttribute("data-emoji") === "👍"));
+    });
+    expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
+  });
+
+  test("without chips, the add action appears on its line under the message on hover", async () => {
+    await mountRoom({
+      react: () => ({}),
+      extra: [
+        ev(4, "message.posted", { kind: "message", text: "No reactions yet", mentions: [] }, "mem_c"),
+        ev(5, "message.posted", { kind: "message", text: "Mine", mentions: [] }, "mem_o"),
+      ],
+    });
+    await screen.findByText("Mine");
+    const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
+    const add = member.querySelector('[data-testid="room-reaction-add"]');
+    const holder = add.parentElement;
+    // A line of its own under the text, inside the hover area.
+    expect(holder.getAttribute("data-testid")).toBe("room-member-actions");
+    expect(holder.style.position).toBe("");
+    expect(member.contains(holder)).toBe(true);
+    expect(add.style.opacity).toBe("0");
+    // The hover area is the whole line, not just the text.
+    expect(member.style.maxWidth).toBe("");
+    fireEvent.mouseEnter(member);
+    expect(add.style.opacity).toBe("1");
+
+    // The owner's sits in the line under the bubble, at its right end.
+    const mine = screen.getByTestId("room-message-owner");
+    const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
+    const meta = ownerAdd.parentElement;
+    expect(meta.getAttribute("data-testid")).toBe("room-owner-meta");
+    expect(ownerAdd.previousSibling.textContent).toMatch(/\d/);
+    expect(ownerAdd.nextSibling).toBeNull();
+    // Your own time and read line shows only on hover, and keeps its space.
+    expect(meta.style.opacity).toBe("0");
+    fireEvent.mouseEnter(mine);
+    expect(meta.style.opacity).toBe("1");
+    expect(ownerAdd.style.opacity).toBe("1");
+    expect(meta.parentElement.style.justifyContent).toBe("flex-end");
+    // The line under the bubble does not set the bubble's width.
+    expect(mine.style.alignItems).toBe("flex-end");
+    expect(mine.querySelector('[data-send-morph-target="true"]').parentElement.style.maxWidth).toBe("78%");
+  });
+
+  test("the members chip groups who is online in colour, greys the rest, and counts both (#556)", async () => {
+    const offline = { ...codex, member_id: "mem_off", display_name: "Off", presence: "offline", last_seen_at: 5 };
+    await mountRoom({ react: () => ({}), members: [offline, owner, codex] });
+    await screen.findByTestId("room-members-button");
+    const faces = screen.getAllByTestId("room-chip-avatar");
+    expect(faces.map((f) => f.getAttribute("data-online"))).toEqual(["true", "true", "false"]);
+    expect(faces[2].style.filter).toBe("grayscale(1)");
+    // Grey, not see-through.
+    expect(faces[2].style.opacity).toBe("");
+    expect(faces[0].style.filter).toBe("none");
+    // No presence dots on the chip.
+    expect(screen.getByTestId("room-members-button").querySelector('[data-testid="room-avatar-reach"]')).toBeNull();
+    expect(screen.getByTestId("room-chip-counts").textContent).toBe("2 / 3");
+  });
+
+  test("a presence dot is solid green when live and a hollow ring otherwise", () => {
+    const { rerender } = render(<RoomAvatar member={codex} size={30} />);
+    const dot = () => screen.getByTestId("room-avatar-reach");
+    expect(dot().getAttribute("data-reach")).toBe("live");
+    expect(dot().style.border).not.toMatch(/solid/);
+    rerender(<RoomAvatar member={{ ...codex, presence: "offline", last_seen_at: 5 }} size={30} />);
+    expect(dot().getAttribute("data-reach")).toBe("away");
+    expect(dot().style.border).toMatch(/^2px solid/);
+  });
+
+  test("a reaction Main refuses says why", async () => {
+    await mountRoom({
+      react: () => {
+        const error = new Error("cap");
+        error.code = "too_many_reactions";
+        throw error;
+      },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("room-reaction"));
+    });
+    expect((await screen.findByTestId("room-react-error")).textContent).toBe("A message takes at most 12 reactions from you.");
+  });
+});

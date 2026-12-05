@@ -1,0 +1,779 @@
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { ConfigContext } from "../../CONTAINERs/config/context";
+import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+import Button from "../../BUILTIN_COMPONENTs/input/button";
+import ChatInput from "../chat-input/chat_input";
+import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
+import usePresentationPlatform from "../../BUILTIN_COMPONENTs/mini_react/use_presentation_platform";
+import useWindowFullscreen from "../../BUILTIN_COMPONENTs/mini_react/use_window_fullscreen";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
+import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
+import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
+import {
+  PILL,
+  RoomAvatar,
+  agentReach,
+  RoomRichText,
+  RoomTag,
+  platformLabel,
+  useRoomPalette,
+} from "./room_atoms";
+import { buildTranscript, mentionReadState, mentionsInText } from "./room_transcript";
+import { useRoomFeed } from "./use_room_feed";
+import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
+import RoomMembersModal from "./room_members_modal";
+import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
+import EmojiPickerPanel from "../emoji/emoji_picker";
+import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
+
+/* A chat room (#556), layout A "conversation": the owner's messages on the
+   right, everyone else's on the left with avatar, name and platform; who is
+   here in the app's top bar; a text-only composer that mentions members with
+   "@". Version 1 is text only: no files, no edits, no wake-up. */
+
+const COLUMN_WIDTH = 720;
+const REACT_ERROR_MS = 4000;
+const REACT_ERRORS = {
+  too_many_reactions: "rooms.reactions.too_many",
+  invalid_emoji: "rooms.reactions.invalid",
+};
+const TEXT_LIMIT_BYTES = 32 * 1024;
+
+const formatTime = (ms) => {
+  if (!Number.isFinite(ms)) return "";
+  try {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+};
+
+const SystemLine = ({ item }) => {
+  const c = useRoomPalette();
+  return (
+    <div
+      data-testid="room-system-line"
+      data-message-id={item.key}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        fontSize: 12,
+        color: item.tone ? statusColor(item.tone, c.isDark) : c.muted,
+        padding: "2px 0",
+      }}
+    >
+      <span style={{ flex: 1, height: 1, background: c.hairline }} />
+      <span style={{ textAlign: "center" }}>
+        {item.text} · {formatTime(item.createdAt)}
+      </span>
+      <span style={{ flex: 1, height: 1, background: c.hairline }} />
+    </div>
+  );
+};
+
+const KindTag = ({ kind }) => {
+  const { t } = useTranslation();
+  if (!kind || kind === "message") return null;
+  const tone = kind === "handoff" ? "busy" : kind === "question" ? "wait" : null;
+  return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
+};
+
+/* What a message row needs for its reactions, all under the message: the
+   chips, and the hover action that opens the picker. With chips, the action
+   follows them on their row; without, the row places it itself (`loose`).
+   A send Main has not logged yet has no seq, so it cannot be reacted to. */
+const useReactionSlot = ({ item, reacting }) => {
+  const { hover, rowProps } = useRowHover();
+  const canReact = item.seq != null && Boolean(reacting);
+  if (!canReact) return { rowProps, chips: null, loose: null, active: hover };
+  const pickerOpen = reacting.pickerSeq === item.seq;
+  const addButton = (
+    <ReactionAddButton
+      visible={hover}
+      open={pickerOpen}
+      onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
+    />
+  );
+  const hasChips = Boolean(reacting.reactions[item.seq]?.length);
+  return {
+    rowProps,
+    chips: hasChips ? (
+      <ReactionChips
+        reactions={reacting.reactions[item.seq]}
+        ownerId={reacting.ownerId}
+        membersById={reacting.membersById}
+        onToggle={(emoji, on) => reacting.onReact(item.seq, emoji, on)}
+        align={item.isOwner ? "end" : "start"}
+        trailing={addButton}
+      />
+    ) : null,
+    loose: hasChips ? null : addButton,
+    active: hover || pickerOpen,
+  };
+};
+
+const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const slot = useReactionSlot({ item, reacting });
+  const reducedMotion = useReducedMotion();
+  const reads = mentionReadState({ item, readCursors, membersById });
+  /* While the send morph flies into this bubble it hides the bubble; the
+     time and read line under it waits too, then fades in where the shape
+     lands. Written to the node, as the morph does, so no frame shows the
+     line under an empty space. */
+  const bubbleRef = useRef(null);
+  const footerRef = useRef(null);
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current;
+    const footer = footerRef.current;
+    if (!bubble || !footer || typeof MutationObserver === "undefined") return undefined;
+    let hidden = false;
+    const sync = () => {
+      const next = bubble.style.visibility === "hidden";
+      if (next === hidden) return;
+      hidden = next;
+      footer.style.transition = hidden ? "none" : "opacity 180ms ease";
+      footer.style.opacity = hidden ? "0" : "";
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(bubble, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div
+      data-testid="room-message-owner"
+      data-message-id={item.key}
+      data-pending={item.pending ? "true" : undefined}
+      {...slot.rowProps}
+      /* The whole line is the hover area; the bubble keeps its own width,
+         whatever the time and read line under it says. */
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end",
+        marginTop: item.grouped ? -12 : 0,
+      }}
+    >
+      <div style={{ position: "relative", maxWidth: "78%" }}>
+      {/* The composer's box flies into this bubble when it is sent (#561). */}
+      <div
+        ref={bubbleRef}
+        data-send-morph-target="true"
+        style={{
+          padding: "9px 15px",
+          borderRadius: DETAIL_RADIUS,
+          background: c.bubble,
+          color: c.text,
+          fontSize: 14.5,
+          lineHeight: 1.55,
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+        }}
+      >
+        <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+      </div>
+      </div>
+      {slot.chips}
+      <div
+        ref={footerRef}
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          minHeight: 22,
+          fontSize: 11,
+          color: c.muted,
+          marginTop: 2,
+        }}
+      >
+        {/* Shown only while the line is hovered (or its picker is open):
+            your own time and read state need not sit under every bubble.
+            Its space stays, so hovering moves nothing. The morph above
+            fades the outer line; this inner one is the hover's. */}
+        <div
+          data-testid="room-owner-meta"
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            opacity: slot.active ? 1 : 0,
+            transition: reducedMotion ? "none" : "opacity 140ms ease",
+          }}
+        >
+          <span>
+            {formatTime(item.createdAt)}
+            {reads.map((r) => (
+              <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
+                {" · "}
+                {t(`rooms.read_state.${r.state}`, { name: r.name })}
+              </span>
+            ))}
+          </span>
+          {slot.loose}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const MemberMessage = ({ item, reacting }) => {
+  const c = useRoomPalette();
+  const sender = item.sender;
+  const slot = useReactionSlot({ item, reacting });
+  return (
+    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0 }}>
+      <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
+      <div style={{ width: 30, flexShrink: 0 }}>
+        {!item.grouped && <RoomAvatar member={sender} size={30} />}
+      </div>
+      <div style={{ minWidth: 0, position: "relative" }}>
+        {!item.grouped && (
+          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, flexWrap: "wrap" }}>
+            <span style={{ fontSize: 13, fontWeight: 500, color: c.text }}>{item.senderName}</span>
+            {sender?.kind === "agent" && sender.platform && <RoomTag>{platformLabel(sender.platform)}</RoomTag>}
+            <KindTag kind={item.kind} />
+            <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
+          </div>
+        )}
+        <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+        </div>
+        {slot.chips}
+        {slot.loose && (
+          /* A line of its own under the text, like the one under your own
+             bubble: hovering it shows the add action, and its space stays,
+             so hovering moves nothing. */
+          <div data-testid="room-member-actions" style={{ display: "flex", alignItems: "center", minHeight: 22, marginTop: 2 }}>
+            {slot.loose}
+          </div>
+        )}
+      </div>
+      </div>
+    </div>
+  );
+};
+
+/* The room's composer is the chat's own ChatInput, with no attach panel and
+   no "/" commands: a room takes text only. "@" opens the same palette "/"
+   opens in a chat, listing the members other than the owner. */
+const RoomComposer = ({ members, onSend, disabled }) => {
+  const { t } = useTranslation();
+  const [value, setValue] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const pendingIdRef = useRef(null);
+  const valueRef = useRef(value);
+  valueRef.current = value;
+
+  const mentionItems = useMemo(
+    () =>
+      members
+        .filter((m) => m.status === "active" && m.role !== "owner")
+        .map((m) => ({
+          name: `@${m.display_name}`,
+          /* An agent says whether it will answer the @ by itself, so the
+             owner knows before mentioning it that one has to be fetched.
+             The short form: the menu's description column is narrow. */
+          description:
+            m.kind === "agent"
+              ? t(`rooms.reach_short.${agentReach(m)}`)
+              : t("rooms.members.kind_person"),
+          renderIcon: (size) => <RoomAvatar member={m} size={size} />,
+        })),
+    [members, t],
+  );
+
+  const onChange = (nextValue) => {
+    setValue(nextValue);
+    pendingIdRef.current = null;
+    setError("");
+  };
+
+  const send = async () => {
+    const text = valueRef.current.trim();
+    if (!text || sending || disabled) return;
+    if (new TextEncoder().encode(text).length > TEXT_LIMIT_BYTES) {
+      setError(t("rooms.composer.too_long"));
+      return;
+    }
+    // One id across retries of the same draft, so a send that reached Main
+    // but whose answer was lost does not post twice.
+    if (!pendingIdRef.current) pendingIdRef.current = newClientMessageId();
+    const clientMessageId = pendingIdRef.current;
+    const draft = valueRef.current;
+    setSending(true);
+    setError("");
+    // The message shows in the transcript at once (a pending row), so the
+    // composer empties in the same frame, as a chat's does.
+    setValue("");
+    try {
+      await onSend({ text, mentions: mentionsInText(text, members), clientMessageId });
+      if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
+    } catch (err) {
+      // The row is withdrawn; the draft comes back unless a new one was
+      // started meanwhile. Its id stays, so sending it again lands once.
+      if (!valueRef.current) setValue(draft);
+      setError(err?.message || t("rooms.composer.send_failed"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div data-testid="room-composer" style={{ position: "relative" }}>
+      <ChatInput
+        value={value}
+        onChange={onChange}
+        onSend={send}
+        sendDisabled={disabled || sending || !value.trim()}
+        placeholder={t("rooms.composer.placeholder")}
+        disclaimer={error || undefined}
+        showAttachments={false}
+        showCommands={false}
+        mentionItems={mentionItems}
+        singleLine
+        reserveDisclaimerLine
+        fluentEmoji
+      />
+    </div>
+  );
+};
+
+const EmptyRoom = ({ onInvite }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <div style={{ margin: "auto", textAlign: "center", maxWidth: 380, color: c.muted, fontSize: 13, lineHeight: 1.6 }}>
+      <div style={{ width: 36, height: 36, margin: "0 auto 12px", opacity: 0.5 }}>
+        <Icon src="chat_room" color={c.text} />
+      </div>
+      <div style={{ fontSize: 16, color: c.text, marginBottom: 6 }}>{t("rooms.empty.title")}</div>
+      <div style={{ marginBottom: 14 }}>{t("rooms.empty.body")}</div>
+      <Button
+        prefix_icon="add"
+        label={t("rooms.members.add_agent")}
+        onClick={onInvite}
+        style={{ margin: "0 auto", fontSize: 13, padding: "5px 12px", borderRadius: CONTROL_RADIUS }}
+      />
+    </div>
+  );
+};
+
+/* Where the chip starts when the side menu is closed: clear of the title
+   bar's side-menu button, which sits at the left edge, or after the macOS
+   traffic lights (the title bar's own 90 / 14 plus its 12px margin). */
+const TITLE_BAR_BUTTON_CENTER = (clearsTrafficLights) => (clearsTrafficLights ? 90 : 14) + 12;
+const TITLE_BAR_BUTTON_HALF = 15;
+const CHIP_GAP = 12;
+/* The app's content box starts 4px in from the window (container.js). */
+const CONTENT_INSET = 4;
+
+/* The room's members in the app's top bar. A body portal at the title bar's
+   own layer, after it in the DOM, so it paints over the bar's fade instead
+   of being washed out by it; the side menu (one layer up) still covers it. */
+/* Who can answer right now: an agent whose waiter polls (live) and the
+   owner, who is here. Everyone else is offline for the chip. */
+const isOnline = (m) => m.role === "owner" || agentReach(m) === "live";
+/* The chip shows five faces: the online ones first, as one group in
+   colour, then the offline ones greyed, without presence dots. */
+const chipOrder = (members) => [...members.filter(isOnline), ...members.filter((m) => !isOnline(m))];
+
+const RoomMembersChip = ({
+  members,
+  label,
+  title,
+  onClick,
+  sideMenuOpen,
+  sideMenuWidth,
+  sideMenuResizing,
+}) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const isDarwin = usePresentationPlatform() === "darwin";
+  const isFullScreen = useWindowFullscreen();
+  if (typeof document === "undefined") return null;
+  const onlineCount = members.filter(isOnline).length;
+  const closedLeft =
+    TITLE_BAR_BUTTON_CENTER(isDarwin && !isFullScreen) + TITLE_BAR_BUTTON_HALF + CHIP_GAP;
+  const left = sideMenuOpen
+    ? `calc(${sideMenuWidthCss(sideMenuWidth)} + ${CONTENT_INSET + 16}px)`
+    : `${closedLeft}px`;
+  return createPortal(
+    <button
+      type="button"
+      data-testid="room-members-button"
+      aria-label={label}
+      title={title}
+      onClick={onClick}
+      style={{
+        position: "fixed",
+        top: TOP_BAR_HEIGHT / 2,
+        left,
+        transform: "translateY(-50%)",
+        zIndex: Z.APP_CHROME,
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "3px 8px 3px 3px",
+        border: "none",
+        borderRadius: PILL,
+        background: "transparent",
+        color: c.muted,
+        fontFamily: c.font,
+        fontSize: 12,
+        cursor: "pointer",
+        WebkitAppRegion: "no-drag",
+        transition: sideMenuResizing ? "none" : "left 0.3s ease",
+      }}
+    >
+      <span style={{ display: "flex" }} aria-hidden="true">
+        {chipOrder(members).slice(0, 5).map((m, i, shown) => {
+          const online = isOnline(m);
+          // A small gap where the online group ends.
+          const groupBreak = i > 0 && !online && isOnline(shown[i - 1]);
+          return (
+            <span
+              key={m.member_id}
+              data-testid="room-chip-avatar"
+              data-online={online ? "true" : "false"}
+              title={agentReach(m) ? `${m.display_name} · ${t(`rooms.reach.${agentReach(m)}`)}` : m.display_name}
+              style={{
+                marginLeft: i ? (groupBreak ? 4 : -6) : 0,
+                display: "flex",
+                filter: online ? "none" : "grayscale(1)",
+              }}
+            >
+              <RoomAvatar member={m} size={22} dot={false} />
+            </span>
+          );
+        })}
+      </span>
+      <span data-testid="room-chip-counts">
+        <span style={{ color: statusColor("good", c.isDark) }}>{onlineCount}</span>
+        {" / "}
+        {members.length}
+      </span>
+    </button>,
+    document.body,
+  );
+};
+
+const RoomView = ({ room, active }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const {
+    onFragment,
+    sideMenuWidth = SIDE_MENU_WIDTH.DEFAULT,
+    sideMenuResizing = false,
+  } = useContext(ConfigContext) || {};
+  const feed = useRoomFeed(room?.room_id, active);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersIntent, setMembersIntent] = useState(null);
+  const scrollRef = useRef(null);
+  const columnRef = useRef(null);
+  const stickRef = useRef(true);
+  /* stickRef as state, for the send morph, which only plays when the reader
+     was at the bottom. */
+  const [atBottom, setAtBottom] = useState(true);
+  /* The composer floats over the transcript; the transcript keeps a bottom
+     inset of its live height so the last message scrolls clear of it. */
+  const composerRef = useRef(null);
+  const [composerHeight, setComposerHeight] = useState(160);
+  useEffect(() => {
+    const el = composerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const next = Math.ceil(entry.contentRect.height);
+        if (next > 0) setComposerHeight(next);
+      }
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room?.room_id]);
+
+  const membersById = useMemo(
+    () => Object.fromEntries(feed.members.map((m) => [m.member_id, m])),
+    [feed.members],
+  );
+  const items = useMemo(
+    () => buildTranscript({ events: feed.events, pending: feed.pending, members: feed.members, t }),
+    [feed.events, feed.pending, feed.members, t],
+  );
+  const activeMembers = feed.members.filter((m) => m.status === "active");
+  const agents = activeMembers.filter((m) => m.kind === "agent");
+  const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
+  const hasMessages = items.some((i) => i.type === "message");
+
+  /* Follow new messages while the reader is at the bottom; leave them be
+     when they have scrolled up to read. */
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+    // Reactions and the typing row grow the foot of the list too.
+  }, [items.length, feed.events.length, feed.typing.length, composerHeight]);
+
+  /* #561's send morph, as a chat plays it: the composer's box becomes the
+     owner's new bubble while the transcript glides up. Called after the
+     bottom-follow above, so the morph measures the list where it lands. */
+  const morphMessages = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.key,
+        role: item.type === "message" ? (item.isOwner ? "user" : "assistant") : "system",
+        content: item.text,
+      })),
+    [items],
+  );
+  useSendMorph({
+    chatId: room?.room_id,
+    messages: morphMessages,
+    isAtBottom: atBottom,
+    messagesRef: scrollRef,
+    columnRef,
+    enabled: Boolean(active),
+    cloneBubbleContent: true,
+  });
+
+  useEffect(() => {
+    stickRef.current = true;
+    setAtBottom(true);
+    setMembersOpen(false);
+  }, [room?.room_id]);
+
+  /* Agents reach a room only through the Agent Bridge, so a room that is
+     open keeps it running; there is no switch for it. */
+  useEffect(() => {
+    if (!active || !room?.room_id) return;
+    roomsClient.ensureBridge().catch(() => {});
+  }, [active, room?.room_id]);
+
+  const onScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    setAtBottom(stickRef.current);
+    // The picker is pinned to where its bubble was; scrolling leaves it.
+    setPicker((prev) => (prev?.open ? { ...prev, open: false } : prev));
+  }, []);
+
+  const openMembers = (intent = null) => {
+    setMembersIntent(intent);
+    setMembersOpen(true);
+  };
+
+  const onSend = async (draft) => {
+    stickRef.current = true;
+    await feed.send(draft);
+  };
+
+  /* Reactions: one picker for the room, opened from a bubble's hover
+     action; a refused reaction says why above the composer for a moment. */
+  const ownerId = useMemo(
+    () => feed.members.find((m) => m.role === "owner")?.member_id || null,
+    [feed.members],
+  );
+  const [picker, setPicker] = useState(null);
+  const [reactError, setReactError] = useState("");
+  useEffect(() => {
+    if (!reactError) return undefined;
+    const timer = setTimeout(() => setReactError(""), REACT_ERROR_MS);
+    return () => clearTimeout(timer);
+  }, [reactError]);
+  useEffect(() => {
+    setPicker(null);
+    setReactError("");
+  }, [room?.room_id]);
+  const react = feed.react;
+  const onReact = useCallback(
+    async (seq, emoji, on) => {
+      try {
+        await react(seq, emoji, on);
+      } catch (error) {
+        const key = REACT_ERRORS[error?.code] || "rooms.reactions.failed";
+        setReactError(t(key));
+      }
+    },
+    [react, t],
+  );
+  const reacting = useMemo(
+    () =>
+      ownerId
+        ? {
+            reactions: feed.reactions,
+            ownerId,
+            membersById,
+            pickerSeq: picker?.open ? picker.seq : null,
+            onReact,
+            onOpenPicker: (seq, rect, align) =>
+              setPicker((prev) =>
+                prev?.open && prev.seq === seq ? { ...prev, open: false } : { seq, rect, align, open: true },
+              ),
+          }
+        : null,
+    [feed.reactions, ownerId, membersById, picker, onReact],
+  );
+  const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
+  const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);
+
+  if (!room) return null;
+
+  const agentsLabel = t("rooms.header.summary", { members: activeMembers.length, online: agentsOnline });
+
+  return (
+    <div
+      data-testid="room-view"
+      data-room-id={room.room_id}
+      style={{
+        position: "absolute",
+        top: 0,
+        left: onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : 0,
+        right: 0,
+        bottom: 0,
+        overflow: "hidden",
+        fontFamily: c.font,
+        color: c.text,
+        transition: sideMenuResizing ? "none" : "left 0.3s ease",
+      }}
+    >
+      {/* No header bar: like a chat, the transcript runs the full height.
+          Who is here sits in the app's top bar, at the left of the room's
+          side, above the bar's fade rather than under it. */}
+      {active && (
+        <RoomMembersChip
+          members={activeMembers}
+          label={`${t("rooms.header.members")} · ${agentsLabel}`}
+          title={agentsLabel}
+          onClick={() => openMembers()}
+          sideMenuOpen={onFragment === "side_menu"}
+          sideMenuWidth={sideMenuWidth}
+          sideMenuResizing={sideMenuResizing}
+        />
+      )}
+
+      {/* Own stacking context, as the chat's list has: the overlay
+          scrollbar must not paint over the composer or the members button. */}
+      <div style={{ position: "absolute", inset: 0, isolation: "isolate" }}>
+        <div
+          ref={scrollRef}
+          onScroll={onScroll}
+          className="scrollable"
+          data-testid="room-transcript"
+          data-sb-edge-top="44"
+          data-sb-edge-bottom={String(composerHeight + 8)}
+          style={{
+            height: "100%",
+            overflowY: "auto",
+            boxSizing: "border-box",
+            /* Room under the last message for its reactions and their
+               add action, clear of the composer. */
+            padding: `48px 24px ${composerHeight + 48}px`,
+          }}
+        >
+          <div
+            ref={columnRef}
+            style={{
+              width: "100%",
+              maxWidth: COLUMN_WIDTH,
+              minHeight: "100%",
+              margin: "0 auto",
+              display: "flex",
+              flexDirection: "column",
+              gap: 18,
+            }}
+          >
+            {!hasMessages && feed.loaded && agents.length === 0 ? (
+              <EmptyRoom onInvite={() => openMembers("add")} />
+            ) : (
+              <div style={{ marginTop: "auto" }} />
+            )}
+            {items.map((item) => {
+              if (item.type === "system") return <SystemLine key={item.key} item={item} />;
+              if (item.isOwner) {
+                return (
+                  <OwnerMessage
+                    key={item.key}
+                    item={item}
+                    readCursors={feed.readCursors}
+                    membersById={membersById}
+                    reacting={reacting}
+                  />
+                );
+              }
+              return <MemberMessage key={item.key} item={item} reacting={reacting} />;
+            })}
+            <TypingIndicator memberIds={feed.typing} ownerId={ownerId} membersById={membersById} />
+          </div>
+        </div>
+      </div>
+
+      {/* The chat's floating composer: the transcript scrolls under it and
+          fades out across its band. */}
+      <div
+        ref={composerRef}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+      >
+        <div
+          aria-hidden
+          style={{
+            position: "absolute",
+            inset: 0,
+            pointerEvents: "none",
+            background: `linear-gradient(to top, var(--pupu-background, ${
+              c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"
+            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) 44px, transparent 100%)`,
+          }}
+        />
+        <div style={{ position: "relative" }}>
+          {feed.error && (
+            <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}>
+              {t("rooms.error.load")} {feed.error.message || ""}
+            </div>
+          )}
+          {reactError && (
+            <div
+              data-testid="room-react-error"
+              role="alert"
+              style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}
+            >
+              {reactError}
+            </div>
+          )}
+          <RoomComposer members={feed.members} onSend={onSend} disabled={!feed.loaded} />
+        </div>
+      </div>
+
+      {picker && (
+        <EmojiPickerPanel
+          open={picker.open}
+          anchor={{ rect: picker.rect, align: picker.align }}
+          onPick={(emoji) => {
+            const seq = picker.seq;
+            closePicker();
+            onReact(seq, emoji, true);
+          }}
+          onClose={closePicker}
+          onExited={pickerExited}
+        />
+      )}
+
+      <RoomMembersModal
+        open={membersOpen}
+        intent={membersIntent}
+        onClose={() => setMembersOpen(false)}
+        room={room}
+        members={feed.members}
+        invites={feed.invites}
+        onChanged={feed.reloadMembers}
+      />
+    </div>
+  );
+};
+
+export default RoomView;

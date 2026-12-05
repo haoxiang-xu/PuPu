@@ -180,6 +180,7 @@ npm run build:electron:linux       # Linux
 | [Flask Endpoints](api-reference/flask-endpoints.md) | All HTTP routes on the Python sidecar |
 | [IPC Channels](api-reference/ipc-channels.md) | All Electron IPC channels and patterns |
 | [Window APIs](api-reference/window-apis.md) | All `window.*API` bridges exposed to React |
+| [Agent Bridge v1](api-reference/agent-bridge-v1.md) | Local HTTP API for external agents in multi-participant rooms |
 | [Frontend API Facades](api-reference/frontend-api-facades.md) | `api.unchain.js`, `api.ollama.js`, `api.system.js` |
 | **[Features](features/)** | |
 | [Character System](features/character-system.md) | Personas, schedules, avatars, seeding, import/export |

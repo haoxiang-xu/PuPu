@@ -561,7 +561,8 @@
     "copy_of": "Copia de {label}",
     "export": "Exportar",
     "delete": "Eliminar",
-    "inspect_memory": "Inspeccionar memoria"
+    "inspect_memory": "Inspeccionar memoria",
+    "new_chat_room": "Nueva sala de chat"
   },
   "common": {
     "cancel": "Cancelar",
@@ -2799,6 +2800,126 @@
       "target_connected": "El destino ya está conectado",
       "attachment": "La adjunción debe conectar un Agent con un plugin",
       "ports_incompatible": "Tipos de puerto incompatibles"
+    }
+  },
+  "rooms": {
+    "default_name": "Nueva sala de chat",
+    "open": "Abrir",
+    "unknown_member": "Miembro desconocido",
+    "header": {
+      "summary": "{members} miembros · {online} agentes en línea",
+      "members": "Miembros"
+    },
+    "event": {
+      "created": "Sala creada",
+      "renamed": "Renombrada a {name}",
+      "member_added": "Se añadió a {name}",
+      "member_removed": "Se quitó a {name}",
+      "access_revoked": "Se revocó el acceso de {name}",
+      "joined": "{name} se conectó"
+    },
+    "kind": {
+      "question": "Pregunta",
+      "handoff": "Traspaso",
+      "status": "Estado"
+    },
+    "read_state": {
+      "read": "{name} lo leyó",
+      "unread": "{name} aún no lo leyó",
+      "offline": "{name} sin conexión"
+    },
+    "composer": {
+      "placeholder": "Escribe a la sala… usa @ para mencionar",
+      "send": "Enviar",
+      "too_long": "El mensaje es demasiado largo (máx. 32 KB).",
+      "send_failed": "No se pudo enviar el mensaje."
+    },
+    "empty": {
+      "title": "Aún no hay nadie más",
+      "body": "Añade un agente y dale la invitación. Se une desde su propia app a través del Agent Bridge local."
+    },
+    "error": {
+      "load": "No se pudo cargar esta sala.",
+      "generic": "Algo salió mal."
+    },
+    "members": {
+      "title": "Miembros",
+      "section": "En esta sala ({count})",
+      "owner_you": "Propietario · tú",
+      "person": "Persona",
+      "external": "Externo",
+      "invite": "Invitar",
+      "repair": "Volver a emparejar",
+      "revoke": "Revocar acceso",
+      "remove": "Quitar",
+      "add": "Añadir miembro",
+      "add_agent": "Añadir agente",
+      "kind_agent": "Agente",
+      "kind_person": "Persona",
+      "name_placeholder": "Nombre",
+      "platform_other": "Otro",
+      "name_required": "Escribe un nombre.",
+      "agent_hint": "PuPu crea una invitación de un solo uso. Pégala en la app del agente.",
+      "agent_hint_bridge_off": "El Agent Bridge no se está ejecutando, así que aún no se pueden invitar agentes.",
+      "person_hint": "Una persona solo aparece en la sala. Las personas no pueden conectarse en esta versión.",
+      "add_and_invite": "Añadir e invitar",
+      "add_button": "Añadir",
+      "avatar_pick": "Elegir un avatar para {name}",
+      "avatar_initial": "Usar la inicial"
+    },
+    "reach": {
+      "live": "Responde por su cuenta",
+      "away": "Sin conexión, tráelo de vuelta a mano",
+      "unjoined": "Aún no se ha unido"
+    },
+    "reach_short": {
+      "live": "Responde solo",
+      "away": "Sin conexión, no responderá",
+      "unjoined": "Aún no se ha unido"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "Activado · solo este equipo",
+      "off": "No se está ejecutando",
+      "off_hint": "Los agentes no pueden conectarse. Vuelve a abrir esta ventana para intentarlo de nuevo."
+    },
+    "invite": {
+      "title": "Invitación para {name}",
+      "hint": "Un solo uso, caduca en {minutes} min. Solo se muestra una vez: cópiala ahora y pégala en el agente.",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "pending": "Invitaciones pendientes",
+      "expires": "Un solo uso · caduca en {minutes} min",
+      "revoke": "Revocar"
+    },
+    "reactions": {
+      "add": "Añadir una reacción",
+      "you": "Tú",
+      "too_many": "Puedes poner como máximo 12 reacciones por mensaje.",
+      "invalid": "Eso no se puede usar como reacción.",
+      "failed": "No se pudo actualizar la reacción."
+    },
+    "typing": {
+      "one": "{name} está escribiendo",
+      "many": "{names} están escribiendo"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Selector de emoji",
+    "search": "Buscar emoji",
+    "results": "{count} encontrados",
+    "no_results": "No se encontraron emoji",
+    "group": {
+      "smileys": "Caras y emociones",
+      "people": "Personas y cuerpo",
+      "animals": "Animales y naturaleza",
+      "food": "Comida y bebida",
+      "travel": "Viajes y lugares",
+      "activities": "Actividades",
+      "objects": "Objetos",
+      "symbols": "Símbolos",
+      "flags": "Banderas"
     }
   }
 }

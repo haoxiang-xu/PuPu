@@ -57,6 +57,9 @@ const CommandPalettePanel = ({
   onOrganize = null,
   organizeLabel = "",
   visibleRowCount = 0,
+  /* The header's word: what the rows are. The "@" member picker of a chat
+     room (#556) borrows this palette and says MEMBERS. */
+  hintLabel = "COMMANDS",
   isDark = false,
   surfaceBg,
   children,
@@ -361,7 +364,7 @@ const CommandPalettePanel = ({
                 WebkitUserSelect: "none",
               }}
             >
-              {onOrganize ? "COMMANDS · ↑↓ · ⏎" : "COMMANDS · ↑↓ · ⏎ · esc"}
+              {onOrganize ? `${hintLabel} · ↑↓ · ⏎` : `${hintLabel} · ↑↓ · ⏎ · esc`}
             </span>
             {onOrganize ? (
               /* The header is pointer-events:none (it is decorative — the

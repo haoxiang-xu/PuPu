@@ -1,0 +1,67 @@
+const { CHANNELS } = require("../../shared/channels");
+
+const ROOM_IPC_SCHEMA = "pupu.room.v1";
+
+// window.roomAPI — the renderer's only path to rooms (#556 BC-001). Every call
+// is wrapped in a "pupu.room.v1" envelope; Main validates it strictly and
+// answers { ok, value } or { ok: false, error: { code, message } }.
+const createRoomBridge = (ipcRenderer) => {
+  if (!ipcRenderer) {
+    throw new Error("createRoomBridge: ipcRenderer is required");
+  }
+
+  const call = (channel, args = {}) =>
+    ipcRenderer
+      .invoke(channel, { schema: ROOM_IPC_SCHEMA, ...args })
+      .then((response) => {
+        if (response && response.ok === true) return response.value;
+        const error = new Error(
+          response?.error?.message || "Room operation failed",
+        );
+        error.code = response?.error?.code || "room_ipc_failed";
+        throw error;
+      });
+
+  const R = CHANNELS.ROOM;
+  return {
+    listRooms: () => call(R.LIST_ROOMS),
+    createRoom: ({ name, owner_display_name } = {}) =>
+      call(R.CREATE_ROOM, {
+        name,
+        ...(owner_display_name === undefined ? {} : { owner_display_name }),
+      }),
+    renameRoom: (room_id, name) => call(R.RENAME_ROOM, { room_id, name }),
+    deleteRoom: (room_id) => call(R.DELETE_ROOM, { room_id }),
+    listMembers: (room_id) => call(R.LIST_MEMBERS, { room_id }),
+    addMember: (room_id, member) => call(R.ADD_MEMBER, { room_id, member }),
+    updateMember: (room_id, member_id, changes) =>
+      call(R.UPDATE_MEMBER, { room_id, member_id, changes }),
+    removeMember: (room_id, member_id) =>
+      call(R.REMOVE_MEMBER, { room_id, member_id }),
+    revokeMemberAccess: (room_id, member_id) =>
+      call(R.REVOKE_MEMBER_ACCESS, { room_id, member_id }),
+    issueInvite: (room_id, member_id, options = {}) =>
+      call(R.ISSUE_INVITE, {
+        room_id,
+        member_id,
+        ...(options.ttl_ms === undefined ? {} : { ttl_ms: options.ttl_ms }),
+      }),
+    listInvites: (room_id) => call(R.LIST_INVITES, { room_id }),
+    revokeInvite: (room_id, invite_id) =>
+      call(R.REVOKE_INVITE, { room_id, invite_id }),
+    postMessage: (room_id, message) => call(R.POST_MESSAGE, { room_id, message }),
+    readEvents: (room_id, { after, limit } = {}) =>
+      call(R.READ_EVENTS, {
+        room_id,
+        ...(after === undefined ? {} : { after }),
+        ...(limit === undefined ? {} : { limit }),
+      }),
+    react: (room_id, { seq, emoji, on = true } = {}) =>
+      call(R.REACT, { room_id, reaction: { seq, emoji, on } }),
+    listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
+    getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
+    setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),
+  };
+};
+
+module.exports = { createRoomBridge, ROOM_IPC_SCHEMA };

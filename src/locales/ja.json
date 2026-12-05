@@ -561,7 +561,8 @@
     "copy_of": "{label} のコピー",
     "export": "エクスポート",
     "delete": "削除",
-    "inspect_memory": "メモリを確認"
+    "inspect_memory": "メモリを確認",
+    "new_chat_room": "新しいチャットルーム"
   },
   "common": {
     "cancel": "キャンセル",
@@ -2799,6 +2800,126 @@
       "target_connected": "接続先は既に接続されています",
       "attachment": "接続には Agent とプラグインを指定する必要があります",
       "ports_incompatible": "ポートの種類に互換性がありません"
+    }
+  },
+  "rooms": {
+    "default_name": "新しいチャットルーム",
+    "open": "開く",
+    "unknown_member": "不明なメンバー",
+    "header": {
+      "summary": "メンバー {members} 人 · エージェント {online} 件オンライン",
+      "members": "メンバー"
+    },
+    "event": {
+      "created": "ルームを作成しました",
+      "renamed": "{name} に名前を変更しました",
+      "member_added": "{name} を追加しました",
+      "member_removed": "{name} を削除しました",
+      "access_revoked": "{name} のアクセスを取り消しました",
+      "joined": "{name} が接続しました"
+    },
+    "kind": {
+      "question": "質問",
+      "handoff": "引き継ぎ",
+      "status": "ステータス"
+    },
+    "read_state": {
+      "read": "{name} 既読",
+      "unread": "{name} 未読",
+      "offline": "{name} オフライン"
+    },
+    "composer": {
+      "placeholder": "ルームにメッセージ… @ でメンション",
+      "send": "送信",
+      "too_long": "メッセージが長すぎます（最大 32 KB）。",
+      "send_failed": "メッセージを送信できませんでした。"
+    },
+    "empty": {
+      "title": "まだ他に誰もいません",
+      "body": "エージェントを追加して招待を渡してください。エージェントは自分のアプリからローカルの Agent Bridge 経由で参加します。"
+    },
+    "error": {
+      "load": "このルームを読み込めませんでした。",
+      "generic": "問題が発生しました。"
+    },
+    "members": {
+      "title": "メンバー",
+      "section": "このルーム（{count}）",
+      "owner_you": "オーナー · あなた",
+      "person": "人",
+      "external": "外部",
+      "invite": "招待",
+      "repair": "再ペアリング",
+      "revoke": "アクセスを取り消す",
+      "remove": "削除",
+      "add": "メンバーを追加",
+      "add_agent": "エージェントを追加",
+      "kind_agent": "エージェント",
+      "kind_person": "人",
+      "name_placeholder": "名前",
+      "platform_other": "その他",
+      "name_required": "名前を入力してください。",
+      "agent_hint": "PuPu が一度だけ使える招待を作成します。エージェントのアプリに貼り付けてください。",
+      "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
+      "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
+      "add_and_invite": "追加して招待",
+      "add_button": "追加",
+      "avatar_pick": "{name} のアバターを選ぶ",
+      "avatar_initial": "イニシャルを使う"
+    },
+    "reach": {
+      "live": "オンライン・自動で返信",
+      "away": "オフライン・手動で呼び戻す必要あり",
+      "unjoined": "未参加"
+    },
+    "reach_short": {
+      "live": "自動で返信",
+      "away": "オフライン・返信しません",
+      "unjoined": "未参加"
+    },
+    "bridge": {
+      "title": "Agent Bridge",
+      "on": "オン · このコンピュータのみ",
+      "off": "停止中",
+      "off_hint": "エージェントは接続できません。このウィンドウを開き直すと再試行します。"
+    },
+    "invite": {
+      "title": "{name} への招待",
+      "hint": "一度だけ使用でき、{minutes} 分後に期限切れになります。表示は一度だけなので、今コピーしてエージェントに貼り付けてください。",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "pending": "未使用の招待",
+      "expires": "一回限り · {minutes} 分後に期限切れ",
+      "revoke": "取り消す"
+    },
+    "reactions": {
+      "add": "リアクションを追加",
+      "you": "あなた",
+      "too_many": "1 つのメッセージに付けられるリアクションは 12 個までです。",
+      "invalid": "これはリアクションに使えません。",
+      "failed": "リアクションを更新できませんでした。"
+    },
+    "typing": {
+      "one": "{name} が入力中",
+      "many": "{names} が入力中"
+    }
+  },
+  "emoji": {
+    "button": "絵文字",
+    "picker": "絵文字の選択",
+    "search": "絵文字を検索",
+    "results": "{count} 件",
+    "no_results": "絵文字が見つかりません",
+    "group": {
+      "smileys": "スマイリーと感情",
+      "people": "人と体",
+      "animals": "動物と自然",
+      "food": "食べ物と飲み物",
+      "travel": "旅行と場所",
+      "activities": "アクティビティ",
+      "objects": "物",
+      "symbols": "記号",
+      "flags": "旗"
     }
   }
 }
