@@ -2903,6 +2903,10 @@
     "typing": {
       "one": "{name} 님이 입력 중",
       "many": "{names} 님이 입력 중"
+    },
+    "mention": {
+      "all": "모두",
+      "all_hint": "방의 모든 멤버 ({count})"
     }
   },
   "emoji": {

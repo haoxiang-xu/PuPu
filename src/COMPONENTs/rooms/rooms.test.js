@@ -16,10 +16,11 @@ import {
 import {
   buildTranscript,
   mentionReadState,
+  MENTION_LIMIT,
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
-import { AVATAR_CHOICE_COUNT, RoomAvatar, agentReach, memberAvatar } from "./room_atoms";
+import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, memberAvatar } from "./room_atoms";
 import { beamFace } from "./room_beam_avatar";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
@@ -114,6 +115,23 @@ describe("room transcript", () => {
     expect(mentionsInText("@Codex reviewer and @Hao and @Gone", members)).toEqual(["mem_cr"]);
     expect(mentionsInText("@Codex reviewer @Codex", members).sort()).toEqual(["mem_c", "mem_cr"]);
     expect(mentionsInText("no mention", members)).toEqual([]);
+  });
+
+  test("@all mentions every active non-owner, in English or the menu's word, up to the cap", () => {
+    const members = [owner, codex, codexReviewer, gone];
+    const all = ["@all", "@所有人"];
+    expect(mentionsInText("@all please look", members, all).sort()).toEqual(["mem_c", "mem_cr"]);
+    expect(mentionsInText("@所有人 看一下", members, all).sort()).toEqual(["mem_c", "mem_cr"]);
+    // Without the tokens "@all" is plain text.
+    expect(mentionsInText("@all please look", members)).toEqual([]);
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...codex, member_id: `mem_${i}`, display_name: `A${i}` }));
+    expect(mentionsInText("@all", [owner, ...many], all)).toHaveLength(MENTION_LIMIT);
+  });
+
+  test("a message that mentions anyone highlights @all too", () => {
+    render(<RoomRichText text="@all hi @Codex" mentionNames={["Codex"]} />);
+    expect(screen.getByText("@all").style.background).not.toBe("");
+    expect(screen.getByText("@Codex").style.background).not.toBe("");
   });
 });
 

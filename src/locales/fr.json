@@ -2903,6 +2903,10 @@
     "typing": {
       "one": "{name} écrit",
       "many": "{names} écrivent"
+    },
+    "mention": {
+      "all": "tous",
+      "all_hint": "Tout le monde dans la salle ({count})"
     }
   },
   "emoji": {

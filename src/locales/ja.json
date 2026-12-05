@@ -2903,6 +2903,10 @@
     "typing": {
       "one": "{name} が入力中",
       "many": "{names} が入力中"
+    },
+    "mention": {
+      "all": "全員",
+      "all_hint": "ルームの全員（{count}）"
     }
   },
   "emoji": {

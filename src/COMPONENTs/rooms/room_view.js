@@ -271,11 +271,28 @@ const RoomComposer = ({ members, onSend, disabled }) => {
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  const mentionItems = useMemo(
-    () =>
-      members
-        .filter((m) => m.status === "active" && m.role !== "owner")
-        .map((m) => ({
+  // "@all" always works; the menu offers it in the user's language too.
+  const allWord = t("rooms.mention.all");
+  const allTokens = useMemo(() => Array.from(new Set(["@all", `@${allWord}`])), [allWord]);
+  const mentionItems = useMemo(() => {
+    const others = members.filter((m) => m.status === "active" && m.role !== "owner");
+    const everyone = others.length > 1
+      ? [{
+          name: `@${allWord}`,
+          description: t("rooms.mention.all_hint", { count: others.length }),
+          renderIcon: (size) => (
+            <span
+              data-testid="room-mention-all"
+              style={{ width: size, height: size, display: "flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <Icon src="at" style={{ width: size * 0.8, height: size * 0.8 }} />
+            </span>
+          ),
+        }]
+      : [];
+    return [
+      ...everyone,
+      ...others.map((m) => ({
           name: `@${m.display_name}`,
           /* An agent says whether it will answer the @ by itself, so the
              owner knows before mentioning it that one has to be fetched.
@@ -286,8 +303,8 @@ const RoomComposer = ({ members, onSend, disabled }) => {
               : t("rooms.members.kind_person"),
           renderIcon: (size) => <RoomAvatar member={m} size={size} />,
         })),
-    [members, t],
-  );
+    ];
+  }, [members, t, allWord]);
 
   const onChange = (nextValue) => {
     setValue(nextValue);
@@ -313,7 +330,7 @@ const RoomComposer = ({ members, onSend, disabled }) => {
     // composer empties in the same frame, as a chat's does.
     setValue("");
     try {
-      await onSend({ text, mentions: mentionsInText(text, members), clientMessageId });
+      await onSend({ text, mentions: mentionsInText(text, members, allTokens), clientMessageId });
       if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
     } catch (err) {
       // The row is withdrawn; the draft comes back unless a new one was

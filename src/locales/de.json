@@ -2903,6 +2903,10 @@
     "typing": {
       "one": "{name} schreibt",
       "many": "{names} schreiben"
+    },
+    "mention": {
+      "all": "alle",
+      "all_hint": "Alle im Raum ({count})"
     }
   },
   "emoji": {

@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import {
   CONTROL_RADIUS,
   fill,
@@ -229,10 +230,18 @@ export const RoomTag = ({ children, tone }) => {
 
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/* A message's text with each "@Name" of a mentioned member highlighted. */
+/* A message's text with each "@Name" of a mentioned member highlighted,
+   and "@all" (in English or the user's language) when it mentions anyone. */
 export const RoomRichText = ({ text, mentionNames = [] }) => {
   const c = useRoomPalette();
-  const tokens = mentionNames.filter(Boolean).map((n) => `@${n}`);
+  const { t } = useTranslation();
+  const names = mentionNames.filter(Boolean);
+  const tokens = Array.from(
+    new Set([
+      ...names.map((n) => `@${n}`),
+      ...(names.length ? ["@all", `@${t("rooms.mention.all")}`] : []),
+    ]),
+  );
   if (!tokens.length) return renderFluentEmoji(text);
   const parts = String(text).split(
     new RegExp(`(${tokens.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`),

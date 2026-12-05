@@ -146,11 +146,17 @@ export const mentionReadState = ({ item, readCursors = {}, membersById = {} }) =
 /* Mentions in a draft: each active member other than the owner whose
    "@Name" appears in the text. Longest names first, so "@Ann Lee" is not
    also counted as "@Ann". */
-export const mentionsInText = (text, members = []) => {
+/* "@all" (or the localized word the menu offers) mentions every active
+   member but the owner, up to the Bridge's cap on mentions per message. */
+export const MENTION_LIMIT = 20;
+export const mentionsInText = (text, members = [], allTokens = []) => {
   const body = String(text || "");
   const candidates = members
     .filter((m) => m.status === "active" && m.role !== "owner")
     .sort((a, b) => b.display_name.length - a.display_name.length);
+  if (allTokens.some((token) => token && body.includes(token))) {
+    return candidates.slice(0, MENTION_LIMIT).map((m) => m.member_id);
+  }
   const found = [];
   let rest = body;
   for (const m of candidates) {

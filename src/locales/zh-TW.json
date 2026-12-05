@@ -2903,6 +2903,10 @@
     "typing": {
       "one": "{name} 正在輸入",
       "many": "{names} 正在輸入"
+    },
+    "mention": {
+      "all": "所有人",
+      "all_hint": "房間裡的所有成員（{count}）"
     }
   },
   "emoji": {
