@@ -24,7 +24,7 @@ if (!globalThis.crypto?.getRandomValues) {
 }
 
 // ResizeObserver mock — jsdom doesn't implement it; GradientSlider (color_picker) needs it
-if (!window.ResizeObserver) {
+if (typeof window !== "undefined" && !window.ResizeObserver) {
   class MockResizeObserver {
     observe() {}
     unobserve() {}

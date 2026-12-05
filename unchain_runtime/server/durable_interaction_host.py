@@ -641,6 +641,7 @@ def _write_json_atomically(path: Path, payload: dict[str, Any]) -> None:
         try:
             temporary.unlink(missing_ok=True)
         except OSError:
+            # Best-effort cleanup; the temp file is normally already replaced.
             pass
 
 
@@ -1377,6 +1378,7 @@ def clear_resume_context(session_id: str, run_id: str) -> bool:
         try:
             path.parent.rmdir()
         except OSError:
+            # The directory is not empty or already gone; leave it.
             pass
         return existed
     except (DurableInteractionHostError, OSError):
@@ -2136,6 +2138,7 @@ def clear_execution_attempt_binding(session_id: str, attempt_id: str) -> bool:
         try:
             path.parent.rmdir()
         except OSError:
+            # The directory is not empty or already gone; leave it.
             pass
         return existed
     except (DurableInteractionHostError, OSError):

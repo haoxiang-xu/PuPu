@@ -288,6 +288,18 @@ jobs:
             mac-*) SIDECAR_BINARY="unchain_runtime/dist/macos/unchain-server" ;;
             linux) SIDECAR_BINARY="unchain_runtime/dist/linux/unchain-server" ;;
           esac
+          node scripts/release-qa/verify-packaged-crypto.mjs \
+            --binary "$SIDECAR_BINARY" \
+            --artifact "$UNCHAIN_ARTIFACT_PATH" \
+            --evidence "$UNCHAIN_ARTIFACT_EVIDENCE_PATH" \
+            --target "${{ inputs.target_id }}" \
+            --out packaged-crypto-runtime-proof.json
+          node scripts/release-qa/verify-packaged-mcp-node.mjs \
+            --package-root dist \
+            --artifact "$UNCHAIN_ARTIFACT_PATH" \
+            --evidence "$UNCHAIN_ARTIFACT_EVIDENCE_PATH" \
+            --target "${{ inputs.target_id }}" \
+            --out packaged-mcp-node-security-proof.json
           node scripts/release-qa/package-sidecar-smoke.mjs \
             --binary "$SIDECAR_BINARY" \
             --artifact "$UNCHAIN_ARTIFACT_PATH" \
@@ -397,7 +409,12 @@ jobs:
               spctl --assess --type execute --verbose=4 "$APP_PATH"
               ;;
             windows)
-              node -e 'const fs=require("fs"); const evidence=JSON.parse(fs.readFileSync("windows-signing-evidence.v1.json", "utf8")); const expected=["resources\\mcp_runtime\\python\\DLLs\\tcl86t.dll","resources\\mcp_runtime\\python\\DLLs\\tk86t.dll"]; if (evidence.schema !== "pupu.windows-release-candidate-signing.v1" || evidence.status !== "passed" || evidence.target_id !== "windows-x64" || evidence.installer_file_count !== 1 || !Array.isArray(evidence.signed_files) || evidence.signed_files.length !== evidence.signable_payload_file_count + 1 || JSON.stringify(evidence.unsigned_payload_exceptions.map((item) => item.path).sort()) !== JSON.stringify(expected)) { throw new Error("Windows signing evidence is incomplete or has an unexpected exception set"); }'
+              node scripts/release-qa/windows-release-candidate-signing.mjs \
+                --evidence windows-signing-evidence.v1.json \
+                --installer "dist/PuPu-$QA_VERSION-windows-x64-setup.exe" \
+                --version "$QA_VERSION" \
+                --run-id "$GITHUB_RUN_ID" \
+                --commit "$GITHUB_SHA"
               ;;
             linux)
               echo "Linux x64 has no code-signing/notarization contract in v0.1.10"
@@ -413,7 +430,7 @@ jobs:
           QA_PLATFORM_COMMAND: ${{ steps.package.outputs.command }}
           QA_UNCHAIN_ARTIFACT_EVIDENCE_PATH: ${{ steps.artifact_verify.outputs.evidence_path }}
           QA_REQUIRED_CHECKS_JSON: '${{ inputs.target_id == ''windows-x64'' && ''["Unchain artifact continuity","packaged sidecar protocol smoke","packaged Windows Vault supervisor containment"]'' || ''["Unchain artifact continuity","packaged sidecar protocol smoke"]'' }}'
-          QA_ARTIFACT_GLOBS_JSON: '["dist/**/*","unchain_runtime/dist/**/*","packaged-sidecar-smoke.json","packaged-vault-supervisor.json","windows-signing-evidence.v1.json"]'
+          QA_ARTIFACT_GLOBS_JSON: '["dist/**/*","unchain_runtime/dist/**/*","packaged-sidecar-smoke.json","packaged-crypto-runtime-proof.json","packaged-mcp-node-security-proof.json","packaged-vault-supervisor.json","windows-signing-evidence.v1.json"]'
           QA_CHECKS_JSON: |
             [
               {"name":"Unchain artifact continuity","command":"node scripts/release-qa/verify-unchain-artifact.mjs","outcome":"${{ steps.artifact_verify.outcome }}","executed_tests":${{ steps.artifact_verify.outputs.executed_tests || 0 }}},
@@ -453,6 +470,10 @@ jobs:
           path: |
             pupu/dist/**/*
             pupu/unchain_runtime/dist/**/*
+            pupu/packaged-crypto-runtime-proof.json
+            pupu/packaged-mcp-node-security-proof.json
+            pupu/unchain_runtime/build/crypto-runtime-proof.json*
+            pupu/unchain_runtime/build/intel-crypto/crypto-build-evidence.json
             pupu/windows-signing-evidence.v1.json
 
       - name: Enforce package build result

@@ -451,6 +451,7 @@ def _toolkit_registry(
             _UnchainTool = resolved_tool
             _UnchainToolkit = resolved_toolkit
         except (ImportError, ModuleNotFoundError):
+            # The optional production runtime is absent; keep the fallbacks.
             pass
     toolkit: Any
     if _UnchainToolkit is not None and _UnchainTool is not None:

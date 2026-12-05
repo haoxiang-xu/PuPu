@@ -4,6 +4,8 @@ import copy
 import os
 from typing import Any
 
+import character_defaults
+
 
 def _root():
     import character_store as root_module
@@ -70,7 +72,7 @@ def get_character_avatar_asset(character_id: str) -> dict[str, str] | None:
                     mime_type = root._AVATAR_MIME_BY_EXTENSION.get(ext, "application/octet-stream")
                 return {"path": candidate, "mime_type": mime_type}
 
-    seed_avatar_path = root.character_defaults.get_seed_avatar_path(safe_id)
+    seed_avatar_path = character_defaults.get_seed_avatar_path(safe_id)
     if seed_avatar_path:
         return {"path": seed_avatar_path, "mime_type": "image/png"}
 

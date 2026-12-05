@@ -33,16 +33,14 @@ describe("feature_flags service", () => {
     }
   });
 
-  test("reads the agent and character flags as disabled by default in development", () => {
+  test("reads the remaining feature flags as disabled by default in development", () => {
     const { readFeatureFlags, isFeatureFlagEnabled } = loadFeatureFlagsModule();
 
     expect(readFeatureFlags()).toEqual({
-      enable_user_access_to_agents: false,
       enable_user_access_to_characters: false,
       enable_custom_model_providers: false,
       enable_computer_use: false,
     });
-    expect(isFeatureFlagEnabled("enable_user_access_to_agents")).toBe(false);
     expect(isFeatureFlagEnabled("enable_user_access_to_characters")).toBe(false);
     expect(isFeatureFlagEnabled("enable_custom_model_providers")).toBe(false);
     expect(isFeatureFlagEnabled("enable_computer_use")).toBe(false);
@@ -55,7 +53,6 @@ describe("feature_flags service", () => {
         feature_flags: {
           format: 2,
           flags: {
-            enable_user_access_to_agents: false,
             enable_user_access_to_characters: false,
           },
         },
@@ -65,7 +62,6 @@ describe("feature_flags service", () => {
     const { readFeatureFlags } = loadFeatureFlagsModule({
       nodeEnv: "production",
       buildFeatureFlagsEnv: JSON.stringify({
-        enable_user_access_to_agents: true,
         enable_user_access_to_characters: true,
         enable_custom_model_providers: true,
         enable_computer_use: true,
@@ -76,7 +72,6 @@ describe("feature_flags service", () => {
     // (even correctly sparse+versioned) overrides above must have zero
     // effect on the resolved flags.
     expect(readFeatureFlags()).toEqual({
-      enable_user_access_to_agents: true,
       enable_user_access_to_characters: true,
       enable_custom_model_providers: true,
       enable_computer_use: true,
@@ -89,7 +84,6 @@ describe("feature_flags service", () => {
       "settings",
       JSON.stringify({
         feature_flags: {
-          enable_user_access_to_agents: false,
           enable_user_access_to_characters: false,
           enable_custom_model_providers: false,
           enable_computer_use: false,
@@ -98,12 +92,11 @@ describe("feature_flags service", () => {
     );
 
     const { readFeatureFlags } = loadFeatureFlagsModule({
-      buildFeatureFlagsEnv: JSON.stringify({ enable_user_access_to_agents: true }),
+      buildFeatureFlagsEnv: JSON.stringify({ enable_user_access_to_characters: true }),
     });
 
     expect(readFeatureFlags()).toEqual({
-      enable_user_access_to_agents: true,
-      enable_user_access_to_characters: false,
+      enable_user_access_to_characters: true,
       enable_custom_model_providers: false,
       enable_computer_use: false,
     });
@@ -147,13 +140,12 @@ describe("feature_flags service", () => {
     );
 
     const resolved = writeFeatureFlags({
-      enable_user_access_to_agents: true,
+      enable_user_access_to_characters: true,
     });
 
     // Public return shape is unchanged: a fully resolved flags object.
     expect(resolved).toEqual({
-      enable_user_access_to_agents: true,
-      enable_user_access_to_characters: false,
+      enable_user_access_to_characters: true,
       enable_custom_model_providers: false,
       enable_computer_use: false,
     });
@@ -166,7 +158,7 @@ describe("feature_flags service", () => {
       feature_flags: {
         format: 2,
         flags: {
-          enable_user_access_to_agents: true,
+          enable_user_access_to_characters: true,
         },
       },
     });
@@ -175,27 +167,26 @@ describe("feature_flags service", () => {
   test("an explicit false override keeps suppressing a build-enabled flag", () => {
     const { writeFeatureFlags, readFeatureFlags, isFeatureFlagEnabled } =
       loadFeatureFlagsModule({
-        buildFeatureFlagsEnv: JSON.stringify({ enable_user_access_to_agents: true }),
+        buildFeatureFlagsEnv: JSON.stringify({ enable_custom_model_providers: true }),
       });
 
-    expect(isFeatureFlagEnabled("enable_user_access_to_agents")).toBe(true);
-    writeFeatureFlags({ enable_user_access_to_agents: false });
+    expect(isFeatureFlagEnabled("enable_custom_model_providers")).toBe(true);
+    writeFeatureFlags({ enable_custom_model_providers: false });
 
-    expect(readFeatureFlags().enable_user_access_to_agents).toBe(false);
-    expect(isFeatureFlagEnabled("enable_user_access_to_agents")).toBe(false);
+    expect(readFeatureFlags().enable_custom_model_providers).toBe(false);
+    expect(isFeatureFlagEnabled("enable_custom_model_providers")).toBe(false);
     // Repeated reads must retain the explicit override.
-    expect(readFeatureFlags().enable_user_access_to_agents).toBe(false);
+    expect(readFeatureFlags().enable_custom_model_providers).toBe(false);
   });
 
   test("two sequential writes of different keys both persist as explicit sparse choices", () => {
     const { writeFeatureFlags, readFeatureFlags } = loadFeatureFlagsModule();
 
-    writeFeatureFlags({ enable_user_access_to_agents: true });
+    writeFeatureFlags({ enable_user_access_to_characters: true });
     writeFeatureFlags({ enable_computer_use: true });
 
     expect(readFeatureFlags()).toEqual({
-      enable_user_access_to_agents: true,
-      enable_user_access_to_characters: false,
+      enable_user_access_to_characters: true,
       enable_custom_model_providers: false,
       enable_computer_use: true,
     });
@@ -204,7 +195,7 @@ describe("feature_flags service", () => {
       feature_flags: {
         format: 2,
         flags: {
-          enable_user_access_to_agents: true,
+          enable_user_access_to_characters: true,
           enable_computer_use: true,
         },
       },
@@ -217,19 +208,18 @@ describe("feature_flags service", () => {
     window.localStorage.setItem("settings", "{not valid json");
 
     expect(readFeatureFlags()).toEqual({
-      enable_user_access_to_agents: false,
       enable_user_access_to_characters: false,
       enable_custom_model_providers: false,
       enable_computer_use: false,
     });
 
-    writeFeatureFlags({ enable_user_access_to_agents: true });
+    writeFeatureFlags({ enable_user_access_to_characters: true });
 
     expect(JSON.parse(window.localStorage.getItem("settings") || "{}")).toEqual({
       feature_flags: {
         format: 2,
         flags: {
-          enable_user_access_to_agents: true,
+          enable_user_access_to_characters: true,
         },
       },
     });
@@ -251,14 +241,12 @@ describe("feature_flags service", () => {
     const unsubscribe = subscribeFeatureFlags(listener);
 
     writeFeatureFlags({
-      enable_user_access_to_agents: true,
       enable_user_access_to_characters: true,
       enable_custom_model_providers: true,
       enable_computer_use: true,
     });
 
     expect(listener).toHaveBeenCalledWith({
-      enable_user_access_to_agents: true,
       enable_user_access_to_characters: true,
       enable_custom_model_providers: true,
       enable_computer_use: true,
@@ -267,12 +255,72 @@ describe("feature_flags service", () => {
     unsubscribe();
 
     writeFeatureFlags({
-      enable_user_access_to_agents: false,
       enable_user_access_to_characters: false,
     });
 
     expect(listener).toHaveBeenCalledTimes(1);
   });
+
+  test.each(
+    ["development", "production"].flatMap((nodeEnv) =>
+      [undefined, true, false].flatMap((storedValue) =>
+        [undefined, true, false].map((buildValue) => ({
+          nodeEnv,
+          storedValue,
+          buildValue,
+        })),
+      ),
+    ),
+  )(
+    "ignores retired Agent access flag in $nodeEnv (stored=$storedValue, build=$buildValue)",
+    ({ nodeEnv, storedValue, buildValue }) => {
+      const storedFlags = { enable_computer_use: true };
+      if (storedValue !== undefined) {
+        storedFlags.enable_user_access_to_agents = storedValue;
+      }
+      const buildFlags = { enable_user_access_to_characters: true };
+      if (buildValue !== undefined) {
+        buildFlags.enable_user_access_to_agents = buildValue;
+      }
+      window.localStorage.setItem(
+        "settings",
+        JSON.stringify({
+          appearance: { theme: "dark_mode" },
+          feature_flags: { format: 2, flags: storedFlags },
+        }),
+      );
+
+      const {
+        FEATURE_FLAG_DEFINITIONS,
+        readFeatureFlags,
+        writeFeatureFlags,
+        isFeatureFlagEnabled,
+      } = loadFeatureFlagsModule({
+        nodeEnv,
+        buildFeatureFlagsEnv: JSON.stringify(buildFlags),
+      });
+
+      expect(FEATURE_FLAG_DEFINITIONS).not.toHaveProperty("enable_user_access_to_agents");
+      expect(readFeatureFlags()).toEqual({
+        enable_user_access_to_characters: true,
+        enable_custom_model_providers: false,
+        enable_computer_use: nodeEnv === "development",
+      });
+      expect(isFeatureFlagEnabled("enable_user_access_to_agents")).toBe(false);
+
+      [true, false].forEach((value) => {
+        expect(writeFeatureFlags({
+          enable_user_access_to_agents: value,
+          enable_custom_model_providers: true,
+        })).not.toHaveProperty("enable_user_access_to_agents");
+        expect(readFeatureFlags()).not.toHaveProperty("enable_user_access_to_agents");
+        const settings = JSON.parse(window.localStorage.getItem("settings"));
+        expect(settings.appearance).toEqual({ theme: "dark_mode" });
+        expect(settings.feature_flags.flags).not.toHaveProperty("enable_user_access_to_agents");
+        expect(settings.feature_flags.flags.enable_custom_model_providers).toBe(true);
+      });
+    },
+  );
 });
 
  test.each([true, false])("retired Memory V2 flag %s is ignored in storage and build defaults", (value) => {

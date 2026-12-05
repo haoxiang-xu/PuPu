@@ -69,6 +69,8 @@ def _write_avatar_file(
                 try:
                     os.remove(previous_path)
                 except Exception:
+                    # A leftover previous avatar is harmless; the record already points
+                    # to the new file.
                     pass
 
     with open(next_path, "wb") as handle:
@@ -95,4 +97,5 @@ def _remove_avatar_file(data_dir: str, avatar: dict[str, Any] | None) -> None:
         try:
             os.remove(target_path)
         except Exception:
+            # A leftover avatar file is harmless; the record is cleared anyway.
             pass

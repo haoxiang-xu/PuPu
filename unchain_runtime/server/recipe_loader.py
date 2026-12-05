@@ -91,6 +91,7 @@ def delete_recipe(name: str) -> None:
         try:
             target.unlink()
         except FileNotFoundError:
+            # Already deleted: removing a missing recipe is a no-op.
             pass
 
 

@@ -71,6 +71,7 @@ def _ttl_seconds() -> int:
             if value > 0:
                 return value
         except ValueError:
+            # Non-numeric override: fall back to the default TTL.
             pass
     return _DEFAULT_TTL_SECONDS
 
@@ -129,6 +130,7 @@ def _safe_unlink(path: Path) -> None:
     try:
         path.unlink()
     except OSError:
+        # Already gone or locked; a later sweep retries the removal.
         pass
 
 

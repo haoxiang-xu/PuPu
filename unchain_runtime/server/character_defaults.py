@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import logging
 import os
@@ -12,9 +13,8 @@ DEFAULT_CHARACTER_SEED_VERSION = 4
 
 _SEEDS_DIR = os.path.join(os.path.dirname(__file__), "character_seeds")
 
-_cache: dict[str, Any] | None = None
 
-
+@functools.lru_cache(maxsize=1)
 def _load_seeds() -> dict[str, Any]:
     """Scan character_seeds/ and load all seed definitions.
 
@@ -26,15 +26,10 @@ def _load_seeds() -> dict[str, Any]:
     Returns ``{ character_id: { spec, self_profile, relationship_profile } }``.
     Results are cached after first call.
     """
-    global _cache
-    if _cache is not None:
-        return _cache
-
     seeds: dict[str, Any] = {}
 
     if not os.path.isdir(_SEEDS_DIR):
         logger.warning("character_seeds directory not found: %s", _SEEDS_DIR)
-        _cache = seeds
         return seeds
 
     for entry in sorted(os.listdir(_SEEDS_DIR)):
@@ -74,7 +69,6 @@ def _load_seeds() -> dict[str, Any]:
 
         seeds[entry] = record
 
-    _cache = seeds
     return seeds
 
 

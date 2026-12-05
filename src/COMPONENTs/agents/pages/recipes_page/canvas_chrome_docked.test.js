@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { DETAIL_HANDLE_ACTIVE_HEIGHT, DETAIL_INSET, DETAIL_RADIUS, DetailChromeContext, FloatingDetailShell } from "./canvas_chrome";
 import { NavigationContext } from "../../../../CONTAINERs/config/context";
+import PanelHeader from "./detail_panel/panel_header";
 
 if (!global.ResizeObserver) global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -66,12 +67,12 @@ test("with the shell's anchor present, the panel is a rounded side menu one ring
   expect(slot.contains(panel)).toBe(true);
   expect(screen.getByTestId("canvas").contains(panel)).toBe(false);
   expect(panel.dataset.docked).toBe("true");
-  /* 8px inside the window's top, right and bottom, with 14px corners; the
-     band is the title bar less that inset, so the content starts where it
-     did */
+  /* 8px inside the window's top, right and bottom, with 14px corners;
+     controls share the header row without a second blank band. */
   expect([DETAIL_INSET, DETAIL_RADIUS]).toEqual([8, 14]);
   expect(panel.style.top).toBe("8px");
-  expect(screen.getByTestId("detail-shell-band").style.height).toBe("42px");
+  expect(screen.getByTestId("detail-shell-band").style.position).toBe("absolute");
+  expect(screen.getByTestId("detail-shell-band").style.height).toBe("24px");
   /* first the frost layer under the content, then the band: the panel
      itself carries no backdrop filter, so a frosted control inside it (the
      Test panel's composer) still blurs what passes behind it */
@@ -102,17 +103,15 @@ test("its resize handle sits inside the panel like the left side menu's, over th
   slot.remove();
 });
 
-test("its close button sits in the title bar band and closes it", () => {
-  const slot = document.createElement("div");
-  document.body.appendChild(slot);
-  const onClose = jest.fn();
-  render(shell(true, slot, onClose));
-  const close = screen.getByTestId("detail-shell-close");
-  expect(slot.contains(close)).toBe(true);
-  expect(screen.getByTestId("detail-shell-band")).toContainElement(close);
-  fireEvent.click(close);
-  expect(onClose).toHaveBeenCalledTimes(1);
-  slot.remove();
+test("the macOS outside toggle closes the panel", () => {
+  withPlatform("darwin", (slot) => {
+    const onClose = jest.fn();
+    render(shell(true, slot, onClose));
+    const close = screen.getByTestId("detail-shell-close");
+    expect(screen.getByTestId("detail-shell").contains(close)).toBe(false);
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });
 
 test("a closed docked panel slides out and shuts itself", () => {
@@ -136,19 +135,83 @@ test("without an anchor it stays the floating card inside the canvas", () => {
   expect(panel.style.borderRadius).toBe("10px");
 });
 
-test.each(["win32", "linux"])("the close button sits in the panel's upper-left corner, clear of the window buttons (%s)", (platform) => {
+test.each(["win32", "linux"])("the outside toggle clears the rendered window controls (%s)", (platform) => {
+  const original = { osInfo: window.osInfo, runtime: window.runtime, windowStateAPI: window.windowStateAPI };
+  window.osInfo = { platform };
+  window.runtime = { isElectron: true };
+  window.windowStateAPI = { windowStateEventHandler() {} };
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  try {
+    render(shell(true, slot, () => {}));
+    const toggle = screen.getByTestId("detail-shell-toggle");
+    const controls = [screen.getByLabelText("Minimize"), screen.getByLabelText("Maximize"), screen.getAllByLabelText("Close")[0]];
+    const controlRow = controls[0].parentElement;
+    const buttonWidth = Number.parseFloat(controls[0].style.width);
+    const gap = Number.parseFloat(controlRow.style.gap);
+    const inset = platform === "linux" ? 12 : 10;
+    const right = 25 + inset + 3 * buttonWidth + 2 * gap;
+    expect(toggle.style.top).toBe("25px");
+    expect(toggle.style.right).toBe(`${right}px`);
+    expect(toggle.style.transform).toBe("translate(50%, -50%)");
+    expect(screen.getByTestId("detail-shell").contains(toggle)).toBe(false);
+    expect(toggle).toContainElement(screen.getByTestId("detail-shell-close"));
+  } finally {
+    slot.remove();
+    window.osInfo = original.osInfo;
+    window.runtime = original.runtime;
+    window.windowStateAPI = original.windowStateAPI;
+  }
+});
+
+test.each(["win32", "linux"])("the outside toggle closes and reopens the docked panel without losing its draft (%s)", (platform) => {
   const original = window.osInfo;
   window.osInfo = { platform };
   const slot = document.createElement("div");
   document.body.appendChild(slot);
-  render(shell(true, slot, () => {}));
-  const holder = screen.getByTestId("detail-shell-close").closest("div[style*='position: absolute']");
-  /* centred in the band, which is now the title bar less the inset */
-  expect(holder.style.top).toBe("50%");
-  expect(holder.style.left).toBe("25px");
-  expect(holder.style.transform).toBe("translate(-50%, -50%)");
-  slot.remove();
-  window.osInfo = original;
+  const onOpen = jest.fn();
+  const onClose = jest.fn();
+  try {
+    function Builder() {
+      const [open, setOpen] = useState(false);
+      const [draft, setDraft] = useState("");
+      return shell(open, slot, () => { onClose(); setOpen(false); }, "agents", (
+        <input aria-label="Builder draft" value={draft} onChange={(event) => setDraft(event.target.value)} />
+      ), () => { onOpen(); setOpen(true); });
+    }
+
+    render(<Builder />);
+    const panel = screen.getByTestId("detail-shell");
+    expect(panel).toHaveAttribute("inert");
+    expect(panel).toHaveAttribute("aria-hidden", "true");
+    const closedToggle = screen.getByTestId("detail-shell-toggle");
+    expect(panel.contains(closedToggle)).toBe(false);
+    fireEvent.click(screen.getByTestId("detail-shell-open"));
+    expect(screen.getByTestId("detail-shell-toggle")).toBe(closedToggle);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("textbox", { name: "Builder draft" })).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox", { name: "Builder draft" }), { target: { value: "unsaved builder draft" } });
+
+    fireEvent.click(screen.getByTestId("detail-shell-close"));
+    expect(screen.getByTestId("detail-shell-toggle")).toBe(closedToggle);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(panel).toHaveAttribute("inert");
+    expect(screen.getByTestId("detail-shell-toggle")).toBe(closedToggle);
+    fireEvent.click(screen.getByTestId("detail-shell-open"));
+    expect(screen.getByTestId("detail-shell-toggle")).toBe(closedToggle);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole("textbox", { name: "Builder draft" })).toHaveValue("unsaved builder draft");
+  } finally {
+    slot.remove();
+    window.osInfo = original;
+  }
+});
+
+test("a non-Electron presentation keeps the outside toggle at the window edge", () => {
+  withPlatform("win32", (slot) => {
+    render(shell(false, slot, () => {}, "agents", undefined, () => {}));
+    expect(screen.getByTestId("detail-shell-toggle").style.right).toBe("25px");
+  });
 });
 
 test("on macOS the toggle is one element at the right edge, outside the panel, open or closed", () => {
@@ -199,6 +262,36 @@ function TitleRowProbe() {
   return <span data-testid="title-row">{titleRow ? `in-row:${titleRow.toggleReserve}` : "below"}</span>;
 }
 
+test.each(["win32", "linux"])("the open header keeps native dragging away from its window actions (%s)", (platform) => {
+  const originalRuntime = window.runtime;
+  const originalAPI = window.windowStateAPI;
+  const sendAction = jest.fn();
+  window.runtime = { isElectron: true };
+  window.windowStateAPI = { windowStateEventHandler: sendAction };
+  try {
+    withPlatform(platform, (slot) => {
+      render(shell(true, slot, () => {}, "agents", (
+        <PanelHeader icon="play" title="Test" subtitle="Workflow" isDark={false}
+          toggleRowAction={<button type="button">Run</button>} />
+      )));
+      const header = screen.getByTestId("recipe-detail-panel-header");
+      // Native drag regions ignore DOM hit testing and z-index: a later
+      // full-header drag rectangle must not restore dragging over buttons.
+      expect(header.style.WebkitAppRegion).toBe("no-drag");
+      const dragBoxes = [...header.querySelectorAll("div")].filter((node) => node.style.WebkitAppRegion === "drag");
+      expect(dragBoxes).toHaveLength(2);
+      dragBoxes.forEach((node) => expect(node.querySelector("button")).toBeNull());
+      expect(screen.getByTestId("recipe-detail-panel-header-toggle-row-action").style.WebkitAppRegion).toBe("no-drag");
+      const panel = within(screen.getByTestId("detail-shell"));
+      ["Minimize", "Maximize", "Close"].forEach((name) => fireEvent.click(panel.getByRole("button", { name, exact: true })));
+      expect(sendAction.mock.calls.map(([action]) => action)).toEqual(["minimize", "maximize", "close"]);
+    });
+  } finally {
+    window.runtime = originalRuntime;
+    window.windowStateAPI = originalAPI;
+  }
+});
+
 test("on macOS the node header takes the title bar's row: no band, and the header is told to keep clear of the toggle", () => {
   withPlatform("darwin", (slot) => {
     render(shell(true, slot, () => {}, "agents", <TitleRowProbe />, () => {}));
@@ -207,11 +300,12 @@ test("on macOS the node header takes the title bar's row: no band, and the heade
   });
 });
 
-test.each(["win32", "linux"])("elsewhere the band stays for the window buttons and the header stays below it (%s)", (platform) => {
+test.each([["win32", 52], ["linux", 44]])("the docked header shares the top row without a blank band in browser presentation (%s)", (platform, reserve) => {
   withPlatform(platform, (slot) => {
     render(shell(true, slot, () => {}, "agents", <TitleRowProbe />));
-    expect(screen.getByTestId("detail-shell-band").style.height).toBe("42px");
-    expect(screen.getByTestId("title-row")).toHaveTextContent("below");
+    expect(screen.getByTestId("detail-shell-band").style.position).toBe("absolute");
+    expect(screen.getByTestId("detail-shell-band").style.height).toBe("24px");
+    expect(screen.getByTestId("title-row")).toHaveTextContent(`in-row:${reserve}`);
   });
 });
 
@@ -232,6 +326,13 @@ test("closed, the macOS toggle goes back to the stock backing, the same as the l
     const button = screen.getByTestId("detail-shell-open");
     expect(button.style.padding).not.toBe("4.5px 4.5px");
     expect(button.style.borderRadius).not.toBe("9px");
+  });
+});
+
+test.each(["win32", "linux"])("a docked shell without callbacks has no dead toggle (%s)", (platform) => {
+  withPlatform(platform, (slot) => {
+    render(shell(false, slot));
+    expect(screen.queryByTestId("detail-shell-toggle")).toBeNull();
   });
 });
 

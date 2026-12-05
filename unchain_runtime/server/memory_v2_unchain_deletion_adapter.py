@@ -338,6 +338,8 @@ def _fsync_directory(directory: Path) -> None:
         finally:
             os.close(descriptor)
     except OSError:
+        # Directory fsync is best-effort; some platforms cannot open a
+        # directory for fsync.
         pass
 
 

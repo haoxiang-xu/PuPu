@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import inspect
+import hashlib
+import json
 
 import context_memory_v2_capability as capability_gate
 
@@ -92,6 +94,48 @@ def test_verdict_keeps_a_digest_bound_snapshot_not_the_callers_mutable_dict() ->
     projected["runtime_protocol_manifest"]["manifest_digest"] = "caller-mutation"
 
     assert verdict.runtime_protocol_manifest["manifest_digest"] == original_digest
+
+
+def test_valid_producer_manifest_passes_and_redigested_missing_handoff_fails() -> None:
+    from unchain.runtime.runtime_protocol import runtime_protocol_manifest
+
+    manifest = runtime_protocol_manifest()
+    accepted = capability_gate.verify_context_memory_v2_capability(
+        manifest=manifest,
+        requested_mode="all",
+    )
+    assert accepted.ready is True
+    assert accepted.reason == "unchain_runtime_protocol_compatible"
+
+    changed = json.loads(json.dumps(manifest))
+    context_memory = next(
+        protocol
+        for protocol in changed["protocols"]
+        if protocol["id"] == "context_memory"
+    )
+    context_memory["features"].remove("subagent_handoff_contract_v1")
+    body = {
+        "protocols": changed["protocols"],
+        "runtime": changed["runtime"],
+        "schema": changed["schema"],
+    }
+    canonical = json.dumps(
+        body,
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+        sort_keys=True,
+    ).encode("utf-8")
+    changed["manifest_digest"] = "sha256:" + hashlib.sha256(
+        b"unchain.runtime_protocol_manifest.v1\\u0000" + canonical
+    ).hexdigest()
+
+    rejected = capability_gate.verify_context_memory_v2_capability(
+        manifest=changed,
+        requested_mode="all",
+    )
+    assert rejected.ready is False
+    assert rejected.reason == "unchain_runtime_protocol_required_feature_missing"
 
 
 def test_invalid_requested_mode_is_rejected_before_loading_runtime(monkeypatch) -> None:

@@ -733,6 +733,8 @@ def _prepare_vector_collection_tag(
     try:
         store.save(session_id, state)
     except Exception:
+        # Persisting the tag is best-effort; without it the next call
+        # derives a fresh tag and re-indexes.
         pass
 
     return new_tag
@@ -1134,6 +1136,7 @@ def _safe_console_print(message: str) -> None:
         stream.write(f"{safe_message}\n")
         stream.flush()
     except Exception:
+        # Diagnostic output is best-effort when stdio is closed or broken.
         pass
 
 
@@ -1578,6 +1581,7 @@ def _patch_memory_prepare_with_diagnostics(manager: Any) -> Any:
             )
             vector_adapter_enabled = getattr(self.config, "vector_adapter", None) is not None
         except Exception:
+            # Malformed vector config: keep the disabled defaults set above.
             pass
 
         vector_recall_count_raw = info.get("vector_recall_count")
@@ -1618,6 +1622,7 @@ def _patch_memory_prepare_with_diagnostics(manager: Any) -> Any:
         try:
             setattr(self, "_last_prepare_info", info)
         except Exception:
+            # Diagnostic info only; some managers reject new attributes.
             pass
 
         _log_memory_recall_debug(

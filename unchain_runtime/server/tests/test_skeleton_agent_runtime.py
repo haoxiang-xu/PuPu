@@ -7,7 +7,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import sys
-from threading import Thread
+from threading import Event, Thread
 import time
 from types import SimpleNamespace
 
@@ -1330,6 +1330,16 @@ def test_parent_authority_terminates_active_before_hook_code_worker(tmp_path, mo
     started = tmp_path / "hook-code-started"
     release = tmp_path / "release-hook-code"
     late_effect = tmp_path / "hook-code-late-effect"
+    worker_terminated = Event()
+    termination_observed = []
+    terminate_tree = SkeletonCodeRuntime._terminate_tree
+
+    def observe_termination(runtime, process):
+        terminate_tree(runtime, process)
+        if process.poll() is not None:
+            worker_terminated.set()
+
+    monkeypatch.setattr(SkeletonCodeRuntime, "_terminate_tree", observe_termination)
     source_root = tmp_path / "hook-source"
     source_root.mkdir()
     (source_root / "main.py").write_text(
@@ -1418,7 +1428,11 @@ def test_parent_authority_terminates_active_before_hook_code_worker(tmp_path, mo
             else:
                 guard.release()
                 cancelled.append("guard released")
-            time.sleep(0.2)
+            # A rebuilt host revokes durable parent authority without owning
+            # the running child's local registry. Wait for the real process
+            # termination instead of racing its ownership poll against a fixed
+            # sleep; a missing authority check still fails this bounded wait.
+            termination_observed.append(worker_terminated.wait(timeout=5))
             release.write_text("release", encoding="utf-8")
 
         cancellation = Thread(target=end_parent_authority_after_worker_starts)
@@ -1435,6 +1449,7 @@ def test_parent_authority_terminates_active_before_hook_code_worker(tmp_path, mo
 
     assert not cancellation.is_alive()
     assert cancelled
+    assert termination_observed == [True], "Hook Code worker outlived parent authority"
     if authority_loss == "released_guard":
         assert cancelled == ["guard released"]
         assert execution.runner.inspect().status == "outcome_unknown"

@@ -165,6 +165,20 @@ def _initialize_vault_sink_transport() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] == "--mcp-node-security-proof":
+        if len(args) != 2:
+            return 2
+        # Offline, isolated package verification; no Flask/profile/keychain.
+        from mcp_node_security_proof import main as mcp_proof_main
+
+        return mcp_proof_main(args[1])
+    if args and args[0] == "--crypto-runtime-proof":
+        if len(args) != 1:
+            return 2
+        # Offline package evidence, before Flask/profile/keychain startup.
+        from unchain._crypto_runtime import main as crypto_proof_main
+
+        return crypto_proof_main()
     worker_exit_code = _dispatch_vault_sink_supervisor(args)
     if worker_exit_code is not None:
         return worker_exit_code
@@ -280,8 +294,10 @@ def main(argv: list[str] | None = None) -> int:
                     shutdown_event.set()
                     break
                 except PermissionError:
+                    # The parent exists but is not signallable by us; keep watching.
                     pass
                 except Exception:
+                    # Transient probe failure; retry on the next tick.
                     pass
 
                 time.sleep(1.0)

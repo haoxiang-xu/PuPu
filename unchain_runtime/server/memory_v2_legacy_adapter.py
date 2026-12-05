@@ -27,7 +27,6 @@ from typing import Any, Callable, Mapping, Sequence
 from urllib.parse import quote
 
 
-SCHEMA_VERSION = "memory_v2_legacy_v1_adapter_v1"
 PROFILE_DOCUMENT_SCHEMA_VERSION = "legacy_v1_profile_document_v1"
 LEGACY_ENTRY_PREFIX = "legacy_v1_"
 DEFAULT_CONTENT_READ_BYTES = 32 * 1024

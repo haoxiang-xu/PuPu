@@ -17,7 +17,7 @@ from unchain.skeleton import convert_legacy_definition, materialize_legacy_agent
 from unchain.skeleton.agent_preparation import execution_definition_digest
 from unchain.skeleton.errors import SkeletonValidationError
 
-from skeleton_legacy_upgrade import _LEGACY_NODE_FIELDS, _LEGACY_RECIPE_FIELDS
+from skeleton_legacy_upgrade import LEGACY_NODE_FIELDS, LEGACY_RECIPE_FIELDS
 from skeleton_legacy_upgrade_choices import parse_upgrade_choices
 from skeleton_resource_store import (
     SkeletonResourceError, _digest, _fail, _json_text, _resource_id,
@@ -86,7 +86,8 @@ def _policy(document):
                 raise SkeletonResourceError(exc.code, ("source", "legacy_template") + exc.path,
                                             "Template policy is invalid") from exc
             return policy
-    _fail("legacy_source_missing", ("document",), "Legacy policy provenance was not found")
+    raise SkeletonResourceError("legacy_source_missing", ("document",),
+                                "Legacy policy provenance was not found")
 
 
 def _receipt_policy(connection, row):
@@ -150,7 +151,7 @@ class _Projection:
         for i, node in enumerate(document["nodes"]):
             path = prefix + ("nodes", i, "config")
             config = node["config"]
-            if node["type"] not in _LEGACY_NODE_FIELDS:
+            if node["type"] not in LEGACY_NODE_FIELDS:
                 _fail("legacy_graph_unsupported", path, "Upgrade this mixed execution graph in a later conversion slice")
             allowed = _CONFIG_KEYS if node["type"] in {"start", "agent", "end"} else {
                 "legacy_fields", "toolkits", "merge_with_user_selected", "workflow_tools", "subagents"}
@@ -164,7 +165,7 @@ class _Projection:
                 if type(fields) is not dict:
                     _fail("invalid_shape", path + ("legacy_fields",), "Legacy fields must be an object")
                 for key in fields:
-                    if key not in _LEGACY_NODE_FIELDS[node["type"]]:
+                    if key not in LEGACY_NODE_FIELDS[node["type"]]:
                         self.acknowledge("legacy_setting_ignored", path + ("legacy_fields", key))
                 if node["type"] == "agent" and "override" in fields:
                     if type(fields["override"]) is not dict:
@@ -183,7 +184,7 @@ class _Projection:
                     if field in source and type(source[field]) is not list:
                         _fail("invalid_shape", path + ("legacy_recipe", field), "Legacy capabilities must be lists")
                 for key in source:
-                    if key not in _LEGACY_RECIPE_FIELDS:
+                    if key not in LEGACY_RECIPE_FIELDS:
                         self.acknowledge("legacy_setting_ignored", path + ("legacy_recipe", key))
             if node["type"] == "agent" and "kernel" not in config:
                 prompt = config.get("prompt")

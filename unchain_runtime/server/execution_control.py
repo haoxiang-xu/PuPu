@@ -733,6 +733,7 @@ class ExecutionControlRegistry:
             try:
                 temporary.unlink(missing_ok=True)
             except OSError:
+                # Best-effort cleanup; the temp file is normally already replaced.
                 pass
 
 

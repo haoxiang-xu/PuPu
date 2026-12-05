@@ -23,7 +23,6 @@ const show = (nav = {}, active = true) =>
 beforeEach(() => {
   localStorage.clear();
   lastProps = null;
-  writeFeatureFlags({ enable_user_access_to_agents: true });
 });
 
 test("docks the agent list into the side menu's slot", () => {
@@ -71,11 +70,20 @@ test("Escape steps out of a selected node and does not leave the workspace", () 
   expect(setAppMode).not.toHaveBeenCalled();
 });
 
-test("with only Characters enabled it opens on Characters", () => {
+test("opens the shipped Agents section by default", () => {
+  show();
+  expect(lastProps.isAgentsEnabled).toBe(true);
+  expect(lastProps.isCharactersEnabled).toBe(false);
+  expect(lastProps.selectedSection).toBe("agents");
+});
+
+test("a retired false Agents override cannot replace the default section", () => {
   writeFeatureFlags({
     enable_user_access_to_agents: false,
     enable_user_access_to_characters: true,
   });
   show();
-  expect(lastProps.selectedSection).toBe("characters");
+  expect(lastProps.isAgentsEnabled).toBe(true);
+  expect(lastProps.isCharactersEnabled).toBe(true);
+  expect(lastProps.selectedSection).toBe("agents");
 });

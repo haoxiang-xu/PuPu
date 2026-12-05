@@ -26,6 +26,7 @@ class McpManagedRuntimeError(RuntimeError):
 RUNTIME_ROOT_NAME = "mcp_runtime"
 BUNDLED_RUNTIME_DIR_ENV = "PUPU_MCP_RUNTIME_DIR"
 BUNDLED_RUNTIME_MANIFEST = "manifest.json"
+NODE_SECURITY_GUARD_SHA256 = "a367bcd6fff809849b6db9d4f9b652ff0ba6bd68a40cb4f60a3aa8b5bda596f6"
 NODE_INDEX_URL = "https://nodejs.org/dist/index.json"
 NODE_DIST_BASE_URL = "https://nodejs.org/dist"
 UV_LATEST_BASE_URL = "https://github.com/astral-sh/uv/releases/latest/download"
@@ -94,6 +95,7 @@ def _write_manifest(root: Path, manifest: Dict[str, Any]) -> None:
         try:
             Path(tmp_name).unlink(missing_ok=True)
         except Exception:
+            # Best-effort cleanup; the temp file is normally already replaced.
             pass
 
 
@@ -275,6 +277,8 @@ def _node_env(
     *,
     runtime_identity: str = "",
 ) -> Dict[str, str]:
+    guard = _node_security_guard(bin_dir)
+    prefix = "--require " + json.dumps(str(guard), ensure_ascii=False)
     cache_dir = root / "cache" / "npm"
     clean_identity = str(runtime_identity or "").strip()
     if clean_identity:
@@ -291,7 +295,43 @@ def _node_env(
         # enterprise roots and standard proxy environment variables.
         "NODE_USE_SYSTEM_CA": "1",
         "NODE_USE_ENV_PROXY": "1",
+        # Persist only the required first-party prefix. User/ambient flags may
+        # contain private paths or values and belong to ephemeral_env instead.
+        "NODE_OPTIONS": prefix,
+        "npm_config_node_options": prefix,
+        "NPM_CONFIG_NODE_OPTIONS": prefix,
     }
+
+
+def _node_security_guard(bin_dir: Path) -> Path:
+    candidates = [
+        (bin_dir, bin_dir / "node_modules/npm/pupu/crypto-guard.cjs"),
+        (bin_dir.parent, bin_dir.parent / "lib/node_modules/npm/pupu/crypto-guard.cjs"),
+    ]
+    existing = [(root, guard) for root, guard in candidates if guard.is_file()]
+    if len(existing) != 1:
+        raise McpManagedRuntimeError(
+            "mcp_runtime_security_bundle_required",
+            "PuPu-managed npx requires its verified runtime bundle. From source, run npm run mcp-runtime:prepare and set PUPU_MCP_RUNTIME_DIR to the prepared directory; otherwise reinstall PuPu.",
+            500,
+        )
+    root, guard = existing[0]
+    try:
+        resolved = guard.resolve(strict=True)
+        resolved.relative_to(root.resolve(strict=True))
+        actual = hashlib.sha256(resolved.read_bytes()).hexdigest()
+    except (OSError, ValueError) as exc:
+        raise McpManagedRuntimeError("mcp_runtime_security_guard_invalid", "Invalid managed Node security guard", 500) from exc
+    if actual != NODE_SECURITY_GUARD_SHA256:
+        raise McpManagedRuntimeError("mcp_runtime_security_guard_invalid", "Managed Node security guard does not match this PuPu build", 500)
+    return resolved
+
+
+def _with_node_security_preload(prefix: str, existing: str) -> str:
+    text = str(existing or "").strip()
+    if text == prefix or (text.startswith(prefix) and text[len(prefix):len(prefix) + 1].isspace()):
+        return text
+    return prefix + (" " + text if text else "")
 
 
 def _uv_env(
@@ -350,6 +390,7 @@ def _ephemeral_network_env(
     env: Dict[str, str],
     *,
     kind: str,
+    managed_env: Dict[str, str] | None = None,
 ) -> Dict[str, str]:
     """Return network overrides without making them persistent MCP metadata.
 
@@ -369,6 +410,12 @@ def _ephemeral_network_env(
         cafile = result.get("SSL_CERT_FILE", "")
         if cafile:
             result["NODE_EXTRA_CA_CERTS"] = cafile
+    if kind == "node" and (managed_env or {}).get("NODE_OPTIONS"):
+        prefix = managed_env["NODE_OPTIONS"]
+        fallback = env.get("NODE_OPTIONS", os.environ.get("NODE_OPTIONS", ""))
+        for key in ("NODE_OPTIONS", "npm_config_node_options", "NPM_CONFIG_NODE_OPTIONS"):
+            raw = env.get(key, os.environ.get(key, fallback))
+            result[key] = _with_node_security_preload(prefix, raw)
     if kind == "uv":
         cafile = result.get("SSL_CERT_FILE", "")
         if cafile:
@@ -543,7 +590,7 @@ def _resolve_bundled_runtime(
         "command": str(command),
         "args_prefix": args_prefix,
         "managed_env": managed_env,
-        "ephemeral_env": _ephemeral_network_env(env, kind=kind),
+        "ephemeral_env": _ephemeral_network_env(env, kind=kind, managed_env=managed_env),
         "managed_runtime": {
             "kind": kind,
             "version": str(record.get("version") or ""),
@@ -573,7 +620,7 @@ def _runtime_from_manifest(
         "command": str(command),
         "args_prefix": [],
         "managed_env": managed_env,
-        "ephemeral_env": _ephemeral_network_env(env, kind=kind),
+        "ephemeral_env": _ephemeral_network_env(env, kind=kind, managed_env=managed_env),
         "managed_runtime": {
             key: value
             for key, value in record.items()
@@ -795,6 +842,16 @@ def resolve_managed_stdio_runtime(
             base_env,
         )
 
+    if kind == "node":
+        # Stock/system and legacy cached npm copies do not carry the verified
+        # dependency replacements or crypto policy. Do not download or launch
+        # them as an implicit fallback from a missing prepared bundle.
+        raise McpManagedRuntimeError(
+            "mcp_runtime_security_bundle_required",
+            "PuPu-managed npx requires its verified runtime bundle. From source, run npm run mcp-runtime:prepare and set PUPU_MCP_RUNTIME_DIR to the prepared directory; otherwise reinstall PuPu.",
+            500,
+        )
+
     if sys.platform != "darwin":
         return {
             "command": clean_command,
@@ -813,6 +870,4 @@ def resolve_managed_stdio_runtime(
         cached = _runtime_from_manifest(root, kind, command_name, base_env)
         if cached:
             return cached
-        if kind == "node":
-            return _install_node_runtime(root, base_env)
         return _install_uv_runtime(root, base_env)

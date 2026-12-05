@@ -148,12 +148,14 @@ class PynputBackend(InjectionBackend):
             try:
                 self._keyboard.release(key)
             except Exception:
+                # Keep releasing the remaining keys if one release fails.
                 pass
         self._held_keys.clear()
         for button in reversed(self._held_buttons):
             try:
                 self._mouse.release(button)
             except Exception:
+                # Keep releasing the remaining buttons if one release fails.
                 pass
         self._held_buttons.clear()
 
