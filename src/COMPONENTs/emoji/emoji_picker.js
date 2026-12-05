@@ -6,6 +6,7 @@ import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import { SURFACE_DITHER_STYLE } from "../../BUILTIN_COMPONENTs/material/surface_dither";
 import ScaleHighlight from "../../BUILTIN_COMPONENTs/class/scale_highlight";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { FLUENT_EMOJI, FLUENT_EMOJI_GROUPS, fluentEmojiSrc } from "./fluent_emoji";
 
 /* The Fluent emoji picker (#556), laid out like the model palette in the
@@ -140,7 +141,25 @@ const EmojiCell = ({ emoji, highlight, onPick, onHover }) => {
   );
 };
 
-const EmojiPickerPanel = ({ onPick, onClose }) => {
+/* The palette's own entrance (the Tooltip that hosts the model palette):
+   fade in over 120ms while scaling up from 0.9 with a slight overshoot,
+   grown from the corner over the emoji button. Leaving reverses it, quicker
+   and without the overshoot, before the panel unmounts. */
+const ENTER_MS = 220;
+const EXIT_MS = 140;
+
+const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited }) => {
+  const reducedMotion = useReducedMotion();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (open) {
+      const frame = requestAnimationFrame(() => setShown(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    setShown(false);
+    const timer = setTimeout(() => onExited?.(), reducedMotion ? 0 : EXIT_MS);
+    return () => clearTimeout(timer);
+  }, [open, reducedMotion, onExited]);
   const { theme, onThemeMode } = useContext(ConfigContext) || {};
   const isDark = onThemeMode === "dark_mode";
   const { t } = useTranslation();
@@ -152,6 +171,7 @@ const EmojiPickerPanel = ({ onPick, onClose }) => {
   const searchRef = useRef(null);
 
   useEffect(() => {
+    if (!open) return undefined;
     searchRef.current?.focus();
     const onKey = (e) => {
       if (e.key === "Escape") {
@@ -170,11 +190,11 @@ const EmojiPickerPanel = ({ onPick, onClose }) => {
       document.removeEventListener("keydown", onKey, true);
       document.removeEventListener("mousedown", onDown, true);
     };
-  }, [onClose]);
+  }, [open, onClose]);
 
   const q = query.trim().toLowerCase();
   const searching = q.length > 0;
-  const shown = useMemo(
+  const listed = useMemo(
     () => (searching ? FLUENT_EMOJI.filter((e) => e.search.includes(q)) : FLUENT_EMOJI.filter((e) => e.group === group)),
     [searching, q, group],
   );
@@ -187,12 +207,13 @@ const EmojiPickerPanel = ({ onPick, onClose }) => {
   const muted = isDark ? "rgba(var(--pupu-text-rgb),0.45)" : "rgba(var(--pupu-text-rgb),0.45)";
   const highlight = isDark ? "rgba(var(--pupu-text-rgb),0.10)" : "rgba(var(--pupu-text-rgb),0.06)";
   const accent = themeHighlightColor(theme);
-  const title = searching ? t("emoji.results", { count: shown.length }) : t(`emoji.group.${GROUP_KEYS[group]}`);
+  const title = searching ? t("emoji.results", { count: listed.length }) : t(`emoji.group.${GROUP_KEYS[group]}`);
 
   return (
     <div
       ref={panelRef}
       data-testid="emoji-picker"
+      data-open={open ? "true" : "false"}
       role="dialog"
       aria-label={t("emoji.picker")}
       style={{
@@ -215,6 +236,15 @@ const EmojiPickerPanel = ({ onPick, onClose }) => {
         WebkitBackdropFilter: "blur(20px) saturate(130%)",
         boxShadow: isDark ? "0 10px 34px rgba(0,0,0,0.5)" : "0 10px 34px rgba(0,0,0,0.12)",
         color: baseColor,
+        transformOrigin: "right bottom",
+        opacity: shown ? 1 : 0,
+        transform: shown ? "none" : "scale(0.9)",
+        pointerEvents: open ? "auto" : "none",
+        transition: reducedMotion
+          ? "none"
+          : shown
+            ? `opacity 120ms ease, transform ${ENTER_MS}ms cubic-bezier(0.34, 1.56, 0.64, 1)`
+            : `opacity ${EXIT_MS}ms ease, transform ${EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1)`,
       }}
     >
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
@@ -260,9 +290,9 @@ const EmojiPickerPanel = ({ onPick, onClose }) => {
           style={{ position: "relative", flex: 1, minWidth: 0, overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain" }}
         >
           <div style={{ fontSize: 11, color: muted, padding: "4px 6px 6px", userSelect: "none" }}>{title}</div>
-          {shown.length ? (
+          {listed.length ? (
             <div style={{ display: "grid", gridTemplateColumns: `repeat(${COLUMNS}, ${CELL}px)` }}>
-              {shown.map((e) => (
+              {listed.map((e) => (
                 <EmojiCell key={e.key} emoji={e} highlight={highlight} onPick={onPick} onHover={setHovered} />
               ))}
             </div>

@@ -308,7 +308,16 @@ const ChatInput = ({
   );
 
   const [emojiOpen, setEmojiOpen] = useState(false);
+  /* Mounted from opening until the panel's exit animation ends. */
+  const [emojiMounted, setEmojiMounted] = useState(false);
   const closeEmoji = useCallback(() => setEmojiOpen(false), []);
+  const emojiExited = useCallback(() => setEmojiMounted(false), []);
+  const toggleEmoji = useCallback(() => {
+    setEmojiOpen((was) => {
+      if (!was) setEmojiMounted(true);
+      return !was;
+    });
+  }, []);
   /* Insert at the caret (the field keeps its selection while the picker
      has focus), then hand the caret back just after the emoji. */
   const insertEmoji = useCallback(
@@ -601,8 +610,13 @@ const ChatInput = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
-          {fluentEmoji && emojiOpen && (
-            <EmojiPickerPanel onPick={insertEmoji} onClose={closeEmoji} />
+          {fluentEmoji && (emojiOpen || emojiMounted) && (
+            <EmojiPickerPanel
+              open={emojiOpen}
+              onPick={insertEmoji}
+              onClose={closeEmoji}
+              onExited={emojiExited}
+            />
           )}
           {isDragging && (
             <div
@@ -761,7 +775,7 @@ const ChatInput = ({
                 <div style={{ display: "flex", alignItems: "center" }}>
                   <EmojiPickerToggle
                     open={emojiOpen}
-                    onToggle={() => setEmojiOpen((o) => !o)}
+                    onToggle={toggleEmoji}
                     label={t("emoji.button")}
                     color={color}
                     style={{ marginRight: 12 }}

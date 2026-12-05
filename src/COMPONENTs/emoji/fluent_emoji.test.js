@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import fs from "fs";
 import path from "path";
@@ -80,7 +80,7 @@ describe("composer emoji picker", () => {
     expect(screen.getByTestId("emoji-picker")).toBeTruthy();
   });
 
-  test("search narrows by name and keyword; Escape closes", () => {
+  test("search narrows by name and keyword; Escape closes", async () => {
     render(<Room />);
     fireEvent.click(screen.getByTestId("emoji-toggle"));
     fireEvent.change(screen.getByPlaceholderText("Search emoji"), { target: { value: "pizza" } });
@@ -88,7 +88,20 @@ describe("composer emoji picker", () => {
     expect(names).toContain("pizza");
     expect(names.length).toBeLessThan(5);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByTestId("emoji-picker")).toBeNull();
+    /* it animates out first, then unmounts */
+    expect(screen.getByTestId("emoji-picker").getAttribute("data-open")).toBe("false");
+    expect(screen.getByTestId("emoji-picker").style.opacity).toBe("0");
+    await waitFor(() => expect(screen.queryByTestId("emoji-picker")).toBeNull());
+  });
+
+  test("the panel grows in from the button's corner, as the palette does", async () => {
+    render(<Room />);
+    fireEvent.click(screen.getByTestId("emoji-toggle"));
+    const panel = screen.getByTestId("emoji-picker");
+    expect(panel.style.transformOrigin).toBe("right bottom");
+    await waitFor(() => expect(panel.style.opacity).toBe("1"));
+    expect(panel.style.transform).toBe("none");
+    expect(panel.style.transition).toMatch(/cubic-bezier\(0\.34, 1\.56, 0\.64, 1\)/);
   });
 
   test("the field draws typed emoji as Fluent over the kept character", () => {
