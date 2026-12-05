@@ -15,6 +15,7 @@ import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_widt
 import {
   PILL,
   RoomAvatar,
+  agentReach,
   RoomRichText,
   RoomTag,
   platformLabel,
@@ -180,11 +181,14 @@ const RoomComposer = ({ members, onSend, disabled }) => {
         .filter((m) => m.status === "active" && m.role !== "owner")
         .map((m) => ({
           name: `@${m.display_name}`,
+          /* An agent says whether it will answer the @ by itself, so the
+             owner knows before mentioning it that one has to be fetched.
+             The short form: the menu's description column is narrow. */
           description:
             m.kind === "agent"
-              ? platformLabel(m.platform) || t("rooms.members.kind_agent")
+              ? t(`rooms.reach_short.${agentReach(m)}`)
               : t("rooms.members.kind_person"),
-          renderIcon: (size) => <RoomAvatar member={m} size={size} dot={false} />,
+          renderIcon: (size) => <RoomAvatar member={m} size={size} />,
         })),
     [members, t],
   );
@@ -277,6 +281,15 @@ const CONTENT_INSET = 4;
 /* The room's members in the app's top bar. A body portal at the title bar's
    own layer, after it in the DOM, so it paints over the bar's fade instead
    of being washed out by it; the side menu (one layer up) still covers it. */
+/* The chip shows five faces: agents first, the ones that will not answer an
+   @ by themselves ahead, so one that needs fetching is never cut off. */
+const CHIP_REACH_ORDER = { away: 0, unjoined: 1, live: 2 };
+const chipOrder = (members) =>
+  members
+    .map((m, i) => ({ m, i, rank: CHIP_REACH_ORDER[agentReach(m)] ?? 3 }))
+    .sort((a, b) => a.rank - b.rank || a.i - b.i)
+    .map(({ m }) => m);
+
 const RoomMembersChip = ({
   members,
   label,
@@ -287,6 +300,7 @@ const RoomMembersChip = ({
   sideMenuResizing,
 }) => {
   const c = useRoomPalette();
+  const { t } = useTranslation();
   const isDarwin = usePresentationPlatform() === "darwin";
   const isFullScreen = useWindowFullscreen();
   if (typeof document === "undefined") return null;
@@ -324,8 +338,12 @@ const RoomMembersChip = ({
       }}
     >
       <span style={{ display: "flex" }} aria-hidden="true">
-        {members.slice(0, 5).map((m, i) => (
-          <span key={m.member_id} style={{ marginLeft: i ? -6 : 0, display: "flex" }}>
+        {chipOrder(members).slice(0, 5).map((m, i) => (
+          <span
+            key={m.member_id}
+            title={agentReach(m) ? `${m.display_name} · ${t(`rooms.reach.${agentReach(m)}`)}` : m.display_name}
+            style={{ marginLeft: i ? -6 : 0, display: "flex" }}
+          >
             <RoomAvatar member={m} size={22} />
           </span>
         ))}

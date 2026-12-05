@@ -2865,10 +2865,15 @@
       "add_and_invite": "添加并邀请",
       "add_button": "添加"
     },
-    "presence": {
-      "online": "在线",
-      "idle": "空闲",
-      "offline": "离线"
+    "reach": {
+      "live": "在线，会自动回复",
+      "away": "离线，需要你手动拉回",
+      "unjoined": "还没加入"
+    },
+    "reach_short": {
+      "live": "会自动回复",
+      "away": "离线，不会回复",
+      "unjoined": "还没加入"
     },
     "bridge": {
       "title": "Agent Bridge",

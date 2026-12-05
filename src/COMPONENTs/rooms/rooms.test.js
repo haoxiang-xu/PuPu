@@ -19,6 +19,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
+import { agentReach } from "./room_atoms";
 import { useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
@@ -465,6 +466,12 @@ describe("room composer sends", () => {
     await act(async () => release({}));
   });
 
+  test("the @ menu says, before mentioning, whether an agent answers on its own", async () => {
+    const { textarea } = await mount(async () => ({}));
+    fireEvent.change(textarea, { target: { value: "@", selectionStart: 1, selectionEnd: 1 } });
+    expect(await screen.findByText("Replies on its own")).toBeTruthy();
+  });
+
   test("a refused send withdraws the row and gives the draft back", async () => {
     const { textarea } = await mount(async () => {
       throw new Error("refused");
@@ -475,5 +482,43 @@ describe("room composer sends", () => {
     expect(ownerRows()).toHaveLength(0);
     expect(textarea.value).toBe("hello room");
     expect(screen.getByText("refused")).toBeTruthy();
+  });
+});
+
+describe("agent reach", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const live = { ...codex, member_id: "mem_live", display_name: "Live", presence: "idle", last_seen_at: 5 };
+  const away = { ...codex, member_id: "mem_away", display_name: "Away", presence: "offline", last_seen_at: 5 };
+  const unjoined = { ...codex, member_id: "mem_new", display_name: "New", presence: "offline", last_seen_at: null };
+
+  test("live while a waiter polls, away once it paired and stopped, unjoined before it ever paired", () => {
+    expect(agentReach({ ...codex, last_seen_at: 1 })).toBe("live");
+    expect(agentReach(live)).toBe("live");
+    expect(agentReach(away)).toBe("away");
+    expect(agentReach(unjoined)).toBe("unjoined");
+    expect(agentReach({ ...unjoined, last_seen_at: undefined })).toBe("unjoined");
+    // People, the owner included, carry no reach.
+    expect(agentReach(owner)).toBeNull();
+    expect(agentReach({ ...owner, role: "member", presence: "offline" })).toBeNull();
+  });
+
+  test("the members panel names each agent's reach; people get none", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+    };
+    render(
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live, away, unjoined]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    await screen.findByText("On · this computer only");
+    const reaches = screen.getAllByTestId("room-member-reach");
+    expect(reaches.map((el) => [el.getAttribute("data-reach"), el.textContent])).toEqual([
+      ["live", "Answers on its own"],
+      ["away", "Offline, bring it back by hand"],
+      ["unjoined", "Not joined yet"],
+    ]);
+    expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined"]);
   });
 });

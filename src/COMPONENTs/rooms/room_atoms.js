@@ -61,8 +61,24 @@ export const agentTint = (memberId = "") => {
   return AGENT_TINTS[h % AGENT_TINTS.length];
 };
 
-export const presenceTone = (presence) =>
-  ({ online: "good", idle: "wait" }[presence] || null);
+/* Whether an agent will answer an @ by itself, from what the member list
+   already carries (no Bridge call):
+   - "live": a waiter is polling right now (online or idle), including an
+     agent whose login item keeps polling while its session is closed;
+   - "away": it paired once, but nothing has polled for a while; the owner
+     has to bring it back before it answers;
+   - "unjoined": it never paired (the invite was not used, or expired).
+   People, the owner included, have no reach. */
+export const agentReach = (member) => {
+  if (member?.kind !== "agent") return null;
+  if (member.presence === "online" || member.presence === "idle") return "live";
+  if (member.last_seen_at == null) return "unjoined";
+  return "away";
+};
+
+/* Colour for a reach: live is good, away waits on the owner; a member that
+   never joined has no tone (the quiet grey). */
+export const reachTone = (reach) => ({ live: "good", away: "wait" }[reach] || null);
 
 const initial = (name) => {
   const s = String(name || "").trim();
@@ -72,7 +88,8 @@ const initial = (name) => {
 export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const c = useRoomPalette();
   const isAgent = member?.kind === "agent";
-  const tone = presenceTone(member?.presence);
+  const reach = agentReach(member);
+  const tone = reachTone(reach);
   const glyph = member?.avatar || initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
@@ -101,6 +118,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
       </div>
       {isAgent && dot && (
         <div
+          data-testid="room-avatar-reach"
+          data-reach={reach}
           style={{
             position: "absolute",
             right: -2,

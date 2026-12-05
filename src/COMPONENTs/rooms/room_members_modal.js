@@ -11,7 +11,7 @@ import {
   statusColor,
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { roomsClient } from "../../SERVICEs/rooms_store";
-import { PILL, RoomAvatar, platformLabel, presenceTone, useRoomPalette } from "./room_atoms";
+import { PILL, RoomAvatar, agentReach, platformLabel, reachTone, useRoomPalette } from "./room_atoms";
 
 /* Who is in a room (#556), and how an agent gets in: add it, then hand it a
    single-use invite through the local Agent Bridge. Agents added here are
@@ -272,7 +272,8 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
 
         <Section title={t("rooms.members.section", { count: active.length })}>
           {active.map((m, i) => {
-            const tone = m.kind === "agent" ? presenceTone(m.presence) : null;
+            const reach = agentReach(m);
+            const tone = reachTone(reach);
             return (
               <Row key={m.member_id} last={i === active.length - 1} testId="room-member-row">
                 <RoomAvatar member={m} size={28} />
@@ -280,9 +281,13 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                   <div style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.display_name}</div>
                   <div style={{ fontSize: 11, color: c.muted }}>{subtitle(m)}</div>
                 </div>
-                {m.kind === "agent" && (
-                  <span style={{ fontSize: 11, color: tone ? statusColor(tone, c.isDark) : c.muted, marginRight: 4 }}>
-                    {t(`rooms.presence.${m.presence || "offline"}`)}
+                {reach && (
+                  <span
+                    data-testid="room-member-reach"
+                    data-reach={reach}
+                    style={{ fontSize: 11, color: tone ? statusColor(tone, c.isDark) : c.muted, marginRight: 4, whiteSpace: "nowrap" }}
+                  >
+                    {t(`rooms.reach.${reach}`)}
                   </span>
                 )}
                 {m.kind === "agent" && (

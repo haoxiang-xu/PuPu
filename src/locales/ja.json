@@ -2865,10 +2865,15 @@
       "add_and_invite": "追加して招待",
       "add_button": "追加"
     },
-    "presence": {
-      "online": "オンライン",
-      "idle": "アイドル",
-      "offline": "オフライン"
+    "reach": {
+      "live": "オンライン・自動で返信",
+      "away": "オフライン・手動で呼び戻す必要あり",
+      "unjoined": "未参加"
+    },
+    "reach_short": {
+      "live": "自動で返信",
+      "away": "オフライン・返信しません",
+      "unjoined": "未参加"
     },
     "bridge": {
       "title": "Agent Bridge",

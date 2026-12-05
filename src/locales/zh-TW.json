@@ -2865,10 +2865,15 @@
       "add_and_invite": "新增並邀請",
       "add_button": "新增"
     },
-    "presence": {
-      "online": "在線",
-      "idle": "閒置",
-      "offline": "離線"
+    "reach": {
+      "live": "在線，會自動回覆",
+      "away": "離線，需要你手動拉回",
+      "unjoined": "還沒加入"
+    },
+    "reach_short": {
+      "live": "會自動回覆",
+      "away": "離線，不會回覆",
+      "unjoined": "還沒加入"
     },
     "bridge": {
       "title": "Agent Bridge",

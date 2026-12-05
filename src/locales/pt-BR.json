@@ -2865,10 +2865,15 @@
       "add_and_invite": "Adicionar e convidar",
       "add_button": "Adicionar"
     },
-    "presence": {
-      "online": "Online",
-      "idle": "Ocioso",
-      "offline": "Offline"
+    "reach": {
+      "live": "Responde sozinho",
+      "away": "Offline, traga de volta manualmente",
+      "unjoined": "Ainda não entrou"
+    },
+    "reach_short": {
+      "live": "Responde sozinho",
+      "away": "Offline, não vai responder",
+      "unjoined": "Ainda não entrou"
     },
     "bridge": {
       "title": "Agent Bridge",

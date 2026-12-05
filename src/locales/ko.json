@@ -2865,10 +2865,15 @@
       "add_and_invite": "추가하고 초대",
       "add_button": "추가"
     },
-    "presence": {
-      "online": "온라인",
-      "idle": "유휴",
-      "offline": "오프라인"
+    "reach": {
+      "live": "온라인, 자동으로 답장",
+      "away": "오프라인, 직접 다시 불러와야 함",
+      "unjoined": "아직 참여 안 함"
+    },
+    "reach_short": {
+      "live": "자동으로 답장",
+      "away": "오프라인, 답장 안 함",
+      "unjoined": "아직 참여 안 함"
     },
     "bridge": {
       "title": "Agent Bridge",
