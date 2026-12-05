@@ -447,7 +447,6 @@ const RoomMembersChip = ({
                 marginLeft: i ? (groupBreak ? 4 : -6) : 0,
                 display: "flex",
                 filter: online ? "none" : "grayscale(1)",
-                opacity: online ? 1 : 0.45,
               }}
             >
               <RoomAvatar member={m} size={22} dot={false} />

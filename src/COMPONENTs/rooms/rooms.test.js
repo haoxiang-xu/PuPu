@@ -771,6 +771,8 @@ describe("room reactions and typing", () => {
     const faces = screen.getAllByTestId("room-chip-avatar");
     expect(faces.map((f) => f.getAttribute("data-online"))).toEqual(["true", "true", "false"]);
     expect(faces[2].style.filter).toBe("grayscale(1)");
+    // Grey, not see-through.
+    expect(faces[2].style.opacity).toBe("");
     expect(faces[0].style.filter).toBe("none");
     // No presence dots on the chip.
     expect(screen.getByTestId("room-members-button").querySelector('[data-testid="room-avatar-reach"]')).toBeNull();
