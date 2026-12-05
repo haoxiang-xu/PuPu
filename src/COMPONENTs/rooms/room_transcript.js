@@ -33,14 +33,50 @@ export const buildNameIndex = (members = [], events = []) => {
   return names;
 };
 
-export const buildTranscript = ({ events = [], members = [], t = (k) => k }) => {
+/* A message's row key. A message the owner sent from this window carries
+   its client id, so its optimistic row and the logged event share one key
+   and the bubble stays the same node when the event arrives. */
+const messageKey = (event) =>
+  event.client_message_id
+    ? `c-${event.sender_member_id}-${event.client_message_id}`
+    : `m-${event.seq}`;
+
+/* The owner's sends that Main has not logged yet, drawn as the owner's own
+   messages after the log. One already in the log is not drawn twice. */
+const pendingEvents = (pending, events, members) => {
+  const owner = members.find((m) => m.role === "owner");
+  if (!owner || !pending.length) return [];
+  const logged = new Set(
+    events
+      .filter((e) => e.type === "message.posted" && e.client_message_id)
+      .map((e) => messageKey(e)),
+  );
+  return pending
+    .map((p) => ({
+      type: "message.posted",
+      seq: null,
+      pending: true,
+      sender_member_id: owner.member_id,
+      client_message_id: p.clientMessageId,
+      created_at: p.createdAt,
+      payload: { kind: "message", text: p.text, mentions: p.mentions || [] },
+    }))
+    .filter((e) => !logged.has(messageKey(e)));
+};
+
+export const buildTranscript = ({
+  events = [],
+  pending = [],
+  members = [],
+  t = (k) => k,
+}) => {
   const names = buildNameIndex(members, events);
   const byId = Object.fromEntries(members.map((m) => [m.member_id, m]));
   const nameOf = (id) => names[id] || t("rooms.unknown_member");
   const items = [];
   let previous = null;
 
-  for (const event of events) {
+  for (const event of [...events, ...pendingEvents(pending, events, members)]) {
     const p = event.payload || {};
     if (event.type === "message.posted") {
       const senderId = event.sender_member_id;
@@ -53,8 +89,9 @@ export const buildTranscript = ({ events = [], members = [], t = (k) => k }) => 
         previous.kind === "message";
       const item = {
         type: "message",
-        key: `m-${event.seq}`,
+        key: messageKey(event),
         seq: event.seq,
+        pending: Boolean(event.pending),
         senderId,
         sender: byId[senderId] || { member_id: senderId, display_name: nameOf(senderId) },
         senderName: nameOf(senderId),
@@ -97,7 +134,8 @@ export const buildTranscript = ({ events = [], members = [], t = (k) => k }) => 
 export const mentionReadState = ({ item, readCursors = {}, membersById = {} }) =>
   item.mentions.map((memberId) => {
     const member = membersById[memberId];
-    const read = (readCursors[memberId] || 0) >= item.seq;
+    // A send Main has not logged yet has no seq, and nobody has read it.
+    const read = item.seq != null && (readCursors[memberId] || 0) >= item.seq;
     return {
       memberId,
       name: member?.display_name || "",

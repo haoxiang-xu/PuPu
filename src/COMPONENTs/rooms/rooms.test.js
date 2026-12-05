@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
 import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
 import { getChatsStore } from "../../SERVICEs/chat_storage";
@@ -19,6 +19,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
+import { useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
   Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
@@ -88,6 +89,22 @@ describe("room transcript", () => {
       { memberId: "mem_c", name: "Codex", state: "read" },
       { memberId: "mem_x", name: "X", state: "offline" },
     ]);
+  });
+
+  test("a send shows at once as the owner's row, and its event keeps the row's key", () => {
+    const pending = [{ clientMessageId: "cm_1", text: "hi @Codex", mentions: ["mem_c"], createdAt: 5000 }];
+    const before = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" })], pending });
+    expect(before[1]).toMatchObject({ isOwner: true, pending: true, seq: null, text: "hi @Codex", mentionNames: ["Codex"] });
+    // Nobody has read a message Main has not logged.
+    expect(mentionReadState({ item: before[1], readCursors: { mem_c: 99 }, membersById: { mem_c: codex } })[0].state).toBe("unread");
+
+    const logged = { ...ev(2, "message.posted", { kind: "message", text: "hi @Codex", mentions: ["mem_c"] }), client_message_id: "cm_1" };
+    const after = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" }), logged], pending });
+    // Drawn once, from the log, under the same key.
+    expect(after.filter((i) => i.type === "message")).toHaveLength(1);
+    expect(after[1]).toMatchObject({ key: before[1].key, pending: false, seq: 2 });
+    // Without an owner seat there is nobody to draw it as.
+    expect(buildTranscript({ t, members: [codex], events: [], pending })).toEqual([]);
   });
 
   test("mentions in a draft: active non-owners only, longest name wins", () => {
@@ -339,5 +356,124 @@ describe("room members panel", () => {
     );
     await screen.findByText("On · this computer only");
     expect(window.roomAPI.setBridgeEnabled).not.toHaveBeenCalled();
+  });
+});
+
+describe("room feed sends", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const feedApi = (postMessage) => {
+    const log = [];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async (room, message) => postMessage(log, message)),
+    };
+    return log;
+  };
+
+  test("the message is pending until its event is read, then drawn from the log", async () => {
+    let release;
+    feedApi(
+      (log, message) =>
+        new Promise((resolve) => {
+          release = () => {
+            log.push({ ...ev(1, "message.posted", { kind: "message", text: message.text, mentions: [] }), client_message_id: message.client_message_id });
+            resolve({ event: log[0] });
+          };
+        }),
+    );
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    let sent;
+    act(() => {
+      sent = result.current.send({ text: "hello", clientMessageId: "cm_1" });
+    });
+    expect(result.current.pending.map((p) => p.clientMessageId)).toEqual(["cm_1"]);
+    await act(async () => {
+      release();
+      await sent;
+    });
+    expect(result.current.pending).toEqual([]);
+    expect(result.current.events.map((e) => e.client_message_id)).toEqual(["cm_1"]);
+  });
+
+  test("a send Main refuses takes its row back out", async () => {
+    feedApi(async () => {
+      throw new Error("refused");
+    });
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    let error;
+    await act(async () => {
+      await result.current.send({ text: "hello", clientMessageId: "cm_1" }).catch((e) => {
+        error = e;
+      });
+    });
+    expect(error?.message).toBe("refused");
+    expect(result.current.pending).toEqual([]);
+  });
+});
+
+describe("room composer sends", () => {
+  beforeAll(() => {
+    // jsdom has no TextEncoder; the composer measures the draft with it.
+    if (typeof global.TextEncoder === "undefined") {
+      global.TextEncoder = require("util").TextEncoder;
+    }
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const mount = async (postMessage) => {
+    const log = [ev(1, "room.created", { name: "R" })];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(postMessage),
+    };
+    const { default: RoomView } = await import("./room_view");
+    const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByTestId("room-system-line");
+    const textarea = view.container.querySelector('[data-testid="room-composer"] textarea');
+    fireEvent.change(textarea, { target: { value: "hello room" } });
+    return { view, textarea, log };
+  };
+
+  const ownerRows = () => screen.queryAllByTestId("room-message-owner");
+
+  test("the composer empties in the frame the message appears", async () => {
+    let release;
+    const { textarea } = await mount(() => new Promise((resolve) => (release = resolve)));
+    fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    expect(textarea.value).toBe("");
+    expect(ownerRows()).toHaveLength(1);
+    expect(ownerRows()[0].getAttribute("data-pending")).toBe("true");
+    expect(ownerRows()[0].querySelector("[data-send-morph-target]").textContent).toBe("hello room");
+    await act(async () => release({}));
+  });
+
+  test("a refused send withdraws the row and gives the draft back", async () => {
+    const { textarea } = await mount(async () => {
+      throw new Error("refused");
+    });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
+    expect(ownerRows()).toHaveLength(0);
+    expect(textarea.value).toBe("hello room");
+    expect(screen.getByText("refused")).toBeTruthy();
   });
 });

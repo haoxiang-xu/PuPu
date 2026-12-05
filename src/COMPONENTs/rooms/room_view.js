@@ -24,6 +24,7 @@ import { buildTranscript, mentionReadState, mentionsInText } from "./room_transc
 import { useRoomFeed } from "./use_room_feed";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersModal from "./room_members_modal";
+import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -47,6 +48,7 @@ const SystemLine = ({ item }) => {
   return (
     <div
       data-testid="room-system-line"
+      data-message-id={item.key}
       style={{
         display: "flex",
         alignItems: "center",
@@ -76,9 +78,39 @@ const OwnerMessage = ({ item, readCursors, membersById }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reads = mentionReadState({ item, readCursors, membersById });
+  /* While the send morph flies into this bubble it hides the bubble; the
+     time and read line under it waits too, then fades in where the shape
+     lands. Written to the node, as the morph does, so no frame shows the
+     line under an empty space. */
+  const bubbleRef = useRef(null);
+  const footerRef = useRef(null);
+  useLayoutEffect(() => {
+    const bubble = bubbleRef.current;
+    const footer = footerRef.current;
+    if (!bubble || !footer || typeof MutationObserver === "undefined") return undefined;
+    let hidden = false;
+    const sync = () => {
+      const next = bubble.style.visibility === "hidden";
+      if (next === hidden) return;
+      hidden = next;
+      footer.style.transition = hidden ? "none" : "opacity 180ms ease";
+      footer.style.opacity = hidden ? "0" : "";
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(bubble, { attributes: true, attributeFilter: ["style"] });
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div data-testid="room-message-owner" style={{ alignSelf: "flex-end", maxWidth: "78%", marginTop: item.grouped ? -12 : 0 }}>
+    <div
+      data-testid="room-message-owner"
+      data-message-id={item.key}
+      data-pending={item.pending ? "true" : undefined}
+      style={{ alignSelf: "flex-end", maxWidth: "78%", marginTop: item.grouped ? -12 : 0 }}
+    >
+      {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
+        ref={bubbleRef}
+        data-send-morph-target="true"
         style={{
           padding: "9px 15px",
           borderRadius: DETAIL_RADIUS,
@@ -92,7 +124,7 @@ const OwnerMessage = ({ item, readCursors, membersById }) => {
       >
         <RoomRichText text={item.text} mentionNames={item.mentionNames} />
       </div>
-      <div style={{ fontSize: 11, color: c.muted, textAlign: "right", marginTop: 4 }}>
+      <div ref={footerRef} style={{ fontSize: 11, color: c.muted, textAlign: "right", marginTop: 4 }}>
         {formatTime(item.createdAt)}
         {reads.map((r) => (
           <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
@@ -109,7 +141,7 @@ const MemberMessage = ({ item }) => {
   const c = useRoomPalette();
   const sender = item.sender;
   return (
-    <div data-testid="room-message" style={{ display: "flex", gap: 10, maxWidth: "86%", marginTop: item.grouped ? -12 : 0 }}>
+    <div data-testid="room-message" data-message-id={item.key} style={{ display: "flex", gap: 10, maxWidth: "86%", marginTop: item.grouped ? -12 : 0 }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
       </div>
@@ -173,13 +205,20 @@ const RoomComposer = ({ members, onSend, disabled }) => {
     // One id across retries of the same draft, so a send that reached Main
     // but whose answer was lost does not post twice.
     if (!pendingIdRef.current) pendingIdRef.current = newClientMessageId();
+    const clientMessageId = pendingIdRef.current;
+    const draft = valueRef.current;
     setSending(true);
     setError("");
+    // The message shows in the transcript at once (a pending row), so the
+    // composer empties in the same frame, as a chat's does.
+    setValue("");
     try {
-      await onSend({ text, mentions: mentionsInText(text, members), clientMessageId: pendingIdRef.current });
-      pendingIdRef.current = null;
-      setValue("");
+      await onSend({ text, mentions: mentionsInText(text, members), clientMessageId });
+      if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
     } catch (err) {
+      // The row is withdrawn; the draft comes back unless a new one was
+      // started meanwhile. Its id stays, so sending it again lands once.
+      if (!valueRef.current) setValue(draft);
       setError(err?.message || t("rooms.composer.send_failed"));
     } finally {
       setSending(false);
@@ -309,7 +348,11 @@ const RoomView = ({ room, active }) => {
   const [membersOpen, setMembersOpen] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
   const scrollRef = useRef(null);
+  const columnRef = useRef(null);
   const stickRef = useRef(true);
+  /* stickRef as state, for the send morph, which only plays when the reader
+     was at the bottom. */
+  const [atBottom, setAtBottom] = useState(true);
   /* The composer floats over the transcript; the transcript keeps a bottom
      inset of its live height so the last message scrolls clear of it. */
   const composerRef = useRef(null);
@@ -332,8 +375,8 @@ const RoomView = ({ room, active }) => {
     [feed.members],
   );
   const items = useMemo(
-    () => buildTranscript({ events: feed.events, members: feed.members, t }),
-    [feed.events, feed.members, t],
+    () => buildTranscript({ events: feed.events, pending: feed.pending, members: feed.members, t }),
+    [feed.events, feed.pending, feed.members, t],
   );
   const activeMembers = feed.members.filter((m) => m.status === "active");
   const agents = activeMembers.filter((m) => m.kind === "agent");
@@ -347,8 +390,31 @@ const RoomView = ({ room, active }) => {
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
   }, [items.length, composerHeight]);
 
+  /* #561's send morph, as a chat plays it: the composer's box becomes the
+     owner's new bubble while the transcript glides up. Called after the
+     bottom-follow above, so the morph measures the list where it lands. */
+  const morphMessages = useMemo(
+    () =>
+      items.map((item) => ({
+        id: item.key,
+        role: item.type === "message" ? (item.isOwner ? "user" : "assistant") : "system",
+        content: item.text,
+      })),
+    [items],
+  );
+  useSendMorph({
+    chatId: room?.room_id,
+    messages: morphMessages,
+    isAtBottom: atBottom,
+    messagesRef: scrollRef,
+    columnRef,
+    enabled: Boolean(active),
+    cloneBubbleContent: true,
+  });
+
   useEffect(() => {
     stickRef.current = true;
+    setAtBottom(true);
     setMembersOpen(false);
   }, [room?.room_id]);
 
@@ -363,6 +429,7 @@ const RoomView = ({ room, active }) => {
     const el = scrollRef.current;
     if (!el) return;
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    setAtBottom(stickRef.current);
   }, []);
 
   const openMembers = (intent = null) => {
@@ -428,6 +495,7 @@ const RoomView = ({ room, active }) => {
           }}
         >
           <div
+            ref={columnRef}
             style={{
               width: "100%",
               maxWidth: COLUMN_WIDTH,
