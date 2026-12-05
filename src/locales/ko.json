@@ -2889,6 +2889,17 @@
       "pending": "대기 중인 초대",
       "expires": "일회용 · {minutes}분 후 만료",
       "revoke": "취소"
+    },
+    "reactions": {
+      "add": "반응 추가",
+      "you": "나",
+      "too_many": "한 메시지에 반응은 최대 12개까지 달 수 있어요.",
+      "invalid": "이건 반응으로 쓸 수 없어요.",
+      "failed": "반응을 업데이트하지 못했어요."
+    },
+    "typing": {
+      "one": "{name} 님이 입력 중",
+      "many": "{names} 님이 입력 중"
     }
   },
   "emoji": {

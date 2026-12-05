@@ -2889,6 +2889,17 @@
       "pending": "Pending invites",
       "expires": "Single use · expires in {minutes} min",
       "revoke": "Revoke"
+    },
+    "reactions": {
+      "add": "Add a reaction",
+      "you": "You",
+      "too_many": "A message takes at most 12 reactions from you.",
+      "invalid": "That can't be used as a reaction.",
+      "failed": "Couldn't update the reaction."
+    },
+    "typing": {
+      "one": "{name} is typing",
+      "many": "{names} are typing"
     }
   },
   "emoji": {

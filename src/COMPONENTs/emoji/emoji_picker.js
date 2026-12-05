@@ -1,4 +1,5 @@
 import { memo, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { themeHighlightColor } from "../../CONTAINERs/config/theme_highlight";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
@@ -148,7 +149,29 @@ const EmojiCell = ({ emoji, highlight, onPick, onHover }) => {
 const ENTER_MS = 220;
 const EXIT_MS = 140;
 
-const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited }) => {
+/* Where a panel opened from a point in a scrolling list goes: a body
+   portal at the popover layer, above the anchor when it fits and below it
+   otherwise, its `align` edge on the anchor's, kept inside the window. */
+const GAP = 8;
+const MARGIN = 12;
+export const anchoredPanelPlacement = (rect, align = "right", view = {}) => {
+  const vw = view.width ?? (typeof window !== "undefined" ? window.innerWidth : 1024);
+  const vh = view.height ?? (typeof window !== "undefined" ? window.innerHeight : 768);
+  const above = rect.top - GAP - PANEL_HEIGHT >= MARGIN;
+  const width = Math.min(PANEL_WIDTH, vw - 2 * MARGIN);
+  const rawLeft = align === "left" ? rect.left : rect.right - width;
+  const left = Math.max(MARGIN, Math.min(rawLeft, vw - MARGIN - width));
+  return {
+    position: "fixed",
+    left,
+    ...(above ? { bottom: vh - rect.top + GAP } : { top: rect.bottom + GAP }),
+    right: "auto",
+    zIndex: Z.POPOVER,
+    transformOrigin: `${align === "left" ? "left" : "right"} ${above ? "bottom" : "top"}`,
+  };
+};
+
+const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = null }) => {
   const reducedMotion = useReducedMotion();
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -209,7 +232,8 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited }) => {
   const accent = themeHighlightColor(theme);
   const title = searching ? t("emoji.results", { count: listed.length }) : t(`emoji.group.${GROUP_KEYS[group]}`);
 
-  return (
+  const placed = anchor ? anchoredPanelPlacement(anchor.rect, anchor.align) : null;
+  const panel = (
     <div
       ref={panelRef}
       data-testid="emoji-picker"
@@ -245,6 +269,7 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited }) => {
           : shown
             ? `opacity 120ms ease, transform ${ENTER_MS}ms cubic-bezier(0.34, 1.56, 0.64, 1)`
             : `opacity ${EXIT_MS}ms ease, transform ${EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1)`,
+        ...placed,
       }}
     >
       <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
@@ -334,6 +359,8 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited }) => {
       </div>
     </div>
   );
+  if (placed && typeof document !== "undefined") return createPortal(panel, document.body);
+  return panel;
 };
 
 /* The composer's emoji button: Remix Icon's sticker face, quiet at rest like the

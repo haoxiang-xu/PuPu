@@ -2889,6 +2889,17 @@
       "pending": "Inviti in sospeso",
       "expires": "Monouso · scade tra {minutes} min",
       "revoke": "Revoca"
+    },
+    "reactions": {
+      "add": "Aggiungi una reazione",
+      "you": "Tu",
+      "too_many": "Puoi mettere al massimo 12 reazioni per messaggio.",
+      "invalid": "Questo non si può usare come reazione.",
+      "failed": "Impossibile aggiornare la reazione."
+    },
+    "typing": {
+      "one": "{name} sta scrivendo",
+      "many": "{names} stanno scrivendo"
     }
   },
   "emoji": {

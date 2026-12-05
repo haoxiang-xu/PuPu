@@ -2889,6 +2889,17 @@
       "pending": "待使用的邀请",
       "expires": "一次性 · {minutes} 分钟后过期",
       "revoke": "撤销"
+    },
+    "reactions": {
+      "add": "添加表情回应",
+      "you": "你",
+      "too_many": "一条消息你最多能加 12 个表情回应。",
+      "invalid": "这个不能用作表情回应。",
+      "failed": "表情回应没能更新。"
+    },
+    "typing": {
+      "one": "{name} 正在输入",
+      "many": "{names} 正在输入"
     }
   },
   "emoji": {

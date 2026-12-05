@@ -26,6 +26,8 @@ import { useRoomFeed } from "./use_room_feed";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersModal from "./room_members_modal";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
+import EmojiPickerPanel from "../emoji/emoji_picker";
+import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -33,6 +35,11 @@ import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
    "@". Version 1 is text only: no files, no edits, no wake-up. */
 
 const COLUMN_WIDTH = 720;
+const REACT_ERROR_MS = 4000;
+const REACT_ERRORS = {
+  too_many_reactions: "rooms.reactions.too_many",
+  invalid_emoji: "rooms.reactions.invalid",
+};
 const TEXT_LIMIT_BYTES = 32 * 1024;
 
 const formatTime = (ms) => {
@@ -75,9 +82,41 @@ const KindTag = ({ kind }) => {
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
 
-const OwnerMessage = ({ item, readCursors, membersById }) => {
+/* What a message row needs for its reactions: the chips under it and the
+   hover action that opens the picker. A send Main has not logged yet has no
+   seq, so it cannot be reacted to. */
+const useReactionSlot = ({ item, reacting }) => {
+  const { hover, rowProps } = useRowHover();
+  const canReact = item.seq != null && Boolean(reacting);
+  const pickerOpen = canReact && reacting.pickerSeq === item.seq;
+  return {
+    rowProps: canReact ? rowProps : {},
+    chips: canReact ? (
+      <ReactionChips
+        reactions={reacting.reactions[item.seq]}
+        ownerId={reacting.ownerId}
+        membersById={reacting.membersById}
+        onToggle={(emoji, on) => reacting.onReact(item.seq, emoji, on)}
+        align={item.isOwner ? "end" : "start"}
+      />
+    ) : null,
+    addButton: (style) =>
+      canReact ? (
+        <div style={{ position: "absolute", ...style }}>
+          <ReactionAddButton
+            visible={hover}
+            open={pickerOpen}
+            onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
+          />
+        </div>
+      ) : null,
+  };
+};
+
+const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
+  const slot = useReactionSlot({ item, reacting });
   const reads = mentionReadState({ item, readCursors, membersById });
   /* While the send morph flies into this bubble it hides the bubble; the
      time and read line under it waits too, then fades in where the shape
@@ -106,8 +145,11 @@ const OwnerMessage = ({ item, readCursors, membersById }) => {
       data-testid="room-message-owner"
       data-message-id={item.key}
       data-pending={item.pending ? "true" : undefined}
+      {...slot.rowProps}
       style={{ alignSelf: "flex-end", maxWidth: "78%", marginTop: item.grouped ? -12 : 0 }}
     >
+      <div style={{ position: "relative" }}>
+      {slot.addButton({ right: "calc(100% + 8px)", top: "50%", transform: "translateY(-50%)" })}
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
         ref={bubbleRef}
@@ -125,6 +167,8 @@ const OwnerMessage = ({ item, readCursors, membersById }) => {
       >
         <RoomRichText text={item.text} mentionNames={item.mentionNames} />
       </div>
+      </div>
+      {slot.chips}
       <div ref={footerRef} style={{ fontSize: 11, color: c.muted, textAlign: "right", marginTop: 4 }}>
         {formatTime(item.createdAt)}
         {reads.map((r) => (
@@ -138,15 +182,17 @@ const OwnerMessage = ({ item, readCursors, membersById }) => {
   );
 };
 
-const MemberMessage = ({ item }) => {
+const MemberMessage = ({ item, reacting }) => {
   const c = useRoomPalette();
   const sender = item.sender;
+  const slot = useReactionSlot({ item, reacting });
   return (
-    <div data-testid="room-message" data-message-id={item.key} style={{ display: "flex", gap: 10, maxWidth: "86%", marginTop: item.grouped ? -12 : 0 }}>
+    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ display: "flex", gap: 10, maxWidth: "86%", marginTop: item.grouped ? -12 : 0 }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
       </div>
-      <div style={{ minWidth: 0 }}>
+      <div style={{ minWidth: 0, position: "relative" }}>
+        {slot.addButton({ left: "calc(100% + 8px)", top: item.grouped ? -2 : 18 })}
         {!item.grouped && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, fontWeight: 500, color: c.text }}>{item.senderName}</span>
@@ -158,6 +204,7 @@ const MemberMessage = ({ item }) => {
         <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
           <RoomRichText text={item.text} mentionNames={item.mentionNames} />
         </div>
+        {slot.chips}
       </div>
     </div>
   );
@@ -406,7 +453,8 @@ const RoomView = ({ room, active }) => {
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-  }, [items.length, composerHeight]);
+    // Reactions and the typing row grow the foot of the list too.
+  }, [items.length, feed.events.length, feed.typing.length, composerHeight]);
 
   /* #561's send morph, as a chat plays it: the composer's box becomes the
      owner's new bubble while the transcript glides up. Called after the
@@ -448,6 +496,8 @@ const RoomView = ({ room, active }) => {
     if (!el) return;
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     setAtBottom(stickRef.current);
+    // The picker is pinned to where its bubble was; scrolling leaves it.
+    setPicker((prev) => (prev?.open ? { ...prev, open: false } : prev));
   }, []);
 
   const openMembers = (intent = null) => {
@@ -459,6 +509,55 @@ const RoomView = ({ room, active }) => {
     stickRef.current = true;
     await feed.send(draft);
   };
+
+  /* Reactions: one picker for the room, opened from a bubble's hover
+     action; a refused reaction says why above the composer for a moment. */
+  const ownerId = useMemo(
+    () => feed.members.find((m) => m.role === "owner")?.member_id || null,
+    [feed.members],
+  );
+  const [picker, setPicker] = useState(null);
+  const [reactError, setReactError] = useState("");
+  useEffect(() => {
+    if (!reactError) return undefined;
+    const timer = setTimeout(() => setReactError(""), REACT_ERROR_MS);
+    return () => clearTimeout(timer);
+  }, [reactError]);
+  useEffect(() => {
+    setPicker(null);
+    setReactError("");
+  }, [room?.room_id]);
+  const react = feed.react;
+  const onReact = useCallback(
+    async (seq, emoji, on) => {
+      try {
+        await react(seq, emoji, on);
+      } catch (error) {
+        const key = REACT_ERRORS[error?.code] || "rooms.reactions.failed";
+        setReactError(t(key));
+      }
+    },
+    [react, t],
+  );
+  const reacting = useMemo(
+    () =>
+      ownerId
+        ? {
+            reactions: feed.reactions,
+            ownerId,
+            membersById,
+            pickerSeq: picker?.open ? picker.seq : null,
+            onReact,
+            onOpenPicker: (seq, rect, align) =>
+              setPicker((prev) =>
+                prev?.open && prev.seq === seq ? { ...prev, open: false } : { seq, rect, align, open: true },
+              ),
+          }
+        : null,
+    [feed.reactions, ownerId, membersById, picker, onReact],
+  );
+  const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
+  const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);
 
   if (!room) return null;
 
@@ -533,11 +632,18 @@ const RoomView = ({ room, active }) => {
               if (item.type === "system") return <SystemLine key={item.key} item={item} />;
               if (item.isOwner) {
                 return (
-                  <OwnerMessage key={item.key} item={item} readCursors={feed.readCursors} membersById={membersById} />
+                  <OwnerMessage
+                    key={item.key}
+                    item={item}
+                    readCursors={feed.readCursors}
+                    membersById={membersById}
+                    reacting={reacting}
+                  />
                 );
               }
-              return <MemberMessage key={item.key} item={item} />;
+              return <MemberMessage key={item.key} item={item} reacting={reacting} />;
             })}
+            <TypingIndicator memberIds={feed.typing} ownerId={ownerId} membersById={membersById} />
           </div>
         </div>
       </div>
@@ -565,9 +671,32 @@ const RoomView = ({ room, active }) => {
               {t("rooms.error.load")} {feed.error.message || ""}
             </div>
           )}
+          {reactError && (
+            <div
+              data-testid="room-react-error"
+              role="alert"
+              style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}
+            >
+              {reactError}
+            </div>
+          )}
           <RoomComposer members={feed.members} onSend={onSend} disabled={!feed.loaded} />
         </div>
       </div>
+
+      {picker && (
+        <EmojiPickerPanel
+          open={picker.open}
+          anchor={{ rect: picker.rect, align: picker.align }}
+          onPick={(emoji) => {
+            const seq = picker.seq;
+            closePicker();
+            onReact(seq, emoji, true);
+          }}
+          onClose={closePicker}
+          onExited={pickerExited}
+        />
+      )}
 
       <RoomMembersModal
         open={membersOpen}

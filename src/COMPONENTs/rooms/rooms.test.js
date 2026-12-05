@@ -575,3 +575,146 @@ describe("room reactions and typing (#556 BC-005 / BC-006)", () => {
     expect(result.current.reactions).toEqual({ 1: [{ emoji: "👍", memberIds: ["mem_o"] }] });
   });
 });
+
+describe("room reactions and typing", () => {
+  const { ReactionChips, TypingIndicator } = require("./room_reactions");
+  const { anchoredPanelPlacement } = require("../emoji/emoji_picker");
+  const { Z } = require("../../BUILTIN_COMPONENTs/layer/z_layers");
+  const membersById = { mem_o: owner, mem_c: codex, mem_l: { ...codex, member_id: "mem_l", display_name: "Claude builder" } };
+
+  beforeAll(() => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+    window.matchMedia = undefined;
+  });
+
+  test("chips: one per emoji with its count; the owner's own is marked and toggles off", () => {
+    const onToggle = jest.fn();
+    render(
+      <ReactionChips
+        reactions={[
+          { emoji: "👀", memberIds: ["mem_c", "mem_l"] },
+          { emoji: "👍", memberIds: ["mem_c", "mem_o"] },
+        ]}
+        ownerId="mem_o"
+        membersById={membersById}
+        onToggle={onToggle}
+      />,
+    );
+    const chips = screen.getAllByTestId("room-reaction");
+    expect(chips.map((c) => [c.getAttribute("data-emoji"), c.textContent.replace(/\D/g, ""), c.getAttribute("data-mine")])).toEqual([
+      ["👀", "2", "false"],
+      ["👍", "2", "true"],
+    ]);
+    // Who reacted, the owner as "you".
+    expect(chips[0].getAttribute("aria-label")).toBe("👀 2 · Codex, Claude builder");
+    expect(chips[1].getAttribute("aria-label")).toBe("👍 2 · Codex, You");
+    fireEvent.click(chips[1]);
+    expect(onToggle).toHaveBeenLastCalledWith("👍", false);
+    fireEvent.click(chips[0]);
+    expect(onToggle).toHaveBeenLastCalledWith("👀", true);
+  });
+
+  test("typing: one writer is its avatar and dots; several add their names; the owner never shows", () => {
+    const { rerender } = render(<TypingIndicator memberIds={["mem_o"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.queryByTestId("room-typing")).toBeNull();
+
+    rerender(<TypingIndicator memberIds={["mem_c"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getByTestId("room-typing").getAttribute("aria-label")).toBe("Codex is typing");
+    expect(screen.getByTestId("room-typing").textContent).not.toContain("Codex");
+    expect(screen.getAllByTestId("room-typing-dot")[0].style.animation).toContain("pupu-room-typing-dot");
+
+    rerender(<TypingIndicator memberIds={["mem_c", "mem_l"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getByTestId("room-typing").getAttribute("aria-label")).toBe("Codex, Claude builder are typing");
+    expect(screen.getByTestId("room-typing").textContent).toContain("Codex, Claude builder");
+  });
+
+  test("typing dots hold still under reduced motion", () => {
+    window.matchMedia = jest.fn().mockReturnValue({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() });
+    render(<TypingIndicator memberIds={["mem_c"]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getAllByTestId("room-typing-dot").every((d) => d.style.animation === "none")).toBe(true);
+  });
+
+  test("a picker opened from a bubble sits above it at the popover layer, or below when there is no room", () => {
+    const view = { width: 1280, height: 800 };
+    const above = anchoredPanelPlacement({ left: 600, right: 626, top: 500, bottom: 526 }, "left", view);
+    expect(above).toMatchObject({ position: "fixed", left: 600, bottom: 308, zIndex: Z.POPOVER, transformOrigin: "left bottom" });
+    const below = anchoredPanelPlacement({ left: 1250, right: 1276, top: 100, bottom: 126 }, "right", view);
+    expect(below.top).toBe(134);
+    expect(below.left + 8 + 40 + 7 + 8 * 34 + 8).toBeLessThanOrEqual(1280 - 12);
+    expect(below.transformOrigin).toBe("right top");
+  });
+
+  const mountRoom = async ({ react }) => {
+    const log = [
+      ev(1, "room.created", { name: "R" }),
+      ev(2, "message.posted", { kind: "message", text: "Reviewing now", mentions: [] }, "mem_c"),
+      ev(3, "reaction.changed", { target_seq: 2, emoji: "👍", on: true }, "mem_l"),
+    ];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex, membersById.mem_l], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: ["mem_c"] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+      react: jest.fn(async (room, reaction) => react(log, reaction)),
+    };
+    const { default: RoomView } = await import("./room_view");
+    render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByTestId("room-reaction");
+    return log;
+  };
+
+  test("in a room: chips under the bubble, the picker adds one, a chip toggles, typing shows at the foot", async () => {
+    await mountRoom({
+      react: (log, { seq, emoji, on }) => {
+        log.push(ev(log.length + 1, "reaction.changed", { target_seq: seq, emoji, on }, "mem_o"));
+        return {};
+      },
+    });
+    expect(await screen.findByTestId("room-typing")).toBeTruthy();
+    const row = screen.getByTestId("room-message");
+    expect(row.querySelector('[data-testid="room-reaction"]').getAttribute("data-emoji")).toBe("👍");
+
+    fireEvent.mouseEnter(row);
+    fireEvent.click(screen.getByTestId("room-reaction-add"));
+    const picker = await screen.findByTestId("emoji-picker");
+    // A body portal, not clipped by the scrolling transcript.
+    expect(picker.parentElement).toBe(document.body);
+    expect(picker.style.position).toBe("fixed");
+    const cell = picker.querySelector('[data-testid="emoji-cell"]');
+    const glyph = "😀";
+    expect(cell.getAttribute("aria-label")).toMatch(/grinning face/i);
+    await act(async () => {
+      fireEvent.click(cell);
+    });
+    expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: glyph, on: true });
+    await screen.findByText((_, el) => el?.getAttribute?.("data-emoji") === glyph && el.getAttribute("data-mine") === "true");
+
+    await act(async () => {
+      fireEvent.click(screen.getAllByTestId("room-reaction").find((c) => c.getAttribute("data-emoji") === "👍"));
+    });
+    expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
+  });
+
+  test("a reaction Main refuses says why", async () => {
+    await mountRoom({
+      react: () => {
+        const error = new Error("cap");
+        error.code = "too_many_reactions";
+        throw error;
+      },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("room-reaction"));
+    });
+    expect((await screen.findByTestId("room-react-error")).textContent).toBe("A message takes at most 12 reactions from you.");
+  });
+});

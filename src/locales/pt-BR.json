@@ -2889,6 +2889,17 @@
       "pending": "Convites pendentes",
       "expires": "Uso único · expira em {minutes} min",
       "revoke": "Revogar"
+    },
+    "reactions": {
+      "add": "Adicionar uma reação",
+      "you": "Você",
+      "too_many": "Você pode colocar no máximo 12 reações por mensagem.",
+      "invalid": "Isso não pode ser usado como reação.",
+      "failed": "Não foi possível atualizar a reação."
+    },
+    "typing": {
+      "one": "{name} está digitando",
+      "many": "{names} estão digitando"
     }
   },
   "emoji": {

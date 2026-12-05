@@ -2889,6 +2889,17 @@
       "pending": "Invitations en attente",
       "expires": "Usage unique · expire dans {minutes} min",
       "revoke": "Révoquer"
+    },
+    "reactions": {
+      "add": "Ajouter une réaction",
+      "you": "Vous",
+      "too_many": "Vous pouvez mettre au plus 12 réactions par message.",
+      "invalid": "Ceci ne peut pas servir de réaction.",
+      "failed": "Impossible de mettre à jour la réaction."
+    },
+    "typing": {
+      "one": "{name} écrit",
+      "many": "{names} écrivent"
     }
   },
   "emoji": {

@@ -2889,6 +2889,17 @@
       "pending": "Invitaciones pendientes",
       "expires": "Un solo uso · caduca en {minutes} min",
       "revoke": "Revocar"
+    },
+    "reactions": {
+      "add": "Añadir una reacción",
+      "you": "Tú",
+      "too_many": "Puedes poner como máximo 12 reacciones por mensaje.",
+      "invalid": "Eso no se puede usar como reacción.",
+      "failed": "No se pudo actualizar la reacción."
+    },
+    "typing": {
+      "one": "{name} está escribiendo",
+      "many": "{names} están escribiendo"
     }
   },
   "emoji": {

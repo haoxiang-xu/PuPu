@@ -2889,6 +2889,17 @@
       "pending": "Offene Einladungen",
       "expires": "Einmalig · läuft in {minutes} Min. ab",
       "revoke": "Widerrufen"
+    },
+    "reactions": {
+      "add": "Reaktion hinzufügen",
+      "you": "Du",
+      "too_many": "Pro Nachricht kannst du höchstens 12 Reaktionen setzen.",
+      "invalid": "Das geht nicht als Reaktion.",
+      "failed": "Die Reaktion konnte nicht aktualisiert werden."
+    },
+    "typing": {
+      "one": "{name} schreibt",
+      "many": "{names} schreiben"
     }
   },
   "emoji": {
