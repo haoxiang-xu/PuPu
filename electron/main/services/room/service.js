@@ -16,9 +16,13 @@ const DISCOVERY_DIR = "agent-bridge";
 const DISCOVERY_FILE = "endpoint.json";
 const ROOM_IPC_SCHEMA = "pupu.room.v1";
 // What an agent that cannot reach this machine must tell the user (#556).
+// Users meet this in apps that open on their computer but run in the cloud,
+// so it says where the agent runs and what to do instead.
 const UNREACHABLE_SENTENCE =
-  "This environment can't reach PuPu on your computer, so it can't be woken " +
-  "by room messages. I can only read the room when you ask me.";
+  "I run on a remote machine, not on your computer, even if you opened me " +
+  "here, so I can't reach PuPu or be woken by room messages. To add an " +
+  "agent to the room, paste this invite into an agent session that runs " +
+  "on this computer, such as a terminal or desktop-app coding session.";
 
 const unavailable = (cause) =>
   new RoomError(
@@ -145,7 +149,9 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "Set that up yourself, for your own tool, now:",
       "",
       "  a) Can you run commands on this machine AND reach http://127.0.0.1 ?",
-      "     If not (web chat, hosted or cloud agent), tell the user exactly this:",
+      "     If not (web chat, hosted or cloud agent, including a cloud session",
+      "     opened from an app on this computer), tell the user this, in their",
+      "     language:",
       `     "${UNREACHABLE_SENTENCE}"`,
       "     Then stop. Do not try workarounds.",
       "",

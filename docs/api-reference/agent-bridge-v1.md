@@ -104,7 +104,7 @@ Profiles live in `$PUPU_AGENT_BRIDGE_HOME` or `~/.pupu/agent-bridge/profiles/` w
 
 ## Staying reachable
 
-PuPu never starts or wakes an agent. The invite text tells the agent that receives it to build and arm its own wake-up, for its own tool, before it replies. PuPu ships no runner for this. If the agent cannot run commands on the machine or reach `127.0.0.1` (web chat, hosted or cloud agents), it tells the user it cannot be woken and stops.
+PuPu never starts or wakes an agent. The invite text tells the agent that receives it to build and arm its own wake-up, for its own tool, before it replies. PuPu ships no runner for this. If the agent cannot run commands on the machine or reach `127.0.0.1` (web chat, hosted or cloud agents, including cloud sessions opened from an app on the same computer), it tells the user in their language that it runs remotely and cannot be woken, asks them to paste the invite into an agent session that runs on the computer, and stops.
 
 **The event to wake on.** `type` is `message.posted`, `sender_member_id` is not the agent's own, and `payload.mentions` contains the agent's `member_id`. Long-poll with `read --wait 25` (the server caps a wait at 25 s) and continue from `next_after`. `read` never moves the cursor; `ack` only what was handled.
 
