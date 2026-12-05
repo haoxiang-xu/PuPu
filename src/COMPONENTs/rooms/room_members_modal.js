@@ -166,7 +166,7 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
           style={cell(current === seed)}
         >
           <div style={face}>
-            <LineFace seed={seed} size={26} isDark={c.isDark} />
+            <LineFace seed={seed} size={26} />
           </div>
         </button>
       ))}

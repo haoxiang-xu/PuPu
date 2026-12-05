@@ -121,7 +121,7 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const isAgent = member?.kind === "agent";
   const reach = agentReach(member);
   const avatar = memberAvatar(member);
-  const glyph = avatar ? <LineFace seed={avatar} size={size} isDark={c.isDark} /> : initial(member?.display_name);
+  const glyph = avatar ? <LineFace seed={avatar} size={size} /> : initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <div

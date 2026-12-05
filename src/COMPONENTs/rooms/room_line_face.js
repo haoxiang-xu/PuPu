@@ -5,9 +5,8 @@
    module the test runner cannot load).
 
    A face comes from a seed string alone: the same seed always draws the
-   same eyes, nose, mouth and hue. Each seed has its own hue, pale on the
-   light shell and deep on the dark one. The tile around it clips the
-   corners. */
+   same eyes, nose, mouth and hue. Each seed has its own bright hue. The
+   tile around it clips the corners. */
 import LINE_FACE_STYLE from "./line_face_style.json";
 
 const fnv1a = (text) => {
@@ -29,9 +28,30 @@ const mulberry32 = (seed) => {
   };
 };
 
-export const LINE_FACE_PALETTE = {
-  light: { saturation: 30, lightness: 88, ink: "#2a2a2a" },
-  dark: { saturation: 18, lightness: 24, ink: "#e6e4df" },
+/* A bright, saturated tile per seed, the same on the light and the dark
+   shell; the ink is dark or white, whichever reads better on that hue. */
+export const LINE_FACE_TILE = { saturation: 78, lightness: 58 };
+const INK_DARK = "#1f1f1f";
+const INK_LIGHT = "#ffffff";
+
+const hslToRgb = (h, s, l) => {
+  const S = s / 100;
+  const L = l / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = S * Math.min(L, 1 - L);
+  const f = (n) => L - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return [f(0), f(8), f(4)];
+};
+const luminance = ([r, g, b]) => {
+  const lin = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+};
+/* Pick the ink with the higher contrast against the tile. */
+export const lineFaceInk = (hue) => {
+  const bg = luminance(hslToRgb(hue, LINE_FACE_TILE.saturation, LINE_FACE_TILE.lightness));
+  const onWhite = (1.05) / (bg + 0.05);
+  const onDark = (bg + 0.05) / (luminance([0.122, 0.122, 0.122]) + 0.05);
+  return onDark >= onWhite ? INK_DARK : INK_LIGHT;
 };
 
 const pickOne = (rand, list) => list[Math.floor(rand() * list.length)];
@@ -54,9 +74,9 @@ export const lineFace = (seed) => {
 
 const camel = (key) => key.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
 
-export const LineFace = ({ seed, size = 28, isDark = false }) => {
+export const LineFace = ({ seed, size = 28 }) => {
   const face = lineFace(seed);
-  const pal = isDark ? LINE_FACE_PALETTE.dark : LINE_FACE_PALETTE.light;
+  const ink = lineFaceInk(face.hue);
   const { canvas, components } = LINE_FACE_STYLE;
   return (
     <svg
@@ -72,7 +92,7 @@ export const LineFace = ({ seed, size = 28, isDark = false }) => {
       <rect
         width={canvas.width}
         height={canvas.height}
-        fill={`hsl(${face.hue}, ${pal.saturation}%, ${pal.lightness}%)`}
+        fill={`hsl(${face.hue}, ${LINE_FACE_TILE.saturation}%, ${LINE_FACE_TILE.lightness}%)`}
       />
       {canvas.elements.map((slot) => {
         const comp = components[slot.name];
@@ -87,7 +107,7 @@ export const LineFace = ({ seed, size = 28, isDark = false }) => {
               const props = {};
               Object.entries(el.attributes || {}).forEach(([key, value]) => {
                 // A colour slot ({type: "color"}) is the ink.
-                props[camel(key)] = value && typeof value === "object" ? pal.ink : value;
+                props[camel(key)] = value && typeof value === "object" ? ink : value;
               });
               return <path key={i} {...props} />;
             })}
