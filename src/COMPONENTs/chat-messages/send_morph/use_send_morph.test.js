@@ -155,13 +155,39 @@ test("target text follows the bubble's whitespace while the draft keeps its line
   }
 });
 
+test.each([
+  [false, ""],
+  [true, "collapse"],
+])("concealed rows are inert and restore their prior state (%s, %s)", (inert, visibility) => {
+  const text = "hello";
+  const origin = captureSendOrigin({ textarea: composer(), text });
+  const bubble = document.createElement("div");
+  bubble.getBoundingClientRect = () => rect(500, 100, 80, 41);
+  const row = document.createElement("div");
+  row.appendChild(document.createElement("button"));
+  row.inert = inert;
+  row.style.visibility = visibility;
+  document.body.append(bubble, row);
+
+  const morph = runSendMorph({ origin, bubble, text, hiddenRows: [row] });
+  try {
+    expect(row.inert).toBe(true);
+    expect(row.style.visibility).toBe("hidden");
+  } finally {
+    morph.finish();
+  }
+  expect(row.inert).toBe(inert);
+  expect(row.style.visibility).toBe(visibility);
+});
+
 test("morphs a matching send, then restores every node it touched", () => {
   const { container, rerender } = render(<Harness messages={history} />);
   captureSendOrigin({ textarea: composer(), text: "hello" });
 
   rerender(<Harness messages={appended} />);
   expect(bubbleOf(container, "u2").style.visibility).toBe("hidden");
-  expect(container.querySelector('[data-message-id="a2"]').style.opacity).toBe("0");
+  expect(container.querySelector('[data-message-id="a2"]').style.visibility).toBe("hidden");
+  expect(container.querySelector('[data-message-id="a2"]').inert).toBe(true);
   expect(ghost()).not.toBeNull();
   // Frame 0 is the composer box itself.
   expect(ghost().style.left).toBe("100px");
@@ -171,7 +197,8 @@ test("morphs a matching send, then restores every node it touched", () => {
   act(() => runFrames(Math.ceil(SEND_MORPH_MAX_MS / 16) + 2));
   expect(ghost()).toBeNull();
   expect(bubbleOf(container, "u2").style.visibility).toBe("");
-  expect(container.querySelector('[data-message-id="a2"]').style.opacity).toBe("");
+  expect(container.querySelector('[data-message-id="a2"]').style.visibility).toBe("");
+  expect(container.querySelector('[data-message-id="a2"]').inert).not.toBe(true);
   expect(container.querySelector('[data-testid="column"]').style.transform).toBe("");
 });
 
@@ -221,9 +248,27 @@ test("switching chats mid-flight ends the morph at once", () => {
   rerender(<Harness messages={appended} />);
   expect(ghost()).not.toBeNull();
   const bubble = bubbleOf(container, "u2");
+  const assistantRow = container.querySelector('[data-message-id="a2"]');
+  expect(assistantRow.inert).toBe(true);
   rerender(<Harness chatId="chat-2" messages={history} />);
   expect(ghost()).toBeNull();
   expect(bubble.style.visibility).toBe("");
+  expect(assistantRow.style.visibility).toBe("");
+  expect(assistantRow.inert).not.toBe(true);
+});
+
+test("unmount immediately restores the concealed assistant row", () => {
+  const { container, rerender, unmount } = render(<Harness messages={history} />);
+  captureSendOrigin({ textarea: composer(), text: "hello" });
+  rerender(<Harness messages={appended} />);
+  const row = container.querySelector('[data-message-id="a2"]');
+  expect(row.inert).toBe(true);
+
+  unmount();
+
+  expect(ghost()).toBeNull();
+  expect(row.style.visibility).toBe("");
+  expect(row.inert).not.toBe(true);
 });
 
 test("old rows that moved before the hook ran are glided from where they were", () => {

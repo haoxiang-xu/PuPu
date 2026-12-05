@@ -30,7 +30,6 @@ import {
 export const SEND_MORPH_TARGET_ATTR = "data-send-morph-target";
 /* The real bubble is hidden with visibility, which React never writes on
    these nodes, so a re-render during the flight cannot reveal it early. */
-const ROW_FADE_TRANSITION = "opacity 0.18s ease";
 
 const px = (value) => {
   const n = parseFloat(value);
@@ -154,11 +153,17 @@ export const runSendMorph = ({
   doc.body.appendChild(ghost);
 
   bubble.style.visibility = "hidden";
-  /* No transition on the way out: the rows were just laid out, so a fade
-     would start from fully visible. They fade back in on finish. */
-  hiddenRows.forEach((row) => {
-    row.style.transition = "none";
-    row.style.opacity = "0";
+  /* A new assistant row can already contain an approval. Conceal it from
+     pointer, keyboard and accessibility interaction while the shape flies;
+     opacity alone would leave invisible controls active. */
+  const hiddenRowStates = hiddenRows.map((row) => ({
+    row,
+    visibility: row.style.visibility,
+    inert: row.inert,
+  }));
+  hiddenRowStates.forEach(({ row }) => {
+    row.inert = true;
+    row.style.visibility = "hidden";
   });
 
   const start = {
@@ -210,9 +215,11 @@ export const runSendMorph = ({
     ghost.remove();
     bubble.style.visibility = "";
     if (column) column.style.transform = "";
-    hiddenRows.forEach((row) => {
-      row.style.transition = ROW_FADE_TRANSITION;
-      row.style.opacity = "";
+    /* Reveal immediately before restoring interaction: an opacity fade
+       would create another interval of invisible, actionable controls. */
+    hiddenRowStates.forEach(({ row, visibility, inert }) => {
+      row.style.visibility = visibility;
+      row.inert = inert;
     });
   };
 
