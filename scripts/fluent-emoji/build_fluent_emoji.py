@@ -42,12 +42,14 @@ def main(src, ordered_path, commit):
     os.makedirs(out_dir, exist_ok=True)
     os.makedirs(os.path.dirname(index_path), exist_ok=True)
 
-    ordered = json.load(open(ordered_path, encoding="utf-8"))
+    with open(ordered_path, encoding="utf-8") as f:
+        ordered = json.load(f)
     rank = {key_of(f"{ord(ch):x}" for ch in glyph): i for i, glyph in enumerate(ordered)}
 
     items = []
     for meta_path in sorted(glob.glob(os.path.join(src, "assets", "*", "metadata.json"))):
-        meta = json.load(open(meta_path, encoding="utf-8"))
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
         base = os.path.dirname(meta_path)
         pngs = glob.glob(os.path.join(base, "3D", "*.png")) or glob.glob(
             os.path.join(base, "Default", "3D", "*.png")
