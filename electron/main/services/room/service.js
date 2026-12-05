@@ -155,6 +155,8 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       '       Exit when an event has type "message.posted", its sender_member_id',
       `       is not yours and its payload.mentions contains "${profile}".`,
       "       Allow only one waiter for this profile (use a lock file).",
+      "       On a connection error (also after the computer slept), wait a few",
+      "       seconds and retry from the same N. Never skip ahead of your cursor.",
       "",
       "  c) Connect the waiter's exit to THIS session with your tool's own",
       "     mechanism, for example:",
