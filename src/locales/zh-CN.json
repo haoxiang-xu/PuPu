@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "成员",
-      "section": "房间成员（{count}）",
       "owner_you": "房主 · 你",
-      "person": "真人",
       "external": "外部",
-      "invite": "邀请",
-      "repair": "重新配对",
       "revoke": "撤销访问",
-      "remove": "移除",
       "add": "添加成员",
       "add_agent": "添加 agent",
       "kind_agent": "Agent",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "名称",
       "platform_other": "其他",
       "name_required": "请输入名称。",
-      "agent_hint": "PuPu 会为它生成一次性邀请，粘贴到该 agent 的应用里即可。",
       "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
       "person_hint": "真人只会列在房间里，这一版还不能连接。",
-      "add_and_invite": "添加并邀请",
-      "add_button": "添加",
-      "avatar_pick": "为 {name} 选择头像",
-      "avatar_initial": "使用首字母",
-      "avatar_shuffle": "换一批"
+      "avatar_shuffle": "换一批",
+      "summary": "{count} 个 agent · {live} 个会自动回复",
+      "back": "返回",
+      "change_face": "换一张脸",
+      "create_invite": "创建并复制邀请",
+      "copy_invite": "复制邀请",
+      "copy_new_invite": "复制新邀请，把它拉回来",
+      "invite_copied": "邀请已复制",
+      "invite_hint": "把邀请粘贴到 agent 的应用里。只能用一次，10 分钟内有效。",
+      "waiting": "等待 {name} 加入 · 还剩 {minutes} 分钟",
+      "waiting_back": "等待 {name} 回来 · 还剩 {minutes} 分钟",
+      "joined": "已加入，@ 它会自动回复。",
+      "done": "完成",
+      "offline_since": "{time} 起离线",
+      "wont_answer": "回来之前，@ 它不会回复",
+      "invited": "已邀请 · 等待加入",
+      "cancel_invite": "取消邀请",
+      "remove_from_room": "移出房间",
+      "remove_confirm": "移出 {name}？再按一次"
     },
     "reach": {
       "live": "在线，会自动回复",
@@ -2879,19 +2887,12 @@
       "unjoined": "还没加入"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "已开启 · 仅限本机",
-      "off": "未运行",
       "off_hint": "agent 暂时无法连接，重新打开此窗口可重试。"
     },
     "invite": {
       "title": "{name} 的邀请",
-      "hint": "一次性使用，{minutes} 分钟后过期。只显示这一次：现在复制，粘贴给 agent。",
-      "copy": "复制",
-      "copied": "已复制",
       "pending": "待使用的邀请",
-      "expires": "一次性 · {minutes} 分钟后过期",
-      "revoke": "撤销"
+      "expires": "一次性 · {minutes} 分钟后过期"
     },
     "reactions": {
       "add": "添加表情回应",

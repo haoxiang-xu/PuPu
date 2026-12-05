@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
 import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
 import { getChatsStore } from "../../SERVICEs/chat_storage";
@@ -19,7 +19,7 @@ import {
   MENTION_LIMIT,
   mentionsInText,
 } from "./room_transcript";
-import RoomMembersModal from "./room_members_modal";
+import RoomMembersPopover from "./room_members_popover";
 import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, memberAvatar } from "./room_atoms";
 import { lineFace } from "./room_line_face";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
@@ -322,82 +322,115 @@ describe("rooms store", () => {
   });
 });
 
-describe("room members panel", () => {
+describe("room members popover", () => {
   afterEach(() => {
     delete window.roomAPI;
   });
 
-  test("adding an agent with the bridge on shows its single-use invite once", async () => {
+  const bridgeOn = () => jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true }));
+  const props = { open: true, room: { room_id: "room_1", name: "R" }, invites: [], onClose: () => {}, onExited: () => {} };
+
+  test("add an agent: a face and a name, one press creates and copies the invite, then it waits until the agent joins", async () => {
+    const writeText = jest.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     window.roomAPI = {
-      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
+      getBridgeStatus: bridgeOn(),
       addMember: jest.fn(async (_room, member) => ({ member: { ...member, member_id: "mem_new", status: "active" } })),
       issueInvite: jest.fn(async () => ({ invite: { expires_at: Date.now() + 600000 }, code: "pupu-inv-x", instruction: "JOIN pupu-inv-x" })),
     };
     const onChanged = jest.fn();
-    const props = { open: true, room: { room_id: "room_1", name: "R" }, invites: [], onChanged, onClose: () => {} };
-    const { rerender } = render(<RoomMembersModal {...props} members={[owner]} />);
-    await screen.findByText("On · this computer only");
-    // The form opens in place, at the end of the list, from the plus.
-    expect(screen.queryByTestId("room-member-draft")).toBeNull();
-    fireEvent.click(screen.getByTestId("room-member-add"));
-    const draft = screen.getByTestId("room-member-draft");
-    expect(draft.querySelectorAll("input")).toHaveLength(1);
-    expect(within(draft).queryByText("Person")).toBeNull();
-    const input = within(draft).getByPlaceholderText("Name");
-    fireEvent.change(input, { target: { value: "Codex" } });
+    const { rerender } = render(<RoomMembersPopover {...props} intent="add" onChanged={onChanged} members={[owner]} />);
+    const page = await screen.findByTestId("room-members-add");
+    // A name is all the owner types: no kind or platform pickers, one field.
+    expect(page.querySelectorAll("input")).toHaveLength(1);
+    // One row of faces to pick from, plus the shuffle.
+    const faces = within(page).getAllByTestId("room-avatar-choice");
+    expect(faces).toHaveLength(6);
+    fireEvent.click(faces[2]);
+    const create = within(page).getByTestId("room-member-create");
+    expect(create.disabled).toBe(true);
+    fireEvent.change(within(page).getByPlaceholderText("Name"), { target: { value: "Codex" } });
+    await waitFor(() => expect(create.disabled).toBe(false));
     await act(async () => {
-      fireEvent.click(screen.getByText("Add and invite"));
+      fireEvent.click(create);
     });
-    expect(screen.queryByTestId("room-member-draft")).toBeNull();
-    // Once the list holds the new agent, its invite sits under its own row.
-    rerender(
-      <RoomMembersModal
-        {...props}
-        members={[owner, { member_id: "mem_new", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "offline", last_seen_at: null }]}
-      />,
-    );
-    const item = screen.getByTestId("room-member-item");
-    within(item).getByTestId("room-invite-instruction");
-    // The instruction is plain text to copy, not a field.
-    expect(item.querySelector("textarea, input, pre")).toBeNull();
-    // A name is all the owner gives: no kind or platform pickers.
     expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
       kind: "agent",
       display_name: "Codex",
       platform: "other",
       management: "external",
+      avatar: `face:${faces[2].getAttribute("data-avatar")}`,
     });
     expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_new", undefined);
-    expect(screen.getByTestId("room-invite-instruction").textContent).toContain("JOIN pupu-inv-x");
+    // The invite goes to the clipboard; its text is never on screen.
+    expect(writeText).toHaveBeenCalledWith("JOIN pupu-inv-x");
+    expect(screen.queryByText(/JOIN pupu-inv-x/)).toBeNull();
+    expect(screen.getByTestId("room-member-copy").textContent).toBe("Invite copied");
+    expect(screen.getByTestId("room-members-waiting").textContent).toBe("Waiting for Codex to join · 10 min left");
     expect(onChanged).toHaveBeenCalled();
+
+    // The member list catches up: still waiting while it has not paired...
+    const fresh = { member_id: "mem_new", kind: "agent", role: "member", display_name: "Codex", platform: "other", status: "active", presence: "offline", last_seen_at: null };
+    rerender(<RoomMembersPopover {...props} intent="add" onChanged={onChanged} members={[owner, fresh]} />);
+    expect(screen.getByTestId("room-members-waiting")).toBeTruthy();
+    // ...and says so the moment it joins, with the client it named.
+    rerender(
+      <RoomMembersPopover {...props} intent="add" onChanged={onChanged} members={[owner, { ...fresh, platform: "codex", presence: "online", last_seen_at: Date.now() }]} />,
+    );
+    expect(screen.getByTestId("room-member-joined").textContent).toBe("Joined. It answers an @ on its own. · Codex");
+    fireEvent.click(screen.getByTestId("room-member-done"));
+    expect(screen.getAllByTestId("room-member-row")).toHaveLength(1);
   });
 
-  test("the bridge has no switch: opening the window turns it on", async () => {
+  test("the bridge has no switch: opening turns it on, and it only shows while it is down", async () => {
     window.roomAPI = {
       getBridgeStatus: jest.fn(async () => ({ enabled: false, running: false, endpoint: null, available: true })),
       setBridgeEnabled: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
     };
-    render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
-    );
-    await screen.findByText("On · this computer only");
+    render(<RoomMembersPopover {...props} members={[owner, codex]} onChanged={() => {}} />);
+    await waitFor(() => expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledWith(true));
     expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledTimes(1);
-    expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledWith(true);
-    expect(screen.getByTestId("room-members-modal").querySelector('[role="switch"]')).toBeNull();
+    expect(screen.queryByTestId("room-bridge-off")).toBeNull();
+    expect(screen.getByTestId("room-members-popover").querySelector('[role="switch"]')).toBeNull();
+  });
+
+  test("a bridge that will not start says so, and adding waits for it", async () => {
+    window.roomAPI = {
+      getBridgeStatus: jest.fn(async () => ({ enabled: false, running: false, endpoint: null, available: true })),
+      setBridgeEnabled: jest.fn(async () => ({ enabled: true, running: false, endpoint: null, available: true })),
+    };
+    render(<RoomMembersPopover {...props} members={[owner, codex]} onChanged={() => {}} />);
+    expect(await screen.findByTestId("room-bridge-off")).toBeTruthy();
     fireEvent.click(screen.getByTestId("room-member-add"));
-    expect(screen.getByText("Add and invite")).toBeTruthy();
+    fireEvent.change(screen.getByPlaceholderText("Name"), { target: { value: "Codex" } });
+    expect(screen.getByTestId("room-member-create").disabled).toBe(true);
   });
 
   test("a bridge that is already running is left alone", async () => {
-    window.roomAPI = {
-      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
-      setBridgeEnabled: jest.fn(),
-    };
-    render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
-    );
-    await screen.findByText("On · this computer only");
+    window.roomAPI = { getBridgeStatus: bridgeOn(), setBridgeEnabled: jest.fn() };
+    render(<RoomMembersPopover {...props} members={[owner]} onChanged={() => {}} />);
+    await waitFor(() => expect(window.roomAPI.getBridgeStatus).toHaveBeenCalled());
     expect(window.roomAPI.setBridgeEnabled).not.toHaveBeenCalled();
+  });
+
+  test("Escape and a press outside close it; a press on the members button does not", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn() };
+    const onClose = jest.fn();
+    render(
+      <>
+        <button type="button" data-testid="room-members-button">faces</button>
+        <div data-testid="elsewhere">x</div>
+        <RoomMembersPopover {...props} onClose={onClose} members={[owner, codex]} onChanged={() => {}} />
+      </>,
+    );
+    await screen.findByTestId("room-members-popover");
+    fireEvent.mouseDown(screen.getByTestId("room-members-button"));
+    fireEvent.mouseDown(screen.getByTestId("room-member-row"));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.mouseDown(screen.getByTestId("elsewhere"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -531,6 +564,8 @@ describe("agent reach", () => {
     delete window.roomAPI;
   });
 
+  const bridgeOn = () => jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true }));
+
   const live = { ...codex, member_id: "mem_live", display_name: "Live", presence: "idle", last_seen_at: 5 };
   const away = { ...codex, member_id: "mem_away", display_name: "Away", presence: "offline", last_seen_at: 5 };
   const unjoined = { ...codex, member_id: "mem_new", display_name: "New", presence: "offline", last_seen_at: null };
@@ -567,21 +602,19 @@ describe("agent reach", () => {
     unmount();
 
     const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "face:mem_live#2" } }));
-    window.roomAPI = {
-      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
-      updateMember,
-    };
+    window.roomAPI = { getBridgeStatus: bridgeOn(), updateMember };
     const onChanged = jest.fn();
     const person = { member_id: "mem_p", kind: "human", role: "member", display_name: "Pat", status: "active" };
     render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live, person]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
+      <RoomMembersPopover open room={{ room_id: "room_1", name: "R" }} members={[owner, live, person]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
     );
-    await screen.findByText("On · this computer only");
     // The owner is the one looking: they are not in the list.
     expect(screen.getAllByTestId("room-member-row")).toHaveLength(2);
     expect(screen.queryByText(owner.display_name)).toBeNull();
-    const edits = screen.getAllByTestId("room-avatar-edit");
-    fireEvent.click(edits[0]);
+    // A row opens that member's own page; faces are behind "Change face".
+    fireEvent.click(screen.getAllByTestId("room-member-row")[0]);
+    expect(screen.getByTestId("room-member-page").getAttribute("data-member-id")).toBe("mem_live");
+    fireEvent.click(screen.getByTestId("room-member-change-face"));
     // A shuffle draws a new set of faces, none of the first set.
     const firstSet = screen.getAllByTestId("room-avatar-choice").map((b) => b.getAttribute("data-avatar"));
     fireEvent.click(screen.getByTestId("room-avatar-shuffle"));
@@ -589,8 +622,8 @@ describe("agent reach", () => {
     expect(secondSet).toHaveLength(AVATAR_CHOICE_COUNT);
     expect(secondSet.filter((seed) => firstSet.includes(seed))).toEqual([]);
     // Closing and reopening starts again from the first set.
-    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
-    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
+    fireEvent.click(screen.getByTestId("room-member-change-face"));
+    fireEvent.click(screen.getByTestId("room-member-change-face"));
     const choices = screen.getAllByTestId("room-avatar-choice");
     // Agents choose among faces only; their current one is marked.
     expect(choices).toHaveLength(AVATAR_CHOICE_COUNT);
@@ -603,26 +636,53 @@ describe("agent reach", () => {
     expect(screen.queryByTestId("room-avatar-choices")).toBeNull();
 
     // A person can also go back to their initial.
-    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[1]);
+    fireEvent.click(screen.getByTestId("room-members-back"));
+    fireEvent.click(screen.getAllByTestId("room-member-row")[1]);
+    fireEvent.click(screen.getByTestId("room-member-change-face"));
     expect(screen.getAllByTestId("room-avatar-choice")[0].getAttribute("data-avatar")).toBe("");
     expect(screen.getAllByTestId("room-avatar-choice")).toHaveLength(AVATAR_CHOICE_COUNT + 1);
   });
 
-  test("the members panel names each agent's reach; people get none", async () => {
-    window.roomAPI = {
-      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
-    };
+  test("each agent's row says whether it answers on its own, waits for you, or has not joined", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn() };
+    const invited = { ...unjoined, member_id: "mem_inv", display_name: "Invited" };
+    const invites = [{ invite_id: "inv_1", member_id: "mem_inv", state: "pending", expires_at: Date.now() + 300000 }];
     render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live, away, unjoined]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+      <RoomMembersPopover open room={{ room_id: "room_1", name: "R" }} members={[owner, live, away, unjoined, invited]} invites={invites} onChanged={() => {}} onClose={() => {}} />,
     );
-    await screen.findByText("On · this computer only");
     const reaches = screen.getAllByTestId("room-member-reach");
     expect(reaches.map((el) => [el.getAttribute("data-reach"), el.textContent])).toEqual([
       ["live", "Answers on its own"],
-      ["away", "Offline, bring it back by hand"],
+      ["away", `Offline since ${new Date(5).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`],
       ["unjoined", "Not joined yet"],
+      ["unjoined", "Invited · waiting to join"],
     ]);
-    expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined"]);
+    expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined", "unjoined"]);
+    expect(screen.getByText("4 agents · 1 answer on their own")).toBeTruthy();
+
+    // An offline agent's page leads with the one fix: a new invite.
+    fireEvent.click(screen.getAllByTestId("room-member-row")[1]);
+    expect(screen.getByTestId("room-member-invite").textContent).toBe("Copy a new invite to bring it back");
+    fireEvent.click(screen.getByTestId("room-members-back"));
+    // One that answers on its own needs nothing from you.
+    fireEvent.click(screen.getAllByTestId("room-member-row")[0]);
+    expect(screen.queryByTestId("room-member-invite")).toBeNull();
+  });
+
+  test("removing asks once more before it removes", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn(), removeMember: jest.fn(async () => ({})) };
+    render(
+      <RoomMembersPopover open room={{ room_id: "room_1", name: "R" }} members={[owner, live]} invites={[]} onChanged={() => {}} onClose={() => {}} />,
+    );
+    fireEvent.click(screen.getByTestId("room-member-row"));
+    fireEvent.click(screen.getByTestId("room-member-remove"));
+    expect(window.roomAPI.removeMember).not.toHaveBeenCalled();
+    expect(screen.getByTestId("room-member-remove").textContent).toBe("Remove Live? Press again");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("room-member-remove"));
+    });
+    expect(window.roomAPI.removeMember).toHaveBeenCalledWith("room_1", "mem_live");
+    expect(screen.queryByTestId("room-member-page")).toBeNull();
   });
 });
 
@@ -892,7 +952,7 @@ describe("room reactions and typing", () => {
     await act(async () => {
       fireEvent.click(button);
     });
-    expect(await screen.findByTestId("room-member-draft")).toBeInTheDocument();
+    expect(await screen.findByTestId("room-members-add")).toBeInTheDocument();
   });
 
   test("a presence dot is solid green when live and a hollow ring otherwise", () => {

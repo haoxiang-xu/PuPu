@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "Membri",
-      "section": "In questa stanza ({count})",
       "owner_you": "Proprietario · tu",
-      "person": "Persona",
       "external": "Esterno",
-      "invite": "Invita",
-      "repair": "Riassocia",
       "revoke": "Revoca accesso",
-      "remove": "Rimuovi",
       "add": "Aggiungi membro",
       "add_agent": "Aggiungi agente",
       "kind_agent": "Agente",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "Nome",
       "platform_other": "Altro",
       "name_required": "Inserisci un nome.",
-      "agent_hint": "PuPu crea un invito monouso. Incollalo nell'app dell'agente.",
       "agent_hint_bridge_off": "L'Agent Bridge non è in esecuzione, quindi non è ancora possibile invitare agenti.",
       "person_hint": "Una persona è solo elencata nella stanza. Le persone non possono connettersi in questa versione.",
-      "add_and_invite": "Aggiungi e invita",
-      "add_button": "Aggiungi",
-      "avatar_pick": "Scegli un avatar per {name}",
-      "avatar_initial": "Usa l’iniziale",
-      "avatar_shuffle": "Mescola"
+      "avatar_shuffle": "Mescola",
+      "summary": "{count} agenti · {live} rispondono da soli",
+      "back": "Indietro",
+      "change_face": "Cambia faccia",
+      "create_invite": "Crea e copia l'invito",
+      "copy_invite": "Copia l'invito",
+      "copy_new_invite": "Copia un nuovo invito per riportarlo",
+      "invite_copied": "Invito copiato",
+      "invite_hint": "Incolla l'invito nell'app dell'agente. Vale una volta, per 10 minuti.",
+      "waiting": "In attesa che {name} entri · {minutes} min rimasti",
+      "waiting_back": "In attesa che {name} torni · {minutes} min rimasti",
+      "joined": "È entrato. Risponde da solo a una @.",
+      "done": "Fatto",
+      "offline_since": "Offline dalle {time}",
+      "wont_answer": "Non risponderà a una @ finché non torna",
+      "invited": "Invitato · in attesa",
+      "cancel_invite": "Annulla l'invito",
+      "remove_from_room": "Rimuovi dalla stanza",
+      "remove_confirm": "Rimuovere {name}? Premi di nuovo"
     },
     "reach": {
       "live": "Risponde da solo",
@@ -2879,19 +2887,12 @@
       "unjoined": "Non ancora entrato"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "Attivo · solo questo computer",
-      "off": "Non in esecuzione",
       "off_hint": "Gli agenti non possono connettersi. Riapri questa finestra per riprovare."
     },
     "invite": {
       "title": "Invito per {name}",
-      "hint": "Monouso, scade tra {minutes} min. Viene mostrato una sola volta: copialo ora e incollalo nell'agente.",
-      "copy": "Copia",
-      "copied": "Copiato",
       "pending": "Inviti in sospeso",
-      "expires": "Monouso · scade tra {minutes} min",
-      "revoke": "Revoca"
+      "expires": "Monouso · scade tra {minutes} min"
     },
     "reactions": {
       "add": "Aggiungi una reazione",

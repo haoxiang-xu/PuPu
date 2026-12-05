@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "Membres",
-      "section": "Dans ce salon ({count})",
       "owner_you": "Propriétaire · vous",
-      "person": "Personne",
       "external": "Externe",
-      "invite": "Inviter",
-      "repair": "Réappairer",
       "revoke": "Révoquer l'accès",
-      "remove": "Retirer",
       "add": "Ajouter un membre",
       "add_agent": "Ajouter un agent",
       "kind_agent": "Agent",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "Nom",
       "platform_other": "Autre",
       "name_required": "Saisissez un nom.",
-      "agent_hint": "PuPu crée une invitation à usage unique. Collez-la dans l'app de l'agent.",
       "agent_hint_bridge_off": "L'Agent Bridge ne fonctionne pas, les agents ne peuvent pas encore être invités.",
       "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
-      "add_and_invite": "Ajouter et inviter",
-      "add_button": "Ajouter",
-      "avatar_pick": "Choisir un avatar pour {name}",
-      "avatar_initial": "Utiliser l’initiale",
-      "avatar_shuffle": "Mélanger"
+      "avatar_shuffle": "Mélanger",
+      "summary": "{count} agents · {live} répondent tout seuls",
+      "back": "Retour",
+      "change_face": "Changer de visage",
+      "create_invite": "Créer et copier l'invitation",
+      "copy_invite": "Copier l'invitation",
+      "copy_new_invite": "Copier une nouvelle invitation pour le faire revenir",
+      "invite_copied": "Invitation copiée",
+      "invite_hint": "Collez l'invitation dans l'app de l'agent. Elle sert une fois, pendant 10 minutes.",
+      "waiting": "En attente de {name} · {minutes} min restantes",
+      "waiting_back": "En attente du retour de {name} · {minutes} min restantes",
+      "joined": "Il a rejoint. Il répond tout seul à un @.",
+      "done": "Terminé",
+      "offline_since": "Hors ligne depuis {time}",
+      "wont_answer": "Ne répondra pas à un @ avant son retour",
+      "invited": "Invité · en attente",
+      "cancel_invite": "Annuler l'invitation",
+      "remove_from_room": "Retirer du salon",
+      "remove_confirm": "Retirer {name} ? Appuyez encore"
     },
     "reach": {
       "live": "Répond tout seul",
@@ -2879,19 +2887,12 @@
       "unjoined": "Pas encore rejoint"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "Activé · cet ordinateur uniquement",
-      "off": "Arrêté",
       "off_hint": "Les agents ne peuvent pas se connecter. Rouvrez cette fenêtre pour réessayer."
     },
     "invite": {
       "title": "Invitation pour {name}",
-      "hint": "Usage unique, expire dans {minutes} min. Affichée une seule fois : copiez-la maintenant et collez-la dans l'agent.",
-      "copy": "Copier",
-      "copied": "Copié",
       "pending": "Invitations en attente",
-      "expires": "Usage unique · expire dans {minutes} min",
-      "revoke": "Révoquer"
+      "expires": "Usage unique · expire dans {minutes} min"
     },
     "reactions": {
       "add": "Ajouter une réaction",

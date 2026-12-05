@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "멤버",
-      "section": "이 방의 멤버 ({count})",
       "owner_you": "소유자 · 나",
-      "person": "사람",
       "external": "외부",
-      "invite": "초대",
-      "repair": "다시 페어링",
       "revoke": "접근 취소",
-      "remove": "제거",
       "add": "멤버 추가",
       "add_agent": "에이전트 추가",
       "kind_agent": "에이전트",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "이름",
       "platform_other": "기타",
       "name_required": "이름을 입력하세요.",
-      "agent_hint": "PuPu가 일회용 초대를 만듭니다. 에이전트 앱에 붙여 넣으세요.",
       "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
       "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
-      "add_and_invite": "추가하고 초대",
-      "add_button": "추가",
-      "avatar_pick": "{name}의 아바타 선택",
-      "avatar_initial": "이니셜 사용",
-      "avatar_shuffle": "다른 얼굴 보기"
+      "avatar_shuffle": "다른 얼굴 보기",
+      "summary": "에이전트 {count}명 · {live}명 자동 답장",
+      "back": "뒤로",
+      "change_face": "얼굴 바꾸기",
+      "create_invite": "초대 만들고 복사",
+      "copy_invite": "초대 복사",
+      "copy_new_invite": "새 초대를 복사해 다시 불러오기",
+      "invite_copied": "초대를 복사했어요",
+      "invite_hint": "초대를 에이전트 앱에 붙여 넣으세요. 한 번만, 10분 동안 쓸 수 있어요.",
+      "waiting": "{name} 참여 기다리는 중 · {minutes}분 남음",
+      "waiting_back": "{name} 복귀 기다리는 중 · {minutes}분 남음",
+      "joined": "참여했어요. @하면 자동으로 답장해요.",
+      "done": "완료",
+      "offline_since": "{time}부터 오프라인",
+      "wont_answer": "돌아오기 전까지 @해도 답장하지 않아요",
+      "invited": "초대함 · 참여 대기",
+      "cancel_invite": "초대 취소",
+      "remove_from_room": "방에서 내보내기",
+      "remove_confirm": "{name} 님을 내보낼까요? 한 번 더 누르세요"
     },
     "reach": {
       "live": "온라인, 자동으로 답장",
@@ -2879,19 +2887,12 @@
       "unjoined": "아직 참여 안 함"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "켜짐 · 이 컴퓨터만",
-      "off": "실행 안 됨",
       "off_hint": "에이전트가 연결할 수 없습니다. 이 창을 다시 열면 다시 시도합니다."
     },
     "invite": {
       "title": "{name} 초대",
-      "hint": "일회용이며 {minutes}분 후 만료됩니다. 한 번만 표시되니 지금 복사해 에이전트에 붙여 넣으세요.",
-      "copy": "복사",
-      "copied": "복사됨",
       "pending": "대기 중인 초대",
-      "expires": "일회용 · {minutes}분 후 만료",
-      "revoke": "취소"
+      "expires": "일회용 · {minutes}분 후 만료"
     },
     "reactions": {
       "add": "반응 추가",

@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "Membros",
-      "section": "Nesta sala ({count})",
       "owner_you": "Dono · você",
-      "person": "Pessoa",
       "external": "Externo",
-      "invite": "Convidar",
-      "repair": "Parear de novo",
       "revoke": "Revogar acesso",
-      "remove": "Remover",
       "add": "Adicionar membro",
       "add_agent": "Adicionar agente",
       "kind_agent": "Agente",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "Nome",
       "platform_other": "Outro",
       "name_required": "Digite um nome.",
-      "agent_hint": "O PuPu cria um convite de uso único. Cole-o no app do agente.",
       "agent_hint_bridge_off": "O Agent Bridge não está em execução, então ainda não é possível convidar agentes.",
       "person_hint": "Uma pessoa só aparece listada na sala. Pessoas não podem se conectar nesta versão.",
-      "add_and_invite": "Adicionar e convidar",
-      "add_button": "Adicionar",
-      "avatar_pick": "Escolher um avatar para {name}",
-      "avatar_initial": "Usar a inicial",
-      "avatar_shuffle": "Embaralhar"
+      "avatar_shuffle": "Embaralhar",
+      "summary": "{count} agentes · {live} respondem sozinhos",
+      "back": "Voltar",
+      "change_face": "Trocar rosto",
+      "create_invite": "Criar e copiar convite",
+      "copy_invite": "Copiar convite",
+      "copy_new_invite": "Copiar um novo convite para trazê-lo de volta",
+      "invite_copied": "Convite copiado",
+      "invite_hint": "Cole o convite no app do agente. Ele vale uma vez, por 10 minutos.",
+      "waiting": "Aguardando {name} entrar · faltam {minutes} min",
+      "waiting_back": "Aguardando {name} voltar · faltam {minutes} min",
+      "joined": "Entrou. Responde sozinho a um @.",
+      "done": "Pronto",
+      "offline_since": "Offline desde {time}",
+      "wont_answer": "Não vai responder a um @ até voltar",
+      "invited": "Convidado · aguardando",
+      "cancel_invite": "Cancelar o convite",
+      "remove_from_room": "Remover da sala",
+      "remove_confirm": "Remover {name}? Pressione de novo"
     },
     "reach": {
       "live": "Responde sozinho",
@@ -2879,19 +2887,12 @@
       "unjoined": "Ainda não entrou"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "Ativado · só este computador",
-      "off": "Não está em execução",
       "off_hint": "Agentes não conseguem se conectar. Reabra esta janela para tentar de novo."
     },
     "invite": {
       "title": "Convite para {name}",
-      "hint": "Uso único, expira em {minutes} min. É mostrado só uma vez: copie agora e cole no agente.",
-      "copy": "Copiar",
-      "copied": "Copiado",
       "pending": "Convites pendentes",
-      "expires": "Uso único · expira em {minutes} min",
-      "revoke": "Revogar"
+      "expires": "Uso único · expira em {minutes} min"
     },
     "reactions": {
       "add": "Adicionar uma reação",

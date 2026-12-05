@@ -25,7 +25,9 @@ import {
 import { buildTranscript, mentionReadState, mentionsInText } from "./room_transcript";
 import { useRoomFeed } from "./use_room_feed";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
-import RoomMembersModal from "./room_members_modal";
+import RoomMembersPopover from "./room_members_popover";
+import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
+import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
@@ -403,6 +405,7 @@ const chipOrder = (members) => [...members.filter(isOnline), ...members.filter((
 
 const RoomMembersChip = ({
   members,
+  invites = [],
   label,
   title,
   onClick,
@@ -465,19 +468,51 @@ const RoomMembersChip = ({
           const online = isOnline(m);
           // A small gap where the online group ends.
           const groupBreak = i > 0 && !online && isOnline(shown[i - 1]);
+          /* An agent invited and not in yet: a dashed tile that turns, so
+             a join shows here after the members list has closed. */
+          const joining =
+            agentReach(m) === "unjoined" &&
+            invites.some((inv) => inv.state === "pending" && inv.member_id === m.member_id);
           return (
             <span
               key={m.member_id}
               data-testid="room-chip-avatar"
               data-online={online ? "true" : "false"}
-              title={agentReach(m) ? `${m.display_name} · ${t(`rooms.reach.${agentReach(m)}`)}` : m.display_name}
+              data-joining={joining ? "true" : undefined}
+              title={agentReach(m) ? `${m.display_name} · ${t(joining ? "rooms.members.invited" : `rooms.reach.${agentReach(m)}`)}` : m.display_name}
               style={{
                 marginLeft: i ? (groupBreak ? 4 : -6) : 0,
                 display: "flex",
-                filter: online ? "none" : "grayscale(1)",
+                // Overlapping faces: the left one lies on top.
+                position: "relative",
+                zIndex: shown.length - i,
+                borderRadius: m.kind === "agent" ? NODE_ICON_RADIUS : PILL,
+                boxShadow:
+                  i < shown.length - 1 && !(isOnline(m) && shown[i + 1] && !isOnline(shown[i + 1]))
+                    ? `0 0 0 1.5px var(--pupu-background, ${c.ring})`
+                    : "none",
+                filter: online || joining ? "none" : "grayscale(1)",
               }}
             >
-              <RoomAvatar member={m} size={22} dot={false} />
+              {joining ? (
+                <span
+                  style={{
+                    width: 22,
+                    height: 22,
+                    boxSizing: "border-box",
+                    borderRadius: NODE_ICON_RADIUS,
+                    border: `1.5px dashed ${c.muted}`,
+                    background: c.ring,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <ArcSpinner size={11} stroke_width={2} color={c.muted} />
+                </span>
+              ) : (
+                <RoomAvatar member={m} size={22} dot={false} />
+              )}
             </span>
           );
         })}
@@ -504,6 +539,8 @@ const RoomView = ({ room, active }) => {
   } = useContext(ConfigContext) || {};
   const feed = useRoomFeed(room?.room_id, active);
   const [membersOpen, setMembersOpen] = useState(false);
+  // Kept mounted through the popover's closing animation.
+  const [membersMounted, setMembersMounted] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
   const scrollRef = useRef(null);
   const columnRef = useRef(null);
@@ -575,6 +612,7 @@ const RoomView = ({ room, active }) => {
     stickRef.current = true;
     setAtBottom(true);
     setMembersOpen(false);
+    setMembersMounted(false);
   }, [room?.room_id]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
@@ -595,8 +633,11 @@ const RoomView = ({ room, active }) => {
 
   const openMembers = (intent = null) => {
     setMembersIntent(intent);
+    setMembersMounted(true);
     setMembersOpen(true);
   };
+  const closeMembers = useCallback(() => setMembersOpen(false), []);
+  const membersExited = useCallback(() => setMembersMounted(false), []);
 
   const onSend = async (draft) => {
     stickRef.current = true;
@@ -680,7 +721,12 @@ const RoomView = ({ room, active }) => {
           members={activeMembers}
           label={`${t("rooms.header.members")} · ${agentsLabel}`}
           title={agentsLabel}
-          onClick={() => openMembers(activeMembers.some((m) => m.role !== "owner") ? null : "add")}
+          invites={feed.invites}
+          onClick={() =>
+            membersOpen
+              ? closeMembers()
+              : openMembers(activeMembers.some((m) => m.role !== "owner") ? null : "add")
+          }
           sideMenuOpen={onFragment === "side_menu"}
           sideMenuWidth={sideMenuWidth}
           sideMenuResizing={sideMenuResizing}
@@ -793,15 +839,18 @@ const RoomView = ({ room, active }) => {
         />
       )}
 
-      <RoomMembersModal
+      {membersMounted && (
+      <RoomMembersPopover
         open={membersOpen}
         intent={membersIntent}
-        onClose={() => setMembersOpen(false)}
+        onClose={closeMembers}
+        onExited={membersExited}
         room={room}
         members={feed.members}
         invites={feed.invites}
         onChanged={feed.reloadMembers}
       />
+      )}
     </div>
   );
 };

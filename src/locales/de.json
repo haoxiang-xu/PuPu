@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "Mitglieder",
-      "section": "In diesem Raum ({count})",
       "owner_you": "Eigentümer · du",
-      "person": "Person",
       "external": "Extern",
-      "invite": "Einladen",
-      "repair": "Neu koppeln",
       "revoke": "Zugriff widerrufen",
-      "remove": "Entfernen",
       "add": "Mitglied hinzufügen",
       "add_agent": "Agent hinzufügen",
       "kind_agent": "Agent",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "Name",
       "platform_other": "Andere",
       "name_required": "Gib einen Namen ein.",
-      "agent_hint": "PuPu erstellt eine Einmal-Einladung. Füge sie in die App des Agenten ein.",
       "agent_hint_bridge_off": "Die Agent Bridge läuft nicht, daher können noch keine Agenten eingeladen werden.",
       "person_hint": "Eine Person wird im Raum nur aufgeführt. Personen können sich in dieser Version nicht verbinden.",
-      "add_and_invite": "Hinzufügen und einladen",
-      "add_button": "Hinzufügen",
-      "avatar_pick": "Avatar für {name} wählen",
-      "avatar_initial": "Initiale verwenden",
-      "avatar_shuffle": "Neu mischen"
+      "avatar_shuffle": "Neu mischen",
+      "summary": "{count} Agents · {live} antworten selbst",
+      "back": "Zurück",
+      "change_face": "Gesicht ändern",
+      "create_invite": "Einladung erstellen und kopieren",
+      "copy_invite": "Einladung kopieren",
+      "copy_new_invite": "Neue Einladung kopieren, um ihn zurückzuholen",
+      "invite_copied": "Einladung kopiert",
+      "invite_hint": "Füge die Einladung in die App des Agents ein. Sie gilt einmal, 10 Minuten lang.",
+      "waiting": "Warte auf {name} · noch {minutes} Min.",
+      "waiting_back": "Warte, bis {name} zurück ist · noch {minutes} Min.",
+      "joined": "Beigetreten. Er antwortet selbst auf ein @.",
+      "done": "Fertig",
+      "offline_since": "Offline seit {time}",
+      "wont_answer": "Antwortet erst wieder auf ein @, wenn er zurück ist",
+      "invited": "Eingeladen · wartet auf Beitritt",
+      "cancel_invite": "Einladung zurückziehen",
+      "remove_from_room": "Aus dem Raum entfernen",
+      "remove_confirm": "{name} entfernen? Noch einmal drücken"
     },
     "reach": {
       "live": "Antwortet selbst",
@@ -2879,19 +2887,12 @@
       "unjoined": "Noch nicht beigetreten"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "An · nur dieser Computer",
-      "off": "Läuft nicht",
       "off_hint": "Agenten können sich nicht verbinden. Öffne dieses Fenster erneut, um es noch einmal zu versuchen."
     },
     "invite": {
       "title": "Einladung für {name}",
-      "hint": "Einmalig, läuft in {minutes} Min. ab. Wird nur einmal angezeigt: jetzt kopieren und beim Agenten einfügen.",
-      "copy": "Kopieren",
-      "copied": "Kopiert",
       "pending": "Offene Einladungen",
-      "expires": "Einmalig · läuft in {minutes} Min. ab",
-      "revoke": "Widerrufen"
+      "expires": "Einmalig · läuft in {minutes} Min. ab"
     },
     "reactions": {
       "add": "Reaktion hinzufügen",

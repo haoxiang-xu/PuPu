@@ -260,8 +260,12 @@ export const TypingIndicator = ({ memberIds = [], ownerId, membersById }) => {
                   style={{
                     marginLeft: i ? -10 : 0,
                     display: "flex",
+                    // Overlapping faces: the left one lies on top, cut out
+                    // of the one behind it by a ring.
+                    position: "relative",
+                    zIndex: shown.length - i,
                     borderRadius: NODE_ICON_RADIUS,
-                    boxShadow: i ? `0 0 0 2px ${c.ring}` : "none",
+                    boxShadow: i < shown.length - 1 ? `0 0 0 2px ${c.ring}` : "none",
                   }}
                 >
                   <RoomAvatar member={m} size={20} dot={false} />

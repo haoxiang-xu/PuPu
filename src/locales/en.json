@@ -2844,14 +2844,9 @@
     },
     "members": {
       "title": "Members",
-      "section": "In this room ({count})",
       "owner_you": "Owner · you",
-      "person": "Person",
       "external": "External",
-      "invite": "Invite",
-      "repair": "Re-pair",
       "revoke": "Revoke access",
-      "remove": "Remove",
       "add": "Add a member",
       "add_agent": "Add an agent",
       "kind_agent": "Agent",
@@ -2859,14 +2854,27 @@
       "name_placeholder": "Name",
       "platform_other": "Other",
       "name_required": "Enter a name.",
-      "agent_hint": "PuPu makes a single-use invite for it. Paste it into the agent's app.",
       "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
       "person_hint": "A person is listed in the room. People can't connect in this version.",
-      "add_and_invite": "Add and invite",
-      "add_button": "Add",
-      "avatar_pick": "Choose an avatar for {name}",
-      "avatar_initial": "Use the initial",
-      "avatar_shuffle": "Shuffle"
+      "avatar_shuffle": "Shuffle",
+      "summary": "{count} agents · {live} answer on their own",
+      "back": "Back",
+      "change_face": "Change face",
+      "create_invite": "Create and copy invite",
+      "copy_invite": "Copy invite",
+      "copy_new_invite": "Copy a new invite to bring it back",
+      "invite_copied": "Invite copied",
+      "invite_hint": "Paste the invite into the agent's app. It works once, for 10 minutes.",
+      "waiting": "Waiting for {name} to join · {minutes} min left",
+      "waiting_back": "Waiting for {name} to come back · {minutes} min left",
+      "joined": "Joined. It answers an @ on its own.",
+      "done": "Done",
+      "offline_since": "Offline since {time}",
+      "wont_answer": "Won't answer an @ until it's back",
+      "invited": "Invited · waiting to join",
+      "cancel_invite": "Cancel the invite",
+      "remove_from_room": "Remove from room",
+      "remove_confirm": "Remove {name}? Press again"
     },
     "reach": {
       "live": "Answers on its own",
@@ -2879,19 +2887,12 @@
       "unjoined": "Not joined yet"
     },
     "bridge": {
-      "title": "Agent Bridge",
-      "on": "On · this computer only",
-      "off": "Not running",
       "off_hint": "Agents can't connect. Reopen this window to try again."
     },
     "invite": {
       "title": "Invite for {name}",
-      "hint": "Single use, expires in {minutes} min. It is shown once: copy it now and paste it into the agent.",
-      "copy": "Copy",
-      "copied": "Copied",
       "pending": "Pending invites",
-      "expires": "Single use · expires in {minutes} min",
-      "revoke": "Revoke"
+      "expires": "Single use · expires in {minutes} min"
     },
     "reactions": {
       "add": "Add a reaction",
