@@ -194,6 +194,10 @@ describeIfSqlite("room IPC against the real service", () => {
     // PuPu's endpoint instead of judging reachability for itself.
     expect(text).toMatch(/pupu-room\.cjs" hello --endpoint http:\/\/127\.0\.0\.1:\d+\n/);
     expect(text).toContain('protocol "pupu.agent-bridge"');
+    // Reactivation is the second ask of the invite, and only with consent.
+    expect(text).toContain("STEP 3  Come back after a restart. OPTIONAL: ask the user first.");
+    expect(text).toContain("Not via PuPu.");
+    expect(text).toContain("The waiter of a live");
     expect(text).not.toMatch(/pupu-agt-/);
     expect(text).not.toMatch(/ watch /);
     // Redeem out-of-band (as a connector would), then read everything back.
