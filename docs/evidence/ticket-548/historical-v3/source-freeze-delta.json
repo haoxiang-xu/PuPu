@@ -1,0 +1,133 @@
+{
+  "base": {
+    "normalized": "<OMITTED_UNRECOGNIZED_PATH>",
+    "original_utf8_sha256": "fefc80ce9d4b3fe337a0a0fa3164b523c28bcc7630858d911f71bac7962ef286"
+  },
+  "delta": [
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_tools_cold.test.js",
+      "sha256": "58762f8b82d282279ab77e47b9110564ea73d213c793dba9e1d1b985b0e9d8f7"
+    },
+    {
+      "base": "27ec24b1b9e012c3155a39207ecec628272745f8679903ea8e4828d4bba98ced",
+      "file": "electron/tests/main/openbox_managed_offline.test.js",
+      "sha256": "f77953e38844bf9c539ac69bb4fa8bc466eafa2b3fc59cd4e633bc413231308d"
+    },
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_run_ledger.test.js",
+      "sha256": "6d2cacce666088e6cfcd946f2e7c81325cadec07024665ca83e5e729e26cb3b2"
+    },
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_cold_history.test.js",
+      "sha256": "ecff0c12e9f02b8b8421b2045358c4b105ce76fe803ffaaa7aea7381267d7f97"
+    },
+    {
+      "base": "27ec24b1b9e012c3155a39207ecec628272745f8679903ea8e4828d4bba98ced",
+      "file": "electron/tests/main/openbox_managed_offline.test.cjs",
+      "sha256": "f77953e38844bf9c539ac69bb4fa8bc466eafa2b3fc59cd4e633bc413231308d"
+    },
+    {
+      "base": "6274fee0bc97ab48f11f7f8ce0aa29b2612de39c787a4df0aa1d7301f4f743fe",
+      "file": "electron/tests/main/openbox_tools.test.js",
+      "sha256": "d50950315a0b0ee87038e67f9bdde4391512de725b91d6c47617c325e241b7de"
+    },
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_cold_history.test.cjs",
+      "sha256": "ecff0c12e9f02b8b8421b2045358c4b105ce76fe803ffaaa7aea7381267d7f97"
+    },
+    {
+      "base": "4493a2bf09742d00c4da06b2246fa3cf82ca7d5ceea79ea537d7c38370c9287d",
+      "file": "electron/tests/main/openbox_cancel_coordinator.test.js",
+      "sha256": "db0320e1c0dad1e6034ef3e36fe615c1c60a2cde32d7b7ec545cd1de979fbbf0"
+    },
+    {
+      "base": "cbc1b7b5ba5300f501a20ef744ec3ac612bb640c02ec9c22d60d1aa61d900429",
+      "file": "electron/tests/main/openbox_offline.test.cjs",
+      "sha256": "f57ad9fc4cf03a01d47f297c298074fa2b836ab62d1537ac5d63a47787f3cac9"
+    },
+    {
+      "base": "cbc1b7b5ba5300f501a20ef744ec3ac612bb640c02ec9c22d60d1aa61d900429",
+      "file": "electron/tests/main/openbox_offline.test.js",
+      "sha256": "f57ad9fc4cf03a01d47f297c298074fa2b836ab62d1537ac5d63a47787f3cac9"
+    },
+    {
+      "base": "6274fee0bc97ab48f11f7f8ce0aa29b2612de39c787a4df0aa1d7301f4f743fe",
+      "file": "electron/tests/main/openbox_tools.test.cjs",
+      "sha256": "d50950315a0b0ee87038e67f9bdde4391512de725b91d6c47617c325e241b7de"
+    },
+    {
+      "base": "4493a2bf09742d00c4da06b2246fa3cf82ca7d5ceea79ea537d7c38370c9287d",
+      "file": "electron/tests/main/openbox_cancel_coordinator.test.cjs",
+      "sha256": "db0320e1c0dad1e6034ef3e36fe615c1c60a2cde32d7b7ec545cd1de979fbbf0"
+    },
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_run_ledger.test.cjs",
+      "sha256": "6d2cacce666088e6cfcd946f2e7c81325cadec07024665ca83e5e729e26cb3b2"
+    },
+    {
+      "base": null,
+      "file": "electron/tests/main/openbox_tools_cold.test.cjs",
+      "sha256": "58762f8b82d282279ab77e47b9110564ea73d213c793dba9e1d1b985b0e9d8f7"
+    },
+    {
+      "base": "62223c49c9196cfae0b62a3ec01465d1b12c0b036cbc7e9d7288d00892f96fd9",
+      "file": "electron/main/services/openbox/tools.js",
+      "sha256": "41fe4ecc67d5e8b0efcb2511476c84608bdae132535c2e5a3fe680d5015bc00a"
+    },
+    {
+      "base": "7a33b7c992552947d18c5a3c7c98d2febbbda23ec362152f2a2ba61d784ff0e9",
+      "file": "electron/main/services/openbox/cancel_coordinator.js",
+      "sha256": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469"
+    },
+    {
+      "base": "450ec55af6e62f4a371f5305519c8654cd0db62fb2e4d317e98af2725e58f3b6",
+      "file": "electron/main/services/openbox/managed_offline.js",
+      "sha256": "0934d9887e49fd420084396290193e6dd1f79d80a9afe96fc46cf4eaf953f929"
+    },
+    {
+      "base": "bcd6b9ad8a80e9d3ab810cad225d43b78d6eb2c3d838192f65fec26c7076b887",
+      "file": "electron/main/services/openbox/offline.js",
+      "sha256": "bbf7c95ad29974028f2ac50e86cd08e52002ffacb693b28b197d0b3c5815046d"
+    },
+    {
+      "base": null,
+      "file": "electron/main/services/openbox/cold_history.js",
+      "sha256": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4"
+    },
+    {
+      "base": null,
+      "file": "electron/main/services/openbox/run_ledger.js",
+      "sha256": "513172fbac3e2cf596c1c1c67767512a131a5157a43ad1a344ef1e87924cbb5a"
+    },
+    {
+      "base": null,
+      "file": "src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.test.js",
+      "sha256": "3f467112031fec490de0e6bedb2b13c3a7342fb10d4d1df484e3639c3b65f53b"
+    },
+    {
+      "base": "912909a2d62176618f3e3ba6fd801a3bd5b76f1db297aa49db3426f798d0a7a2",
+      "file": "src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.js",
+      "sha256": "51344777ddc4860a30355790a855144fed6b76018059e60548151cdce823161c"
+    },
+    {
+      "base": "cfbf16713380fad997cfd92cdc625d648d66130f17d51b7abcab48f6d5515b9a",
+      "file": "src/PAGEs/chat/hooks/use_openbox_offline.js",
+      "sha256": "20158b8f4b5e7a53e5d4cceab5d88f52d87bd64aa26357c575d364ae452b1fe1"
+    },
+    {
+      "base": "b4f8d19511c23481d335009a833a1d5b616b51809ef2fd44589746a5255fc526",
+      "file": "src/PAGEs/chat/hooks/use_openbox_offline_multiturn.test.js",
+      "sha256": "3e10258919d5a6340c233bd7637a49bb7d6e704e37b1b77f1bfc5551f7b7b237"
+    }
+  ],
+  "full_source_inventory_file_count": 2173,
+  "source": {
+    "normalized": "<OMITTED_UNRECOGNIZED_PATH>",
+    "original_utf8_sha256": "8c912812c29cd2b4b7e68f6b345f5121feeb5b7301925c0fb15d1cb48df568bb"
+  }
+}

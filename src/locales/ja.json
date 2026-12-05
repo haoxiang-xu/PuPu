@@ -591,6 +591,7 @@
       "end": "末尾"
     },
     "attach": {
+      "cli_core_limit": "CLI Core で利用できるのは read、write、edit、glob、grep のみです。",
       "select_model": "モデルを選択...",
       "tools": "ツール",
       "workspace": "ワークスペース",

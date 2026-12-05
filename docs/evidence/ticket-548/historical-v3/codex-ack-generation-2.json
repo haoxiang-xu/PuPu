@@ -1,0 +1,21 @@
+{
+  "consumer_pid": 83984,
+  "generation": 2,
+  "manifest": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "origins": {
+    "runtime_protocol": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/runtime/runtime_protocol.py",
+      "original_utf8_sha256": "e63dacd0617928ae8c59f0a6afd58077873c6ef7a998ee9fc11f1b96d04c41ee"
+    },
+    "sqlite_v2": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/persistence/sqlite_v2.py",
+      "original_utf8_sha256": "b42bca4a75ac28766682982d6695b955b068b92abf27cebb42ab8899f2915cd6"
+    },
+    "unchain": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/__init__.py",
+      "original_utf8_sha256": "139bba9bb97b01e21b13324888b52db5dfbd9e9ffa8c19059c7abf886b9edb16"
+    }
+  },
+  "sidecar_sha256": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+  "spawn_pid": 83862
+}

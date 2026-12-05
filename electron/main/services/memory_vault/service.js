@@ -155,7 +155,7 @@ const SAFE_SECRET_STORAGE_LINUX_BACKENDS = Object.freeze(
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_PATTERN = /[\u0000-\u001f\u007f-\u009f]/;
 
-// ONLY these five tables (plus their indexes) — the vault must never create
+// ONLY these six tables (plus their indexes) — the vault must never create
 // or alter any settings-storage table. All statements are IF NOT EXISTS so
 // re-running is idempotent. No AUTOINCREMENT anywhere, so opening the vault
 // on a fresh file adds exactly these entries to sqlite_master.
@@ -221,6 +221,9 @@ CREATE TABLE IF NOT EXISTS vault_use_receipts (
   result_json  TEXT NOT NULL DEFAULT '{}',
   created_at   INTEGER NOT NULL,
   updated_at   INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS vault_openbox_policies (
+  intent_id TEXT PRIMARY KEY REFERENCES vault_use_intents(intent_id) ON DELETE CASCADE
 );
 `;
 
@@ -319,6 +322,7 @@ const createMemoryVaultService = ({
   let sinkBrokerStartPromise = null;
   const confirmationInFlight = new Map();
   const executionInFlight = new Map();
+  const openboxUsePreviews = new Map();
 
   // ---- Sink executor registry (main-process-only, one-shot) ---------------
   //
@@ -1357,11 +1361,41 @@ const createMemoryVaultService = ({
     return { handled: true, bound: true, replayed: false };
   };
 
+  const registerOpenboxUseIntent = ({ binding, audit_arguments } = {}) => {
+    requireDb();
+    if (!isPlainObject(binding) || Object.keys(binding).sort().join(',') !== 'attempt_id,call_id,intent_id,interaction_id,operation_id,owner_chat_id,run_id,session_id' || !isPlainObject(audit_arguments) || Buffer.byteLength(canonicalize(audit_arguments)) > 32768) throw errorWithCode('Invalid OpenBox audit', 'vault_intent_conflict');
+    const row = getUseIntent(binding.intent_id);
+    if (!row || row.status !== 'pending' || row.interaction_id !== binding.interaction_id
+      || ['operation_id','owner_chat_id','session_id','attempt_id','run_id','call_id'].some(key => row[key] !== binding[key])
+      || row.audit_arguments_hash !== sha256Hex(canonicalize(audit_arguments))) throw errorWithCode('OpenBox audit mismatch', 'vault_intent_conflict');
+    const fields = audit_arguments.secret_fields;
+    if (!Array.isArray(fields) || !fields.length || fields.length > 32 || fields.some(field => typeof field !== 'string' || !field || Buffer.byteLength(field) > 128 || /[\x00-\x1f\x7f]|pvh1_[a-f0-9]{64}|<secret-handle/i.test(field))) throw errorWithCode('Invalid OpenBox fields', 'vault_intent_conflict');
+    const actualFields = JSON.parse(row.handles_json).map(entry => entry.field).sort();
+    if (canonicalize([...fields].sort()) !== canonicalize(actualFields)) throw errorWithCode('OpenBox fields mismatch', 'vault_intent_conflict');
+    let preview;
+    if (['shell_secret_env','shell_secret_stdin'].includes(row.sink_kind)) {
+      if (fields.some(field => !/^[A-Za-z_][A-Za-z0-9_]{0,127}$/.test(field))) throw errorWithCode('Invalid OpenBox shell fields', 'vault_intent_conflict');
+      const {command,cwd} = audit_arguments;
+      if (typeof command !== 'string' || !command || Buffer.byteLength(command) > 4096 || /pvh1_[a-f0-9]{64}|<secret-handle|[\x00-\x1f\x7f]/i.test(command)
+        || typeof cwd !== 'string' || !path.isAbsolute(cwd) || Buffer.byteLength(cwd) > 4096 || /[\x00-\x1f\x7f]/.test(cwd)) throw errorWithCode('Invalid OpenBox shell preview', 'vault_intent_conflict');
+      preview = {kind:'shell',command,cwd,secret_fields:fields};
+    } else if (row.sink_kind === 'mcp_schema_secret') {
+      const {toolkit_id,tool_name} = audit_arguments;
+      if (typeof toolkit_id !== 'string' || !/^mcp\.[A-Za-z0-9._:-]{1,250}$/.test(toolkit_id) || typeof tool_name !== 'string' || !/^[A-Za-z0-9._:-]{1,128}$/.test(tool_name) || !/^[a-f0-9]{64}$/.test(audit_arguments.openbox_config_fingerprint || '') || !/^[a-f0-9]{64}$/.test(row.schema_fingerprint)) throw errorWithCode('Invalid OpenBox MCP preview', 'vault_intent_conflict');
+      preview = {kind:'mcp',toolkit_id,tool_name,secret_fields:fields};
+    } else throw errorWithCode('Unsupported OpenBox sink', 'vault_intent_conflict');
+    db.prepare('INSERT OR IGNORE INTO vault_openbox_policies(intent_id) VALUES (?)').run(row.intent_id);
+    openboxUsePreviews.set(row.intent_id, {preview, ...(preview.kind === 'mcp' ? {target:{toolkit_id:preview.toolkit_id,tool_name:preview.tool_name,schema_fingerprint:row.schema_fingerprint,config_fingerprint:audit_arguments.openbox_config_fingerprint}} : {})});
+    return preview;
+  };
+
   const showNativeUseConfirmation = async (row) => {
+    const preview = openboxUsePreviews.get(row.intent_id)?.preview;
     const descriptor = {
       label: row.descriptor_label,
       sinkKind: row.sink_kind,
       target: row.descriptor_target,
+      ...(preview ? { preview } : {}),
     };
     if (typeof confirmUse === "function") {
       try {
@@ -1383,7 +1417,7 @@ const createMemoryVaultService = ({
       type: "warning",
       title: "Allow secret use?",
       message: `Allow PuPu to use “${row.descriptor_label}” once?`,
-      detail: `Destination: ${row.descriptor_target}`,
+      detail: preview ? (preview.kind === 'shell' ? `Command: ${preview.command}\nWorking directory: ${preview.cwd}\nSecret fields: ${preview.secret_fields.join(', ')}\nRuns with host process access; the workspace is not a sandbox.` : `MCP: ${preview.toolkit_id} / ${preview.tool_name}\nSecret fields: ${preview.secret_fields.join(', ')}\nRuns with host process access.`) : `Destination: ${row.descriptor_target}`,
       buttons: ["Allow once", "Cancel"],
       defaultId: 1,
       cancelId: 1,
@@ -1429,6 +1463,8 @@ const createMemoryVaultService = ({
       )
       .get(normalizedInteractionId);
     if (!initial) return { handled: false, approved: rendererApproved };
+    if (db.prepare('SELECT intent_id FROM vault_openbox_policies WHERE intent_id = ?').get(initial.intent_id)
+      && !openboxUsePreviews.has(initial.intent_id)) throw errorWithCode('OpenBox authorization expired', 'vault_intent_conflict');
 
     const existingFlight = confirmationInFlight.get(normalizedInteractionId);
     if (existingFlight) {
@@ -1480,7 +1516,7 @@ const createMemoryVaultService = ({
 
       const nativeApproved = await showNativeUseConfirmation(row);
       row = getUseIntent(row.intent_id);
-      if (!row || row.status !== "pending") {
+      if (!row || row.status !== "pending" || Number(row.expires_at) < Date.now()) {
         throw errorWithCode(
           "vault use intent changed during confirmation",
           "vault_intent_conflict",
@@ -1560,6 +1596,8 @@ const createMemoryVaultService = ({
         "vault_intent_conflict",
       );
     }
+    const openboxPolicy = Boolean(db.prepare('SELECT intent_id FROM vault_openbox_policies WHERE intent_id = ?').get(row.intent_id));
+    if (openboxPolicy && !openboxUsePreviews.has(row.intent_id)) throw errorWithCode('OpenBox authorization expired', 'vault_intent_conflict');
     // Reserve before inspecting durable execution state or awaiting prepare.
     // This is the process-local fence that prevents two READY leases for one
     // intent while its database row is still approved.
@@ -1629,16 +1667,48 @@ const createMemoryVaultService = ({
       resolveExecution = resolve;
       rejectExecution = reject;
     });
+    const openboxAbort = openboxPolicy ? new AbortController() : null;
+    // Reserve six seconds for owned-worker teardown before the 75s private RPC deadline.
+    const openboxDeadline = openboxPolicy ? Date.now() + 70000 : null;
+    const openboxTimer = openboxAbort ? setTimeout(() => openboxAbort.abort(), 64000) : null;
+    const awaitOpenbox = work => {
+      if (!openboxAbort) return typeof work === 'function' ? work() : work;
+      const signal = openboxAbort.signal;
+      if (signal.aborted || Date.now() >= openboxDeadline - 6000) {
+        if (typeof work !== 'function') Promise.resolve(work).catch(() => {});
+        if (!signal.aborted) openboxAbort.abort();
+        return Promise.reject(errorWithCode('Vault use cancelled', 'vault_intent_conflict'));
+      }
+      const promise = typeof work === 'function' ? Promise.resolve().then(() => { if (signal.aborted || Date.now() >= openboxDeadline - 6000) throw errorWithCode('Vault use cancelled', 'vault_intent_conflict'); return work(); }) : work;
+      return new Promise((resolve, reject) => {
+        const onAbort = () => { signal.removeEventListener('abort', onAbort); reject(errorWithCode('Vault use cancelled', 'vault_intent_conflict')); };
+        signal.addEventListener('abort', onAbort, {once:true});
+        Promise.resolve(promise).then(value => { signal.removeEventListener('abort', onAbort); resolve(value); }, error => { signal.removeEventListener('abort', onAbort); reject(error); });
+      });
+    };
+    const drainOpenbox = promise => {
+      if (!openboxAbort) return promise;
+      const remaining = Math.max(0, openboxDeadline - Date.now());
+      let timer;
+      return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(errorWithCode('Vault worker cleanup timed out', 'vault_use_indeterminate')), remaining); })]).finally(() => clearTimeout(timer));
+    };
+    let activeOpenboxLease = null;
     executionInFlight.set(row.intent_id, {
       operationId: identity.operation_id,
       promise: executionPromise,
+      ...(openboxAbort ? {abort:()=>{openboxAbort.abort(); try { activeOpenboxLease?.abort(); } catch (_) {} }} : {}),
     });
 
     const runExecution = async () => {
       let lease = null;
       let claimed = false;
       try {
-        lease = await provider.prepare({ sinkKind: row.sink_kind });
+        const target = openboxPolicy ? openboxUsePreviews.get(row.intent_id)?.target : null;
+        const preparation = Promise.resolve(provider.prepare(target ? { sinkKind: row.sink_kind, target, signal:openboxAbort.signal } : openboxPolicy ? { sinkKind:row.sink_kind, openbox:true, signal:openboxAbort.signal } : { sinkKind: row.sink_kind }));
+        if (openboxAbort) preparation.then(value => { if (openboxAbort.signal.aborted) { try { value?.abort?.(); } catch (_) {} } }, () => {});
+        lease = await awaitOpenbox(preparation);
+        if (openboxAbort?.signal.aborted) { lease?.abort?.(); throw errorWithCode('Vault use cancelled', 'vault_intent_conflict'); }
+        activeOpenboxLease = openboxPolicy ? lease : null;
         if (
           !isPlainObject(lease) ||
           Object.keys(lease).sort().join("\0") !==
@@ -1654,17 +1724,20 @@ const createMemoryVaultService = ({
         }
 
         const executionStart = Date.now();
+        if (openboxAbort && (openboxAbort.signal.aborted || executionStart >= openboxDeadline - 6000)) { openboxAbort.abort(); throw errorWithCode('Vault use cancelled', 'vault_intent_conflict'); }
+        if (Number(row.expires_at) < executionStart) throw errorWithCode('Vault use expired during preparation', 'vault_intent_conflict');
         const claimResult = db
           .prepare(
             "UPDATE vault_use_intents " +
               "SET execute_operation_id = ?, status = 'executing', updated_at = ? " +
-              "WHERE intent_id = ? AND status = 'approved' " +
+              "WHERE intent_id = ? AND status = 'approved' AND expires_at >= ? " +
               "AND (execute_operation_id IS NULL OR execute_operation_id = ?)",
           )
           .run(
             identity.operation_id,
             executionStart,
             row.intent_id,
+            executionStart,
             identity.operation_id,
           );
         if (Number(claimResult.changes) !== 1) {
@@ -1682,13 +1755,14 @@ const createMemoryVaultService = ({
           handles: storedHandles,
           requireGrant: true,
         });
+        if (openboxAbort && (openboxAbort.signal.aborted || Date.now() >= openboxDeadline - 6000)) { openboxAbort.abort(); throw errorWithCode('Vault use cancelled', 'vault_intent_conflict'); }
         const secrets = handleRows.map((handleRow) => ({
           field: handleRow.field,
           plaintext: decryptCiphertextForSink(handleRow.ciphertext),
         }));
         // The executor is main-process-only. Its result crosses HTTP only after
         // recursive secret/handle redaction, type filtering and a 32KiB bound.
-        const executorResult = await lease.execute({
+        const executorResult = await awaitOpenbox(() => lease.execute({
           intentId: row.intent_id,
           interactionId: row.interaction_id,
           ownerChatId: row.owner_chat_id,
@@ -1701,12 +1775,21 @@ const createMemoryVaultService = ({
           targetHash: row.target_hash,
           schemaFingerprint: row.schema_fingerprint,
           secrets,
-        });
+        }));
         // A response is not a completed external effect until the one-shot
         // process boundary has drained. W2 strengthens this from a POSIX
         // process-group proof to a Windows Job-tree proof.
-        await lease.awaitDrained();
-        const safeResultJson = sanitizeVaultExecutorResult({
+        await awaitOpenbox(() => drainOpenbox(lease.awaitDrained()));
+        let safeResultJson;
+        if (openboxPolicy) {
+          const result = executorResult?.result;
+          let outcome;
+          if (['shell_secret_env','shell_secret_stdin'].includes(row.sink_kind) && result?.exit_category === 'success' && result.returncode === 0) outcome = 'success';
+          else if (['shell_secret_env','shell_secret_stdin'].includes(row.sink_kind) && result?.exit_category === 'nonzero' && Number.isInteger(result.returncode) && result.returncode !== 0) outcome = 'failed';
+          else if (row.sink_kind === 'mcp_schema_secret' && typeof result?.isError === 'boolean') outcome = result.isError ? 'failed' : 'success';
+          else throw errorWithCode('OpenBox sink outcome unknown', 'vault_use_indeterminate');
+          safeResultJson = JSON.stringify({outcome});
+        } else safeResultJson = sanitizeVaultExecutorResult({
           result: executorResult,
           plaintexts: secrets.map((item) => item.plaintext),
           handles: storedHandles.map((item) => item.handle),
@@ -1731,7 +1814,7 @@ const createMemoryVaultService = ({
             // Static state handling below remains authoritative.
           }
           try {
-            await lease.awaitDrained();
+            await drainOpenbox(lease.awaitDrained());
           } catch (_drainError) {
             // A failed post-CAS drain is indeterminate; a pre-CAS failure keeps
             // the durable winner unchanged.
@@ -1776,6 +1859,7 @@ const createMemoryVaultService = ({
     try {
       return await executionPromise;
     } finally {
+      if (openboxTimer) clearTimeout(openboxTimer);
       if (executionInFlight.get(row.intent_id)?.promise === executionPromise) {
         executionInFlight.delete(row.intent_id);
       }
@@ -1800,6 +1884,7 @@ const createMemoryVaultService = ({
         "vault_intent_conflict",
       );
     }
+    executionInFlight.get(row.intent_id)?.abort?.();
     if (
       row.cancel_operation_id &&
       row.cancel_operation_id !== identity.operation_id
@@ -2386,6 +2471,7 @@ const createMemoryVaultService = ({
     drainSinkExecutors();
     confirmationInFlight.clear();
     executionInFlight.clear();
+    openboxUsePreviews.clear();
     if (db) {
       try {
         db.close();
@@ -2405,6 +2491,7 @@ const createMemoryVaultService = ({
     revoke,
     prepareUseIntent,
     bindPreparedUseIntent,
+    registerOpenboxUseIntent,
     confirmBoundUseIntent,
     isBoundUseInteraction,
     executeUseIntent,

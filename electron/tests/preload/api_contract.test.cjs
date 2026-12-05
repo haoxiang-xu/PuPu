@@ -42,6 +42,7 @@ describe("preload API contract", () => {
         "unchainAPI",
         "ollamaAPI",
         "ollamaLibraryAPI",
+        "openboxOfflineAPI",
         "osInfo",
         "runtime",
         "runBundleStorageAPI",
@@ -59,6 +60,44 @@ describe("preload API contract", () => {
     expect(exposed.osInfo).toEqual({
       platform: process.platform,
     });
+  });
+
+  test("offline bridge exposes only the fixed channels and signatures", () => {
+    const api = exposed.openboxOfflineAPI;
+    expect(Object.keys(api).sort()).toEqual(["connect", "features", "featuresProvenance", "history", "inspect", "install", "prepareMedia", "provenance", "readMedia", "request", "skillInventory", "skillPreview", "status", "toolsProvenance", "uninstall"]);
+    const payload = { run_id: "run-1" };
+    api.status("ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:status");
+    api.request("poll", payload, "codex");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:request", "poll", payload, "codex");
+    api.install("claude");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:install", "claude");
+    api.uninstall("codex");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:uninstall", "codex");
+    api.connect("codex");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:connect", "codex");
+    api.inspect("claude", "native-model");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:inspect", "claude", "native-model");
+    api.prepareMedia(payload, "ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:media-prepare", payload);
+    api.readMedia(payload, "ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:media-read", payload);
+    api.skillInventory(payload, "ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:skill-inventory", payload);
+    api.skillPreview(payload, "ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:skill-preview", payload);
+    api.history(payload, "ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:history", payload);
+    api.provenance("ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:provenance");
+    api.features("ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:features");
+    api.featuresProvenance("ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:features-provenance");
+    api.toolsProvenance("ignored");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("openbox-offline:tools-provenance");
+    expect(ipcRenderer.send).not.toHaveBeenCalled();
+    expect(ipcRenderer.sendSync).not.toHaveBeenCalled();
   });
 
   test("run bundle storage API exposes only the keyed storage contract", () => {
