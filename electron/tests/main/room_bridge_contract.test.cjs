@@ -561,4 +561,46 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect((await cliError("typing", "--profile", "codex")).code).toBe("usage");
     expect((await cliError("typing", "--profile", "codex", "--on", "yes")).code).toBe("usage");
   });
+
+  test("a delivered fresh @mention shows its reader typing until it replies or acks (#556 BC-006)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("members", "--profile", "codex");
+    const listTyping = () => ops.listTyping({ schema: SCHEMA, room_id: room.room_id }).typing;
+    const mention = (id, text, mentions) =>
+      ops.postMessage({
+        schema: SCHEMA,
+        room_id: room.room_id,
+        message: { client_message_id: id, text, mentions },
+      }).event.seq;
+
+    // A message that does not mention it: read, but nobody is writing.
+    const plain = mention("plain-1", "hello all", []);
+    await cli("read", "--profile", "codex", "--after", String(plain - 1));
+    expect(listTyping()).toEqual([]);
+
+    // A mention it reads: it is writing the reply, with no typing call of its
+    // own, and nothing is logged for it.
+    const asked = mention("ask-1", "@Codex look", [codex.member_id]);
+    const seqBefore = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    await cli("read", "--profile", "codex", "--after", String(asked - 1));
+    expect(listTyping()).toEqual([codex.member_id]);
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(seqBefore);
+    // Acking short of the mention leaves it writing; the reply clears it.
+    await cli("ack", "--profile", "codex", "--cursor", String(asked - 1));
+    expect(listTyping()).toEqual([codex.member_id]);
+    await cli("send", "--profile", "codex", "--reply-to", String(asked), "--text", "on it");
+    expect(listTyping()).toEqual([]);
+
+    // Handled without a reply (acked past it): no longer writing.
+    const asked2 = mention("ask-2", "@Codex again", [codex.member_id]);
+    await cli("read", "--profile", "codex", "--after", String(asked2 - 1));
+    expect(listTyping()).toEqual([codex.member_id]);
+    await cli("ack", "--profile", "codex", "--cursor", String(asked2));
+    expect(listTyping()).toEqual([]);
+
+    // A mention of someone else is not this reader's to answer.
+    const other = mention("ask-3", "@Claude note", [claude.member_id]);
+    await cli("read", "--profile", "codex", "--after", String(other - 1));
+    expect(listTyping()).toEqual([]);
+  });
 });

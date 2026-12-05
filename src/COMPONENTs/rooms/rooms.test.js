@@ -626,6 +626,7 @@ describe("room reactions and typing", () => {
     const row = screen.getByTestId("room-typing");
     expect(row.getAttribute("aria-label")).toBe("Codex is typing");
     expect(row.textContent).toContain("Codex is typing");
+    expect(row.textContent).not.toContain("keyframes");
     expect(row.style.animation).toContain("pupu-room-typing-in");
     expect(screen.getAllByTestId("room-typing-dot")[0].style.animation).toContain("pupu-room-typing-dot");
 
@@ -739,15 +740,21 @@ describe("room reactions and typing", () => {
     expect(holder.style.position).toBe("absolute");
     expect(holder.style.top).toBe("100%");
     expect(holder.style.pointerEvents).toBe("none");
+    // The hover area is the whole line, not just the text.
+    expect(member.style.maxWidth).toBe("");
     fireEvent.mouseEnter(member);
     expect(add.style.opacity).toBe("1");
     expect(holder.style.pointerEvents).toBe("auto");
 
-    // The owner's sits in the line under the bubble, before the time.
+    // The owner's sits in the line under the bubble, at its right end.
     const mine = screen.getByTestId("room-message-owner");
     const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
-    expect(ownerAdd.nextSibling.textContent).toMatch(/\d/);
+    expect(ownerAdd.previousSibling.textContent).toMatch(/\d/);
+    expect(ownerAdd.nextSibling).toBeNull();
     expect(ownerAdd.parentElement.style.justifyContent).toBe("flex-end");
+    // The line under the bubble does not set the bubble's width.
+    expect(mine.style.alignItems).toBe("flex-end");
+    expect(mine.querySelector('[data-send-morph-target="true"]').parentElement.style.maxWidth).toBe("78%");
   });
 
   test("a reaction Main refuses says why", async () => {

@@ -16,6 +16,11 @@ const v = require("./validate");
 
 // Throttle for presence heartbeats implied by ordinary Bridge calls.
 const ACTIVITY_HEARTBEAT_MS = 15 * 1000;
+// A delivered @mention counts as "writing the reply" for at most this long,
+// and only if it was posted within FRESH_MENTION_MS (not old history read
+// at pairing).
+const INFERRED_TYPING_MS = 120 * 1000;
+const FRESH_MENTION_MS = 120 * 1000;
 const PROTOCOL = "pupu.agent-bridge";
 const SUPPORTED_VERSIONS = Object.freeze([1]);
 const VERSION_HEADER = "agent-bridge-version";
@@ -180,6 +185,40 @@ const createAgentBridgeServer = ({
     store.touchPresence(actor.room_id, actor.member_id, null);
   };
 
+  /* Inferred typing (BC-006). When a read hands a member a fresh @mention
+     of it, that member is taken to be writing the reply, until it posts
+     (which clears typing), acks past the mention, turns typing off, or
+     INFERRED_TYPING_MS pass. So an agent set up before the typing step, or
+     one that only turns typing on as it sends, still shows the dots while
+     it works. Kept in memory and never logged, like typing itself. */
+  const pendingReplies = new Map(); // member_id -> seq of the mention
+  const noteDelivered = (actor, roomId, events) => {
+    if (!actor.operations.includes("presence")) return;
+    const fresh = Date.now() - FRESH_MENTION_MS;
+    let mentionSeq = null;
+    for (const event of events) {
+      if (event.type !== "message.posted") continue;
+      if (event.sender_member_id === actor.member_id) {
+        mentionSeq = null; // already answered in this page
+        continue;
+      }
+      const mentions = event.payload?.mentions;
+      if (event.created_at >= fresh && Array.isArray(mentions) && mentions.includes(actor.member_id)) {
+        mentionSeq = event.seq;
+      }
+    }
+    if (mentionSeq === null) return;
+    pendingReplies.set(actor.member_id, mentionSeq);
+    store.setTyping(roomId, actor.member_id, true, { ttlMs: INFERRED_TYPING_MS });
+  };
+  const clearPendingReply = (actor, roomId, { ackedTo = null } = {}) => {
+    const seq = pendingReplies.get(actor.member_id);
+    if (seq === undefined) return;
+    if (ackedTo !== null && ackedTo < seq) return;
+    pendingReplies.delete(actor.member_id);
+    if (ackedTo !== null) store.setTyping(roomId, actor.member_id, false);
+  };
+
   const requireSameRoom = (actor, roomId) => {
     if (roomId !== actor.room_id) {
       throw forbidden("wrong_room", "Credential is not valid for this room");
@@ -312,6 +351,7 @@ const createAgentBridgeServer = ({
         store.authenticate(bearer(req));
         page = store.readEvents(roomId, { after, limit });
       }
+      noteDelivered(actor, roomId, page.events);
       return page;
     }
 
@@ -321,6 +361,7 @@ const createAgentBridgeServer = ({
       // Before the message, so "came online" precedes what it said.
       noteActivity(actor);
       const result = store.postMessage(roomId, actor.member_id, body);
+      clearPendingReply(actor, roomId);
       return result;
     }
 
@@ -338,7 +379,9 @@ const createAgentBridgeServer = ({
       const body = await readBody(req);
       v.closedObject(body, "typing", ["on"], ["on"]);
       noteActivity(actor);
-      return store.setTyping(roomId, actor.member_id, body.on);
+      const result = store.setTyping(roomId, actor.member_id, body.on);
+      if (body.on === false) pendingReplies.delete(actor.member_id);
+      return result;
     }
 
     if (method === "POST" && resource === "ack") {
@@ -346,7 +389,9 @@ const createAgentBridgeServer = ({
       const body = await readBody(req);
       v.closedObject(body, "ack", ["cursor"], ["cursor"]);
       noteActivity(actor);
-      return store.ack(roomId, actor.member_id, body.cursor);
+      const acked = store.ack(roomId, actor.member_id, body.cursor);
+      if (Number.isInteger(body.cursor)) clearPendingReply(actor, roomId, { ackedTo: body.cursor });
+      return acked;
     }
 
     throw new RoomError("method_not_allowed", "Method not allowed", 405);

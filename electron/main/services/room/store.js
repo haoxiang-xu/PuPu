@@ -1066,14 +1066,19 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return { target_seq: targetSeq, emoji, on, changed };
   };
 
-  const setTyping = (roomId, memberId, on) => {
+  /* ttlMs is for the bridge's inferred typing (a mention was delivered and
+     the agent is working on it), which lasts until the reply instead of the
+     agent's own 8 s renewals. An explicit or inferred entry never shortens
+     a longer one already there. */
+  const setTyping = (roomId, memberId, on, { ttlMs = TYPING_TTL_MS } = {}) => {
     const room = requireRoom(roomId);
     const member = requireActiveMember(room.room_id, memberId);
     if (typeof on !== "boolean") throw invalid("invalid_field", "on must be a boolean");
     let typing = typingByRoom.get(room.room_id);
     if (on) {
       if (!typing) typingByRoom.set(room.room_id, (typing = new Map()));
-      typing.set(member.member_id, now() + TYPING_TTL_MS);
+      const until = now() + ttlMs;
+      typing.set(member.member_id, Math.max(until, typing.get(member.member_id) || 0));
     } else {
       typing?.delete(member.member_id);
     }

@@ -149,9 +149,16 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
       data-message-id={item.key}
       data-pending={item.pending ? "true" : undefined}
       {...slot.rowProps}
-      style={{ alignSelf: "flex-end", maxWidth: "78%", marginTop: item.grouped ? -12 : 0 }}
+      /* The whole line is the hover area; the bubble keeps its own width,
+         whatever the time and read line under it says. */
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-end",
+        marginTop: item.grouped ? -12 : 0,
+      }}
     >
-      <div style={{ position: "relative" }}>
+      <div style={{ position: "relative", maxWidth: "78%" }}>
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
         ref={bubbleRef}
@@ -184,7 +191,6 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           marginTop: 2,
         }}
       >
-        {slot.loose}
         <span>
         {formatTime(item.createdAt)}
         {reads.map((r) => (
@@ -194,6 +200,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           </span>
         ))}
         </span>
+        {slot.loose}
       </div>
     </div>
   );
@@ -204,7 +211,8 @@ const MemberMessage = ({ item, reacting }) => {
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting });
   return (
-    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ display: "flex", gap: 10, maxWidth: "86%", marginTop: item.grouped ? -12 : 0 }}>
+    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0 }}>
+      <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
       </div>
@@ -237,6 +245,7 @@ const MemberMessage = ({ item, reacting }) => {
             {slot.loose}
           </div>
         )}
+      </div>
       </div>
     </div>
   );
@@ -640,7 +649,9 @@ const RoomView = ({ room, active }) => {
             height: "100%",
             overflowY: "auto",
             boxSizing: "border-box",
-            padding: `48px 24px ${composerHeight + 24}px`,
+            /* Room under the last message for its reactions and their
+               add action, clear of the composer. */
+            padding: `48px 24px ${composerHeight + 48}px`,
           }}
         >
           <div
