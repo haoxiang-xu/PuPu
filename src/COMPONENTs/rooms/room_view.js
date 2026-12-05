@@ -82,34 +82,37 @@ const KindTag = ({ kind }) => {
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
 
-/* What a message row needs for its reactions: the chips under it and the
-   hover action that opens the picker. A send Main has not logged yet has no
-   seq, so it cannot be reacted to. */
+/* What a message row needs for its reactions, all under the message: the
+   chips, and the hover action that opens the picker. With chips, the action
+   follows them on their row; without, the row places it itself (`loose`).
+   A send Main has not logged yet has no seq, so it cannot be reacted to. */
 const useReactionSlot = ({ item, reacting }) => {
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
-  const pickerOpen = canReact && reacting.pickerSeq === item.seq;
+  if (!canReact) return { rowProps: {}, chips: null, loose: null, active: false };
+  const pickerOpen = reacting.pickerSeq === item.seq;
+  const addButton = (
+    <ReactionAddButton
+      visible={hover}
+      open={pickerOpen}
+      onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
+    />
+  );
+  const hasChips = Boolean(reacting.reactions[item.seq]?.length);
   return {
-    rowProps: canReact ? rowProps : {},
-    chips: canReact ? (
+    rowProps,
+    chips: hasChips ? (
       <ReactionChips
         reactions={reacting.reactions[item.seq]}
         ownerId={reacting.ownerId}
         membersById={reacting.membersById}
         onToggle={(emoji, on) => reacting.onReact(item.seq, emoji, on)}
         align={item.isOwner ? "end" : "start"}
+        trailing={addButton}
       />
     ) : null,
-    addButton: (style) =>
-      canReact ? (
-        <div style={{ position: "absolute", ...style }}>
-          <ReactionAddButton
-            visible={hover}
-            open={pickerOpen}
-            onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
-          />
-        </div>
-      ) : null,
+    loose: hasChips ? null : addButton,
+    active: hover || pickerOpen,
   };
 };
 
@@ -149,7 +152,6 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
       style={{ alignSelf: "flex-end", maxWidth: "78%", marginTop: item.grouped ? -12 : 0 }}
     >
       <div style={{ position: "relative" }}>
-      {slot.addButton({ right: "calc(100% + 8px)", top: "50%", transform: "translateY(-50%)" })}
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
         ref={bubbleRef}
@@ -169,7 +171,21 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
       </div>
       </div>
       {slot.chips}
-      <div ref={footerRef} style={{ fontSize: 11, color: c.muted, textAlign: "right", marginTop: 4 }}>
+      <div
+        ref={footerRef}
+        style={{
+          display: "flex",
+          justifyContent: "flex-end",
+          alignItems: "center",
+          gap: 6,
+          minHeight: 22,
+          fontSize: 11,
+          color: c.muted,
+          marginTop: 2,
+        }}
+      >
+        {slot.loose}
+        <span>
         {formatTime(item.createdAt)}
         {reads.map((r) => (
           <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
@@ -177,6 +193,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
             {t(`rooms.read_state.${r.state}`, { name: r.name })}
           </span>
         ))}
+        </span>
       </div>
     </div>
   );
@@ -192,7 +209,6 @@ const MemberMessage = ({ item, reacting }) => {
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
       </div>
       <div style={{ minWidth: 0, position: "relative" }}>
-        {slot.addButton({ left: "calc(100% + 8px)", top: item.grouped ? -2 : 18 })}
         {!item.grouped && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, fontWeight: 500, color: c.text }}>{item.senderName}</span>
@@ -205,6 +221,22 @@ const MemberMessage = ({ item, reacting }) => {
           <RoomRichText text={item.text} mentionNames={item.mentionNames} />
         </div>
         {slot.chips}
+        {slot.loose && (
+          /* Under the text, over the gap to the next message, so hovering
+             moves nothing. */
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              top: "100%",
+              paddingTop: 3,
+              zIndex: 1,
+              pointerEvents: slot.active ? "auto" : "none",
+            }}
+          >
+            {slot.loose}
+          </div>
+        )}
       </div>
     </div>
   );

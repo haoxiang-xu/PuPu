@@ -577,7 +577,7 @@ describe("room reactions and typing (#556 BC-005 / BC-006)", () => {
 });
 
 describe("room reactions and typing", () => {
-  const { ReactionChips, TypingIndicator } = require("./room_reactions");
+  const { ReactionChips, TypingIndicator, TYPING_EXIT_MS } = require("./room_reactions");
   const { anchoredPanelPlacement } = require("../emoji/emoji_picker");
   const { Z } = require("../../BUILTIN_COMPONENTs/layer/z_layers");
   const membersById = { mem_o: owner, mem_c: codex, mem_l: { ...codex, member_id: "mem_l", display_name: "Claude builder" } };
@@ -617,14 +617,27 @@ describe("room reactions and typing", () => {
     expect(onToggle).toHaveBeenLastCalledWith("👀", true);
   });
 
-  test("typing: one writer is its avatar and dots; several add their names; the owner never shows", () => {
+  test("typing: avatar, dots and '… is typing'; several overlap; the owner never shows; it rises in and fades out", () => {
+    jest.useFakeTimers();
     const { rerender } = render(<TypingIndicator memberIds={["mem_o"]} ownerId="mem_o" membersById={membersById} />);
     expect(screen.queryByTestId("room-typing")).toBeNull();
 
     rerender(<TypingIndicator memberIds={["mem_c"]} ownerId="mem_o" membersById={membersById} />);
-    expect(screen.getByTestId("room-typing").getAttribute("aria-label")).toBe("Codex is typing");
-    expect(screen.getByTestId("room-typing").textContent).not.toContain("Codex");
+    const row = screen.getByTestId("room-typing");
+    expect(row.getAttribute("aria-label")).toBe("Codex is typing");
+    expect(row.textContent).toContain("Codex is typing");
+    expect(row.style.animation).toContain("pupu-room-typing-in");
     expect(screen.getAllByTestId("room-typing-dot")[0].style.animation).toContain("pupu-room-typing-dot");
+
+    // Stopping fades the row out before it leaves.
+    rerender(<TypingIndicator memberIds={[]} ownerId="mem_o" membersById={membersById} />);
+    expect(screen.getByTestId("room-typing").getAttribute("data-leaving")).toBe("true");
+    expect(screen.getByTestId("room-typing").style.opacity).toBe("0");
+    act(() => {
+      jest.advanceTimersByTime(TYPING_EXIT_MS);
+    });
+    expect(screen.queryByTestId("room-typing")).toBeNull();
+    jest.useRealTimers();
 
     rerender(<TypingIndicator memberIds={["mem_c", "mem_l"]} ownerId="mem_o" membersById={membersById} />);
     expect(screen.getByTestId("room-typing").getAttribute("aria-label")).toBe("Codex, Claude builder are typing");
@@ -647,11 +660,12 @@ describe("room reactions and typing", () => {
     expect(below.transformOrigin).toBe("right top");
   });
 
-  const mountRoom = async ({ react }) => {
+  const mountRoom = async ({ react, extra = [] }) => {
     const log = [
       ev(1, "room.created", { name: "R" }),
       ev(2, "message.posted", { kind: "message", text: "Reviewing now", mentions: [] }, "mem_c"),
       ev(3, "reaction.changed", { target_seq: 2, emoji: "👍", on: true }, "mem_l"),
+      ...extra,
     ];
     window.roomAPI = {
       listRooms: jest.fn(async () => ({ rooms: [] })),
@@ -683,8 +697,13 @@ describe("room reactions and typing", () => {
     const row = screen.getByTestId("room-message");
     expect(row.querySelector('[data-testid="room-reaction"]').getAttribute("data-emoji")).toBe("👍");
 
+    // The add action is under the message: after the chips, on their row.
+    const add = screen.getByTestId("room-reaction-add");
+    expect(add.style.opacity).toBe("0");
+    expect(add.parentElement.getAttribute("data-testid")).toBe("room-reactions");
     fireEvent.mouseEnter(row);
-    fireEvent.click(screen.getByTestId("room-reaction-add"));
+    expect(add.style.opacity).toBe("1");
+    fireEvent.click(add);
     const picker = await screen.findByTestId("emoji-picker");
     // A body portal, not clipped by the scrolling transcript.
     expect(picker.parentElement).toBe(document.body);
@@ -702,6 +721,33 @@ describe("room reactions and typing", () => {
       fireEvent.click(screen.getAllByTestId("room-reaction").find((c) => c.getAttribute("data-emoji") === "👍"));
     });
     expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
+  });
+
+  test("without chips, the add action appears under the message on hover and moves nothing", async () => {
+    await mountRoom({
+      react: () => ({}),
+      extra: [
+        ev(4, "message.posted", { kind: "message", text: "No reactions yet", mentions: [] }, "mem_c"),
+        ev(5, "message.posted", { kind: "message", text: "Mine", mentions: [] }, "mem_o"),
+      ],
+    });
+    await screen.findByText("Mine");
+    const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
+    const add = member.querySelector('[data-testid="room-reaction-add"]');
+    const holder = add.parentElement;
+    // Out of the flow, just under the text, and not catching the pointer until hovered.
+    expect(holder.style.position).toBe("absolute");
+    expect(holder.style.top).toBe("100%");
+    expect(holder.style.pointerEvents).toBe("none");
+    fireEvent.mouseEnter(member);
+    expect(add.style.opacity).toBe("1");
+    expect(holder.style.pointerEvents).toBe("auto");
+
+    // The owner's sits in the line under the bubble, before the time.
+    const mine = screen.getByTestId("room-message-owner");
+    const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
+    expect(ownerAdd.nextSibling.textContent).toMatch(/\d/);
+    expect(ownerAdd.parentElement.style.justifyContent).toBe("flex-end");
   });
 
   test("a reaction Main refuses says why", async () => {
