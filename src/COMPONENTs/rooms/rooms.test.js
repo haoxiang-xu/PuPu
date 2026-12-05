@@ -19,7 +19,8 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
-import { ANIMAL_AVATARS, RoomAvatar, agentReach, memberAvatar } from "./room_atoms";
+import { AVATAR_CHOICE_COUNT, RoomAvatar, agentReach, memberAvatar } from "./room_atoms";
+import { beamFace } from "./room_beam_avatar";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
@@ -145,8 +146,8 @@ describe("rooms in the side menu", () => {
     expect(built.data["room:room_b"].prefix_render).toBeUndefined();
     render(<div>{built.data["room:room_a"].prefix_render(15)}</div>);
     expect(screen.getByTestId("room-icon-mark")).toBeInTheDocument();
-    // Both agents wear their animals.
-    expect(document.querySelectorAll("[data-fluent-emoji]")).toHaveLength(2);
+    // Both agents wear their faces.
+    expect(screen.getAllByTestId("room-beam-face")).toHaveLength(2);
   });
 
   test("one member besides the owner shows alone; an empty room shows the owner", () => {
@@ -156,7 +157,7 @@ describe("rooms in the side menu", () => {
     });
     const { unmount } = render(<div>{one.data["room:room_a"].prefix_render(15)}</div>);
     expect(screen.queryByTestId("room-icon-mark")).not.toBeInTheDocument();
-    expect(screen.getByText(memberAvatar(codex))).toBeInTheDocument();
+    expect(screen.getByTestId("room-beam-face").getAttribute("data-seed")).toBe(memberAvatar(codex));
     expect(screen.queryByText("H")).not.toBeInTheDocument();
     unmount();
     const alone = buildRoomExplorer({
@@ -506,17 +507,23 @@ describe("agent reach", () => {
     expect(agentReach({ ...owner, role: "member", presence: "offline" })).toBeNull();
   });
 
-  test("animal avatars: agents get a steady one, anyone can pick another from the members panel (#556)", async () => {
-    // An agent without a choice wears an animal from its id; a person shows their initial.
+  test("beam avatars: agents get a steady face, anyone can pick another from the members panel (#556)", async () => {
+    // An agent without a choice wears the face of its id; a person shows their initial.
     const { unmount } = render(<RoomAvatar member={live} size={28} dot={false} />);
-    const drawn = document.querySelector("[data-fluent-emoji]");
-    expect(drawn).toBeTruthy();
-    expect(ANIMAL_AVATARS).toContain(memberAvatar(live));
-    expect(memberAvatar(live)).toBe(memberAvatar({ ...live }));
+    const drawn = screen.getByTestId("room-beam-face");
+    expect(drawn.getAttribute("data-seed")).toBe("mem_live");
+    expect(memberAvatar(live)).toBe("mem_live");
     expect(memberAvatar(owner)).toBeNull();
+    // A chosen face wins; an older emoji pick falls back to the default.
+    expect(memberAvatar({ ...live, avatar: "beam:mem_live#3" })).toBe("mem_live#3");
+    expect(memberAvatar({ ...live, avatar: "🦊" })).toBe("mem_live");
+    expect(memberAvatar({ ...owner, avatar: "🦊" })).toBeNull();
+    // The same seed draws the same face; another seed draws another.
+    expect(beamFace("mem_live")).toEqual(beamFace("mem_live"));
+    expect(beamFace("mem_live")).not.toEqual(beamFace("mem_live#1"));
     unmount();
 
-    const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "🦊" } }));
+    const updateMember = jest.fn(async () => ({ member: { ...live, avatar: "beam:mem_live#2" } }));
     window.roomAPI = {
       getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true })),
       updateMember,
@@ -529,20 +536,20 @@ describe("agent reach", () => {
     const edits = screen.getAllByTestId("room-avatar-edit");
     fireEvent.click(edits[1]);
     const choices = screen.getAllByTestId("room-avatar-choice");
-    // Agents choose among animals only; their current one is marked.
-    expect(choices).toHaveLength(ANIMAL_AVATARS.length);
-    expect(choices.find((b) => b.getAttribute("aria-pressed") === "true").getAttribute("data-avatar")).toBe(memberAvatar(live));
+    // Agents choose among faces only; their current one is marked.
+    expect(choices).toHaveLength(AVATAR_CHOICE_COUNT);
+    expect(choices.find((b) => b.getAttribute("aria-pressed") === "true").getAttribute("data-avatar")).toBe("mem_live");
     await act(async () => {
-      fireEvent.click(choices.find((b) => b.getAttribute("data-avatar") === "🦊"));
+      fireEvent.click(choices.find((b) => b.getAttribute("data-avatar") === "mem_live#2"));
     });
-    expect(updateMember).toHaveBeenCalledWith("room_1", "mem_live", { avatar: "🦊" });
+    expect(updateMember).toHaveBeenCalledWith("room_1", "mem_live", { avatar: "beam:mem_live#2" });
     expect(onChanged).toHaveBeenCalled();
     expect(screen.queryByTestId("room-avatar-choices")).toBeNull();
 
     // A person can also go back to their initial.
     fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
     expect(screen.getAllByTestId("room-avatar-choice")[0].getAttribute("data-avatar")).toBe("");
-    expect(screen.getAllByTestId("room-avatar-choice")).toHaveLength(ANIMAL_AVATARS.length + 1);
+    expect(screen.getAllByTestId("room-avatar-choice")).toHaveLength(AVATAR_CHOICE_COUNT + 1);
   });
 
   test("the members panel names each agent's reach; people get none", async () => {

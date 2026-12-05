@@ -12,7 +12,8 @@ import {
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { roomsClient } from "../../SERVICEs/rooms_store";
 import {
-  ANIMAL_AVATARS,
+  AVATAR_PREFIX,
+  avatarChoices,
   PILL,
   RoomAvatar,
   agentReach,
@@ -21,7 +22,8 @@ import {
   reachTone,
   useRoomPalette,
 } from "./room_atoms";
-import { renderFluentEmoji } from "../emoji/fluent_emoji";
+import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
+import { BeamFace } from "./room_beam_avatar";
 
 /* Who is in a room (#556), and how an agent gets in: add it, then hand it a
    single-use invite through the local Agent Bridge. Agents added here are
@@ -100,12 +102,13 @@ const Row = ({ children, last, testId }) => {
   );
 };
 
-/* The animals to choose from, under the member's row; a person can go
+/* The faces to choose from, under the member's row; a person can go
    back to their initial. */
 const AvatarChoices = ({ member, disabled, onPick }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const current = memberAvatar(member);
+  const isAgent = member.kind === "agent";
   const cell = (selected) => ({
     width: 34,
     height: 34,
@@ -118,9 +121,15 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
     background: selected ? c.mention : "transparent",
     color: c.text,
     cursor: disabled ? "default" : "pointer",
-    fontSize: 20,
+    fontSize: 13,
     lineHeight: 1,
   });
+  const face = {
+    width: 26,
+    height: 26,
+    borderRadius: isAgent ? NODE_ICON_RADIUS : PILL,
+    overflow: "hidden",
+  };
   return (
     <div
       data-testid="room-avatar-choices"
@@ -128,7 +137,7 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
       aria-label={t("rooms.members.avatar_pick", { name: member.display_name })}
       style={{ display: "flex", flexWrap: "wrap", gap: 4, padding: "4px 12px 10px 50px" }}
     >
-      {member.kind !== "agent" && (
+      {!isAgent && (
         <button
           type="button"
           data-testid="room-avatar-choice"
@@ -137,23 +146,25 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
           title={t("rooms.members.avatar_initial")}
           disabled={disabled}
           onClick={() => onPick(null)}
-          style={{ ...cell(!current), fontSize: 13 }}
+          style={cell(!current)}
         >
           Aa
         </button>
       )}
-      {ANIMAL_AVATARS.map((animal) => (
+      {avatarChoices(member).map((seed) => (
         <button
-          key={animal}
+          key={seed}
           type="button"
           data-testid="room-avatar-choice"
-          data-avatar={animal}
-          aria-pressed={current === animal}
+          data-avatar={seed}
+          aria-pressed={current === seed}
           disabled={disabled}
-          onClick={() => onPick(animal)}
-          style={cell(current === animal)}
+          onClick={() => onPick(`${AVATAR_PREFIX}${seed}`)}
+          style={cell(current === seed)}
         >
-          {renderFluentEmoji(animal, "pick")}
+          <div style={face}>
+            <BeamFace seed={seed} size={26} />
+          </div>
         </button>
       ))}
     </div>

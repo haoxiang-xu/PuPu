@@ -10,6 +10,7 @@ import {
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
+import { BeamFace } from "./room_beam_avatar";
 
 /* Shared pieces of the chat room view (#556, layout A "conversation"). Radii
    come from the shared tiers only: controls and tags CONTROL_RADIUS, an
@@ -62,19 +63,24 @@ const idHash = (memberId = "") => {
 };
 export const agentTint = (memberId = "") => AGENT_TINTS[idHash(memberId) % AGENT_TINTS.length];
 
-/* The animals a member can wear, drawn as Fluent 3D emoji on the member's
-   tile. An agent that has not chosen one gets a steady one from its id;
-   a person shows their initial until they choose. */
-export const ANIMAL_AVATARS = [
-  "🦊", "🐼", "🦉", "🐨", "🐯", "🦁", "🐸", "🐧", "🐙",
-  "🦄", "🐰", "🐻", "🐱", "🐶", "🦔", "🪿", "🐳", "🦦",
-];
+/* A member's face is a beam face drawn from a seed. The stored avatar is
+   "beam:<seed>"; an agent that has not chosen one gets the face of its id,
+   a person shows their initial until they choose. Anything else stored
+   (an older emoji pick) falls back to that default. */
+export const AVATAR_PREFIX = "beam:";
+export const AVATAR_CHOICE_COUNT = 18;
+export const avatarChoices = (member) => {
+  const id = member?.member_id || "";
+  return Array.from({ length: AVATAR_CHOICE_COUNT }, (_, i) =>
+    i === 0 ? id : `${id}#${i}`,
+  );
+};
 export const memberAvatar = (member) => {
-  if (member?.avatar) return member.avatar;
-  if (member?.kind === "agent") {
-    // A different walk of the hash than the tint, so colour and animal vary apart.
-    return ANIMAL_AVATARS[Math.floor(idHash(member.member_id) / 7) % ANIMAL_AVATARS.length];
+  const stored = member?.avatar;
+  if (typeof stored === "string" && stored.startsWith(AVATAR_PREFIX)) {
+    return stored.slice(AVATAR_PREFIX.length) || null;
   }
+  if (member?.kind === "agent") return member.member_id || null;
   return null;
 };
 
@@ -107,7 +113,7 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
   const isAgent = member?.kind === "agent";
   const reach = agentReach(member);
   const avatar = memberAvatar(member);
-  const glyph = avatar ? renderFluentEmoji(avatar, "av") : initial(member?.display_name);
+  const glyph = avatar ? <BeamFace seed={avatar} size={size} /> : initial(member?.display_name);
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <div
@@ -125,7 +131,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          fontSize: avatar ? size * 0.62 : size * 0.45,
+          overflow: "hidden",
+          fontSize: size * 0.45,
           lineHeight: 1,
           fontFamily: c.font,
           fontWeight: 500,
