@@ -1,6 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Modal from "../../BUILTIN_COMPONENTs/modal/modal";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
+import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useModalLifecycle } from "../../BUILTIN_COMPONENTs/mini_react/use_modal_lifecycle";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
@@ -46,6 +47,9 @@ const CLOSE_BUTTON_STYLE = {
     icon: { width: 14, height: 14 },
   },
 };
+
+/* The modal panel's corner radius (default mini theme). */
+const MODAL_CORNER = 14;
 
 const SMALL_BUTTON = { fontSize: 12, padding: "3px 8px", borderRadius: CONTROL_RADIUS };
 
@@ -108,6 +112,8 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const current = memberAvatar(member);
+  // Each shuffle draws a fresh set of faces; the first set holds the default.
+  const [batch, setBatch] = useState(0);
   const isAgent = member.kind === "agent";
   const cell = (selected) => ({
     width: 34,
@@ -151,7 +157,7 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
           Aa
         </button>
       )}
-      {avatarChoices(member).map((seed) => (
+      {avatarChoices(member, batch).map((seed) => (
         <button
           key={seed}
           type="button"
@@ -167,6 +173,17 @@ const AvatarChoices = ({ member, disabled, onPick }) => {
           </div>
         </button>
       ))}
+      <button
+        type="button"
+        data-testid="room-avatar-shuffle"
+        title={t("rooms.members.avatar_shuffle")}
+        aria-label={t("rooms.members.avatar_shuffle")}
+        disabled={disabled}
+        onClick={() => setBatch((b) => b + 1)}
+        style={{ ...cell(false), color: c.muted }}
+      >
+        <Icon src="refresh" style={{ width: 15, height: 15 }} color={c.muted} />
+      </button>
     </div>
   );
 };
@@ -183,6 +200,8 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
   const [draft, setDraft] = useState({ kind: "agent", name: "", platform: "codex" });
   // Whose avatar choices are open under their row.
   const [picking, setPicking] = useState(null);
+  // The new-member row at the end of the list.
+  const [adding, setAdding] = useState(false);
 
   const roomId = room?.room_id;
 
@@ -202,8 +221,12 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
   }, [open, loadBridge]);
 
   useEffect(() => {
-    if (!open) setIssued(null);
-  }, [open]);
+    if (!open) {
+      setIssued(null);
+      setPicking(null);
+    }
+    setAdding(Boolean(open && intent === "add"));
+  }, [open, intent]);
 
   const run = async (fn) => {
     setBusy(true);
@@ -224,7 +247,7 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
     run(async () => {
       const result = await roomsClient.issueInvite(roomId, member.member_id);
       setCopied(false);
-      setIssued({ memberName: member.display_name, instruction: result.instruction, expiresAt: result.invite?.expires_at });
+      setIssued({ memberId: member.member_id, instruction: result.instruction, expiresAt: result.invite?.expires_at });
       return result;
     });
 
@@ -238,10 +261,11 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
           : { kind: "human", display_name: name };
       const { member: created } = await roomsClient.addMember(roomId, member);
       setDraft((d) => ({ ...d, name: "" }));
+      setAdding(false);
       if (created?.kind === "agent" && bridge?.running) {
         const result = await roomsClient.issueInvite(roomId, created.member_id);
         setCopied(false);
-        setIssued({ memberName: created.display_name, instruction: result.instruction, expiresAt: result.invite?.expires_at });
+        setIssued({ memberId: created.member_id, instruction: result.instruction, expiresAt: result.invite?.expires_at });
       }
       return created;
     });
@@ -255,9 +279,10 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
     }
   };
 
-  const active = members.filter((m) => m.status === "active");
-  const nameById = Object.fromEntries(members.map((m) => [m.member_id, m.display_name]));
-  const pending = invites.filter((i) => i.state === "pending");
+  /* The owner is the one looking at this list: they are not in it. */
+  const active = members.filter((m) => m.status === "active" && m.role !== "owner");
+  const pendingFor = (memberId) =>
+    invites.find((i) => i.state === "pending" && i.member_id === memberId) || null;
   const bridgeOn = Boolean(bridge?.running);
   /* An agent that has joined before gets "Re-pair": a new invite replaces
      its current access. */
@@ -266,7 +291,6 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
     invites.some((i) => i.member_id === m.member_id && i.state === "redeemed");
 
   const subtitle = (m) => {
-    if (m.role === "owner") return t("rooms.members.owner_you");
     if (m.kind === "human") return t("rooms.members.person");
     return `${platformLabel(m.platform)} · ${t("rooms.members.external")}`;
   };
@@ -287,79 +311,32 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
       }}
     >
       <Button prefix_icon="close" onClick={onClose} ariaLabel={t("common.close")} style={CLOSE_BUTTON_STYLE} />
-      <div data-testid="room-members-modal" className="scrollable" style={{ padding: "22px 24px 20px", overflowY: "auto", fontFamily: c.font }}>
+      <div
+        data-testid="room-members-modal"
+        className="scrollable"
+        style={{
+          // The modal's corners are rounded: keep the scroll track on the
+          // straight part of the edge by insetting the scroller top and bottom.
+          margin: `${MODAL_CORNER}px 0`,
+          padding: `${22 - MODAL_CORNER}px 24px ${20 - MODAL_CORNER}px`,
+          overflowY: "auto",
+          fontFamily: c.font,
+        }}
+      >
         <div style={{ fontSize: 22, fontWeight: 600, fontFamily: "NunitoSans, sans-serif", marginBottom: 4 }}>
           {t("rooms.members.title")}
         </div>
         <div style={{ fontSize: 12, color: c.muted, marginBottom: 18 }}>{room?.name}</div>
 
-        <Section title={t("rooms.bridge.title")}>
-          <Row last>
-            <span
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: PILL,
-                background: bridgeOn ? statusColor("good", c.isDark) : c.muted,
-                flexShrink: 0,
-              }}
-            />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              {/* Nothing to say until the first status arrives: it is
-                  turned on as the window opens, so "not running" would
-                  flash for a moment on every open. */}
-              <div style={{ fontSize: 13 }}>
-                {bridge ? (bridgeOn ? t("rooms.bridge.on") : t("rooms.bridge.off")) : "\u00A0"}
-              </div>
-              <div style={{ fontSize: 11, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {bridge ? (bridgeOn ? `${bridge.endpoint} · v1` : t("rooms.bridge.off_hint")) : "\u00A0"}
-              </div>
-            </div>
-          </Row>
-        </Section>
-
-        {issued && (
-          <Section title={t("rooms.invite.title", { name: issued.memberName })}>
-            <div data-testid="room-invite-instruction" style={{ padding: "10px 12px" }}>
-              <div style={{ fontSize: 12, color: c.muted, marginBottom: 8, lineHeight: 1.5 }}>
-                {t("rooms.invite.hint", { minutes: minutesLeft(issued.expiresAt) })}
-              </div>
-              <pre
-                style={{
-                  margin: 0,
-                  padding: "8px 10px",
-                  maxHeight: 160,
-                  overflow: "auto",
-                  borderRadius: CONTROL_RADIUS,
-                  background: c.bubble,
-                  fontSize: 11.5,
-                  lineHeight: 1.5,
-                  whiteSpace: "pre-wrap",
-                  wordBreak: "break-all",
-                  fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-                }}
-              >
-                {issued.instruction}
-              </pre>
-              <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
-                <Button
-                  prefix_icon={copied ? "check" : "copy"}
-                  label={copied ? t("rooms.invite.copied") : t("rooms.invite.copy")}
-                  onClick={copyInstruction}
-                  style={SMALL_BUTTON}
-                />
-              </div>
-            </div>
-          </Section>
-        )}
-
         <Section title={t("rooms.members.section", { count: active.length })}>
-          {active.map((m, i) => {
+          {active.map((m) => {
             const reach = agentReach(m);
             const tone = reachTone(reach);
+            const invite = issued?.memberId === m.member_id ? issued : null;
+            const pending = invite ? null : pendingFor(m.member_id);
             return (
-              <Fragment key={m.member_id}>
-              <Row last={i === active.length - 1 && picking !== m.member_id} testId="room-member-row">
+              <div key={m.member_id} data-testid="room-member-item" style={{ borderBottom: `1px solid ${c.hairline}` }}>
+              <Row last testId="room-member-row">
                 <button
                   type="button"
                   data-testid="room-avatar-edit"
@@ -400,15 +377,13 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                     style={SMALL_BUTTON}
                   />
                 )}
-                {m.role !== "owner" && (
-                  <Button
-                    prefix_icon="delete"
-                    ariaLabel={t("rooms.members.remove")}
-                    disabled={busy}
-                    onClick={() => run(() => roomsClient.removeMember(roomId, m.member_id))}
-                    style={{ ...SMALL_BUTTON, padding: "4px 6px", iconSize: 13, opacity: 0.6 }}
-                  />
-                )}
+                <Button
+                  prefix_icon="delete"
+                  ariaLabel={t("rooms.members.remove")}
+                  disabled={busy}
+                  onClick={() => run(() => roomsClient.removeMember(roomId, m.member_id))}
+                  style={{ ...SMALL_BUTTON, padding: "4px 6px", iconSize: 13, opacity: 0.6 }}
+                />
               </Row>
               {picking === m.member_id && (
                 <AvatarChoices
@@ -419,85 +394,167 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                   }
                 />
               )}
-              </Fragment>
-            );
-          })}
-        </Section>
-
-        {pending.length > 0 && (
-          <Section title={t("rooms.invite.pending")}>
-            {pending.map((inv, i) => (
-              <Row key={inv.invite_id} last={i === pending.length - 1} testId="room-invite-row">
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13 }}>{nameById[inv.member_id] || ""}</div>
-                  <div style={{ fontSize: 11, color: c.muted }}>
-                    {t("rooms.invite.expires", { minutes: minutesLeft(inv.expires_at) })}
+              {invite && (
+                <div data-testid="room-invite-instruction" style={{ padding: "0 12px 12px 50px" }}>
+                  <div style={{ fontSize: 11.5, color: c.muted, marginBottom: 6, lineHeight: 1.5 }}>
+                    {t("rooms.invite.hint", { minutes: minutesLeft(invite.expiresAt) })}
+                  </div>
+                  {/* The instruction is for the agent, not for reading:
+                      a short scrolling block, and one button to copy it. */}
+                  <div
+                    className="scrollable"
+                    style={{
+                      maxHeight: 54,
+                      overflowY: "auto",
+                      fontSize: 11,
+                      lineHeight: 1.5,
+                      color: c.muted,
+                      opacity: 0.8,
+                      whiteSpace: "pre-wrap",
+                      wordBreak: "break-all",
+                      userSelect: "text",
+                      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+                    }}
+                  >
+                    {invite.instruction}
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
+                    <Button
+                      prefix_icon={copied ? "check" : "copy"}
+                      label={copied ? t("rooms.invite.copied") : t("rooms.invite.copy")}
+                      onClick={copyInstruction}
+                      style={SMALL_BUTTON}
+                    />
                   </div>
                 </div>
+              )}
+              {pending && (
+                <div
+                  data-testid="room-invite-row"
+                  style={{ display: "flex", alignItems: "center", gap: 8, padding: "0 12px 10px 50px" }}
+                >
+                  <div style={{ flex: 1, fontSize: 11, color: c.muted }}>
+                    {t("rooms.invite.expires", { minutes: minutesLeft(pending.expires_at) })}
+                  </div>
+                  <Button
+                    label={t("rooms.invite.revoke")}
+                    disabled={busy}
+                    onClick={() => run(() => roomsClient.revokeInvite(roomId, pending.invite_id))}
+                    style={SMALL_BUTTON}
+                  />
+                </div>
+              )}
+              </div>
+            );
+          })}
+
+          {adding ? (
+            <div data-testid="room-member-draft" style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8 }}>
+                <PanelSelect
+                  options={[
+                    { value: "agent", label: t("rooms.members.kind_agent") },
+                    { value: "human", label: t("rooms.members.kind_person") },
+                  ]}
+                  value={draft.kind}
+                  set_value={(kind) => setDraft((d) => ({ ...d, kind }))}
+                  align="left"
+                  style={{ width: 110, flexShrink: 0 }}
+                />
+                <PanelInput
+                  value={draft.name}
+                  set_value={(name) => setDraft((d) => ({ ...d, name }))}
+                  placeholder={t("rooms.members.name_placeholder")}
+                  max_length={80}
+                  on_key_down={(e) => {
+                    if (e.key === "Enter") addMember();
+                    if (e.key === "Escape") setAdding(false);
+                  }}
+                  style={{ flex: 1, minWidth: 0, fontSize: 13 }}
+                />
+                {draft.kind === "agent" && (
+                  <PanelSelect
+                    options={PLATFORMS.map((p) => ({
+                      value: p,
+                      label: p === "other" ? t("rooms.members.platform_other") : platformLabel(p),
+                    }))}
+                    value={draft.platform}
+                    set_value={(platform) => setDraft((d) => ({ ...d, platform }))}
+                    align="left"
+                    style={{ width: 130, flexShrink: 0 }}
+                  />
+                )}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ flex: 1, fontSize: 11, color: c.muted, lineHeight: 1.5 }}>
+                  {draft.kind === "agent"
+                    ? bridgeOn
+                      ? t("rooms.members.agent_hint")
+                      : t("rooms.members.agent_hint_bridge_off")
+                    : t("rooms.members.person_hint")}
+                </div>
                 <Button
-                  label={t("rooms.invite.revoke")}
+                  label={t("common.cancel")}
                   disabled={busy}
-                  onClick={() => run(() => roomsClient.revokeInvite(roomId, inv.invite_id))}
+                  onClick={() => setAdding(false)}
                   style={SMALL_BUTTON}
                 />
-              </Row>
-            ))}
-          </Section>
-        )}
-
-        <Section title={intent === "add" ? t("rooms.members.add_agent") : t("rooms.members.add")}>
-          <div style={{ padding: "10px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-            <div style={{ display: "flex", gap: 8 }}>
-              <PanelSelect
-                options={[
-                  { value: "agent", label: t("rooms.members.kind_agent") },
-                  { value: "human", label: t("rooms.members.kind_person") },
-                ]}
-                value={draft.kind}
-                set_value={(kind) => setDraft((d) => ({ ...d, kind }))}
-                align="left"
-                style={{ width: 110, flexShrink: 0 }}
-              />
-              <PanelInput
-                value={draft.name}
-                set_value={(name) => setDraft((d) => ({ ...d, name }))}
-                placeholder={t("rooms.members.name_placeholder")}
-                max_length={80}
-                on_key_down={(e) => {
-                  if (e.key === "Enter") addMember();
-                }}
-                style={{ flex: 1, minWidth: 0, fontSize: 13 }}
-              />
-              {draft.kind === "agent" && (
-                <PanelSelect
-                  options={PLATFORMS.map((p) => ({
-                    value: p,
-                    label: p === "other" ? t("rooms.members.platform_other") : platformLabel(p),
-                  }))}
-                  value={draft.platform}
-                  set_value={(platform) => setDraft((d) => ({ ...d, platform }))}
-                  align="left"
-                  style={{ width: 130, flexShrink: 0 }}
+                <Button
+                  prefix_icon="add"
+                  label={draft.kind === "agent" && bridgeOn ? t("rooms.members.add_and_invite") : t("rooms.members.add_button")}
+                  disabled={busy || !draft.name.trim()}
+                  onClick={addMember}
+                  style={{ ...SMALL_BUTTON, padding: "4px 10px" }}
                 />
-              )}
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <div style={{ flex: 1, fontSize: 11, color: c.muted, lineHeight: 1.5 }}>
-                {draft.kind === "agent"
-                  ? bridgeOn
-                    ? t("rooms.members.agent_hint")
-                    : t("rooms.members.agent_hint_bridge_off")
-                  : t("rooms.members.person_hint")}
               </div>
-              <Button
-                prefix_icon="add"
-                label={draft.kind === "agent" && bridgeOn ? t("rooms.members.add_and_invite") : t("rooms.members.add_button")}
-                disabled={busy || !draft.name.trim()}
-                onClick={addMember}
-                style={{ ...SMALL_BUTTON, padding: "4px 10px" }}
-              />
             </div>
-          </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="room-member-add"
+              aria-label={t("rooms.members.add")}
+              title={t("rooms.members.add")}
+              onClick={() => setAdding(true)}
+              style={{
+                width: "100%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "9px 12px",
+                border: "none",
+                background: "transparent",
+                color: c.muted,
+                cursor: "pointer",
+              }}
+            >
+              <Icon src="add" style={{ width: 16, height: 16 }} color={c.muted} />
+            </button>
+          )}
+        </Section>
+
+        <Section title={t("rooms.bridge.title")}>
+          <Row last>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: PILL,
+                background: bridgeOn ? statusColor("good", c.isDark) : c.muted,
+                flexShrink: 0,
+              }}
+            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {/* Nothing to say until the first status arrives: it is
+                  turned on as the window opens, so "not running" would
+                  flash for a moment on every open. */}
+              <div style={{ fontSize: 13 }}>
+                {bridge ? (bridgeOn ? t("rooms.bridge.on") : t("rooms.bridge.off")) : "\u00A0"}
+              </div>
+              <div style={{ fontSize: 11, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {bridge ? (bridgeOn ? `${bridge.endpoint} · v1` : t("rooms.bridge.off_hint")) : "\u00A0"}
+              </div>
+            </div>
+          </Row>
         </Section>
 
         {error && <div style={{ fontSize: 12, color: statusColor("bad", c.isDark) }}>{error}</div>}

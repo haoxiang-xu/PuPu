@@ -69,11 +69,14 @@ export const agentTint = (memberId = "") => AGENT_TINTS[idHash(memberId) % AGENT
    (an older emoji pick) falls back to that default. */
 export const AVATAR_PREFIX = "beam:";
 export const AVATAR_CHOICE_COUNT = 18;
-export const avatarChoices = (member) => {
+/* A set of faces for a member to choose from; set 0 starts with the
+   default face, each later set ("shuffle") is new. */
+export const avatarChoices = (member, batch = 0) => {
   const id = member?.member_id || "";
-  return Array.from({ length: AVATAR_CHOICE_COUNT }, (_, i) =>
-    i === 0 ? id : `${id}#${i}`,
-  );
+  return Array.from({ length: AVATAR_CHOICE_COUNT }, (_, i) => {
+    if (!batch) return i === 0 ? id : `${id}#${i}`;
+    return `${id}#${batch}.${i}`;
+  });
 };
 export const memberAvatar = (member) => {
   const stored = member?.avatar;

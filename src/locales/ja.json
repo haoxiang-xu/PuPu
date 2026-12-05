@@ -2865,7 +2865,8 @@
       "add_and_invite": "追加して招待",
       "add_button": "追加",
       "avatar_pick": "{name} のアバターを選ぶ",
-      "avatar_initial": "イニシャルを使う"
+      "avatar_initial": "イニシャルを使う",
+      "avatar_shuffle": "シャッフル"
     },
     "reach": {
       "live": "オンライン・自動で返信",

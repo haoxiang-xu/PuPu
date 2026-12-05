@@ -2865,7 +2865,8 @@
       "add_and_invite": "Добавить и пригласить",
       "add_button": "Добавить",
       "avatar_pick": "Выбрать аватар для {name}",
-      "avatar_initial": "Использовать инициал"
+      "avatar_initial": "Использовать инициал",
+      "avatar_shuffle": "Перемешать"
     },
     "reach": {
       "live": "Отвечает сам",

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { buildSideMenuContextMenuItems } from "../side-menu/side_menu_context_menu_items";
 import { buildRoomContextMenuItems, buildRoomExplorer, roomNodeId } from "../side-menu/side_menu_rooms";
 import { getChatsStore } from "../../SERVICEs/chat_storage";
@@ -316,13 +316,29 @@ describe("room members panel", () => {
       issueInvite: jest.fn(async () => ({ invite: { expires_at: Date.now() + 600000 }, code: "pupu-inv-x", instruction: "JOIN pupu-inv-x" })),
     };
     const onChanged = jest.fn();
-    render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
-    );
-    const input = await screen.findByPlaceholderText("Name");
+    const props = { open: true, room: { room_id: "room_1", name: "R" }, invites: [], onChanged, onClose: () => {} };
+    const { rerender } = render(<RoomMembersModal {...props} members={[owner]} />);
+    await screen.findByText("On · this computer only");
+    // The form opens in place, at the end of the list, from the plus.
+    expect(screen.queryByTestId("room-member-draft")).toBeNull();
+    fireEvent.click(screen.getByTestId("room-member-add"));
+    const input = within(screen.getByTestId("room-member-draft")).getByPlaceholderText("Name");
     fireEvent.change(input, { target: { value: "Codex" } });
-    fireEvent.click(await screen.findByText("Add and invite"));
-    await screen.findByTestId("room-invite-instruction");
+    await act(async () => {
+      fireEvent.click(screen.getByText("Add and invite"));
+    });
+    expect(screen.queryByTestId("room-member-draft")).toBeNull();
+    // Once the list holds the new agent, its invite sits under its own row.
+    rerender(
+      <RoomMembersModal
+        {...props}
+        members={[owner, { member_id: "mem_new", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "offline", last_seen_at: null }]}
+      />,
+    );
+    const item = screen.getByTestId("room-member-item");
+    within(item).getByTestId("room-invite-instruction");
+    // The instruction is plain text to copy, not a field.
+    expect(item.querySelector("textarea, input, pre")).toBeNull();
     expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
       kind: "agent",
       display_name: "Codex",
@@ -346,6 +362,7 @@ describe("room members panel", () => {
     expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledTimes(1);
     expect(window.roomAPI.setBridgeEnabled).toHaveBeenCalledWith(true);
     expect(screen.getByTestId("room-members-modal").querySelector('[role="switch"]')).toBeNull();
+    fireEvent.click(screen.getByTestId("room-member-add"));
     expect(screen.getByText("Add and invite")).toBeTruthy();
   });
 
@@ -529,12 +546,25 @@ describe("agent reach", () => {
       updateMember,
     };
     const onChanged = jest.fn();
+    const person = { member_id: "mem_p", kind: "human", role: "member", display_name: "Pat", status: "active" };
     render(
-      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
+      <RoomMembersModal open room={{ room_id: "room_1", name: "R" }} members={[owner, live, person]} invites={[]} onChanged={onChanged} onClose={() => {}} />,
     );
     await screen.findByText("On · this computer only");
+    // The owner is the one looking: they are not in the list.
+    expect(screen.getAllByTestId("room-member-row")).toHaveLength(2);
+    expect(screen.queryByText(owner.display_name)).toBeNull();
     const edits = screen.getAllByTestId("room-avatar-edit");
-    fireEvent.click(edits[1]);
+    fireEvent.click(edits[0]);
+    // A shuffle draws a new set of faces, none of the first set.
+    const firstSet = screen.getAllByTestId("room-avatar-choice").map((b) => b.getAttribute("data-avatar"));
+    fireEvent.click(screen.getByTestId("room-avatar-shuffle"));
+    const secondSet = screen.getAllByTestId("room-avatar-choice").map((b) => b.getAttribute("data-avatar"));
+    expect(secondSet).toHaveLength(AVATAR_CHOICE_COUNT);
+    expect(secondSet.filter((seed) => firstSet.includes(seed))).toEqual([]);
+    // Closing and reopening starts again from the first set.
+    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
+    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
     const choices = screen.getAllByTestId("room-avatar-choice");
     // Agents choose among faces only; their current one is marked.
     expect(choices).toHaveLength(AVATAR_CHOICE_COUNT);
@@ -547,7 +577,7 @@ describe("agent reach", () => {
     expect(screen.queryByTestId("room-avatar-choices")).toBeNull();
 
     // A person can also go back to their initial.
-    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[0]);
+    fireEvent.click(screen.getAllByTestId("room-avatar-edit")[1]);
     expect(screen.getAllByTestId("room-avatar-choice")[0].getAttribute("data-avatar")).toBe("");
     expect(screen.getAllByTestId("room-avatar-choice")).toHaveLength(AVATAR_CHOICE_COUNT + 1);
   });
@@ -816,14 +846,15 @@ describe("room reactions and typing", () => {
     await mountRoom({ react: () => ({}), members: [offline, owner, codex] });
     await screen.findByTestId("room-members-button");
     const faces = screen.getAllByTestId("room-chip-avatar");
-    expect(faces.map((f) => f.getAttribute("data-online"))).toEqual(["true", "true", "false"]);
-    expect(faces[2].style.filter).toBe("grayscale(1)");
+    // The owner is not on the chip: whoever sees it is online.
+    expect(faces.map((f) => f.getAttribute("data-online"))).toEqual(["true", "false"]);
+    expect(faces[1].style.filter).toBe("grayscale(1)");
     // Grey, not see-through.
-    expect(faces[2].style.opacity).toBe("");
+    expect(faces[1].style.opacity).toBe("");
     expect(faces[0].style.filter).toBe("none");
     // No presence dots on the chip.
     expect(screen.getByTestId("room-members-button").querySelector('[data-testid="room-avatar-reach"]')).toBeNull();
-    expect(screen.getByTestId("room-chip-counts").textContent).toBe("2 / 3");
+    expect(screen.getByTestId("room-chip-counts").textContent).toBe("1 / 2");
   });
 
   test("a presence dot is solid green when live and a hollow ring otherwise", () => {

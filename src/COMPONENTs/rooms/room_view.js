@@ -377,9 +377,9 @@ const CONTENT_INSET = 4;
 /* The room's members in the app's top bar. A body portal at the title bar's
    own layer, after it in the DOM, so it paints over the bar's fade instead
    of being washed out by it; the side menu (one layer up) still covers it. */
-/* Who can answer right now: an agent whose waiter polls (live) and the
-   owner, who is here. Everyone else is offline for the chip. */
-const isOnline = (m) => m.role === "owner" || agentReach(m) === "live";
+/* Who can answer right now: an agent whose waiter polls (live). The owner
+   is the one looking at the chip, so they are not on it. */
+const isOnline = (m) => agentReach(m) === "live";
 /* The chip shows five faces: the online ones first, as one group in
    colour, then the offline ones greyed, without presence dots. */
 const chipOrder = (members) => [...members.filter(isOnline), ...members.filter((m) => !isOnline(m))];
@@ -398,7 +398,8 @@ const RoomMembersChip = ({
   const isDarwin = usePresentationPlatform() === "darwin";
   const isFullScreen = useWindowFullscreen();
   if (typeof document === "undefined") return null;
-  const onlineCount = members.filter(isOnline).length;
+  const others = members.filter((m) => m.role !== "owner");
+  const onlineCount = others.filter(isOnline).length;
   const closedLeft =
     TITLE_BAR_BUTTON_CENTER(isDarwin && !isFullScreen) + TITLE_BAR_BUTTON_HALF + CHIP_GAP;
   const left = sideMenuOpen
@@ -433,7 +434,7 @@ const RoomMembersChip = ({
       }}
     >
       <span style={{ display: "flex" }} aria-hidden="true">
-        {chipOrder(members).slice(0, 5).map((m, i, shown) => {
+        {chipOrder(others).slice(0, 5).map((m, i, shown) => {
           const online = isOnline(m);
           // A small gap where the online group ends.
           const groupBreak = i > 0 && !online && isOnline(shown[i - 1]);
@@ -457,7 +458,7 @@ const RoomMembersChip = ({
       <span data-testid="room-chip-counts">
         <span style={{ color: statusColor("good", c.isDark) }}>{onlineCount}</span>
         {" / "}
-        {members.length}
+        {others.length}
       </span>
     </button>,
     document.body,

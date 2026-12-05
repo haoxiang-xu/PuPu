@@ -2865,7 +2865,8 @@
       "add_and_invite": "添加并邀请",
       "add_button": "添加",
       "avatar_pick": "为 {name} 选择头像",
-      "avatar_initial": "使用首字母"
+      "avatar_initial": "使用首字母",
+      "avatar_shuffle": "换一批"
     },
     "reach": {
       "live": "在线，会自动回复",

@@ -2865,7 +2865,8 @@
       "add_and_invite": "Adicionar e convidar",
       "add_button": "Adicionar",
       "avatar_pick": "Escolher um avatar para {name}",
-      "avatar_initial": "Usar a inicial"
+      "avatar_initial": "Usar a inicial",
+      "avatar_shuffle": "Embaralhar"
     },
     "reach": {
       "live": "Responde sozinho",
