@@ -749,9 +749,16 @@ describe("room reactions and typing", () => {
     // The owner's sits in the line under the bubble, at its right end.
     const mine = screen.getByTestId("room-message-owner");
     const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
-    expect(ownerAdd.previousSibling.textContent).toMatch(/\d/);
-    expect(ownerAdd.nextSibling).toBeNull();
-    expect(ownerAdd.parentElement.style.justifyContent).toBe("flex-end");
+    const slotBox = ownerAdd.parentElement;
+    expect(slotBox.getAttribute("data-testid")).toBe("room-reaction-add-slot");
+    expect(slotBox.previousSibling.textContent).toMatch(/\d/);
+    expect(slotBox.nextSibling).toBeNull();
+    // Flush right until hovered, then the time line makes room for it.
+    expect(slotBox.style.width).toBe("0px");
+    fireEvent.mouseEnter(mine);
+    expect(slotBox.style.width).toBe("36px");
+    expect(ownerAdd.style.opacity).toBe("1");
+    expect(slotBox.parentElement.style.justifyContent).toBe("flex-end");
     // The line under the bubble does not set the bubble's width.
     expect(mine.style.alignItems).toBe("flex-end");
     expect(mine.querySelector('[data-send-morph-target="true"]').parentElement.style.maxWidth).toBe("78%");

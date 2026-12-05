@@ -9,6 +9,7 @@ import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import usePresentationPlatform from "../../BUILTIN_COMPONENTs/mini_react/use_presentation_platform";
 import useWindowFullscreen from "../../BUILTIN_COMPONENTs/mini_react/use_window_fullscreen";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
@@ -41,6 +42,8 @@ const REACT_ERRORS = {
   invalid_emoji: "rooms.reactions.invalid",
 };
 const TEXT_LIMIT_BYTES = 32 * 1024;
+/* The add-reaction chip (30 px) and its gap from the time line. */
+const ADD_SLOT_WIDTH = 36;
 
 const formatTime = (ms) => {
   if (!Number.isFinite(ms)) return "";
@@ -120,6 +123,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const slot = useReactionSlot({ item, reacting });
+  const reducedMotion = useReducedMotion();
   const reads = mentionReadState({ item, readCursors, membersById });
   /* While the send morph flies into this bubble it hides the bubble; the
      time and read line under it waits too, then fades in where the shape
@@ -184,7 +188,6 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           display: "flex",
           justifyContent: "flex-end",
           alignItems: "center",
-          gap: 6,
           minHeight: 22,
           fontSize: 11,
           color: c.muted,
@@ -200,7 +203,23 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           </span>
         ))}
         </span>
-        {slot.loose}
+        {slot.loose && (
+          /* Flush right until hovered; then the time line glides left and
+             the add action fades in where it was. */
+          <span
+            data-testid="room-reaction-add-slot"
+            style={{
+              display: "inline-flex",
+              justifyContent: "flex-end",
+              flexShrink: 0,
+              overflow: "hidden",
+              width: slot.active ? ADD_SLOT_WIDTH : 0,
+              transition: reducedMotion ? "none" : "width 220ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+            }}
+          >
+            {slot.loose}
+          </span>
+        )}
       </div>
     </div>
   );
