@@ -246,18 +246,10 @@ const MemberMessage = ({ item, reacting }) => {
         </div>
         {slot.chips}
         {slot.loose && (
-          /* Under the text, over the gap to the next message, so hovering
-             moves nothing. */
-          <div
-            style={{
-              position: "absolute",
-              left: 0,
-              top: "100%",
-              paddingTop: 3,
-              zIndex: 1,
-              pointerEvents: slot.active ? "auto" : "none",
-            }}
-          >
+          /* A line of its own under the text, like the one under your own
+             bubble: hovering it shows the add action, and its space stays,
+             so hovering moves nothing. */
+          <div data-testid="room-member-actions" style={{ display: "flex", alignItems: "center", minHeight: 22, marginTop: 2 }}>
             {slot.loose}
           </div>
         )}

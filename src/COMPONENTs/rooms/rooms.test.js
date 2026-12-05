@@ -724,7 +724,7 @@ describe("room reactions and typing", () => {
     expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
   });
 
-  test("without chips, the add action appears under the message on hover and moves nothing", async () => {
+  test("without chips, the add action appears on its line under the message on hover", async () => {
     await mountRoom({
       react: () => ({}),
       extra: [
@@ -736,15 +736,15 @@ describe("room reactions and typing", () => {
     const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
     const add = member.querySelector('[data-testid="room-reaction-add"]');
     const holder = add.parentElement;
-    // Out of the flow, just under the text, and not catching the pointer until hovered.
-    expect(holder.style.position).toBe("absolute");
-    expect(holder.style.top).toBe("100%");
-    expect(holder.style.pointerEvents).toBe("none");
+    // A line of its own under the text, inside the hover area.
+    expect(holder.getAttribute("data-testid")).toBe("room-member-actions");
+    expect(holder.style.position).toBe("");
+    expect(member.contains(holder)).toBe(true);
+    expect(add.style.opacity).toBe("0");
     // The hover area is the whole line, not just the text.
     expect(member.style.maxWidth).toBe("");
     fireEvent.mouseEnter(member);
     expect(add.style.opacity).toBe("1");
-    expect(holder.style.pointerEvents).toBe("auto");
 
     // The owner's sits in the line under the bubble, at its right end.
     const mine = screen.getByTestId("room-message-owner");
