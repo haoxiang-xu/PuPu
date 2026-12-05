@@ -1,4 +1,5 @@
 import io
+import hashlib
 import json
 import os
 import sys
@@ -75,6 +76,9 @@ class ManagedMcpRuntimeTests(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text("fixture", encoding="utf-8")
             path.chmod(0o755)
+        guard = npx_cli.parent.parent / "pupu" / "crypto-guard.cjs"
+        guard.parent.mkdir(parents=True)
+        guard.write_bytes((SERVER_ROOT.parents[1] / "scripts/vendor/mcp-node-security/crypto-guard.cjs").read_bytes())
         python_bootstrap.mkdir(parents=True, exist_ok=True)
         (python_bootstrap / "sitecustomize.py").write_text(
             "import truststore\n",
@@ -385,23 +389,15 @@ class ManagedMcpRuntimeTests(unittest.TestCase):
 
         self.assertEqual(ctx.exception.code, "mcp_runtime_bundle_invalid")
 
-    def test_reuses_manifest_node_runtime_for_npx_on_macos(self):
+    def test_rejects_uncurated_cached_npx_without_network(self):
         command_path = self._write_manifest_runtime("node", "npx")
-
-        with mock.patch.object(mcp_managed_runtime.sys, "platform", "darwin"):
-            result = resolve_managed_stdio_runtime(
-                "npx",
-                {},
-                data_dir=self.data_dir,
-            )
-
-        self.assertEqual(result["command"], str(command_path))
-        self.assertEqual(result["managed_runtime"]["kind"], "node")
-        self.assertEqual(
-            result["managed_env"]["NPM_CONFIG_CACHE"],
-            str(self.runtime_root / "cache" / "npm"),
-        )
-        self.assertTrue(result["managed_env"]["PATH"].startswith(str(command_path.parent)))
+        for platform_name in ("darwin", "linux", "win32"):
+            with self.subTest(platform=platform_name), mock.patch.object(mcp_managed_runtime.sys, "platform", platform_name), mock.patch.object(mcp_managed_runtime, "_download_file") as download:
+                with self.assertRaises(McpManagedRuntimeError) as ctx:
+                    resolve_managed_stdio_runtime("npx", {}, data_dir=self.data_dir)
+                self.assertEqual(ctx.exception.code, "mcp_runtime_security_bundle_required")
+                download.assert_not_called()
+                self.assertTrue(command_path.exists())
 
     def test_reuses_manifest_uv_runtime_for_uvx_on_macos(self):
         command_path = self._write_manifest_runtime("uv", "uvx")
@@ -427,12 +423,12 @@ class ManagedMcpRuntimeTests(unittest.TestCase):
     def test_non_macos_keeps_system_command(self):
         with mock.patch.object(mcp_managed_runtime.sys, "platform", "linux"):
             result = resolve_managed_stdio_runtime(
-                "npx",
+                "uvx",
                 {},
                 data_dir=self.data_dir,
             )
 
-        self.assertEqual(result["command"], "npx")
+        self.assertEqual(result["command"], "uvx")
         self.assertEqual(result["managed_env"], {})
         self.assertEqual(result["managed_runtime"], {})
 
@@ -464,13 +460,51 @@ class ManagedMcpRuntimeTests(unittest.TestCase):
             mock.patch.object(mcp_managed_runtime, "_download_file", side_effect=fake_download),
         ):
             with self.assertRaises(McpManagedRuntimeError) as ctx:
-                resolve_managed_stdio_runtime(
-                    "npx",
-                    {},
-                    data_dir=self.data_dir,
-                )
+                mcp_managed_runtime._install_node_runtime(self.runtime_root, {})
 
         self.assertEqual(ctx.exception.code, "mcp_runtime_checksum_failed")
+
+    def test_node_security_guard_source_and_both_consumers_agree(self):
+        repo = SERVER_ROOT.parents[1]
+        guard = repo / "scripts/vendor/mcp-node-security/crypto-guard.cjs"
+        actual = hashlib.sha256(guard.read_bytes()).hexdigest()
+        pins = json.loads((repo / "unchain_runtime/mcp_runtime_pins.json").read_text())
+        self.assertEqual(actual, mcp_managed_runtime.NODE_SECURITY_GUARD_SHA256)
+        self.assertEqual(actual, pins["runtimes"]["node"]["curation"]["crypto_guard_sha256"])
+
+    def test_missing_or_changed_bundled_guard_rejects(self):
+        bundle, _node, npx, _uv, _python = self._write_bundled_runtime()
+        guard = npx.parent.parent / "pupu/crypto-guard.cjs"
+        original = guard.read_bytes()
+        for value, expected in ((None, "mcp_runtime_security_bundle_required"), (original + b"\n", "mcp_runtime_security_guard_invalid")):
+            with self.subTest(expected=expected):
+                if value is None:
+                    guard.unlink()
+                else:
+                    guard.write_bytes(value)
+                with mock.patch.dict(os.environ, {mcp_managed_runtime.BUNDLED_RUNTIME_DIR_ENV: str(bundle)}), mock.patch.object(mcp_managed_runtime.sys, "platform", "darwin"), mock.patch.object(mcp_managed_runtime.platform, "machine", return_value="arm64"), mock.patch.object(mcp_managed_runtime, "_download_file") as download:
+                    with self.assertRaises(McpManagedRuntimeError) as ctx:
+                        resolve_managed_stdio_runtime("npx", {}, data_dir=self.data_dir)
+                    self.assertEqual(ctx.exception.code, expected)
+                    download.assert_not_called()
+
+    def test_node_options_stay_ephemeral_and_keep_the_required_prefix(self):
+        bundle, _node, _npx, _uv, _python = self._write_bundled_runtime()
+        private = "--conditions=private-fixture-value --max-old-space-size=128"
+        with mock.patch.dict(os.environ, {mcp_managed_runtime.BUNDLED_RUNTIME_DIR_ENV: str(bundle)}), mock.patch.object(mcp_managed_runtime.sys, "platform", "darwin"), mock.patch.object(mcp_managed_runtime.platform, "machine", return_value="arm64"):
+            result = resolve_managed_stdio_runtime("npx", {"NODE_OPTIONS": private}, data_dir=self.data_dir)
+        prefix = result["managed_env"]["NODE_OPTIONS"]
+        self.assertNotIn("private-fixture-value", json.dumps(result["managed_env"]))
+        self.assertTrue(result["ephemeral_env"]["NODE_OPTIONS"].startswith(prefix + " "))
+        self.assertIn(private, result["ephemeral_env"]["NODE_OPTIONS"])
+
+    def test_windows_node_layout_has_the_same_guard_contract(self):
+        bin_dir = self.data_dir / "windows-runtime" / "node"
+        guard = bin_dir / "node_modules/npm/pupu/crypto-guard.cjs"
+        guard.parent.mkdir(parents=True)
+        guard.write_bytes((SERVER_ROOT.parents[1] / "scripts/vendor/mcp-node-security/crypto-guard.cjs").read_bytes())
+        result = mcp_managed_runtime._node_env(self.runtime_root, bin_dir, {})
+        self.assertEqual(result["NODE_OPTIONS"], "--require " + json.dumps(str(guard.resolve()), ensure_ascii=False))
 
     def test_safe_extract_allows_relative_symlink_that_stays_inside_root(self):
         archive_path = self.data_dir / "safe-relative-link.tar.gz"

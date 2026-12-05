@@ -13,6 +13,29 @@ const require = createRequire(import.meta.url);
 // Guarded behind require.main, so importing does not shell out to the tooling.
 const notices = require("./generate-third-party-notices.cjs");
 
+test("notices retain every PEP 639 license including static OpenSSL", () => {
+  const text = notices.pythonLicenseText({ LicenseTexts: ["Cryptography BSD license", "OpenSSL Apache license"] });
+  const section = notices.renderSection("PYTHON", [{ id: "cryptography@51.0.0", license: "Apache-2.0 OR BSD-3-Clause", text }]);
+  assert.match(section, /Cryptography BSD license/);
+  assert.match(section, /OpenSSL Apache license/);
+});
+
+test("legacy single-license reports still render, without UNKNOWN markers", () => {
+  assert.equal(notices.pythonLicenseText({ LicenseText: " BSD license \n" }), "BSD license");
+  assert.equal(notices.pythonLicenseText({ LicenseTexts: ["UNKNOWN", "", "MIT license"] }), "MIT license");
+});
+
+test("full permissive license metadata does not classify IMPLIED or example as MPL", () => {
+  const before = notices.problems.length;
+  const license = "MIT License; The software is provided without warranty, express or IMPLIED, including this example.";
+  assert.equal(notices.resolveSourceOffer("python", "public-mit-fixture", "1.0.0", license), "");
+  assert.equal(notices.problems.length, before);
+  assert.match(notices.renderSection("PYTHON", [{ id: "public-mit-fixture@1.0.0", license, text: license }]), /IMPLIED/);
+  for (const name of ["AGPL-3.0-or-later", "LGPLv3", "GPL2+", "MPL2.0", "EPL-2.0", "CDDL-1.0", "EUPLv1.2"]) {
+    assert.equal(notices.COPYLEFT_LICENSE_RE.test(name), true, name);
+  }
+});
+
 test("copyleft regex matches (L)GPL/MPL/EPL, not permissive licenses", () => {
   const re = notices.COPYLEFT_LICENSE_RE;
   for (const s of [

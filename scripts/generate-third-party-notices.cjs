@@ -70,7 +70,9 @@ const FIRST_PARTY_PY = ["unchain"];
 // availability). Note: some copyleft addenda (e.g. LGPL-3.0) incorporate a base
 // license (GPL-3.0) by reference; the upstream source named in the offer carries
 // the complete corresponding license text.
-const COPYLEFT_LICENSE_RE = /gpl|mpl|epl|cddl|eupl/i;
+// License metadata can contain the complete permissive text (pip-licenses 6).
+// Match license identifiers, not MPL inside ordinary words such as IMPLIED.
+const COPYLEFT_LICENSE_RE = /\b(?:[al]?gpl|mpl|epl|cddl|eupl)(?:v?\d+(?:\.\d+)*)?\b/i;
 
 // name (as reported by the license tooling) -> upstream source repository.
 // A copyleft component NOT registered here fails the --check gate, so a new
@@ -182,6 +184,14 @@ function collectNode() {
   return pkgs;
 }
 
+function pythonLicenseText(info) {
+  // PEP 639 packages can carry several license files, including licenses for
+  // statically linked dependencies. Keep every text returned by pip-licenses.
+  const texts = Array.isArray(info.LicenseTexts) ? info.LicenseTexts : [info.LicenseText];
+  return texts.filter((text) => typeof text === "string" && text !== "UNKNOWN")
+    .map((text) => text.trim()).filter(Boolean).join("\n\n");
+}
+
 function collectPython() {
   const py =
     process.platform === "win32"
@@ -210,7 +220,7 @@ function collectPython() {
         "install",
         "--quiet",
         "--disable-pip-version-check",
-        "pip-licenses",
+        "pip-licenses==6.0.1",
       ],
       { cwd: root, stdio: "ignore" },
     );
@@ -220,8 +230,8 @@ function collectPython() {
         "-m",
         "piplicenses",
         "--format=json",
-        "--with-license-file",
-        "--no-license-path",
+        "--with-license-files",
+        "--without-license-paths",
         "--ignore-packages",
         ...PY_IGNORE,
       ],
@@ -240,9 +250,7 @@ function collectPython() {
     if (!p.License || /unknown|unlicensed/i.test(license)) {
       problems.push(`[python] ${id}: unresolved license "${license}"`);
     }
-    const text = (
-      p.LicenseText && p.LicenseText !== "UNKNOWN" ? p.LicenseText : ""
-    ).trim();
+    const text = pythonLicenseText(p);
     const sourceOffer = resolveSourceOffer(
       "python",
       p.Name,
@@ -524,6 +532,7 @@ module.exports = {
   resolveSourceOffer,
   renderSection,
   collectVendored,
+  pythonLicenseText,
   collectBundledMcpRuntimes,
   problems,
 };

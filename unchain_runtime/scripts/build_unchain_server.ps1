@@ -168,6 +168,14 @@ if (-not (Test-Path $VENV_PY)) {
   exit 1
 }
 
+$securityVersionCheck = @"
+import sys
+if sys.version_info[:2] != (3, 12) or sys.version_info[:3] < (3, 12, 16):
+    raise SystemExit('Python 3.12.16+ is required for patched ssl/tarfile; select a fresh UNCHAIN_BUILD_VENV with that interpreter')
+"@
+$securityVersionCheck | & $VENV_PY -
+if ($LASTEXITCODE -ne 0) { exit 1 }
+
 # Install dependencies
 if ($env:UNCHAIN_BUILD_SKIP_INSTALL -ne "1") {
   Write-Host "Installing dependencies into build venv ..."
@@ -191,6 +199,11 @@ $env:PYTHONPATH = ""
   --python $VENV_PY `
   --installed true
 if ($LASTEXITCODE -ne 0) { Write-Error "Unchain artifact verification failed"; exit 1 }
+
+$cryptoProof = Join-Path $ROOT_DIR "unchain_runtime\build\crypto-runtime-proof.json"
+New-Item -ItemType Directory -Force -Path (Split-Path $cryptoProof) | Out-Null
+& $VENV_PY -I -m unchain._crypto_runtime | Set-Content -Encoding UTF8 $cryptoProof
+if ($LASTEXITCODE -ne 0) { Write-Error "Patched crypto runtime verification failed"; exit 1 }
 
 # Validate Python version
 $pyVersionCheck = @"

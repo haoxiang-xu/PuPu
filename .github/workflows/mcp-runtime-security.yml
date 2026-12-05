@@ -1,0 +1,55 @@
+name: MCP Runtime Security
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcp-runtime-security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: Native MCP (${{ matrix.target }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: darwin-arm64, runner: macos-15 }
+          - { target: darwin-x64, runner: macos-15-intel }
+          - { target: linux-x64, runner: ubuntu-latest }
+          - { target: win32-x64, runner: windows-latest }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install locked build dependencies
+        run: npm ci
+      - name: Prepare and verify the exact distributed runtime
+        shell: bash
+        env:
+          MCP_TARGET: ${{ matrix.target }}
+        run: node scripts/prepare-mcp-runtime.cjs --target "$MCP_TARGET" --output "$RUNNER_TEMP/verified/mcp_runtime" --cache "$RUNNER_TEMP/mcp-archives"
+      - name: Exercise actual npm, npx, extraction, crypto policy and dependency audit
+        shell: bash
+        run: |
+          export PUPU_TEST_CURATED_MCP_ROOT="$RUNNER_TEMP/verified/mcp_runtime"
+          export PUPU_TEST_EVIDENCE_DIR="$RUNNER_TEMP/mcp-security-evidence"
+          NODE_BINARY="$(node -e 'const p=require("node:path"); const r=process.env.PUPU_TEST_CURATED_MCP_ROOT; process.stdout.write(p.resolve(r,require(p.join(r,"manifest.json")).runtimes.node.command))')"
+          "$NODE_BINARY" --test scripts/mcp-npm-security.integration.mjs scripts/release-qa/node-gyp-tar-compat.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mcp-runtime-security-${{ matrix.target }}
+          path: ${{ runner.temp }}/mcp-security-evidence
+          if-no-files-found: error

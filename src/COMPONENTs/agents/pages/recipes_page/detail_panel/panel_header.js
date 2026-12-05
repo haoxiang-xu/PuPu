@@ -13,11 +13,10 @@ const TOGGLE_ROW_STEP = 30;
    side always says what it is showing in the same place.
 
    `actions` sit at the end of the row, before the docked toggle's reserve.
-   `toggleRowAction` sits on the panel toggle's own row, beside it: in the
-   title bar on macOS (left of the pinned toggle), and in the band above the
-   header elsewhere (right of its close button). */
+   `toggleRowAction` sits beside the docked toggle in the shared top row;
+   an undocked card keeps its existing separate-row placement. */
 export default function PanelHeader({ icon, tint, title, subtitle, actions, toggleRowAction, isDark, testid = "recipe-detail-panel-header" }) {
-  /* Set by the docked panel on macOS: the header shares the title bar's row. */
+  /* The docked panel supplies room for its toggle and window controls. */
   const titleRow = useContext(DetailChromeContext);
   const rule = `1px solid ${isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"}`;
   return (
@@ -32,16 +31,20 @@ export default function PanelHeader({ icon, tint, title, subtitle, actions, togg
            title bar did. */
         flexShrink: 0, display: "flex", alignItems: "center", gap: 10,
         /* A button beside the toggle widens the room kept clear for it. */
-        padding: `11px ${titleRow.toggleReserve + (toggleRowAction ? TOGGLE_ROW_STEP : 0)}px 12px 16px`, borderBottom: rule, WebkitAppRegion: "drag",
+        padding: `11px ${titleRow.toggleReserve + (toggleRowAction ? TOGGLE_ROW_STEP : 0)}px 12px 16px`, borderBottom: rule,
+        // Electron combines native drag regions in tree order, not z-index
+        // order. A full-width drag box here would cover the earlier toolbar.
+        WebkitAppRegion: titleRow.splitDragRegion ? "no-drag" : "drag",
       } : {
         position: "relative", flexShrink: 0, display: "flex", alignItems: "center", gap: 10, padding: "14px 16px 12px", borderBottom: rule,
       }}
     >
       <div style={{ width: 26, height: 26, borderRadius: NODE_ICON_RADIUS, background: tint, display: "flex",
-        alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+        alignItems: "center", justifyContent: "center", flexShrink: 0,
+        WebkitAppRegion: titleRow?.splitDragRegion ? "drag" : undefined }}>
         <Icon src={icon} color="#fff" style={{ width: 14, height: 14 }} />
       </div>
-      <div style={{ minWidth: 0, flex: 1 }}>
+      <div style={{ minWidth: 0, flex: 1, WebkitAppRegion: titleRow?.splitDragRegion ? "drag" : undefined }}>
         <div style={{ fontSize: 14, fontWeight: 600, color: isDark ? "#e6e6e6" : "#222",
           overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {title}
@@ -58,7 +61,7 @@ export default function PanelHeader({ icon, tint, title, subtitle, actions, togg
       {toggleRowAction && (
         <div data-testid={`${testid}-toggle-row-action`} style={{ position: "absolute", WebkitAppRegion: "no-drag", display: "flex",
           ...(titleRow
-            ? { top: TOP_BAR_HEIGHT / 2 - DETAIL_INSET, right: TOP_BAR_HEIGHT / 2 - DETAIL_INSET + TOGGLE_ROW_STEP, transform: "translate(50%, -50%)" }
+            ? { top: TOP_BAR_HEIGHT / 2 - DETAIL_INSET, right: TOP_BAR_HEIGHT / 2 - DETAIL_INSET + TOGGLE_ROW_STEP + (titleRow.toggleRowOffset || 0), transform: "translate(50%, -50%)" }
             : { top: -(TOP_BAR_HEIGHT - DETAIL_INSET) / 2, left: TOP_BAR_HEIGHT / 2 + TOGGLE_ROW_STEP, transform: "translate(-50%, -50%)" }) }}>
           {toggleRowAction}
         </div>

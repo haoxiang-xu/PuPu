@@ -49,6 +49,21 @@ test("paging without read-recovery is rejected before release admission", () => 
   );
 });
 
+test("missing subagent handoff contract is rejected after digest recomputation", () => {
+  const manifest = runtimeManifest({
+    protocolFeatures: {
+      ...REQUIRED_RUNTIME_PROTOCOLS,
+      context_memory: REQUIRED_RUNTIME_PROTOCOLS.context_memory.filter(
+        (feature) => feature !== "subagent_handoff_contract_v1",
+      ),
+    },
+  });
+  assert.throws(
+    () => validateRuntimeManifestForRelease(manifest),
+    /context_memory\.subagent_handoff_contract_v1/,
+  );
+});
+
 test("one immutable wheel records artifact, protocol, and source provenance", () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-unchain-artifact-"));
   const artifactPath = path.join(root, "unchain-1.2.3-py3-none-any.whl");

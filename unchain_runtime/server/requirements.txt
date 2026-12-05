@@ -21,6 +21,6 @@ truststore==0.10.4
 certifi==2026.10.19
 # MCP credentials: explicit native keyring backends + authenticated file encryption.
 keyring==25.7.0
-# Match Core's >=48.0.1,<49 platform contract (owner decision for #351).
-# Its existing legacy-platform security exceptions remain deferred, not fixed.
-cryptography==48.0.1
+# Intel macOS packages build the patched static dependency explicitly before
+# resolving these requirements; no legacy-version fallback is permitted.
+cryptography==51.0.0

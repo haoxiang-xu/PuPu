@@ -1,2 +1,4 @@
 *.dmg filter=lfs diff=lfs merge=lfs -text
 *.exe filter=lfs diff=lfs merge=lfs -text
+# This first-party runtime resource is SHA-256 pinned across every platform.
+scripts/vendor/mcp-node-security/crypto-guard.cjs text eol=lf

@@ -5,6 +5,7 @@ const crypto = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { crc32 } = require("node:zlib");
+const { NODE_SECURITY_POLICY, SECURITY_PACKAGES, adaptNpmToTar8, updateDependencySelectors } = require("./mcp-npm-security.cjs");
 
 const RECEIPT_FILE = "PUPU-CURATED-PACKAGES.json";
 const SHA256 = /^[a-f0-9]{64}$/;
@@ -39,9 +40,19 @@ function validateSource(source, name, suffix, extra = []) {
 function validateCuration(runtimeName, curation) {
   if (curation === undefined) return;
   if (runtimeName === "node") {
-    closedObject(curation, ["schema_version", "npm", "ip_address"], "Node curation");
+    const keys = ["schema_version", "npm", "ip_address"];
+    if (curation.schema_version === 2) keys.push("packages", "crypto_guard_sha256", "node_security_policy");
+    closedObject(curation, keys, "Node curation");
     validateSource(curation.npm, "npm", ".tgz", ["expected_base_version"]);
     validateSource(curation.ip_address, "ip-address", ".tgz", ["expected_base_version"]);
+    if (curation.schema_version === 2) {
+      closedObject(curation.packages, SECURITY_PACKAGES.map((item) => item.key), "Node security packages");
+      for (const item of SECURITY_PACKAGES) {
+        validateSource(curation.packages[item.key], item.name.split("/").pop(), ".tgz", item.base ? ["expected_base_version"] : []);
+        if (item.base && curation.packages[item.key].expected_base_version !== item.base) throw new Error("Unknown npm security base: " + item.name);
+      }
+      if (!SHA256.test(curation.crypto_guard_sha256 || "") || curation.node_security_policy !== NODE_SECURITY_POLICY) throw new Error("Unknown Node security policy");
+    }
   } else if (runtimeName === "python") {
     closedObject(curation, ["schema_version", "pip", "urllib3"], "Python curation");
     validateSource(curation.pip, "pip", "-py3-none-any.whl");
@@ -49,7 +60,7 @@ function validateCuration(runtimeName, curation) {
   } else {
     throw new Error(`Curation is not supported for ${runtimeName}`);
   }
-  if (curation.schema_version !== 1) throw new Error("Unknown runtime curation schema");
+  if (curation.schema_version !== 1 && !(runtimeName === "node" && curation.schema_version === 2)) throw new Error("Unknown runtime curation schema");
 }
 
 async function safePackagePath(root, relative) {
@@ -126,9 +137,47 @@ async function stageNpmCuration({ runtimeRoot, curation, target, cacheDir, downl
     extracted[key] = packageRoot;
   }
   await assertPackage(await safePackagePath(extracted.npm, "node_modules/ip-address"), "ip-address", curation.ip_address.expected_base_version);
+  const upgrades = [];
+  if (curation.schema_version === 2) {
+    for (const item of SECURITY_PACKAGES) {
+      const source = curation.packages[item.key];
+      const archive = await ensureCachedSource("curation-" + item.key, source, cacheDir, downloader);
+      const extraction = path.join(work, "security-" + item.key);
+      await extractArchive(archive, extraction, "tar.gz");
+      const packageRoot = await safePackagePath(extraction, "package");
+      await assertPackage(packageRoot, item.name, source.version);
+      await filesIn(packageRoot);
+      const installed = await safePackagePath(extracted.npm, "node_modules/" + item.name);
+      if (item.base) await assertPackage(installed, item.name, item.base);
+      else if (await fs.lstat(installed).catch((error) => { if (error.code === "ENOENT") return null; throw error; })) throw new Error("Unexpected pre-existing npm security package: " + item.name);
+      upgrades.push({ item, source, packageRoot });
+    }
+  }
   await replaceDirectory(runtimeRoot, npmPath, extracted.npm);
   await replaceDirectory(runtimeRoot, `${npmPath}/node_modules/ip-address`, extracted["ip-address"]);
   const npmRoot = await safePackagePath(runtimeRoot, npmPath);
+  if (curation.schema_version === 2) {
+    for (const { item, packageRoot } of upgrades) await replaceDirectory(npmRoot, "node_modules/" + item.name, packageRoot);
+    const changes = await adaptNpmToTar8(npmRoot);
+    const firstParty = await safePackagePath(npmRoot, "pupu");
+    await fs.mkdir(firstParty);
+    const guard = await fs.readFile(path.join(__dirname, "vendor/mcp-node-security/crypto-guard.cjs"));
+    if (digest(guard) !== curation.crypto_guard_sha256) throw new Error("Node security guard does not match pins");
+    await fs.writeFile(path.join(firstParty, "crypto-guard.cjs"), guard);
+    const bridge = replaceExpected(await fs.readFile(path.join(__dirname, "vendor/node-gyp-tar/index.cjs"), "utf8"),
+      'require("@pupu/patched-tar")', 'require("../node_modules/tar")', "first-party tar bridge");
+    await fs.writeFile(path.join(firstParty, "tar-node-stream.cjs"), bridge);
+    await fs.copyFile(path.join(__dirname, "../LICENSE"), path.join(firstParty, "LICENSE"));
+    const versions = Object.fromEntries(upgrades.map(({ item, source }) => [item.name, source.version]));
+    await updateDependencySelectors(npmRoot, versions, await filesIn(npmRoot));
+    await fs.writeFile(path.join(firstParty, "curation.json"), jsonBytes({
+      schema_version: 2,
+      policy: NODE_SECURITY_POLICY,
+      crypto_guard_sha256: curation.crypto_guard_sha256,
+      packages: upgrades.map(({ item, source }) => ({ name: item.name, source })),
+      transformations: changes,
+    }));
+  }
   const licenses = [];
   for (const name of await filesIn(npmRoot)) {
     if (/(?:^|\/)(?:licen[cs]e(?:[.-].*)?|copying(?:[.-].*)?)$/i.test(name)) {
@@ -367,6 +416,13 @@ async function verifyCuration({ runtimeRoot, runtimeName, runtime, target, stage
     const npm = await safePackagePath(runtimeRoot, paths.npm);
     await assertPackage(npm, "npm", curation.npm.version);
     await assertPackage(await safePackagePath(npm, "node_modules/ip-address"), "ip-address", curation.ip_address.version);
+    if (curation.schema_version === 2) {
+      for (const item of SECURITY_PACKAGES) await assertPackage(await safePackagePath(npm, "node_modules/" + item.name), item.name, curation.packages[item.key].version);
+      const guard = await safePackagePath(npm, "pupu/crypto-guard.cjs");
+      if (await sha256File(guard) !== curation.crypto_guard_sha256) throw new Error("Curated Node security guard checksum mismatch");
+      const policy = JSON.parse(await fs.readFile(await safePackagePath(npm, "pupu/curation.json"), "utf8"));
+      if (policy.schema_version !== 2 || policy.policy !== NODE_SECURITY_POLICY || policy.crypto_guard_sha256 !== curation.crypto_guard_sha256) throw new Error("Curated Node security policy mismatch");
+    }
     await fs.access(await safePackagePath(npm, "PUPU-BUNDLED-LICENSES.txt"));
     // Windows signing can legitimately change node.exe, but never this curated
     // JavaScript package subtree. Check it even when the outer checksum is off.
