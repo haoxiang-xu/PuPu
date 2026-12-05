@@ -19,6 +19,7 @@ import {
 import { getSkillFolderState } from "../../SERVICEs/skill_folder_storage";
 import { isFolderNodeId } from "./components/command_tree";
 import SkillOrganizerModal from "../command-organizer/skill_organizer_modal";
+import { captureSendOrigin } from "../chat-messages/send_morph/send_morph_origin";
 
 /**
  * Detect an in-progress slash token at the caret: a "/" at the input start or
@@ -54,6 +55,12 @@ export const detectSlashTrigger = (text, caret) => {
   if (/\s/.test(between)) return null;
   return { start: idx, query: text.slice(idx, at) };
 };
+
+/* How long the emptied composer hides its placeholder once the draft has
+   left (the morph clears the composer's text row in about this time), and a
+   ceiling in case the send never clears the composer at all. */
+const PLACEHOLDER_HUSH_MS = 200;
+const PLACEHOLDER_HUSH_MAX_MS = 1500;
 
 const ChatInput = ({
   value,
@@ -155,6 +162,41 @@ const ChatInput = ({
   }, [turnMutationHold]);
   const composerTopDocked = Boolean(retainedHold?.operationId) && holdOpen;
   const inputRef = useRef(null);
+
+  /* #561 send morph: record where the composer box is right before the draft
+     goes to onSend, so the message list can morph it into the new bubble.
+     While that shape leaves, the emptied composer keeps its placeholder
+     hidden for a moment so the two texts never overlap. */
+  const [placeholderHushed, setPlaceholderHushed] = useState(false);
+  const hushTimerRef = useRef(null);
+  const sendWithMorphOrigin = useCallback(() => {
+    if (!onSend) return;
+    const origin = captureSendOrigin({
+      textarea: inputRef.current,
+      text: value,
+      // Active-run sends can queue or fall back to a new turn before the
+      // origin TTL expires. They must stay instant even when the text matches.
+      skip: isStreaming || composerTopDocked || attachments.length > 0,
+    });
+    if (origin) {
+      clearTimeout(hushTimerRef.current);
+      setPlaceholderHushed(true);
+      hushTimerRef.current = setTimeout(
+        () => setPlaceholderHushed(false),
+        PLACEHOLDER_HUSH_MAX_MS,
+      );
+    }
+    onSend();
+  }, [onSend, value, isStreaming, composerTopDocked, attachments.length]);
+  useEffect(() => {
+    if (!placeholderHushed || value) return undefined;
+    const timer = setTimeout(
+      () => setPlaceholderHushed(false),
+      PLACEHOLDER_HUSH_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [placeholderHushed, value]);
+  useEffect(() => () => clearTimeout(hushTimerRef.current), []);
   const [focused, setFocused] = useState(false);
   const attachPanelRef = useRef(null);
   const [panelKbActive, setPanelKbActive] = useState(false);
@@ -538,12 +580,13 @@ const ChatInput = ({
         if (e.nativeEvent?.isComposing || e.isComposing) return;
         e.preventDefault();
         if (!sendDisabled && onSend) {
-          onSend();
+          sendWithMorphOrigin();
         }
       }
     },
     [
       onSend,
+      sendWithMorphOrigin,
       sendDisabled,
       commandMenuOpen,
       commandItems,
@@ -581,7 +624,7 @@ const ChatInput = ({
       isStreaming={isStreaming}
       sendDisabled={sendDisabled}
       onClear={handleClear}
-      onSend={onSend}
+      onSend={sendWithMorphOrigin}
       onStop={onStop}
     />
   );
@@ -656,7 +699,7 @@ const ChatInput = ({
             min_rows={singleLine ? 1 : compact ? 3 : 5}
             max_display_rows={singleLine ? 6 : compact ? 7 : 9}
             set_value={handleValueChange}
-            placeholder={placeholder}
+            placeholder={placeholderHushed ? "" : placeholder}
             overlay_render={renderCommandOverlay}
             on_focus={() => setFocused(true)}
             on_blur={() => {

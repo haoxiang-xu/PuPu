@@ -1,10 +1,11 @@
-import { memo, useContext, useId, useMemo } from "react";
+import { memo, useContext, useId, useMemo, useRef } from "react";
 import ChatBubble from "../chat-bubble/chat_bubble";
 import CharacterChatBubble from "../chat-bubble/character_chat_bubble";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "./components/message_minimap";
 import { useMessageWindowScroll } from "./hooks/use_message_window_scroll";
 import { StreamingMessageStoreContext } from "../chat-bubble/components/streaming_message_store_context";
+import { useSendMorph } from "./send_morph/use_send_morph";
 
 const EMPTY_CONFIRMATION_STATE = Object.freeze({});
 
@@ -65,6 +66,7 @@ const ChatMessages = ({
     handleBackToBottom,
     scrollToMessageIndex,
     scrollViewportByPage,
+    isAtBottom,
   } = useMessageWindowScroll({
     chat_id: chatId,
     messages,
@@ -75,6 +77,17 @@ const ChatMessages = ({
     boot_visible_count: bootVisibleCount,
     bottom_viewport_inset: safeBottomViewportInset,
     max_mounted_count: maxMountedCount,
+  });
+
+  /* #561: the composer → bubble send morph glides this column with a
+     transform; it never touches the scroll state above. */
+  const columnRef = useRef(null);
+  useSendMorph({
+    chatId,
+    messages,
+    isAtBottom,
+    messagesRef,
+    columnRef,
   });
 
   // Provider value memo(2026-07 C 批性能):此前每次重渲染新建对象,所有订阅
@@ -209,6 +222,7 @@ const ChatMessages = ({
         }}
       >
         <div
+          ref={columnRef}
           style={{
             width: "100%",
             minHeight: "100%",

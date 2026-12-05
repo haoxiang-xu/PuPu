@@ -176,6 +176,9 @@ const ChatBubble = ({
           in the timeline; the bubble only shows the final result). */}
       {!(isAssistant && hasVisibleTraceActivity && message.status === "streaming") && (
         <div
+          /* #561: the send morph lands on this node; only a plain user
+             bubble is a target. */
+          data-send-morph-target={isUser && !isEditing ? "true" : undefined}
           style={{
             maxWidth: isUser ? "75%" : "100%",
             width: isUser && isEditing ? "100%" : undefined,
