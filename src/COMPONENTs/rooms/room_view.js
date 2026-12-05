@@ -426,8 +426,8 @@ const RoomMembersChip = ({
     <button
       type="button"
       data-testid="room-members-button"
-      aria-label={label}
-      title={title}
+      aria-label={others.length ? label : t("rooms.members.add")}
+      title={others.length ? title : t("rooms.members.add")}
       onClick={onClick}
       style={{
         position: "fixed",
@@ -438,7 +438,7 @@ const RoomMembersChip = ({
         display: "flex",
         alignItems: "center",
         gap: 8,
-        padding: "3px 8px 3px 3px",
+        padding: others.length ? "3px 8px 3px 3px" : 3,
         border: "none",
         borderRadius: PILL,
         background: "transparent",
@@ -450,6 +450,16 @@ const RoomMembersChip = ({
         transition: sideMenuResizing ? "none" : "left 0.3s ease",
       }}
     >
+      {others.length === 0 ? (
+        /* Nobody but the owner yet: no "0 / 0", just a plus to add one. */
+        <span
+          data-testid="room-chip-add"
+          style={{ width: 22, height: 22, display: "flex", alignItems: "center", justifyContent: "center" }}
+        >
+          <Icon src="add" style={{ width: 16, height: 16 }} color={c.muted} />
+        </span>
+      ) : (
+      <>
       <span style={{ display: "flex" }} aria-hidden="true">
         {chipOrder(others).slice(0, 5).map((m, i, shown) => {
           const online = isOnline(m);
@@ -477,6 +487,8 @@ const RoomMembersChip = ({
         {" / "}
         {others.length}
       </span>
+      </>
+      )}
     </button>,
     document.body,
   );
@@ -668,7 +680,7 @@ const RoomView = ({ room, active }) => {
           members={activeMembers}
           label={`${t("rooms.header.members")} · ${agentsLabel}`}
           title={agentsLabel}
-          onClick={() => openMembers()}
+          onClick={() => openMembers(activeMembers.some((m) => m.role !== "owner") ? null : "add")}
           sideMenuOpen={onFragment === "side_menu"}
           sideMenuWidth={sideMenuWidth}
           sideMenuResizing={sideMenuResizing}

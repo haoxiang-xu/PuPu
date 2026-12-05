@@ -883,6 +883,18 @@ describe("room reactions and typing", () => {
     expect(screen.getByTestId("room-chip-counts").textContent).toBe("1 / 2");
   });
 
+  test("with nobody but the owner the chip is a plus that opens the add form", async () => {
+    await mountRoom({ react: () => ({}), members: [owner] });
+    const button = await screen.findByTestId("room-members-button");
+    expect(screen.getByTestId("room-chip-add")).toBeInTheDocument();
+    expect(screen.queryByTestId("room-chip-counts")).toBeNull();
+    expect(button.getAttribute("aria-label")).toBe("Add a member");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(await screen.findByTestId("room-member-draft")).toBeInTheDocument();
+  });
+
   test("a presence dot is solid green when live and a hollow ring otherwise", () => {
     const { rerender } = render(<RoomAvatar member={codex} size={30} />);
     const dot = () => screen.getByTestId("room-avatar-reach");
