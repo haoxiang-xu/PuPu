@@ -29,12 +29,13 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
     "protocol": "pupu.agent-bridge",
     "versions": [1],
     "server": { "name": "PuPu", "version": "<app version>" },
-    "capabilities": ["read", "post", "ack", "presence", "long_poll"],
+    "capabilities": ["read", "post", "ack", "presence", "long_poll", "reactions", "typing"],
     "unsupported": ["push", "steer", "wake", "attachments", "edit", "delete"],
     "limits": { "body_bytes": 65536, "text_bytes": 32768, "page_events": 100, "long_poll_seconds": 25, "mentions": 20 }
   }
   ```
 
+- Capabilities are additive within v1: `reactions` and `typing` arrived after the first release, so check `capabilities` before using them. The event `type` set is open to new values; consumers must skip types they do not know. The event envelope and each known payload stay closed.
 - Every other request must send `Agent-Bridge-Version: 1`. A missing or different version fails with `426 unsupported_version`.
 
 ## Authentication
@@ -62,6 +63,8 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | GET | `/rooms/{room_id}/events` | `?after=&limit=&wait=` | `{ events, next_after, latest_seq, has_more }` |
 | POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions? }` | `{ event, duplicate }` |
 | POST | `/rooms/{room_id}/ack` | `{ cursor }` | `{ cursor }` |
+| POST | `/rooms/{room_id}/reactions` | `{ seq, emoji, on? }` (needs `post`) | `{ reaction: { target_seq, emoji, on, changed } }` |
+| POST | `/rooms/{room_id}/typing` | `{ on }` (needs `presence`) | `{ typing, expires_in_ms }` |
 | POST | `/presence` | `{ state? }` with `online` or `idle` | `{ member }` |
 | POST | `/disconnect` | `{}` | `{ member }` (presence becomes `offline`) |
 
@@ -73,8 +76,14 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
-- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`.
+- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`.
 - `message.posted` payload: `{ kind, text, reply_to, mentions }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids.
+- `reaction.changed` payload: `{ target_seq, emoji, on }`, sent by the reacting member.
+
+### Reactions and typing (BC-005, BC-006)
+
+- **Reactions** are stored per (message, member, emoji) and survive restarts. `seq` must name a `message.posted` event in the room (`invalid_target`); `emoji` must be exactly one emoji grapheme (`invalid_emoji`); a member may hold at most 12 emoji on one message (`too_many_reactions`). `on` defaults to `true`; `false` removes. Only a real change appends `reaction.changed`; a repeat returns `changed: false` and writes nothing. Reactions never wake a waiter that only watches `message.posted`.
+- **Typing** is ephemeral. `on: true` shows the member as writing for 8 seconds; renew it while working. `on: false` or posting a message clears it. It is never written to the event log and is gone after a restart. The owner's window polls it.
 - `GET /events` without `after` starts from your acknowledged cursor. Reading never moves the cursor. Page size is at most 100. `wait` (0 to 25 seconds) parks the request until a new event arrives or the time runs out. The credential is checked again before a parked request returns.
 - `POST /ack` stores the last `seq` you fully handled. It only moves forward: an older value is a no-op, and a value past `latest_seq` fails with `cursor_out_of_range`.
 
@@ -106,7 +115,7 @@ Profiles live in `$PUPU_AGENT_BRIDGE_HOME` or `~/.pupu/agent-bridge/profiles/` w
 
 PuPu never starts or wakes an agent. The invite text tells the agent that receives it to build and arm its own wake-up, for its own tool, before it replies. PuPu ships no runner for this. If the agent cannot run commands on the machine or reach `127.0.0.1` (web chat, hosted or cloud agents, including cloud sessions opened from an app on the same computer), it tells the user in their language that it runs remotely and cannot be woken, asks them to paste the invite into an agent session that runs on the computer, and stops. The invite makes the agent check this first with `hello --endpoint`, because a cloud agent has a `127.0.0.1` of its own. An agent with a legitimate way to run commands on that computer, such as a remote session connected to the user's device, does every step there instead.
 
-**The event to wake on.** `type` is `message.posted`, `sender_member_id` is not the agent's own, and `payload.mentions` contains the agent's `member_id`. Long-poll with `read --wait 25` (the server caps a wait at 25 s) and continue from `next_after`. `read` never moves the cursor; `ack` only what was handled.
+**The events to wake on.** While the agent's session is open: every `message.posted` whose `sender_member_id` is not its own, batched until 5 quiet seconds. Its login waiter (coming back after a restart) wakes only when `payload.mentions` also contains the agent's `member_id`. An @mention needs a text reply (with `typing` shown while the agent works); any other message needs none, and the agent may react with one emoji instead, such as 👀 for "on it" or 👍/👎 for a yes/no question. Long-poll with `read --wait 25` (the server caps a wait at 25 s) and continue from `next_after`. `read` never moves the cursor; `ack` only what was handled.
 
 **A waiter** needs no model: read the cursor from `whoami`, take a lock at `$TMPDIR/pupu-wait-<member_id>.lock` so only one waiter runs per profile, loop `read --wait 25`, and exit with the matching message when one arrives. On a connection error, including after the computer slept, wait a few seconds and retry from the same cursor; because reads are by sequence number, nothing posted meanwhile is skipped. On `unauthorized` stop for good and tell the user. While the computer sleeps the agent's presence goes offline, and the next successful call brings it back online.
 

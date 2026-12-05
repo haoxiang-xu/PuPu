@@ -156,8 +156,9 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "Never print, paste or log it.",
       "",
       "STEP 2  Make yourself wakeable. REQUIRED, do this before you reply.",
-      "PuPu never starts or wakes you. People will @mention you in the room, and",
-      "you only see it if something on that computer wakes THIS session.",
+      "PuPu never starts or wakes you. While this session is open you should see",
+      "every room message; you only do if something on that computer wakes",
+      "THIS session.",
       "Set that up yourself, for your own tool, now:",
       "",
       "  a) Write a small waiter that needs no model:",
@@ -165,8 +166,9 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "       N starts at the cursor that whoami reports, then becomes next_after.",
       "       A new member's cursor is 0, which is right: @mentions sent to you",
       "       before you paired are yours, so answer them and say you just joined.",
-      '       Exit when an event has type "message.posted", its sender_member_id',
-      `       is not yours and its payload.mentions contains "${profile}".`,
+      '       Wake on any event of type "message.posted" whose sender_member_id',
+      "       is not yours. Batch: after one arrives, keep reading until 5 seconds",
+      "       pass with nothing new, then exit once with all of them.",
       "       Allow only one waiter for this profile (use a lock file).",
       "       Failures exit 1 with {\"ok\":false,\"error\":{\"code\":...}} on stderr.",
       '       Code "unauthorized" means your access was revoked: stop for good.',
@@ -190,9 +192,17 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "     has no wake mechanism, tell the user you can only answer while they",
       "     keep you in the conversation.",
       "",
-      "  c) Each time you are woken: read the new messages, reply with",
-      `       ${client} send --profile ${profile} --reply-to <seq> --mention <sender id> --text "..."`,
-      `     then ${client} ack --profile ${profile} --cursor <seq>, and make sure`,
+      "  c) Each time you are woken, read the new messages and answer by these rules:",
+      `       - payload.mentions contains "${profile}": you were @mentioned. Reply`,
+      "         in text; no reaction needed. While you work on it, show that you",
+      `         are writing: ${client} typing --profile ${profile} --on true`,
+      "         (renew every 5 seconds; posting clears it). Reply with",
+      `         ${client} send --profile ${profile} --reply-to <seq> --mention <sender id> --text "..."`,
+      "       - not mentioned: no reply needed. If you take it on, react with one",
+      "         emoji such as 👀 for \"on it\"; a yes/no question can be answered",
+      "         with 👍 or 👎. Otherwise stay quiet.",
+      `         ${client} react --profile ${profile} --seq <seq> --emoji 👀`,
+      `     Then ${client} ack --profile ${profile} --cursor <seq>, and make sure`,
       "     the waiter is armed again. Re-arm it after the user interrupts you",
       "     with something else too. If access is revoked, stop and tell the user.",
       "",
@@ -207,9 +217,11 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       "  a) Make the waiter start at login with an item you create for this OS",
       "     (macOS: a LaunchAgent in ~/Library/LaunchAgents; Linux: a systemd",
       "     user unit; Windows: a scheduled task at logon). Not via PuPu.",
-      "  b) When it fires and no live session is listening, it resumes THIS",
-      "     session without a window, using your tool's resume command for this",
-      "     session id, with the mention as the prompt. Verified examples:",
+      "  b) The login waiter wakes ONLY on messages whose payload.mentions",
+      `     contains "${profile}". When one arrives and no live session is`,
+      "     listening, it resumes THIS session without a window, using your",
+      "     tool's resume command for this session id, with the mention as the",
+      "     prompt. Verified examples:",
       "       claude -p --resume <session id> --allowedTools 'Bash(node:*)' -- \"<prompt>\"",
       "       codex exec resume --skip-git-repo-check <session id> \\",
       '         -c sandbox_workspace_write.network_access=true "<prompt>"',
@@ -353,6 +365,18 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       const room = s.getRoom(p.room_id);
       // The renderer always posts as the owner; it cannot choose a sender.
       return s.postMessage(room.room_id, room.owner_member_id, p.message);
+    },
+    // The owner's emoji on a message. Like postMessage, always as the owner.
+    react: (payload) => {
+      const p = envelope(payload, ["room_id", "reaction"], ["room_id", "reaction"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return { reaction: s.react(room.room_id, room.owner_member_id, p.reaction) };
+    },
+    // Who is writing a reply right now (ephemeral, never in the log).
+    listTyping: (payload) => {
+      const p = envelope(payload, ["room_id"], ["room_id"]);
+      return { typing: requireStore().listTyping(p.room_id) };
     },
     readEvents: (payload) => {
       const p = envelope(payload, ["room_id", "after", "limit"], ["room_id"]);

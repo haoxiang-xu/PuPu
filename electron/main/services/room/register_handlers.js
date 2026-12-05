@@ -18,6 +18,8 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.REVOKE_INVITE]: "revokeInvite",
   [CHANNELS.ROOM.POST_MESSAGE]: "postMessage",
   [CHANNELS.ROOM.READ_EVENTS]: "readEvents",
+  [CHANNELS.ROOM.REACT]: "react",
+  [CHANNELS.ROOM.LIST_TYPING]: "listTyping",
   [CHANNELS.ROOM.GET_BRIDGE_STATUS]: "getBridgeStatus",
   [CHANNELS.ROOM.SET_BRIDGE_ENABLED]: "setBridgeEnabled",
 });

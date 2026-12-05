@@ -31,8 +31,14 @@ Commands:
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
              [--mention MEMBER_ID ...] [--client-message-id KEY]
   ack        --profile NAME --cursor N
+  react      --profile NAME --seq N --emoji EMOJI [--on true|false]
+  typing     --profile NAME --on true|false
   presence   --profile NAME [--state online|idle]
   disconnect --profile NAME
+
+react adds (or with --on false removes) one emoji on message N. typing
+--on true shows "writing a reply" in the room for about 8 seconds; renew it
+while you work. Posting a message clears it.
 
 read never advances your cursor; ack only what you fully handled. Reuse the
 same --client-message-id when retrying a send whose response was lost.
@@ -213,6 +219,14 @@ const integerOption = (options, key) => {
   return Number(options[key]);
 };
 
+const booleanOption = (options, key, fallback) => {
+  if (options[key] === undefined) return fallback;
+  if (options[key] !== "true" && options[key] !== "false") {
+    throw new CliError("usage", `--${key} must be true or false`);
+  }
+  return options[key] === "true";
+};
+
 const commands = {
   async hello(options) {
     const endpoint = normalizeEndpoint(requireOption(options, "endpoint"));
@@ -322,6 +336,30 @@ const commands = {
       request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
         credential: profile.credential,
         body: { cursor },
+      }),
+    );
+  },
+
+  async react(options, profileName, profile) {
+    const seq = integerOption(options, "seq");
+    if (seq === undefined) throw new CliError("usage", "Missing --seq");
+    const emoji = requireOption(options, "emoji");
+    const on = booleanOption(options, "on", true);
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/reactions`, {
+        credential: profile.credential,
+        body: { seq, emoji, on },
+      }),
+    );
+  },
+
+  async typing(options, profileName, profile) {
+    if (options.on === undefined) throw new CliError("usage", "Missing --on");
+    const on = booleanOption(options, "on", true);
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/typing`, {
+        credential: profile.credential,
+        body: { on },
       }),
     );
   },

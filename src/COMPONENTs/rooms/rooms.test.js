@@ -20,7 +20,7 @@ import {
 } from "./room_transcript";
 import RoomMembersModal from "./room_members_modal";
 import { agentReach } from "./room_atoms";
-import { useRoomFeed } from "./use_room_feed";
+import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
   Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
@@ -520,5 +520,58 @@ describe("agent reach", () => {
       ["unjoined", "Not joined yet"],
     ]);
     expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined"]);
+  });
+});
+
+describe("room reactions and typing (#556 BC-005 / BC-006)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("reactions replay from the log: add, repeat, remove, per member", () => {
+    const r = (seq, sender, emoji, on) =>
+      ev(seq, "reaction.changed", { target_seq: 2, emoji, on }, sender);
+    const events = [
+      ev(2, "message.posted", { kind: "message", text: "ship it?", mentions: [] }),
+      r(3, "mem_c", "👍", true),
+      r(4, "mem_o", "👍", true),
+      r(5, "mem_c", "👀", true),
+      r(6, "mem_c", "👍", false),
+      r(7, "mem_o", "👍", true), // a repeat Main would not log; still harmless
+      r(8, "mem_c", "👀", false),
+    ];
+    expect(reactionsFromEvents(events)).toEqual({ 2: [{ emoji: "👍", memberIds: ["mem_o"] }] });
+    expect(reactionsFromEvents(events.slice(0, 4))).toEqual({
+      2: [
+        { emoji: "👍", memberIds: ["mem_c", "mem_o"] },
+        { emoji: "👀", memberIds: ["mem_c"] },
+      ],
+    });
+  });
+
+  test("the feed polls who is typing and sends the owner's reaction as the owner", async () => {
+    const log = [ev(1, "message.posted", { kind: "message", text: "hi", mentions: [] }, "mem_c")];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: ["mem_c"] })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      react: jest.fn(async (_room, reaction) => {
+        log.push(ev(2, "reaction.changed", { target_seq: reaction.seq, emoji: reaction.emoji, on: reaction.on }));
+        return { reaction: { ...reaction, changed: true } };
+      }),
+    };
+    const { result } = renderHook(() => useRoomFeed("room_1", true));
+    await act(async () => {});
+    expect(result.current.typing).toEqual(["mem_c"]);
+    await act(async () => {
+      await result.current.react(1, "👍");
+    });
+    expect(window.roomAPI.react).toHaveBeenCalledWith("room_1", { seq: 1, emoji: "👍", on: true });
+    expect(result.current.reactions).toEqual({ 1: [{ emoji: "👍", memberIds: ["mem_o"] }] });
   });
 });

@@ -129,6 +129,8 @@ const CHANNELS = Object.freeze({
     REVOKE_INVITE: "room:revoke-invite",
     POST_MESSAGE: "room:post-message",
     READ_EVENTS: "room:read-events",
+    REACT: "room:react",
+    LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
     SET_BRIDGE_ENABLED: "room:set-bridge-enabled",
   }),

@@ -254,6 +254,8 @@ export const roomsClient = {
   revokeInvite: (roomId, inviteId) => requireApi().revokeInvite(roomId, inviteId),
   postMessage: (roomId, message) => requireApi().postMessage(roomId, message),
   readEvents: (roomId, options) => requireApi().readEvents(roomId, options),
+  react: (roomId, reaction) => requireApi().react(roomId, reaction),
+  listTyping: (roomId) => requireApi().listTyping(roomId),
   getBridgeStatus: () => requireApi().getBridgeStatus(),
   setBridgeEnabled: (enabled) => requireApi().setBridgeEnabled(enabled),
   /* A room is only usable with the Agent Bridge running, so there is no

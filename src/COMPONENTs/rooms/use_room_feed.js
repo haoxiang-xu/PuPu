@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newClientMessageId, refreshRooms, roomsClient } from "../../SERVICEs/rooms_store";
 
 /* A room's transcript and members, kept current by polling Main: the room
@@ -22,12 +22,41 @@ const MEMBER_EVENT_TYPES = new Set([
 
 const INVITE_EVENT_TYPES = new Set(["invite.issued", "invite.redeemed", "invite.revoked"]);
 
+/* Current reactions, replayed from reaction.changed events in log order:
+   { [target_seq]: [{ emoji, memberIds }] }, emoji in the order first added,
+   members in the order they reacted. An emoji nobody holds any more drops
+   out. Main stores the same state; the log is how the renderer learns it. */
+export const reactionsFromEvents = (events) => {
+  const byTarget = new Map();
+  for (const event of events) {
+    if (event?.type !== "reaction.changed") continue;
+    const { target_seq: target, emoji, on } = event.payload || {};
+    if (!Number.isInteger(target) || typeof emoji !== "string") continue;
+    let emojis = byTarget.get(target);
+    if (!emojis) byTarget.set(target, (emojis = new Map()));
+    const holders = emojis.get(emoji) || [];
+    const member = event.sender_member_id;
+    const without = holders.filter((id) => id !== member);
+    const next = on ? [...without, member] : without;
+    if (next.length) emojis.set(emoji, next);
+    else emojis.delete(emoji);
+  }
+  const out = {};
+  for (const [target, emojis] of byTarget) {
+    if (emojis.size === 0) continue;
+    out[target] = [...emojis].map(([emoji, memberIds]) => ({ emoji, memberIds }));
+  }
+  return out;
+};
+
 const initialFeed = () => ({
   events: [],
   lastSeq: 0,
   members: [],
   readCursors: {},
   invites: [],
+  /* Members writing a reply right now (ephemeral, polled from Main). */
+  typing: [],
   /* The owner's sends Main has not logged yet: [{ clientMessageId, text,
      mentions, createdAt }]. Drawn at once, dropped when their event lands. */
   pending: [],
@@ -53,6 +82,22 @@ export const useRoomFeed = (roomId, active) => {
     } catch (error) {
       if (roomRef.current !== id) return;
       setFeed((prev) => ({ ...prev, error: { code: error?.code, message: error?.message } }));
+    }
+  }, []);
+
+  const loadTyping = useCallback(async () => {
+    const id = roomRef.current;
+    if (!id) return;
+    try {
+      const { typing = [] } = (await roomsClient.listTyping(id)) || {};
+      if (roomRef.current !== id) return;
+      setFeed((prev) =>
+        prev.typing.length === typing.length && prev.typing.every((m, i) => m === typing[i])
+          ? prev
+          : { ...prev, typing },
+      );
+    } catch {
+      /* typing is decoration: a failed read just shows nobody typing */
     }
   }, []);
 
@@ -120,9 +165,11 @@ export const useRoomFeed = (roomId, active) => {
     if (!roomId || !active) return undefined;
     pollEvents();
     loadMembers();
+    loadTyping();
     const eventsTimer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
       pollEvents();
+      loadTyping();
     }, EVENT_POLL_MS);
     const membersTimer = window.setInterval(() => {
       if (typeof document !== "undefined" && document.hidden) return;
@@ -132,7 +179,7 @@ export const useRoomFeed = (roomId, active) => {
       window.clearInterval(eventsTimer);
       window.clearInterval(membersTimer);
     };
-  }, [roomId, active, pollEvents, loadMembers]);
+  }, [roomId, active, pollEvents, loadMembers, loadTyping]);
 
   /* Posts as the owner. The message shows at once as a pending row; the
      client id makes a retry of the same send land once, and ties the row to
@@ -178,5 +225,25 @@ export const useRoomFeed = (roomId, active) => {
     [pollEvents],
   );
 
-  return { ...feed, send, reloadMembers: loadMembers, reloadEvents: pollEvents };
+  /* The owner's emoji on message `seq`: on adds, off takes it back. The
+     change arrives as a reaction.changed event, read right away. */
+  const react = useCallback(
+    async (seq, emoji, on = true) => {
+      const id = roomRef.current;
+      await roomsClient.react(id, { seq, emoji, on });
+      await pollEvents();
+    },
+    [pollEvents],
+  );
+
+  const reactions = useMemo(() => reactionsFromEvents(feed.events), [feed.events]);
+
+  return {
+    ...feed,
+    reactions,
+    send,
+    react,
+    reloadMembers: loadMembers,
+    reloadEvents: pollEvents,
+  };
 };

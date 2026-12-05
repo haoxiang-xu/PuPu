@@ -18,7 +18,11 @@ if (!sqlite && typeof process.getBuiltinModule === "function") {
 }
 const describeIfSqlite = sqlite ? describe : describe.skip;
 
-const { createRoomStore } = require("../../main/services/room/store");
+const {
+  createRoomStore,
+  TYPING_TTL_MS,
+  MAX_REACTIONS_PER_MEMBER,
+} = require("../../main/services/room/store");
 
 const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-store-"));
 
@@ -396,5 +400,47 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(store.listMembers(room.room_id).find((m) => m.member_id === codex.member_id).presence).toBe(
       "offline",
     );
+  });
+
+  test("typing expires after its TTL and leaves with a removed member (#556 BC-006)", () => {
+    const { room, codex, claude } = setupRoom();
+    store.setTyping(room.room_id, codex.member_id, true);
+    clock += 1000;
+    store.setTyping(room.room_id, claude.member_id, true);
+    expect(store.listTyping(room.room_id)).toEqual([codex.member_id, claude.member_id]);
+    clock += TYPING_TTL_MS - 500; // codex expired, claude not yet
+    expect(store.listTyping(room.room_id)).toEqual([claude.member_id]);
+    store.removeMember(room.room_id, claude.member_id);
+    expect(store.listTyping(room.room_id)).toEqual([]);
+    expect(() => store.setTyping(room.room_id, codex.member_id, "yes")).toThrow(/boolean/);
+  });
+
+  test("reactions persist across reopen, cap per member, and vanish with the room (#556 BC-005 / SEQ-005)", () => {
+    const { room, codex } = setupRoom();
+    const msg = store.postMessage(room.room_id, room.owner_member_id, {
+      client_message_id: "m1",
+      text: "ship it?",
+    }).event.seq;
+    expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "👍" }).changed).toBe(true);
+    store.close();
+    store = open();
+    // Restart: the stored reaction makes a repeat a no-op, a removal a change.
+    expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "👍" }).changed).toBe(false);
+    expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "👍", on: false }).changed).toBe(true);
+    const many = ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "😉", "😊"];
+    for (const emoji of many) store.react(room.room_id, codex.member_id, { seq: msg, emoji });
+    expect(() => store.react(room.room_id, codex.member_id, { seq: msg, emoji: "🎉" })).toThrow(
+      /At most/,
+    );
+    expect(MAX_REACTIONS_PER_MEMBER).toBe(many.length);
+    store.deleteRoom(room.room_id);
+    store.close();
+    const raw = new sqlite.DatabaseSync(dbPath);
+    try {
+      expect(raw.prepare("SELECT COUNT(*) AS n FROM reactions").get().n).toBe(0);
+    } finally {
+      raw.close();
+    }
+    store = open();
   });
 });

@@ -56,6 +56,9 @@ const createRoomBridge = (ipcRenderer) => {
         ...(after === undefined ? {} : { after }),
         ...(limit === undefined ? {} : { limit }),
       }),
+    react: (room_id, { seq, emoji, on = true } = {}) =>
+      call(R.REACT, { room_id, reaction: { seq, emoji, on } }),
+    listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
     getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
     setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),
   };

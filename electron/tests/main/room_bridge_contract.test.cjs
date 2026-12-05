@@ -154,7 +154,15 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     );
     expect(hello.protocol).toBe("pupu.agent-bridge");
     expect(hello.versions).toEqual([1]);
-    expect(hello.capabilities).toEqual(["read", "post", "ack", "presence", "long_poll"]);
+    expect(hello.capabilities).toEqual([
+      "read",
+      "post",
+      "ack",
+      "presence",
+      "long_poll",
+      "reactions",
+      "typing",
+    ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(Object.keys(hello.limits).sort()).toEqual(
       ["body_bytes", "long_poll_seconds", "mentions", "page_events", "text_bytes"].sort(),
@@ -465,5 +473,92 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     } finally {
       await new Promise((resolve) => blocker.close(resolve));
     }
+  });
+
+  test("reactions: the real client adds and removes one emoji; repeats change nothing (#556 BC-005)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const posted = ops.postMessage({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      message: { client_message_id: "owner-1", text: "Is the build green?" },
+    });
+    const target = posted.event.seq;
+
+    const added = await cli("react", "--profile", "codex", "--seq", String(target), "--emoji", "👍");
+    expect(added.reaction).toEqual({ target_seq: target, emoji: "👍", on: true, changed: true });
+    const again = await cli("react", "--profile", "codex", "--seq", String(target), "--emoji", "👍");
+    expect(again.reaction.changed).toBe(false);
+
+    const page = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: target });
+    const reactions = page.events.filter((e) => e.type === "reaction.changed");
+    expect(reactions).toHaveLength(1);
+    // Closed payload: exactly these keys, sent by the reacting member.
+    expect(Object.keys(reactions[0].payload).sort()).toEqual(["emoji", "on", "target_seq"]);
+    expect(reactions[0].payload).toEqual({ target_seq: target, emoji: "👍", on: true });
+    expect(reactions[0].sender_member_id).toBe(codex.member_id);
+
+    const removed = await cli("react", "--profile", "codex", "--seq", String(target), "--emoji", "👍", "--on", "false");
+    expect(removed.reaction).toEqual({ target_seq: target, emoji: "👍", on: false, changed: true });
+
+    // The owner reacts over IPC, always as the owner.
+    const owner = ops.react({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      reaction: { seq: target, emoji: "✅", on: true },
+    });
+    expect(owner.reaction.changed).toBe(true);
+    const last = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: target }).events.pop();
+    expect(last.sender_member_id).toBe(room.owner_member_id);
+  });
+
+  test("reactions refuse non-emoji, non-message targets and unknown fields (#556 BC-005)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const target = ops.postMessage({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      message: { client_message_id: "owner-2", text: "hello" },
+    }).event.seq;
+    for (const emoji of ["ok", "👍👍", "1", " 👍"]) {
+      const error = await cliError("react", "--profile", "codex", "--seq", String(target), "--emoji", emoji);
+      expect(error.code).toBe("invalid_emoji");
+    }
+    // seq 1 is room.created, not a message.
+    expect((await cliError("react", "--profile", "codex", "--seq", "1", "--emoji", "👍")).code).toBe(
+      "invalid_target",
+    );
+    const profile = JSON.parse(
+      fs.readFileSync(path.join(dir, "client-home", "profiles", "codex.json"), "utf8"),
+    );
+    const extra = await rawRequest(port, {
+      method: "POST",
+      route: `/rooms/${room.room_id}/reactions`,
+      headers: { "Agent-Bridge-Version": "1", Authorization: `Bearer ${profile.credential}` },
+      body: { seq: target, emoji: "👍", note: "x" },
+    });
+    expect(extra.status).toBe(400);
+    const after = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: target }).events;
+    expect(after.filter((e) => e.type === "reaction.changed")).toHaveLength(0);
+  });
+
+  test("typing is ephemeral: shown, never logged, cleared by posting or by --on false (#556 BC-006)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    // Any call is a heartbeat; let the "came online" event land first.
+    await cli("members", "--profile", "codex");
+    const seqBefore = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const typing = await cli("typing", "--profile", "codex", "--on", "true");
+    expect(typing).toMatchObject({ typing: true });
+    expect(ops.listTyping({ schema: SCHEMA, room_id: room.room_id })).toEqual({ typing: [codex.member_id] });
+    // Never written to the log.
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(seqBefore);
+
+    await cli("send", "--profile", "codex", "--text", "done");
+    expect(ops.listTyping({ schema: SCHEMA, room_id: room.room_id })).toEqual({ typing: [] });
+
+    await cli("typing", "--profile", "codex", "--on", "true");
+    await cli("typing", "--profile", "codex", "--on", "false");
+    expect(ops.listTyping({ schema: SCHEMA, room_id: room.room_id })).toEqual({ typing: [] });
+
+    expect((await cliError("typing", "--profile", "codex")).code).toBe("usage");
+    expect((await cliError("typing", "--profile", "codex", "--on", "yes")).code).toBe("usage");
   });
 });

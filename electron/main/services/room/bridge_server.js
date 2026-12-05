@@ -20,7 +20,15 @@ const PROTOCOL = "pupu.agent-bridge";
 const SUPPORTED_VERSIONS = Object.freeze([1]);
 const VERSION_HEADER = "agent-bridge-version";
 const BASE_PATH = "/agent-bridge/v1";
-const CAPABILITIES = Object.freeze(["read", "post", "ack", "presence", "long_poll"]);
+const CAPABILITIES = Object.freeze([
+  "read",
+  "post",
+  "ack",
+  "presence",
+  "long_poll",
+  "reactions",
+  "typing",
+]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
 
 const createAgentBridgeServer = ({
@@ -274,7 +282,7 @@ const createAgentBridgeServer = ({
       };
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     requireSameRoom(actor, roomId);
@@ -314,6 +322,23 @@ const createAgentBridgeServer = ({
       noteActivity(actor);
       const result = store.postMessage(roomId, actor.member_id, body);
       return result;
+    }
+
+    // An emoji on a message: needs "post", since it says something in the room.
+    if (method === "POST" && resource === "reactions") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      noteActivity(actor);
+      return { reaction: store.react(roomId, actor.member_id, body) };
+    }
+
+    // "I am writing a reply": ephemeral, needs "presence" like other status.
+    if (method === "POST" && resource === "typing") {
+      requireOperation(actor, "presence");
+      const body = await readBody(req);
+      v.closedObject(body, "typing", ["on"], ["on"]);
+      noteActivity(actor);
+      return store.setTyping(roomId, actor.member_id, body.on);
     }
 
     if (method === "POST" && resource === "ack") {

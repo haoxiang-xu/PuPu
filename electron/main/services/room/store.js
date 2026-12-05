@@ -36,6 +36,19 @@ const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status"]
 const MEMBER_KINDS = Object.freeze(["human", "agent"]);
 const AGENT_MANAGEMENT = Object.freeze(["external", "managed"]);
 const PRESENCE_STATES = Object.freeze(["online", "idle", "offline"]);
+// Typing is ephemeral: never stored, gone after this long without a renewal.
+const TYPING_TTL_MS = 8 * 1000;
+// Distinct emoji one member may leave on one message.
+const MAX_REACTIONS_PER_MEMBER = 12;
+// One emoji: exactly one grapheme that is a pictograph, a flag or a keycap,
+// with no letters, digits or spaces outside a keycap.
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const isSingleEmoji = (value) => {
+  if (typeof value !== "string" || value.length === 0 || value.length > 32) return false;
+  if ([...graphemes.segment(value)].length !== 1) return false;
+  if (!/[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]/u.test(value)) return false;
+  return !/[\s\p{L}\p{N}]/u.test(value.replace(/^[#*0-9]\uFE0F?\u20E3$/u, ""));
+};
 const INVITE_CODE_PREFIX = "pupu-inv-";
 const CREDENTIAL_PREFIX = "pupu-agt-";
 
@@ -113,6 +126,16 @@ CREATE TABLE IF NOT EXISTS credentials (
 );
 CREATE INDEX IF NOT EXISTS idx_credentials_member ON credentials(member_id);
 
+-- Current reactions; every change is also a reaction.changed event (#556).
+CREATE TABLE IF NOT EXISTS reactions (
+  room_id    TEXT NOT NULL,
+  target_seq INTEGER NOT NULL,
+  member_id  TEXT NOT NULL,
+  emoji      TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (room_id, target_seq, member_id, emoji)
+);
+
 CREATE TABLE IF NOT EXISTS cursors (
   room_id    TEXT NOT NULL,
   member_id  TEXT NOT NULL,
@@ -175,6 +198,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
 
   const listeners = new Set();
   let closed = false;
+  // room_id -> Map(member_id -> expires_at). Ephemeral by design (#556).
+  const typingByRoom = new Map();
 
   const notify = (roomId, seq) => {
     for (const listener of [...listeners]) {
@@ -406,6 +431,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         "invites",
         "credentials",
         "cursors",
+        "reactions",
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
       }
@@ -891,6 +917,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         digest,
       });
     });
+    // Whoever just posted has stopped typing.
+    typingByRoom.get(room.room_id)?.delete(sender.member_id);
     const row = db
       .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
       .get(room.room_id, seq);
@@ -976,6 +1004,100 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return memberProjection(memberRow(room.room_id, member.member_id));
   };
 
+  /* ---------- reactions and typing (#556) ---------- */
+
+  // Add (on: true) or remove (on: false) one emoji on one message. A change is
+  // stored and appended as reaction.changed; repeating it changes nothing.
+  const react = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "reaction", ["seq", "emoji", "on"], ["seq", "emoji"]);
+    const targetSeq = v.integer(input.seq, "seq", { min: 1 });
+    if (!isSingleEmoji(input.emoji)) {
+      throw invalid("invalid_emoji", "emoji must be exactly one emoji");
+    }
+    const emoji = input.emoji;
+    const on = input.on === undefined ? true : input.on;
+    if (typeof on !== "boolean") throw invalid("invalid_field", "on must be a boolean");
+    let changed = false;
+    writeTx(room.room_id, () => {
+      const target = db
+        .prepare("SELECT type FROM room_events WHERE room_id = ? AND seq = ?")
+        .get(room.room_id, targetSeq);
+      if (!target || target.type !== "message.posted") {
+        throw invalid("invalid_target", "seq must name a message in this room");
+      }
+      const exists = db
+        .prepare(
+          `SELECT 1 FROM reactions
+            WHERE room_id = ? AND target_seq = ? AND member_id = ? AND emoji = ?`,
+        )
+        .get(room.room_id, targetSeq, member.member_id, emoji);
+      if (on === Boolean(exists)) return;
+      if (on) {
+        const count = db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM reactions WHERE room_id = ? AND target_seq = ? AND member_id = ?",
+          )
+          .get(room.room_id, targetSeq, member.member_id).n;
+        if (count >= MAX_REACTIONS_PER_MEMBER) {
+          throw invalid(
+            "too_many_reactions",
+            `At most ${MAX_REACTIONS_PER_MEMBER} reactions per member on one message`,
+          );
+        }
+        db.prepare(
+          `INSERT INTO reactions(room_id, target_seq, member_id, emoji, created_at)
+           VALUES (?, ?, ?, ?, ?)`,
+        ).run(room.room_id, targetSeq, member.member_id, emoji, now());
+      } else {
+        db.prepare(
+          `DELETE FROM reactions
+            WHERE room_id = ? AND target_seq = ? AND member_id = ? AND emoji = ?`,
+        ).run(room.room_id, targetSeq, member.member_id, emoji);
+      }
+      appendEvent(room.room_id, {
+        type: "reaction.changed",
+        sender: member.member_id,
+        payload: { target_seq: targetSeq, emoji, on },
+      });
+      changed = true;
+    });
+    return { target_seq: targetSeq, emoji, on, changed };
+  };
+
+  const setTyping = (roomId, memberId, on) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (typeof on !== "boolean") throw invalid("invalid_field", "on must be a boolean");
+    let typing = typingByRoom.get(room.room_id);
+    if (on) {
+      if (!typing) typingByRoom.set(room.room_id, (typing = new Map()));
+      typing.set(member.member_id, now() + TYPING_TTL_MS);
+    } else {
+      typing?.delete(member.member_id);
+    }
+    return { typing: on, expires_in_ms: on ? TYPING_TTL_MS : 0 };
+  };
+
+  // Members typing right now, oldest first. Expired entries are dropped here.
+  const listTyping = (roomId) => {
+    const room = requireRoom(roomId);
+    const typing = typingByRoom.get(room.room_id);
+    if (!typing) return [];
+    const at = now();
+    const live = [];
+    for (const [memberId, expiresAt] of typing) {
+      const member = memberRow(room.room_id, memberId);
+      if (expiresAt <= at || !member || member.status !== "active") {
+        typing.delete(memberId);
+      } else {
+        live.push(memberId);
+      }
+    }
+    return live;
+  };
+
   const onAppend = (listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -1018,6 +1140,9 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     getCursor,
     ack,
     touchPresence,
+    react,
+    setTyping,
+    listTyping,
     onAppend,
     getMeta,
     setMeta,
@@ -1032,6 +1157,8 @@ module.exports = {
   AGENT_OPERATIONS,
   MESSAGE_KINDS,
   PRESENCE_STALE_MS,
+  TYPING_TTL_MS,
+  MAX_REACTIONS_PER_MEMBER,
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,
