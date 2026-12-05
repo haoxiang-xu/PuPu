@@ -51,8 +51,10 @@ const PLATFORM_LABELS = {
   aider: "Aider",
   opencode: "OpenCode",
 };
+/* "other" is the tag of an agent that has not said which client it is yet:
+   it has no label. */
 export const platformLabel = (slug) =>
-  slug ? PLATFORM_LABELS[slug] || slug : "";
+  slug && slug !== "other" ? PLATFORM_LABELS[slug] || slug : "";
 
 /* A steady tint per agent, from its id, so one agent keeps one colour. */
 const AGENT_TINTS = ["#4f6bed", "#d97745", "#2f9e6e", "#9b5de5", "#c2417a", "#2f8fb3", "#b08a1e"];

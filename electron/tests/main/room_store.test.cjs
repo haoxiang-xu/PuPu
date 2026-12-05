@@ -155,6 +155,38 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(roles.filter((r) => r === "owner")).toHaveLength(1);
   });
 
+  test("pairing sets an agent's platform tag from the client it names, and only from a known one", () => {
+    const { room } = setupRoom();
+    const added = store.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "New agent",
+      platform: "other",
+      management: "external",
+    });
+    const tagOf = () =>
+      store.listMembers(room.room_id).find((m) => m.member_id === added.member_id).platform;
+    const redeem = (platform) => {
+      const { code } = store.issueInvite(room.room_id, added.member_id);
+      return store.redeemInvite({ code, connector: { id: "c", name: "cli", ...(platform === undefined ? {} : { platform }) } });
+    };
+    // An operating-system name or free text is not a client: the tag stays.
+    redeem("darwin");
+    expect(tagOf()).toBe("other");
+    redeem("Some Bot 3000");
+    expect(tagOf()).toBe("other");
+    redeem(undefined);
+    expect(tagOf()).toBe("other");
+    // A known client names the tag, case and spaces aside.
+    const result = redeem(" Claude-Code ");
+    expect(tagOf()).toBe("claude-code");
+    expect(result.member.platform).toBe("claude-code");
+    // Re-pairing from another known client moves it; an unknown one does not.
+    redeem("codex");
+    expect(tagOf()).toBe("codex");
+    redeem("linux");
+    expect(tagOf()).toBe("codex");
+  });
+
   test("SEQ-001: an invite redeems exactly once and binds one member/room", () => {
     const { room, codex } = setupRoom();
     const { code, invite } = store.issueInvite(room.room_id, codex.member_id);

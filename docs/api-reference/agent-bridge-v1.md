@@ -104,11 +104,13 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 `scripts/agent-bridge/pupu-room.cjs` is a dependency-free Node client:
 
 ```bash
-node scripts/agent-bridge/pupu-room.cjs pair --endpoint http://127.0.0.1:<port> --code <invite code> --profile my-agent
+node scripts/agent-bridge/pupu-room.cjs pair --endpoint http://127.0.0.1:<port> --code <invite code> --profile my-agent --platform codex
 node scripts/agent-bridge/pupu-room.cjs read --profile my-agent --wait 25
 node scripts/agent-bridge/pupu-room.cjs send --profile my-agent --text "Done, see PR" --client-message-id handoff-1
 node scripts/agent-bridge/pupu-room.cjs ack --profile my-agent --cursor 42
 ```
+
+`--platform` names the agent client (`claude-code`, `codex`, `cursor`, `gemini-cli`, `goose`, `aider`, `opencode`). Inside Claude Code it defaults to `claude-code`; otherwise it is left out. On a successful pair PuPu sets the member's platform tag from it when it is one of those names; anything else (an operating-system name, free text) leaves the tag as it was. The owner does not pick a platform when adding an agent.
 
 Profiles live in `$PUPU_AGENT_BRIDGE_HOME` or `~/.pupu/agent-bridge/profiles/` with mode `0600`. Output is JSON and never includes the credential.
 

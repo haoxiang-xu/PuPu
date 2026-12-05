@@ -257,7 +257,10 @@ const commands = {
         connector: {
           id: crypto.randomUUID(),
           name: options.name || "pupu-room reference client",
-          platform: options.platform || process.platform,
+          // Which agent client this is (claude-code, codex, ...), shown as
+          // the member's tag. Claude Code sets CLAUDECODE=1 for its commands.
+          platform:
+            options.platform || (process.env.CLAUDECODE === "1" ? "claude-code" : undefined),
           version: CLIENT_VERSION,
         },
       },

@@ -236,7 +236,7 @@ const MemberMessage = ({ item, reacting }) => {
         {!item.grouped && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, fontWeight: 500, color: c.text }}>{item.senderName}</span>
-            {sender?.kind === "agent" && sender.platform && <RoomTag>{platformLabel(sender.platform)}</RoomTag>}
+            {sender?.kind === "agent" && platformLabel(sender.platform) && <RoomTag>{platformLabel(sender.platform)}</RoomTag>}
             <KindTag kind={item.kind} />
             <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
           </div>

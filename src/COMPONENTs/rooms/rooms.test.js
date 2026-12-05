@@ -322,7 +322,10 @@ describe("room members panel", () => {
     // The form opens in place, at the end of the list, from the plus.
     expect(screen.queryByTestId("room-member-draft")).toBeNull();
     fireEvent.click(screen.getByTestId("room-member-add"));
-    const input = within(screen.getByTestId("room-member-draft")).getByPlaceholderText("Name");
+    const draft = screen.getByTestId("room-member-draft");
+    expect(draft.querySelectorAll("input")).toHaveLength(1);
+    expect(within(draft).queryByText("Person")).toBeNull();
+    const input = within(draft).getByPlaceholderText("Name");
     fireEvent.change(input, { target: { value: "Codex" } });
     await act(async () => {
       fireEvent.click(screen.getByText("Add and invite"));
@@ -339,10 +342,11 @@ describe("room members panel", () => {
     within(item).getByTestId("room-invite-instruction");
     // The instruction is plain text to copy, not a field.
     expect(item.querySelector("textarea, input, pre")).toBeNull();
+    // A name is all the owner gives: no kind or platform pickers.
     expect(window.roomAPI.addMember).toHaveBeenCalledWith("room_1", {
       kind: "agent",
       display_name: "Codex",
-      platform: "codex",
+      platform: "other",
       management: "external",
     });
     expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_new", undefined);

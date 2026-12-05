@@ -184,6 +184,9 @@ describeIfSqlite("room IPC against the real service", () => {
     // or to say it cannot (#556). PuPu ships no runner of its own.
     const text = invite.instruction;
     expect(text).toContain(`pair --endpoint http://127.0.0.1:`);
+    // The agent names its own client when it pairs.
+    expect(text).toMatch(/--profile \S+ --platform <client>/);
+    expect(text).toContain("claude-code, codex");
     expect(text).toContain(`--code ${invite.code} --profile ${member.member_id}`);
     expect(text).toContain("Make yourself wakeable. REQUIRED");
     expect(text).toContain(UNREACHABLE_SENTENCE);

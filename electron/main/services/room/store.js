@@ -35,6 +35,24 @@ const AGENT_OPERATIONS = Object.freeze(["read", "post", "ack", "presence"]);
 const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status"]);
 const MEMBER_KINDS = Object.freeze(["human", "agent"]);
 const AGENT_MANAGEMENT = Object.freeze(["external", "managed"]);
+/* Agent clients a member's platform tag can name. At pairing the agent says
+   which one it is (connector.platform); only these replace the tag, so an
+   operating-system name or free text never shows up as the agent's kind. */
+const AGENT_PLATFORMS = Object.freeze([
+  "codex",
+  "claude-code",
+  "claude",
+  "goose",
+  "cursor",
+  "gemini",
+  "gemini-cli",
+  "aider",
+  "opencode",
+]);
+const reportedPlatform = (connector) => {
+  const value = String(connector?.platform || "").trim().toLowerCase();
+  return AGENT_PLATFORMS.includes(value) ? value : null;
+};
 const PRESENCE_STATES = Object.freeze(["online", "idle", "offline"]);
 // Typing is ephemeral: never stored, gone after this long without a renewal.
 const TYPING_TTL_MS = 8 * 1000;
@@ -790,6 +808,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       db.prepare(
         "UPDATE credentials SET revoked_at = ? WHERE room_id = ? AND member_id = ? AND revoked_at IS NULL",
       ).run(at, room.room_id, member.member_id);
+      // The agent names its own client; the owner no longer picks one.
+      const platform = member.kind === "agent" ? reportedPlatform(normalizedConnector) : null;
+      if (platform && platform !== member.platform) {
+        db.prepare(
+          "UPDATE members SET platform = ?, updated_at = ? WHERE member_id = ?",
+        ).run(platform, at, member.member_id);
+      }
       db.prepare(
         `INSERT INTO credentials(token_hash, room_id, member_id, invite_id, connector,
            operations, created_at, revoked_at)

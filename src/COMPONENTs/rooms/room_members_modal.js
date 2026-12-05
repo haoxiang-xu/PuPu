@@ -5,7 +5,6 @@ import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useModalLifecycle } from "../../BUILTIN_COMPONENTs/mini_react/use_modal_lifecycle";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
-import PanelSelect from "../agents/pages/recipes_page/detail_panel/panel_select";
 import {
   CONTROL_RADIUS,
   REGION_RADIUS,
@@ -30,8 +29,6 @@ import { BeamFace } from "./room_beam_avatar";
    single-use invite through the local Agent Bridge. Agents added here are
    "external": they run in their own app and connect themselves; PuPu cannot
    start or wake them in v1. */
-
-const PLATFORMS = ["codex", "claude-code", "goose", "cursor", "gemini-cli", "other"];
 
 const CLOSE_BUTTON_STYLE = {
   position: "absolute",
@@ -197,7 +194,7 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
   const [error, setError] = useState("");
   const [issued, setIssued] = useState(null);
   const [copied, setCopied] = useState(false);
-  const [draft, setDraft] = useState({ kind: "agent", name: "", platform: "codex" });
+  const [draft, setDraft] = useState({ name: "" });
   // Whose avatar choices are open under their row.
   const [picking, setPicking] = useState(null);
   // The new-member row at the end of the list.
@@ -255,10 +252,8 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
     run(async () => {
       const name = draft.name.trim();
       if (!name) throw new Error(t("rooms.members.name_required"));
-      const member =
-        draft.kind === "agent"
-          ? { kind: "agent", display_name: name, platform: draft.platform, management: "external" }
-          : { kind: "human", display_name: name };
+      // The tag stays "other" until the agent names its client at pairing.
+      const member = { kind: "agent", display_name: name, platform: "other", management: "external" };
       const { member: created } = await roomsClient.addMember(roomId, member);
       setDraft((d) => ({ ...d, name: "" }));
       setAdding(false);
@@ -290,9 +285,10 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
     Boolean(m.last_seen_at) ||
     invites.some((i) => i.member_id === m.member_id && i.state === "redeemed");
 
+  // An agent's client, once it has said which one; people say "Person".
   const subtitle = (m) => {
     if (m.kind === "human") return t("rooms.members.person");
-    return `${platformLabel(m.platform)} · ${t("rooms.members.external")}`;
+    return platformLabel(m.platform);
   };
 
   return (
@@ -350,7 +346,7 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                 </button>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 13.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.display_name}</div>
-                  <div style={{ fontSize: 11, color: c.muted }}>{subtitle(m)}</div>
+                  {subtitle(m) && <div style={{ fontSize: 11, color: c.muted }}>{subtitle(m)}</div>}
                 </div>
                 {reach && (
                   <span
@@ -450,48 +446,22 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
 
           {adding ? (
             <div data-testid="room-member-draft" style={{ padding: "12px", display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", gap: 8 }}>
-                <PanelSelect
-                  options={[
-                    { value: "agent", label: t("rooms.members.kind_agent") },
-                    { value: "human", label: t("rooms.members.kind_person") },
-                  ]}
-                  value={draft.kind}
-                  set_value={(kind) => setDraft((d) => ({ ...d, kind }))}
-                  align="left"
-                  style={{ width: 110, flexShrink: 0 }}
-                />
-                <PanelInput
-                  value={draft.name}
-                  set_value={(name) => setDraft((d) => ({ ...d, name }))}
-                  placeholder={t("rooms.members.name_placeholder")}
-                  max_length={80}
-                  on_key_down={(e) => {
-                    if (e.key === "Enter") addMember();
-                    if (e.key === "Escape") setAdding(false);
-                  }}
-                  style={{ flex: 1, minWidth: 0, fontSize: 13 }}
-                />
-                {draft.kind === "agent" && (
-                  <PanelSelect
-                    options={PLATFORMS.map((p) => ({
-                      value: p,
-                      label: p === "other" ? t("rooms.members.platform_other") : platformLabel(p),
-                    }))}
-                    value={draft.platform}
-                    set_value={(platform) => setDraft((d) => ({ ...d, platform }))}
-                    align="left"
-                    style={{ width: 130, flexShrink: 0 }}
-                  />
-                )}
-              </div>
+              {/* Only agents join a room, and each one says which client it
+                  is when it pairs: a name is all the owner gives. */}
+              <PanelInput
+                value={draft.name}
+                set_value={(name) => setDraft((d) => ({ ...d, name }))}
+                placeholder={t("rooms.members.name_placeholder")}
+                max_length={80}
+                on_key_down={(e) => {
+                  if (e.key === "Enter") addMember();
+                  if (e.key === "Escape") setAdding(false);
+                }}
+                style={{ width: "100%", fontSize: 13 }}
+              />
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <div style={{ flex: 1, fontSize: 11, color: c.muted, lineHeight: 1.5 }}>
-                  {draft.kind === "agent"
-                    ? bridgeOn
-                      ? t("rooms.members.agent_hint")
-                      : t("rooms.members.agent_hint_bridge_off")
-                    : t("rooms.members.person_hint")}
+                  {bridgeOn ? t("rooms.members.agent_hint") : t("rooms.members.agent_hint_bridge_off")}
                 </div>
                 <Button
                   label={t("common.cancel")}
@@ -501,7 +471,7 @@ const RoomMembersModal = ({ open, onClose, room, members = [], invites = [], int
                 />
                 <Button
                   prefix_icon="add"
-                  label={draft.kind === "agent" && bridgeOn ? t("rooms.members.add_and_invite") : t("rooms.members.add_button")}
+                  label={bridgeOn ? t("rooms.members.add_and_invite") : t("rooms.members.add_button")}
                   disabled={busy || !draft.name.trim()}
                   onClick={addMember}
                   style={{ ...SMALL_BUTTON, padding: "4px 10px" }}
