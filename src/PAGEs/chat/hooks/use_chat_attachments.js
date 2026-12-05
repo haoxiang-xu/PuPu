@@ -29,6 +29,7 @@ export const useChatAttachments = ({
   attachmentsDisabledReason,
   supportsImageAttachments,
   supportsPdfAttachments,
+  allowCliAttachments = false,
   setStreamError,
   maxAttachmentBytes,
   maxAttachmentCount,
@@ -180,7 +181,12 @@ export const useChatAttachments = ({
 
       for (const attachment of attachments) {
         if (attachment?.id && !payloadMap.has(attachment.id)) {
-          const hydratedPayload = await loadAttachmentPayload(attachment.id);
+          let hydratedPayload = await loadAttachmentPayload(attachment.id);
+          if (!hydratedPayload && attachment.artifactRef && attachment.operationId && window.openboxOfflineAPI?.readMedia) {
+            try { hydratedPayload = await window.openboxOfflineAPI.readMedia({ chat_id:targetChatId, operation_id:attachment.operationId,
+              id:attachment.id, name:attachment.name, mime_type:attachment.mimeType, size:attachment.size, sha256:attachment.sha256, artifact_ref:attachment.artifactRef }); }
+            catch (_) { /* Missing verified artifacts remain missing; never invent a replacement. */ }
+          }
           if (hydratedPayload) {
             payloadMap.set(attachment.id, hydratedPayload);
           }
@@ -330,8 +336,9 @@ export const useChatAttachments = ({
             : fallbackMimeType;
         const isPdf = mimeTypeRaw === "application/pdf" || ext === "pdf";
         const isImage = mimeTypeRaw.startsWith("image/");
+        const isText = allowCliAttachments && (mimeTypeRaw === "text/plain" || ext === "txt");
 
-        if (!isPdf && !isImage) {
+        if (!isPdf && !isImage && !isText) {
           warnings.push(
             `Skipped "${fileName}": only images and PDFs are supported.`,
           );
@@ -345,14 +352,14 @@ export const useChatAttachments = ({
           continue;
         }
 
-        if (isPdf && !supportsPdfAttachments) {
+        if (isPdf && !supportsPdfAttachments && !allowCliAttachments) {
           warnings.push(
             `Skipped "${fileName}": current model does not support PDF input.`,
           );
           continue;
         }
 
-        if (isImage && !supportsImageAttachments) {
+        if (isImage && !supportsImageAttachments && !allowCliAttachments) {
           warnings.push(
             `Skipped "${fileName}": current model does not support image input.`,
           );
@@ -372,10 +379,9 @@ export const useChatAttachments = ({
           continue;
         }
 
-        const normalizedMimeType = isPdf
-          ? "application/pdf"
+        const normalizedMimeType = isPdf ? "application/pdf" : isText ? "text/plain"
           : parsedDataUrl.mimeType || mimeTypeRaw || fallbackMimeType;
-        if (!isPdf && !normalizedMimeType.startsWith("image/")) {
+        if (!isPdf && !isText && !normalizedMimeType.startsWith("image/")) {
           warnings.push(`Skipped "${fileName}": invalid image format.`);
           continue;
         }
@@ -392,7 +398,9 @@ export const useChatAttachments = ({
           createdAt: Date.now(),
         };
 
-        const attachmentPayload = isPdf
+        const attachmentPayload = isText ? {
+          type: "text_file", source: { type: "base64", media_type: "text/plain", data: parsedDataUrl.data, filename: fileName },
+        } : isPdf
           ? {
               type: "pdf",
               source: {
@@ -460,6 +468,7 @@ export const useChatAttachments = ({
       setStreamError,
       supportsImageAttachments,
       supportsPdfAttachments,
+      allowCliAttachments,
     ],
   );
 
@@ -489,7 +498,7 @@ export const useChatAttachments = ({
       );
       return;
     }
-    if (!supportsImageAttachments) {
+    if (!supportsImageAttachments && !allowCliAttachments) {
       setStreamError("Current model does not support image attachments.");
       return;
     }

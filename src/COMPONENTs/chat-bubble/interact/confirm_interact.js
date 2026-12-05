@@ -40,6 +40,7 @@ const ConfirmInteract = ({
   onSubmit,
   disabled,
   allowSessionApproval = true,
+  config = {},
 }) => {
   const { theme, onThemeMode } = useContext(ConfigContext);
   const isDark = onThemeMode === "dark_mode";
@@ -47,17 +48,22 @@ const ConfirmInteract = ({
   const successAccent = mt.successAccent || (isDark ? "#4ADE80" : "#22C55E");
   const errorAccent = mt.errorAccent || (isDark ? "#F87171" : "#DC3545");
   const warningAccent = mt.warningAccent || (isDark ? "#FBBF24" : "#F59E0B");
+  const scope = config?.openbox_effect_scope;
+  const hostEffect = scope && scope.version === 1 && ["shell", "mcp"].includes(scope.kind)
+    && scope.boundary === "host_process" && scope.workspace_is_sandbox === false;
 
   if (disabled) return null;
 
   return (
-    <div style={{ display: "flex", gap: 6 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      {hostEffect && <div style={{ color: isDark ? "#E5E7EB" : "#374151" }}>Runs with host process access. The workspace is not a sandbox.</div>}
+      <div style={{ display: "flex", gap: 6 }}>
       <Button
         label="Allow once"
         onClick={() => onSubmit({ approved: true, scope: "once" })}
         style={buildActionStyle(successAccent)}
       />
-      {allowSessionApproval ? (
+      {allowSessionApproval && !hostEffect ? (
         <Button
           label="Always allow"
           onClick={() => onSubmit({ approved: true, scope: "session" })}
@@ -69,6 +75,7 @@ const ConfirmInteract = ({
         onClick={() => onSubmit({ approved: false, scope: "once" })}
         style={buildActionStyle(errorAccent)}
       />
+      </div>
     </div>
   );
 };

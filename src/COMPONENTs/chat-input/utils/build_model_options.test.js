@@ -1,6 +1,12 @@
 import { build_model_options } from "./build_model_options";
 
 describe("build_model_options", () => {
+  test("shows only installed explicitly validated fixture engines without changing official models", () => {
+    const groups = build_model_options({ cli_engines: [{id:"codex", installed:true, fixture:true}, {id:"claude", installed:false, fixture:true}], cli_models_by_engine:{codex:[{id:"real",name:"Real"}]}, providers:{}, collapsed_groups:{} });
+    expect(groups[0].options.map(x => x.value)).toEqual(["openbox:codex", "openbox-model:codex:real"]);
+    expect(groups[1].options).toEqual([]);
+    expect(build_model_options({ cli_engines:[{id:"codex",installed:true}], cli_models_by_engine:{codex:[{id:"real",name:"Real"}]}, providers:{}, collapsed_groups:{} })[0].options.map(x => x.value)).toEqual(["openbox-model:codex:real"]);
+  });
   test("prefers live ollama models over provider catalog", () => {
     const result = build_model_options({
       live_ollama_models: ["llama-live"],

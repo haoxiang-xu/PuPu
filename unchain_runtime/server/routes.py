@@ -75,6 +75,10 @@ import route_projection  # noqa: F401
 import route_characters  # noqa: F401
 import route_memory  # noqa: F401
 import route_memory_v2  # noqa: F401
+import route_openbox_history  # noqa: F401
+import route_openbox_attachments  # noqa: F401
+import route_openbox_features  # noqa: F401
+import route_openbox_tools  # noqa: F401
 import route_recipes  # noqa: F401
 import route_skeleton_resources  # noqa: F401
 import route_mcp  # noqa: F401

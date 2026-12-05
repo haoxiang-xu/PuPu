@@ -4195,6 +4195,105 @@ const createUnchainService = ({
     );
   };
 
+  const openboxOfflineHistory = async ({ chatId, event } = {}) => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") {
+      throw new Error("Offline OpenBox is disabled");
+    }
+    ensureMisoReady();
+    if (typeof chatId !== "string" || !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(chatId)) {
+      throw new Error("Invalid chat id");
+    }
+    const response = await fetch(buildMisoUrl(`/api/openbox/history/v1/${encodeURIComponent(chatId)}`), {
+      method: event ? "POST" : "GET",
+      headers: { ...(unchainAuthToken ? { "x-unchain-auth": unchainAuthToken } : {}),
+        ...(event ? { "content-type": "application/json" } : {}) },
+      ...(event ? { body: JSON.stringify(event) } : {}),
+    });
+    return readJsonResponse(response, "Offline history request failed", {}, "Invalid offline history response");
+  };
+
+  const openboxOfflineProvenance = async () => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") throw new Error("Offline OpenBox is disabled");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl("/api/openbox/runtime-provenance/v1"), {
+      headers: unchainAuthToken ? { "x-unchain-auth": unchainAuthToken } : {},
+    });
+    return readJsonResponse(response, "Offline provenance request failed", {}, "Invalid offline provenance response");
+  };
+  // Main-internal only: actual sidecar consumer evidence for the Vault MCP lease.
+  const openboxVaultProvenance = async () => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== '1' || !unchainAuthToken) throw new Error('OPENBOX_FEATURES_UNAVAILABLE');
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl('/api/openbox/tools/runtime-provenance/v3'), { headers:{'x-unchain-auth':unchainAuthToken} });
+    const value = await readJsonResponse(response, 'Vault runtime provenance failed', {}, 'Invalid Vault runtime provenance');
+    if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).sort().join(',') !== 'manifest_digest,mcp_sdk_file,pid,runtime_protocol_file,schema,unchain_file' || value.schema !== 'openbox.tools.runtime-provenance.v3') throw new Error('OPENBOX_FEATURES_UNAVAILABLE');
+    return value;
+  };
+
+  const openboxPrepareSkill = async (payload) => {
+    if (process.env.PUPU_OPENBOX_SKILL_PREPARE_QA !== "1" || !unchainAuthToken) throw new Error("Offline skill preparation is disabled");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl("/api/openbox/skills/prepare/v1"), {
+      method: "POST",
+      headers: { "x-unchain-auth": unchainAuthToken, "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return readJsonResponse(response, "Skill preparation failed", {}, "Invalid skill preparation response");
+  };
+
+  const openboxSkillV2 = async (action, payload) => {
+    if (process.env.PUPU_OPENBOX_SKILL_PREPARE_QA !== "1" || !unchainAuthToken || !["preview", "prepare"].includes(action)) throw new Error("OPENBOX_SKILL_UNAVAILABLE");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl(`/api/openbox/skills/${action}/v2`), {
+      method:"POST", headers:{"x-unchain-auth":unchainAuthToken,"content-type":"application/json"}, body:JSON.stringify(payload),
+    });
+    return readJsonResponse(response, "Skill operation failed", {}, "Invalid skill operation response");
+  };
+
+  const openboxFeatures = async () => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl("/api/openbox/features/v1"), { headers: { "x-unchain-auth": unchainAuthToken } });
+    if (!response.ok) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    const value = await response.json();
+    if (!value || typeof value !== "object" || Array.isArray(value)
+      || !["media_artifacts,question_history,schema,skill_bundle,skill_scripts", "media_artifacts,question_history,schema,skill_bundle,skill_scripts,tool_execution", "media_artifacts,question_history,schema,skill_bundle,skill_scripts,tool_execution,vault_execution"].includes(Object.keys(value).sort().join(","))
+      || value.schema !== "openbox.features.v1" || ![null,1].includes(value.question_history)
+      || ![null,1].includes(value.media_artifacts) || ![null,2].includes(value.skill_bundle) || ![null,1].includes(value.skill_scripts) || (Object.hasOwn(value, 'tool_execution') && ![null,2].includes(value.tool_execution)) || (Object.hasOwn(value, 'vault_execution') && ![null,1].includes(value.vault_execution))) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    return value;
+  };
+
+  const openboxFeaturesProvenance = async () => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl("/api/openbox/features/provenance/v1"), { headers:{"x-unchain-auth":unchainAuthToken} });
+    return readJsonResponse(response, "Offline feature provenance failed", {}, "Invalid offline feature provenance response");
+  };
+
+  const openboxAttachment = async (action, payload) => {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("Offline media is disabled");
+    if (!["put", "read"].includes(action)) throw new Error("Invalid offline media action");
+    ensureMisoReady();
+    const response = await fetch(buildMisoUrl(`/api/openbox/attachments/v1/${action}`), {
+      method: "POST", headers: { "x-unchain-auth": unchainAuthToken, "content-type": "application/json" }, body: JSON.stringify(payload),
+    });
+    return require("../openbox/bounded_json").boundedJson(response, 12 * 1024 * 1024);
+  };
+
+  const openboxTools = async (action, payload, version = 1) => {
+    if (process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1" || !unchainAuthToken) throw new Error("PuPu tools are disabled");
+    if (!["prepare", "call", "poll", "respond", "close", "cancel", "provenance"].includes(action) || (action === 'cancel' && version !== 2)) throw new Error("Invalid tool action");
+    if (![1, 2].includes(version)) throw new Error("Invalid tool version");
+    ensureMisoReady();
+    const provenance = action === "provenance";
+    const response = await fetch(buildMisoUrl(provenance ? `/api/openbox/tools/runtime-provenance/v${version}` : `/api/openbox/tools/v${version}/${action}`), {
+      method: provenance && version === 1 ? "GET" : "POST",
+      headers: { "x-unchain-auth": unchainAuthToken, "content-type": "application/json" },
+      ...(provenance && version === 1 ? {} : { body: JSON.stringify(payload) }),
+    });
+    return readJsonResponse(response, "PuPu tool request failed", {}, "Invalid PuPu tool response");
+  };
+
   const getMisoMemoryProjection = async (sessionId) => {
     ensureMisoReady();
 
@@ -5648,6 +5747,7 @@ const createUnchainService = ({
       // Never inherit developer/user ambient broker coordinates or credentials.
       // The key is NEVER an environment variable: shell tools and durable jobs
       // inherit os.environ. It is delivered once through anonymous stdio FD 3.
+      delete sidecarEnvironment.PUPU_OPENBOX_HOST_CONFIG;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_URL;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_KEY;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_FD;
@@ -7034,6 +7134,15 @@ const createUnchainService = ({
     listContextV2CandidateReviews,
     getContextV2CandidateReview,
     decideContextV2CandidateReview,
+    openboxOfflineHistory,
+    openboxOfflineProvenance,
+    openboxVaultProvenance,
+    openboxPrepareSkill,
+    openboxSkillV2,
+    openboxAttachment,
+    openboxFeatures,
+    openboxFeaturesProvenance,
+    openboxTools,
     getMisoMemoryProjection,
     getMisoLongTermMemoryProjection,
     replaceMisoSessionMemory,

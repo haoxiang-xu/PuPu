@@ -1,0 +1,17 @@
+# #548 review delivery
+
+This delivery separates historical packaged evidence from checks on the new dev-derived source. It does not enable production cold recovery or claim completion of #548, official accounts, cross-engine continuation, C3 or a final installer.
+
+- [Historical v3 projection](historical-v3/README.md): 70 sanitized text files with fixed launch, consumer, manifest, canonical, wire, stale-choice and cleanup records. The underlying QA candidate remains historical. Private raw reports and executable binaries are not distributed.
+- [Downloadable evidence ZIP](historical-v3.zip), [member checksums](historical-v3.sha256) and [delivery identity](delivery.json): ZIP SHA-256 `71b89fbdc1c6174789a4c424b0243d3805cddaeca28e49ec3e6004783f0f1406`. Its 70 decompressed members must match the text tree and checksums exactly. Run `python3 verify.py` inside the extracted `historical-v3` directory. These are integrity checks, not signatures or fresh runtime tests.
+- [New source checks](source-checks.json): Node 24.22.1, dependencies installed from the current lock with lifecycle scripts disabled. Frozen Main CJS: 473 pass, five skips; alternate JS harness: 462 pass, five skips. These harnesses overlap and are not additive coverage. Renderer: 980 pass in 71 suites on unchanged renderer bytes. Suite selections are retained alongside the JSON.
+
+The first Main runs failed the same two exact Vault database-table assertions. The correction preserves exact schema checks and adds the sixth table's primary/foreign-key and initial-state assertions. Frozen Main runs then passed. The intervening production-file change was only the table-count comment; the frozen source and patch fingerprints are in the JSON.
+
+The separate real POSIX shell-worker tests failed in both harnesses: a post-exit group probe produced a non-ESRCH error, and cleanup reported EPERM. The exact cause remains unresolved, and actual live worker provenance/drain remains INCOMPLETE. The Windows pre-spawn refusal mock passed. A separate owned shell control accepted group probing and termination, so a blanket OS signal restriction was not established. Neither successful Main mocks nor the historical GUI result overrides this failed execution. Temporary case-owned workers/descendants were absent at follow-up and their PID-only directories were removed.
+
+A new packaged candidate is NOT_RUN. Current dev requires an Unchain crypto proof module and a newer dependency constraint absent from the retained historical wheel. Do not remove those safety checks or reuse the old package as qualification of this source. Select a compatible immutable wheel, build one fresh sidecar/app pair and repeat affected offline acceptance before any new packaged PASS. Production package configuration remains unchanged and does not silently include the private QA asset closure; the sidecar build explicitly adds the required OpenBox hidden imports.
+
+No vendor model request, account login, authenticated instance change, VM or C3 run was performed for this delivery. The legacy post-quit QA reopening incident and unaudited default-profile startup effects remain explicitly recorded in the historical projection.
+
+[Graph analysis](graph-check.json) reports CRITICAL change impact and remains INCOMPLETE: three attempts still returned a capped symbol list, and indexed flow discovery is truncated. This is not a clean graph check. It is an additional reason to retain draft/default-off status pending review and affected-path qualification.

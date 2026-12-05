@@ -1,0 +1,11 @@
+{
+  "schema": "pupu.548.evidence-delivery.v1",
+  "scope": "historical-v3-text-only",
+  "member_count": 70,
+  "zip_sha256": "71b89fbdc1c6174789a4c424b0243d3805cddaeca28e49ec3e6004783f0f1406",
+  "zip_bytes": 105487,
+  "member_inventory_sha256": "8b03f03b4d1fb3592ef6efc3781713c96068fda996f39445aa142c7351d2f4bf",
+  "new_candidate_runtime_pass": false,
+  "binary_artifacts_distributed": false,
+  "production_cold_enabled": false
+}

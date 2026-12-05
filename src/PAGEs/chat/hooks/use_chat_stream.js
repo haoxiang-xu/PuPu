@@ -15654,6 +15654,12 @@ export const useChatStream = ({
     confirmSecretCapturePlain,
     cancelSecretCapture,
     setSecretCaptureScope,
+    gateOutgoingText: async ({ chatId: targetChatId, text }) => {
+      const result = await resolveSecretGateForSend({ chatId: targetChatId, text, interactive: true });
+      if (!result) return null;
+      if (result.token && !consumeSecretGateToken(result.token, { chatId: targetChatId, text: result.text })) return null;
+      return result.text;
+    },
     sendNewTurn,
     sendForTest,
     setStreamError,

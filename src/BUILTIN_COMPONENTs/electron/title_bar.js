@@ -72,6 +72,7 @@ const TitleBar = () => {
         prefix_icon={
           onFragment === "main" ? "side_menu_left" : "side_menu_close"
         }
+        ariaLabel={onFragment === "main" ? "Open sidebar" : "Close sidebar"}
         style={{
           position: "absolute",
           top: "50%",

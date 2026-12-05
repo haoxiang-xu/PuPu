@@ -1,0 +1,50 @@
+{
+  "added_canonical": [
+    {
+      "kind": "user.message",
+      "raw_event_sha256": "298860bb55b82f405677f6ea0734951d0daca506f23710456e27cf509c74c760",
+      "seq": 17
+    },
+    {
+      "kind": "openbox.run.failed",
+      "raw_event_sha256": "a0a414af1b3418bfaea64ef66a921901876d119fbb154352f83342083735b105",
+      "seq": 18
+    }
+  ],
+  "cleanup": {
+    "all_observed_host_brokers_closed": 4,
+    "fixture_pid_absent": 28650,
+    "fixture_ports_closed": 2,
+    "negative_observed_pids_absent": 6,
+    "positive_archived_assessment_unchanged": "d8c2988c4a7e100f898e6d50c74fed84dbf1b363e5ef79e3f752db298d0f71e7",
+    "positive_observed_pids_absent": 20,
+    "status": "OBSERVED_ORIGINAL_AND_NEGATIVE_PROCESSES_AND_FIXTURE_CLOSED"
+  },
+  "old_canonical_events_preserved": 16,
+  "old_skill_sha256": "3add2a71a2f76331fc17615ceecab387c5f1578aee3aa76735c77f7e82b6f75f",
+  "physical_effects_still": 1,
+  "positive_immutable_sha256": "d8c2988c4a7e100f898e6d50c74fed84dbf1b363e5ef79e3f752db298d0f71e7",
+  "provider_fixture_wire_rows_still": 9,
+  "replacement_skill_sha256": "70be91daa52ea72949ff9877f6782755d7b8d26d1c91ec8a4b47a295e2d844b4",
+  "runtime_pair": {
+    "actual": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+    "actual_full_manifest_sha256": "40451250a9284b7889e2ded69946cdf5f05cff6007f1af3ece18bd68ff75aa85",
+    "actual_sidecar_pid": 74525,
+    "electron_pid": 74236,
+    "live_runtime_report_sha256": "852ada12be9be5919adb5d42c9b946f12449443b5344cf19e314e87af040c5c4",
+    "protocol_count": 6,
+    "sidecar_bootloader_pid": 74524,
+    "status": "MATCH_ACTUAL_STALE_NEGATIVE_CONSUMER_TO_RETAINED_WHEEL",
+    "wheel": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb"
+  },
+  "status": "PASS_CODEX_BOUND_OLD_SKILL_CHANGED_FILE_GUI_PRE_DISPATCH_REFUSAL",
+  "unchanged_file_hashes": {
+    "config": "8d093e5016ef83504db78debee238e971d5b58d0cd80b0041eb4acad6bc137b3",
+    "effects": "a9cb23c6e8d271e3adca6bad4cdacd85cd079af8d96628e0b684243a4e82a0d9",
+    "fixture": "f8b2c501847216683081040a26d74bcc73d69674ac782683bfc7765a47cfe955",
+    "fixture_identity": "b5f96f55b125f2dd90fce15e3484964bee2876f65139d5a5500850881c6abada",
+    "host_state": "04c1eee23f672af139443ec1304fbcb3b91c7e41caffa940e6b9903b9f0efc03",
+    "ledger": "7086deef47bd2d1a0754e7191a6e0bf3e0a468c066ef5a7ee7d08ec62fe39179",
+    "wire": "ab0289d9037f723b366c98c2dbd4571237a5397b606b573228215d6f1cfc496d"
+  }
+}

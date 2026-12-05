@@ -1,0 +1,78 @@
+{
+  "actual_runtime_manifest_digest": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "candidate": {
+    "asar": "e7a8055783f765bbe553e6332eb690cd52acf011d6cb628fc539436c86168690",
+    "header": "23a4b33b5a9a9f033963d0e109429b42f85eff47d851b381bf4176a173b4e610",
+    "helper": "046ca85b1a207b39de8ad3fb4a3512820e2d1bb599f5fbc1c08f032ad03a4727",
+    "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+    "sidecar": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+    "wheel": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb"
+  },
+  "changes_submitted": false,
+  "fixed_cli_pairs": {
+    "claude": {
+      "acp": "0.113.0",
+      "cli": "2.1.331"
+    },
+    "codex": {
+      "acp": "2.12.1",
+      "cli": "0.172.0"
+    }
+  },
+  "host_accepted_commit": "6a1f61b3b0d8cc8d1c9f97b790c65ab951d6fb30",
+  "host_merge_commit": "443c2a731b9054f6928331c98198670f28cbc08e",
+  "lifecycle_incident": {
+    "default_profile_startup_effects": "NOT_AUDITED",
+    "no_test_prompt_or_further_UI_in_reopened_instance": true
+  },
+  "not_qualified": [
+    "full H08-A fault matrix",
+    "official-account cold recovery",
+    "valid newly resolved Skill revision versus prior scope",
+    "actively resubmitted old approval",
+    "TCP reset and precise native session/load or send interruption",
+    "Electron GUI fault injection",
+    "Skill resource/script execution",
+    "vendor services",
+    "cross-engine handoff",
+    "C3",
+    "clean-macOS final DMG"
+  ],
+  "previous_manifest_sha256": "a045e0bf6d9bc8c85bb077eca66ff2648b7ff76f88354dbdd1c16bd1d4ea651d",
+  "production_cold_enabled": false,
+  "qualified": {
+    "changed_Skill_old_choice_gui_fail_closed": [
+      "codex"
+    ],
+    "headless_post_parsed_ack_drop_and_durable_fence": [
+      "codex",
+      "claude"
+    ],
+    "normal_offline_gui_tool_cold": [
+      "codex",
+      "claude"
+    ],
+    "single_file_read_only_Skill_gui_cold": [
+      "codex",
+      "claude"
+    ]
+  },
+  "runtime_source_sha256": {
+    "electron/main/services/openbox/cancel_coordinator.js": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469",
+    "electron/main/services/openbox/cold_history.js": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4",
+    "electron/main/services/openbox/managed_offline.js": "0934d9887e49fd420084396290193e6dd1f79d80a9afe96fc46cf4eaf953f929",
+    "electron/main/services/openbox/offline.js": "bbf7c95ad29974028f2ac50e86cd08e52002ffacb693b28b197d0b3c5815046d",
+    "electron/main/services/openbox/run_ledger.js": "513172fbac3e2cf596c1c1c67767512a131a5157a43ad1a344ef1e87924cbb5a",
+    "electron/main/services/openbox/tools.js": "41fe4ecc67d5e8b0efcb2511476c84608bdae132535c2e5a3fe680d5015bc00a",
+    "src/COMPONENTs/chat-input/hooks/use_chat_input_workspaces.js": "51344777ddc4860a30355790a855144fed6b76018059e60548151cdce823161c",
+    "src/PAGEs/chat/hooks/use_openbox_offline.js": "20158b8f4b5e7a53e5d4cceab5d88f52d87bd64aa26357c575d364ae452b1fe1"
+  },
+  "schema": "pupu.h08a.offline-checkpoint.v2",
+  "source_baseline_commit": "176d77d9a5b3cf55b580ca423ec9d4ed8f38946f",
+  "source_tests": {
+    "changed_frontend_tests": 53,
+    "main_tests": 242,
+    "private_skill_parser_tests": 26
+  },
+  "ticket_scope": "PuPu #548; prior #509 evidence retained; production cold remains off"
+}

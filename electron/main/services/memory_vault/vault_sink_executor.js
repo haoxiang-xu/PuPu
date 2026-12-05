@@ -648,6 +648,7 @@ const prepareFramedWorkerLease = async ({
   processKill,
   tracker,
   electronPid,
+  openboxSignal,
 }) => {
   let child;
   try {
@@ -696,6 +697,12 @@ const prepareFramedWorkerLease = async ({
   }
 
   child.once("close", finishDrained);
+  const abortOpenboxWorker = () => { aborted = true; terminateChild(child, platform, processKill); };
+  if (openboxSignal) {
+    openboxSignal.addEventListener('abort', abortOpenboxWorker, {once:true});
+    drainedPromise.finally(() => openboxSignal.removeEventListener('abort', abortOpenboxWorker));
+    if (openboxSignal.aborted) abortOpenboxWorker();
+  }
   const preExecuteStdout = (chunk) => {
     const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     bytes.fill(0);
@@ -756,6 +763,20 @@ const prepareFramedWorkerLease = async ({
     child.stdout.removeListener("data", preExecuteStdout);
   });
 
+  const awaitOpenboxDrain = async () => {
+    const deadline = Date.now() + 5000;
+    let timer;
+    try {
+      await Promise.race([drainedPromise, new Promise((_, reject) => { timer = setTimeout(() => { terminateChild(child, platform, processKill); reject(workerError('vault_worker_timeout')); }, 5000); })]);
+    } finally { clearTimeout(timer); }
+    if (!openboxSignal || platform === 'win32') return;
+    for (;;) {
+      try { processKill(-child.pid, 0); }
+      catch (error) { if (error?.code === 'ESRCH') return; throw workerError('vault_worker_unavailable'); }
+      if (Date.now() >= deadline) throw workerError('vault_worker_timeout');
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  };
   const lease = {
     execute: async (payload) => {
       if (executeStarted || aborted || closed || preExecuteError) {
@@ -793,7 +814,7 @@ const prepareFramedWorkerLease = async ({
       terminateChild(child, platform, processKill);
       return true;
     },
-    awaitDrained: () => drainedPromise,
+    awaitDrained: () => openboxSignal ? awaitOpenboxDrain() : drainedPromise,
   };
   return Object.freeze(lease);
 };
@@ -815,6 +836,8 @@ const createVaultSinkExecutor = ({
   // owns a private tracker so a standalone executor behaves identically.
   tracker,
   onStructuralFailure = null,
+  getOpenboxProvenance = null,
+  onOpenboxProvenance = null,
 } = {}) => {
   if (
     typeof spawn !== "function" ||
@@ -847,7 +870,7 @@ const createVaultSinkExecutor = ({
     prepare: async (identity) => {
       if (
         !isPlainObject(identity) ||
-        Object.keys(identity).length !== 1 ||
+        !(hasExactKeys(identity,['sinkKind']) || hasExactKeys(identity,['sinkKind','target','signal']) || hasExactKeys(identity,['sinkKind','openbox','signal'])) ||
         !VAULT_SINK_KIND_SET.has(identity.sinkKind)
       ) {
         throw workerError("vault_invalid_request");
@@ -862,8 +885,25 @@ const createVaultSinkExecutor = ({
         throw workerError("vault_worker_unavailable");
       }
       try {
+        if (identity.target) {
+          if (identity.sinkKind !== 'mcp_schema_secret' || typeof getOpenboxProvenance !== 'function' || !identity.signal || typeof identity.signal.addEventListener !== 'function' || typeof identity.signal.removeEventListener !== 'function') throw workerError('vault_worker_unavailable');
+          if (identity.signal.aborted) throw workerError('vault_worker_unavailable');
+          let provenanceTimer, onAbort;
+          let expected;
+          try { expected = await Promise.race([getOpenboxProvenance(), new Promise((_, reject) => { provenanceTimer = setTimeout(() => reject(workerError('vault_worker_timeout')), 10000); }), new Promise((_,reject)=>{onAbort=()=>reject(workerError('vault_worker_unavailable')); identity.signal.addEventListener('abort',onAbort,{once:true});})]); }
+          finally { clearTimeout(provenanceTimer); identity.signal.removeEventListener('abort',onAbort); }
+          if (identity.signal?.aborted) throw workerError('vault_worker_unavailable');
+          const args = entrypoint.args.map(arg => arg === '--vault-sink-worker' ? '--openbox-vault-mcp-worker' : arg);
+          if (!args.includes('--openbox-vault-mcp-worker')) throw workerError('vault_worker_unavailable');
+          return await require('./openbox_vault_mcp_lease').prepareOpenboxMcpLease({entrypoint:{...entrypoint,args},target:identity.target,expected,spawn,timeoutMs:resolvedTimeoutMs,platform,processKill,tracker:resolvedTracker,onProvenance:onOpenboxProvenance,signal:identity.signal,
+            env:minimalWorkerEnv({dataDir:entrypoint.dataDir,mcpRuntimeDir:entrypoint.mcpRuntimeDir,environmentSource,electronPid:null})});
+        }
+        if (identity.openbox && (identity.openbox !== true || !['shell_secret_env','shell_secret_stdin'].includes(identity.sinkKind) || !identity.signal || typeof identity.signal.addEventListener !== 'function' || typeof identity.signal.removeEventListener !== 'function' || platform === 'win32')) throw workerError('vault_worker_unavailable');
+        if (identity.openbox && identity.signal.aborted) throw workerError('vault_worker_unavailable');
+        const shellEntrypoint = identity.openbox ? { ...entrypoint, args:entrypoint.args.map(arg => arg === '--vault-sink-worker' ? '--openbox-vault-shell-worker' : arg) } : entrypoint;
+        if (identity.openbox && !shellEntrypoint.args.includes('--openbox-vault-shell-worker')) throw workerError('vault_worker_unavailable');
         return await prepareFramedWorkerLease({
-          entrypoint,
+          entrypoint:shellEntrypoint,
           sinkKind: identity.sinkKind,
           spawn,
           environmentSource,
@@ -871,6 +911,7 @@ const createVaultSinkExecutor = ({
           platform,
           processKill,
           tracker: resolvedTracker,
+          openboxSignal:identity.openbox ? identity.signal : null,
           electronPid:
             platform === "win32" ? normalizeElectronPid(electronPid) : null,
         });

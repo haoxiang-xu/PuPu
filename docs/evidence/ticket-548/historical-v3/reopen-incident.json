@@ -1,0 +1,8 @@
+{
+  "default_profile_startup_effects": "NOT_AUDITED",
+  "no_test_prompt_or_further_UI_in_reopened_instance": true,
+  "owned_identity_count": 6,
+  "profile_contents_read_or_modified_by_cleanup": false,
+  "remaining_exact_identity_count": 0,
+  "root_pid": 20466
+}

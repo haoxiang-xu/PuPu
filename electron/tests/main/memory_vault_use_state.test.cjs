@@ -1127,4 +1127,121 @@ describeIfSqlite("memory vault one-time use state machine", () => {
     expect(() => vault.close()).not.toThrow();
     expect(vault.getStatus()).toMatchObject({ ok: true, available: false });
   });
+  test("OpenBox records only a closed outcome before writing the receipt", async () => {
+    const executor = jest.fn(async () => ({ version:1, ok:true, sink_kind:SINK_KIND, result:{exit_category:"nonzero",returncode:2,stdout:"private-output",stderr:"private-error",stdout_truncated:false,stderr_truncated:false} }));
+    const vault = makeVault({confirmUse:async()=>true,sinkExecutors:{[SINK_KIND]:providerFor(executor)}});
+    const stored=seed(vault);
+    const audit={command:"printf safe",cwd:"/tmp",secret_fields:["TOKEN"]};
+    const identity=preparePayload({handles:[{field:"TOKEN",handle:stored.handle}],audit_arguments:audit});
+    const prepared=vault.prepareUseIntent(identity), binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding);
+    expect(vault.registerOpenboxUseIntent({binding,audit_arguments:audit})).toEqual({kind:"shell",command:"printf safe",cwd:"/tmp",secret_fields:["TOKEN"]});
+    await vault.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true});
+    const response=await vault.executeUseIntent(executePayload(prepared,identity));
+    expect(response.result).toEqual({outcome:"failed"});
+    const db=rawDb(); const rows=db.prepare("SELECT result_json FROM vault_use_receipts").all(); db.close();
+    expect(JSON.stringify(rows)).not.toContain("private-output");
+  });
+
+  test("OpenBox success waits for owned worker drain before recording a receipt", async () => {
+    const draining = deferred(), started = deferred();
+    const provider = { prepare: jest.fn(async () => ({
+      execute: jest.fn(async () => ({ version: 1, ok: true, sink_kind: SINK_KIND,
+        result: { exit_category: "success", returncode: 0, stdout: "", stderr: "", stdout_truncated: false, stderr_truncated: false } })),
+      abort: jest.fn(() => true),
+      awaitDrained: jest.fn(() => { started.resolve(); return draining.promise; }),
+    })) };
+    const vault = makeVault({ confirmUse: async () => true, sinkExecutors: { [SINK_KIND]: provider } });
+    const stored = seed(vault), audit = { command: "printf safe", cwd: "/tmp", secret_fields: ["TOKEN"] };
+    const identity = preparePayload({ handles: [{ field: "TOKEN", handle: stored.handle }], audit_arguments: audit });
+    const prepared = vault.prepareUseIntent(identity), binding = bindingPayload(prepared, identity);
+    vault.bindPreparedUseIntent(binding);
+    vault.registerOpenboxUseIntent({ binding, audit_arguments: audit });
+    await vault.confirmBoundUseIntent({ interactionId: binding.interaction_id, rendererApproved: true });
+    let settled = false;
+    const execution = vault.executeUseIntent(executePayload(prepared, identity)).finally(() => { settled = true; });
+    await started.promise;
+    expect(settled).toBe(false);
+    const before = rawDb();
+    expect(before.prepare("SELECT COUNT(*) AS count FROM vault_use_receipts").get().count).toBe(0);
+    before.close();
+    draining.resolve();
+    const response = await execution;
+    expect(response.result).toEqual({ outcome: "success" });
+  });
+
+  test("OpenBox execution deadline aborts and records unknown without retry", async () => {
+    const pending=deferred(), abort=jest.fn(()=>true), drain=jest.fn(async()=>{});
+    const provider={prepare:jest.fn(async()=>({execute:jest.fn(()=>pending.promise),abort,awaitDrained:drain}))};
+    const vault=makeVault({confirmUse:async()=>true,sinkExecutors:{[SINK_KIND]:provider}});
+    const stored=seed(vault), audit={command:"printf safe",cwd:"/tmp",secret_fields:["TOKEN"]};
+    const identity=preparePayload({handles:[{field:"TOKEN",handle:stored.handle}],audit_arguments:audit});
+    const prepared=vault.prepareUseIntent(identity), binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding); vault.registerOpenboxUseIntent({binding,audit_arguments:audit});
+    await vault.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true});
+    jest.useFakeTimers();
+    try {
+      const execution=vault.executeUseIntent(executePayload(prepared,identity));
+      const outcome=execution.then(()=>null,error=>error.code);
+      await Promise.resolve(); await Promise.resolve();
+      jest.advanceTimersByTime(64001);
+      expect(await outcome).toBe('vault_use_indeterminate');
+      expect(abort).toHaveBeenCalled(); expect(drain).toHaveBeenCalled();
+      expect(provider.prepare).toHaveBeenCalledTimes(1);
+    } finally { jest.useRealTimers(); }
+  });
+
+  test("OpenBox rejects altered audit and timeout never stores stdout", async () => {
+    const executor=jest.fn(async()=>({version:1,ok:true,sink_kind:SINK_KIND,result:{exit_category:"timeout",returncode:null,stdout:"untrusted-private",stderr:"",stdout_truncated:false,stderr_truncated:false}}));
+    const vault=makeVault({confirmUse:async()=>true,sinkExecutors:{[SINK_KIND]:providerFor(executor)}});
+    const stored=seed(vault), audit={command:"printf safe",cwd:"/tmp",secret_fields:["TOKEN"]};
+    const identity=preparePayload({handles:[{field:"TOKEN",handle:stored.handle}],audit_arguments:audit});
+    const prepared=vault.prepareUseIntent(identity), binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding);
+    expect(()=>vault.registerOpenboxUseIntent({binding,audit_arguments:{...audit,command:"changed"}})).toThrow();
+    vault.registerOpenboxUseIntent({binding,audit_arguments:audit});
+    await vault.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true});
+    await expectCode(()=>vault.executeUseIntent(executePayload(prepared,identity)),"vault_use_indeterminate");
+    const db=rawDb(); const rows=db.prepare("SELECT status,result_json FROM vault_use_receipts").all(); db.close();
+    expect(JSON.stringify(rows)).not.toContain("untrusted-private");
+    expect(rows[0].status).toBe("indeterminate");
+  });
+
+  test("OpenBox registered intent cannot fall back to ordinary Vault confirmation after restart", async () => {
+    const vault=makeVault({confirmUse:async()=>true}); const stored=seed(vault);
+    const audit={command:"echo safe",cwd:"/tmp",secret_fields:["TOKEN"]};
+    const identity=preparePayload({handles:[{field:"TOKEN",handle:stored.handle}],audit_arguments:audit});
+    const prepared=vault.prepareUseIntent(identity), binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding); vault.registerOpenboxUseIntent({binding,audit_arguments:audit}); vault.close();
+    const reopened=makeVault({confirmUse:async()=>true});
+    await expectCode(()=>reopened.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true}),"vault_intent_conflict");
+  });
+
+  test("native approval after intent expiry cannot mint a grant", async () => {
+    const gate=deferred(); const vault=makeVault({confirmUse:()=>gate.promise});
+    const stored=seed(vault,{grant:false}); const identity=preparePayload({handles:[{field:"TOKEN",handle:stored.handle}]});
+    const prepared=vault.prepareUseIntent(identity), binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding); const decision=vault.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true});
+    const now=jest.spyOn(Date,'now').mockReturnValue(prepared.expires_at+1);
+    try { gate.resolve(true); await expectCode(()=>decision,'vault_intent_conflict'); } finally { now.mockRestore(); }
+    const db=rawDb(); const rows=db.prepare('SELECT grant_id FROM vault_grants').all(); db.close(); expect(rows).toHaveLength(0);
+  });
+
+  test("OpenBox MCP READY after expiry cannot claim or decrypt", async () => {
+    const gate=deferred(), storage=makeSafeStorage();
+    const provider={prepare:jest.fn(()=>gate.promise)};
+    const vault=makeVault({safeStorage:storage,confirmUse:async()=>true,sinkExecutors:{mcp_schema_secret:provider}});
+    const stored=seed(vault,{sinkKind:'mcp_schema_secret'});
+    const audit={toolkit_id:'mcp.fixture',tool_name:'send',secret_fields:['password'],openbox_config_fingerprint:'a'.repeat(64)};
+    const identity=preparePayload({sink_kind:'mcp_schema_secret',handles:[{field:'password',handle:stored.handle}],audit_arguments:audit});
+    const prepared=vault.prepareUseIntent(identity),binding=bindingPayload(prepared,identity);
+    vault.bindPreparedUseIntent(binding);vault.registerOpenboxUseIntent({binding,audit_arguments:audit});
+    await vault.confirmBoundUseIntent({interactionId:binding.interaction_id,rendererApproved:true});
+    const execution=vault.executeUseIntent(executePayload(prepared,identity));
+    const now=jest.spyOn(Date,'now').mockReturnValue(prepared.expires_at+1);
+    try { gate.resolve({execute:jest.fn(),abort:jest.fn(),awaitDrained:jest.fn(async()=>{})}); await expectCode(()=>execution,'vault_intent_conflict'); }
+    finally {now.mockRestore();}
+    expect(storage.decryptString).not.toHaveBeenCalled();
+  });
+
 });

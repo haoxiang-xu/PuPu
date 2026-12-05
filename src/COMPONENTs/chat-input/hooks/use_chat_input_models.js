@@ -89,6 +89,16 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
     ),
   );
 
+  useEffect(() => {
+    const match = /^openbox(?:-model)?:(codex|claude)(?::|$)/.exec(selected_model_id || "");
+    if (!match) return;
+    setCollapsedGroups(previous => {
+      const next = Object.fromEntries(Object.keys(previous).map(key => [key, true]));
+      next[`cli:${match[1]}`] = false;
+      return next;
+    });
+  }, [selected_model_id]);
+
   const ollamaProviderModels = model_catalog?.providers?.ollama;
   const openaiProviderModels = model_catalog?.providers?.openai;
   const anthropicProviderModels = model_catalog?.providers?.anthropic;
@@ -144,6 +154,8 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
             : [],
         },
         custom_provider_groups: configuredProviders.customGroups,
+        cli_engines: model_catalog?.cliEngines,
+        cli_models_by_engine: model_catalog?.cliModelsByEngine,
         collapsed_groups: collapsedGroups,
       }),
     [
@@ -154,6 +166,8 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
       geminiProviderModels,
       collapsedGroups,
       configuredProviders,
+      model_catalog?.cliEngines,
+      model_catalog?.cliModelsByEngine,
     ],
   );
 
