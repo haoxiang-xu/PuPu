@@ -2939,10 +2939,6 @@
       "all": "tutti",
       "all_hint": "Tutti nella stanza ({count})"
     },
-    "claim": {
-      "held": "{name} se ne occupa",
-      "working": "{name} ci sta lavorando"
-    },
     "status": {
       "more": "Mostra altro",
       "less": "Mostra meno"

@@ -2939,10 +2939,6 @@
       "all": "all",
       "all_hint": "Everyone in the room ({count})"
     },
-    "claim": {
-      "held": "{name} took this",
-      "working": "{name} is on it"
-    },
     "status": {
       "more": "Show more",
       "less": "Show less"

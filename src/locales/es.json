@@ -2939,10 +2939,6 @@
       "all": "todos",
       "all_hint": "Todos en la sala ({count})"
     },
-    "claim": {
-      "held": "{name} lo tomó",
-      "working": "{name} está en ello"
-    },
     "status": {
       "more": "Mostrar más",
       "less": "Mostrar menos"

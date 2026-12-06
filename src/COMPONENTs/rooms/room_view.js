@@ -129,24 +129,6 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
   };
 };
 
-/* Under an owner message agents settle by claiming (#556 BC-007): who took
-   it on. Nothing else goes under the owner's bubble but its time and
-   reactions: no per-agent list, no "nobody took this" prompt (an @ is how
-   the owner reaches an agent that is not listening). */
-const ClaimLine = ({ claim, membersById }) => {
-  const c = useRoomPalette();
-  const { t } = useTranslation();
-  if (claim && claim.state !== "done") {
-    const name = membersById[claim.holderId]?.display_name || t("rooms.unknown_member");
-    return (
-      <div data-testid="room-claim" data-claim-state={claim.state} style={{ fontSize: 11, color: statusColor(claim.state === "working" ? "busy" : "good", c.isDark), marginTop: 2 }}>
-        {t(`rooms.claim.${claim.state}`, { name })}
-      </div>
-    );
-  }
-  return null;
-};
-
 /* A start report (kind status) is a heads-up, not the answer: smaller, two
    lines at most until opened. */
 const STATUS_CLAMP_CHARS = 120;
@@ -182,7 +164,7 @@ const StatusText = ({ item }) => {
   );
 };
 
-const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, claim }) => {
+const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen }) => {
   const c = useRoomPalette();
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
@@ -276,7 +258,6 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           {slot.loose}
         </div>
       </div>
-      <ClaimLine claim={claim} membersById={membersById} />
     </div>
   );
 });
@@ -708,7 +689,6 @@ const RoomView = ({ room, active }) => {
     ),
   );
   const reactionsBySeq = useStableBySeq(feed.reactions);
-  const claimsBySeq = useStableBySeq(feed.claims.claims);
   const activeMembers = feed.members.filter((m) => m.status === "active");
   const agents = activeMembers.filter((m) => m.kind === "agent");
   const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
@@ -951,7 +931,6 @@ const RoomView = ({ room, active }) => {
                     reacting={reacting}
                     reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
                     pickerOpen={item.seq != null && pickerSeq === item.seq}
-                    claim={item.seq != null ? claimsBySeq[item.seq] : null}
                   />
                 );
               }

@@ -1076,7 +1076,7 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
   };
 
-  test("a claimed owner message says who took it, and who is working on it", async () => {
+  test("a claimed owner message shows no line about who took it: the agent's reactions say it", async () => {
     const now = Date.now();
     await mount({
       members: [owner, codex, claude],
@@ -1088,10 +1088,9 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
         msg(5, "mem_l", "1. read 2. fix", { kind: "status", reply_to: 3 }, now),
       ],
     });
-    const claims = await screen.findAllByTestId("room-claim");
-    expect(claims.map((c) => c.getAttribute("data-claim-state"))).toEqual(["held", "working"]);
-    expect(claims[0].textContent).toContain("Codex");
-    expect(claims[1].textContent).toContain("Claude");
+    await screen.findByText("and the docs?");
+    expect(screen.queryByTestId("room-claim")).toBeNull();
+    expect(screen.queryByText(/took this|is on it/)).toBeNull();
     expect(screen.queryByTestId("room-no-taker")).toBeNull();
   });
 

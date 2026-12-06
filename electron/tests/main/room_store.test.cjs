@@ -476,6 +476,9 @@ describeIfSqlite("room store (#556 S1)", () => {
     // Restart: the stored reaction makes a repeat a no-op, a removal a change.
     expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "👍" }).changed).toBe(false);
     expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "👍", on: false }).changed).toBe(true);
+    // The skill's "on it" reaction (v5) is one emoji with its variation selector.
+    expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "🛠️" }).changed).toBe(true);
+    expect(store.react(room.room_id, codex.member_id, { seq: msg, emoji: "🛠️", on: false }).changed).toBe(true);
     const many = ["😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "😉", "😊"];
     for (const emoji of many) store.react(room.room_id, codex.member_id, { seq: msg, emoji });
     expect(() => store.react(room.room_id, codex.member_id, { seq: msg, emoji: "🎉" })).toThrow(

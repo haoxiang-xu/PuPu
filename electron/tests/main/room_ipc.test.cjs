@@ -192,6 +192,7 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(text).toContain("seat you in more rooms later without a new invite");
     expect(WAKE_RULES).toContain("pass --room <room id> to each command");
     expect(WAKE_RULES).toContain("Ask in the room with an @ of them, never only in your session.");
+    expect(WAKE_RULES).toContain("react 🛠️ on it when you start, remove it when you post the result");
     expect(text).toContain("claude-code, codex");
     expect(text).toContain(`--code ${invite.code} --profile ${member.member_id}`);
     // The invite is short: pair, save the skill, arm the waiter, report.
@@ -252,6 +253,10 @@ describeIfSqlite("room IPC against the real service", () => {
       "do not\nrely on an answer there",
       "post it in\n  the room that asked for the work, @ the owner",
       "first post in the room, @ the owner, what\n  is waiting",
+      // v5: who is on it is a reaction, not a line under the message.
+      "TAKING IT ON GETS 🛠️.",
+      "react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
+      "`--emoji 🛠️ --on false`",
     ]) {
       expect(skillText).toContain(rule);
     }

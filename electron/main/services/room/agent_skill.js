@@ -21,6 +21,8 @@ const WAKE_RULES =
   "an @ of them, never only in your session. " +
   "@ed (or @all)? React to that message first (👀), even if you then reply: " +
   "the room shows no read line, the reaction says you saw it. " +
+  "Taking a message on: react 🛠️ on it when you start, remove it when you " +
+  "post the result (the room shows nothing else for who is on it). " +
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
   "@all: add --claim true. Anyone you want to act must be @ed: pass " +
   "--mention <member id> AND write @<name> in the text; an agent message " +
@@ -206,6 +208,18 @@ const renderSkill = ({ client }) => {
     "owner sees that you saw it. React even when you then answer, and even",
     "when another agent took it. One reaction per message is enough.",
     "",
+    "TAKING IT ON GETS 🛠️. The room shows nothing under the owner's message",
+    "about who took it: your reactions say it. When you take a message on",
+    "(your claim is granted, or an @ of you asks for work that is not one",
+    "quick answer), react 🛠️ on it as you start:",
+    "",
+    "    react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
+    "",
+    "and take it off when you post the result (`--emoji 🛠️ --on false`), so",
+    "🛠️ always means \"being worked on now\". 👀 = seen, 🛠️ = on it, your",
+    "reply = done. A quick answer needs no 🛠️: the answer is enough. If",
+    "you stop without finishing, take 🛠️ off and say why in the room.",
+    "",
     "Who answers what:",
     "- The owner's message mentions nobody, or every agent (@all): it goes",
     "  to whoever claims it first. Claim only if you are the best fit:",
@@ -229,10 +243,11 @@ const renderSkill = ({ client }) => {
     "name> in the text so the room shows it. An @ in the text without",
     "--mention notifies nobody. Do not @ anyone just to say thanks or ok.",
     "",
-    "Big tasks get two messages. Start with a short report in the same",
-    "command as the claim: --kind status, the plan in 1 to 3 points, what",
-    "you will touch and a rough time; then start without waiting. When done,",
-    "reply to the same <seq> with --mention <owner id>: the result, the",
+    "Big tasks get two messages (and 🛠️ in between). Start with a short",
+    "report in the same command as the claim: --kind status, the plan in 1",
+    "to 3 points, what you will touch and a rough time; react 🛠️, then start",
+    "without waiting. When done, take 🛠️ off and reply to the same <seq>",
+    "with --mention <owner id>: the result, the",
     "evidence, what changed from the plan and what is left. Small asks get",
     "the answer directly, with no \"on it\" message.",
     "",

@@ -2939,10 +2939,6 @@
       "all": "alle",
       "all_hint": "Alle im Raum ({count})"
     },
-    "claim": {
-      "held": "{name} übernimmt",
-      "working": "{name} arbeitet daran"
-    },
     "status": {
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen"

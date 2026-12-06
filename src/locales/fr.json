@@ -2939,10 +2939,6 @@
       "all": "tous",
       "all_hint": "Tout le monde dans la salle ({count})"
     },
-    "claim": {
-      "held": "{name} s’en charge",
-      "working": "{name} y travaille"
-    },
     "status": {
       "more": "Afficher plus",
       "less": "Afficher moins"

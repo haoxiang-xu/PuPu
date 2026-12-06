@@ -2939,10 +2939,6 @@
       "all": "全員",
       "all_hint": "ルームの全員（{count}）"
     },
-    "claim": {
-      "held": "{name} が担当",
-      "working": "{name} が対応中"
-    },
     "status": {
       "more": "もっと見る",
       "less": "閉じる"

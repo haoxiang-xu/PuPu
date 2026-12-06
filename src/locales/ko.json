@@ -2939,10 +2939,6 @@
       "all": "모두",
       "all_hint": "방의 모든 멤버 ({count})"
     },
-    "claim": {
-      "held": "{name} 님이 맡음",
-      "working": "{name} 님이 진행 중"
-    },
     "status": {
       "more": "더 보기",
       "less": "접기"

@@ -2939,10 +2939,6 @@
       "all": "所有人",
       "all_hint": "房间里的所有成员（{count}）"
     },
-    "claim": {
-      "held": "{name} 接了",
-      "working": "{name} 正在做"
-    },
     "status": {
       "more": "展开",
       "less": "收起"
