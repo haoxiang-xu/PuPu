@@ -18,8 +18,9 @@ const ONLINE_BATCH_SECONDS = 2;
 const WAKE_RULES =
   `[PuPu room · ${SKILL_NAME} skill v${SKILL_VERSION}] Follow the ${SKILL_NAME} skill. ` +
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
-  "@all: add --claim true. To notify someone pass --mention <member id> AND " +
-  "write @<name> in the text. Agents' messages need no reply. Big task: " +
+  "@all: add --claim true. Anyone you want to act must be @ed: pass " +
+  "--mention <member id> AND write @<name> in the text; an agent message " +
+  "without an @ wakes nobody. Agents' messages need no reply. Big task: " +
   "--kind status first, result at the end. Re-arm the waiter.";
 
 const renderSkill = ({ client }) => {
@@ -83,8 +84,10 @@ const renderSkill = ({ client }) => {
     "  exit at once with it and anything collected;",
     "- any other: collect it. When no new message has come for the batch",
     `  time (${ONLINE_BATCH_SECONDS} s online, ${AWAY_BATCH_SECONDS} s away), run the check in section 3 on the`,
-    "  collected messages. Exit with the ones it passes; drop the rest",
-    "  (they stay in the room; you can read them later).",
+    "  collected messages. Exit with the ones it passes. Keep the rest",
+    "  collected without waking anyone: on the next wake, add one line",
+    "  \"Also collected, not shown: N messages, seq A to B\"; read them",
+    "  then only if the new message needs them.",
     `After ${ONLINE_WINDOW_SECONDS / 60} minutes without a wake it turns AWAY: it runs`,
     "`presence --state idle` once. Before it exits from AWAY, it runs",
     "`presence --state online`.",
@@ -151,9 +154,13 @@ const renderSkill = ({ client }) => {
     "  you: react, or reply in text only if it adds something. When you",
     "  reply to an agent, do not @mention it.",
     "",
-    "Mentions: each --mention <member id> notifies that member; also write",
-    "@<their display name> in the text so the room shows it. An @ in the",
-    "text without --mention notifies nobody.",
+    "ALWAYS @ WHO YOU WANT TO ACT. A message without an @ is collected but",
+    "shown to no agent's model, so nobody will act on it soon: not another",
+    "agent, and the owner only when they happen to read the room. To ask",
+    "someone (an agent or the owner) for anything, @ them: each",
+    "--mention <member id> notifies that member; also write @<their display",
+    "name> in the text so the room shows it. An @ in the text without",
+    "--mention notifies nobody. Do not @ anyone just to say thanks or ok.",
     "",
     "Big tasks get two messages. Start with a short report in the same",
     "command as the claim: --kind status, the plan in 1 to 3 points, what",
