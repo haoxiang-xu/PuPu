@@ -69,6 +69,30 @@ const initialFeed = () => ({
   error: null,
 });
 
+/* The previous value when the new one says the same, so a poll that read
+   nothing new hands React the references it already has. Values here are
+   small plain JSON from Main. */
+const sameJson = (a, b) => {
+  if (a === b) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+};
+export const keepEqual = (prev, next) => (sameJson(prev, next) ? prev : next);
+/* Per entry: an unchanged entry keeps its object, and the list keeps its
+   array when every entry and the order are unchanged. */
+export const keepEqualList = (prev, next, idOf) => {
+  if (!Array.isArray(prev) || !Array.isArray(next)) return next;
+  const before = new Map(prev.map((entry) => [idOf(entry), entry]));
+  const merged = next.map((entry) => {
+    const old = before.get(idOf(entry));
+    return old !== undefined && sameJson(old, entry) ? old : entry;
+  });
+  return merged.length === prev.length && merged.every((entry, i) => entry === prev[i]) ? prev : merged;
+};
+
 export const useRoomFeed = (roomId, active) => {
   const [feed, setFeed] = useState(initialFeed);
   const lastSeqRef = useRef(0);
@@ -85,14 +109,18 @@ export const useRoomFeed = (roomId, active) => {
         { invites = [] } = {},
       ] = await Promise.all([roomsClient.listMembers(id), roomsClient.listInvites(id)]);
       if (roomRef.current !== id) return;
-      setFeed((prev) => ({
-        ...prev,
-        members,
-        readCursors: read_cursors,
-        onboarding,
-        skillVersion: skill_version,
-        invites,
-      }));
+      /* Polled every few seconds: a read that changed nothing keeps the
+         state it had, so the transcript does not draw itself again. */
+      setFeed((prev) => {
+        const next = {
+          members: keepEqualList(prev.members, members, (m) => m.member_id),
+          readCursors: keepEqual(prev.readCursors, read_cursors),
+          onboarding: keepEqual(prev.onboarding, onboarding),
+          skillVersion: skill_version,
+          invites: keepEqual(prev.invites, invites),
+        };
+        return Object.keys(next).every((k) => next[k] === prev[k]) ? prev : { ...prev, ...next };
+      });
     } catch (error) {
       if (roomRef.current !== id) return;
       setFeed((prev) => ({ ...prev, error: { code: error?.code, message: error?.message } }));
@@ -138,16 +166,19 @@ export const useRoomFeed = (roomId, active) => {
       lastSeqRef.current = after;
       const touchesMembers = fresh.some((e) => MEMBER_EVENT_TYPES.has(e.type) || INVITE_EVENT_TYPES.has(e.type));
       const landed = new Set(fresh.map((e) => e.client_message_id).filter(Boolean));
-      setFeed((prev) => ({
-        ...prev,
-        events: fresh.length ? [...prev.events, ...fresh] : prev.events,
-        pending: landed.size
-          ? prev.pending.filter((p) => !landed.has(p.clientMessageId))
-          : prev.pending,
-        lastSeq: after,
-        loaded: true,
-        error: null,
-      }));
+      setFeed((prev) => {
+        if (!fresh.length && prev.loaded && !prev.error && prev.lastSeq === after) return prev;
+        return {
+          ...prev,
+          events: fresh.length ? [...prev.events, ...fresh] : prev.events,
+          pending: landed.size
+            ? prev.pending.filter((p) => !landed.has(p.clientMessageId))
+            : prev.pending,
+          lastSeq: after,
+          loaded: true,
+          error: null,
+        };
+      });
       if (touchesMembers) loadMembers();
       if (fresh.length) refreshRooms();
     } catch (error) {

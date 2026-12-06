@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
@@ -30,7 +30,7 @@ import {
   mentionReadState,
   mentionsInText,
 } from "./room_transcript";
-import { useRoomFeed } from "./use_room_feed";
+import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
@@ -52,16 +52,24 @@ const REACT_ERRORS = {
 };
 const TEXT_LIMIT_BYTES = 32 * 1024;
 
+/* One formatter for every row: toLocaleTimeString builds a new one per
+   call, which a few hundred rows feel on each draw. */
+let timeFormat = null;
 const formatTime = (ms) => {
   if (!Number.isFinite(ms)) return "";
   try {
-    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (!timeFormat) timeFormat = new Intl.DateTimeFormat([], { hour: "2-digit", minute: "2-digit" });
+    return timeFormat.format(new Date(ms));
   } catch {
     return "";
   }
 };
 
-const SystemLine = ({ item }) => {
+/* Rows the window cannot see skip layout and paint (a resize relays out
+   only what shows); a row keeps the height it last had while off screen. */
+const ROW_VISIBILITY = { contentVisibility: "auto", containIntrinsicSize: "auto 80px" };
+
+const SystemLine = memo(({ item }) => {
   const c = useRoomPalette();
   return (
     <div
@@ -74,6 +82,7 @@ const SystemLine = ({ item }) => {
         fontSize: 12,
         color: item.tone ? statusColor(item.tone, c.isDark) : c.muted,
         padding: "2px 0",
+        ...ROW_VISIBILITY,
       }}
     >
       <span style={{ flex: 1, height: 1, background: c.hairline }} />
@@ -83,7 +92,7 @@ const SystemLine = ({ item }) => {
       <span style={{ flex: 1, height: 1, background: c.hairline }} />
     </div>
   );
-};
+});
 
 const KindTag = ({ kind }) => {
   const { t } = useTranslation();
@@ -96,11 +105,10 @@ const KindTag = ({ kind }) => {
    chips, and the hover action that opens the picker. With chips, the action
    follows them on their row; without, the row places it itself (`loose`).
    A send Main has not logged yet has no seq, so it cannot be reacted to. */
-const useReactionSlot = ({ item, reacting }) => {
+const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
   if (!canReact) return { rowProps, chips: null, loose: null, active: hover };
-  const pickerOpen = reacting.pickerSeq === item.seq;
   const addButton = (
     <ReactionAddButton
       visible={hover}
@@ -108,12 +116,12 @@ const useReactionSlot = ({ item, reacting }) => {
       onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
     />
   );
-  const hasChips = Boolean(reacting.reactions[item.seq]?.length);
+  const hasChips = Boolean(reactions?.length);
   return {
     rowProps,
     chips: hasChips ? (
       <ReactionChips
-        reactions={reacting.reactions[item.seq]}
+        reactions={reactions}
         ownerId={reacting.ownerId}
         membersById={reacting.membersById}
         onToggle={(emoji, on) => reacting.onReact(item.seq, emoji, on)}
@@ -198,10 +206,10 @@ const StatusText = ({ item }) => {
   );
 };
 
-const OwnerMessage = ({ item, readCursors, membersById, reacting, claim, noTaker, onHandTo }) => {
+const OwnerMessage = memo(({ item, readCursors, membersById, reacting, reactions, pickerOpen, claim, noTaker, onHandTo }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  const slot = useReactionSlot({ item, reacting });
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
   const reads = mentionReadState({ item, readCursors, membersById });
   /* While the send morph flies into this bubble it hides the bubble; the
@@ -239,6 +247,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting, claim, noTaker
         flexDirection: "column",
         alignItems: "flex-end",
         marginTop: item.grouped ? -12 : 0,
+        ...ROW_VISIBILITY,
       }}
     >
       <div style={{ position: "relative", maxWidth: "78%" }}>
@@ -302,14 +311,14 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting, claim, noTaker
       <ClaimLine claim={claim} noTaker={noTaker} membersById={membersById} onHandTo={(agent) => onHandTo(agent, item)} />
     </div>
   );
-};
+});
 
-const MemberMessage = ({ item, reacting }) => {
+const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
   const c = useRoomPalette();
   const sender = item.sender;
-  const slot = useReactionSlot({ item, reacting });
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   return (
-    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0 }}>
+    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
       <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
@@ -343,7 +352,7 @@ const MemberMessage = ({ item, reacting }) => {
       </div>
     </div>
   );
-};
+});
 
 /* The room's composer is the chat's own ChatInput, with no attach panel and
    no "/" commands: a room takes text only. "@" opens the same palette "/"
@@ -613,6 +622,76 @@ const RoomMembersChip = ({
   );
 };
 
+/* Two transcript items say the same: every field equal, lists entry by
+   entry. The sender is a member object, which the feed keeps while the
+   member is unchanged. */
+const sameItem = (a, b) => {
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  return keys.every((k) => {
+    const x = a[k];
+    const y = b[k];
+    if (x === y) return true;
+    return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => v === y[i]);
+  });
+};
+
+/* The transcript is rebuilt from the whole log when anything lands; an item
+   that did not change keeps its object, so its row (memoized) is not drawn
+   again. Only the new and changed rows render. */
+export const useStableItems = (items) => {
+  const prevRef = useRef(new Map());
+  return useMemo(() => {
+    const prev = prevRef.current;
+    const next = items.map((item) => {
+      const old = prev.get(item.key);
+      return old && sameItem(old, item) ? old : item;
+    });
+    prevRef.current = new Map(next.map((item) => [item.key, item]));
+    return next;
+  }, [items]);
+};
+
+/* The members as the transcript draws them. An agent's last_seen_at moves
+   on every poll it makes, but a row only asks whether it is null (has it
+   ever joined); a member whose other fields and that answer are unchanged
+   keeps its object, so a poll does not redraw every row it wrote. Whatever
+   shows the time itself reads feed.members. */
+const sameForRows = (a, b) => {
+  if (a === b) return true;
+  if ((a.last_seen_at == null) !== (b.last_seen_at == null)) return false;
+  const { last_seen_at: _a, ...restA } = a;
+  const { last_seen_at: _b, ...restB } = b;
+  return JSON.stringify(restA) === JSON.stringify(restB);
+};
+export const useRowMembers = (members) => {
+  const prevRef = useRef([]);
+  return useMemo(() => {
+    const prev = prevRef.current;
+    const before = new Map(prev.map((m) => [m.member_id, m]));
+    const merged = members.map((m) => {
+      const old = before.get(m.member_id);
+      return old && sameForRows(old, m) ? old : m;
+    });
+    const next = merged.length === prev.length && merged.every((m, i) => m === prev[i]) ? prev : merged;
+    prevRef.current = next;
+    return next;
+  }, [members]);
+};
+
+/* { seq: value } rebuilt from the log; an entry that says the same as
+   before keeps its value, for the same reason. */
+const useStableBySeq = (record) => {
+  const prevRef = useRef({});
+  return useMemo(() => {
+    const prev = prevRef.current;
+    const next = {};
+    for (const key of Object.keys(record)) next[key] = keepEqual(prev[key], record[key]);
+    prevRef.current = next;
+    return next;
+  }, [record]);
+};
+
 const RoomView = ({ room, active }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -649,14 +728,19 @@ const RoomView = ({ room, active }) => {
     return () => ro.disconnect();
   }, [room?.room_id]);
 
+  const rowMembers = useRowMembers(feed.members);
   const membersById = useMemo(
-    () => Object.fromEntries(feed.members.map((m) => [m.member_id, m])),
-    [feed.members],
+    () => Object.fromEntries(rowMembers.map((m) => [m.member_id, m])),
+    [rowMembers],
   );
-  const items = useMemo(
-    () => buildTranscript({ events: feed.events, pending: feed.pending, members: feed.members, t }),
-    [feed.events, feed.pending, feed.members, t],
+  const items = useStableItems(
+    useMemo(
+      () => buildTranscript({ events: feed.events, pending: feed.pending, members: rowMembers, t }),
+      [feed.events, feed.pending, rowMembers, t],
+    ),
   );
+  const reactionsBySeq = useStableBySeq(feed.reactions);
+  const claimsBySeq = useStableBySeq(feed.claims.claims);
   const activeMembers = feed.members.filter((m) => m.status === "active");
   const agents = activeMembers.filter((m) => m.kind === "agent");
   const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
@@ -713,6 +797,19 @@ const RoomView = ({ room, active }) => {
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
     // Reactions and the typing row grow the foot of the list too.
   }, [items.length, feed.events.length, feed.typing.length, composerHeight]);
+  /* A resize rewraps every message: the list grows or shrinks under a
+     reader who was at the bottom, and stays there with them. */
+  useEffect(() => {
+    const el = scrollRef.current;
+    const column = columnRef.current;
+    if (!el || !column || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => {
+      if (stickRef.current) el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    ro.observe(column);
+    return () => ro.disconnect();
+  }, [room?.room_id]);
 
   /* #561's send morph, as a chat plays it: the composer's box becomes the
      owner's new bubble while the transcript glides up. Called after the
@@ -750,9 +847,19 @@ const RoomView = ({ room, active }) => {
     roomsClient.ensureBridge().catch(() => {});
   }, [active, room?.room_id]);
 
+  const viewSizeRef = useRef(null);
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el) return;
+    /* A scroll that comes with a new view size is the browser keeping its
+       place through a resize, not the reader leaving the bottom. */
+    const size = `${el.clientWidth}x${el.clientHeight}`;
+    const resized = viewSizeRef.current !== null && viewSizeRef.current !== size;
+    viewSizeRef.current = size;
+    if (resized && stickRef.current) {
+      el.scrollTop = el.scrollHeight;
+      return;
+    }
     stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     setAtBottom(stickRef.current);
     // The picker is pinned to where its bubble was; scrolling leaves it.
@@ -774,7 +881,8 @@ const RoomView = ({ room, active }) => {
 
   /* Hands an owner message nobody took to one agent: an @ that replies to
      it and quotes it, so even an agent woken only by @s knows the ask. */
-  const onHandTo = async (agent, item) => {
+  const handToRef = useRef(null);
+  handToRef.current = async (agent, item) => {
     stickRef.current = true;
     const quote = item.text.length > 80 ? `${item.text.slice(0, 80)}…` : item.text;
     try {
@@ -787,6 +895,8 @@ const RoomView = ({ room, active }) => {
       setReactError(error?.message || t("rooms.composer.send_failed"));
     }
   };
+  // One function for every row, so a memoized row is not drawn again for it.
+  const onHandTo = useCallback((agent, item) => handToRef.current(agent, item), []);
 
   /* Reactions: one picker for the room, opened from a bubble's hover
      action; a refused reaction says why above the composer for a moment. */
@@ -817,23 +927,21 @@ const RoomView = ({ room, active }) => {
     },
     [react, t],
   );
-  const reacting = useMemo(
-    () =>
-      ownerId
-        ? {
-            reactions: feed.reactions,
-            ownerId,
-            membersById,
-            pickerSeq: picker?.open ? picker.seq : null,
-            onReact,
-            onOpenPicker: (seq, rect, align) =>
-              setPicker((prev) =>
-                prev?.open && prev.seq === seq ? { ...prev, open: false } : { seq, rect, align, open: true },
-              ),
-          }
-        : null,
-    [feed.reactions, ownerId, membersById, picker, onReact],
+  /* What every row shares for reactions. A row's own chips and whether its
+     picker is open come as its own props, so a reaction or the picker
+     redraws only the rows it touches. */
+  const onOpenPicker = useCallback(
+    (seq, rect, align) =>
+      setPicker((prev) =>
+        prev?.open && prev.seq === seq ? { ...prev, open: false } : { seq, rect, align, open: true },
+      ),
+    [],
   );
+  const reacting = useMemo(
+    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker } : null),
+    [ownerId, membersById, onReact, onOpenPicker],
+  );
+  const pickerSeq = picker?.open ? picker.seq : null;
   const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
   const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);
 
@@ -923,13 +1031,23 @@ const RoomView = ({ room, active }) => {
                     readCursors={feed.readCursors}
                     membersById={membersById}
                     reacting={reacting}
-                    claim={item.seq != null ? feed.claims.claims[item.seq] : null}
+                    reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
+                    pickerOpen={item.seq != null && pickerSeq === item.seq}
+                    claim={item.seq != null ? claimsBySeq[item.seq] : null}
                     noTaker={noTaker && noTaker.seq === item.seq ? noTaker : null}
                     onHandTo={onHandTo}
                   />
                 );
               }
-              return <MemberMessage key={item.key} item={item} reacting={reacting} />;
+              return (
+                <MemberMessage
+                  key={item.key}
+                  item={item}
+                  reacting={reacting}
+                  reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
+                  pickerOpen={item.seq != null && pickerSeq === item.seq}
+                />
+              );
             })}
             <TypingIndicator memberIds={feed.typing} ownerId={ownerId} membersById={membersById} />
           </div>

@@ -27,7 +27,7 @@ import {
 import RoomMembersPopover from "./room_members_popover";
 import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, isListening, memberAvatar } from "./room_atoms";
 import { lineFace } from "./room_line_face";
-import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
+import { keepEqual, keepEqualList, reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
 const t = (key, vars = {}) =>
   Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
@@ -1319,3 +1319,81 @@ describe("room rules version and the update invite (#556)", () => {
   });
 });
 
+
+describe("a long room stays still while nothing changes (#556)", () => {
+  const agent = { member_id: "mem_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online", last_seen_at: 1 };
+  const host = { member_id: "mem_o", kind: "human", role: "owner", display_name: "Me", status: "active" };
+
+  test("keepEqual and keepEqualList hand back the old references when the read says the same", () => {
+    const before = { mem_c: 3 };
+    expect(keepEqual(before, { mem_c: 3 })).toBe(before);
+    expect(keepEqual(before, { mem_c: 4 })).toEqual({ mem_c: 4 });
+    const list = [host, agent];
+    expect(keepEqualList(list, [{ ...host }, { ...agent }], (m) => m.member_id)).toBe(list);
+    const moved = keepEqualList(list, [{ ...host }, { ...agent, presence: "idle" }], (m) => m.member_id);
+    expect(moved).not.toBe(list);
+    expect(moved[0]).toBe(host);
+    expect(moved[1].presence).toBe("idle");
+  });
+
+  test("polls that read nothing new leave the feed's state as it was", async () => {
+    jest.useFakeTimers();
+    try {
+      const log = [
+        { schema: "pupu.room.v1", room_id: "room_1", seq: 1, event_id: "e1", type: "room.created", payload: { name: "R" }, sender_member_id: "mem_o", created_at: 1 },
+      ];
+      window.roomAPI = {
+        listRooms: jest.fn(async () => ({ rooms: [] })),
+        listMembers: jest.fn(async () => ({ members: [{ ...host }, { ...agent }], read_cursors: { mem_c: 1 } })),
+        listInvites: jest.fn(async () => ({ invites: [] })),
+        listTyping: jest.fn(async () => ({ typing: [] })),
+        readEvents: jest.fn(async (_room, { after }) => {
+          const events = log.filter((e) => e.seq > after);
+          return { events, next_after: events.length ? events.at(-1).seq : after, has_more: false };
+        }),
+      };
+      const { result } = renderHook(() => useRoomFeed("room_1", true));
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      await waitFor(() => expect(result.current.members).toHaveLength(2));
+      const settled = result.current;
+      for (let i = 0; i < 8; i += 1) {
+        await act(async () => {
+          jest.advanceTimersByTime(1500);
+          for (let k = 0; k < 6; k += 1) await Promise.resolve();
+        });
+      }
+      expect(window.roomAPI.readEvents.mock.calls.length).toBeGreaterThan(3);
+      expect(window.roomAPI.listMembers.mock.calls.length).toBeGreaterThan(1);
+      expect(result.current.events).toBe(settled.events);
+      expect(result.current.members).toBe(settled.members);
+      expect(result.current.readCursors).toBe(settled.readCursors);
+      expect(result.current.invites).toBe(settled.invites);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("rows keep their member while only last_seen_at moves, and keep unchanged items", async () => {
+    const { useRowMembers, useStableItems } = await import("./room_view");
+    const members = (seen, presence = "online") => [host, { ...agent, last_seen_at: seen, presence }];
+    const rows = renderHook(({ list }) => useRowMembers(list), { initialProps: { list: members(1) } });
+    const first = rows.result.current;
+    rows.rerender({ list: members(2) });
+    expect(rows.result.current).toBe(first);
+    rows.rerender({ list: members(3, "idle") });
+    expect(rows.result.current).not.toBe(first);
+    expect(rows.result.current[0]).toBe(host);
+    expect(rows.result.current[1].presence).toBe("idle");
+
+    const item = (key, text) => ({ type: "message", key, text, mentionNames: ["Codex"], grouped: false });
+    const items = renderHook(({ list }) => useStableItems(list), { initialProps: { list: [item("a", "hi"), item("b", "yo")] } });
+    const [a, b] = items.result.current;
+    items.rerender({ list: [item("a", "hi"), item("b", "yo!"), item("c", "new")] });
+    expect(items.result.current[0]).toBe(a);
+    expect(items.result.current[1]).not.toBe(b);
+    expect(items.result.current[2].key).toBe("c");
+  });
+});
