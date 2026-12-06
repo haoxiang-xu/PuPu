@@ -171,7 +171,7 @@ describe("goose dev service", () => {
     const run = await service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: { text: "hi" } });
     expect(run.status).toBe("completed");
     const start = requests.find((r) => r.route === "start").body;
-    expect(start.builder.document).toBe(resource.document);
+    expect(start.builder.document).toEqual(resource.document);
     expect(start.builder.definition_digest).toBe(resource.draft_digest);
     expect(start.builder.edit_token).toBe("tok-1");
     expect(start.profile_id).toBe("pupu-goose-dev");
