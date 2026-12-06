@@ -747,13 +747,14 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     const onboarding = () => service.ops.listMembers({ schema: SCHEMA, room_id: room.room_id }).onboarding[codex.member_id] || {};
     const out = path.join(dir, "skills", "pupu-room", "SKILL.md");
     const saved = await cli("skill", "--profile", "codex", "--out", out);
-    expect(saved).toMatchObject({ saved: true, name: "pupu-room", version: 1, path: out });
+    const { SKILL_VERSION } = require("../../main/services/room/agent_skill");
+    expect(saved).toMatchObject({ saved: true, name: "pupu-room", version: SKILL_VERSION, path: out });
     expect(saved.reported.ok).toBe(true);
     const text = fs.readFileSync(out, "utf8");
     expect(text.startsWith("---\nname: pupu-room\n")).toBe(true);
     expect(saved.sha256).toBe(require("crypto").createHash("sha256").update(text).digest("hex"));
     expect(text).not.toMatch(/pupu-agt-/);
-    expect(onboarding().skill_saved).toMatchObject({ value: "v1", by: "agent" });
+    expect(onboarding().skill_saved).toMatchObject({ value: `v${SKILL_VERSION}`, by: "agent" });
     // Without --out it only prints; without --profile it reports nothing.
     expect((await cli("skill")).content).toBe(text);
     expect((await cli("skill", "--out", path.join(dir, "other.md"))).reported).toBeUndefined();

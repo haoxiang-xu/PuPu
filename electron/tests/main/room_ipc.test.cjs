@@ -217,6 +217,10 @@ describeIfSqlite("room IPC against the real service", () => {
       "presence --state online",
       "--heartbeat false",
       "claude -p --model haiku",
+      // v2: un-@ed messages are checked in every state, rules first.
+      "In every\nstate an @ of you wakes you at once",
+      "it names another member and not you",
+      "When unsure, YES.",
       "codex exec --ephemeral",
       "- offline: only an @ wakes it",
       "never pkill or kill by name or pattern",
