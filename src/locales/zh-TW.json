@@ -2817,7 +2817,7 @@
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤銷 {name} 的存取權限",
       "joined": "{name} 已連線",
-      "agent_run": "Agent 已連續發了 {count} 則：在你發言前，它們互相 @ 不會再喚醒對方"
+      "agent_run": "Agent 之間已連著來回 {count} 則，你一直沒插話。為防止互相回覆停不下來，在你再發言前，它們互相 @ 不會喚醒對方"
     },
     "kind": {
       "question": "提問",
