@@ -57,6 +57,8 @@ const initialFeed = () => ({
   readCursors: {},
   /* Each agent's recorded onboarding steps (#556, BC-008). */
   onboarding: {},
+  /* The room rules version agents should run (the current skill). */
+  skillVersion: null,
   invites: [],
   /* Members writing a reply right now (ephemeral, polled from Main). */
   typing: [],
@@ -78,10 +80,19 @@ export const useRoomFeed = (roomId, active) => {
     const id = roomRef.current;
     if (!id) return;
     try {
-      const [{ members = [], read_cursors = {}, onboarding = {} } = {}, { invites = [] } = {}] =
-        await Promise.all([roomsClient.listMembers(id), roomsClient.listInvites(id)]);
+      const [
+        { members = [], read_cursors = {}, onboarding = {}, skill_version = null } = {},
+        { invites = [] } = {},
+      ] = await Promise.all([roomsClient.listMembers(id), roomsClient.listInvites(id)]);
       if (roomRef.current !== id) return;
-      setFeed((prev) => ({ ...prev, members, readCursors: read_cursors, onboarding, invites }));
+      setFeed((prev) => ({
+        ...prev,
+        members,
+        readCursors: read_cursors,
+        onboarding,
+        skillVersion: skill_version,
+        invites,
+      }));
     } catch (error) {
       if (roomRef.current !== id) return;
       setFeed((prev) => ({ ...prev, error: { code: error?.code, message: error?.message } }));

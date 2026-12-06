@@ -2939,12 +2939,21 @@
         "login_item_installed": "재시작 후 자동 복귀",
         "login_item_declined": "재시작 후 복귀 안 함(거절)",
         "answered": "@ 에 한 번 답하기(방에서 한 번 @ 하세요)",
-        "answered_done": "@ 에 답함"
+        "answered_done": "@ 에 답함",
+        "skill_saved_outdated": "스킬 {value} 이(가) 오래됨: 업데이트 필요"
       },
       "by": {
         "pupu": "PuPu 확인",
         "agent": "자체 보고"
       }
+    },
+    "protocol": {
+      "current": "규칙 v{version}(최신)",
+      "outdated": "규칙 v{version}, 최신은 v{current}: 업데이트 초대를 보내세요",
+      "none": "아직 새 규칙을 쓰지 않음(최신 v{current})",
+      "outdated_short": "규칙 v{version} · 업데이트 필요",
+      "none_short": "이전 규칙 · 업데이트 필요",
+      "copy_update": "업데이트 초대 복사"
     }
   },
   "emoji": {

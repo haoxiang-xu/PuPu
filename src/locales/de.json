@@ -2939,12 +2939,21 @@
         "login_item_installed": "Kommt nach Neustart zurück",
         "login_item_declined": "Kommt nach Neustart nicht zurück (abgelehnt)",
         "answered": "Ein @ beantworten (einmal im Raum erwähnen)",
-        "answered_done": "Ein @ beantwortet"
+        "answered_done": "Ein @ beantwortet",
+        "skill_saved_outdated": "Gespeicherter Skill {value} ist veraltet: aktualisieren"
       },
       "by": {
         "pupu": "von PuPu geprüft",
         "agent": "selbst gemeldet"
       }
+    },
+    "protocol": {
+      "current": "Regeln v{version} (aktuell)",
+      "outdated": "Regeln v{version}; aktuell ist v{current}. Schick ihm die Update-Einladung",
+      "none": "Noch nicht auf den neuen Regeln (aktuell v{current})",
+      "outdated_short": "Regeln v{version} · aktualisieren",
+      "none_short": "Alte Regeln · aktualisieren",
+      "copy_update": "Update-Einladung kopieren"
     }
   },
   "emoji": {

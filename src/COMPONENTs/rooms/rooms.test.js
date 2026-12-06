@@ -17,6 +17,7 @@ import {
   AGENT_RUN_LIMIT,
   answeredMentionsFromEvents,
   onboardingChecks,
+  protocolOf,
   buildTranscript,
   claimsFromEvents,
   isClaimableItem,
@@ -1258,6 +1259,71 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
     expect(checks[2].textContent).toContain("self-reported");
     expect(checks[1].textContent).toContain("checked by PuPu");
     expect(checks[4].textContent).toContain("@ it once in the room");
+  });
+});
+
+describe("room rules version and the update invite (#556)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+  const agent = { ...codex, member_id: "mem_a", display_name: "Agent", presence: "online", last_seen_at: 5 };
+
+  test("the version is what the agent reported; none or older is out of date", () => {
+    expect(protocolOf({ skill_saved: { value: "v2" } }, 2)).toEqual({ version: 2, current: 2, outdated: false });
+    expect(protocolOf({ skill_saved: { value: "v1" } }, 2)).toMatchObject({ version: 1, outdated: true });
+    expect(protocolOf({}, 2)).toMatchObject({ version: null, outdated: true });
+    expect(protocolOf({}, null).outdated).toBe(false);
+    const checks = onboardingChecks({ member: agent, steps: { skill_saved: { value: "v1" } }, current: 2 });
+    expect(checks.find((k) => k.id === "skill_saved")).toMatchObject({ done: false, outdated: true });
+  });
+
+  test("an agent behind on the rules says so in the list, and its page copies the update invite", async () => {
+    const issueInvite = jest.fn(async () => ({ invite: { expires_at: Date.now() + 600000 }, code: "pupu-inv-x", instruction: "INVITE" }));
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })), issueInvite };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: jest.fn(async () => {}) }, configurable: true });
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, agent]}
+        invites={[]}
+        onboarding={{ mem_a: { skill_saved: { value: "v1", by: "agent" } } }}
+        skillVersion={2}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("room-member-onboarding").textContent).toBe("Rules v1 · update");
+    fireEvent.click(screen.getByTestId("room-member-row"));
+    const line = screen.getByTestId("room-member-protocol");
+    expect(line.getAttribute("data-outdated")).toBe("true");
+    expect(line.textContent).toBe("Rules v1; the latest is v2. Send it the update invite");
+    const button = await screen.findByTestId("room-member-invite");
+    expect(button.textContent).toBe("Copy the update invite");
+    await act(async () => {
+      fireEvent.click(button);
+    });
+    expect(issueInvite).toHaveBeenCalledWith("room_1", "mem_a", undefined);
+    expect(within(screen.getByTestId("room-onboarding")).getAllByTestId("room-onboarding-check")[2].textContent).toContain("out of date");
+  });
+
+  test("an agent on the latest rules shows its version and needs no button", () => {
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, agent]}
+        invites={[]}
+        onboarding={{ mem_a: { skill_saved: { value: "v2", by: "agent" } } }}
+        skillVersion={2}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByTestId("room-member-row"));
+    expect(screen.getByTestId("room-member-protocol").textContent).toBe("Rules v2 (latest)");
+    expect(screen.queryByTestId("room-member-invite")).toBeNull();
   });
 });
 

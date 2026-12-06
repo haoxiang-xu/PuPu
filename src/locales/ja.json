@@ -2939,12 +2939,21 @@
         "login_item_installed": "再起動後に自動で戻る",
         "login_item_declined": "再起動後は戻らない（辞退）",
         "answered": "@ に一度返信（ルームで一度 @ してください）",
-        "answered_done": "@ に返信済み"
+        "answered_done": "@ に返信済み",
+        "skill_saved_outdated": "スキル {value} は古くなっています：要更新"
       },
       "by": {
         "pupu": "PuPu が確認",
         "agent": "自己申告"
       }
+    },
+    "protocol": {
+      "current": "ルール v{version}（最新）",
+      "outdated": "ルール v{version}、最新は v{current}：更新用の招待を送ってください",
+      "none": "新しいルールをまだ使っていません（最新 v{current}）",
+      "outdated_short": "ルール v{version} · 要更新",
+      "none_short": "古いルール · 要更新",
+      "copy_update": "更新用の招待をコピー"
     }
   },
   "emoji": {

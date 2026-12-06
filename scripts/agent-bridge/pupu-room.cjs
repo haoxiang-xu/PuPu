@@ -27,6 +27,7 @@ const USAGE = `Usage: pupu-room <command> [options]
 Commands:
   hello      --endpoint URL
   pair       --endpoint URL --code CODE --profile NAME [--name CLIENT] [--platform P]
+             [--replace true]
   whoami     --profile NAME
   members    --profile NAME
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
@@ -277,10 +278,15 @@ const commands = {
     const code = requireOption(options, "code");
     const profileName = requireOption(options, "profile");
     const file = profilePath(profileName);
-    if (fs.existsSync(file)) {
+    // --replace true: an update invite for a member that already paired
+    // here. The old profile is overwritten only once the new pairing has
+    // succeeded, so a failed pair leaves it as it was.
+    const replace = booleanOption(options, "replace", false);
+    const existed = fs.existsSync(file);
+    if (existed && !replace) {
       throw new CliError(
         "profile_exists",
-        `Profile "${profileName}" already exists. Use another --profile, or delete it to re-pair.`,
+        `Profile "${profileName}" already exists. Pass --replace true to update it with a new invite.`,
       );
     }
     const hello = await request(endpoint, "GET", "/hello");
@@ -315,6 +321,7 @@ const commands = {
     // The credential is deliberately omitted from output.
     return {
       paired: true,
+      ...(existed ? { replaced: true } : {}),
       profile: profileName,
       room: result.room,
       member: result.member,

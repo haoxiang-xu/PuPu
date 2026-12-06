@@ -256,12 +256,28 @@ export const answeredMentionsFromEvents = (events = [], ownerId = null) => {
    `steps` are Main's recorded steps for this member; pairing is read from
    the member (it has been seen), answering an @ from the log. */
 export const ONBOARDING_CHECKS = Object.freeze(["paired", "listening", "skill_saved", "login_item", "answered"]);
-export const onboardingChecks = ({ member, steps = {}, answered = false }) => {
+/* Which version of PuPu's room rules (the pupu-room skill) an agent runs,
+   as it reported when it saved the skill, and whether that is behind the
+   current one. An agent that joined before the skill existed has none. */
+export const protocolOf = (steps = {}, current = null) => {
+  const match = /^v(\d+)$/.exec(steps?.skill_saved?.value || "");
+  const version = match ? Number(match[1]) : null;
+  return { version, current, outdated: current != null && (version == null || version < current) };
+};
+
+export const onboardingChecks = ({ member, steps = {}, answered = false, current = null }) => {
   const paired = member?.last_seen_at != null;
+  const protocol = protocolOf(steps, current);
   return [
     { id: "paired", by: "pupu", done: paired },
     { id: "listening", by: "pupu", done: Boolean(steps.listening) },
-    { id: "skill_saved", by: "agent", done: Boolean(steps.skill_saved), value: steps.skill_saved?.value || null },
+    {
+      id: "skill_saved",
+      by: "agent",
+      done: Boolean(steps.skill_saved) && !protocol.outdated,
+      value: steps.skill_saved?.value || null,
+      outdated: Boolean(steps.skill_saved) && protocol.outdated,
+    },
     { id: "login_item", by: "agent", done: Boolean(steps.login_item), value: steps.login_item?.value || null },
     { id: "answered", by: "pupu", done: Boolean(answered) },
   ];

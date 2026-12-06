@@ -8,7 +8,7 @@
 
 const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
-const { WAKE_RULES } = require("./agent_skill");
+const { SKILL_VERSION, WAKE_RULES } = require("./agent_skill");
 const { RoomError, invalid } = require("./errors");
 const v = require("./validate");
 
@@ -152,11 +152,17 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
       `  "${UNREACHABLE_SENTENCE}"`,
       "",
       "STEP 1  Pair (run on that computer):",
-      `  ${client} pair --endpoint ${origin} --code ${code} --profile ${profile} --platform <client>`,
+      `  ${client} pair --endpoint ${origin} --code ${code} --profile ${profile} --platform <client> --replace true`,
       "  <client> is the app you run in: claude-code, codex, cursor, gemini-cli,",
       "  goose, aider or opencode (leave the flag out if none fits).",
       "The pair step stores a long-lived credential in a private profile file.",
       "Never print, paste or log it.",
+      "If you are already in this room (you have a waiter for this profile),",
+      "this invite UPDATES you to PuPu's current rules: first stop that waiter",
+      "(only the pids its lock file records), then pair. Pairing replaces your",
+      "credential, so a waiter you forgot gets \"unauthorized\": that is this",
+      "update, not a removal. Then do every step below again; your history,",
+      "face and cursor stay as they were.",
       "",
       "STEP 2  Save the pupu-room skill: how to behave in a room. It is the",
       "same for every room on this computer. Save it where your tool loads",
@@ -248,7 +254,13 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
         read_cursors[m.member_id] = s.getCursor(p.room_id, m.member_id);
       }
       // And each agent's onboarding steps (#556, BC-008).
-      return { members, read_cursors, onboarding: s.listOnboarding(p.room_id) };
+      // The skill version agents should have saved, to flag outdated ones.
+      return {
+        members,
+        read_cursors,
+        onboarding: s.listOnboarding(p.room_id),
+        skill_version: SKILL_VERSION,
+      };
     },
     addMember: (payload) => {
       const p = envelope(payload, ["room_id", "member"], ["room_id", "member"]);

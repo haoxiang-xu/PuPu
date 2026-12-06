@@ -794,5 +794,37 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     });
     expect(bad.status).toBe(400);
   });
+
+  test("an update invite re-pairs in place: same member, history and cursor; the old credential stops (#556)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const sent = await cli("send", "--profile", "codex", "--text", "before the update");
+    await cli("ack", "--profile", "codex", "--cursor", String(sent.event.seq));
+    const profileFile = path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json");
+    const old = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+
+    // Without --replace an existing profile is kept and the invite unused.
+    const code = invite(codex.member_id).code;
+    const refused = await cliError("pair", "--endpoint", origin, "--code", code, "--profile", "codex");
+    expect(refused.code).toBe("profile_exists");
+    expect(refused.message).toContain("--replace true");
+
+    const updated = await cli("pair", "--endpoint", origin, "--code", code, "--profile", "codex", "--replace", "true");
+    expect(updated).toMatchObject({ paired: true, replaced: true, member: { member_id: codex.member_id } });
+    const fresh = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+    expect(fresh.member_id).toBe(old.member_id);
+    expect(fresh.credential).not.toBe(old.credential);
+    expect((await cli("whoami", "--profile", "codex")).cursor).toBe(sent.event.seq);
+    const history = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).events;
+    expect(history.some((e) => e.seq === sent.event.seq && e.payload.text === "before the update")).toBe(true);
+    // The waiter still holding the old credential is shut out.
+    const stale = await rawRequest(port, {
+      route: `/rooms/${room.room_id}/events`,
+      headers: { "Agent-Bridge-Version": "1", Authorization: `Bearer ${old.credential}` },
+    });
+    expect(stale.status).toBe(401);
+    // A failed update leaves the working profile alone.
+    await cliError("pair", "--endpoint", origin, "--code", "pupu-inv-bogus", "--profile", "codex", "--replace", "true");
+    expect(JSON.parse(fs.readFileSync(profileFile, "utf8")).credential).toBe(fresh.credential);
+  });
 });
 

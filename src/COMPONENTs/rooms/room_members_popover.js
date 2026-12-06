@@ -23,7 +23,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { LineFace } from "./room_line_face";
-import { onboardingChecks } from "./room_transcript";
+import { onboardingChecks, protocolOf } from "./room_transcript";
 
 /* Who is in a room and how an agent gets in (#556, design B): the faces in
    the top bar open this small list, under them. A row opens that member's
@@ -286,7 +286,7 @@ const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => 
               )}
               {progressOf(m) && (
                 <span data-testid="room-member-onboarding" style={{ display: "block", fontSize: 11.5, color: statusColor("wait", c.isDark) }}>
-                  {t("rooms.onboarding.progress", progressOf(m))}
+                  {t(progressOf(m).key, progressOf(m).vars)}
                 </span>
               )}
             </span>
@@ -424,6 +424,7 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone }) => {
    PuPu when it saw it, or by the agent's own report, marked as such: an
    agent's word is weaker evidence than what PuPu saw. */
 const checkLabel = (k) => {
+  if (k.outdated) return "skill_saved_outdated";
   if (!k.done) return k.id;
   if (k.id === "skill_saved") return "skill_saved_value";
   if (k.id === "login_item") return `login_item_${k.value}`;
@@ -465,7 +466,7 @@ const OnboardingList = ({ checks }) => {
   );
 };
 
-const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved, checks }) => {
+const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved, checks, protocol }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reach = agentReach(member);
@@ -495,12 +496,17 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
       setFaces(false),
     );
 
+  /* An agent behind on the room rules gets the same invite again: it
+     updates the member in place (#556). */
+  const outdated = Boolean(protocol?.outdated) && reach !== "unjoined";
   const primary =
     reach === "unjoined"
       ? t("rooms.members.copy_invite")
       : reach === "away"
         ? t("rooms.members.copy_new_invite")
-        : null;
+        : outdated
+          ? t("rooms.protocol.copy_update")
+          : null;
 
   return (
     <div data-testid="room-member-page" data-member-id={member.member_id}>
@@ -516,6 +522,20 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
               </div>
             )}
             {reach === "away" && <div style={{ fontSize: 12, color: c.muted }}>{t("rooms.members.wont_answer")}</div>}
+            {protocol && reach !== "unjoined" && (
+              <div
+                data-testid="room-member-protocol"
+                data-outdated={outdated ? "true" : "false"}
+                style={{ fontSize: 12, color: outdated ? statusColor("wait", c.isDark) : c.muted }}
+              >
+                {outdated
+                  ? t(protocol.version == null ? "rooms.protocol.none" : "rooms.protocol.outdated", {
+                      version: protocol.version,
+                      current: protocol.current,
+                    })
+                  : t("rooms.protocol.current", { version: protocol.version })}
+              </div>
+            )}
           </div>
         </div>
         {primary && (
@@ -632,6 +652,7 @@ const RoomMembersPopover = ({
   invites = [],
   onboarding = {},
   answeredMentions = {},
+  skillVersion = null,
   intent,
   onChanged,
 }) => {
@@ -781,9 +802,15 @@ const RoomMembersPopover = ({
           onRemoved={toList}
           checks={
             member.kind === "agent"
-              ? onboardingChecks({ member, steps: onboarding[member.member_id], answered: answeredMentions[member.member_id] })
+              ? onboardingChecks({
+                  member,
+                  steps: onboarding[member.member_id],
+                  answered: answeredMentions[member.member_id],
+                  current: skillVersion,
+                })
               : null
           }
+          protocol={member.kind === "agent" ? protocolOf(onboarding[member.member_id], skillVersion) : null}
         />
       ) : (
         <ListPage
@@ -794,9 +821,24 @@ const RoomMembersPopover = ({
           onAdd={() => setPage("add")}
           progressOf={(m) => {
             if (m.kind !== "agent" || agentReach(m) === "unjoined") return null;
-            const checks = onboardingChecks({ member: m, steps: onboarding[m.member_id], answered: answeredMentions[m.member_id] });
+            // Behind on the room rules: that is the one thing to fix first.
+            const protocol = protocolOf(onboarding[m.member_id], skillVersion);
+            if (protocol.outdated) {
+              return {
+                key: protocol.version == null ? "rooms.protocol.none_short" : "rooms.protocol.outdated_short",
+                vars: { version: protocol.version, current: protocol.current },
+              };
+            }
+            const checks = onboardingChecks({
+              member: m,
+              steps: onboarding[m.member_id],
+              answered: answeredMentions[m.member_id],
+              current: skillVersion,
+            });
             const done = checks.filter((k) => k.done).length;
-            return done < checks.length ? { done, total: checks.length } : null;
+            return done < checks.length
+              ? { key: "rooms.onboarding.progress", vars: { done, total: checks.length } }
+              : null;
           }}
         />
       )}

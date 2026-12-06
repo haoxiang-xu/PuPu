@@ -2939,12 +2939,21 @@
         "login_item_installed": "重启后会自动回来",
         "login_item_declined": "重启后不自动回来（已拒绝）",
         "answered": "回复一次 @（在房间里 @ 它一次）",
-        "answered_done": "回复过一次 @"
+        "answered_done": "回复过一次 @",
+        "skill_saved_outdated": "skill {value} 已过期，需要更新"
       },
       "by": {
         "pupu": "PuPu 验证",
         "agent": "自报"
       }
+    },
+    "protocol": {
+      "current": "规则 v{version}（最新）",
+      "outdated": "规则 v{version}，最新是 v{current}：把更新邀请发给它",
+      "none": "还没用上新规则（最新 v{current}）",
+      "outdated_short": "规则 v{version} · 需要更新",
+      "none_short": "旧规则 · 需要更新",
+      "copy_update": "复制更新邀请"
     }
   },
   "emoji": {

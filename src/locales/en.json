@@ -2939,12 +2939,21 @@
         "login_item_installed": "Comes back after a restart",
         "login_item_declined": "Won't come back after a restart (declined)",
         "answered": "Answer one @ (@ it once in the room)",
-        "answered_done": "Answered an @"
+        "answered_done": "Answered an @",
+        "skill_saved_outdated": "Saved skill {value} is out of date: update"
       },
       "by": {
         "pupu": "checked by PuPu",
         "agent": "self-reported"
       }
+    },
+    "protocol": {
+      "current": "Rules v{version} (latest)",
+      "outdated": "Rules v{version}; the latest is v{current}. Send it the update invite",
+      "none": "Not on the new rules yet (latest v{current})",
+      "outdated_short": "Rules v{version} · update",
+      "none_short": "Old rules · update",
+      "copy_update": "Copy the update invite"
     }
   },
   "emoji": {

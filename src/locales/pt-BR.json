@@ -2939,12 +2939,21 @@
         "login_item_installed": "Volta após reiniciar",
         "login_item_declined": "Não volta após reiniciar (recusado)",
         "answered": "Responder a um @ (mencione-o uma vez)",
-        "answered_done": "Respondeu a um @"
+        "answered_done": "Respondeu a um @",
+        "skill_saved_outdated": "Skill {value} salva está desatualizada: atualizar"
       },
       "by": {
         "pupu": "verificado pelo PuPu",
         "agent": "autodeclarado"
       }
+    },
+    "protocol": {
+      "current": "Regras v{version} (atuais)",
+      "outdated": "Regras v{version}; a mais recente é v{current}. Envie o convite de atualização",
+      "none": "Ainda sem as novas regras (mais recente v{current})",
+      "outdated_short": "Regras v{version} · atualizar",
+      "none_short": "Regras antigas · atualizar",
+      "copy_update": "Copiar o convite de atualização"
     }
   },
   "emoji": {

@@ -186,7 +186,9 @@ describeIfSqlite("room IPC against the real service", () => {
     const text = invite.instruction;
     expect(text).toContain(`pair --endpoint http://127.0.0.1:`);
     // The agent names its own client when it pairs.
-    expect(text).toMatch(/--profile \S+ --platform <client>/);
+    expect(text).toMatch(/--profile \S+ --platform <client> --replace true/);
+    // The same invite updates an agent that already joined (#556).
+    expect(text).toContain("this invite UPDATES you to PuPu's current rules");
     expect(text).toContain("claude-code, codex");
     expect(text).toContain(`--code ${invite.code} --profile ${member.member_id}`);
     // The invite is short: pair, save the skill, arm the waiter, report.
@@ -257,7 +259,8 @@ describeIfSqlite("room IPC against the real service", () => {
       management: "external",
     });
     const before = await api.listMembers(room.room_id);
-    expect(Object.keys(before).sort()).toEqual(["members", "onboarding", "read_cursors"]);
+    expect(Object.keys(before).sort()).toEqual(["members", "onboarding", "read_cursors", "skill_version"]);
+    expect(before.skill_version).toBe(require("../../main/services/room/agent_skill").SKILL_VERSION);
     expect(before.read_cursors[member.member_id]).toBe(0);
     const s = service._getStore();
     const latest = s.getRoom(room.room_id).last_seq;

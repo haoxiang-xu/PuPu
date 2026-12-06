@@ -996,6 +996,7 @@ const RoomView = ({ room, active }) => {
         members={feed.members}
         invites={feed.invites}
         onboarding={feed.onboarding}
+        skillVersion={feed.skillVersion}
         answeredMentions={feed.answeredMentions}
         onChanged={feed.reloadMembers}
       />

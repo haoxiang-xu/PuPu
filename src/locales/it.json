@@ -2939,12 +2939,21 @@
         "login_item_installed": "Torna dopo un riavvio",
         "login_item_declined": "Non torna dopo un riavvio (rifiutato)",
         "answered": "Rispondere a un @ (menzionalo una volta)",
-        "answered_done": "Ha risposto a un @"
+        "answered_done": "Ha risposto a un @",
+        "skill_saved_outdated": "Skill {value} salvata non aggiornata: da aggiornare"
       },
       "by": {
         "pupu": "verificato da PuPu",
         "agent": "dichiarato"
       }
+    },
+    "protocol": {
+      "current": "Regole v{version} (aggiornate)",
+      "outdated": "Regole v{version}; l’ultima è v{current}. Inviagli l’invito di aggiornamento",
+      "none": "Non ancora sulle nuove regole (ultima v{current})",
+      "outdated_short": "Regole v{version} · da aggiornare",
+      "none_short": "Regole vecchie · da aggiornare",
+      "copy_update": "Copia l’invito di aggiornamento"
     }
   },
   "emoji": {
