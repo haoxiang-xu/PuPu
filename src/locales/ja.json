@@ -166,7 +166,8 @@
       "path_local_action": "Ollama をインストール",
       "path_local_open": "Ollama を開く",
       "ollama_running": "実行中",
-      "installed_models": "インストール済みモデル"
+      "installed_models": "インストール済みモデル",
+      "rail_agents": "連絡先"
     },
     "store": {
       "search_count": "ollama.com で {count} 個のモデルを検索",
@@ -190,6 +191,30 @@
       "open_in_models": "モデルページで開く",
       "open_models_page": "モデルページを開く",
       "ollama_hint": "インストール済みモデルとライブラリはモデルページにあります。"
+    },
+    "agents": {
+      "kind": "エージェント",
+      "connection": "接続",
+      "listening": "待機中",
+      "connected": "接続済み・待機していません",
+      "revoked": "取り消し済み",
+      "rules": "ルームのルール",
+      "rules_current": "v{version} · 最新",
+      "rules_outdated": "v{version} · 最新は v{current}",
+      "rules_none": "まだ保存されていません",
+      "login": "自動起動",
+      "login_installed": "オン",
+      "login_declined": "オフ",
+      "login_unknown": "まだ聞いていません",
+      "twin": "{name} は複数回ペアリングされたため、別のアカウントがあります。そちらをこのアカウントに統合すると、ルームと履歴がこちらに移ります。",
+      "merge": "統合",
+      "merge_confirm": "統合しますか？もう一度押してください",
+      "no_rooms": "どのルームにもいません。下からルームに追加してください。",
+      "add_to_room": "ルームに追加",
+      "in_every_room": "すべてのルームに参加中",
+      "copy_update": "更新の招待をコピー",
+      "update_hint": "ルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのルームで更新されます。",
+      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのルームに戻ります。"
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "ルール v{version} · 要更新",
       "none_short": "古いルール · 要更新",
       "copy_update": "更新用の招待をコピー"
+    },
+    "agents": {
+      "yours": "あなたのエージェント",
+      "in_rooms": "{rooms} に参加中",
+      "no_rooms": "どのルームにもいません",
+      "add": "追加",
+      "pair_new": "新しいエージェントをペアリング",
+      "pair_new_hint": "一度だけ。その後はどのルームにも参加できます。",
+      "all": "すべてのエージェント…",
+      "needs_update": "更新の招待が必要です",
+      "revoked": "アクセス取り消し済み · 新しい招待が必要",
+      "rooms_count": "ルーム · {count}",
+      "this_room": "このルーム",
+      "one_connection": "すべてのルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたルームだけです。",
+      "stays_elsewhere": "ほかのルームには残ります。",
+      "revoke_everywhere": "すべてのルームで取り消す",
+      "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください"
     }
   },
   "emoji": {

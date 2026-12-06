@@ -166,7 +166,8 @@
       "path_local_action": "Instalar Ollama",
       "path_local_open": "Abrir Ollama",
       "ollama_running": "em execução",
-      "installed_models": "Modelos instalados"
+      "installed_models": "Modelos instalados",
+      "rail_agents": "Contatos"
     },
     "store": {
       "search_count": "Buscar {count} modelos em ollama.com",
@@ -190,6 +191,30 @@
       "open_in_models": "Abrir em Modelos",
       "open_models_page": "Abrir a página Modelos",
       "ollama_hint": "Os modelos instalados e a biblioteca estão na página Modelos."
+    },
+    "agents": {
+      "kind": "Agente",
+      "connection": "Conexão",
+      "listening": "Ouvindo",
+      "connected": "Conectado, sem ouvir",
+      "revoked": "Revogado",
+      "rules": "Regras da sala",
+      "rules_current": "v{version} · mais recente",
+      "rules_outdated": "v{version} · a mais recente é v{current}",
+      "rules_none": "Ainda não salvas",
+      "login": "Início automático",
+      "login_installed": "Ligado",
+      "login_declined": "Desligado",
+      "login_unknown": "Ainda não perguntado",
+      "twin": "{name} foi pareado mais de uma vez, então tem outra conta. Mescle-a nesta: as salas e o histórico vêm para cá.",
+      "merge": "Mesclar",
+      "merge_confirm": "Mesclar? Pressione de novo",
+      "no_rooms": "Em nenhuma sala. Adicione-o a uma abaixo.",
+      "add_to_room": "Adicionar a uma sala",
+      "in_every_room": "Em todas as salas",
+      "copy_update": "Copiar convite de atualização",
+      "update_hint": "As regras da sala dele estão antigas. Cole o convite de atualização na sessão dele: ele é atualizado em todas as salas.",
+      "revoked_hint": "Cole um novo convite na sessão dele para trazê-lo de volta a todas as salas."
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "Regras v{version} · atualizar",
       "none_short": "Regras antigas · atualizar",
       "copy_update": "Copiar o convite de atualização"
+    },
+    "agents": {
+      "yours": "Seus agentes",
+      "in_rooms": "em {rooms}",
+      "no_rooms": "Em nenhuma sala",
+      "add": "Adicionar",
+      "pair_new": "Parear um novo agente",
+      "pair_new_hint": "Só uma vez. Depois ele pode entrar em qualquer sala.",
+      "all": "Todos os agentes…",
+      "needs_update": "Precisa do convite de atualização",
+      "revoked": "Acesso revogado · precisa de um novo convite",
+      "rooms_count": "Salas · {count}",
+      "this_room": "esta sala",
+      "one_connection": "Uma conexão para todas as salas. Ele só fica online na sala que acabou de acordá-lo.",
+      "stays_elsewhere": "Ele continua nas outras salas.",
+      "revoke_everywhere": "Revogar em todas as salas",
+      "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo"
     }
   },
   "emoji": {

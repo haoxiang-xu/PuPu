@@ -10,6 +10,8 @@ import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { roomsClient } from "../../SERVICEs/rooms_store";
+import { agentRailId, dispatchOpenModelProviders } from "../../SERVICEs/open_model_providers";
+import useAgentAccounts from "./use_agent_accounts";
 import {
   AVATAR_PREFIX,
   RoomAvatar,
@@ -76,7 +78,7 @@ const copyText = async (text) => {
 };
 
 /* The page's one filled button: the step that moves things forward. */
-const PrimaryButton = ({ icon, label, onClick, disabled, testId }) => {
+export const PrimaryButton = ({ icon, label, onClick, disabled, testId }) => {
   const c = useRoomPalette();
   const ink = c.isDark ? "#151517" : "#ffffff";
   return (
@@ -109,7 +111,7 @@ const PrimaryButton = ({ icon, label, onClick, disabled, testId }) => {
 };
 
 /* A quiet full-width row: list entries and a member's rarer actions. */
-const RowButton = ({ children, onClick, testId, danger, disabled, padding = "7px 8px", ...rest }) => {
+export const RowButton = ({ children, onClick, testId, danger, disabled, padding = "7px 8px", ...rest }) => {
   const c = useRoomPalette();
   const [hover, setHover] = useState(false);
   return (
@@ -142,6 +144,39 @@ const RowButton = ({ children, onClick, testId, danger, disabled, padding = "7px
   );
 };
 
+/* A compact filled or quiet button inside a row: "Add". */
+export const SmallButton = ({ icon, label, onClick, disabled, primary, testId }) => {
+  const c = useRoomPalette();
+  const ink = primary ? (c.isDark ? "#151517" : "#ffffff") : c.text;
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      disabled={disabled}
+      style={{
+        height: 26,
+        padding: "0 10px",
+        display: "flex",
+        alignItems: "center",
+        gap: 4,
+        flexShrink: 0,
+        border: primary ? "none" : `1px solid ${c.border}`,
+        borderRadius: CONTROL_RADIUS,
+        background: primary ? (c.isDark ? "#e9e9ee" : "#1f1f24") : "transparent",
+        color: ink,
+        opacity: disabled ? 0.4 : 1,
+        fontFamily: c.font,
+        fontSize: 12,
+        cursor: disabled ? "default" : "pointer",
+      }}
+    >
+      {icon && <Icon src={icon} style={{ width: 12, height: 12 }} color={ink} />}
+      {label}
+    </button>
+  );
+};
+
 const Waiting = ({ text }) => {
   const c = useRoomPalette();
   return (
@@ -154,7 +189,7 @@ const Waiting = ({ text }) => {
 
 /* Faces to choose from, the chosen one ringed; the arrows draw a new set.
    A person can go back to their initial. */
-const FacePicker = ({ seedOf, selected, onPick, disabled, count, initial = false }) => {
+export const FacePicker = ({ seedOf, selected, onPick, disabled, count, initial = false }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const [batch, setBatch] = useState(0);
@@ -310,7 +345,7 @@ const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => 
   );
 };
 
-const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone }) => {
+const PairPage = ({ roomId, members, bridge, run, busy, onBack, onDone, title }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   // Seeds for a member that does not exist yet: a key of this page's own.
@@ -352,7 +387,7 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone }) => {
 
   return (
     <div data-testid="room-members-add">
-      <PageHeader title={t("rooms.members.add_agent")} onBack={onBack} />
+      <PageHeader title={title || t("rooms.members.add_agent")} onBack={onBack} />
       <div style={{ padding: "0 8px 6px" }}>
         {!created ? (
           <>
@@ -420,6 +455,116 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone }) => {
   );
 };
 
+/* Rooms an account sits in, by name: "in Docs sprint, Release QA". */
+const roomNames = (agent) => (agent.rooms || []).map((r) => r.name).join(", ");
+
+/* Add an agent (#556 BC-009): agents you already paired come first, one
+   press each, no invite; pairing a new one is the last row. With no agent
+   to offer, it is the pairing page straight away. */
+const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone, onClose, agents, skillVersion }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const [pairing, setPairing] = useState(false);
+  /* Not offered: agents already here, and a twin whose name a member here
+     already uses (names are unique in a room; merging is in Contacts). */
+  const taken = new Set(
+    members.filter((m) => m.status === "active").map((m) => String(m.display_name || "").trim().toLowerCase()),
+  );
+  const others = agents.filter(
+    (a) =>
+      !(a.rooms || []).some((r) => r.room_id === roomId) &&
+      !taken.has(String(a.display_name || "").trim().toLowerCase()),
+  );
+  if (pairing || others.length === 0) {
+    return (
+      <PairPage
+        roomId={roomId}
+        members={members}
+        bridge={bridge}
+        run={run}
+        busy={busy}
+        onBack={others.length ? () => setPairing(false) : onBack}
+        onDone={onDone}
+        title={others.length ? t("rooms.agents.pair_new") : null}
+      />
+    );
+  }
+  return (
+    <div data-testid="room-members-add">
+      <PageHeader title={t("rooms.members.add_agent")} onBack={onBack} />
+      <div style={{ padding: "0 8px 6px", fontSize: 11.5, color: c.muted }}>{t("rooms.agents.yours")}</div>
+      {others.map((agent) => {
+        const outdated = protocolOf(agent.onboarding, skillVersion).outdated;
+        const where = roomNames(agent);
+        return (
+          <div
+            key={agent.agent_id}
+            data-testid="room-agent-option"
+            data-agent-id={agent.agent_id}
+            style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 8px" }}
+          >
+            <RoomAvatar member={{ kind: "agent", member_id: agent.agent_id, avatar: agent.avatar }} size={28} dot={false} />
+            <span style={{ flex: 1, minWidth: 0, fontSize: 13 }}>
+              <span style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{agent.display_name}</span>
+              <span style={{ display: "block", fontSize: 11.5, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {[platformLabel(agent.platform), where ? t("rooms.agents.in_rooms", { rooms: where }) : t("rooms.agents.no_rooms")]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+              {(outdated || !agent.connected) && (
+                <span style={{ display: "block", fontSize: 11.5, color: statusColor("wait", c.isDark) }}>
+                  {t(agent.connected ? "rooms.agents.needs_update" : "rooms.agents.revoked")}
+                </span>
+              )}
+            </span>
+            <SmallButton
+              testId="room-agent-add"
+              icon="add"
+              label={t("rooms.agents.add")}
+              disabled={busy}
+              onClick={() => run(() => roomsClient.addAgentToRoom(roomId, agent.agent_id)).then((r) => r && onDone())}
+            />
+          </div>
+        );
+      })}
+      <div style={{ height: 1, background: c.hairline, margin: "6px 8px" }} />
+      <RowButton testId="room-agent-pair-new" onClick={() => setPairing(true)}>
+        <span
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: NODE_ICON_RADIUS,
+            border: `1.5px dashed ${c.muted}`,
+            boxSizing: "border-box",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+          }}
+        >
+          <Icon src="add" style={{ width: 14, height: 14 }} color={c.muted} />
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: "block" }}>{t("rooms.agents.pair_new")}</span>
+          <span style={{ display: "block", fontSize: 11.5, color: c.muted }}>{t("rooms.agents.pair_new_hint")}</span>
+        </span>
+      </RowButton>
+      <RowButton
+        testId="room-agent-all"
+        onClick={() => {
+          onClose?.();
+          dispatchOpenModelProviders(agentRailId(others[0].agent_id));
+        }}
+      >
+        <span style={{ width: 28, display: "flex", justifyContent: "center", flexShrink: 0 }}>
+          <Icon src="user" style={{ width: 15, height: 15 }} color={c.muted} />
+        </span>
+        <span style={{ color: c.muted }}>{t("rooms.agents.all")}</span>
+      </RowButton>
+    </div>
+  );
+};
+
 /* An agent's onboarding (#556, BC-008): each check in order, ticked by
    PuPu when it saw it, or by the agent's own report, marked as such: an
    agent's word is weaker evidence than what PuPu saw. */
@@ -466,12 +611,57 @@ const OnboardingList = ({ checks }) => {
   );
 };
 
-const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved, checks, protocol }) => {
+/* The rooms one account sits in, and how it stands in each (#556): an
+   account is online only where it was just woken. */
+const AccountRooms = ({ account, roomId }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <div data-testid="room-member-rooms" style={{ padding: "4px 0 2px" }}>
+      <div style={{ fontSize: 11.5, color: c.muted, padding: "2px 0 2px" }}>
+        {t("rooms.agents.rooms_count", { count: account.rooms.length })}
+      </div>
+      {account.rooms.map((r, i) => {
+        const reach = agentReach({ kind: "agent", presence: r.presence, last_seen_at: r.last_seen_at });
+        const tone = reachTone(reach);
+        return (
+          <div
+            key={r.room_id}
+            data-testid="room-member-room"
+            data-room-id={r.room_id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              padding: "6px 0",
+              borderBottom: i === account.rooms.length - 1 ? "none" : `1px solid ${c.hairline}`,
+              fontSize: 12.5,
+            }}
+          >
+            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {r.name}
+              {r.room_id === roomId && <span style={{ color: c.muted }}>{` · ${t("rooms.agents.this_room")}`}</span>}
+            </span>
+            <span style={{ fontSize: 11.5, color: tone ? statusColor(tone, c.isDark) : c.muted }}>{t(`rooms.reach_short.${reach}`)}</span>
+          </div>
+        );
+      })}
+      <div style={{ fontSize: 11.5, color: c.muted, lineHeight: 1.5, marginTop: 4 }}>{t("rooms.agents.one_connection")}</div>
+    </div>
+  );
+};
+
+const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved, checks, protocol, account }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reach = agentReach(member);
   const [faces, setFaces] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  /* An account seat (#556): its face and its access are the account's, in
+     every room; removing it still leaves only this room. */
+  const agentId = member.agent_id || null;
+  const elsewhere = account ? account.rooms.filter((r) => r.room_id !== roomId).length : 0;
   // A fresh invite copied from this page: waits for the agent to (re)join.
   const [issued, setIssued] = useState(null);
   const pending = invites.find((i) => i.state === "pending" && i.member_id === member.member_id);
@@ -491,10 +681,12 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
       setIssued({ copied, expiresAt: invite.invite?.expires_at });
     });
 
-  const pickFace = (seed) =>
-    run(() => roomsClient.updateMember(roomId, member.member_id, { avatar: seed ? `${AVATAR_PREFIX}${seed}` : null })).then(() =>
-      setFaces(false),
-    );
+  const pickFace = (seed) => {
+    const avatar = seed ? `${AVATAR_PREFIX}${seed}` : null;
+    return run(() =>
+      agentId ? roomsClient.updateAgent(agentId, { avatar }) : roomsClient.updateMember(roomId, member.member_id, { avatar }),
+    ).then(() => setFaces(false));
+  };
 
   /* An agent behind on the room rules gets the same invite again: it
      updates the member in place (#556). */
@@ -562,9 +754,15 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
             )}
           </>
         )}
-        {checks && (
+        {account && account.rooms.length > 1 && (
           <>
             <div style={{ height: 1, background: c.hairline, margin: primary ? "12px 0 4px" : "0 0 4px" }} />
+            <AccountRooms account={account} roomId={roomId} />
+          </>
+        )}
+        {checks && (
+          <>
+            <div style={{ height: 1, background: c.hairline, margin: primary || elsewhere ? "12px 0 4px" : "0 0 4px" }} />
             <OnboardingList checks={checks} />
           </>
         )}
@@ -596,7 +794,7 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
             <span style={{ fontSize: 11, color: c.muted }}>{t("rooms.invite.expires", { minutes: minutesLeft(pending.expires_at, now) })}</span>
           </RowButton>
         )}
-        {member.last_seen_at && (
+        {member.last_seen_at && !agentId && (
           <RowButton
             testId="room-member-revoke"
             padding="7px 0"
@@ -605,6 +803,29 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
           >
             <Icon src="logout" style={{ width: 14, height: 14 }} color={c.muted} />
             {t("rooms.members.revoke")}
+          </RowButton>
+        )}
+        {member.last_seen_at && agentId && (!account || account.connected) && (
+          <RowButton
+            testId="room-member-revoke"
+            data-scope="everywhere"
+            padding="7px 0"
+            disabled={busy}
+            onMouseLeave={() => setConfirmRevoke(false)}
+            onClick={() => {
+              // Every room at once: the first press asks.
+              if (!confirmRevoke) {
+                setConfirmRevoke(true);
+                return;
+              }
+              setConfirmRevoke(false);
+              run(() => roomsClient.revokeAgent(agentId));
+            }}
+          >
+            <Icon src="logout" style={{ width: 14, height: 14 }} color={c.muted} />
+            {confirmRevoke
+              ? t("rooms.agents.revoke_confirm", { name: member.display_name })
+              : t("rooms.agents.revoke_everywhere")}
           </RowButton>
         )}
         <RowButton
@@ -625,6 +846,11 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
           <Icon src="delete" style={{ width: 14, height: 14 }} color={statusColor("bad", c.isDark)} />
           {confirmRemove ? t("rooms.members.remove_confirm", { name: member.display_name }) : t("rooms.members.remove_from_room")}
         </RowButton>
+        {elsewhere > 0 && (
+          <div data-testid="room-member-stays" style={{ fontSize: 11.5, color: c.muted, lineHeight: 1.5, paddingBottom: 2 }}>
+            {t("rooms.agents.stays_elsewhere")}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -667,6 +893,12 @@ const RoomMembersPopover = ({
   const [error, setError] = useState("");
   const [place, setPlace] = useState(null);
   const panelRef = useRef(null);
+  const accounts = useAgentAccounts(open);
+  const reloadAccounts = accounts.reload;
+  /* A member added, removed or seen in this room changes the accounts too. */
+  useEffect(() => {
+    if (open) reloadAccounts();
+  }, [open, members, reloadAccounts]);
 
   /* The owner is the one looking at this list: they are not in it. */
   const listed = members.filter((m) => m.status === "active" && m.role !== "owner");
@@ -729,6 +961,7 @@ const RoomMembersPopover = ({
       try {
         const result = await fn();
         onChanged?.();
+        reloadAccounts();
         return result;
       } catch (err) {
         setError(err?.message || t("rooms.error.generic"));
@@ -737,7 +970,7 @@ const RoomMembersPopover = ({
         setBusy(false);
       }
     },
-    [onChanged, t],
+    [onChanged, reloadAccounts, t],
   );
 
   if (typeof document === "undefined") return null;
@@ -788,6 +1021,9 @@ const RoomMembersPopover = ({
           busy={busy}
           onBack={toList}
           onDone={toList}
+          onClose={onClose}
+          agents={accounts.agents}
+          skillVersion={skillVersion}
         />
       ) : member ? (
         <MemberPage
@@ -811,6 +1047,7 @@ const RoomMembersPopover = ({
               : null
           }
           protocol={member.kind === "agent" ? protocolOf(onboarding[member.member_id], skillVersion) : null}
+          account={member.agent_id ? accounts.agents.find((a) => a.agent_id === member.agent_id) || null : null}
         />
       ) : (
         <ListPage

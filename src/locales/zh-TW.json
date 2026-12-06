@@ -166,7 +166,8 @@
       "path_local_action": "安裝 Ollama",
       "path_local_open": "開啟 Ollama",
       "ollama_running": "執行中",
-      "installed_models": "已安裝的模型"
+      "installed_models": "已安裝的模型",
+      "rail_agents": "聯絡人"
     },
     "store": {
       "search_count": "在 ollama.com 上搜尋 {count} 個模型",
@@ -190,6 +191,30 @@
       "open_in_models": "在模型頁面中開啟",
       "open_models_page": "開啟模型頁面",
       "ollama_hint": "已安裝的模型與模型庫都在模型頁面。"
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "連線",
+      "listening": "正在監聽",
+      "connected": "已連線，未在監聽",
+      "revoked": "已撤銷",
+      "rules": "房間規則",
+      "rules_current": "v{version} · 最新",
+      "rules_outdated": "v{version} · 最新是 v{current}",
+      "rules_none": "還沒儲存",
+      "login": "自啟",
+      "login_installed": "開",
+      "login_declined": "關",
+      "login_unknown": "還沒問過",
+      "twin": "{name} 配對過不只一次，所以多了一個帳號。把那個合併進這個：它的房間和記錄都會移過來。",
+      "merge": "合併",
+      "merge_confirm": "合併？再按一次",
+      "no_rooms": "不在任何房間。在下面把它加進一個房間。",
+      "add_to_room": "加入房間",
+      "in_every_room": "已在所有房間",
+      "copy_update": "複製更新邀請",
+      "update_hint": "它的房間規則舊了。把更新邀請貼進它的工作階段：所有房間裡的它都會更新。",
+      "revoked_hint": "把新邀請貼進它的工作階段，它會在所有房間回來。"
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "規則 v{version} · 需要更新",
       "none_short": "舊規則 · 需要更新",
       "copy_update": "複製更新邀請"
+    },
+    "agents": {
+      "yours": "你的 agent",
+      "in_rooms": "在 {rooms}",
+      "no_rooms": "不在任何房間",
+      "add": "新增",
+      "pair_new": "配對新的 agent",
+      "pair_new_hint": "只需一次，之後可以加入任何房間。",
+      "all": "全部 agent…",
+      "needs_update": "需要發更新邀請",
+      "revoked": "存取已撤銷 · 需要新邀請",
+      "rooms_count": "房間 · {count}",
+      "this_room": "本房間",
+      "one_connection": "所有房間共用一個連線。只在剛叫醒它的房間裡顯示在線。",
+      "stays_elsewhere": "它仍留在其他房間。",
+      "revoke_everywhere": "在所有房間撤銷",
+      "revoke_confirm": "在所有房間撤銷 {name}？再按一次"
     }
   },
   "emoji": {

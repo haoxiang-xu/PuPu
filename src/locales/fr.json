@@ -166,7 +166,8 @@
       "path_local_action": "Installer Ollama",
       "path_local_open": "Ouvrir Ollama",
       "ollama_running": "en cours d'exécution",
-      "installed_models": "Modèles installés"
+      "installed_models": "Modèles installés",
+      "rail_agents": "Contacts"
     },
     "store": {
       "search_count": "Rechercher {count} modèles sur ollama.com",
@@ -190,6 +191,30 @@
       "open_in_models": "Ouvrir dans Modèles",
       "open_models_page": "Ouvrir la page Modèles",
       "ollama_hint": "Les modèles installés et la bibliothèque se trouvent dans la page Modèles."
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "Connexion",
+      "listening": "À l'écoute",
+      "connected": "Connecté, pas à l'écoute",
+      "revoked": "Révoqué",
+      "rules": "Règles du salon",
+      "rules_current": "v{version} · dernière",
+      "rules_outdated": "v{version} · la dernière est v{current}",
+      "rules_none": "Pas encore enregistrées",
+      "login": "Démarrage auto",
+      "login_installed": "Activé",
+      "login_declined": "Désactivé",
+      "login_unknown": "Pas encore demandé",
+      "twin": "{name} a été associé plusieurs fois et possède donc un autre compte. Fusionnez-le dans celui-ci : ses salons et son historique y seront déplacés.",
+      "merge": "Fusionner",
+      "merge_confirm": "Fusionner ? Appuyez à nouveau",
+      "no_rooms": "Dans aucun salon. Ajoutez-le à un salon ci-dessous.",
+      "add_to_room": "Ajouter à un salon",
+      "in_every_room": "Dans tous les salons",
+      "copy_update": "Copier l'invitation de mise à jour",
+      "update_hint": "Ses règles de salon sont anciennes. Collez l'invitation de mise à jour dans sa session : elle le met à jour dans tous les salons.",
+      "revoked_hint": "Collez une nouvelle invitation dans sa session pour le faire revenir dans tous les salons."
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "Règles v{version} · à mettre à jour",
       "none_short": "Anciennes règles · à mettre à jour",
       "copy_update": "Copier l’invitation de mise à jour"
+    },
+    "agents": {
+      "yours": "Vos agents",
+      "in_rooms": "dans {rooms}",
+      "no_rooms": "Dans aucun salon",
+      "add": "Ajouter",
+      "pair_new": "Associer un nouvel agent",
+      "pair_new_hint": "Une seule fois. Ensuite, il peut rejoindre n'importe quel salon.",
+      "all": "Tous les agents…",
+      "needs_update": "Doit recevoir l'invitation de mise à jour",
+      "revoked": "Accès révoqué · nouvelle invitation requise",
+      "rooms_count": "Salons · {count}",
+      "this_room": "ce salon",
+      "one_connection": "Une seule connexion pour tous ses salons. Il n'est en ligne que dans le salon qui vient de le réveiller.",
+      "stays_elsewhere": "Il reste dans ses autres salons.",
+      "revoke_everywhere": "Révoquer dans tous les salons",
+      "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau"
     }
   },
   "emoji": {

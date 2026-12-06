@@ -58,6 +58,7 @@ import {
   writeSideMenuWidthVar,
 } from "../../SERVICEs/side_menu_width";
 import { createLiveResizeWidth } from "../../SERVICEs/live_resize_width";
+import { PUPU_OPEN_MODEL_PROVIDERS } from "../../SERVICEs/open_model_providers";
 import {
   closeRoom,
   createRoom,
@@ -281,6 +282,17 @@ const SideMenu = () => {
   if (toolkitOpen) lazyMountedRef.current.toolkit = true;
   if (workspaceModalOpen) lazyMountedRef.current.workspace = true;
   if (modelProvidersOpen) lazyMountedRef.current.modelProviders = true;
+
+  /* Another surface (a room's members popover, #556) asks for the Model
+     Providers page at an entry: the agent's contact page. */
+  useEffect(() => {
+    const onOpen = (event) => {
+      setModelProvidersInitialEntry(event?.detail?.entryId || null);
+      setModelProvidersOpen(true);
+    };
+    window.addEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+    return () => window.removeEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+  }, []);
   const [relativeNow, setRelativeNow] = useState(() => Date.now());
   const [contextMenu, setContextMenu] = useState({
     visible: false,

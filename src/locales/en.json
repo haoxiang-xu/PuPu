@@ -166,7 +166,8 @@
       "path_local_action": "Install Ollama",
       "path_local_open": "Open Ollama",
       "ollama_running": "running",
-      "installed_models": "Installed models"
+      "installed_models": "Installed models",
+      "rail_agents": "Contacts"
     },
     "store": {
       "search_count": "Search {count} models on ollama.com",
@@ -190,6 +191,30 @@
       "open_in_models": "Open in Models",
       "open_models_page": "Open Models page",
       "ollama_hint": "Installed models and the library live in the Models page."
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "Connection",
+      "listening": "Listening",
+      "connected": "Connected, not listening",
+      "revoked": "Revoked",
+      "rules": "Room rules",
+      "rules_current": "v{version} · latest",
+      "rules_outdated": "v{version} · latest is v{current}",
+      "rules_none": "Not saved yet",
+      "login": "Auto-start",
+      "login_installed": "On",
+      "login_declined": "Off",
+      "login_unknown": "Not asked yet",
+      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its rooms and history move here.",
+      "merge": "Merge",
+      "merge_confirm": "Merge? Press again",
+      "no_rooms": "Not in any room. Add it to one below.",
+      "add_to_room": "Add to a room",
+      "in_every_room": "In every room",
+      "copy_update": "Copy update invite",
+      "update_hint": "Its room rules are old. Paste the update invite into its session: it renews the agent in every room.",
+      "revoked_hint": "Paste a new invite into its session to bring it back in every room."
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "Rules v{version} · update",
       "none_short": "Old rules · update",
       "copy_update": "Copy the update invite"
+    },
+    "agents": {
+      "yours": "Your agents",
+      "in_rooms": "in {rooms}",
+      "no_rooms": "In no room",
+      "add": "Add",
+      "pair_new": "Pair a new agent",
+      "pair_new_hint": "Once. Afterwards it can join any room.",
+      "all": "All agents…",
+      "needs_update": "Needs the update invite",
+      "revoked": "Access revoked · needs a new invite",
+      "rooms_count": "Rooms · {count}",
+      "this_room": "this room",
+      "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
+      "stays_elsewhere": "It stays in its other rooms.",
+      "revoke_everywhere": "Revoke in every room",
+      "revoke_confirm": "Revoke {name} in every room? Press again"
     }
   },
   "emoji": {

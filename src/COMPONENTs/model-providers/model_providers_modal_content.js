@@ -4,6 +4,7 @@ import { useOllamaInstalled } from "../settings/local_storage/hooks/use_ollama_i
 import {
   ADD_CUSTOM_RAIL_ID,
   RAIL_KIND,
+  buildAgentRailEntries,
   buildProviderRailEntries,
   defaultRailSelection,
   hasConfiguredProvider,
@@ -21,6 +22,8 @@ import {
 } from "./panes/ollama_pane";
 import { CustomProviderPane } from "./panes/custom_provider_pane";
 import { AddProviderPane } from "./panes/add_provider_pane";
+import { AgentPane } from "./panes/agent_pane";
+import useAgentAccounts from "../rooms/use_agent_accounts";
 
 /**
  * ModelProvidersModalContent — rail + pane (#204, design A1).
@@ -54,26 +57,41 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeModelCatalogRefresh(() => setTick((n) => n + 1)), []);
 
-  const entries = useMemo(
+  const providerEntries = useMemo(
     () => buildProviderRailEntries({ ollamaReady }),
     // `tick` is the catalog-refresh signal the builder's readers depend on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ollamaReady, tick],
   );
-  const anyConfigured = hasConfiguredProvider(entries);
+  /* Paired agents (#556): a Contacts group after the providers. They are
+     not providers: they never count toward "configured" and never open by
+     default; only a caller that names one lands there. */
+  const accounts = useAgentAccounts(open);
+  const entries = useMemo(
+    () => [...providerEntries, ...buildAgentRailEntries(accounts.agents)],
+    [providerEntries, accounts.agents],
+  );
+  const anyConfigured = hasConfiguredProvider(providerEntries);
 
   const [selectedId, setSelectedId] = useState(() =>
-    initialEntryId || (anyConfigured ? defaultRailSelection(entries) : WELCOME_ID),
+    initialEntryId || (anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID),
   );
 
   /* Reset between openings so a reopen lands on the default again, not on
      whatever was last inspected. */
   const [wasOpen, setWasOpen] = useState(open);
+  /* Asked again while open (a room's "All agents…", #556): go there. */
+  const [askedFor, setAskedFor] = useState(initialEntryId);
+  if (open && wasOpen && initialEntryId !== askedFor) {
+    setAskedFor(initialEntryId);
+    if (initialEntryId) setSelectedId(initialEntryId);
+  }
   if (open !== wasOpen) {
     setWasOpen(open);
+    setAskedFor(initialEntryId);
     if (open) {
       setSelectedId(
-        initialEntryId || (anyConfigured ? defaultRailSelection(entries) : WELCOME_ID),
+        initialEntryId || (anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID),
       );
     }
   }
@@ -84,17 +102,20 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
      so when it (or a key saved from another surface) lights a dot while
      the welcome is up, move to that provider — AC-06. */
   const selectedEntry = entries.find((e) => e.id === selectedId) || null;
+  /* An agent asked for before the list arrived is not "vanished" yet. */
+  const agentPending =
+    typeof selectedId === "string" && selectedId.startsWith("agent:") && !accounts.loaded;
   useEffect(() => {
     if (selectedId === WELCOME_ID) {
       if (anyConfigured) {
-        setSelectedId(defaultRailSelection(entries));
+        setSelectedId(defaultRailSelection(providerEntries));
       }
       return;
     }
-    if (!selectedEntry) {
-      setSelectedId(anyConfigured ? defaultRailSelection(entries) : WELCOME_ID);
+    if (!selectedEntry && !agentPending) {
+      setSelectedId(anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID);
     }
-  }, [selectedId, selectedEntry, anyConfigured, entries]);
+  }, [selectedId, selectedEntry, anyConfigured, providerEntries, agentPending]);
 
   const handleSelect = useCallback((id) => setSelectedId(id), []);
 
@@ -105,9 +126,11 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
 
   let pane = null;
   let heading = null;
-  if (selectedId === WELCOME_ID || !selectedEntry) {
+  if (agentPending) {
+    pane = null;
+  } else if (selectedId === WELCOME_ID || !selectedEntry) {
     heading = { title: t("model_providers.page.welcome_title") };
-    pane = <WelcomePane entries={entries} onSelect={handleSelect} />;
+    pane = <WelcomePane entries={providerEntries} onSelect={handleSelect} />;
   } else if (
     selectedEntry.kind === RAIL_KIND.NATIVE ||
     selectedEntry.kind === RAIL_KIND.SHIPPED
@@ -140,6 +163,17 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   } else if (selectedEntry.kind === RAIL_KIND.ADD_CUSTOM) {
     heading = { title: t("model_providers.custom.section_title"), icon: "server" };
     pane = <AddProviderPane onCreated={handleCustomCreated} />;
+  } else if (selectedEntry.kind === RAIL_KIND.AGENT) {
+    heading = { title: selectedEntry.agent.display_name };
+    pane = (
+      <AgentPane
+        agent={selectedEntry.agent}
+        agents={accounts.agents}
+        twins={accounts.twins}
+        skillVersion={accounts.skillVersion}
+        onChanged={accounts.reload}
+      />
+    );
   }
 
   return (

@@ -726,6 +726,21 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(store.agentRooms(codex.agent_id).map((r) => r.room_id)).toEqual([room.room_id, qa.room_id]);
   });
 
+  test("an account that never chose a face shows its first seat's face in every room", () => {
+    const { room } = setupRoom();
+    const plain = store.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Plain",
+      platform: "other",
+      management: "external",
+    });
+    expect(plain.avatar).toBeNull();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const seat = store.addAgentToRoom(qa.room_id, plain.agent_id);
+    expect(seat.avatar).toBe(`face:${plain.member_id}`);
+    expect(store.listAgents().agents.find((a) => a.agent_id === plain.agent_id).avatar).toBe(`face:${plain.member_id}`);
+  });
+
   test("SEQ-009: removed from one room, an account keeps the rest; re-added it gets its seat back", () => {
     const { room, codex } = setupRoom();
     const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });

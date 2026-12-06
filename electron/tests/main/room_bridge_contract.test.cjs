@@ -917,6 +917,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
 
   test("the owner adds, lists and merges accounts over IPC; the agents list never carries a credential", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("skill", "--profile", "codex", "--out", path.join(dir, "skills", "pupu-room", "SKILL.md"));
     const { room: qa } = ops.createRoom({ schema: SCHEMA, name: "QA", owner_display_name: "Haoxiang" });
     const twin = ops.addMember({
       schema: SCHEMA,
@@ -928,9 +929,12 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(listed.twins).toEqual([[codex.agent_id, twin.agent_id]]);
     const entry = listed.agents.find((a) => a.agent_id === codex.agent_id);
     expect(Object.keys(entry).sort()).toEqual(
-      ["agent_id", "avatar", "connected", "created_at", "display_name", "last_seen_at", "platform", "rooms"].sort(),
+      ["agent_id", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
     );
     expect(entry.connected).toBe(true);
+    // Set up once: the skill this account saved, from whichever room.
+    expect(entry.onboarding.skill_saved).toMatchObject({ by: "agent" });
+    expect(Object.keys(entry.onboarding.skill_saved).sort()).toEqual(["at", "by", "value"]);
     expect(JSON.stringify(listed)).not.toMatch(/pupu-agt-/);
     expect(() => ops.listAgents({ schema: SCHEMA, extra: 1 })).toThrow();
     ops.mergeAgents({ schema: SCHEMA, keep_agent_id: codex.agent_id, drop_agent_id: twin.agent_id });

@@ -166,7 +166,8 @@
       "path_local_action": "Ollama 설치",
       "path_local_open": "Ollama 열기",
       "ollama_running": "실행 중",
-      "installed_models": "설치된 모델"
+      "installed_models": "설치된 모델",
+      "rail_agents": "연락처"
     },
     "store": {
       "search_count": "ollama.com에서 모델 {count}개 검색",
@@ -190,6 +191,30 @@
       "open_in_models": "모델 페이지에서 열기",
       "open_models_page": "모델 페이지 열기",
       "ollama_hint": "설치된 모델과 라이브러리는 모델 페이지에 있습니다."
+    },
+    "agents": {
+      "kind": "에이전트",
+      "connection": "연결",
+      "listening": "대기 중",
+      "connected": "연결됨, 대기 안 함",
+      "revoked": "취소됨",
+      "rules": "방 규칙",
+      "rules_current": "v{version} · 최신",
+      "rules_outdated": "v{version} · 최신은 v{current}",
+      "rules_none": "아직 저장 안 됨",
+      "login": "자동 시작",
+      "login_installed": "켜짐",
+      "login_declined": "꺼짐",
+      "login_unknown": "아직 묻지 않음",
+      "twin": "{name}은(는) 여러 번 페어링되어 다른 계정이 하나 더 있습니다. 그 계정을 이 계정에 병합하면 방과 기록이 이쪽으로 옮겨집니다.",
+      "merge": "병합",
+      "merge_confirm": "병합할까요? 한 번 더 누르세요",
+      "no_rooms": "어느 방에도 없습니다. 아래에서 방에 추가하세요.",
+      "add_to_room": "방에 추가",
+      "in_every_room": "모든 방에 있음",
+      "copy_update": "업데이트 초대 복사",
+      "update_hint": "방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 방에서 갱신됩니다.",
+      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 방에 다시 돌아옵니다."
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "규칙 v{version} · 업데이트 필요",
       "none_short": "이전 규칙 · 업데이트 필요",
       "copy_update": "업데이트 초대 복사"
+    },
+    "agents": {
+      "yours": "내 에이전트",
+      "in_rooms": "{rooms}에 있음",
+      "no_rooms": "어느 방에도 없음",
+      "add": "추가",
+      "pair_new": "새 에이전트 페어링",
+      "pair_new_hint": "한 번만 하면 이후 어느 방에든 들어갈 수 있습니다.",
+      "all": "모든 에이전트…",
+      "needs_update": "업데이트 초대가 필요합니다",
+      "revoked": "접근 취소됨 · 새 초대 필요",
+      "rooms_count": "방 · {count}",
+      "this_room": "이 방",
+      "one_connection": "모든 방이 하나의 연결을 씁니다. 방금 깨운 방에서만 온라인으로 표시됩니다.",
+      "stays_elsewhere": "다른 방에는 그대로 남습니다.",
+      "revoke_everywhere": "모든 방에서 취소",
+      "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요"
     }
   },
   "emoji": {

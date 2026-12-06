@@ -166,7 +166,8 @@
       "path_local_action": "安装 Ollama",
       "path_local_open": "打开 Ollama",
       "ollama_running": "运行中",
-      "installed_models": "已安装的模型"
+      "installed_models": "已安装的模型",
+      "rail_agents": "联系人"
     },
     "store": {
       "search_count": "在 ollama.com 上搜索 {count} 个模型",
@@ -190,6 +191,30 @@
       "open_in_models": "在模型页面中打开",
       "open_models_page": "打开模型页面",
       "ollama_hint": "已安装的模型和模型库都在模型页面。"
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "连接",
+      "listening": "正在监听",
+      "connected": "已连接，未在监听",
+      "revoked": "已撤销",
+      "rules": "房间规则",
+      "rules_current": "v{version} · 最新",
+      "rules_outdated": "v{version} · 最新是 v{current}",
+      "rules_none": "还没保存",
+      "login": "自启",
+      "login_installed": "开",
+      "login_declined": "关",
+      "login_unknown": "还没问过",
+      "twin": "{name} 配对过不止一次，所以多了一个账号。把那个合并进这个：它的房间和记录都会移过来。",
+      "merge": "合并",
+      "merge_confirm": "合并？再按一次",
+      "no_rooms": "不在任何房间。在下面把它加进一个房间。",
+      "add_to_room": "加入房间",
+      "in_every_room": "已在所有房间",
+      "copy_update": "复制更新邀请",
+      "update_hint": "它的房间规则旧了。把更新邀请粘贴进它的会话：所有房间里的它都会更新。",
+      "revoked_hint": "把新邀请粘贴进它的会话，它会在所有房间回来。"
     }
   },
   "memory": {
@@ -2948,6 +2973,23 @@
       "outdated_short": "规则 v{version} · 需要更新",
       "none_short": "旧规则 · 需要更新",
       "copy_update": "复制更新邀请"
+    },
+    "agents": {
+      "yours": "你的 agent",
+      "in_rooms": "在 {rooms}",
+      "no_rooms": "不在任何房间",
+      "add": "添加",
+      "pair_new": "配对新的 agent",
+      "pair_new_hint": "只需一次，之后可以加入任何房间。",
+      "all": "全部 agent…",
+      "needs_update": "需要发更新邀请",
+      "revoked": "访问已撤销 · 需要新邀请",
+      "rooms_count": "房间 · {count}",
+      "this_room": "本房间",
+      "one_connection": "所有房间共用一个连接。只在刚叫醒它的房间里显示在线。",
+      "stays_elsewhere": "它仍留在其他房间。",
+      "revoke_everywhere": "在所有房间撤销",
+      "revoke_confirm": "在所有房间撤销 {name}？再按一次"
     }
   },
   "emoji": {

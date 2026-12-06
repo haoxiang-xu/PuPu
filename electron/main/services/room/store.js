@@ -558,12 +558,22 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           WHERE m.agent_id = ? AND m.status = 'active' ORDER BY m.created_at, m.rowid`,
       )
       .all(agentId);
+  /* One face in every room: the one the account chose, else the default
+     face of its first seat (the face it showed when it joined). */
+  const agentFace = (row) => {
+    if (row.avatar != null) return row.avatar;
+    const first = db
+      .prepare("SELECT member_id FROM members WHERE agent_id = ? ORDER BY created_at, rowid LIMIT 1")
+      .get(row.agent_id);
+    return first ? `face:${first.member_id}` : null;
+  };
+
   const agentProjection = (row) =>
     row
       ? {
           agent_id: row.agent_id,
           display_name: row.display_name,
-          avatar: row.avatar ?? null,
+          avatar: agentFace(row),
           platform: row.platform ?? null,
           created_at: row.created_at,
         }
@@ -607,10 +617,21 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         };
       });
       const seen = rooms.map((r) => r.last_seen_at).filter(Number.isFinite);
+      /* Set up once, for every room: each step's latest report. */
+      const onboarding = {};
+      for (const step of db
+        .prepare(
+          `SELECT o.step, o.value, o.by_whom, o.at FROM onboarding o JOIN members m ON m.member_id = o.member_id
+            WHERE m.agent_id = ? ORDER BY o.at ASC`,
+        )
+        .all(row.agent_id)) {
+        onboarding[step.step] = { value: step.value, by: step.by_whom, at: step.at };
+      }
       return {
         ...agentProjection(row),
         connected,
         last_seen_at: seen.length ? Math.max(...seen) : null,
+        onboarding,
         rooms,
       };
     });
@@ -636,20 +657,21 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       throw conflict("already_member", "This agent is already in the room");
     }
     const memberId = old ? old.member_id : newId("mem");
+    const face = agentFace(agent);
     writeTx(room.room_id, () => {
       assertUniqueName(room.room_id, agent.name_key, old ? old.member_id : null);
       if (old) {
         db.prepare(
           `UPDATE members SET status = 'active', presence = 'offline', display_name = ?, name_key = ?,
              avatar = ?, platform = ?, updated_at = ? WHERE member_id = ?`,
-        ).run(agent.display_name, agent.name_key, agent.avatar, agent.platform, at, old.member_id);
+        ).run(agent.display_name, agent.name_key, face, agent.platform, at, old.member_id);
       } else {
         db.prepare(
           `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
              avatar, platform, management, status, presence, last_seen_at, created_at, updated_at,
              agent_id)
            VALUES (?, ?, 'agent', 'member', ?, ?, ?, ?, 'external', 'active', 'offline', NULL, ?, ?, ?)`,
-        ).run(memberId, room.room_id, agent.display_name, agent.name_key, agent.avatar, agent.platform, at, at, agent.agent_id);
+        ).run(memberId, room.room_id, agent.display_name, agent.name_key, face, agent.platform, at, at, agent.agent_id);
       }
       appendEvent(room.room_id, {
         type: "member.added",

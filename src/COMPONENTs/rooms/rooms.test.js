@@ -1469,3 +1469,126 @@ describe("a long room mounts a window of rows, as a chat does (#556)", () => {
     expect(screen.queryByText("message 2")).toBeNull();
   });
 });
+
+describe("agents you already paired join a room without an invite (#556 BC-009)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const bridgeOn = () => jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true }));
+  const props = { open: true, room: { room_id: "room_1", name: "Review" }, invites: [], onClose: () => {}, onExited: () => {} };
+  const seat = { member_id: "mem_c", room_id: "room_1", agent_id: "agt_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online", last_seen_at: Date.now() };
+  const account = (over = {}) => ({
+    agent_id: "agt_c",
+    display_name: "Codex",
+    avatar: "face:mem_c",
+    platform: "codex",
+    connected: true,
+    onboarding: { skill_saved: { value: "v4", by: "agent", at: 1 } },
+    rooms: [
+      { room_id: "room_1", name: "Review", member_id: "mem_c", presence: "online", last_seen_at: Date.now() },
+      { room_id: "room_2", name: "Docs", member_id: "mem_c2", presence: "idle", last_seen_at: Date.now() },
+    ],
+    ...over,
+  });
+  const goose = {
+    agent_id: "agt_g",
+    display_name: "Goose",
+    avatar: "face:mem_g",
+    platform: "goose",
+    connected: true,
+    onboarding: { skill_saved: { value: "v3", by: "agent", at: 1 } },
+    rooms: [{ room_id: "room_2", name: "Docs", member_id: "mem_g", presence: "offline", last_seen_at: 1 }],
+  };
+
+  test("Add an agent offers the agents not in this room first, one press each; pairing a new one is the last row", async () => {
+    window.roomAPI = {
+      getBridgeStatus: bridgeOn(),
+      listAgents: jest.fn(async () => ({ agents: [account(), goose], twins: [], skill_version: 4 })),
+      addAgentToRoom: jest.fn(async () => ({ member: { member_id: "mem_g2" } })),
+    };
+    const onChanged = jest.fn();
+    render(<RoomMembersPopover {...props} intent="add" skillVersion={4} members={[owner, seat]} onChanged={onChanged} />);
+    const options = await screen.findAllByTestId("room-agent-option");
+    // Codex already sits here: only Goose is offered.
+    expect(options.map((o) => o.getAttribute("data-agent-id"))).toEqual(["agt_g"]);
+    expect(options[0].textContent).toContain("Goose");
+    expect(options[0].textContent).toContain("in Docs");
+    // Behind on the room rules: it says what to do first.
+    expect(options[0].textContent).toContain("Needs the update invite");
+    await act(async () => {
+      fireEvent.click(within(options[0]).getByTestId("room-agent-add"));
+    });
+    expect(window.roomAPI.addAgentToRoom).toHaveBeenCalledWith("room_1", "agt_g");
+    expect(onChanged).toHaveBeenCalled();
+    // Back on the list, with no invite issued.
+    expect(await screen.findByTestId("room-member-add")).toBeTruthy();
+  });
+
+  test("pairing a new agent is still there, and its back arrow returns to your agents", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn(), listAgents: jest.fn(async () => ({ agents: [goose], twins: [], skill_version: 4 })) };
+    render(<RoomMembersPopover {...props} intent="add" members={[owner]} onChanged={() => {}} />);
+    fireEvent.click(await screen.findByTestId("room-agent-pair-new"));
+    expect(screen.getByPlaceholderText("Name")).toBeTruthy();
+    expect(screen.getByText("Pair a new agent")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("room-members-back"));
+    expect(await screen.findAllByTestId("room-agent-option")).toHaveLength(1);
+  });
+
+  test("All agents opens the Model Providers contacts on the first agent", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn(), listAgents: jest.fn(async () => ({ agents: [goose], twins: [], skill_version: 4 })) };
+    const opened = jest.fn();
+    window.addEventListener("pupu:open-model-providers", opened);
+    render(<RoomMembersPopover {...props} intent="add" members={[owner]} onChanged={() => {}} />);
+    fireEvent.click(await screen.findByTestId("room-agent-all"));
+    window.removeEventListener("pupu:open-model-providers", opened);
+    expect(opened).toHaveBeenCalledTimes(1);
+    expect(opened.mock.calls[0][0].detail).toEqual({ entryId: "agent:agt_g" });
+  });
+
+  test("with no agent to offer, Add an agent is the pairing page, as before", async () => {
+    window.roomAPI = { getBridgeStatus: bridgeOn(), listAgents: jest.fn(async () => ({ agents: [account()], twins: [], skill_version: 4 })) };
+    render(<RoomMembersPopover {...props} intent="add" members={[owner, seat]} onChanged={() => {}} />);
+    await waitFor(() => expect(window.roomAPI.listAgents).toHaveBeenCalled());
+    expect(screen.getByPlaceholderText("Name")).toBeTruthy();
+    expect(screen.queryByTestId("room-agent-option")).toBeNull();
+  });
+
+  test("an account's page shows its rooms; its face and revoke act everywhere, removing acts here only", async () => {
+    window.roomAPI = {
+      getBridgeStatus: bridgeOn(),
+      listAgents: jest.fn(async () => ({ agents: [account()], twins: [], skill_version: 4 })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+      updateMember: jest.fn(),
+      revokeAgent: jest.fn(async () => ({ agent: {} })),
+      revokeMemberAccess: jest.fn(),
+    };
+    render(<RoomMembersPopover {...props} skillVersion={4} members={[owner, seat]} onChanged={() => {}} />);
+    fireEvent.click(await screen.findByTestId("room-member-row"));
+    const rows = await screen.findAllByTestId("room-member-room");
+    expect(rows.map((r) => r.getAttribute("data-room-id"))).toEqual(["room_1", "room_2"]);
+    expect(rows[0].textContent).toContain("this room");
+    expect(rows[1].textContent).toContain("Away");
+    expect(screen.getByTestId("room-member-stays").textContent).toBe("It stays in its other rooms.");
+
+    fireEvent.click(screen.getByTestId("room-member-change-face"));
+    const faces = screen.getAllByTestId("room-avatar-choice");
+    await act(async () => {
+      fireEvent.click(faces[1]);
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { avatar: `face:${faces[1].getAttribute("data-avatar")}` });
+    expect(window.roomAPI.updateMember).not.toHaveBeenCalled();
+
+    const revoke = screen.getByTestId("room-member-revoke");
+    expect(revoke.getAttribute("data-scope")).toBe("everywhere");
+    expect(revoke.textContent).toBe("Revoke in every room");
+    fireEvent.click(revoke);
+    expect(window.roomAPI.revokeAgent).not.toHaveBeenCalled();
+    expect(revoke.textContent).toBe("Revoke Codex in every room? Press again");
+    await act(async () => {
+      fireEvent.click(revoke);
+    });
+    expect(window.roomAPI.revokeAgent).toHaveBeenCalledWith("agt_c");
+    expect(window.roomAPI.revokeMemberAccess).not.toHaveBeenCalled();
+  });
+});
