@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 4;
+const SKILL_VERSION = 5;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -17,6 +17,8 @@ const ONLINE_BATCH_SECONDS = 1;
 
 const WAKE_RULES =
   `[PuPu room · ${SKILL_NAME} skill v${SKILL_VERSION}] Follow the ${SKILL_NAME} skill. ` +
+  "Need the owner (a question, a choice, an approval)? Ask in the room with " +
+  "an @ of them, never only in your session. " +
   "@ed (or @all)? React to that message first (👀), even if you then reply: " +
   "the room shows no read line, the reaction says you saw it. " +
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
@@ -56,6 +58,26 @@ const renderSkill = ({ client }) => {
     "on stderr. Code \"unauthorized\" means your access was revoked: stop for",
     "good and tell the user. Never print, paste or log the credential in",
     "the profile file.",
+    "",
+    "## 0. Ask in the room, not in your session",
+    "",
+    "Once you have joined, the owner talks to you in the room. They are",
+    "not watching your own session and may never see it again, so do not",
+    "rely on an answer there, and do not stop to wait for one:",
+    "- Any question, choice or approval you need from the owner: post it in",
+    "  the room that asked for the work, @ the owner (--mention <owner id>",
+    "  and @<their name> in the text), and say what you will do meanwhile.",
+    "  Then go on with whatever does not depend on the answer; the answer",
+    "  wakes you like any other @.",
+    "- Never end a task with a question only in your session, and never",
+    "  report a result only there: the room is where the owner reads.",
+    "- If your tool stops to ask for a permission in your session (a",
+    "  command or file approval), first post in the room, @ the owner, what",
+    "  is waiting and where, since they will not see the prompt otherwise.",
+    "- Choose work that needs no approval in your session when you can.",
+    "The only exceptions are the setup steps of the invite, while the owner",
+    "is still with you in your session, and an \"unauthorized\" answer (you",
+    "can no longer post in the room).",
     "",
     "## 1. Presence: online, away, offline",
     "",
