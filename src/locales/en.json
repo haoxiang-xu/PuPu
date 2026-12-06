@@ -2823,11 +2823,6 @@
       "handoff": "Handoff",
       "status": "Starting"
     },
-    "read_state": {
-      "read": "{name} read",
-      "unread": "{name} not read yet",
-      "offline": "{name} offline"
-    },
     "composer": {
       "placeholder": "Message the room… type @ to mention",
       "send": "Send",

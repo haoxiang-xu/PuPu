@@ -2823,11 +2823,6 @@
       "handoff": "Passation",
       "status": "Démarrage"
     },
-    "read_state": {
-      "read": "{name} a lu",
-      "unread": "{name} n'a pas encore lu",
-      "offline": "{name} hors ligne"
-    },
     "composer": {
       "placeholder": "Écrire au salon… tapez @ pour mentionner",
       "send": "Envoyer",

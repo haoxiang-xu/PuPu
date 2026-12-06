@@ -20,7 +20,6 @@ import {
   buildTranscript,
   claimsFromEvents,
   isClaimableItem,
-  mentionReadState,
   MENTION_LIMIT,
   mentionsInText,
 } from "./room_transcript";
@@ -88,23 +87,10 @@ describe("room transcript", () => {
     expect(items[3].text).toBe("rooms.event.member_removed(Gone,)");
   });
 
-  test("read state follows each mentioned member's ack cursor", () => {
-    const item = { seq: 5, mentions: ["mem_c", "mem_x"] };
-    const offline = { ...codex, member_id: "mem_x", display_name: "X", presence: "offline" };
-    expect(
-      mentionReadState({ item, readCursors: { mem_c: 5, mem_x: 4 }, membersById: { mem_c: codex, mem_x: offline } }),
-    ).toEqual([
-      { memberId: "mem_c", name: "Codex", state: "read" },
-      { memberId: "mem_x", name: "X", state: "offline" },
-    ]);
-  });
-
   test("a send shows at once as the owner's row, and its event keeps the row's key", () => {
     const pending = [{ clientMessageId: "cm_1", text: "hi @Codex", mentions: ["mem_c"], createdAt: 5000 }];
     const before = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" })], pending });
     expect(before[1]).toMatchObject({ isOwner: true, pending: true, seq: null, text: "hi @Codex", mentionNames: ["Codex"] });
-    // Nobody has read a message Main has not logged.
-    expect(mentionReadState({ item: before[1], readCursors: { mem_c: 99 }, membersById: { mem_c: codex } })[0].state).toBe("unread");
 
     const logged = { ...ev(2, "message.posted", { kind: "message", text: "hi @Codex", mentions: ["mem_c"] }), client_message_id: "cm_1" };
     const after = buildTranscript({ t, members: [owner, codex], events: [ev(1, "room.created", { name: "R" }), logged], pending });
@@ -856,7 +842,7 @@ describe("room reactions and typing", () => {
     };
     const { default: RoomView } = await import("./room_view");
     render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
-    await screen.findByTestId("room-reaction");
+    await screen.findAllByTestId("room-reaction");
     return log;
   };
 
@@ -897,6 +883,32 @@ describe("room reactions and typing", () => {
     expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
   });
 
+  test("under your own message the reactions mirror an agent's: first emoji at the right, the add action at the left", async () => {
+    await mountRoom({
+      react: () => ({}),
+      extra: [
+        ev(4, "message.posted", { kind: "message", text: "Mine", mentions: ["mem_c", "mem_l"] }, "mem_o"),
+        ev(5, "reaction.changed", { target_seq: 4, emoji: "👀", on: true }, "mem_c"),
+        ev(6, "reaction.changed", { target_seq: 4, emoji: "👍", on: true }, "mem_l"),
+      ],
+    });
+    await screen.findByText("Mine");
+    const mine = screen.getByTestId("room-message-owner");
+    const row = mine.querySelector('[data-testid="room-reactions"]');
+    expect(row.style.flexDirection).toBe("row-reverse");
+    const order = [...row.children].map((el) =>
+      el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") ||
+      (el.getAttribute("data-testid") === "room-reaction-add" ? "add" : el.querySelector('[data-testid="room-reaction-add"]') ? "add" : "?"),
+    );
+    // DOM order; row-reverse draws it right to left.
+    expect(order).toEqual(["👀", "👍", "add"]);
+    // An agent's row runs left to right, the add action last.
+    const theirs = screen.getAllByTestId("room-message")[0].querySelector('[data-testid="room-reactions"]');
+    expect(theirs.style.flexDirection).toBe("row");
+    // No per-agent read line under the bubble.
+    expect(mine.textContent).not.toMatch(/read|offline/i);
+  });
+
   test("without chips, the add action appears on its line under the message on hover", async () => {
     await mountRoom({
       react: () => ({}),
@@ -926,7 +938,8 @@ describe("room reactions and typing", () => {
     expect(meta.getAttribute("data-testid")).toBe("room-owner-meta");
     expect(ownerAdd.previousSibling.textContent).toMatch(/\d/);
     expect(ownerAdd.nextSibling).toBeNull();
-    // Your own time and read line shows only on hover, and keeps its space.
+    // Your own time shows only on hover, and keeps its space; no read list.
+    expect(meta.textContent).not.toMatch(/read|offline/i);
     expect(meta.style.opacity).toBe("0");
     fireEvent.mouseEnter(mine);
     expect(meta.style.opacity).toBe("1");

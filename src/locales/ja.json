@@ -2823,11 +2823,6 @@
       "handoff": "引き継ぎ",
       "status": "着手"
     },
-    "read_state": {
-      "read": "{name} 既読",
-      "unread": "{name} 未読",
-      "offline": "{name} オフライン"
-    },
     "composer": {
       "placeholder": "ルームにメッセージ… @ でメンション",
       "send": "送信",

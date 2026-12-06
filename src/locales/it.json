@@ -2823,11 +2823,6 @@
       "handoff": "Passaggio di consegne",
       "status": "Avvio"
     },
-    "read_state": {
-      "read": "{name} ha letto",
-      "unread": "{name} non ha ancora letto",
-      "offline": "{name} offline"
-    },
     "composer": {
       "placeholder": "Scrivi nella stanza… digita @ per menzionare",
       "send": "Invia",

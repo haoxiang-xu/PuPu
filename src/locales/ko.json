@@ -2823,11 +2823,6 @@
       "handoff": "인계",
       "status": "착수"
     },
-    "read_state": {
-      "read": "{name} 읽음",
-      "unread": "{name} 안 읽음",
-      "offline": "{name} 오프라인"
-    },
     "composer": {
       "placeholder": "채팅방에 메시지… @로 멘션",
       "send": "보내기",

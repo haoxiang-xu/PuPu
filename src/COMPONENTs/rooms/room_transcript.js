@@ -136,20 +136,6 @@ export const buildTranscript = ({
   return items;
 };
 
-/* For each member an owner's message mentions: has it read that far? A
-   member reads by acking its cursor past the message's seq. */
-export const mentionReadState = ({ item, readCursors = {}, membersById = {} }) =>
-  item.mentions.map((memberId) => {
-    const member = membersById[memberId];
-    // A send Main has not logged yet has no seq, and nobody has read it.
-    const read = item.seq != null && (readCursors[memberId] || 0) >= item.seq;
-    return {
-      memberId,
-      name: member?.display_name || "",
-      state: read ? "read" : member?.status === "active" && member?.presence === "offline" ? "offline" : "unread",
-    };
-  });
-
 /* Mentions in a draft: each active member other than the owner whose
    "@Name" appears in the text. Longest names first, so "@Ann Lee" is not
    also counted as "@Ann". */

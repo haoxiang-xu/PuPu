@@ -42,7 +42,10 @@ export const ReactionChips = ({
         alignItems: "center",
         gap: 4,
         marginTop: 5,
-        justifyContent: align === "end" ? "flex-end" : "flex-start",
+        /* Under your own (right-hand) message the row is the mirror of an
+           agent's: the first emoji at the right edge, later ones to its
+           left, and the add action after them, at the left. */
+        flexDirection: align === "end" ? "row-reverse" : "row",
       }}
     >
       {reactions.map(({ emoji, memberIds }) => {

@@ -2823,11 +2823,6 @@
       "handoff": "Traspaso",
       "status": "Inicio"
     },
-    "read_state": {
-      "read": "{name} lo leyó",
-      "unread": "{name} aún no lo leyó",
-      "offline": "{name} sin conexión"
-    },
     "composer": {
       "placeholder": "Escribe a la sala… usa @ para mencionar",
       "send": "Enviar",

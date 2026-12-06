@@ -2823,11 +2823,6 @@
       "handoff": "交接",
       "status": "開工"
     },
-    "read_state": {
-      "read": "{name} 已讀",
-      "unread": "{name} 未讀",
-      "offline": "{name} 離線"
-    },
     "composer": {
       "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
       "send": "傳送",

@@ -2823,11 +2823,6 @@
       "handoff": "Передача",
       "status": "Старт"
     },
-    "read_state": {
-      "read": "{name}: прочитано",
-      "unread": "{name}: не прочитано",
-      "offline": "{name}: не в сети"
-    },
     "composer": {
       "placeholder": "Сообщение в комнату… @ — упомянуть",
       "send": "Отправить",

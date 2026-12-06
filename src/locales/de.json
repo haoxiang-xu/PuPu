@@ -2823,11 +2823,6 @@
       "handoff": "Übergabe",
       "status": "Start"
     },
-    "read_state": {
-      "read": "{name} gelesen",
-      "unread": "{name} noch nicht gelesen",
-      "offline": "{name} offline"
-    },
     "composer": {
       "placeholder": "Nachricht an den Raum… @ zum Erwähnen",
       "send": "Senden",

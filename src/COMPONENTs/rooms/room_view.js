@@ -27,7 +27,6 @@ import {
   NO_TAKER_MS,
   buildTranscript,
   isClaimableItem,
-  mentionReadState,
   mentionsInText,
 } from "./room_transcript";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
@@ -206,12 +205,10 @@ const StatusText = ({ item }) => {
   );
 };
 
-const OwnerMessage = memo(({ item, readCursors, membersById, reacting, reactions, pickerOpen, claim, noTaker, onHandTo }) => {
+const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, claim, noTaker, onHandTo }) => {
   const c = useRoomPalette();
-  const { t } = useTranslation();
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
-  const reads = mentionReadState({ item, readCursors, membersById });
   /* While the send morph flies into this bubble it hides the bubble; the
      time and read line under it waits too, then fades in where the shape
      lands. Written to the node, as the morph does, so no frame shows the
@@ -283,7 +280,9 @@ const OwnerMessage = memo(({ item, readCursors, membersById, reacting, reactions
         }}
       >
         {/* Shown only while the line is hovered (or its picker is open):
-            your own time and read state need not sit under every bubble.
+            your own time need not sit under every bubble. Who has seen it
+            is not listed here: an @ed agent reacts to the message, so the
+            chips say it (a list per agent grew long with @all).
             Its space stays, so hovering moves nothing. The morph above
             fades the outer line; this inner one is the hover's. */}
         <div
@@ -296,15 +295,7 @@ const OwnerMessage = memo(({ item, readCursors, membersById, reacting, reactions
             transition: reducedMotion ? "none" : "opacity 140ms ease",
           }}
         >
-          <span>
-            {formatTime(item.createdAt)}
-            {reads.map((r) => (
-              <span key={r.memberId} style={{ color: r.state === "read" ? c.muted : r.state === "offline" ? statusColor("wait", c.isDark) : c.muted }}>
-                {" · "}
-                {t(`rooms.read_state.${r.state}`, { name: r.name })}
-              </span>
-            ))}
-          </span>
+          <span>{formatTime(item.createdAt)}</span>
           {slot.loose}
         </div>
       </div>
@@ -1028,7 +1019,6 @@ const RoomView = ({ room, active }) => {
                   <OwnerMessage
                     key={item.key}
                     item={item}
-                    readCursors={feed.readCursors}
                     membersById={membersById}
                     reacting={reacting}
                     reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}

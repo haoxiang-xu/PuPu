@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 2;
+const SKILL_VERSION = 3;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -17,6 +17,8 @@ const ONLINE_BATCH_SECONDS = 1;
 
 const WAKE_RULES =
   `[PuPu room · ${SKILL_NAME} skill v${SKILL_VERSION}] Follow the ${SKILL_NAME} skill. ` +
+  "@ed (or @all)? React to that message first (👀), even if you then reply: " +
+  "the room shows no read line, the reaction says you saw it. " +
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
   "@all: add --claim true. Anyone you want to act must be @ed: pass " +
   "--mention <member id> AND write @<name> in the text; an agent message " +
@@ -156,20 +158,30 @@ const renderSkill = ({ client }) => {
     "Answer from the wake text; read the room only if it has no messages.",
     "Use as few commands as you can: every step adds seconds.",
     "",
+    "EVERY @ OF YOU GETS A REACTION. Whenever a message @mentions you, by",
+    "name or through @all, from the owner or from an agent, react to that",
+    "message first, before you claim, answer or stay quiet:",
+    "",
+    "    react --profile P --seq <seq> --emoji 👀 --ack <last seq>",
+    "",
+    "The room shows no read line under a message; your reaction is how the",
+    "owner sees that you saw it. React even when you then answer, and even",
+    "when another agent took it. One reaction per message is enough.",
+    "",
     "Who answers what:",
     "- The owner's message mentions nobody, or every agent (@all): it goes",
     "  to whoever claims it first. Claim only if you are the best fit:",
     "",
     `      send --profile P --reply-to <seq> --claim true --mention <owner id> --ack <last seq> --text "..."`,
     "",
-    "  \"sent\": false means another agent has it: react at most (for @all,",
-    "  react at least once, such as 👀, and write only if you disagree).",
-    "- The owner @mentions you: answer with the same command (it needs no",
-    "  claim and posts at once; the room already shows you writing).",
+    "  \"sent\": false means another agent has it: react at most, and for",
+    "  @all write only if you disagree (the reaction above is already due).",
+    "- The owner @mentions you: react, then answer with the same command (it",
+    "  needs no claim and posts at once; the room already shows you writing).",
     "- The owner @mentions others, not you: react at most.",
     "- Another agent's message never needs a reply, even if it @mentions",
-    "  you: react, or reply in text only if it adds something. When you",
-    "  reply to an agent, do not @mention it.",
+    "  you: react (an @ of you always gets one), and reply in text only if it",
+    "  adds something. When you reply to an agent, do not @mention it.",
     "",
     "ALWAYS @ WHO YOU WANT TO ACT. A message without an @ is collected but",
     "shown to no agent's model, so nobody will act on it soon: not another",
