@@ -5,8 +5,8 @@ import { REGION_RADIUS, statusColor } from "../../agents/pages/recipes_page/deta
 import { refreshRooms, roomsClient, useRoomsState } from "../../../SERVICEs/rooms_store";
 import {
   AVATAR_PREFIX,
+  PILL,
   RoomAvatar,
-  RoomTag,
   agentReach,
   avatarChoices,
   memberAvatar,
@@ -38,6 +38,22 @@ const ROW_PAD = "10px 14px";
 /* A row's hairline starts where its text does, past a leading icon. */
 const ICON_INSET = 14 + 16 + 12;
 
+/* A panel's fill: one quiet step off the page, not a slab. */
+const panelFill = (isDark) => (isDark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.028)");
+
+/* A state reads as a small dot beside plain muted text, not as coloured
+   words: the page stays calm and the dot still says good, waiting or off. */
+const ToneDot = ({ tone }) => {
+  const c = useRoomPalette();
+  if (!tone) return null;
+  return (
+    <span
+      aria-hidden="true"
+      style={{ width: 6, height: 6, borderRadius: PILL, background: statusColor(tone, c.isDark), flexShrink: 0, opacity: 0.85 }}
+    />
+  );
+};
+
 const copyText = async (text) => {
   try {
     await navigator.clipboard.writeText(text);
@@ -59,8 +75,8 @@ const Group = ({ title, aside, footer, footerTone, testId, inset = 14, children 
           {aside}
         </div>
       )}
-      {/* The panel's own fill, clearly apart from the page in both themes. */}
-      <div style={{ borderRadius: REGION_RADIUS, background: c.bubble, overflow: "hidden" }}>
+      {/* The panel's own fill, a quiet step apart from the page in both themes. */}
+      <div style={{ borderRadius: REGION_RADIUS, background: panelFill(c.isDark), overflow: "hidden" }}>
         {rows.map((row, i) => (
           <Fragment key={row.key ?? i}>
             {i > 0 && <div aria-hidden="true" style={{ height: 1, background: c.hairline, marginLeft: inset }} />}
@@ -90,7 +106,10 @@ const ValueRow = ({ label, value, tone, testId }) => {
   return (
     <div data-testid={testId} style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}>
       <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
-      <span style={{ textAlign: "right", color: tone ? statusColor(tone, c.isDark) : c.muted }}>{value}</span>
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, textAlign: "right", color: c.muted }}>
+        <ToneDot tone={tone} />
+        {value}
+      </span>
     </div>
   );
 };
@@ -261,7 +280,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         testId="agent-setup"
         title={t("model_providers.agents.setup")}
         aside={
-          <span style={{ color: done === checks.length ? statusColor("good", c.isDark) : c.muted }}>
+          <span style={{ color: c.muted }}>
             {t("model_providers.agents.setup_progress", { done, total: checks.length })}
           </span>
         }
@@ -283,13 +302,13 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
                 width: 16,
                 textAlign: "center",
                 flexShrink: 0,
-                color: k.done ? statusColor("good", c.isDark) : k.outdated ? statusColor("wait", c.isDark) : c.muted,
+                color: k.outdated ? statusColor("wait", c.isDark) : c.muted,
               }}
             >
               {k.done ? "✓" : "○"}
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>{t(`rooms.onboarding.step.${checkLabel(k)}`, { value: k.value || "" })}</span>
-            {k.done && <RoomTag tone={k.by === "pupu" ? "good" : null}>{t(`rooms.onboarding.by.${k.by}`)}</RoomTag>}
+            {k.done && <span style={{ fontSize: 11.5, color: c.muted, flexShrink: 0 }}>{t(`rooms.onboarding.by.${k.by}`)}</span>}
           </div>
         ))}
       </Group>
@@ -312,7 +331,8 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
               style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}
             >
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
-              <span style={{ fontSize: 12, color: tone ? statusColor(tone, c.isDark) : c.muted }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, color: c.muted }}>
+                <ToneDot tone={tone} />
                 {quiet ? t("rooms.agents.not_listening_here") : t(`rooms.reach_short.${reach}`)}
               </span>
             </div>
