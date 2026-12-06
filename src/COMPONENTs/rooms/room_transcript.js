@@ -230,3 +230,39 @@ export const isClaimableItem = (item, members = []) => {
   const agents = members.filter((m) => m.kind === "agent" && m.status === "active");
   return agents.length >= 2 && agents.every((m) => item.mentions.includes(m.member_id));
 };
+
+/* Agents that answered an owner's @ of them: a message of theirs replying
+   to an owner message that mentions them. Onboarding's last check (#556,
+   BC-008), read from the log, so PuPu sees it rather than being told. */
+export const answeredMentionsFromEvents = (events = [], ownerId = null) => {
+  const ownerMentions = new Map();
+  const answered = {};
+  for (const event of events) {
+    if (event?.type !== "message.posted") continue;
+    const p = event.payload || {};
+    if (event.sender_member_id === ownerId) {
+      ownerMentions.set(event.seq, Array.isArray(p.mentions) ? p.mentions : []);
+      continue;
+    }
+    if (Number.isInteger(p.reply_to) && ownerMentions.get(p.reply_to)?.includes(event.sender_member_id)) {
+      answered[event.sender_member_id] = true;
+    }
+  }
+  return answered;
+};
+
+/* An agent's onboarding checklist, in order. `by` says who ticked it:
+   "pupu" for what PuPu saw itself, "agent" for what the agent reported.
+   `steps` are Main's recorded steps for this member; pairing is read from
+   the member (it has been seen), answering an @ from the log. */
+export const ONBOARDING_CHECKS = Object.freeze(["paired", "listening", "skill_saved", "login_item", "answered"]);
+export const onboardingChecks = ({ member, steps = {}, answered = false }) => {
+  const paired = member?.last_seen_at != null;
+  return [
+    { id: "paired", by: "pupu", done: paired },
+    { id: "listening", by: "pupu", done: Boolean(steps.listening) },
+    { id: "skill_saved", by: "agent", done: Boolean(steps.skill_saved), value: steps.skill_saved?.value || null },
+    { id: "login_item", by: "agent", done: Boolean(steps.login_item), value: steps.login_item?.value || null },
+    { id: "answered", by: "pupu", done: Boolean(answered) },
+  ];
+};

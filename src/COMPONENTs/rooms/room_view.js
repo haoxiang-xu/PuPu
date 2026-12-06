@@ -17,6 +17,7 @@ import {
   PILL,
   RoomAvatar,
   agentReach,
+  isListening,
   RoomRichText,
   RoomTag,
   platformLabel,
@@ -481,7 +482,7 @@ const CONTENT_INSET = 4;
    of being washed out by it; the side menu (one layer up) still covers it. */
 /* Who can answer right now: an agent whose waiter polls (live). The owner
    is the one looking at the chip, so they are not on it. */
-const isOnline = (m) => agentReach(m) === "live";
+const isOnline = (m) => isListening(agentReach(m));
 /* The chip shows five faces: the online ones first, as one group in
    colour, then the offline ones greyed, without presence dots. */
 const chipOrder = (members) => [...members.filter(isOnline), ...members.filter((m) => !isOnline(m))];
@@ -692,7 +693,7 @@ const RoomView = ({ room, active }) => {
   }, [openClaimable]);
   const noTaker = useMemo(() => {
     if (!openClaimable) return null;
-    const live = agents.filter((m) => agentReach(m) === "live");
+    const live = agents.filter((m) => isListening(agentReach(m)));
     const reason = live.length === 0 ? "offline" : noTakerDue === openClaimable.seq ? "nobody" : null;
     if (!reason) return null;
     return {
@@ -994,6 +995,8 @@ const RoomView = ({ room, active }) => {
         room={room}
         members={feed.members}
         invites={feed.invites}
+        onboarding={feed.onboarding}
+        answeredMentions={feed.answeredMentions}
         onChanged={feed.reloadMembers}
       />
       )}

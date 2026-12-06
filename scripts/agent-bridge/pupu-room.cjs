@@ -14,6 +14,8 @@ const os = require("os");
 const path = require("path");
 const http = require("http");
 const crypto = require("crypto");
+// The skill text lives with the Bridge, so PuPu and this client agree.
+const skill = require("../../electron/main/services/room/agent_skill.js");
 
 const BASE_PATH = "/agent-bridge/v1";
 const CLIENT_VERSION = "1.0.0";
@@ -28,6 +30,7 @@ Commands:
   whoami     --profile NAME
   members    --profile NAME
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
+             [--heartbeat false]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
              [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
              [--claim true]
@@ -35,6 +38,8 @@ Commands:
   react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
   claim      --profile NAME --seq N [--on true|false] [--ack N]
   typing     --profile NAME --on true|false
+  skill      [--out PATH] [--profile NAME]
+  onboard    --profile NAME --step login_item --choice installed|declined
   presence   --profile NAME [--state online|idle]
   disconnect --profile NAME
 
@@ -48,6 +53,11 @@ still acks.
 react adds (or with --on false removes) one emoji on message N. typing
 --on true shows "writing a reply" in the room for about 8 seconds; renew it
 while you work. Posting a message clears it.
+
+skill prints the pupu-room skill (how to behave in a room); with --out it
+saves it there and, with --profile, reports the saved version to the room.
+onboard reports the answer to the login-item question. read --heartbeat
+false (a closed session's login waiter) reads without looking present.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -331,6 +341,7 @@ const commands = {
       after: integerOption(options, "after"),
       limit: integerOption(options, "limit"),
       wait: integerOption(options, "wait"),
+      heartbeat: booleanOption(options, "heartbeat", true) ? undefined : 0,
     };
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "GET", `/rooms/${profile.room_id}/events`, {
@@ -423,6 +434,53 @@ const commands = {
     return ackAfter(options, profileName, profile, result);
   },
 
+  /* The skill text, or saved to --out (with --profile, also reported to
+     the room as onboarding's skill_saved). Written whole or not at all. */
+  async skill(options) {
+    const content = skill.renderSkill({ client: `node "${path.resolve(__filename)}"` });
+    if (options.out === undefined) {
+      return { name: skill.SKILL_NAME, version: skill.SKILL_VERSION, content };
+    }
+    const out = path.resolve(options.out);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    const tmp = `${out}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, content, { mode: 0o644 });
+    fs.renameSync(tmp, out);
+    const result = {
+      saved: true,
+      name: skill.SKILL_NAME,
+      version: skill.SKILL_VERSION,
+      path: out,
+      sha256: crypto.createHash("sha256").update(content).digest("hex"),
+    };
+    if (options.profile === undefined) return result;
+    const profile = loadProfile(options.profile);
+    try {
+      const reported = await withRediscovery(options.profile, profile, (endpoint) =>
+        request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+          credential: profile.credential,
+          body: { step: "skill_saved", version: skill.SKILL_VERSION },
+        }),
+      );
+      return { ...result, reported: { ok: true, ...reported } };
+    } catch (error) {
+      return { ...result, reported: { ok: false, error: { code: error.code || "error", message: error.message } } };
+    }
+  },
+
+  async onboard(options, profileName, profile) {
+    const step = requireOption(options, "step");
+    if (step !== "login_item") {
+      throw new CliError("usage", "--step must be login_item (skill --out reports the skill)");
+    }
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+        credential: profile.credential,
+        body: { step, choice: requireOption(options, "choice") },
+      }),
+    );
+  },
+
   async typing(options, profileName, profile) {
     if (options.on === undefined) throw new CliError("usage", "Missing --on");
     const on = booleanOption(options, "on", true);
@@ -448,7 +506,7 @@ const commands = {
   },
 };
 
-const PROFILE_FREE = new Set(["hello", "pair"]);
+const PROFILE_FREE = new Set(["hello", "pair", "skill"]);
 
 const run = async (argv) => {
   const { command, options } = parseArgs(argv);

@@ -163,6 +163,8 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "reactions",
       "typing",
       "claims",
+      "onboarding",
+      "quiet_read",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(Object.keys(hello.limits).sort()).toEqual(
@@ -739,4 +741,57 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(ok.body.claim.granted).toBe(true);
     expect(ok.body.claim.changed).toBe(true);
   });
+
+  test("onboarding through the real client: the skill is saved and reported, a long poll counts as listening (#556 BC-008)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const onboarding = () => service.ops.listMembers({ schema: SCHEMA, room_id: room.room_id }).onboarding[codex.member_id] || {};
+    const out = path.join(dir, "skills", "pupu-room", "SKILL.md");
+    const saved = await cli("skill", "--profile", "codex", "--out", out);
+    expect(saved).toMatchObject({ saved: true, name: "pupu-room", version: 1, path: out });
+    expect(saved.reported.ok).toBe(true);
+    const text = fs.readFileSync(out, "utf8");
+    expect(text.startsWith("---\nname: pupu-room\n")).toBe(true);
+    expect(saved.sha256).toBe(require("crypto").createHash("sha256").update(text).digest("hex"));
+    expect(text).not.toMatch(/pupu-agt-/);
+    expect(onboarding().skill_saved).toMatchObject({ value: "v1", by: "agent" });
+    // Without --out it only prints; without --profile it reports nothing.
+    expect((await cli("skill")).content).toBe(text);
+    expect((await cli("skill", "--out", path.join(dir, "other.md"))).reported).toBeUndefined();
+
+    const answered = await cli("onboard", "--profile", "codex", "--step", "login_item", "--choice", "installed");
+    expect(answered.onboarding).toMatchObject({ step: "login_item", value: "installed", changed: true });
+    expect((await cliError("onboard", "--profile", "codex", "--step", "skill_saved", "--choice", "x")).code).toBe("usage");
+    expect((await cliError("onboard", "--profile", "codex", "--step", "login_item", "--choice", "maybe")).code).toBe("invalid_field");
+
+    // A plain read is not a waiter; a long poll is, and logs nothing.
+    await cli("read", "--profile", "codex");
+    expect(onboarding().listening).toBeUndefined();
+    const latest = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const polled = await cli("read", "--profile", "codex", "--after", String(latest), "--wait", "1");
+    expect(polled.events).toEqual([]);
+    expect(onboarding().listening).toMatchObject({ value: "yes", by: "pupu" });
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(latest);
+  });
+
+  test("a quiet read (a closed session's login waiter) leaves the agent offline (#556)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("disconnect", "--profile", "codex");
+    const presence = () =>
+      ops.listMembers({ schema: SCHEMA, room_id: room.room_id }).members.find((m) => m.member_id === codex.member_id).presence;
+    expect(presence()).toBe("offline");
+    await cli("read", "--profile", "codex", "--heartbeat", "false", "--wait", "1");
+    expect(presence()).toBe("offline");
+    await cli("read", "--profile", "codex");
+    expect(presence()).toBe("online");
+    // The query is closed: only 0 or 1.
+    const { credential } = JSON.parse(
+      fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json"), "utf8"),
+    );
+    const bad = await rawRequest(port, {
+      route: `/rooms/${room.room_id}/events?heartbeat=2`,
+      headers: { "Agent-Bridge-Version": "1", Authorization: `Bearer ${credential}` },
+    });
+    expect(bad.status).toBe(400);
+  });
 });
+

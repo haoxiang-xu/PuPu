@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newClientMessageId, refreshRooms, roomsClient } from "../../SERVICEs/rooms_store";
-import { claimsFromEvents } from "./room_transcript";
+import { answeredMentionsFromEvents, claimsFromEvents } from "./room_transcript";
 
 /* A room's transcript and members, kept current by polling Main: the room
    log has no push channel to the renderer in v1. Events are read after the
@@ -55,6 +55,8 @@ const initialFeed = () => ({
   lastSeq: 0,
   members: [],
   readCursors: {},
+  /* Each agent's recorded onboarding steps (#556, BC-008). */
+  onboarding: {},
   invites: [],
   /* Members writing a reply right now (ephemeral, polled from Main). */
   typing: [],
@@ -76,10 +78,10 @@ export const useRoomFeed = (roomId, active) => {
     const id = roomRef.current;
     if (!id) return;
     try {
-      const [{ members = [], read_cursors = {} } = {}, { invites = [] } = {}] =
+      const [{ members = [], read_cursors = {}, onboarding = {} } = {}, { invites = [] } = {}] =
         await Promise.all([roomsClient.listMembers(id), roomsClient.listInvites(id)]);
       if (roomRef.current !== id) return;
-      setFeed((prev) => ({ ...prev, members, readCursors: read_cursors, invites }));
+      setFeed((prev) => ({ ...prev, members, readCursors: read_cursors, onboarding, invites }));
     } catch (error) {
       if (roomRef.current !== id) return;
       setFeed((prev) => ({ ...prev, error: { code: error?.code, message: error?.message } }));
@@ -240,11 +242,17 @@ export const useRoomFeed = (roomId, active) => {
 
   const reactions = useMemo(() => reactionsFromEvents(feed.events), [feed.events]);
   const claims = useMemo(() => claimsFromEvents(feed.events), [feed.events]);
+  const ownerId = feed.members.find((m) => m.role === "owner")?.member_id || null;
+  const answeredMentions = useMemo(
+    () => answeredMentionsFromEvents(feed.events, ownerId),
+    [feed.events, ownerId],
+  );
 
   return {
     ...feed,
     reactions,
     claims,
+    answeredMentions,
     send,
     react,
     reloadMembers: loadMembers,

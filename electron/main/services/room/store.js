@@ -64,6 +64,11 @@ const CLAIM_TTL_MS = 10 * 60 * 1000;
 /* After this many agent messages in a row since the owner last spoke, an
    agent's @mentions no longer wake anyone (agents cannot ping-pong). */
 const AGENT_RUN_LIMIT = 6;
+/* Onboarding (#556, BC-008): the steps an agent reports itself, and the one
+   the Bridge records when it sees an agent's waiter long-poll. Pairing and
+   answering an @ are read from the log, so they are not stored here. */
+const ONBOARDING_AGENT_STEPS = Object.freeze(["skill_saved", "login_item"]);
+const ONBOARDING_LOGIN_CHOICES = Object.freeze(["installed", "declined"]);
 // One emoji: exactly one grapheme that is a pictograph, a flag or a keycap,
 // with no letters, digits or spaces outside a keycap.
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -170,6 +175,20 @@ CREATE TABLE IF NOT EXISTS claims (
   state            TEXT NOT NULL,
   claimed_at       INTEGER NOT NULL,
   PRIMARY KEY (room_id, target_seq)
+);
+
+-- Onboarding steps (#556, BC-008): one row per member and step, value as
+-- reported (skill version "v1", login item choice) or "yes" for listening.
+-- by_whom is "agent" for what the agent says and "pupu" for what the Bridge
+-- saw. Read by the owner's UI with the member list; never logged.
+CREATE TABLE IF NOT EXISTS onboarding (
+  room_id    TEXT NOT NULL,
+  member_id  TEXT NOT NULL,
+  step       TEXT NOT NULL,
+  value      TEXT NOT NULL,
+  by_whom    TEXT NOT NULL,
+  at         INTEGER NOT NULL,
+  PRIMARY KEY (room_id, member_id, step)
 );
 
 CREATE TABLE IF NOT EXISTS cursors (
@@ -469,6 +488,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         "cursors",
         "reactions",
         "claims",
+        "onboarding",
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
       }
@@ -1294,6 +1314,65 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return result;
   };
 
+  /* ---------- onboarding (#556, BC-008) ---------- */
+
+  const recordOnboarding = (roomId, memberId, step, value, byWhom) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (member.kind !== "agent") throw invalid("invalid_target", "Only agents onboard");
+    let changed = false;
+    // No event: onboarding is the owner's display state, and an event would
+    // wake the very waiter whose long poll is being recorded.
+    writeTx(null, () => {
+      const row = db
+        .prepare("SELECT value FROM onboarding WHERE room_id = ? AND member_id = ? AND step = ?")
+        .get(room.room_id, member.member_id, step);
+      if (row && row.value === value) return;
+      db.prepare(
+        `INSERT INTO onboarding(room_id, member_id, step, value, by_whom, at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(room_id, member_id, step)
+         DO UPDATE SET value = excluded.value, by_whom = excluded.by_whom, at = excluded.at`,
+      ).run(room.room_id, member.member_id, step, value, byWhom, now());
+      changed = true;
+    });
+    return { step, value, by: byWhom, changed };
+  };
+
+  /* Every agent's recorded steps, for the owner's UI:
+     { [member_id]: { [step]: { value, by, at } } }. */
+  const listOnboarding = (roomId) => {
+    const room = requireRoom(roomId);
+    const out = {};
+    for (const row of db
+      .prepare("SELECT * FROM onboarding WHERE room_id = ? ORDER BY member_id, step")
+      .all(room.room_id)) {
+      (out[row.member_id] ||= {})[row.step] = { value: row.value, by: row.by_whom, at: row.at };
+    }
+    return out;
+  };
+
+  /* What an agent says it did: saved the skill (its version) or answered
+     the login-item question. Closed input; anything else is refused. */
+  const reportOnboarding = (roomId, memberId, input) => {
+    v.closedObject(input, "onboarding", ["step", "version", "choice"], ["step"]);
+    const step = v.oneOf(input.step, "step", ONBOARDING_AGENT_STEPS);
+    if (step === "skill_saved") {
+      if (input.choice !== undefined) throw invalid("unknown_field", "choice is for login_item");
+      if (input.version === undefined) throw invalid("missing_field", "skill_saved needs version");
+      const version = v.integer(input.version, "version", { min: 1, max: 1000 });
+      return recordOnboarding(roomId, memberId, step, `v${version}`, "agent");
+    }
+    if (input.version !== undefined) throw invalid("unknown_field", "version is for skill_saved");
+    if (input.choice === undefined) throw invalid("missing_field", "login_item needs choice");
+    const choice = v.oneOf(input.choice, "choice", ONBOARDING_LOGIN_CHOICES);
+    return recordOnboarding(roomId, memberId, step, choice, "agent");
+  };
+
+  /* The Bridge saw this agent's waiter wait for messages. */
+  const noteListening = (roomId, memberId) =>
+    recordOnboarding(roomId, memberId, "listening", "yes", "pupu");
+
   /* ttlMs is for the bridge's inferred typing (a mention was delivered and
      the agent is working on it), which lasts until the reply instead of the
      agent's own 8 s renewals. An explicit or inferred entry never shortens
@@ -1376,6 +1455,9 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     react,
     claim,
     mentionObliges,
+    reportOnboarding,
+    noteListening,
+    listOnboarding,
     setTyping,
     listTyping,
     onAppend,
@@ -1396,6 +1478,7 @@ module.exports = {
   MAX_REACTIONS_PER_MEMBER,
   CLAIM_TTL_MS,
   AGENT_RUN_LIMIT,
+  ONBOARDING_AGENT_STEPS,
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,

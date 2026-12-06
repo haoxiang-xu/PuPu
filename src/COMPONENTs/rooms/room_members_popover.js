@@ -13,7 +13,9 @@ import { roomsClient } from "../../SERVICEs/rooms_store";
 import {
   AVATAR_PREFIX,
   RoomAvatar,
+  RoomTag,
   agentReach,
+  isListening,
   avatarChoices,
   memberAvatar,
   platformLabel,
@@ -21,6 +23,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { LineFace } from "./room_line_face";
+import { onboardingChecks } from "./room_transcript";
 
 /* Who is in a room and how an agent gets in (#556, design B): the faces in
    the top bar open this small list, under them. A row opens that member's
@@ -252,10 +255,10 @@ export const memberStatusLine = ({ member, pendingInvite, t }) => {
   return { text: t(`rooms.reach.${reach}`), tone: reachTone(reach) };
 };
 
-const ListPage = ({ members, invites, bridge, onOpen, onAdd }) => {
+const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => null }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  const live = members.filter((m) => agentReach(m) === "live").length;
+  const live = members.filter((m) => isListening(agentReach(m))).length;
   return (
     <div>
       {members.length > 0 && (
@@ -279,6 +282,11 @@ const ListPage = ({ members, invites, bridge, onOpen, onAdd }) => {
                 >
                   {status.waiting && <ArcSpinner size={10} stroke_width={2} color={c.muted} />}
                   {status.text}
+                </span>
+              )}
+              {progressOf(m) && (
+                <span data-testid="room-member-onboarding" style={{ display: "block", fontSize: 11.5, color: statusColor("wait", c.isDark) }}>
+                  {t("rooms.onboarding.progress", progressOf(m))}
                 </span>
               )}
             </span>
@@ -412,7 +420,52 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone }) => {
   );
 };
 
-const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved }) => {
+/* An agent's onboarding (#556, BC-008): each check in order, ticked by
+   PuPu when it saw it, or by the agent's own report, marked as such: an
+   agent's word is weaker evidence than what PuPu saw. */
+const checkLabel = (k) => {
+  if (!k.done) return k.id;
+  if (k.id === "skill_saved") return "skill_saved_value";
+  if (k.id === "login_item") return `login_item_${k.value}`;
+  if (k.id === "answered") return "answered_done";
+  return k.id;
+};
+
+const OnboardingList = ({ checks }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const done = checks.filter((k) => k.done).length;
+  return (
+    <div data-testid="room-onboarding" data-done={done} data-total={checks.length} style={{ padding: "2px 0 8px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: c.muted, padding: "4px 0 6px" }}>
+        <span>{t("rooms.onboarding.title")}</span>
+        <span style={{ color: done === checks.length ? statusColor("good", c.isDark) : c.muted }}>
+          {done === checks.length ? t("rooms.onboarding.complete") : t("rooms.onboarding.progress", { done, total: checks.length })}
+        </span>
+      </div>
+      {checks.map((k) => (
+        <div
+          key={k.id}
+          data-testid="room-onboarding-check"
+          data-check={k.id}
+          data-done={k.done ? "true" : "false"}
+          data-by={k.by}
+          style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, lineHeight: "22px", color: k.done ? c.text : c.muted }}
+        >
+          <span aria-hidden="true" style={{ width: 14, textAlign: "center", color: k.done ? statusColor("good", c.isDark) : c.muted }}>
+            {k.done ? "✓" : "○"}
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            {t(`rooms.onboarding.step.${checkLabel(k)}`, { value: k.value || "" })}
+          </span>
+          {k.done && <RoomTag tone={k.by === "pupu" ? "good" : null}>{t(`rooms.onboarding.by.${k.by}`)}</RoomTag>}
+        </div>
+      ))}
+    </div>
+  );
+};
+
+const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemoved, checks }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reach = agentReach(member);
@@ -421,13 +474,13 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
   // A fresh invite copied from this page: waits for the agent to (re)join.
   const [issued, setIssued] = useState(null);
   const pending = invites.find((i) => i.state === "pending" && i.member_id === member.member_id);
-  const waiting = Boolean(issued) && reach !== "live";
+  const waiting = Boolean(issued) && !isListening(reach);
   const now = useNow(waiting || Boolean(pending));
   const status = memberStatusLine({ member, pendingInvite: pending, t });
   const bridgeOn = Boolean(bridge?.running);
 
   useEffect(() => {
-    if (reach === "live") setIssued(null);
+    if (isListening(reach)) setIssued(null);
   }, [reach]);
 
   const copyInvite = () =>
@@ -489,7 +542,13 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
             )}
           </>
         )}
-        <div style={{ height: 1, background: c.hairline, margin: primary ? "12px 0 4px" : "0 0 4px" }} />
+        {checks && (
+          <>
+            <div style={{ height: 1, background: c.hairline, margin: primary ? "12px 0 4px" : "0 0 4px" }} />
+            <OnboardingList checks={checks} />
+          </>
+        )}
+        <div style={{ height: 1, background: c.hairline, margin: primary || checks ? "4px 0 4px" : "0 0 4px" }} />
         <RowButton testId="room-member-change-face" padding="7px 0" onClick={() => setFaces((v) => !v)} aria-expanded={faces}>
           <Icon src="refresh" style={{ width: 14, height: 14 }} color={c.muted} />
           {t("rooms.members.change_face")}
@@ -564,7 +623,18 @@ export const membersPopoverPlacement = (rect, view = {}) => {
 
 const ANCHOR = '[data-testid="room-members-button"]';
 
-const RoomMembersPopover = ({ open, onClose, onExited, room, members = [], invites = [], intent, onChanged }) => {
+const RoomMembersPopover = ({
+  open,
+  onClose,
+  onExited,
+  room,
+  members = [],
+  invites = [],
+  onboarding = {},
+  answeredMentions = {},
+  intent,
+  onChanged,
+}) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reducedMotion = useReducedMotion();
@@ -709,9 +779,26 @@ const RoomMembersPopover = ({ open, onClose, onExited, room, members = [], invit
           busy={busy}
           onBack={toList}
           onRemoved={toList}
+          checks={
+            member.kind === "agent"
+              ? onboardingChecks({ member, steps: onboarding[member.member_id], answered: answeredMentions[member.member_id] })
+              : null
+          }
         />
       ) : (
-        <ListPage members={listed} invites={invites} bridge={bridge} onOpen={setPage} onAdd={() => setPage("add")} />
+        <ListPage
+          members={listed}
+          invites={invites}
+          bridge={bridge}
+          onOpen={setPage}
+          onAdd={() => setPage("add")}
+          progressOf={(m) => {
+            if (m.kind !== "agent" || agentReach(m) === "unjoined") return null;
+            const checks = onboardingChecks({ member: m, steps: onboarding[m.member_id], answered: answeredMentions[m.member_id] });
+            const done = checks.filter((k) => k.done).length;
+            return done < checks.length ? { done, total: checks.length } : null;
+          }}
+        />
       )}
       {error && <div style={{ fontSize: 12, padding: "6px 8px 2px", color: statusColor("bad", c.isDark) }}>{error}</div>}
     </div>,

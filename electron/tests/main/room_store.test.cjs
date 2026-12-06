@@ -650,4 +650,46 @@ describeIfSqlite("room store (#556 S1)", () => {
       codex.member_id,
     ]);
   });
+
+  test("BC-008: onboarding steps are closed, idempotent, kept across reopen and gone with the room", () => {
+    const { room, codex } = setupRoom();
+    const latest = () => store.readEvents(room.room_id).latest_seq;
+    const before = latest();
+    expect(store.reportOnboarding(room.room_id, codex.member_id, { step: "skill_saved", version: 1 })).toEqual({
+      step: "skill_saved",
+      value: "v1",
+      by: "agent",
+      changed: true,
+    });
+    expect(store.reportOnboarding(room.room_id, codex.member_id, { step: "skill_saved", version: 1 }).changed).toBe(false);
+    store.reportOnboarding(room.room_id, codex.member_id, { step: "login_item", choice: "declined" });
+    expect(store.noteListening(room.room_id, codex.member_id)).toMatchObject({ value: "yes", by: "pupu" });
+    // Display state only: nothing is logged, so no waiter wakes for it.
+    expect(latest()).toBe(before);
+    // Closed input.
+    const report = (input) => () => store.reportOnboarding(room.room_id, codex.member_id, input);
+    expectCode(report({ step: "listening" }), "invalid_field");
+    expectCode(report({ step: "skill_saved" }), "missing_field");
+    expectCode(report({ step: "skill_saved", version: 1, choice: "installed" }), "unknown_field");
+    expectCode(report({ step: "login_item", choice: "maybe" }), "invalid_field");
+    expectCode(report({ step: "login_item", choice: "installed", extra: 1 }), "unknown_field");
+    expectCode(() => store.reportOnboarding(room.room_id, room.owner_member_id, { step: "login_item", choice: "installed" }), "invalid_target");
+    store.close();
+    store = open();
+    const steps = store.listOnboarding(room.room_id)[codex.member_id];
+    expect(Object.keys(steps).sort()).toEqual(["listening", "login_item", "skill_saved"]);
+    expect(steps.skill_saved).toMatchObject({ value: "v1", by: "agent" });
+    expect(steps.login_item.value).toBe("declined");
+    expect(Object.keys(steps.listening).sort()).toEqual(["at", "by", "value"]);
+    store.deleteRoom(room.room_id);
+    store.close();
+    const raw = new sqlite.DatabaseSync(dbPath);
+    try {
+      expect(raw.prepare("SELECT COUNT(*) AS n FROM onboarding").get().n).toBe(0);
+    } finally {
+      raw.close();
+    }
+    store = open();
+  });
 });
+

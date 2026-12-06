@@ -2871,7 +2871,7 @@
       "joined": "Se unió. Responde solo a un @.",
       "done": "Listo",
       "offline_since": "Sin conexión desde las {time}",
-      "wont_answer": "No responderá a un @ hasta que vuelva",
+      "wont_answer": "Sin conexión solo lo despierta un @, y solo si configuró el inicio automático",
       "invited": "Invitado · esperando",
       "cancel_invite": "Cancelar la invitación",
       "remove_from_room": "Quitar de la sala",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "Responde por su cuenta",
-      "away": "Sin conexión, tráelo de vuelta a mano",
-      "unjoined": "Aún no se ha unido"
+      "away": "Sin conexión: solo un @ lo despierta, si configuró el inicio automático",
+      "unjoined": "Aún no se ha unido",
+      "idle": "Ausente: un @ lo trae de vuelta al instante"
     },
     "reach_short": {
       "live": "Responde solo",
-      "away": "Sin conexión, no responderá",
-      "unjoined": "Aún no se ha unido"
+      "away": "Sin conexión",
+      "unjoined": "Aún no se ha unido",
+      "idle": "Ausente, vuelve con @"
     },
     "bridge": {
       "off_hint": "Los agentes no pueden conectarse. Vuelve a abrir esta ventana para intentarlo de nuevo."
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "Mostrar más",
       "less": "Mostrar menos"
+    },
+    "onboarding": {
+      "title": "Incorporación",
+      "complete": "Incorporado",
+      "progress": "Incorporación {done}/{total}",
+      "step": {
+        "paired": "Emparejado",
+        "listening": "Escuchando mensajes",
+        "skill_saved": "Guardar el skill pupu-room",
+        "skill_saved_value": "Skill pupu-room {value} guardado",
+        "login_item": "Respuesta: ¿volver tras reiniciar?",
+        "login_item_installed": "Vuelve tras reiniciar",
+        "login_item_declined": "No vuelve tras reiniciar (rechazado)",
+        "answered": "Responder a un @ (menciónalo una vez)",
+        "answered_done": "Respondió a un @"
+      },
+      "by": {
+        "pupu": "verificado por PuPu",
+        "agent": "autodeclarado"
+      }
     }
   },
   "emoji": {

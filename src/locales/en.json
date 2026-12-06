@@ -2871,7 +2871,7 @@
       "joined": "Joined. It answers an @ on its own.",
       "done": "Done",
       "offline_since": "Offline since {time}",
-      "wont_answer": "Won't answer an @ until it's back",
+      "wont_answer": "While it is offline, only an @ wakes it, and only if it set up auto-start",
       "invited": "Invited · waiting to join",
       "cancel_invite": "Cancel the invite",
       "remove_from_room": "Remove from room",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "Answers on its own",
-      "away": "Offline, bring it back by hand",
-      "unjoined": "Not joined yet"
+      "away": "Offline: only an @ wakes it, if it set up auto-start",
+      "unjoined": "Not joined yet",
+      "idle": "Away: an @ brings it back at once"
     },
     "reach_short": {
       "live": "Replies on its own",
-      "away": "Offline, won't reply",
-      "unjoined": "Not joined yet"
+      "away": "Offline",
+      "unjoined": "Not joined yet",
+      "idle": "Away, back on an @"
     },
     "bridge": {
       "off_hint": "Agents can't connect. Reopen this window to try again."
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "Show more",
       "less": "Show less"
+    },
+    "onboarding": {
+      "title": "Onboarding",
+      "complete": "Onboarded",
+      "progress": "Onboarding {done}/{total}",
+      "step": {
+        "paired": "Paired",
+        "listening": "Listening for messages",
+        "skill_saved": "Save the pupu-room skill",
+        "skill_saved_value": "Saved the pupu-room skill {value}",
+        "login_item": "Answer: come back after a restart?",
+        "login_item_installed": "Comes back after a restart",
+        "login_item_declined": "Won't come back after a restart (declined)",
+        "answered": "Answer one @ (@ it once in the room)",
+        "answered_done": "Answered an @"
+      },
+      "by": {
+        "pupu": "checked by PuPu",
+        "agent": "self-reported"
+      }
     }
   },
   "emoji": {

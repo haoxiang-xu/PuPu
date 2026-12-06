@@ -15,6 +15,8 @@ import {
 } from "../../SERVICEs/rooms_store";
 import {
   AGENT_RUN_LIMIT,
+  answeredMentionsFromEvents,
+  onboardingChecks,
   buildTranscript,
   claimsFromEvents,
   isClaimableItem,
@@ -23,7 +25,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersPopover from "./room_members_popover";
-import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, memberAvatar } from "./room_atoms";
+import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, isListening, memberAvatar } from "./room_atoms";
 import { lineFace } from "./room_line_face";
 import { reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
@@ -569,7 +571,7 @@ describe("agent reach", () => {
 
   const bridgeOn = () => jest.fn(async () => ({ enabled: true, running: true, endpoint: "http://127.0.0.1:4/agent-bridge/v1", available: true }));
 
-  const live = { ...codex, member_id: "mem_live", display_name: "Live", presence: "idle", last_seen_at: 5 };
+  const live = { ...codex, member_id: "mem_live", display_name: "Live", presence: "online", last_seen_at: 5 };
   const away = { ...codex, member_id: "mem_away", display_name: "Away", presence: "offline", last_seen_at: 5 };
   const unjoined = { ...codex, member_id: "mem_new", display_name: "New", presence: "offline", last_seen_at: null };
 
@@ -577,6 +579,11 @@ describe("agent reach", () => {
     expect(agentReach({ ...codex, last_seen_at: 1 })).toBe("live");
     expect(agentReach(live)).toBe("live");
     expect(agentReach(away)).toBe("away");
+    // Away (#556): its session listens, an @ brings it back at once.
+    expect(agentReach({ ...live, presence: "idle" })).toBe("idle");
+    expect(isListening("idle")).toBe(true);
+    expect(isListening("live")).toBe(true);
+    expect(isListening("away")).toBe(false);
     expect(agentReach(unjoined)).toBe("unjoined");
     expect(agentReach({ ...unjoined, last_seen_at: undefined })).toBe("unjoined");
     // People, the owner included, carry no reach.
@@ -1174,6 +1181,83 @@ describe("mention chips follow who was notified (#556)", () => {
   test("an @all covers everyone it mentioned", () => {
     const { container } = render(<RoomRichText text="@all go" mentionNames={["Codex", "Claude"]} />);
     expect(chips(container)).toEqual(["@all"]);
+  });
+});
+
+describe("onboarding checklist and away (#556 BC-008)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+  const agent = { ...codex, member_id: "mem_a", display_name: "Agent", presence: "idle", last_seen_at: 5 };
+
+  test("an @ is answered when the agent replies to an owner message that mentions it", () => {
+    const msg = (seq, sender, extra) => ev(seq, "message.posted", { kind: "message", text: "x", mentions: [], reply_to: null, ...extra }, sender);
+    expect(
+      answeredMentionsFromEvents(
+        [
+          msg(1, "mem_o", { mentions: ["mem_a"] }),
+          msg(2, "mem_b", { reply_to: 1 }), // not mentioned
+          msg(3, "mem_o", {}),
+          msg(4, "mem_c", { reply_to: 3 }), // replied to a message without its @
+          msg(5, "mem_a", { reply_to: 1 }),
+        ],
+        "mem_o",
+      ),
+    ).toEqual({ mem_a: true });
+  });
+
+  test("checks: PuPu ticks what it saw, the agent what it reports", () => {
+    const none = onboardingChecks({ member: { ...agent, last_seen_at: null } });
+    expect(none.map((k) => [k.id, k.by, k.done])).toEqual([
+      ["paired", "pupu", false],
+      ["listening", "pupu", false],
+      ["skill_saved", "agent", false],
+      ["login_item", "agent", false],
+      ["answered", "pupu", false],
+    ]);
+    const all = onboardingChecks({
+      member: agent,
+      steps: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" }, login_item: { value: "declined", by: "agent" } },
+      answered: true,
+    });
+    expect(all.every((k) => k.done)).toBe(true);
+    expect(all.find((k) => k.id === "skill_saved").value).toBe("v1");
+  });
+
+  test("the member page lists the checks; the list says who is still onboarding; away is a yellow dot", async () => {
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, agent]}
+        invites={[]}
+        onboarding={{ mem_a: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" } } }}
+        answeredMentions={{}}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("room-member-onboarding").textContent).toBe("Onboarding 3/5");
+    const dot = screen.getAllByTestId("room-avatar-reach")[0];
+    expect(dot.getAttribute("data-reach")).toBe("idle");
+    expect(dot.style.background).toBe("rgb(194, 122, 5)"); // the "wait" yellow
+    expect(screen.getByTestId("room-member-reach").textContent).toBe("Away: an @ brings it back at once");
+    fireEvent.click(screen.getByTestId("room-member-row"));
+    const list = screen.getByTestId("room-onboarding");
+    expect(list.getAttribute("data-done")).toBe("3");
+    const checks = within(list).getAllByTestId("room-onboarding-check");
+    expect(checks.map((el) => [el.getAttribute("data-check"), el.getAttribute("data-done"), el.getAttribute("data-by")])).toEqual([
+      ["paired", "true", "pupu"],
+      ["listening", "true", "pupu"],
+      ["skill_saved", "true", "agent"],
+      ["login_item", "false", "agent"],
+      ["answered", "false", "pupu"],
+    ]);
+    expect(checks[2].textContent).toContain("Saved the pupu-room skill v1");
+    expect(checks[2].textContent).toContain("self-reported");
+    expect(checks[1].textContent).toContain("checked by PuPu");
+    expect(checks[4].textContent).toContain("@ it once in the room");
   });
 });
 

@@ -2871,7 +2871,7 @@
       "joined": "참여했어요. @하면 자동으로 답장해요.",
       "done": "완료",
       "offline_since": "{time}부터 오프라인",
-      "wont_answer": "돌아오기 전까지 @해도 답장하지 않아요",
+      "wont_answer": "오프라인일 때는 @ 로만 깨울 수 있으며, 자동 시작을 설정한 경우에만 가능합니다",
       "invited": "초대함 · 참여 대기",
       "cancel_invite": "초대 취소",
       "remove_from_room": "방에서 내보내기",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "온라인, 자동으로 답장",
-      "away": "오프라인, 직접 다시 불러와야 함",
-      "unjoined": "아직 참여 안 함"
+      "away": "오프라인: @ 로만 깨울 수 있음(자동 시작 설정 시)",
+      "unjoined": "아직 참여 안 함",
+      "idle": "자리 비움: @ 하면 바로 돌아옵니다"
     },
     "reach_short": {
       "live": "자동으로 답장",
-      "away": "오프라인, 답장 안 함",
-      "unjoined": "아직 참여 안 함"
+      "away": "오프라인",
+      "unjoined": "아직 참여 안 함",
+      "idle": "자리 비움, @ 시 복귀"
     },
     "bridge": {
       "off_hint": "에이전트가 연결할 수 없습니다. 이 창을 다시 열면 다시 시도합니다."
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "더 보기",
       "less": "접기"
+    },
+    "onboarding": {
+      "title": "온보딩",
+      "complete": "온보딩 완료",
+      "progress": "온보딩 중 {done}/{total}",
+      "step": {
+        "paired": "페어링됨",
+        "listening": "메시지 대기 중",
+        "skill_saved": "pupu-room 스킬 저장",
+        "skill_saved_value": "pupu-room 스킬 {value} 저장됨",
+        "login_item": "답변: 재시작 후 자동 복귀 여부",
+        "login_item_installed": "재시작 후 자동 복귀",
+        "login_item_declined": "재시작 후 복귀 안 함(거절)",
+        "answered": "@ 에 한 번 답하기(방에서 한 번 @ 하세요)",
+        "answered_done": "@ 에 답함"
+      },
+      "by": {
+        "pupu": "PuPu 확인",
+        "agent": "자체 보고"
+      }
     }
   },
   "emoji": {

@@ -34,6 +34,8 @@ const CAPABILITIES = Object.freeze([
   "reactions",
   "typing",
   "claims",
+  "onboarding",
+  "quiet_read",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
 
@@ -193,6 +195,9 @@ const createAgentBridgeServer = ({
      one that only turns typing on as it sends, still shows the dots while
      it works. Kept in memory and never logged, like typing itself. */
   const pendingReplies = new Map(); // member_id -> seq of the mention
+  // Members whose long poll was already recorded as onboarding's
+  // "listening"; the store ignores repeats, this saves the write.
+  const listening = new Set();
   const noteDelivered = (actor, roomId, events) => {
     if (!actor.operations.includes("presence")) return;
     const fresh = Date.now() - FRESH_MENTION_MS;
@@ -329,7 +334,7 @@ const createAgentBridgeServer = ({
       };
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing|claims)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing|claims|onboarding)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     requireSameRoom(actor, roomId);
@@ -344,13 +349,28 @@ const createAgentBridgeServer = ({
 
     if (method === "GET" && resource === "events") {
       requireOperation(actor, "read");
-      const query = parseQuery(url, ["after", "limit", "wait"]);
+      const query = parseQuery(url, ["after", "limit", "wait", "heartbeat"]);
       const after =
         query.after !== undefined ? query.after : store.getCursor(roomId, actor.member_id);
       const limit = query.limit !== undefined ? query.limit : v.LIMITS.PAGE_EVENTS;
       const wait = query.wait !== undefined ? query.wait : 0;
       v.integer(wait, "wait", { min: 0, max: v.LIMITS.LONG_POLL_SECONDS });
-      noteActivity(actor);
+      // heartbeat=0: a login waiter of a closed session reads without
+      // looking present, so the room shows the agent offline (#556).
+      const heartbeat = query.heartbeat !== undefined ? query.heartbeat : 1;
+      v.integer(heartbeat, "heartbeat", { min: 0, max: 1 });
+      if (heartbeat) {
+        noteActivity(actor);
+        // A waiter that waits for messages: onboarding's "listening" (BC-008).
+        if (wait > 0 && !listening.has(actor.member_id)) {
+          listening.add(actor.member_id);
+          try {
+            store.noteListening(roomId, actor.member_id);
+          } catch (_error) {
+            // Onboarding is a display aid: it must never fail a read.
+          }
+        }
+      }
       let page = store.readEvents(roomId, { after, limit });
       if (page.events.length === 0 && wait > 0) {
         await waitForEvents(res, roomId, after, wait);
@@ -397,6 +417,15 @@ const createAgentBridgeServer = ({
         store.setTyping(roomId, actor.member_id, false);
       }
       return { claim: result };
+    }
+
+    // What an agent did to onboard (BC-008): status about itself, like
+    // presence. The step it reports is shown to the owner as self-reported.
+    if (method === "POST" && resource === "onboarding") {
+      requireOperation(actor, "presence");
+      const body = await readBody(req);
+      noteActivity(actor);
+      return { onboarding: store.reportOnboarding(roomId, actor.member_id, body) };
     }
 
     // "I am writing a reply": ephemeral, needs "presence" like other status.

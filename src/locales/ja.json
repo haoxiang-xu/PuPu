@@ -2871,7 +2871,7 @@
       "joined": "参加しました。@ すると自動で返信します。",
       "done": "完了",
       "offline_since": "{time} からオフライン",
-      "wont_answer": "戻るまでは @ しても返信しません",
+      "wont_answer": "オフライン中は @ だけが起こせます。自動起動を設定している場合のみ",
       "invited": "招待済み · 参加待ち",
       "cancel_invite": "招待を取り消す",
       "remove_from_room": "ルームから外す",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "オンライン・自動で返信",
-      "away": "オフライン・手動で呼び戻す必要あり",
-      "unjoined": "未参加"
+      "away": "オフライン：@ だけが起こせます（自動起動を設定済みの場合）",
+      "unjoined": "未参加",
+      "idle": "離席中：@ するとすぐ戻ります"
     },
     "reach_short": {
       "live": "自動で返信",
-      "away": "オフライン・返信しません",
-      "unjoined": "未参加"
+      "away": "オフライン",
+      "unjoined": "未参加",
+      "idle": "離席中、@ で戻る"
     },
     "bridge": {
       "off_hint": "エージェントは接続できません。このウィンドウを開き直すと再試行します。"
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "もっと見る",
       "less": "閉じる"
+    },
+    "onboarding": {
+      "title": "オンボーディング",
+      "complete": "完了",
+      "progress": "オンボーディング中 {done}/{total}",
+      "step": {
+        "paired": "ペア済み",
+        "listening": "待ち受け中",
+        "skill_saved": "pupu-room スキルを保存",
+        "skill_saved_value": "pupu-room スキル {value} を保存済み",
+        "login_item": "回答：再起動後に自動で戻るか",
+        "login_item_installed": "再起動後に自動で戻る",
+        "login_item_declined": "再起動後は戻らない（辞退）",
+        "answered": "@ に一度返信（ルームで一度 @ してください）",
+        "answered_done": "@ に返信済み"
+      },
+      "by": {
+        "pupu": "PuPu が確認",
+        "agent": "自己申告"
+      }
     }
   },
   "emoji": {

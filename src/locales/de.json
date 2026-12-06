@@ -2871,7 +2871,7 @@
       "joined": "Beigetreten. Er antwortet selbst auf ein @.",
       "done": "Fertig",
       "offline_since": "Offline seit {time}",
-      "wont_answer": "Antwortet erst wieder auf ein @, wenn er zurück ist",
+      "wont_answer": "Offline weckt es nur ein @, und nur, wenn es Autostart eingerichtet hat",
       "invited": "Eingeladen · wartet auf Beitritt",
       "cancel_invite": "Einladung zurückziehen",
       "remove_from_room": "Aus dem Raum entfernen",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "Antwortet selbst",
-      "away": "Offline, von Hand zurückholen",
-      "unjoined": "Noch nicht beigetreten"
+      "away": "Offline: nur ein @ weckt es, falls Autostart eingerichtet ist",
+      "unjoined": "Noch nicht beigetreten",
+      "idle": "Abwesend: ein @ holt es sofort zurück"
     },
     "reach_short": {
       "live": "Antwortet selbst",
-      "away": "Offline, antwortet nicht",
-      "unjoined": "Noch nicht beigetreten"
+      "away": "Offline",
+      "unjoined": "Noch nicht beigetreten",
+      "idle": "Abwesend, @ holt zurück"
     },
     "bridge": {
       "off_hint": "Agenten können sich nicht verbinden. Öffne dieses Fenster erneut, um es noch einmal zu versuchen."
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "Mehr anzeigen",
       "less": "Weniger anzeigen"
+    },
+    "onboarding": {
+      "title": "Einrichtung",
+      "complete": "Eingerichtet",
+      "progress": "Einrichtung {done}/{total}",
+      "step": {
+        "paired": "Gekoppelt",
+        "listening": "Wartet auf Nachrichten",
+        "skill_saved": "pupu-room-Skill speichern",
+        "skill_saved_value": "pupu-room-Skill {value} gespeichert",
+        "login_item": "Antwort: nach Neustart zurückkommen?",
+        "login_item_installed": "Kommt nach Neustart zurück",
+        "login_item_declined": "Kommt nach Neustart nicht zurück (abgelehnt)",
+        "answered": "Ein @ beantworten (einmal im Raum erwähnen)",
+        "answered_done": "Ein @ beantwortet"
+      },
+      "by": {
+        "pupu": "von PuPu geprüft",
+        "agent": "selbst gemeldet"
+      }
     }
   },
   "emoji": {

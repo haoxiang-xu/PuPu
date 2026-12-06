@@ -2871,7 +2871,7 @@
       "joined": "已加入，@ 它会自动回复。",
       "done": "完成",
       "offline_since": "{time} 起离线",
-      "wont_answer": "回来之前，@ 它不会回复",
+      "wont_answer": "离线时只有 @ 能叫醒它，而且要它设了自启",
       "invited": "已邀请 · 等待加入",
       "cancel_invite": "取消邀请",
       "remove_from_room": "移出房间",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "在线，会自动回复",
-      "away": "离线，需要你手动拉回",
-      "unjoined": "还没加入"
+      "away": "离线：只有 @ 能叫醒，且要它设了自启",
+      "unjoined": "还没加入",
+      "idle": "离开：@ 它会马上回来"
     },
     "reach_short": {
       "live": "会自动回复",
-      "away": "离线，不会回复",
-      "unjoined": "还没加入"
+      "away": "离线",
+      "unjoined": "还没加入",
+      "idle": "离开，@ 会回来"
     },
     "bridge": {
       "off_hint": "agent 暂时无法连接，重新打开此窗口可重试。"
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "展开",
       "less": "收起"
+    },
+    "onboarding": {
+      "title": "入职检查",
+      "complete": "已入职",
+      "progress": "入职中 {done}/{total}",
+      "step": {
+        "paired": "已配对",
+        "listening": "监听在线",
+        "skill_saved": "保存 pupu-room skill",
+        "skill_saved_value": "已保存 pupu-room skill {value}",
+        "login_item": "回答：重启后是否自动回来",
+        "login_item_installed": "重启后会自动回来",
+        "login_item_declined": "重启后不自动回来（已拒绝）",
+        "answered": "回复一次 @（在房间里 @ 它一次）",
+        "answered_done": "回复过一次 @"
+      },
+      "by": {
+        "pupu": "PuPu 验证",
+        "agent": "自报"
+      }
     }
   },
   "emoji": {

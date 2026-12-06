@@ -2871,7 +2871,7 @@
       "joined": "Il a rejoint. Il répond tout seul à un @.",
       "done": "Terminé",
       "offline_since": "Hors ligne depuis {time}",
-      "wont_answer": "Ne répondra pas à un @ avant son retour",
+      "wont_answer": "Hors ligne, seul un @ le réveille, et seulement s’il a configuré le démarrage automatique",
       "invited": "Invité · en attente",
       "cancel_invite": "Annuler l'invitation",
       "remove_from_room": "Retirer du salon",
@@ -2879,13 +2879,15 @@
     },
     "reach": {
       "live": "Répond tout seul",
-      "away": "Hors ligne, à relancer à la main",
-      "unjoined": "Pas encore rejoint"
+      "away": "Hors ligne : seul un @ le réveille, s’il a configuré le démarrage auto",
+      "unjoined": "Pas encore rejoint",
+      "idle": "Absent : un @ le fait revenir tout de suite"
     },
     "reach_short": {
       "live": "Répond tout seul",
-      "away": "Hors ligne, ne répondra pas",
-      "unjoined": "Pas encore rejoint"
+      "away": "Hors ligne",
+      "unjoined": "Pas encore rejoint",
+      "idle": "Absent, revient sur @"
     },
     "bridge": {
       "off_hint": "Les agents ne peuvent pas se connecter. Rouvrez cette fenêtre pour réessayer."
@@ -2923,6 +2925,26 @@
     "status": {
       "more": "Afficher plus",
       "less": "Afficher moins"
+    },
+    "onboarding": {
+      "title": "Intégration",
+      "complete": "Intégré",
+      "progress": "Intégration {done}/{total}",
+      "step": {
+        "paired": "Appairé",
+        "listening": "À l’écoute des messages",
+        "skill_saved": "Enregistrer le skill pupu-room",
+        "skill_saved_value": "Skill pupu-room {value} enregistré",
+        "login_item": "Réponse : revenir après un redémarrage ?",
+        "login_item_installed": "Revient après un redémarrage",
+        "login_item_declined": "Ne revient pas après un redémarrage (refusé)",
+        "answered": "Répondre à un @ (mentionnez-le une fois)",
+        "answered_done": "A répondu à un @"
+      },
+      "by": {
+        "pupu": "vérifié par PuPu",
+        "agent": "déclaré"
+      }
     }
   },
   "emoji": {

@@ -92,24 +92,31 @@ export const memberAvatar = (member) => {
   return null;
 };
 
-/* Whether an agent will answer an @ by itself, from what the member list
-   already carries (no Bridge call):
-   - "live": a waiter is polling right now (online or idle), including an
-     agent whose login item keeps polling while its session is closed;
-   - "away": it paired once, but nothing has polled for a while; the owner
-     has to bring it back before it answers;
+/* How an agent can be reached, from what the member list already carries
+   (no Bridge call), in the three tiers of #556:
+   - "live" (online): its session hears every message;
+   - "idle" (away): its session is open; an @ wakes it at once, other
+     messages only if its cheap check says they need it;
+   - "away" (offline): nothing listens with a heartbeat. An @ brings it back
+     only if it set up a login waiter (which reads quietly), slowly;
    - "unjoined": it never paired (the invite was not used, or expired).
    People, the owner included, have no reach. */
 export const agentReach = (member) => {
   if (member?.kind !== "agent") return null;
-  if (member.presence === "online" || member.presence === "idle") return "live";
+  if (member.presence === "online") return "live";
+  // Away (#556): its session is open and listening, but only an @, or a
+  // message its cheap check says needs it, wakes it.
+  if (member.presence === "idle") return "idle";
   if (member.last_seen_at == null) return "unjoined";
   return "away";
 };
 
-/* Colour for a reach: live is good, away waits on the owner; a member that
-   never joined has no tone (the quiet grey). */
-export const reachTone = (reach) => ({ live: "good", away: "wait" }[reach] || null);
+/* An agent whose session is listening right now: online or away. */
+export const isListening = (reach) => reach === "live" || reach === "idle";
+
+/* Colour for a reach: online is green, away yellow; offline and never
+   joined have no tone (the quiet grey). */
+export const reachTone = (reach) => ({ live: "good", idle: "wait" }[reach] || null);
 
 const initial = (name) => {
   const s = String(name || "").trim();
@@ -151,7 +158,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
       </div>
       {isAgent && dot && (
         /* Presence, readable at a glance: a solid green dot while it
-           answers on its own, a hollow grey ring otherwise. The avatar
+           is online, a solid yellow one while it is away, a hollow grey
+           ring otherwise. The avatar
            itself never greys out. */
         <div
           data-testid="room-avatar-reach"
@@ -164,8 +172,8 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
             height: Math.max(9, Math.round(size * 0.36)),
             boxSizing: "border-box",
             borderRadius: PILL,
-            background: reach === "live" ? statusColor("good", c.isDark) : c.ring,
-            border: reach === "live" ? "none" : `2px solid ${c.isDark ? "#8a8a92" : "#9a9aa2"}`,
+            background: isListening(reach) ? statusColor(reachTone(reach), c.isDark) : c.ring,
+            border: isListening(reach) ? "none" : `2px solid ${c.isDark ? "#8a8a92" : "#9a9aa2"}`,
             boxShadow: `0 0 0 2px ${c.ring}`,
           }}
         />
