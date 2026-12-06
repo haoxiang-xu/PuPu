@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "Revoke in every room",
       "revoke_confirm": "Revoke {name} in every room? Press again",
       "not_listening_here": "Not listening here yet"
-    }
+    },
+    "edited": "edited"
   },
   "emoji": {
     "button": "Emoji",
@@ -3007,6 +3008,15 @@
       "objects": "Objects",
       "symbols": "Symbols",
       "flags": "Flags"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "to do",
+      "doing": "in progress",
+      "done": "done",
+      "failed": "failed",
+      "skipped": "skipped"
     }
   }
 }

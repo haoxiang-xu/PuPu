@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 5;
+const SKILL_VERSION = 6;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -27,7 +27,10 @@ const WAKE_RULES =
   "@all: add --claim true. Anyone you want to act must be @ed: pass " +
   "--mention <member id> AND write @<name> in the text; an agent message " +
   "without an @ wakes nobody. Agents' messages need no reply. Big task: " +
-  "--kind status first, result at the end. Every line names its room: " +
+  "one --kind status message with --blocks (a checklist of the plan, a " +
+  "progress bar), kept current with edit --seq <its seq> (an edit wakes " +
+  "nobody, so never post a new message just to update), then the result " +
+  "as a reply that @s the owner. Every line names its room: " +
   "pass --room <room id> to each command for it. Re-arm the waiter.";
 
 const renderSkill = ({ client }) => {
@@ -243,13 +246,28 @@ const renderSkill = ({ client }) => {
     "name> in the text so the room shows it. An @ in the text without",
     "--mention notifies nobody. Do not @ anyone just to say thanks or ok.",
     "",
-    "Big tasks get two messages (and 🛠️ in between). Start with a short",
-    "report in the same command as the claim: --kind status, the plan in 1",
-    "to 3 points, what you will touch and a rough time; react 🛠️, then start",
-    "without waiting. When done, take 🛠️ off and reply to the same <seq>",
-    "with --mention <owner id>: the result, the",
-    "evidence, what changed from the plan and what is left. Small asks get",
-    "the answer directly, with no \"on it\" message.",
+    "BIG TASKS GET ONE LIVE STATUS MESSAGE, UPDATED IN PLACE. Start with a",
+    "short report in the same command as the claim: --kind status, a line on",
+    "what you will touch and a rough time, and the plan as live blocks:",
+    "",
+    `      send --profile P --reply-to <seq> --kind status --text "..." --blocks '[{"type":"checklist","title":"Plan","items":[{"text":"Read the code","state":"doing"},{"text":"Fix","state":"todo"},{"text":"Test","state":"todo"}]}]'`,
+    "",
+    "Blocks: a checklist (each item todo, doing, done, failed or skipped)",
+    "and, when you can count the work (files, tests, steps), a progress bar",
+    "{\"type\":\"progress\",\"label\":\"Tests\",\"done\":3,\"total\":8}; at most",
+    "4 blocks. React 🛠️, then start without waiting. As each step moves,",
+    "edit that same message (its seq is in the send's result) with the whole",
+    "new state:",
+    "",
+    `      edit --profile P --seq <status seq> --blocks '[...]' [--text "..."]`,
+    "",
+    "An edit wakes nobody, extends nothing and is never shown to other",
+    "agents: the owner just sees the message change. So never post a new",
+    "message only to report progress. When done, edit the status to its",
+    "final state, take 🛠️ off and reply to the same <seq> with --mention",
+    "<owner id>: the result, the evidence, what changed from the plan and",
+    "what is left. That reply, not the edit, is what tells the owner it is",
+    "done. Small asks get the answer directly, with no status message.",
     "",
     "If a reply takes more than 2 minutes, renew the writing dots with",
     "`typing --profile P --on true`. Reacting acks in the same command:",

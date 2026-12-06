@@ -15,6 +15,12 @@ const LIMITS = Object.freeze({
   LONG_POLL_SECONDS: 25,
   MENTIONS: 20,
   CONNECTOR_FIELD_CHARS: 128,
+  BLOCKS: 4,
+  BLOCK_LABEL_CHARS: 120,
+  CHECKLIST_ITEMS: 50,
+  CHECKLIST_ITEM_CHARS: 200,
+  PROGRESS_TOTAL: 100000,
+  EDITS_PER_MESSAGE: 500,
 });
 
 // Realm-independent: an IPC-deserialized object may come from another
@@ -110,7 +116,64 @@ const oneOf = (value, name, values) => {
   return value;
 };
 
+/* Live blocks in a message (#556, BC-010): a progress bar or a checklist
+   that the sender updates in place by editing the message. CLOSED, like the
+   message itself: an unknown block type or field is rejected here, so the
+   renderer only ever draws what it understands. */
+const BLOCK_TYPES = Object.freeze(["progress", "checklist"]);
+const CHECK_STATES = Object.freeze(["todo", "doing", "done", "failed", "skipped"]);
+
+const label = (value, name) =>
+  value === undefined ? undefined : text(value, name, { maxChars: LIMITS.BLOCK_LABEL_CHARS });
+
+const messageBlock = (block, name) => {
+  if (!isPlainObject(block)) throw invalid("invalid_field", `${name} must be a JSON object`);
+  oneOf(block.type, `${name}.type`, BLOCK_TYPES);
+  if (block.type === "progress") {
+    closedObject(block, name, ["type", "label", "done", "total"], ["type", "done", "total"]);
+    const total = integer(block.total, `${name}.total`, { min: 1, max: LIMITS.PROGRESS_TOTAL });
+    const done = integer(block.done, `${name}.done`, { min: 0, max: total });
+    const out = { type: "progress", done, total };
+    const l = label(block.label, `${name}.label`);
+    if (l !== undefined) out.label = l;
+    return out;
+  }
+  closedObject(block, name, ["type", "title", "items"], ["type", "items"]);
+  if (
+    !Array.isArray(block.items) ||
+    block.items.length < 1 ||
+    block.items.length > LIMITS.CHECKLIST_ITEMS
+  ) {
+    throw invalid(
+      "invalid_field",
+      `${name}.items must be an array of 1-${LIMITS.CHECKLIST_ITEMS} items`,
+    );
+  }
+  const items = block.items.map((item, i) => {
+    const at = `${name}.items[${i}]`;
+    closedObject(item, at, ["text", "state"], ["text", "state"]);
+    return {
+      text: text(item.text, `${at}.text`, { maxChars: LIMITS.CHECKLIST_ITEM_CHARS }),
+      state: oneOf(item.state, `${at}.state`, CHECK_STATES),
+    };
+  });
+  const out = { type: "checklist", items };
+  const title = label(block.title, `${name}.title`);
+  if (title !== undefined) out.title = title;
+  return out;
+};
+
+const messageBlocks = (value) => {
+  if (!Array.isArray(value) || value.length < 1 || value.length > LIMITS.BLOCKS) {
+    throw invalid("invalid_field", `blocks must be an array of 1-${LIMITS.BLOCKS} blocks`);
+  }
+  return value.map((block, i) => messageBlock(block, `blocks[${i}]`));
+};
+
 module.exports = {
+  BLOCK_TYPES,
+  CHECK_STATES,
+  messageBlocks,
   LIMITS,
   isPlainObject,
   closedObject,

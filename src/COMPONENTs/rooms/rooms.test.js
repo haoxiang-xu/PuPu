@@ -101,6 +101,37 @@ describe("room transcript", () => {
     expect(buildTranscript({ t, members: [codex], events: [], pending })).toEqual([]);
   });
 
+  test("an edit (BC-010) becomes its message's state, from its sender only, with no row of its own", () => {
+    const plan = [{ type: "checklist", items: [{ text: "Read", state: "doing" }] }];
+    const done = [{ type: "progress", done: 2, total: 2 }];
+    const events = [
+      ev(1, "message.posted", { kind: "status", text: "On it", reply_to: null, mentions: [], blocks: plan }, "mem_c", 1000),
+      ev(2, "message.posted", { kind: "message", text: "plain", reply_to: null, mentions: [] }, "mem_c", 2000),
+    ];
+    const before = buildTranscript({ t, members: [owner, codex], events });
+    expect(before[0]).toMatchObject({ blocks: plan, edited: false, editedAt: null, text: "On it" });
+    expect(before[1]).toMatchObject({ blocks: null, edited: false });
+
+    const after = buildTranscript({
+      t,
+      members: [owner, codex],
+      events: [
+        ...events,
+        ev(3, "message.edited", { target_seq: 1, text: "On it", blocks: done }, "mem_c", 3000),
+        // Not the sender's own message: ignored, as Main would refuse it.
+        ev(4, "message.edited", { target_seq: 1, text: "hijack", blocks: null }, "mem_o", 4000),
+        ev(5, "message.edited", { target_seq: 2, text: "plain, fixed", blocks: null }, "mem_c", 5000),
+        // A target outside the loaded log is skipped.
+        ev(6, "message.edited", { target_seq: 99, text: "x", blocks: null }, "mem_c", 6000),
+      ],
+    });
+    expect(after.map((i) => i.seq)).toEqual([1, 2]);
+    expect(after[0]).toMatchObject({ text: "On it", blocks: done, edited: true, editedAt: 3000, kind: "status" });
+    expect(after[1]).toMatchObject({ text: "plain, fixed", blocks: null, edited: true, editedAt: 5000 });
+    // An unchanged row keeps its key, so the view only redraws its content.
+    expect(after[0].key).toBe(before[0].key);
+  });
+
   test("mentions in a draft: active non-owners only, longest name wins", () => {
     const members = [owner, codex, codexReviewer, gone];
     expect(mentionsInText("@Codex reviewer and @Hao and @Gone", members)).toEqual(["mem_cr"]);
@@ -1128,6 +1159,23 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     fireEvent.click(within(text).getByTestId("room-status-toggle"));
     expect(text.firstChild.style.WebkitLineClamp).toBe("");
     expect(screen.getByTestId("room-message").textContent).toMatch(/Starting/);
+  });
+
+  test("a live status shows its blocks and, once edited, the latest state marked edited (BC-010)", async () => {
+    const plan = [{ type: "checklist", title: "Plan", items: [{ text: "Read", state: "done" }, { text: "Fix", state: "doing" }] }];
+    await mount({
+      members: [owner, codex],
+      log: [
+        msg(1, "mem_c", "On it", { kind: "status", blocks: plan }, Date.now()),
+        ev(2, "message.edited", { target_seq: 1, text: "On it", blocks: [...plan, { type: "progress", label: "Tests", done: 5, total: 8 }] }, "mem_c", Date.now()),
+      ],
+    });
+    const row = await screen.findByTestId("room-message");
+    expect(within(row).getByTestId("message-block-checklist")).toBeTruthy();
+    expect(within(row).getByText("5 / 8")).toBeTruthy();
+    expect(within(row).getByTestId("room-message-edited")).toBeTruthy();
+    // One row: the edit is not a message of its own.
+    expect(screen.getAllByTestId("room-message")).toHaveLength(1);
   });
 });
 

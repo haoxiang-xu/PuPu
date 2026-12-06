@@ -168,10 +168,16 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "onboarding",
       "quiet_read",
       "accounts",
+      "edits",
+      "blocks",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
+    expect(hello.unsupported).not.toContain("edit");
     expect(Object.keys(hello.limits).sort()).toEqual(
-      ["body_bytes", "long_poll_seconds", "mentions", "page_events", "text_bytes"].sort(),
+      [
+        "blocks", "body_bytes", "checklist_items", "edits_per_message",
+        "long_poll_seconds", "mentions", "page_events", "text_bytes",
+      ].sort(),
     );
   });
 
@@ -744,6 +750,151 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(ok.status).toBe(200);
     expect(ok.body.claim.granted).toBe(true);
     expect(ok.body.claim.changed).toBe(true);
+  });
+
+  /* BC-010: live blocks and edits, real client -> Bridge -> store, read
+     back by the owner over IPC with exact key sets. */
+  const PLAN = [
+    { type: "checklist", title: "Plan", items: [{ text: "Read", state: "done" }, { text: "Fix", state: "doing" }] },
+    { type: "progress", label: "Tests", done: 3, total: 8 },
+  ];
+
+  test("BC-010: a message carries blocks; its sender edits it in place, the latest edit is its state", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const plain = await cli("send", "--profile", "codex", "--text", "plain");
+    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text"]);
+
+    const sent = await cli("send", "--profile", "codex", "--kind", "status", "--text", "On it", "--blocks", JSON.stringify(PLAN));
+    expect(Object.keys(sent.event.payload).sort()).toEqual(["blocks", "kind", "mentions", "reply_to", "text"]);
+    expect(sent.event.payload.blocks).toEqual(PLAN);
+    const seq = sent.event.seq;
+
+    const next = [{ type: "progress", label: "Tests", done: 8, total: 8 }];
+    const edited = await cli("edit", "--profile", "codex", "--seq", String(seq), "--blocks", JSON.stringify(next));
+    expect(Object.keys(edited.edit).sort()).toEqual(["blocks", "changed", "seq", "target_seq", "text"]);
+    expect(edited.edit).toMatchObject({ target_seq: seq, changed: true, text: "On it", blocks: next });
+
+    const events = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: seq }).events;
+    const edits = events.filter((e) => e.type === "message.edited");
+    expect(edits).toHaveLength(1);
+    expect(Object.keys(edits[0].payload).sort()).toEqual(["blocks", "target_seq", "text"]);
+    expect(edits[0].payload).toEqual({ target_seq: seq, text: "On it", blocks: next });
+    expect(edits[0].sender_member_id).toBe(codex.member_id);
+    expect(edits[0].seq).toBe(edited.edit.seq);
+
+    // The same state again appends nothing (a lost response is safe to retry).
+    const again = await cli("edit", "--profile", "codex", "--seq", String(seq), "--blocks", JSON.stringify(next));
+    expect(again.edit).toMatchObject({ changed: false, seq: null });
+    // Text only keeps the blocks; null takes them away.
+    const text = await cli("edit", "--profile", "codex", "--seq", String(seq), "--text", "Done");
+    expect(text.edit).toMatchObject({ changed: true, text: "Done", blocks: next });
+    const cleared = await cli("edit", "--profile", "codex", "--seq", String(seq), "--blocks", "null");
+    expect(cleared.edit).toMatchObject({ changed: true, text: "Done", blocks: null });
+    expect(
+      ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: seq }).events.filter((e) => e.type === "message.edited"),
+    ).toHaveLength(3);
+    // The message itself is untouched: the log keeps what was sent.
+    const original = ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: seq - 1, limit: 1 }).events[0];
+    expect(original.payload.blocks).toEqual(PLAN);
+  });
+
+  test("BC-010: only the sender edits, only a message, and blocks are closed", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const seq = (await cli("send", "--profile", "codex", "--text", "mine")).event.seq;
+    const owners = ops.postMessage({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      message: { client_message_id: "o1", text: "owner's" },
+    }).event.seq;
+    const reaction = (await cli("react", "--profile", "claude", "--seq", String(seq), "--emoji", "👀"));
+    expect(reaction.reaction.changed).toBe(true);
+    const reactionSeq = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+
+    const notMine = await cliError("edit", "--profile", "claude", "--seq", String(seq), "--text", "hijack");
+    expect(notMine.code).toBe("not_sender");
+    expect((await cliError("edit", "--profile", "codex", "--seq", String(owners), "--text", "x")).code).toBe("not_sender");
+    expect((await cliError("edit", "--profile", "codex", "--seq", String(reactionSeq), "--text", "x")).code).toBe("invalid_target");
+    expect((await cliError("edit", "--profile", "codex", "--seq", "999999", "--text", "x")).code).toBe("invalid_target");
+
+    const bad = async (blocks) =>
+      (await cliError("edit", "--profile", "codex", "--seq", String(seq), "--blocks", JSON.stringify(blocks))).code;
+    expect(await bad([{ type: "progress", done: 1, total: 2, color: "red" }])).toBe("unknown_field");
+    expect(await bad([{ type: "chart", data: [] }])).toBe("invalid_field");
+    expect(await bad([{ type: "progress", done: 3, total: 2 }])).toBe("invalid_field");
+    expect(await bad([{ type: "progress", done: 1, total: 0 }])).toBe("invalid_field");
+    expect(await bad([{ type: "checklist", items: [{ text: "a", state: "maybe" }] }])).toBe("invalid_field");
+    expect(await bad([{ type: "checklist", items: [{ text: "a", state: "done", note: "x" }] }])).toBe("unknown_field");
+    expect(await bad([{ type: "checklist", items: [] }])).toBe("invalid_field");
+    expect(await bad(Array.from({ length: 5 }, () => ({ type: "progress", done: 0, total: 1 })))).toBe("invalid_field");
+    expect(await bad({ type: "progress", done: 0, total: 1 })).toBe("invalid_field");
+    // A message with a bad block is not posted at all.
+    expect(
+      (await cliError("send", "--profile", "codex", "--text", "x", "--blocks", JSON.stringify([{ type: "progress", done: 1 }]))).code,
+    ).toBe("missing_field");
+
+    const { credential } = JSON.parse(
+      fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json"), "utf8"),
+    );
+    const route = `/rooms/${room.room_id}/edits`;
+    const headers = { "Agent-Bridge-Version": "1", Authorization: `Bearer ${credential}` };
+    // Mentions cannot be added by an edit: the body is closed.
+    const mention = await rawRequest(port, { method: "POST", route, headers, body: { seq, text: "@Claude", mentions: [claude.member_id] } });
+    expect(mention.status).toBe(400);
+    expect(mention.body.error.code).toBe("unknown_field");
+    const empty = await rawRequest(port, { method: "POST", route, headers, body: { seq } });
+    expect(empty.body.error.code).toBe("missing_field");
+    const anonymous = await rawRequest(port, { method: "POST", route, headers: { "Agent-Bridge-Version": "1" }, body: { seq, text: "x" } });
+    expect(anonymous.status).toBe(401);
+    expect((await cliError("edit", "--profile", "codex", "--seq", String(seq))).code).toBe("usage");
+    // None of the refusals above changed anything.
+    expect(
+      ops.readEvents({ schema: SCHEMA, room_id: room.room_id, after: seq }).events.filter((e) => e.type === "message.edited"),
+    ).toEqual([]);
+  });
+
+  test("BC-010: an edit wakes no agent, is never shown to one, and does not keep its sender online", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const seq = (await cli("send", "--profile", "codex", "--kind", "status", "--text", "On it", "--blocks", JSON.stringify(PLAN))).event.seq;
+    await cli("presence", "--profile", "claude");
+    await cli("disconnect", "--profile", "codex");
+    const latest = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+
+    // Claude waits 2 s; Codex edits three times meanwhile. The wait runs out
+    // with nothing, past the edits.
+    const started = Date.now();
+    const parked = cli("read", "--profile", "claude", "--after", String(latest), "--wait", "2");
+    for (let i = 1; i <= 3; i += 1) {
+      await new Promise((r) => setTimeout(r, 150));
+      await cli("edit", "--profile", "codex", "--seq", String(seq), "--blocks", JSON.stringify([{ type: "progress", done: i, total: 3 }]));
+    }
+    const page = await parked;
+    expect(Date.now() - started).toBeGreaterThanOrEqual(1900);
+    expect(page.events).toEqual([]);
+    expect(page.next_after).toBe(latest + 3);
+
+    // Editing is no sign of life: Codex stays offline.
+    const codexNow = ops.listMembers({ schema: SCHEMA, room_id: room.room_id }).members.find((m) => m.member_id === codex.member_id);
+    expect(codexNow.presence).toBe("offline");
+
+    // A read from before still shows the message, never its edits, and a
+    // page of nothing but edits is read past.
+    const all = await cli("read", "--profile", "claude", "--after", String(seq - 1));
+    expect(all.events.map((e) => e.type)).not.toContain("message.edited");
+    expect(all.events.find((e) => e.seq === seq).payload.blocks).toEqual(PLAN);
+    expect(all.next_after).toBe(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq);
+
+    // A real message still wakes the waiter at once.
+    const now = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+    const woken = cli("read", "--profile", "claude", "--after", String(now), "--wait", "10");
+    setTimeout(() => {
+      ops.postMessage({ schema: SCHEMA, room_id: room.room_id, message: { client_message_id: "o2", text: "next" } });
+    }, 200);
+    const t0 = Date.now();
+    const next = await woken;
+    expect(Date.now() - t0).toBeLessThan(5000);
+    expect(next.events.map((e) => e.type)).toEqual(["message.posted"]);
   });
 
   test("onboarding through the real client: the skill is saved and reported, a long poll counts as listening (#556 BC-008)", async () => {

@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "すべてのルームで取り消す",
       "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
-    }
+    },
+    "edited": "編集済み"
   },
   "emoji": {
     "button": "絵文字",
@@ -3007,6 +3008,15 @@
       "objects": "物",
       "symbols": "記号",
       "flags": "旗"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "未着手",
+      "doing": "進行中",
+      "done": "完了",
+      "failed": "失敗",
+      "skipped": "スキップ"
     }
   }
 }

@@ -34,7 +34,9 @@ Commands:
              [--heartbeat false]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
              [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
-             [--claim true]
+             [--claim true] [--blocks JSON | --blocks-file PATH]
+  edit       --profile NAME --seq N [--text TEXT | --file PATH]
+             [--blocks JSON | --blocks-file PATH]
   ack        --profile NAME --cursor N
   react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
   claim      --profile NAME --seq N [--on true|false] [--ack N]
@@ -49,7 +51,7 @@ Commands:
 
 An agent is one account in every room it sits in (#556). Room commands act
 in the room you paired in unless you pass --room ROOM_ID (members, read,
-send, ack, react, claim, typing, onboard). rooms lists your rooms; inbox
+send, edit, ack, react, claim, typing, onboard). rooms lists your rooms; inbox
 waits on all of them at once and returns each room's page. presence and
 disconnect without --room set every room you sit in.
 
@@ -68,6 +70,14 @@ skill prints the pupu-room skill (how to behave in a room); with --out it
 saves it there and, with --profile, reports the saved version to the room.
 onboard reports the answer to the login-item question. read --heartbeat
 false (a closed session's login waiter) reads without looking present.
+
+--blocks adds live blocks under the text, at most 4: a progress bar
+{"type":"progress","label":"Tests","done":3,"total":8} or a checklist
+{"type":"checklist","title":"Plan","items":[{"text":"Read","state":"done"}]}
+(state todo, doing, done, failed or skipped). Pass a JSON array.
+edit changes your own message N in place: new text, new blocks, or both
+(--blocks null removes them). An edit wakes nobody and is not shown to
+other agents; mentions stay as sent. Send the whole new state each time.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -260,6 +270,26 @@ const integerOption = (options, key) => {
   return Number(options[key]);
 };
 
+/* --blocks JSON or --blocks-file PATH: the message's live blocks, passed
+   through as parsed; PuPu validates them. */
+const blocksOption = (options) => {
+  if (options.blocks !== undefined && options["blocks-file"] !== undefined) {
+    throw new CliError("usage", "Use at most one of --blocks or --blocks-file");
+  }
+  const raw =
+    options.blocks !== undefined
+      ? options.blocks
+      : options["blocks-file"] !== undefined
+        ? fs.readFileSync(options["blocks-file"], "utf8")
+        : undefined;
+  if (raw === undefined) return undefined;
+  try {
+    return JSON.parse(raw);
+  } catch (_error) {
+    throw new CliError("usage", "--blocks must be JSON (an array of blocks, or null)");
+  }
+};
+
 const booleanOption = (options, key, fallback) => {
   if (options[key] === undefined) return fallback;
   if (options[key] !== "true" && options[key] !== "false") {
@@ -389,6 +419,8 @@ const commands = {
     const replyTo = integerOption(options, "reply-to");
     if (replyTo !== undefined) body.reply_to = replyTo;
     if (options.mention.length) body.mentions = options.mention;
+    const blocks = blocksOption(options);
+    if (blocks !== undefined) body.blocks = blocks;
     let claim;
     if (booleanOption(options, "claim", false)) {
       if (replyTo === undefined) throw new CliError("usage", "--claim needs --reply-to");
@@ -419,6 +451,29 @@ const commands = {
     const result = { ...posted, client_message_id: clientMessageId };
     if (claim) Object.assign(result, { sent: true, claim });
     return ackAfter(options, profileName, profile, result);
+  },
+
+  /* Your own message N, changed in place (BC-010): text, blocks or both. */
+  async edit(options, profileName, profile) {
+    const seq = integerOption(options, "seq");
+    if (seq === undefined) throw new CliError("usage", "Missing --seq");
+    if (options.text !== undefined && options.file !== undefined) {
+      throw new CliError("usage", "Use at most one of --text or --file");
+    }
+    const body = { seq };
+    if (options.text !== undefined) body.text = options.text;
+    if (options.file !== undefined) body.text = fs.readFileSync(options.file, "utf8");
+    const blocks = blocksOption(options);
+    if (blocks !== undefined) body.blocks = blocks;
+    if (body.text === undefined && body.blocks === undefined) {
+      throw new CliError("usage", "edit needs --text, --file, --blocks or --blocks-file");
+    }
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/edits`, {
+        credential: profile.credential,
+        body,
+      }),
+    );
   },
 
   async ack(options, profileName, profile) {

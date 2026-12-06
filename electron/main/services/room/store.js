@@ -1262,7 +1262,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     v.closedObject(
       input,
       "message",
-      ["client_message_id", "kind", "text", "reply_to", "mentions"],
+      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks"],
       ["client_message_id", "text"],
     );
     const clientMessageId = v.clientMessageId(input.client_message_id);
@@ -1284,6 +1284,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
+    // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
+    if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     const digest = sha256(canonicalJson(payload));
 
     const existing = db
@@ -1348,6 +1350,75 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
       .get(room.room_id, seq);
     return { event: eventProjection(row), duplicate: false };
+  };
+
+  /* Editing one's own message (#556, BC-010): new text, new blocks, or both,
+     appended as message.edited carrying the message's whole new state, so
+     the latest edit is the message. Mentions, kind and reply_to stay as
+     posted: an edit notifies nobody, and the Bridge never hands an edit to
+     an agent, so updating a progress bar costs no one a read. Only the
+     sender may edit, and only a message. An edit that changes nothing
+     appends nothing. */
+  const editMessage = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "edit", ["seq", "text", "blocks"], ["seq"]);
+    if (input.text === undefined && input.blocks === undefined) {
+      throw invalid("missing_field", "edit requires \"text\" or \"blocks\"");
+    }
+    const targetSeq = v.integer(input.seq, "seq", { min: 1 });
+    const nextText =
+      input.text === undefined ? undefined : v.text(input.text, "text", { maxBytes: v.LIMITS.TEXT_BYTES });
+    // null takes the blocks away; an array replaces them.
+    const nextBlocks =
+      input.blocks === undefined ? undefined : input.blocks === null ? null : v.messageBlocks(input.blocks);
+    let result = null;
+    writeTx(room.room_id, () => {
+      const target = db
+        .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+        .get(room.room_id, targetSeq);
+      if (!target || target.type !== "message.posted") {
+        throw invalid("invalid_target", "seq must name a message in this room");
+      }
+      if (target.sender_member_id !== member.member_id) {
+        throw forbidden("not_sender", "Only the member who posted a message can edit it");
+      }
+      const edits = db
+        .prepare(
+          `SELECT payload FROM room_events
+            WHERE room_id = ? AND type = 'message.edited'
+              AND json_extract(payload, '$.target_seq') = ?
+            ORDER BY seq DESC`,
+        )
+        .all(room.room_id, targetSeq);
+      const posted = JSON.parse(target.payload);
+      const current = edits.length
+        ? JSON.parse(edits[0].payload)
+        : { text: posted.text, blocks: posted.blocks || null };
+      const state = {
+        target_seq: targetSeq,
+        text: nextText === undefined ? current.text : nextText,
+        blocks: nextBlocks === undefined ? current.blocks : nextBlocks,
+      };
+      if (canonicalJson(state.text) === canonicalJson(current.text) &&
+          canonicalJson(state.blocks) === canonicalJson(current.blocks)) {
+        result = { target_seq: targetSeq, seq: null, changed: false, text: state.text, blocks: state.blocks };
+        return;
+      }
+      if (edits.length >= v.LIMITS.EDITS_PER_MESSAGE) {
+        throw invalid(
+          "too_many_edits",
+          `A message can be edited at most ${v.LIMITS.EDITS_PER_MESSAGE} times`,
+        );
+      }
+      const seq = appendEvent(room.room_id, {
+        type: "message.edited",
+        sender: member.member_id,
+        payload: state,
+      });
+      result = { target_seq: targetSeq, seq, changed: true, text: state.text, blocks: state.blocks };
+    });
+    return result;
   };
 
   const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
@@ -1817,6 +1888,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     revokeAgent,
     mergeAgents,
     postMessage,
+    editMessage,
     readEvents,
     getCursor,
     ack,

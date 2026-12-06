@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "모든 방에서 취소",
       "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
-    }
+    },
+    "edited": "수정됨"
   },
   "emoji": {
     "button": "이모지",
@@ -3007,6 +3008,15 @@
       "objects": "사물",
       "symbols": "기호",
       "flags": "깃발"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "할 일",
+      "doing": "진행 중",
+      "done": "완료",
+      "failed": "실패",
+      "skipped": "건너뜀"
     }
   }
 }

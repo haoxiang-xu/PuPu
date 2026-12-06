@@ -75,10 +75,27 @@ export const buildTranscript = ({
   const nameOf = (id) => names[id] || t("rooms.unknown_member");
   const ownerId = members.find((m) => m.role === "owner")?.member_id || null;
   const items = [];
+  const indexBySeq = new Map();
   let previous = null;
 
   for (const event of [...events, ...pendingEvents(pending, events, members)]) {
     const p = event.payload || {};
+    /* An edit (BC-010) is the message's whole new state, from its sender:
+       the latest one is what the row shows, marked as edited. It takes no
+       row of its own. */
+    if (event.type === "message.edited") {
+      const at = indexBySeq.get(p.target_seq);
+      const target = at === undefined ? null : items[at];
+      if (!target || target.senderId !== event.sender_member_id) continue;
+      items[at] = {
+        ...target,
+        text: typeof p.text === "string" ? p.text : target.text,
+        blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+        edited: true,
+        editedAt: event.created_at,
+      };
+      continue;
+    }
     if (event.type === "message.posted") {
       const senderId = event.sender_member_id;
       const grouped =
@@ -102,11 +119,16 @@ export const buildTranscript = ({
         mentions: Array.isArray(p.mentions) ? p.mentions : [],
         mentionNames: (Array.isArray(p.mentions) ? p.mentions : []).map(nameOf),
         replyTo: Number.isInteger(p.reply_to) ? p.reply_to : null,
+        /* Live blocks (progress, checklist) under the text, as sent. */
+        blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+        edited: false,
+        editedAt: null,
         /* The reader is the owner: an @ of them needs no "@Name" in front. */
         quietNames: ownerId ? [nameOf(ownerId)] : [],
         createdAt: event.created_at,
         grouped: Boolean(grouped),
       };
+      if (Number.isInteger(event.seq)) indexBySeq.set(event.seq, items.length);
       items.push(item);
       previous = item;
       continue;

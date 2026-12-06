@@ -41,8 +41,15 @@ const CAPABILITIES = Object.freeze([
   "onboarding",
   "quiet_read",
   "accounts",
+  "edits",
+  "blocks",
 ]);
-const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
+const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "delete"]);
+/* Events an agent never reads (BC-010): an edit updates a message in place
+   for whoever looks at the room, it is not news. Hidden from every page and
+   skipped by the cursor, so an agent busy editing its progress costs other
+   agents no read and no wake. */
+const AGENT_HIDDEN_EVENTS = new Set(["message.edited"]);
 
 const createAgentBridgeServer = ({
   store,
@@ -69,6 +76,9 @@ const createAgentBridgeServer = ({
     page_events: v.LIMITS.PAGE_EVENTS,
     long_poll_seconds: v.LIMITS.LONG_POLL_SECONDS,
     mentions: v.LIMITS.MENTIONS,
+    blocks: v.LIMITS.BLOCKS,
+    checklist_items: v.LIMITS.CHECKLIST_ITEMS,
+    edits_per_message: v.LIMITS.EDITS_PER_MESSAGE,
   });
 
   const endpoint = () => (port ? `http://${host}:${port}${BASE_PATH}` : null);
@@ -299,7 +309,15 @@ const createAgentBridgeServer = ({
      burst. While cut, the agent's view ends there (latest_seq, has_more),
      so a waiter does not spin on it; releaseAt says when to look again. */
   const visiblePage = (roomId, after, limit) => {
-    const page = store.readEvents(roomId, { after, limit });
+    /* Hidden events are left out but still read past: next_after moves over
+       them, and a page holding nothing else is skipped for the next one. */
+    let page = store.readEvents(roomId, { after, limit });
+    let shown = page.events.filter((e) => !AGENT_HIDDEN_EVENTS.has(e.type));
+    while (!shown.length && page.has_more) {
+      page = store.readEvents(roomId, { after: page.next_after, limit });
+      shown = page.events.filter((e) => !AGENT_HIDDEN_EVENTS.has(e.type));
+    }
+    page = { ...page, events: shown };
     if (!ownerQuietMs) return page;
     const burst = store.ownerBurst(roomId, ownerQuietMs);
     if (!burst) return page;
@@ -307,7 +325,7 @@ const createAgentBridgeServer = ({
     const visibleEnd = Math.max(after, burst.fromSeq - 1);
     return {
       events,
-      next_after: events.length ? events[events.length - 1].seq : after,
+      next_after: Math.max(after, Math.min(page.next_after, visibleEnd)),
       latest_seq: Math.min(page.latest_seq, visibleEnd),
       has_more: events.length > 0 && events[events.length - 1].seq < visibleEnd,
       releaseAt: events.length ? null : Math.max(burst.releaseAt, Date.now() + 1),
@@ -418,7 +436,9 @@ const createAgentBridgeServer = ({
       while (!any() && Date.now() < deadline && !res.destroyed) {
         const remaining = deadline - Date.now();
         const release = current.map(({ page }) => page.releaseAt).filter(Boolean);
-        const rooms = new Map(current.map(({ room, after }) => [room.room_id, after]));
+        const rooms = new Map(current.map(({ room, page }) => [room.room_id, page.next_after]));
+        // Past what was only hidden (edits): wait for news after that.
+        for (const { room, page } of current) afterOf.set(room.room_id, page.next_after);
         await waitForAny(res, rooms, Math.min(remaining, release.length ? Math.min(...release) - Date.now() : remaining));
         actor = store.authenticate(bearer(req));
         current = pages();
@@ -488,7 +508,7 @@ const createAgentBridgeServer = ({
       return { member: members[0], members };
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing|claims|onboarding)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     actor = store.actorForRoom(actor, roomId);
@@ -504,7 +524,7 @@ const createAgentBridgeServer = ({
     if (method === "GET" && resource === "events") {
       requireOperation(actor, "read");
       const query = parseQuery(url, ["after", "limit", "wait", "heartbeat"]);
-      const after =
+      let after =
         query.after !== undefined ? query.after : store.getCursor(roomId, actor.member_id);
       const limit = query.limit !== undefined ? query.limit : v.LIMITS.PAGE_EVENTS;
       const wait = query.wait !== undefined ? query.wait : 0;
@@ -528,6 +548,8 @@ const createAgentBridgeServer = ({
       const deadline = Date.now() + wait * 1000;
       let page = visiblePage(roomId, after, limit);
       while (page.events.length === 0 && Date.now() < deadline && !res.destroyed) {
+        // Past what was only hidden (edits): wait for news after that.
+        after = page.next_after;
         const remaining = deadline - Date.now();
         if (page.releaseAt) {
           // Held: wait for the owner's quiet time, not for a new event.
@@ -553,6 +575,15 @@ const createAgentBridgeServer = ({
       const result = store.postMessage(roomId, actor.member_id, body);
       clearPendingReply(actor, roomId);
       return result;
+    }
+
+    /* Editing one's own message (BC-010): needs "post". Not a sign of life
+       and no news: it neither keeps the agent shown online nor wakes or
+       feeds anyone, so a progress bar updated every step costs nothing. */
+    if (method === "POST" && resource === "edits") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      return { edit: store.editMessage(roomId, actor.member_id, body) };
     }
 
     // An emoji on a message: needs "post", since it says something in the room.

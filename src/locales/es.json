@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "Revocar en todas las salas",
       "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
       "not_listening_here": "Aún no escucha aquí"
-    }
+    },
+    "edited": "editado"
   },
   "emoji": {
     "button": "Emoji",
@@ -3007,6 +3008,15 @@
       "objects": "Objetos",
       "symbols": "Símbolos",
       "flags": "Banderas"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "pendiente",
+      "doing": "en curso",
+      "done": "hecho",
+      "failed": "fallido",
+      "skipped": "omitido"
     }
   }
 }

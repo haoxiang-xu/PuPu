@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "In allen Räumen entziehen",
       "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken",
       "not_listening_here": "Hört hier noch nicht zu"
-    }
+    },
+    "edited": "bearbeitet"
   },
   "emoji": {
     "button": "Emoji",
@@ -3007,6 +3008,15 @@
       "objects": "Objekte",
       "symbols": "Symbole",
       "flags": "Flaggen"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "offen",
+      "doing": "in Arbeit",
+      "done": "erledigt",
+      "failed": "fehlgeschlagen",
+      "skipped": "übersprungen"
     }
   }
 }

@@ -16,6 +16,7 @@ if (!sqlite && typeof process.getBuiltinModule === "function") {
     sqlite = null;
   }
 }
+const { LIMITS: { EDITS_PER_MESSAGE } } = require("../../main/services/room/validate");
 const describeIfSqlite = sqlite ? describe : describe.skip;
 
 const {
@@ -462,6 +463,41 @@ describeIfSqlite("room store (#556 S1)", () => {
     store.removeMember(room.room_id, claude.member_id);
     expect(store.listTyping(room.room_id)).toEqual([]);
     expect(() => store.setTyping(room.room_id, codex.member_id, "yes")).toThrow(/boolean/);
+  });
+
+  test("edits (BC-010 / SEQ-010): the latest state survives reopen, a retry is a no-op, and edits are capped", () => {
+    const { room, codex } = setupRoom();
+    const blocks = [{ type: "checklist", items: [{ text: "Read", state: "doing" }] }];
+    const posted = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "s1",
+      kind: "status",
+      text: "On it",
+      blocks,
+    });
+    const seq = posted.event.seq;
+    // A retry with the same blocks is the same message; other blocks conflict.
+    expect(
+      store.postMessage(room.room_id, codex.member_id, { client_message_id: "s1", kind: "status", text: "On it", blocks }).duplicate,
+    ).toBe(true);
+    expect(() =>
+      store.postMessage(room.room_id, codex.member_id, { client_message_id: "s1", kind: "status", text: "On it" }),
+    ).toThrow(/different content/);
+
+    const done = [{ type: "checklist", items: [{ text: "Read", state: "done" }] }];
+    expect(store.editMessage(room.room_id, codex.member_id, { seq, blocks: done }).changed).toBe(true);
+    store.close();
+    store = open();
+    // Restart: the stored latest state makes the same edit a no-op.
+    expect(store.editMessage(room.room_id, codex.member_id, { seq, blocks: done })).toMatchObject({ changed: false, seq: null });
+    for (let i = 1; i < EDITS_PER_MESSAGE; i += 1) {
+      store.editMessage(room.room_id, codex.member_id, { seq, blocks: [{ type: "progress", done: i % 2, total: 1 }] });
+    }
+    expect(() =>
+      store.editMessage(room.room_id, codex.member_id, { seq, text: "one more" }),
+    ).toThrow(/at most/);
+    // The owner's window replays the log: the message keeps what was sent.
+    const original = store.readEvents(room.room_id, { after: seq - 1, limit: 1 }).events[0];
+    expect(original.payload.blocks).toEqual(blocks);
   });
 
   test("reactions persist across reopen, cap per member, and vanish with the room (#556 BC-005 / SEQ-005)", () => {

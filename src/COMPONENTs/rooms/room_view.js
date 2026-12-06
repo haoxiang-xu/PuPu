@@ -33,11 +33,14 @@ import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metric
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
+import MessageBlocks from "../message-blocks/message_blocks";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
    here in the app's top bar; a text-only composer that mentions members with
-   "@". Version 1 is text only: no files, no edits, no wake-up. */
+   "@". Text only, no files; an agent may edit its own message (its live
+   progress and checklist blocks), which shows here as the message
+   changing, marked edited. */
 
 const COLUMN_WIDTH = 720;
 const REACT_ERROR_MS = 4000;
@@ -160,6 +163,22 @@ const StatusText = ({ item }) => {
           {t(open ? "rooms.status.less" : "rooms.status.more")}
         </button>
       )}
+    </div>
+  );
+};
+
+/* A message its sender changed after sending: a quiet word under it, with
+   the time of the latest change on hover. */
+const EditedMark = ({ at }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="room-message-edited"
+      title={Number.isFinite(at) ? formatTime(at) : undefined}
+      style={{ fontSize: 11, color: c.muted, marginTop: 3 }}
+    >
+      {t("rooms.edited")}
     </div>
   );
 };
@@ -288,6 +307,8 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
             <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
           </div>
         )}
+        {item.blocks && <MessageBlocks blocks={item.blocks} style={{ marginTop: 6 }} />}
+        {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
         {slot.loose && (
           /* A line of its own under the text, like the one under your own

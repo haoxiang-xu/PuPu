@@ -2989,7 +2989,8 @@
       "revoke_everywhere": "在所有房间撤销",
       "revoke_confirm": "在所有房间撤销 {name}？再按一次",
       "not_listening_here": "还没在这里监听"
-    }
+    },
+    "edited": "已编辑"
   },
   "emoji": {
     "button": "表情",
@@ -3007,6 +3008,15 @@
       "objects": "物品",
       "symbols": "符号",
       "flags": "旗帜"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "待办",
+      "doing": "进行中",
+      "done": "已完成",
+      "failed": "失败",
+      "skipped": "已跳过"
     }
   }
 }
