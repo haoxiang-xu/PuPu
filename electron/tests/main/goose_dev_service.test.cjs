@@ -11,7 +11,8 @@ const { checkBootstrap, checkCapabilities, checkRun } = require("../../main/serv
 const { checkDevConfig, hostConfigFor, readDevSwitch } = require("../../main/services/goose_dev/config");
 const { createBindingStore, checkBinding } = require("../../main/services/goose_dev/bindings");
 const { createGooseDevService, DEV_TOOLKIT } = require("../../main/services/goose_dev/service");
-const { withGooseDevToolkits } = require("../../main/ipc/register_handlers");
+const { registerGooseDevHandlers } = require("../../main/services/goose_dev/register_handlers");
+const { CHANNELS } = require("../../shared/channels");
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 const SHA = "a".repeat(64);
@@ -133,7 +134,6 @@ describe("goose dev service", () => {
       () => service.respond({ run_id: "run-1", interaction_id: "i", decision: "approve" }),
       () => service.cancel({ run_id: "run-1" }),
     ]) await expect(call()).rejects.toMatchObject({ code: "goose_dev_disabled" });
-    expect(service.devToolkits()).toEqual([]);
     expect(service.shutdownNow()).toBe("not_running");
     expect(created).toEqual([]);
     expect(fetched).toEqual([]);
@@ -220,25 +220,54 @@ describe("goose dev service", () => {
   });
 });
 
-describe("goose dev toolkit catalog", () => {
+describe("goose dev Builder tool library (through the IPC handler)", () => {
+  // The production entry point: the GOOSE_DEV.BUILDER_TOOLKIT_CATALOG handler
+  // registered by registerGooseDevHandlers, reading the runtime tool catalog
+  // the Builder's toolkit pool and tool picker read (LIST_TOOL_MODAL_CATALOG).
+  const handlerFor = (switchState, runtimeCatalog) => {
+    const handlers = new Map();
+    const reads = [];
+    const service = createGooseDevService({
+      readSwitch: () => switchState,
+      createHost: () => { throw new Error("no Host expected"); },
+      fetchImpl: () => { throw new Error("no request expected"); },
+      readSkeletonResource: () => { throw new Error("no store read expected"); },
+    });
+    registerGooseDevHandlers({
+      ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+      gooseDevService: service,
+      readRuntimeToolCatalog: async () => { reads.push(1); return runtimeCatalog; },
+    });
+    return { invoke: () => handlers.get(CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG)({}), reads };
+  };
   const runtime = { toolkits: [{ toolkitId: "core", tools: [{ name: "read" }] }], count: 1 };
+  const squatter = { toolkits: [...runtime.toolkits, { toolkitId: "openbox.dev", source: "local", tools: [{ name: "file_sha256" }] }], count: 2 };
 
-  test("off: the runtime catalog is unchanged", () => {
-    expect(withGooseDevToolkits(runtime, { devToolkits: () => [] })).toBe(runtime);
+  test("off: refused without reading anything, so the Builder reads the runtime catalog itself, unchanged", async () => {
+    const { invoke, reads } = handlerFor({ enabled: false, reason: "switch_off" }, squatter);
+    await expect(invoke()).resolves.toMatchObject({ ok: false, code: "goose_dev_disabled" });
+    expect(reads).toEqual([]);
   });
 
-  test("on: OpenBox's dev toolkit is listed with the ID the Host serves", () => {
-    const out = withGooseDevToolkits(runtime, { devToolkits: () => [DEV_TOOLKIT] });
-    expect(out.toolkits.map((r) => r.toolkitId)).toEqual(["core", "openbox.dev"]);
-    expect(out.toolkits[1].tools.map((t) => t.name)).toEqual(["file_sha256"]);
+  test("on: OpenBox's dev toolkit is listed with the ID the Host serves", async () => {
+    const { invoke } = handlerFor({ enabled: true, config: devConfig() }, runtime);
+    const reply = await invoke();
+    expect(reply.ok).toBe(true);
+    expect(reply.value.toolkits.map((r) => r.toolkitId)).toEqual(["core", "openbox.dev"]);
+    expect(reply.value.toolkits[1]).toBe(DEV_TOOLKIT);
+    expect(reply.value.count).toBe(2);
   });
 
-  test("the openbox.dev ID is reserved: another toolkit claiming it is dropped, on or off", () => {
-    const squatter = { toolkits: [...runtime.toolkits, { toolkitId: "openbox.dev", source: "local", tools: [{ name: "file_sha256" }] }], count: 2 };
-    const off = withGooseDevToolkits(squatter, { devToolkits: () => [] });
-    expect(off.toolkits.map((r) => r.toolkitId)).toEqual(["core"]);
-    const on = withGooseDevToolkits(squatter, { devToolkits: () => [DEV_TOOLKIT] });
-    expect(on.toolkits.filter((r) => r.toolkitId === "openbox.dev")).toEqual([DEV_TOOLKIT]);
+  test("on: the openbox.dev ID is reserved, a local toolkit claiming it is not offered", async () => {
+    const { invoke } = handlerFor({ enabled: true, config: devConfig() }, squatter);
+    const reply = await invoke();
+    expect(reply.value.toolkits.filter((r) => r.toolkitId === "openbox.dev")).toEqual([DEV_TOOLKIT]);
+    expect(reply.value.toolkits.some((r) => r.source === "local")).toBe(false);
+  });
+
+  test("on: an unreadable runtime catalog is an error, not an empty library", async () => {
+    const { invoke } = handlerFor({ enabled: true, config: devConfig() }, { nope: true });
+    await expect(invoke()).resolves.toMatchObject({ ok: false, code: "goose_dev_protocol_error" });
   });
 });
 

@@ -171,22 +171,6 @@ const MAIN_EVENT_CHANNELS = Object.freeze([
   CHANNELS.SETTINGS_STORAGE.QUIT_DRAIN_ABORT,
 ]);
 
-// Goose dev mode (PuPu#522 S4). The toolkit ID `openbox.dev` is reserved for
-// OpenBox's dev toolkit: the OpenBox Host serves its own Rust tool under that
-// ID, so a runtime or user-installed toolkit claiming it would silently be
-// replaced by OpenBox's tool in a Goose dev run. Such a row is always dropped
-// from the catalog (dev mode on or off). While the dev switch is on, the
-// catalog also lists OpenBox's dev toolkit; while it is off, nothing is added.
-const RESERVED_TOOLKIT_IDS = Object.freeze(["openbox.dev"]);
-const withGooseDevToolkits = (payload, gooseDevService) => {
-  if (!payload || !Array.isArray(payload.toolkits)) return payload;
-  const kept = payload.toolkits.filter((row) => !(row && RESERVED_TOOLKIT_IDS.includes(row.toolkitId)));
-  const extra = gooseDevService ? gooseDevService.devToolkits() : [];
-  if (kept.length === payload.toolkits.length && !extra.length) return payload;
-  const toolkits = [...kept, ...extra];
-  return { ...payload, toolkits, count: toolkits.length };
-};
-
 const registerIpcHandlers = ({ ipcMain, app, services }) => {
   const {
     windowService,
@@ -207,7 +191,13 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
   registerMemoryVaultHandlers({ ipcMain, memoryVaultService });
   // Goose dev mode (PuPu#522 S4): handlers always exist; the service refuses
   // every command while the dev switch is off.
-  if (gooseDevService) registerGooseDevHandlers({ ipcMain, gooseDevService });
+  if (gooseDevService) {
+    registerGooseDevHandlers({
+      ipcMain,
+      gooseDevService,
+      readRuntimeToolCatalog: () => unchainService.getMisoToolModalCatalogPayload(),
+    });
+  }
 
   ipcMain.on(CHANNELS.THEME.SET_BACKGROUND_COLOR, (_event, color) => {
     windowService.handleThemeSetBackgroundColor(color);
@@ -334,7 +324,7 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
     unchainService.getMisoModelCatalogPayload(),
   );
   ipcMain.handle(CHANNELS.UNCHAIN.GET_TOOLKIT_CATALOG, async () =>
-    withGooseDevToolkits(await unchainService.getMisoToolkitCatalogPayload(), gooseDevService),
+    unchainService.getMisoToolkitCatalogPayload(),
   );
   ipcMain.handle(CHANNELS.UNCHAIN.LIST_TOOL_MODAL_CATALOG, async () =>
     unchainService.getMisoToolModalCatalogPayload(),
@@ -751,7 +741,6 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
 };
 
 module.exports = {
-  withGooseDevToolkits,
   registerIpcHandlers,
   CONTEXT_V2_INVOKE_CHANNELS,
   IPC_HANDLE_CHANNELS,

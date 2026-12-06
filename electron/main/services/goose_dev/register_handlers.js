@@ -10,6 +10,7 @@ const GOOSE_DEV_INVOKE_CHANNELS = Object.freeze([
   CHANNELS.GOOSE_DEV.POLL,
   CHANNELS.GOOSE_DEV.RESPOND,
   CHANNELS.GOOSE_DEV.CANCEL,
+  CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG,
 ]);
 
 const envelope = async (operation, fn) => {
@@ -22,7 +23,7 @@ const envelope = async (operation, fn) => {
   }
 };
 
-const registerGooseDevHandlers = ({ ipcMain, gooseDevService }) => {
+const registerGooseDevHandlers = ({ ipcMain, gooseDevService, readRuntimeToolCatalog }) => {
   if (!ipcMain || !gooseDevService) throw new Error("registerGooseDevHandlers: missing dependencies");
   ipcMain.handle(CHANNELS.GOOSE_DEV.STATUS, () => envelope("status", () => gooseDevService.status()));
   ipcMain.handle(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, (_event, command) =>
@@ -31,6 +32,16 @@ const registerGooseDevHandlers = ({ ipcMain, gooseDevService }) => {
   ipcMain.handle(CHANNELS.GOOSE_DEV.RESPOND, (_event, command) =>
     envelope("respond", () => gooseDevService.respond(command)));
   ipcMain.handle(CHANNELS.GOOSE_DEV.CANCEL, (_event, command) => envelope("cancel", () => gooseDevService.cancel(command)));
+  // The Builder's tool library while dev mode is on: the runtime's tool
+  // catalog (the one the Builder reads) with OpenBox's dev toolkit, the
+  // reserved ID `openbox.dev` taken from nothing else. Refused
+  // (goose_dev_disabled) while off, and the Builder then reads the runtime
+  // catalog itself, unchanged.
+  ipcMain.handle(CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG, () =>
+    envelope("builder_toolkit_catalog", async () => {
+      gooseDevService.requireEnabled();
+      return gooseDevService.builderToolkitCatalog(await readRuntimeToolCatalog());
+    }));
 };
 
 module.exports = { GOOSE_DEV_INVOKE_CHANNELS, registerGooseDevHandlers };

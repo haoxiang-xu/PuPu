@@ -318,6 +318,7 @@ const CHANNELS = Object.freeze({
     POLL: "goose-dev:poll",
     RESPOND: "goose-dev:respond",
     CANCEL: "goose-dev:cancel",
+    BUILDER_TOOLKIT_CATALOG: "goose-dev:builder-toolkit-catalog",
   }),
   TEST_BRIDGE: Object.freeze({
     INVOKE: "test-bridge:invoke",

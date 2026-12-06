@@ -84,6 +84,23 @@ const createGooseDevService = (deps = {}) => {
     return value;
   };
 
+  /**
+   * Dev mode only: the Builder's tool library with OpenBox's dev toolkit. The
+   * ID `openbox.dev` is reserved for it: any other toolkit claiming that ID is
+   * dropped (the OpenBox Host would serve its own tool under it).
+   */
+  const builderToolkitCatalog = (payload) => {
+    requireEnabled();
+    if (!isRecord(payload) || !Array.isArray(payload.toolkits)) {
+      throw refuse("goose_dev_protocol_error", "Invalid runtime tool catalog");
+    }
+    const toolkits = [
+      ...payload.toolkits.filter((row) => !(isRecord(row) && row.toolkitId === DEV_TOOLKIT.toolkitId)),
+      DEV_TOOLKIT,
+    ];
+    return { ...payload, toolkits, ...(Object.prototype.hasOwnProperty.call(payload, "count") ? { count: toolkits.length } : {}) };
+  };
+
   /** Never starts the Host while off; reads capabilities when on. */
   const status = async () => {
     if (!enabled()) return { enabled: false, reason: devSwitch.reason };
@@ -202,6 +219,8 @@ const createGooseDevService = (deps = {}) => {
 
   return {
     enabled,
+    requireEnabled,
+    builderToolkitCatalog,
     status,
     startBuilderRun,
     poll,
@@ -209,8 +228,6 @@ const createGooseDevService = (deps = {}) => {
     cancel,
     shutdown,
     shutdownNow,
-    // Main-only: the dev toolkit entry for the Builder toolkit catalog.
-    devToolkits: () => (enabled() ? [DEV_TOOLKIT] : []),
     profileRoot: () => (enabled() ? path.resolve(devSwitch.config.profile_root) : null),
   };
 };

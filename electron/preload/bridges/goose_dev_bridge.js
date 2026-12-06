@@ -14,6 +14,7 @@ const createGooseDevBridge = (ipcRenderer) => ({
   poll: (command) => ipcRenderer.invoke(CHANNELS.GOOSE_DEV.POLL, command),
   respond: (command) => ipcRenderer.invoke(CHANNELS.GOOSE_DEV.RESPOND, command),
   cancel: (command) => ipcRenderer.invoke(CHANNELS.GOOSE_DEV.CANCEL, command),
+  builderToolkitCatalog: () => ipcRenderer.invoke(CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG),
 });
 
 module.exports = { createGooseDevBridge };

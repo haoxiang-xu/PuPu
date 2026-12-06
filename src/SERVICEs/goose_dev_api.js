@@ -43,4 +43,17 @@ export const gooseDevRespond = (runId, interactionId, decision) =>
   call("respond", { run_id: runId, interaction_id: interactionId, decision });
 export const gooseDevCancel = (runId) => call("cancel", { run_id: runId });
 
+/* The Builder's tool library. While Goose dev mode is on, Main answers with
+ * the runtime catalog plus OpenBox's dev toolkit (ID `openbox.dev` reserved
+ * for it); while it is off (or this PuPu has no dev bridge), Main refuses and
+ * the Builder reads the runtime catalog exactly as before, via `fallback`. */
+export const builderToolLibrary = async (fallback) => {
+  const api = bridge();
+  if (!api || typeof api.builderToolkitCatalog !== "function") return fallback();
+  const reply = await api.builderToolkitCatalog();
+  if (reply && reply.ok === true) return reply.value;
+  if (reply && reply.ok === false && reply.code === "goose_dev_disabled") return fallback();
+  throw new GooseDevError(String((reply && reply.code) || "goose_dev_protocol_error"), String((reply && reply.message) || ""));
+};
+
 export const GOOSE_DEV_TERMINAL = Object.freeze(["completed", "failed", "cancelled", "refused", "outcome_unknown"]);
