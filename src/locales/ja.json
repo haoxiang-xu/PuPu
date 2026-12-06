@@ -214,7 +214,15 @@
       "in_every_room": "すべてのルームに参加中",
       "copy_update": "更新の招待をコピー",
       "update_hint": "ルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのルームで更新されます。",
-      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのルームに戻ります。"
+      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのルームに戻ります。",
+      "status": "状態",
+      "setup": "セットアップ",
+      "setup_progress": "{done}/{total}",
+      "setup_footer": "PuPu が自分で確認した項目にチェックが付きます。「自己申告」はエージェントの報告です。",
+      "twin_title": "別のアカウント",
+      "rooms_footer_old": "ルームのルール v4 以降になるまで、ペアリングしたルームしか聞きません。更新の招待を送ってください。",
+      "revoke_footer": "すべてのルームで切断します。席と履歴は残り、更新の招待で戻せます。",
+      "paired_on": "{date} にペアリング"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} が担当",
-      "working": "{name} が対応中",
-      "nobody": "まだ誰も担当していません",
-      "none_online": "オンラインのエージェントがいません",
-      "read_by": "{names} が既読",
-      "name_separator": "、",
-      "hand_to": "{name} に任せる",
-      "hand_text": "@{name} これをお願いします：「{quote}」"
+      "working": "{name} が対応中"
     },
     "status": {
       "more": "もっと見る",
@@ -2989,7 +2991,8 @@
       "one_connection": "すべてのルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたルームだけです。",
       "stays_elsewhere": "ほかのルームには残ります。",
       "revoke_everywhere": "すべてのルームで取り消す",
-      "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください"
+      "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
+      "not_listening_here": "ここではまだ待機していません"
     }
   },
   "emoji": {

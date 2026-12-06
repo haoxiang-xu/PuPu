@@ -23,12 +23,7 @@ import {
   platformLabel,
   useRoomPalette,
 } from "./room_atoms";
-import {
-  NO_TAKER_MS,
-  buildTranscript,
-  isClaimableItem,
-  mentionsInText,
-} from "./room_transcript";
+import { buildTranscript, mentionsInText } from "./room_transcript";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
@@ -135,9 +130,10 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
 };
 
 /* Under an owner message agents settle by claiming (#556 BC-007): who took
-   it on, or, for the latest one, that nobody has yet, with a button per
-   agent to hand it over (an @ wakes even an agent that is not live). */
-const ClaimLine = ({ claim, noTaker, membersById, onHandTo }) => {
+   it on. Nothing else goes under the owner's bubble but its time and
+   reactions: no per-agent list, no "nobody took this" prompt (an @ is how
+   the owner reaches an agent that is not listening). */
+const ClaimLine = ({ claim, membersById }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   if (claim && claim.state !== "done") {
@@ -148,27 +144,7 @@ const ClaimLine = ({ claim, noTaker, membersById, onHandTo }) => {
       </div>
     );
   }
-  if (!noTaker) return null;
-  return (
-    <div
-      data-testid="room-no-taker"
-      data-reason={noTaker.reason}
-      style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 6, fontSize: 11, color: statusColor("wait", c.isDark), marginTop: 2 }}
-    >
-      <span>
-        {t(noTaker.reason === "offline" ? "rooms.claim.none_online" : "rooms.claim.nobody")}
-        {noTaker.readers.length ? ` · ${t("rooms.claim.read_by", { names: noTaker.readers.join(t("rooms.claim.name_separator")) })}` : ""}
-      </span>
-      {noTaker.agents.map((agent) => (
-        <Button
-          key={agent.member_id}
-          label={t("rooms.claim.hand_to", { name: agent.display_name })}
-          onClick={() => onHandTo(agent)}
-          style={{ fontSize: 11, padding: "1px 8px", borderRadius: CONTROL_RADIUS }}
-        />
-      ))}
-    </div>
-  );
+  return null;
 };
 
 /* A start report (kind status) is a heads-up, not the answer: smaller, two
@@ -206,7 +182,7 @@ const StatusText = ({ item }) => {
   );
 };
 
-const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, claim, noTaker, onHandTo }) => {
+const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, claim }) => {
   const c = useRoomPalette();
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
@@ -300,7 +276,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           {slot.loose}
         </div>
       </div>
-      <ClaimLine claim={claim} noTaker={noTaker} membersById={membersById} onHandTo={(agent) => onHandTo(agent, item)} />
+      <ClaimLine claim={claim} membersById={membersById} />
     </div>
   );
 });
@@ -738,50 +714,6 @@ const RoomView = ({ room, active }) => {
   const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
   const hasMessages = items.some((i) => i.type === "message");
 
-  /* The latest owner message, if agents settle it by claiming and nobody
-     has taken it on or answered it: flagged at once when no agent is live,
-     otherwise once NO_TAKER_MS has passed. Older ones are history. */
-  const lastOwner = useMemo(() => {
-    for (let i = items.length - 1; i >= 0; i -= 1) {
-      if (items[i].type === "message" && items[i].isOwner) return items[i];
-    }
-    return null;
-  }, [items]);
-  const openClaimable =
-    lastOwner &&
-    lastOwner.seq != null &&
-    agents.length > 0 &&
-    isClaimableItem(lastOwner, feed.members) &&
-    !feed.claims.claims[lastOwner.seq] &&
-    !feed.claims.answered[lastOwner.seq]
-      ? lastOwner
-      : null;
-  const [noTakerDue, setNoTakerDue] = useState(null);
-  useEffect(() => {
-    if (!openClaimable) return undefined;
-    const wait = openClaimable.createdAt + NO_TAKER_MS - Date.now();
-    if (wait <= 0) {
-      setNoTakerDue(openClaimable.seq);
-      return undefined;
-    }
-    const timer = setTimeout(() => setNoTakerDue(openClaimable.seq), wait);
-    return () => clearTimeout(timer);
-  }, [openClaimable]);
-  const noTaker = useMemo(() => {
-    if (!openClaimable) return null;
-    const live = agents.filter((m) => isListening(agentReach(m)));
-    const reason = live.length === 0 ? "offline" : noTakerDue === openClaimable.seq ? "nobody" : null;
-    if (!reason) return null;
-    return {
-      seq: openClaimable.seq,
-      reason,
-      agents,
-      readers: agents
-        .filter((m) => (feed.readCursors[m.member_id] || 0) >= openClaimable.seq)
-        .map((m) => m.display_name),
-    };
-  }, [openClaimable, agents, noTakerDue, feed.readCursors]);
-
   /* Only a window of rows is mounted, as in a chat: a long room is as
      light as a short one. */
   const roomWindow = useRoomWindow({ items, scrollRef, stickRef, resetKey: room?.room_id });
@@ -884,26 +816,6 @@ const RoomView = ({ room, active }) => {
     roomWindow.toLatest();
     await feed.send(draft);
   };
-
-  /* Hands an owner message nobody took to one agent: an @ that replies to
-     it and quotes it, so even an agent woken only by @s knows the ask. */
-  const handToRef = useRef(null);
-  handToRef.current = async (agent, item) => {
-    stickRef.current = true;
-    roomWindow.toLatest();
-    const quote = item.text.length > 80 ? `${item.text.slice(0, 80)}…` : item.text;
-    try {
-      await feed.send({
-        text: t("rooms.claim.hand_text", { name: agent.display_name, quote }),
-        mentions: [agent.member_id],
-        replyTo: item.seq,
-      });
-    } catch (error) {
-      setReactError(error?.message || t("rooms.composer.send_failed"));
-    }
-  };
-  // One function for every row, so a memoized row is not drawn again for it.
-  const onHandTo = useCallback((agent, item) => handToRef.current(agent, item), []);
 
   /* Reactions: one picker for the room, opened from a bubble's hover
      action; a refused reaction says why above the composer for a moment. */
@@ -1040,8 +952,6 @@ const RoomView = ({ room, active }) => {
                     reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
                     pickerOpen={item.seq != null && pickerSeq === item.seq}
                     claim={item.seq != null ? claimsBySeq[item.seq] : null}
-                    noTaker={noTaker && noTaker.seq === item.seq ? noTaker : null}
-                    onHandTo={onHandTo}
                   />
                 );
               }

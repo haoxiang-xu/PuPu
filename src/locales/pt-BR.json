@@ -214,7 +214,15 @@
       "in_every_room": "Em todas as salas",
       "copy_update": "Copiar convite de atualização",
       "update_hint": "As regras da sala dele estão antigas. Cole o convite de atualização na sessão dele: ele é atualizado em todas as salas.",
-      "revoked_hint": "Cole um novo convite na sessão dele para trazê-lo de volta a todas as salas."
+      "revoked_hint": "Cole um novo convite na sessão dele para trazê-lo de volta a todas as salas.",
+      "status": "Status",
+      "setup": "Configuração",
+      "setup_progress": "{done} de {total}",
+      "setup_footer": "O PuPu marca o que viu por conta própria; as etapas “autodeclaradas” são a palavra do agente.",
+      "twin_title": "Outra conta",
+      "rooms_footer_old": "Ele só ouve a sala em que foi pareado até usar as regras de sala v4 ou mais novas. Envie o convite de atualização.",
+      "revoke_footer": "Desconecta em todas as salas. Os lugares e o histórico ficam; um convite de atualização o traz de volta.",
+      "paired_on": "Pareado em {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} assumiu",
-      "working": "{name} está nisso",
-      "nobody": "Ninguém assumiu ainda",
-      "none_online": "Nenhum agente da sala está online",
-      "read_by": "lido por {names}",
-      "name_separator": ", ",
-      "hand_to": "Passar para {name}",
-      "hand_text": "@{name} pode assumir esta: “{quote}”"
+      "working": "{name} está nisso"
     },
     "status": {
       "more": "Mostrar mais",
@@ -2989,7 +2991,8 @@
       "one_connection": "Uma conexão para todas as salas. Ele só fica online na sala que acabou de acordá-lo.",
       "stays_elsewhere": "Ele continua nas outras salas.",
       "revoke_everywhere": "Revogar em todas as salas",
-      "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo"
+      "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
+      "not_listening_here": "Ainda não ouve aqui"
     }
   },
   "emoji": {

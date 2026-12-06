@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Children, Fragment, useCallback, useEffect, useState } from "react";
 import Icon from "../../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { REGION_RADIUS, statusColor } from "../../agents/pages/recipes_page/detail_panel/panel_style";
@@ -6,6 +6,7 @@ import { refreshRooms, roomsClient, useRoomsState } from "../../../SERVICEs/room
 import {
   AVATAR_PREFIX,
   RoomAvatar,
+  RoomTag,
   agentReach,
   avatarChoices,
   memberAvatar,
@@ -13,8 +14,8 @@ import {
   reachTone,
   useRoomPalette,
 } from "../../rooms/room_atoms";
-import { protocolOf } from "../../rooms/room_transcript";
-import { FacePicker, RowButton, SmallButton } from "../../rooms/room_members_popover";
+import { onboardingChecks, protocolOf } from "../../rooms/room_transcript";
+import { FacePicker, SmallButton, checkLabel } from "../../rooms/room_members_popover";
 
 /**
  * AgentPane — one paired agent's contact page (#556 BC-009), in the Model
@@ -22,13 +23,20 @@ import { FacePicker, RowButton, SmallButton } from "../../rooms/room_members_pop
  * pairs once and the owner seats it in any room from here or from a room's
  * Members. It never appears in the model picker (project owner's choice).
  *
- * Top to bottom: who it is and how it stands (connection, room rules
- * version, auto-start), a merge offer when older per-room pairings left a
- * twin account, the rooms it sits in with its presence in each, then the
- * actions: add to a room, copy an update invite, change face, revoke
- * everywhere. Credentials never reach this page: the list comes from the
- * owner's IPC, which carries none.
+ * Laid out as inset groups, the way iOS Settings draws them: each section
+ * is a rounded panel on its own fill, rows inside split by an inset
+ * hairline, a small caption above and a note below. Top to bottom: who it
+ * is; how it stands (connection, room rules, auto-start); its setup,
+ * checked step by step (PuPu's own checks and the agent's reports told
+ * apart); the rooms it sits in, with adding to another as the group's last
+ * row; a merge offer for a twin account; the face and the update invite;
+ * revoking everywhere, alone at the bottom. Credentials never reach this
+ * page: the list comes from the owner's IPC, which carries none.
  */
+
+const ROW_PAD = "10px 14px";
+/* A row's hairline starts where its text does, past a leading icon. */
+const ICON_INSET = 14 + 16 + 12;
 
 const copyText = async (text) => {
   try {
@@ -39,19 +47,92 @@ const copyText = async (text) => {
   }
 };
 
-const Fact = ({ label, value, tone, testId }) => {
+/* One section: caption, the rounded panel, the note under it. */
+const Group = ({ title, aside, footer, footerTone, testId, inset = 14, children }) => {
+  const c = useRoomPalette();
+  const rows = Children.toArray(children).filter(Boolean);
+  return (
+    <section data-testid={testId} style={{ marginTop: 22 }}>
+      {(title || aside) && (
+        <div style={{ display: "flex", alignItems: "baseline", fontSize: 11.5, color: c.muted, padding: "0 14px 6px" }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{title}</span>
+          {aside}
+        </div>
+      )}
+      {/* The panel's own fill, clearly apart from the page in both themes. */}
+      <div style={{ borderRadius: REGION_RADIUS, background: c.bubble, overflow: "hidden" }}>
+        {rows.map((row, i) => (
+          <Fragment key={row.key ?? i}>
+            {i > 0 && <div aria-hidden="true" style={{ height: 1, background: c.hairline, marginLeft: inset }} />}
+            {row}
+          </Fragment>
+        ))}
+      </div>
+      {footer && (
+        <div
+          style={{
+            fontSize: 11.5,
+            lineHeight: 1.5,
+            padding: "6px 14px 0",
+            color: footerTone ? statusColor(footerTone, c.isDark) : c.muted,
+          }}
+        >
+          {footer}
+        </div>
+      )}
+    </section>
+  );
+};
+
+/* A label on the left, a value on the right. */
+const ValueRow = ({ label, value, tone, testId }) => {
   const c = useRoomPalette();
   return (
-    <div data-testid={testId} style={{ minWidth: 0 }}>
-      <div style={{ fontSize: 11.5, color: c.muted }}>{label}</div>
-      <div style={{ fontSize: 12.5, marginTop: 2, color: tone ? statusColor(tone, c.isDark) : c.text }}>{value}</div>
+    <div data-testid={testId} style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}>
+      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+      <span style={{ textAlign: "right", color: tone ? statusColor(tone, c.isDark) : c.muted }}>{value}</span>
     </div>
   );
 };
 
-const Caption = ({ children }) => {
+/* A pressable row: icon, label, an optional value at the right. */
+const ActionRow = ({ icon, label, value, onClick, disabled, danger, tint, testId, expanded, onMouseLeave }) => {
   const c = useRoomPalette();
-  return <div style={{ fontSize: 11.5, color: c.muted, margin: "18px 0 4px" }}>{children}</div>;
+  const [hover, setHover] = useState(false);
+  const ink = danger ? statusColor("bad", c.isDark) : tint || c.text;
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={onClick}
+      disabled={disabled}
+      aria-expanded={expanded}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => {
+        setHover(false);
+        onMouseLeave?.();
+      }}
+      style={{
+        width: "100%",
+        display: "flex",
+        alignItems: "center",
+        gap: 12,
+        padding: ROW_PAD,
+        border: "none",
+        background: hover && !disabled ? "var(--pupu-overlay-hover)" : "transparent",
+        color: ink,
+        opacity: disabled ? 0.45 : 1,
+        fontFamily: c.font,
+        fontSize: 13,
+        textAlign: "left",
+        cursor: disabled ? "default" : "pointer",
+      }}
+    >
+      <Icon src={icon} style={{ width: 16, height: 16, flexShrink: 0 }} color={danger || tint ? ink : c.muted} />
+      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+      {value && <span style={{ fontSize: 12, color: c.muted }}>{value}</span>}
+    </button>
+  );
 };
 
 export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null, onChanged }) => {
@@ -105,6 +186,20 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   const twin = (twins.find((ids) => ids.includes(agent.agent_id)) || []).filter((id) => id !== agent.agent_id);
   const twinAgents = twin.map((id) => agents.find((a) => a.agent_id === id)).filter(Boolean);
   const seat = agent.rooms[0] || null;
+  /* Paired once is paired: a seat added later has simply not been heard
+     from yet (rules older than v4 listen to one room only). */
+  const paired = agent.connected || agent.last_seen_at != null;
+  const checks = onboardingChecks({
+    member: { last_seen_at: paired ? agent.last_seen_at ?? 0 : null },
+    steps: agent.onboarding || {},
+    answered: agent.answered,
+    current: skillVersion,
+  });
+  const done = checks.filter((k) => k.done).length;
+  const quietSeats = agent.rooms.filter((r) => r.last_seen_at == null).length;
+  const oldRules = protocol.version == null || protocol.version < 4;
+  /* One warning at a time: the rooms note already says to update. */
+  const roomsNote = quietSeats > 0 && oldRules;
 
   const connection = !agent.connected
     ? { text: t("model_providers.agents.revoked"), tone: "wait" }
@@ -130,17 +225,24 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   };
 
   return (
-    <div data-testid="agent-pane" data-agent-id={agent.agent_id} style={{ color: c.text, fontFamily: c.font, paddingTop: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-        <RoomAvatar member={face} size={44} dot={false} />
-        <div style={{ minWidth: 0, fontSize: 12.5, color: c.muted }}>
-          {platformLabel(agent.platform) || t("model_providers.agents.kind")}
+    <div data-testid="agent-pane" data-agent-id={agent.agent_id} style={{ color: c.text, fontFamily: c.font, paddingBottom: 8 }}>
+      <Group testId="agent-identity">
+        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+          <RoomAvatar member={face} size={44} dot={false} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontSize: 14 }}>{platformLabel(agent.platform) || t("model_providers.agents.kind")}</div>
+            {Number.isFinite(agent.created_at) && (
+              <div style={{ fontSize: 12, marginTop: 2, color: c.muted }}>
+                {t("model_providers.agents.paired_on", { date: new Date(agent.created_at).toLocaleDateString() })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      </Group>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, marginTop: 16 }}>
-        <Fact testId="agent-connection" label={t("model_providers.agents.connection")} value={connection.text} tone={connection.tone} />
-        <Fact
+      <Group testId="agent-status" title={t("model_providers.agents.status")}>
+        <ValueRow testId="agent-connection" label={t("model_providers.agents.connection")} value={connection.text} tone={connection.tone} />
+        <ValueRow
           testId="agent-rules"
           label={t("model_providers.agents.rules")}
           value={
@@ -152,139 +254,179 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           }
           tone={protocol.outdated ? "wait" : null}
         />
-        <Fact
-          testId="agent-login"
-          label={t("model_providers.agents.login")}
-          value={t(`model_providers.agents.login_${login || "unknown"}`)}
+        <ValueRow testId="agent-login" label={t("model_providers.agents.login")} value={t(`model_providers.agents.login_${login || "unknown"}`)} />
+      </Group>
+
+      <Group
+        testId="agent-setup"
+        title={t("model_providers.agents.setup")}
+        aside={
+          <span style={{ color: done === checks.length ? statusColor("good", c.isDark) : c.muted }}>
+            {t("model_providers.agents.setup_progress", { done, total: checks.length })}
+          </span>
+        }
+        footer={t("model_providers.agents.setup_footer")}
+        inset={ICON_INSET}
+      >
+        {checks.map((k) => (
+          <div
+            key={k.id}
+            data-testid="agent-check"
+            data-check={k.id}
+            data-done={k.done ? "true" : "false"}
+            data-by={k.by}
+            style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13, color: k.done ? c.text : c.muted }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: 16,
+                textAlign: "center",
+                flexShrink: 0,
+                color: k.done ? statusColor("good", c.isDark) : k.outdated ? statusColor("wait", c.isDark) : c.muted,
+              }}
+            >
+              {k.done ? "✓" : "○"}
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>{t(`rooms.onboarding.step.${checkLabel(k)}`, { value: k.value || "" })}</span>
+            {k.done && <RoomTag tone={k.by === "pupu" ? "good" : null}>{t(`rooms.onboarding.by.${k.by}`)}</RoomTag>}
+          </div>
+        ))}
+      </Group>
+
+      <Group
+        testId="agent-rooms"
+        title={t("rooms.agents.rooms_count", { count: agent.rooms.length })}
+        footer={roomsNote ? t("model_providers.agents.rooms_footer_old") : null}
+        footerTone="wait"
+      >
+        {agent.rooms.map((r) => {
+          const quiet = r.last_seen_at == null && paired;
+          const reach = agentReach({ kind: "agent", presence: r.presence, last_seen_at: r.last_seen_at });
+          const tone = quiet ? "wait" : reachTone(reach);
+          return (
+            <div
+              key={r.room_id}
+              data-testid="agent-room"
+              data-room-id={r.room_id}
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}
+            >
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
+              <span style={{ fontSize: 12, color: tone ? statusColor(tone, c.isDark) : c.muted }}>
+                {quiet ? t("rooms.agents.not_listening_here") : t(`rooms.reach_short.${reach}`)}
+              </span>
+            </div>
+          );
+        })}
+        <ActionRow
+          key="add"
+          testId="agent-add-to-room"
+          icon="add"
+          tint={addable.length ? c.accent : null}
+          label={t("model_providers.agents.add_to_room")}
+          value={addable.length === 0 ? t("model_providers.agents.in_every_room") : null}
+          disabled={busy || addable.length === 0}
+          expanded={picking}
+          onClick={() => setPicking((v) => !v)}
         />
-      </div>
+        {picking &&
+          addable.map((room) => (
+            <div
+              key={`add:${room.room_id}`}
+              data-testid="agent-room-option"
+              data-room-id={room.room_id}
+              style={{ display: "flex", alignItems: "center", gap: 12, padding: `8px 14px 8px ${ICON_INSET}px`, fontSize: 13 }}
+            >
+              <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{room.name}</span>
+              <SmallButton
+                testId="agent-room-add"
+                icon="add"
+                label={t("rooms.agents.add")}
+                disabled={busy}
+                onClick={() => run(() => roomsClient.addAgentToRoom(room.room_id, agent.agent_id)).then((ok) => ok && setPicking(false))}
+              />
+            </div>
+          ))}
+      </Group>
 
       {twinAgents.length > 0 && (
-        <div
-          data-testid="agent-twin"
-          style={{
-            marginTop: 16,
-            padding: "10px 12px",
-            borderRadius: REGION_RADIUS,
-            background: c.region,
-            fontSize: 12.5,
-            lineHeight: 1.5,
-          }}
-        >
-          <div>{t("model_providers.agents.twin", { name: agent.display_name })}</div>
+        <Group testId="agent-twin" title={t("model_providers.agents.twin_title")} footer={t("model_providers.agents.twin", { name: agent.display_name })}>
           {twinAgents.map((other) => (
-            <div key={other.agent_id} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
-              <RoomAvatar member={{ kind: "agent", member_id: other.agent_id, avatar: other.avatar }} size={22} dot={false} />
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {other.rooms.map((r) => r.name).join(", ") || t("rooms.agents.no_rooms")}
+            <div key={other.agent_id} style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD }}>
+              <RoomAvatar member={{ kind: "agent", member_id: other.agent_id, avatar: other.avatar }} size={24} dot={false} />
+              <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {other.display_name}
+                <span style={{ color: c.muted }}>{` · ${other.rooms.map((r) => r.name).join(", ") || t("rooms.agents.no_rooms")}`}</span>
               </span>
               <SmallButton
                 testId="agent-merge"
                 primary={confirm === `merge:${other.agent_id}`}
-                label={
-                  confirm === `merge:${other.agent_id}`
-                    ? t("model_providers.agents.merge_confirm")
-                    : t("model_providers.agents.merge")
-                }
+                label={confirm === `merge:${other.agent_id}` ? t("model_providers.agents.merge_confirm") : t("model_providers.agents.merge")}
                 disabled={busy}
-                onClick={armed(`merge:${other.agent_id}`, () =>
-                  run(() => roomsClient.mergeAgents(agent.agent_id, other.agent_id)),
-                )}
+                onClick={armed(`merge:${other.agent_id}`, () => run(() => roomsClient.mergeAgents(agent.agent_id, other.agent_id)))}
               />
             </div>
           ))}
-        </div>
+        </Group>
       )}
 
-      <Caption>{t("rooms.agents.rooms_count", { count: agent.rooms.length })}</Caption>
-      {agent.rooms.length === 0 && (
-        <div style={{ fontSize: 12.5, color: c.muted }}>{t("model_providers.agents.no_rooms")}</div>
-      )}
-      {agent.rooms.map((r, i) => {
-        const reach = agentReach({ kind: "agent", presence: r.presence, last_seen_at: r.last_seen_at });
-        const tone = reachTone(reach);
-        return (
-          <div
-            key={r.room_id}
-            data-testid="agent-room"
-            data-room-id={r.room_id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              padding: "7px 0",
-              borderBottom: i === agent.rooms.length - 1 ? "none" : `1px solid ${c.hairline}`,
-              fontSize: 13,
-            }}
-          >
-            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
-            <span style={{ fontSize: 11.5, color: tone ? statusColor(tone, c.isDark) : c.muted }}>{t(`rooms.reach_short.${reach}`)}</span>
-          </div>
-        );
-      })}
-
-      <div style={{ height: 1, background: c.hairline, margin: "12px 0 4px" }} />
-      <RowButton testId="agent-add-to-room" padding="7px 0" disabled={busy || addable.length === 0} onClick={() => setPicking((v) => !v)} aria-expanded={picking}>
-        <Icon src="add" style={{ width: 14, height: 14 }} color={c.muted} />
-        <span style={{ flex: 1 }}>{t("model_providers.agents.add_to_room")}</span>
-        {addable.length === 0 && <span style={{ fontSize: 11.5, color: c.muted }}>{t("model_providers.agents.in_every_room")}</span>}
-      </RowButton>
-      {picking &&
-        addable.map((room) => (
-          <div key={room.room_id} data-testid="agent-room-option" data-room-id={room.room_id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0 4px 24px", fontSize: 12.5 }}>
-            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{room.name}</span>
-            <SmallButton
-              testId="agent-room-add"
-              icon="add"
-              label={t("rooms.agents.add")}
+      <Group
+        testId="agent-actions"
+        inset={ICON_INSET}
+        footer={
+          seat && (protocol.outdated || !agent.connected) && !copied && !(roomsNote && agent.connected)
+            ? t(agent.connected ? "model_providers.agents.update_hint" : "model_providers.agents.revoked_hint")
+            : null
+        }
+        footerTone="wait"
+      >
+        {seat && (
+          <ActionRow
+            key="update"
+            testId="agent-copy-update"
+            icon={copied ? "check" : "copy"}
+            label={copied ? t("rooms.members.invite_copied") : t("model_providers.agents.copy_update")}
+            disabled={busy}
+            onClick={copyUpdate}
+          />
+        )}
+        <ActionRow
+          key="face"
+          testId="agent-change-face"
+          icon="refresh"
+          label={t("rooms.members.change_face")}
+          expanded={faces}
+          onClick={() => setFaces((v) => !v)}
+        />
+        {faces && (
+          <div key="faces" style={{ padding: `8px 14px 12px ${ICON_INSET}px` }}>
+            <FacePicker
+              seedOf={(batch) => avatarChoices({ member_id: memberAvatar(face) }, batch)}
+              selected={memberAvatar(face)}
+              onPick={(seed) =>
+                run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(false))
+              }
               disabled={busy}
-              onClick={() => run(() => roomsClient.addAgentToRoom(room.room_id, agent.agent_id)).then((r) => r && setPicking(false))}
             />
           </div>
-        ))}
-      {seat && (
-        <RowButton testId="agent-copy-update" padding="7px 0" disabled={busy} onClick={copyUpdate}>
-          <Icon src={copied ? "check" : "copy"} style={{ width: 14, height: 14 }} color={c.muted} />
-          <span style={{ flex: 1 }}>{copied ? t("rooms.members.invite_copied") : t("model_providers.agents.copy_update")}</span>
-        </RowButton>
-      )}
-      {seat && (protocol.outdated || !agent.connected) && !copied && (
-        <div style={{ fontSize: 11.5, color: statusColor("wait", c.isDark), lineHeight: 1.5, padding: "0 0 4px 24px" }}>
-          {t(agent.connected ? "model_providers.agents.update_hint" : "model_providers.agents.revoked_hint")}
-        </div>
-      )}
-      <RowButton testId="agent-change-face" padding="7px 0" onClick={() => setFaces((v) => !v)} aria-expanded={faces}>
-        <Icon src="refresh" style={{ width: 14, height: 14 }} color={c.muted} />
-        {t("rooms.members.change_face")}
-      </RowButton>
-      {faces && (
-        <div style={{ padding: "4px 0 8px" }}>
-          <FacePicker
-            seedOf={(batch) => avatarChoices({ member_id: memberAvatar(face) }, batch)}
-            selected={memberAvatar(face)}
-            onPick={(seed) =>
-              run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(false))
-            }
-            disabled={busy}
-          />
-        </div>
-      )}
+        )}
+      </Group>
+
       {agent.connected && (
-        <RowButton
-          testId="agent-revoke"
-          padding="7px 0"
-          danger
-          disabled={busy}
-          onMouseLeave={() => confirm === "revoke" && setConfirm(null)}
-          onClick={armed("revoke", () => run(() => roomsClient.revokeAgent(agent.agent_id)))}
-        >
-          <Icon src="logout" style={{ width: 14, height: 14 }} color={statusColor("bad", c.isDark)} />
-          {confirm === "revoke"
-            ? t("rooms.agents.revoke_confirm", { name: agent.display_name })
-            : t("rooms.agents.revoke_everywhere")}
-        </RowButton>
+        <Group testId="agent-danger" footer={t("model_providers.agents.revoke_footer")}>
+          <ActionRow
+            key="revoke"
+            testId="agent-revoke"
+            icon="logout"
+            danger
+            disabled={busy}
+            onMouseLeave={() => confirm === "revoke" && setConfirm(null)}
+            onClick={armed("revoke", () => run(() => roomsClient.revokeAgent(agent.agent_id)))}
+            label={confirm === "revoke" ? t("rooms.agents.revoke_confirm", { name: agent.display_name }) : t("rooms.agents.revoke_everywhere")}
+          />
+        </Group>
       )}
-      {error && <div style={{ fontSize: 12, paddingTop: 6, color: statusColor("bad", c.isDark) }}>{error}</div>}
+      {error && <div style={{ fontSize: 12, padding: "8px 14px 0", color: statusColor("bad", c.isDark) }}>{error}</div>}
     </div>
   );
 };

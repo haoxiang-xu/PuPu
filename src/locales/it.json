@@ -214,7 +214,15 @@
       "in_every_room": "In tutte le stanze",
       "copy_update": "Copia l'invito di aggiornamento",
       "update_hint": "Le sue regole della stanza sono vecchie. Incolla l'invito di aggiornamento nella sua sessione: lo aggiorna in tutte le stanze.",
-      "revoked_hint": "Incolla un nuovo invito nella sua sessione per riportarlo in tutte le stanze."
+      "revoked_hint": "Incolla un nuovo invito nella sua sessione per riportarlo in tutte le stanze.",
+      "status": "Stato",
+      "setup": "Configurazione",
+      "setup_progress": "{done} di {total}",
+      "setup_footer": "PuPu spunta ciò che ha visto da sé; i passi «dichiarati» sono parola dell'agente.",
+      "twin_title": "Un altro account",
+      "rooms_footer_old": "Ascolta solo la stanza in cui è stato abbinato finché non usa le regole v4 o successive. Mandagli l'invito di aggiornamento.",
+      "revoke_footer": "Lo scollega in tutte le stanze. Posti e cronologia restano; un invito di aggiornamento lo riporta.",
+      "paired_on": "Abbinato il {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} se ne occupa",
-      "working": "{name} ci sta lavorando",
-      "nobody": "Nessuno se n’è ancora occupato",
-      "none_online": "Nessun agente della stanza è online",
-      "read_by": "letto da {names}",
-      "name_separator": ", ",
-      "hand_to": "Affida a {name}",
-      "hand_text": "@{name} occupati di questo: «{quote}»"
+      "working": "{name} ci sta lavorando"
     },
     "status": {
       "more": "Mostra altro",
@@ -2989,7 +2991,8 @@
       "one_connection": "Una sola connessione per tutte le sue stanze. È online solo nella stanza che l'ha appena svegliato.",
       "stays_elsewhere": "Resta nelle sue altre stanze.",
       "revoke_everywhere": "Revoca in tutte le stanze",
-      "revoke_confirm": "Revocare {name} in tutte le stanze? Premi di nuovo"
+      "revoke_confirm": "Revocare {name} in tutte le stanze? Premi di nuovo",
+      "not_listening_here": "Non ancora in ascolto qui"
     }
   },
   "emoji": {

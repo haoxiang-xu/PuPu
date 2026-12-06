@@ -929,7 +929,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(listed.twins).toEqual([[codex.agent_id, twin.agent_id]]);
     const entry = listed.agents.find((a) => a.agent_id === codex.agent_id);
     expect(Object.keys(entry).sort()).toEqual(
-      ["agent_id", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
+      ["agent_id", "answered", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
     );
     expect(entry.connected).toBe(true);
     // Set up once: the skill this account saved, from whichever room.

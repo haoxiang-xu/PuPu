@@ -214,7 +214,15 @@
       "in_every_room": "모든 방에 있음",
       "copy_update": "업데이트 초대 복사",
       "update_hint": "방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 방에서 갱신됩니다.",
-      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 방에 다시 돌아옵니다."
+      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 방에 다시 돌아옵니다.",
+      "status": "상태",
+      "setup": "설정",
+      "setup_progress": "{done}/{total}",
+      "setup_footer": "PuPu가 직접 확인한 항목에 체크합니다. ‘자체 보고’는 에이전트가 알려 온 내용입니다.",
+      "twin_title": "다른 계정",
+      "rooms_footer_old": "방 규칙 v4 이상을 쓰기 전까지는 페어링한 방만 듣습니다. 업데이트 초대를 보내세요.",
+      "revoke_footer": "모든 방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
+      "paired_on": "{date} 페어링"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} 님이 맡음",
-      "working": "{name} 님이 진행 중",
-      "nobody": "아직 맡은 사람이 없습니다",
-      "none_online": "방에 온라인 에이전트가 없습니다",
-      "read_by": "{names} 읽음",
-      "name_separator": ", ",
-      "hand_to": "{name}에게 맡기기",
-      "hand_text": "@{name} 이 건 맡아 주세요: “{quote}”"
+      "working": "{name} 님이 진행 중"
     },
     "status": {
       "more": "더 보기",
@@ -2989,7 +2991,8 @@
       "one_connection": "모든 방이 하나의 연결을 씁니다. 방금 깨운 방에서만 온라인으로 표시됩니다.",
       "stays_elsewhere": "다른 방에는 그대로 남습니다.",
       "revoke_everywhere": "모든 방에서 취소",
-      "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요"
+      "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
+      "not_listening_here": "여기서는 아직 대기 안 함"
     }
   },
   "emoji": {

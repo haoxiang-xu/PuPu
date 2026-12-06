@@ -627,11 +627,30 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         .all(row.agent_id)) {
         onboarding[step.step] = { value: step.value, by: step.by_whom, at: step.at };
       }
+      /* Answered an @ in any room: a reply to an owner message that
+         mentioned that seat (the room view's check, account-wide). */
+      const answered = Boolean(
+        db
+          .prepare(
+            `SELECT 1 FROM room_events a
+               JOIN members m ON m.member_id = a.sender_member_id AND m.agent_id = ?
+               JOIN rooms r ON r.room_id = a.room_id
+               JOIN room_events o ON o.room_id = a.room_id
+                 AND o.seq = json_extract(a.payload, '$.reply_to')
+                 AND o.sender_member_id = r.owner_member_id
+              WHERE a.type = 'message.posted'
+                AND json_extract(a.payload, '$.reply_to') IS NOT NULL
+                AND EXISTS (SELECT 1 FROM json_each(o.payload, '$.mentions') j WHERE j.value = a.sender_member_id)
+              LIMIT 1`,
+          )
+          .get(row.agent_id),
+      );
       return {
         ...agentProjection(row),
         connected,
         last_seen_at: seen.length ? Math.max(...seen) : null,
         onboarding,
+        answered,
         rooms,
       };
     });

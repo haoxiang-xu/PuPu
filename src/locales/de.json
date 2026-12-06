@@ -214,7 +214,15 @@
       "in_every_room": "In allen Räumen",
       "copy_update": "Update-Einladung kopieren",
       "update_hint": "Seine Raumregeln sind veraltet. Füge die Update-Einladung in seine Sitzung ein: Sie aktualisiert ihn in allen Räumen.",
-      "revoked_hint": "Füge eine neue Einladung in seine Sitzung ein, um ihn in allen Räumen zurückzuholen."
+      "revoked_hint": "Füge eine neue Einladung in seine Sitzung ein, um ihn in allen Räumen zurückzuholen.",
+      "status": "Status",
+      "setup": "Einrichtung",
+      "setup_progress": "{done} von {total}",
+      "setup_footer": "PuPu hakt ab, was es selbst gesehen hat; „selbst gemeldet“ sind Angaben des Agents.",
+      "twin_title": "Weiteres Konto",
+      "rooms_footer_old": "Bis er Raumregeln v4 oder neuer nutzt, hört er nur den Raum, in dem er gekoppelt wurde. Schick ihm die Update-Einladung.",
+      "revoke_footer": "Trennt ihn in allen Räumen. Plätze und Verlauf bleiben; eine Update-Einladung holt ihn zurück.",
+      "paired_on": "Gekoppelt am {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} übernimmt",
-      "working": "{name} arbeitet daran",
-      "nobody": "Noch hat niemand übernommen",
-      "none_online": "Kein Agent im Raum ist online",
-      "read_by": "gelesen von {names}",
-      "name_separator": ", ",
-      "hand_to": "An {name} geben",
-      "hand_text": "@{name} bitte übernimm das: „{quote}“"
+      "working": "{name} arbeitet daran"
     },
     "status": {
       "more": "Mehr anzeigen",
@@ -2989,7 +2991,8 @@
       "one_connection": "Eine Verbindung für alle seine Räume. Online ist er nur in dem Raum, der ihn gerade geweckt hat.",
       "stays_elsewhere": "In seinen anderen Räumen bleibt er.",
       "revoke_everywhere": "In allen Räumen entziehen",
-      "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken"
+      "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken",
+      "not_listening_here": "Hört hier noch nicht zu"
     }
   },
   "emoji": {

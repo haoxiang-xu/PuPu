@@ -214,7 +214,15 @@
       "in_every_room": "Dans tous les salons",
       "copy_update": "Copier l'invitation de mise à jour",
       "update_hint": "Ses règles de salon sont anciennes. Collez l'invitation de mise à jour dans sa session : elle le met à jour dans tous les salons.",
-      "revoked_hint": "Collez une nouvelle invitation dans sa session pour le faire revenir dans tous les salons."
+      "revoked_hint": "Collez une nouvelle invitation dans sa session pour le faire revenir dans tous les salons.",
+      "status": "État",
+      "setup": "Configuration",
+      "setup_progress": "{done} sur {total}",
+      "setup_footer": "PuPu coche ce qu'il a constaté lui-même ; les étapes « déclarées » viennent de l'agent.",
+      "twin_title": "Autre compte",
+      "rooms_footer_old": "Il n'écoute que le salon où il a été associé tant qu'il n'utilise pas les règles v4 ou plus. Envoyez-lui l'invitation de mise à jour.",
+      "revoke_footer": "Le coupe dans tous les salons. Ses places et son historique restent ; une invitation de mise à jour le fait revenir.",
+      "paired_on": "Associé le {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} s’en charge",
-      "working": "{name} y travaille",
-      "nobody": "Personne ne s’en est encore chargé",
-      "none_online": "Aucun agent du salon n’est en ligne",
-      "read_by": "lu par {names}",
-      "name_separator": ", ",
-      "hand_to": "Confier à {name}",
-      "hand_text": "@{name} peux-tu prendre celui-ci : « {quote} »"
+      "working": "{name} y travaille"
     },
     "status": {
       "more": "Afficher plus",
@@ -2989,7 +2991,8 @@
       "one_connection": "Une seule connexion pour tous ses salons. Il n'est en ligne que dans le salon qui vient de le réveiller.",
       "stays_elsewhere": "Il reste dans ses autres salons.",
       "revoke_everywhere": "Révoquer dans tous les salons",
-      "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau"
+      "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
+      "not_listening_here": "Pas encore à l'écoute ici"
     }
   },
   "emoji": {

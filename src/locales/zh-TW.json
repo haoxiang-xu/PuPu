@@ -214,7 +214,15 @@
       "in_every_room": "已在所有房間",
       "copy_update": "複製更新邀請",
       "update_hint": "它的房間規則舊了。把更新邀請貼進它的工作階段：所有房間裡的它都會更新。",
-      "revoked_hint": "把新邀請貼進它的工作階段，它會在所有房間回來。"
+      "revoked_hint": "把新邀請貼進它的工作階段，它會在所有房間回來。",
+      "status": "狀態",
+      "setup": "設定",
+      "setup_progress": "{done}/{total}",
+      "setup_footer": "PuPu 親眼確認的打勾；標「自報」的是 agent 自己回報的。",
+      "twin_title": "另一個帳號",
+      "rooms_footer_old": "在用上 v4 及以後的房間規則之前，它只聽配對時的那個房間。把更新邀請發給它。",
+      "revoke_footer": "在所有房間斷開它。席位和記錄都保留，發更新邀請就能讓它回來。",
+      "paired_on": "{date} 配對"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} 接了",
-      "working": "{name} 正在做",
-      "nobody": "還沒人接",
-      "none_online": "房間裡沒有在線的 agent",
-      "read_by": "{names} 已讀",
-      "name_separator": "、",
-      "hand_to": "交給 {name}",
-      "hand_text": "@{name} 這則交給你：「{quote}」"
+      "working": "{name} 正在做"
     },
     "status": {
       "more": "展開",
@@ -2989,7 +2991,8 @@
       "one_connection": "所有房間共用一個連線。只在剛叫醒它的房間裡顯示在線。",
       "stays_elsewhere": "它仍留在其他房間。",
       "revoke_everywhere": "在所有房間撤銷",
-      "revoke_confirm": "在所有房間撤銷 {name}？再按一次"
+      "revoke_confirm": "在所有房間撤銷 {name}？再按一次",
+      "not_listening_here": "還沒在這裡監聽"
     }
   },
   "emoji": {

@@ -726,6 +726,22 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(store.agentRooms(codex.agent_id).map((r) => r.room_id)).toEqual([room.room_id, qa.room_id]);
   });
 
+  test("an account has answered an @ once any of its seats replied to an owner message that @ed it", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    const answered = () => store.listAgents().agents.find((a) => a.agent_id === codex.agent_id).answered;
+    expect(answered()).toBe(false);
+    const ownerQa = store.getRoom(qa.room_id).owner_member_id;
+    const plain = store.postMessage(qa.room_id, ownerQa, { client_message_id: "p", text: "hi" }).event.seq;
+    store.postMessage(qa.room_id, seat.member_id, { client_message_id: "r0", text: "unasked", reply_to: plain });
+    expect(answered()).toBe(false);
+    const asked = store.postMessage(qa.room_id, ownerQa, { client_message_id: "a", text: "@Codex", mentions: [seat.member_id] }).event.seq;
+    store.postMessage(qa.room_id, seat.member_id, { client_message_id: "r1", text: "here", reply_to: asked });
+    expect(answered()).toBe(true);
+    expect(room.room_id).not.toBe(qa.room_id);
+  });
+
   test("an account that never chose a face shows its first seat's face in every room", () => {
     const { room } = setupRoom();
     const plain = store.addMember(room.room_id, {

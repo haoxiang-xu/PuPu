@@ -214,7 +214,15 @@
       "in_every_room": "In every room",
       "copy_update": "Copy update invite",
       "update_hint": "Its room rules are old. Paste the update invite into its session: it renews the agent in every room.",
-      "revoked_hint": "Paste a new invite into its session to bring it back in every room."
+      "revoked_hint": "Paste a new invite into its session to bring it back in every room.",
+      "status": "Status",
+      "setup": "Setup",
+      "setup_progress": "{done} of {total}",
+      "setup_footer": "PuPu ticks what it saw itself; “self-reported” steps are the agent's own word.",
+      "twin_title": "Another account",
+      "rooms_footer_old": "It hears only the room it paired in until it runs room rules v4 or later. Send it the update invite.",
+      "revoke_footer": "Cuts it off in every room. Its seats and history stay; an update invite brings it back.",
+      "paired_on": "Paired {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} took this",
-      "working": "{name} is on it",
-      "nobody": "Nobody has taken this yet",
-      "none_online": "No agent in the room is online",
-      "read_by": "read by {names}",
-      "name_separator": ", ",
-      "hand_to": "Hand to {name}",
-      "hand_text": "@{name} please take this one: “{quote}”"
+      "working": "{name} is on it"
     },
     "status": {
       "more": "Show more",
@@ -2989,7 +2991,8 @@
       "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
       "stays_elsewhere": "It stays in its other rooms.",
       "revoke_everywhere": "Revoke in every room",
-      "revoke_confirm": "Revoke {name} in every room? Press again"
+      "revoke_confirm": "Revoke {name} in every room? Press again",
+      "not_listening_here": "Not listening here yet"
     }
   },
   "emoji": {

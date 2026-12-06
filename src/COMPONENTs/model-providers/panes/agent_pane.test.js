@@ -103,3 +103,61 @@ describe("AgentPane (#556)", () => {
     expect(screen.getByText("Paste a new invite into its session to bring it back in every room.")).toBeTruthy();
   });
 });
+
+describe("AgentPane groups and the verified setup (#556)", () => {
+  beforeEach(() => {
+    __resetRoomsStoreForTests();
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("the setup checklist tells PuPu's own checks from the agent's reports, account-wide", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    render(
+      <AgentPane
+        agent={agent({
+          answered: true,
+          onboarding: {
+            listening: { value: "yes", by: "pupu", at: 1 },
+            skill_saved: { value: "v4", by: "agent", at: 1 },
+          },
+        })}
+        skillVersion={4}
+      />,
+    );
+    await act(async () => {});
+    const checks = screen.getAllByTestId("agent-check");
+    expect(checks.map((k) => [k.getAttribute("data-check"), k.getAttribute("data-done"), k.getAttribute("data-by")])).toEqual([
+      ["paired", "true", "pupu"],
+      ["listening", "true", "pupu"],
+      ["skill_saved", "true", "agent"],
+      ["login_item", "false", "agent"],
+      ["answered", "true", "pupu"],
+    ]);
+    expect(checks[0].textContent).toContain("checked by PuPu");
+    expect(checks[2].textContent).toContain("self-reported");
+    expect(within(screen.getByTestId("agent-setup")).getByText("4 of 5")).toBeTruthy();
+    // Each section is its own panel.
+    for (const id of ["agent-identity", "agent-status", "agent-setup", "agent-rooms", "agent-actions", "agent-danger"]) {
+      expect(screen.getByTestId(id).tagName).toBe("SECTION");
+    }
+  });
+
+  test("a room it was added to but has not heard from says so, and why, while its rules are old", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    const a = agent({
+      onboarding: { skill_saved: { value: "v3", by: "agent", at: 1 } },
+      rooms: [
+        { room_id: "room_1", name: "Review", member_id: "mem_c", presence: "offline", last_seen_at: 5 },
+        { room_id: "room_3", name: "QA", member_id: "mem_c3", presence: "offline", last_seen_at: null },
+      ],
+    });
+    render(<AgentPane agent={a} skillVersion={5} />);
+    await act(async () => {});
+    const rows = screen.getAllByTestId("agent-room");
+    expect(rows[1].textContent).toContain("Not listening here yet");
+    expect(rows[1].textContent).not.toContain("Not joined yet");
+    expect(screen.getByTestId("agent-rooms").textContent).toContain("room rules v4 or later");
+  });
+});

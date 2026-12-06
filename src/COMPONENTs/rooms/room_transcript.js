@@ -6,9 +6,6 @@
    view and its test share it. */
 
 export const GROUP_WINDOW_MS = 5 * 60 * 1000;
-/* Main's rules for who answers (#556 BC-007), mirrored for display: an
-   owner message nobody has taken on is flagged after NO_TAKER_MS. */
-export const NO_TAKER_MS = 20 * 1000;
 
 const SYSTEM_KEYS = {
   "room.created": "rooms.event.created",

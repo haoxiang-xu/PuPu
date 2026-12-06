@@ -280,9 +280,12 @@ const PageHeader = ({ title, onBack }) => {
 };
 
 /* One line on how a member stands, in the tone of its reach. */
-export const memberStatusLine = ({ member, pendingInvite, t }) => {
+export const memberStatusLine = ({ member, pendingInvite, t, paired = false }) => {
   const reach = agentReach(member);
   if (!reach) return { text: "", tone: null };
+  /* An account paired in another room, seated here, not heard from here
+     yet (#556): it is not "not joined", it is not listening here. */
+  if (reach === "unjoined" && paired && !pendingInvite) return { text: t("rooms.agents.not_listening_here"), tone: "wait" };
   if (reach === "away" && member.last_seen_at) {
     return { text: t("rooms.members.offline_since", { time: formatTime(member.last_seen_at) }), tone: "wait" };
   }
@@ -290,7 +293,7 @@ export const memberStatusLine = ({ member, pendingInvite, t }) => {
   return { text: t(`rooms.reach.${reach}`), tone: reachTone(reach) };
 };
 
-const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => null }) => {
+const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => null, pairedOf = () => false }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const live = members.filter((m) => isListening(agentReach(m))).length;
@@ -303,7 +306,7 @@ const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => 
       )}
       {members.map((m) => {
         const pending = invites.find((i) => i.state === "pending" && i.member_id === m.member_id);
-        const status = memberStatusLine({ member: m, pendingInvite: pending, t });
+        const status = memberStatusLine({ member: m, pendingInvite: pending, t, paired: pairedOf(m) });
         return (
           <RowButton key={m.member_id} testId="room-member-row" data-member-id={m.member_id} onClick={() => onOpen(m.member_id)}>
             <RoomAvatar member={m} size={28} />
@@ -568,7 +571,7 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone, onClose, 
 /* An agent's onboarding (#556, BC-008): each check in order, ticked by
    PuPu when it saw it, or by the agent's own report, marked as such: an
    agent's word is weaker evidence than what PuPu saw. */
-const checkLabel = (k) => {
+export const checkLabel = (k) => {
   if (k.outdated) return "skill_saved_outdated";
   if (!k.done) return k.id;
   if (k.id === "skill_saved") return "skill_saved_value";
@@ -667,7 +670,7 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
   const pending = invites.find((i) => i.state === "pending" && i.member_id === member.member_id);
   const waiting = Boolean(issued) && !isListening(reach);
   const now = useNow(waiting || Boolean(pending));
-  const status = memberStatusLine({ member, pendingInvite: pending, t });
+  const status = memberStatusLine({ member, pendingInvite: pending, t, paired: Boolean(account?.connected) });
   const bridgeOn = Boolean(bridge?.running);
 
   useEffect(() => {
@@ -690,9 +693,15 @@ const MemberPage = ({ roomId, member, invites, bridge, run, busy, onBack, onRemo
 
   /* An agent behind on the room rules gets the same invite again: it
      updates the member in place (#556). */
-  const outdated = Boolean(protocol?.outdated) && reach !== "unjoined";
-  const primary =
-    reach === "unjoined"
+  /* Seated from Contacts: it paired elsewhere, so the invite to send is
+     the update one (rules before v4 hear one room only). */
+  const pairedElsewhere = reach === "unjoined" && Boolean(account?.connected);
+  const outdated = Boolean(protocol?.outdated) && (reach !== "unjoined" || pairedElsewhere);
+  const primary = pairedElsewhere
+    ? outdated
+      ? t("rooms.protocol.copy_update")
+      : null
+    : reach === "unjoined"
       ? t("rooms.members.copy_invite")
       : reach === "away"
         ? t("rooms.members.copy_new_invite")
@@ -1056,6 +1065,7 @@ const RoomMembersPopover = ({
           bridge={bridge}
           onOpen={setPage}
           onAdd={() => setPage("add")}
+          pairedOf={(m) => Boolean(m.agent_id && accounts.agents.find((a) => a.agent_id === m.agent_id)?.connected)}
           progressOf={(m) => {
             if (m.kind !== "agent" || agentReach(m) === "unjoined") return null;
             // Behind on the room rules: that is the one thing to fix first.

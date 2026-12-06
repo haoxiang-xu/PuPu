@@ -214,7 +214,15 @@
       "in_every_room": "En todas las salas",
       "copy_update": "Copiar invitación de actualización",
       "update_hint": "Sus reglas de sala son antiguas. Pega la invitación de actualización en su sesión: lo actualiza en todas las salas.",
-      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas."
+      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas.",
+      "status": "Estado",
+      "setup": "Configuración",
+      "setup_progress": "{done} de {total}",
+      "setup_footer": "PuPu marca lo que comprobó por sí mismo; los pasos «autodeclarados» son palabra del agente.",
+      "twin_title": "Otra cuenta",
+      "rooms_footer_old": "Solo escucha la sala donde se emparejó hasta que use las reglas de sala v4 o posteriores. Envíale la invitación de actualización.",
+      "revoke_footer": "Lo desconecta en todas las salas. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
+      "paired_on": "Emparejado el {date}"
     }
   },
   "memory": {
@@ -2933,13 +2941,7 @@
     },
     "claim": {
       "held": "{name} lo tomó",
-      "working": "{name} está en ello",
-      "nobody": "Nadie lo ha tomado aún",
-      "none_online": "Ningún agente de la sala está en línea",
-      "read_by": "leído por {names}",
-      "name_separator": ", ",
-      "hand_to": "Pasar a {name}",
-      "hand_text": "@{name} encárgate de esto: «{quote}»"
+      "working": "{name} está en ello"
     },
     "status": {
       "more": "Mostrar más",
@@ -2989,7 +2991,8 @@
       "one_connection": "Una sola conexión para todas sus salas. Solo está en línea en la sala que acaba de despertarlo.",
       "stays_elsewhere": "Sigue en sus otras salas.",
       "revoke_everywhere": "Revocar en todas las salas",
-      "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo"
+      "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
+      "not_listening_here": "Aún no escucha aquí"
     }
   },
   "emoji": {

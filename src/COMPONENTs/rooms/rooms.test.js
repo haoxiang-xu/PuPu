@@ -1095,58 +1095,26 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     expect(screen.queryByTestId("room-no-taker")).toBeNull();
   });
 
-  test("with no live agent the latest owner message says so at once, and hands it over with an @ that replies to it", async () => {
-    const away = { ...codex, presence: "offline", last_seen_at: 5 };
-    const awayToo = { ...claude, presence: "offline", last_seen_at: 5 };
-    await mount({
-      members: [owner, away, awayToo],
-      readCursors: { mem_c: 1 },
-      log: [msg(1, "mem_o", "anyone?", {}, Date.now())],
-    });
-    const line = await screen.findByTestId("room-no-taker");
-    expect(line.getAttribute("data-reason")).toBe("offline");
-    expect(line.textContent).toContain("Codex");
-    const hand = within(line).getAllByRole("button");
-    expect(hand).toHaveLength(2);
-    await act(async () => {
-      fireEvent.click(hand[1]);
-    });
-    const [, sent] = window.roomAPI.postMessage.mock.calls.at(-1);
-    expect(sent).toMatchObject({ mentions: ["mem_l"], reply_to: 1 });
-    expect(sent.text.startsWith("@Claude")).toBe(true);
-    expect(sent.text).toContain("anyone?");
-  });
-
-  test("with live agents nobody is flagged until 20 seconds pass", async () => {
+  test("nothing lists agents under an owner message: no nobody-online prompt, no hand-to buttons, even with every agent offline", async () => {
     jest.useFakeTimers();
     try {
-      const start = Date.now();
-      await mount({ members: [owner, codex, claude], log: [msg(1, "mem_o", "anyone?", {}, start)] });
+      const away = { ...codex, presence: "offline", last_seen_at: 5 };
+      const awayToo = { ...claude, presence: "offline", last_seen_at: 5 };
+      await mount({ members: [owner, away, awayToo], readCursors: { mem_c: 1 }, log: [msg(1, "mem_o", "anyone?", {}, Date.now())] });
       await act(async () => {
         await Promise.resolve();
       });
       await screen.findByText("anyone?");
-      expect(screen.queryByTestId("room-no-taker")).toBeNull();
       await act(async () => {
-        jest.advanceTimersByTime(20 * 1000);
+        jest.advanceTimersByTime(60 * 1000);
       });
-      expect(screen.getByTestId("room-no-taker").getAttribute("data-reason")).toBe("nobody");
+      expect(screen.queryByTestId("room-no-taker")).toBeNull();
+      expect(screen.queryByText(/Hand to/)).toBeNull();
+      expect(screen.queryByText(/No agent in the room is online/)).toBeNull();
+      expect(screen.queryByText(/read by/)).toBeNull();
     } finally {
       jest.useRealTimers();
     }
-  });
-
-  test("an old owner message that was answered, or that named one agent, shows no prompt", async () => {
-    await mount({
-      members: [owner, codex, claude],
-      log: [
-        msg(1, "mem_o", "anyone?", {}, 1000),
-        msg(2, "mem_c", "here", { reply_to: 1 }, 2000),
-        msg(3, "mem_o", "@Codex look", { mentions: ["mem_c"] }, 3000),
-      ],
-    });
-    await screen.findByText("here");
-    expect(screen.queryByTestId("room-no-taker")).toBeNull();
   });
 
   test("a start report is small, labelled, and two lines until opened", async () => {
