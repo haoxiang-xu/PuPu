@@ -32,7 +32,7 @@ const unavailable = (cause) =>
     503,
   );
 
-const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
+const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = {}) => {
   if (!app || !fs || !path || !sqlite || !http) {
     throw new Error("createRoomService: missing dependencies");
   }
@@ -62,6 +62,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now } = {}) => {
         path,
         discoveryPath: discoveryPath(),
         appVersion: typeof app.getVersion === "function" ? app.getVersion() : "unknown",
+        ...(ownerQuietMs === undefined ? {} : { ownerQuietMs }),
       });
     }
     const preferredPort = Number(s.getMeta("bridge_port")) || 0;

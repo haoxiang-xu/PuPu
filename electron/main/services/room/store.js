@@ -1049,6 +1049,29 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     };
   };
 
+  /* The owner's unfinished burst (#556): owner messages each sent within
+     quietMs of the one before, the last less than quietMs ago. Agents do
+     not see it (nor anything after it) until the owner has been quiet for
+     quietMs, so a follow-up reaches them with the first message.
+     Returns { fromSeq, releaseAt } or null. */
+  const ownerBurst = (roomId, quietMs, at = now()) => {
+    const room = requireRoom(roomId);
+    const rows = db
+      .prepare(
+        `SELECT seq, created_at FROM room_events
+          WHERE room_id = ? AND type = 'message.posted' AND sender_member_id = ?
+          ORDER BY seq DESC LIMIT 50`,
+      )
+      .all(room.room_id, room.owner_member_id);
+    if (!rows.length || at - rows[0].created_at >= quietMs) return null;
+    let fromSeq = rows[0].seq;
+    for (let i = 1; i < rows.length; i += 1) {
+      if (rows[i - 1].created_at - rows[i].created_at >= quietMs) break;
+      fromSeq = rows[i].seq;
+    }
+    return { fromSeq, releaseAt: rows[0].created_at + quietMs };
+  };
+
   /* ---------- cursors and presence ---------- */
 
   const getCursor = (roomId, memberId) => {
@@ -1458,6 +1481,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     reportOnboarding,
     noteListening,
     listOnboarding,
+    ownerBurst,
     setTyping,
     listTyping,
     onAppend,

@@ -225,6 +225,7 @@ describeIfSqlite("room IPC against the real service", () => {
       "When unsure, YES.",
       "ALWAYS @ WHO YOU WANT TO ACT.",
       "You may lower your own state",
+      "until the owner has sent nothing\nnew for 3 seconds",
       "Never raise yourself",
       "Also collected, not shown",
       "codex exec --ephemeral",

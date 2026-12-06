@@ -20,6 +20,10 @@ const ACTIVITY_HEARTBEAT_MS = 15 * 1000;
 // and only if it was posted within FRESH_MENTION_MS (not old history read
 // at pairing).
 const INFERRED_TYPING_MS = 120 * 1000;
+/* Agents see the owner's messages only once the owner has sent nothing new
+   for this long, so a quick follow-up arrives with the message (#556). The
+   owner's own window shows them at once; this is the Bridge's view only. */
+const OWNER_QUIET_MS = 3 * 1000;
 const FRESH_MENTION_MS = 120 * 1000;
 const PROTOCOL = "pupu.agent-bridge";
 const SUPPORTED_VERSIONS = Object.freeze([1]);
@@ -48,6 +52,7 @@ const createAgentBridgeServer = ({
   appVersion = "unknown",
   host = "127.0.0.1",
   logger = console,
+  ownerQuietMs = OWNER_QUIET_MS,
 } = {}) => {
   if (!store || !http || !fs || !path || !discoveryPath) {
     throw new Error("createAgentBridgeServer: missing dependencies");
@@ -261,6 +266,36 @@ const createAgentBridgeServer = ({
       waiters.add(waiter);
     });
 
+  /* A page as an agent may see it: cut before the owner's unfinished
+     burst. While cut, the agent's view ends there (latest_seq, has_more),
+     so a waiter does not spin on it; releaseAt says when to look again. */
+  const visiblePage = (roomId, after, limit) => {
+    const page = store.readEvents(roomId, { after, limit });
+    if (!ownerQuietMs) return page;
+    const burst = store.ownerBurst(roomId, ownerQuietMs);
+    if (!burst) return page;
+    const events = page.events.filter((e) => e.seq < burst.fromSeq);
+    const visibleEnd = Math.max(after, burst.fromSeq - 1);
+    return {
+      events,
+      next_after: events.length ? events[events.length - 1].seq : after,
+      latest_seq: Math.min(page.latest_seq, visibleEnd),
+      has_more: events.length > 0 && events[events.length - 1].seq < visibleEnd,
+      releaseAt: events.length ? null : Math.max(burst.releaseAt, Date.now() + 1),
+    };
+  };
+
+  const sleep = (res, ms) =>
+    new Promise((resolve) => {
+      const timer = setTimeout(done, Math.max(0, ms));
+      function done() {
+        clearTimeout(timer);
+        res.off("close", done);
+        resolve();
+      }
+      res.on("close", done);
+    });
+
   const routes = async (req, res, url) => {
     const pathname = url.pathname;
     if (!pathname.startsWith(`${BASE_PATH}/`)) {
@@ -371,14 +406,22 @@ const createAgentBridgeServer = ({
           }
         }
       }
-      let page = store.readEvents(roomId, { after, limit });
-      if (page.events.length === 0 && wait > 0) {
-        await waitForEvents(res, roomId, after, wait);
+      const deadline = Date.now() + wait * 1000;
+      let page = visiblePage(roomId, after, limit);
+      while (page.events.length === 0 && Date.now() < deadline && !res.destroyed) {
+        const remaining = deadline - Date.now();
+        if (page.releaseAt) {
+          // Held: wait for the owner's quiet time, not for a new event.
+          await sleep(res, Math.min(page.releaseAt - Date.now(), remaining));
+        } else {
+          await waitForEvents(res, roomId, after, remaining / 1000);
+        }
         // Re-authenticate: the credential may have been revoked (or the room
         // deleted) while this request was parked.
         store.authenticate(bearer(req));
-        page = store.readEvents(roomId, { after, limit });
+        page = visiblePage(roomId, after, limit);
       }
+      delete page.releaseAt;
       noteDelivered(actor, roomId, page.events);
       return page;
     }
@@ -549,6 +592,7 @@ const createAgentBridgeServer = ({
 };
 
 module.exports = {
+  OWNER_QUIET_MS,
   createAgentBridgeServer,
   PROTOCOL,
   SUPPORTED_VERSIONS,

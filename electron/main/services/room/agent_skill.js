@@ -13,7 +13,7 @@ const SKILL_NAME = "pupu-room";
 // Times in the three presence tiers (#556 invite v2).
 const ONLINE_WINDOW_SECONDS = 120;
 const AWAY_BATCH_SECONDS = 20;
-const ONLINE_BATCH_SECONDS = 2;
+const ONLINE_BATCH_SECONDS = 1;
 
 const WAKE_RULES =
   `[PuPu room · ${SKILL_NAME} skill v${SKILL_VERSION}] Follow the ${SKILL_NAME} skill. ` +
@@ -52,7 +52,9 @@ const renderSkill = ({ client }) => {
     "You are always in one of three states. Your waiter (section 2) keeps",
     "the room up to date with `presence --state online|idle`. In every",
     "state an @ of you wakes you at once; a message that does not @ you",
-    "wakes you only if the check in section 3 says it needs you.",
+    "wakes you only if the check in section 3 says it needs you. PuPu",
+    "already holds the owner's messages until the owner has sent nothing",
+    "new for 3 seconds, so a follow-up arrives with the first message.",
     "",
     `- ONLINE (green): for ${ONLINE_WINDOW_SECONDS / 60} minutes after you last posted, reacted,`,
     `  acked, or were woken. Messages are checked after ${ONLINE_BATCH_SECONDS} quiet seconds.`,

@@ -83,8 +83,10 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     getVersion: () => "0.0.0-test",
   });
 
-  const startService = async () => {
-    service = createRoomService({ app: app(), fs, path, sqlite, http });
+  // The owner's 3 s quiet time is tested on its own; elsewhere agents
+  // see owner messages at once.
+  const startService = async (ownerQuietMs = 0) => {
+    service = createRoomService({ app: app(), fs, path, sqlite, http, ownerQuietMs });
     await service.init();
     ops = service.ops;
   };
@@ -825,6 +827,43 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     // A failed update leaves the working profile alone.
     await cliError("pair", "--endpoint", origin, "--code", "pupu-inv-bogus", "--profile", "codex", "--replace", "true");
     expect(JSON.parse(fs.readFileSync(profileFile, "utf8")).credential).toBe(fresh.credential);
+  });
+
+  test("agents see the owner's messages only after the owner has been quiet; a follow-up comes with them (#556)", async () => {
+    service.close();
+    await startService(400);
+    const status = await ops.setBridgeEnabled({ schema: SCHEMA, enabled: true });
+    port = Number(new URL(status.endpoint).port);
+    origin = `http://127.0.0.1:${port}`;
+    ({ room } = ops.createRoom({ schema: SCHEMA, name: "Quiet", owner_display_name: "Haoxiang" }));
+    codex = ops.addMember({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
+    }).member;
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "q");
+    const say = (id, text, mentions = []) =>
+      ops.postMessage({ schema: SCHEMA, room_id: room.room_id, message: { client_message_id: id, text, mentions } }).event.seq;
+    const before = ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq;
+
+    const first = say("q1", "look at the build", [codex.member_id]);
+    // Not yet: even an @ waits for the owner to finish.
+    const early = await cli("read", "--profile", "q", "--after", String(before));
+    expect(early.events).toEqual([]);
+    expect(early.has_more).toBe(false);
+    expect(early.latest_seq).toBe(before);
+    // A long poll started now returns once, with both, after the quiet time.
+    const started = Date.now();
+    const polled = cli("read", "--profile", "q", "--after", String(before), "--wait", "5");
+    await new Promise((r) => setTimeout(r, 200));
+    const second = say("q2", "the mac one");
+    const page = await polled;
+    const took = Date.now() - started;
+    expect(page.events.filter((e) => e.type === "message.posted").map((e) => e.seq)).toEqual([first, second]);
+    expect(took).toBeGreaterThanOrEqual(550);
+    expect(took).toBeLessThan(3000);
+    // The owner's own view never waited.
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(second);
   });
 });
 
