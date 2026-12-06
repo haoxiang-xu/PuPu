@@ -29,9 +29,9 @@ Commands:
   members    --profile NAME
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
-             [--mention MEMBER_ID ...] [--client-message-id KEY]
+             [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
   ack        --profile NAME --cursor N
-  react      --profile NAME --seq N --emoji EMOJI [--on true|false]
+  react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
   typing     --profile NAME --on true|false
   presence   --profile NAME [--state online|idle]
   disconnect --profile NAME
@@ -40,8 +40,10 @@ react adds (or with --on false removes) one emoji on message N. typing
 --on true shows "writing a reply" in the room for about 8 seconds; renew it
 while you work. Posting a message clears it.
 
-read never advances your cursor; ack only what you fully handled. Reuse the
-same --client-message-id when retrying a send whose response was lost.
+read never advances your cursor; ack only what you fully handled. send and
+react take --ack N to ack in the same command once they succeed; a failed
+ack is reported under "ack" and does not undo the send. Reuse the same
+--client-message-id when retrying a send whose response was lost.
 Profiles live in $PUPU_AGENT_BRIDGE_HOME or ~/.pupu/agent-bridge.`;
 
 class CliError extends Error {
@@ -227,6 +229,24 @@ const booleanOption = (options, key, fallback) => {
   return options[key] === "true";
 };
 
+/* --ack N on send/react: ack after the main call succeeded. The main call's
+   result stands either way; the ack's outcome is reported beside it. */
+const ackAfter = async (options, profileName, profile, result) => {
+  const cursor = integerOption(options, "ack");
+  if (cursor === undefined) return result;
+  try {
+    const acked = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
+        credential: profile.credential,
+        body: { cursor },
+      }),
+    );
+    return { ...result, ack: { ok: true, ...acked } };
+  } catch (error) {
+    return { ...result, ack: { ok: false, error: { code: error.code || "error", message: error.message } } };
+  }
+};
+
 const commands = {
   async hello(options) {
     const endpoint = normalizeEndpoint(requireOption(options, "endpoint"));
@@ -329,7 +349,7 @@ const commands = {
         body,
       }),
     );
-    return { ...result, client_message_id: clientMessageId };
+    return ackAfter(options, profileName, profile, { ...result, client_message_id: clientMessageId });
   },
 
   async ack(options, profileName, profile) {
@@ -348,12 +368,13 @@ const commands = {
     if (seq === undefined) throw new CliError("usage", "Missing --seq");
     const emoji = requireOption(options, "emoji");
     const on = booleanOption(options, "on", true);
-    return withRediscovery(profileName, profile, (endpoint) =>
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "POST", `/rooms/${profile.room_id}/reactions`, {
         credential: profile.credential,
         body: { seq, emoji, on },
       }),
     );
+    return ackAfter(options, profileName, profile, result);
   },
 
   async typing(options, profileName, profile) {

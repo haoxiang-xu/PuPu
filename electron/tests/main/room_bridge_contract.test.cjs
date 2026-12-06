@@ -342,6 +342,28 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect((await cli("whoami", "--profile", "codex")).cursor).toBe(first.event.seq);
   });
 
+  test("send and react ack in the same command; a failed ack does not undo the send", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const sent = await cli("send", "--profile", "codex", "--text", "first", "--client-message-id", "ack-1");
+    const reply = await cli(
+      "send", "--profile", "codex", "--text", "handled", "--client-message-id", "ack-2",
+      "--ack", String(sent.event.seq),
+    );
+    expect(reply.ack.ok).toBe(true);
+    expect((await cli("whoami", "--profile", "codex")).cursor).toBe(sent.event.seq);
+    const reacted = await cli("react", "--profile", "codex", "--seq", String(sent.event.seq), "--emoji", "👀", "--ack", String(reply.event.seq));
+    expect(reacted.ack.ok).toBe(true);
+    expect((await cli("whoami", "--profile", "codex")).cursor).toBe(reply.event.seq);
+    // An ack past the end fails on its own; the message still posted.
+    const ahead = await cli("send", "--profile", "codex", "--text", "late", "--client-message-id", "ack-3", "--ack", "999999");
+    expect(ahead.event.seq).toBeGreaterThan(reply.event.seq);
+    expect(ahead.ack.ok).toBe(false);
+    expect(typeof ahead.ack.error.code).toBe("string");
+    expect((await cli("whoami", "--profile", "codex")).cursor).toBe(reply.event.seq);
+    // Without --ack nothing extra is reported.
+    expect((await cli("send", "--profile", "codex", "--text", "plain")).ack).toBeUndefined();
+  });
+
   test("long poll wakes on a new owner message and re-checks the credential", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
     // Already online, so the long poll's own heartbeat adds no event.
