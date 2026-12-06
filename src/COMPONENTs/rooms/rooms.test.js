@@ -1410,3 +1410,62 @@ describe("a long room stays still while nothing changes (#556)", () => {
     expect(items.result.current[2].key).toBe("c");
   });
 });
+
+describe("a long room mounts a window of rows, as a chat does (#556)", () => {
+  const keys = (n) => Array.from({ length: n }, (_, i) => ({ key: `m-${i + 1}` }));
+
+  test("the window follows the latest rows, and pinned ends keep their rows as the log grows", async () => {
+    const { resolveWindow, ROOM_WINDOW_INITIAL } = await import("./use_room_window");
+    const list = keys(200);
+    expect(resolveWindow(list, { startKey: null, endKey: null })).toEqual({
+      start: 200 - ROOM_WINDOW_INITIAL,
+      end: 200,
+      follows: true,
+    });
+    // A reader in history: both ends are keys, so new messages change nothing.
+    const reading = { startKey: "m-11", endKey: "m-60" };
+    expect(resolveWindow(list, reading)).toEqual({ start: 10, end: 60, follows: false });
+    expect(resolveWindow(keys(260), reading)).toEqual({ start: 10, end: 60, follows: false });
+    // A pinned start at the bottom keeps its row while the end follows.
+    expect(resolveWindow(keys(230), { startKey: "m-151", endKey: null })).toEqual({ start: 150, end: 230, follows: true });
+    // A key that is gone falls back to the latest rows.
+    expect(resolveWindow(keys(30), { startKey: "x", endKey: "y" })).toEqual({ start: 0, end: 30, follows: true });
+  });
+
+  test("opening a long room mounts only the latest rows", async () => {
+    const { ROOM_WINDOW_INITIAL } = await import("./use_room_window");
+    const host = { member_id: "mem_o", kind: "human", role: "owner", display_name: "Me", status: "active" };
+    const agent = { member_id: "mem_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online", last_seen_at: 1 };
+    const log = [{ schema: "pupu.room.v1", room_id: "room_1", seq: 1, event_id: "e1", type: "room.created", payload: { name: "R" }, sender_member_id: "mem_o", created_at: 1 }];
+    for (let seq = 2; seq <= 301; seq += 1) {
+      log.push({
+        schema: "pupu.room.v1",
+        room_id: "room_1",
+        seq,
+        event_id: `e${seq}`,
+        type: "message.posted",
+        payload: { kind: "message", text: `message ${seq}`, mentions: [] },
+        sender_member_id: seq % 2 ? "mem_o" : "mem_c",
+        created_at: seq * 60000,
+      });
+    }
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [host, agent], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+    };
+    const { default: RoomView } = await import("./room_view");
+    render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByText("message 301");
+    const rows = screen.getByTestId("room-transcript").querySelectorAll("[data-message-id]");
+    expect(rows.length).toBe(ROOM_WINDOW_INITIAL);
+    expect(rows[rows.length - 1].textContent).toContain("message 301");
+    expect(screen.queryByText("message 2")).toBeNull();
+  });
+});

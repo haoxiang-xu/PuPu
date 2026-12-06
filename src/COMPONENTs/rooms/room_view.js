@@ -30,6 +30,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
+import { useRoomWindow } from "./use_room_window";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
@@ -781,13 +782,22 @@ const RoomView = ({ room, active }) => {
     };
   }, [openClaimable, agents, noTakerDue, feed.readCursors]);
 
+  /* Only a window of rows is mounted, as in a chat: a long room is as
+     light as a short one. */
+  const roomWindow = useRoomWindow({ items, scrollRef, stickRef, resetKey: room?.room_id });
+  const shownItems = useMemo(
+    () => items.slice(roomWindow.start, roomWindow.end),
+    [items, roomWindow.start, roomWindow.end],
+  );
+
   /* Follow new messages while the reader is at the bottom; leave them be
      when they have scrolled up to read. */
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (el && stickRef.current) el.scrollTop = el.scrollHeight;
-    // Reactions and the typing row grow the foot of the list too.
-  }, [items.length, feed.events.length, feed.typing.length, composerHeight]);
+    // Reactions and the typing row grow the foot of the list too, and the
+    // window letting go of rows above the view shrinks its head.
+  }, [items.length, feed.events.length, feed.typing.length, composerHeight, roomWindow.start, roomWindow.end]);
   /* A resize rewraps every message: the list grows or shrinks under a
      reader who was at the bottom, and stays there with them. */
   useEffect(() => {
@@ -851,11 +861,15 @@ const RoomView = ({ room, active }) => {
       el.scrollTop = el.scrollHeight;
       return;
     }
-    stickRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    // Only the latest rows count as the bottom: the end of a window that
+    // stops short of them is history.
+    stickRef.current = roomWindow.follows && el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     setAtBottom(stickRef.current);
+    roomWindow.update();
+    roomWindow.settle();
     // The picker is pinned to where its bubble was; scrolling leaves it.
     setPicker((prev) => (prev?.open ? { ...prev, open: false } : prev));
-  }, []);
+  }, [roomWindow]);
 
   const openMembers = (intent = null) => {
     setMembersIntent(intent);
@@ -867,6 +881,7 @@ const RoomView = ({ room, active }) => {
 
   const onSend = async (draft) => {
     stickRef.current = true;
+    roomWindow.toLatest();
     await feed.send(draft);
   };
 
@@ -875,6 +890,7 @@ const RoomView = ({ room, active }) => {
   const handToRef = useRef(null);
   handToRef.current = async (agent, item) => {
     stickRef.current = true;
+    roomWindow.toLatest();
     const quote = item.text.length > 80 ? `${item.text.slice(0, 80)}…` : item.text;
     try {
       await feed.send({
@@ -1012,7 +1028,7 @@ const RoomView = ({ room, active }) => {
             ) : (
               <div style={{ marginTop: "auto" }} />
             )}
-            {items.map((item) => {
+            {shownItems.map((item) => {
               if (item.type === "system") return <SystemLine key={item.key} item={item} />;
               if (item.isOwner) {
                 return (
