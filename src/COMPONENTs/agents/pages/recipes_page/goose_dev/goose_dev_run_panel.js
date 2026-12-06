@@ -31,10 +31,14 @@ const button = (isDark, disabled) => ({
 export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
   const { devStatus, run, error, busy, live, start, answer, stop } = useGooseDevRun({ session, onSave, deps });
   const [text, setText] = useState("");
+  // After an unknown outcome the author confirms they checked before the next
+  // run (the Host has already stopped that Goose process).
+  const [unknownAcknowledged, setUnknownAcknowledged] = useState(null);
   if (!devStatus.enabled || session?.document?.kind !== "agent") return null;
   const pending = run && run.pending;
   const endOk = end_returns_message(session.document);
-  const blocked = busy || live || !text.trim() || !endOk;
+  const unknownPending = run && run.status === "outcome_unknown" && unknownAcknowledged !== run.run_id;
+  const blocked = busy || live || !text.trim() || !endOk || unknownPending;
   return (
     <Region isDark={isDark} testid="goose-dev-run-panel" style={{ marginTop: 8 }}>
       <div style={{ ...note(isDark), fontWeight: 600 }}>Run on Goose (dev)</div>
@@ -70,6 +74,23 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
         <div data-testid="goose-dev-status" style={{ ...note(isDark), marginTop: 6 }}>
           Status: {run.status}
           {run.refusal ? ` — ${run.refusal.code}` : ""}
+        </div>
+      )}
+      {run && run.refusal && run.refusal.detail && (
+        <div data-testid="goose-dev-refusal-detail" style={{ ...problemStyle(isDark), marginTop: 4, whiteSpace: "pre-wrap" }}>
+          {run.refusal.detail}
+        </div>
+      )}
+      {unknownPending && (
+        <div data-testid="goose-dev-unknown" style={{ ...problemStyle(isDark), marginTop: 6 }}>
+          The result of this run is unknown: Goose did not answer, so it may or may not have
+          finished, and a tool may or may not have taken effect. That Goose process was stopped.
+          Check the dev workspace before running again.
+          <div style={{ marginTop: 4 }}>
+            <button data-testid="goose-dev-unknown-ack" type="button" style={button(isDark, false)} onClick={() => setUnknownAcknowledged(run.run_id)}>
+              I checked, allow a new run
+            </button>
+          </div>
         </div>
       )}
       {pending && (

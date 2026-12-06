@@ -23,6 +23,19 @@ const sha256File = (file, readFile = fs.readFileSync) =>
 
 const refusal = (code, message) => Object.assign(new Error(message), { code });
 
+/* The Host's own reason when it stops during start (it prints `Error: ...` to
+ * stderr, e.g. a startup refusal naming a file and the manual step to take).
+ * Only the last line is used, capped, so the message stays readable. */
+const lastStartError = (logFile, readFile) => {
+  try {
+    const lines = String(readFile(logFile, "utf8")).trim().split("\n").filter(Boolean);
+    const last = lines.length ? lines[lines.length - 1] : "";
+    return last.slice(0, 600);
+  } catch {
+    return "";
+  }
+};
+
 /**
  * @param {object} deps injectable for tests: spawn, readFile, writeFile, mkdir, now
  */
@@ -53,7 +66,8 @@ const createHostProcess = (config, deps = {}) => {
       mkdir(root);
       const cfgPath = path.join(root, "host-config.json");
       writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
-      const log = openLog(path.join(root, "host.stderr.log"));
+      const logFile = path.join(root, "host.stderr.log");
+      const log = openLog(logFile);
       // Minimal environment: the Host sets up Goose's and the workers' own.
       const child = spawn(config.host_binary, ["--dev-goose", cfgPath], {
         stdio: ["ignore", "pipe", log],
@@ -94,7 +108,9 @@ const createHostProcess = (config, deps = {}) => {
       });
       child.on("error", () => done(refusal("goose_dev_host_unavailable", "OpenBox Host could not be started")));
       child.on("exit", () => {
-        done(refusal("goose_dev_host_unavailable", "OpenBox Host exited during start"));
+        const reason = lastStartError(logFile, readFile);
+        done(refusal("goose_dev_host_unavailable",
+          reason ? `OpenBox Host stopped during start: ${reason} (log: ${logFile})` : `OpenBox Host exited during start (log: ${logFile})`));
         if (state.child === child) state = { phase: "stopped", child: null, boot: null, starting: null };
       });
     });

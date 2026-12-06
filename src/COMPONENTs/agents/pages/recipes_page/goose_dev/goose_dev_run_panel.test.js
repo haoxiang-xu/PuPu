@@ -80,3 +80,25 @@ test("a pending approval is answered through Main", async () => {
   await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-deny")); });
   expect(d.respond).toHaveBeenCalledWith("run-1", "ap-1", "deny");
 });
+
+test("an unknown outcome is explained and blocks Run until the author confirms they checked", async () => {
+  const unknown = { run_id: "run-u", status: "outcome_unknown", refusal: null, pending: null, output: null, invocations: [] };
+  const d = deps({ start: jest.fn(async () => unknown) });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  expect(screen.getByTestId("goose-dev-unknown").textContent).toMatch(/unknown/);
+  expect(screen.getByTestId("goose-dev-run").disabled).toBe(true);
+  fireEvent.click(screen.getByTestId("goose-dev-unknown-ack"));
+  expect(screen.getByTestId("goose-dev-run").disabled).toBe(false);
+});
+
+test("a refusal shows the Host's detail, including any manual step", async () => {
+  const refused = { run_id: "run-r", status: "refused", pending: null, output: null, invocations: [],
+    refusal: { code: "goose_unavailable", detail: "The previous children record could not be read and was kept as /p/children.json.unresolved. Manual step: ..." } };
+  const d = deps({ start: jest.fn(async () => refused) });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  expect(screen.getByTestId("goose-dev-refusal-detail").textContent).toMatch(/children\.json\.unresolved.*Manual step/);
+});

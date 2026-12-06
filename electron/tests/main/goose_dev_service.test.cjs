@@ -291,3 +291,29 @@ describe("goose dev engine binding records", () => {
     expect(() => store.bindSavedDraft({ resourceId: "../x", draftDigest: "c".repeat(64), document: doc })).toThrow();
   });
 });
+
+describe("goose dev Host start failure", () => {
+  test("the Host's own reason and the log path reach the caller", async () => {
+    const { EventEmitter } = require("events");
+    const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+    const crypto = require("crypto");
+    const binary = Buffer.from("host");
+    const config = { ...devConfig(), host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stdout.setEncoding = () => {};
+    child.pid = 424242;
+    const log = "Error: Custom { kind: Other, error: \"cannot keep a copy of the unreadable children record /p/children.json as /p/children.json.unresolved (x). Manual step: ...\" }\n";
+    const host = createHostProcess(config, {
+      spawn: () => child,
+      readFile: (f) => (f === config.host_binary ? binary : log),
+      writeFile: () => {},
+      mkdir: () => {},
+      openLog: () => 99,
+    });
+    const started = host.start();
+    child.emit("exit", 1);
+    await expect(started).rejects.toMatchObject({ code: "goose_dev_host_unavailable", message: expect.stringContaining("Manual step") });
+    await expect(host.start().catch((e) => e.message)).resolves.toContain("host.stderr.log");
+  });
+});
