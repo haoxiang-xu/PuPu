@@ -137,7 +137,7 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
   const handleGroupToggle = useCallback((groupName) => {
     setCollapsedGroups((previous) => ({
       ...previous,
-      [groupName]: !previous[groupName],
+      [groupName]: !(previous[groupName] ?? groupName.startsWith("cli:")),
     }));
   }, []);
 
