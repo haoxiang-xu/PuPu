@@ -1,0 +1,82 @@
+import React from "react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import GooseDevRunPanel, { end_returns_message } from "./goose_dev_run_panel";
+
+/* PuPu#522 S4. The Goose dev panel draws nothing unless Main reports the dev
+ * switch on; it then runs the SAVED Agent through Main only. The documents
+ * here use the Start/Agent/End mapping PuPu's Builder writes for a new Agent
+ * (the OpenBox S3 fixture `copy`, produced by PuPu's own modules). */
+const agentDoc = (endOutputs) => ({
+  schema_version: 1, kind: "agent", id: "goose-dev-copy", name: "copy",
+  nodes: [
+    { id: "start", type: "start", config: { execution: { outputs: [{ name: "text", source: { kind: "result", path: ["text"] } }] } } },
+    { id: "agent", type: "agent", config: { execution: { inputs: [], outputs: [{ name: "message", source: { kind: "result", path: ["message"] } }] } } },
+    { id: "end", type: "end", config: { execution: {
+      inputs: [{ name: "message", missing: "error", value: { kind: "ref", node_id: "agent", path: ["message"] } }],
+      outputs: endOutputs,
+    } } },
+  ],
+  edges: [],
+});
+const DEFAULT_END = [{ name: "message", source: { kind: "input", path: ["message"] } }];
+const saved = (document) => ({ document, edit_token: "tok-1", dirty: false });
+
+const deps = (over = {}) => ({
+  status: jest.fn(async () => ({ enabled: true })),
+  start: jest.fn(async () => ({ run_id: "run-1", status: "completed", refusal: null, pending: null, output: { message: "done" }, invocations: [] })),
+  poll: jest.fn(), respond: jest.fn(), cancel: jest.fn(),
+  ...over,
+});
+
+afterEach(() => { delete window.gooseDevAPI; });
+
+test("dev switch off: nothing is drawn and no start is possible", async () => {
+  const d = deps({ status: jest.fn(async () => ({ enabled: false, reason: "switch_off" })) });
+  const { container } = render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  await waitFor(() => expect(d.status).toHaveBeenCalled());
+  expect(container.innerHTML).toBe("");
+  expect(d.start).not.toHaveBeenCalled();
+});
+
+test("no bridge at all (web build): nothing is drawn and Main is never asked", async () => {
+  const { container } = render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} />);
+  await act(async () => {});
+  expect(container.innerHTML).toBe("");
+});
+
+test("dev switch on: runs the saved Agent with its edit token and shows the output", async () => {
+  const d = deps();
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  const box = await screen.findByTestId("goose-dev-task");
+  fireEvent.change(box, { target: { value: "copy README" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  expect(d.start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", inputs: { text: "copy README" } }));
+  expect(screen.getByTestId("goose-dev-output").textContent).toBe("done");
+});
+
+test("an End mapping other than `message` is explained up front and Run stays off", async () => {
+  const d = deps();
+  const renamed = [{ name: "answer", source: { kind: "input", path: ["message"] } }];
+  render(<GooseDevRunPanel session={saved(agentDoc(renamed))} onSave={jest.fn()} isDark={false} deps={d} />);
+  expect(await screen.findByTestId("goose-dev-end-hint")).toBeTruthy();
+  fireEvent.change(screen.getByTestId("goose-dev-task"), { target: { value: "x" } });
+  expect(screen.getByTestId("goose-dev-run").disabled).toBe(true);
+  expect(end_returns_message(agentDoc(DEFAULT_END))).toBe(true);
+  expect(end_returns_message(agentDoc([]))).toBe(false);
+  expect(end_returns_message(agentDoc([...DEFAULT_END, { name: "context", source: { kind: "input", path: ["message"] } }]))).toBe(false);
+});
+
+test("a pending approval is answered through Main", async () => {
+  const waiting = { run_id: "run-1", status: "waiting", refusal: null, output: null, invocations: [],
+    pending: { interaction_id: "ap-1", tool: "write", environment_id: "env.python.core", arguments: { path: "/w/x" }, arguments_sha256: "a".repeat(64) } };
+  const d = deps({
+    start: jest.fn(async () => waiting),
+    poll: jest.fn(async () => waiting),
+    respond: jest.fn(async () => ({ ...waiting, status: "completed", pending: null, output: { message: "ok" } })),
+  });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "write" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-deny")); });
+  expect(d.respond).toHaveBeenCalledWith("run-1", "ap-1", "deny");
+});

@@ -6,6 +6,7 @@ const { createAppUpdateBridge } = require("./bridges/app_update_bridge");
 const {
   createBootReadinessBridge,
 } = require("./bridges/boot_readiness_bridge");
+const { createGooseDevBridge } = require("./bridges/goose_dev_bridge");
 const { createOllamaBridge } = require("./bridges/ollama_bridge");
 const {
   createOllamaLibraryBridge,
@@ -64,6 +65,7 @@ contextBridge.exposeInMainWorld(
   "bootReadinessAPI",
   createBootReadinessBridge(ipcRenderer),
 );
+contextBridge.exposeInMainWorld("gooseDevAPI", createGooseDevBridge(ipcRenderer));
 contextBridge.exposeInMainWorld("osInfo", {
   platform: process.platform,
 });

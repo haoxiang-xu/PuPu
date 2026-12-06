@@ -309,6 +309,16 @@ const CHANNELS = Object.freeze({
     CAPTURE: "screenshot:capture",
     CHECK_AVAILABILITY: "screenshot:check-availability",
   }),
+  // PuPu#522 S4 — Goose dev mode only. Main refuses every one of these with
+  // `goose_dev_disabled` unless the dev switch is on; no Host endpoint, token or
+  // path crosses this surface.
+  GOOSE_DEV: Object.freeze({
+    STATUS: "goose-dev:status",
+    START_BUILDER_RUN: "goose-dev:start-builder-run",
+    POLL: "goose-dev:poll",
+    RESPOND: "goose-dev:respond",
+    CANCEL: "goose-dev:cancel",
+  }),
   TEST_BRIDGE: Object.freeze({
     INVOKE: "test-bridge:invoke",
     RESULT: "test-bridge:result",

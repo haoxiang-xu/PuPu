@@ -1,0 +1,149 @@
+// Goose dev mode (PuPu#522 S4) — the OpenBox Host process Main owns.
+//
+// Main starts exactly one `openbox-host --dev-goose <config>` when the dev
+// switch is on and the first dev request arrives. The Host binary must match
+// the SHA-256 named in the dev config. Main reads the Host's single bootstrap
+// line (openbox.goose_dev.bootstrap.v1), keeps the dev-API token in Main only
+// (it never crosses IPC), and stops the Host on app quit: SIGTERM (orderly
+// stop: Goose turn cancelled, gateway token revoked, Goose and workers
+// stopped), then SIGKILL of its process group if it does not exit.
+
+const childProcess = require("child_process");
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const { checkBootstrap } = require("./validate");
+const { hostConfigFor } = require("./config");
+
+const BOOT_TIMEOUT_MS = 60000;
+const STOP_GRACE_MS = 20000;
+
+const sha256File = (file, readFile = fs.readFileSync) =>
+  crypto.createHash("sha256").update(readFile(file)).digest("hex");
+
+const refusal = (code, message) => Object.assign(new Error(message), { code });
+
+/**
+ * @param {object} deps injectable for tests: spawn, readFile, writeFile, mkdir, now
+ */
+const createHostProcess = (config, deps = {}) => {
+  const spawn = deps.spawn || childProcess.spawn;
+  const readFile = deps.readFile || fs.readFileSync;
+  const writeFile = deps.writeFile || fs.writeFileSync;
+  const mkdir = deps.mkdir || ((dir) => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }));
+  const openLog = deps.openLog || ((file) => fs.openSync(file, "a", 0o600));
+  let state = { phase: "stopped", child: null, boot: null, starting: null };
+
+  const start = () => {
+    if (state.phase === "running") return Promise.resolve(state.boot);
+    if (state.starting) return state.starting;
+    state.starting = new Promise((resolve, reject) => {
+      let digest;
+      try {
+        digest = sha256File(config.host_binary, readFile);
+      } catch {
+        reject(refusal("goose_dev_host_unavailable", "OpenBox Host binary is not readable"));
+        return;
+      }
+      if (digest !== config.host_binary_sha256) {
+        reject(refusal("goose_dev_host_digest_mismatch", "OpenBox Host binary does not match the dev config digest"));
+        return;
+      }
+      const root = config.profile_root;
+      mkdir(root);
+      const cfgPath = path.join(root, "host-config.json");
+      writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
+      const log = openLog(path.join(root, "host.stderr.log"));
+      // Minimal environment: the Host sets up Goose's and the workers' own.
+      const child = spawn(config.host_binary, ["--dev-goose", cfgPath], {
+        stdio: ["ignore", "pipe", log],
+        detached: true, // own process group, so the whole tree can be stopped
+        env: { PATH: "/usr/bin:/bin", HOME: path.join(root, "host-home") },
+      });
+      state.child = child;
+      let buffered = "";
+      let settled = false;
+      const done = (error, boot) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (error) {
+          state = { phase: "stopped", child: null, boot: null, starting: null };
+          try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
+          reject(error);
+        } else {
+          state = { phase: "running", child, boot, starting: null };
+          resolve(boot);
+        }
+      };
+      const timer = setTimeout(() => done(refusal("goose_dev_host_unavailable", "OpenBox Host did not start in time")), deps.bootTimeoutMs || BOOT_TIMEOUT_MS);
+      child.stdout.setEncoding("utf8");
+      child.stdout.on("data", (chunk) => {
+        if (settled) return;
+        buffered += chunk;
+        const nl = buffered.indexOf("\n");
+        if (nl < 0) {
+          if (buffered.length > 1 << 20) done(refusal("goose_dev_protocol_error", "OpenBox Host bootstrap line too long"));
+          return;
+        }
+        try {
+          done(null, checkBootstrap(JSON.parse(buffered.slice(0, nl))));
+        } catch (error) {
+          done(error.code ? error : refusal("goose_dev_protocol_error", "OpenBox Host bootstrap line is not JSON"));
+        }
+      });
+      child.on("error", () => done(refusal("goose_dev_host_unavailable", "OpenBox Host could not be started")));
+      child.on("exit", () => {
+        done(refusal("goose_dev_host_unavailable", "OpenBox Host exited during start"));
+        if (state.child === child) state = { phase: "stopped", child: null, boot: null, starting: null };
+      });
+    });
+    return state.starting;
+  };
+
+  /** Orderly stop; resolves once the Host exited (or was killed). */
+  const stop = () => {
+    const child = state.child;
+    if (!child) return Promise.resolve("not_running");
+    state = { phase: "stopping", child, boot: null, starting: null };
+    return new Promise((resolve) => {
+      let finished = false;
+      const finish = (how) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(killer);
+        state = { phase: "stopped", child: null, boot: null, starting: null };
+        resolve(how);
+      };
+      const killer = setTimeout(() => {
+        try { process.kill(-child.pid, "SIGKILL"); } catch { /* gone */ }
+        finish("killed");
+      }, deps.stopGraceMs || STOP_GRACE_MS);
+      child.once("exit", () => finish("exited"));
+      try { child.kill("SIGTERM"); } catch { finish("exited"); }
+    });
+  };
+
+  /**
+   * App quit (will-quit cannot await): send SIGTERM now. The Host performs its
+   * own orderly stop (cancel Goose's turn, revoke the gateway token, stop Goose
+   * and the workers) after PuPu has exited.
+   */
+  const signalStop = () => {
+    const child = state.child;
+    if (!child) return "not_running";
+    try { child.kill("SIGTERM"); } catch { /* already gone */ }
+    return "signalled";
+  };
+
+  return {
+    start,
+    stop,
+    signalStop,
+    endpoint: () => (state.phase === "running" ? state.boot.endpoint : null),
+    token: () => (state.phase === "running" ? state.boot.token : null),
+    phase: () => state.phase,
+  };
+};
+
+module.exports = { createHostProcess, sha256File };

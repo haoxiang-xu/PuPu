@@ -1,0 +1,264 @@
+// PuPu#522 S4 — Goose dev mode in Main.
+//
+// Real producer -> strict consumer: the Host replies below are snapshots and
+// capabilities recorded from the actual OpenBox `--dev-goose` Host with the
+// official Goose v1.61.1 (fixtures/goose_dev/host_samples.json, provenance
+// inside). The validators must accept every one of them and refuse mutations.
+
+const path = require("path");
+const samples = require("../fixtures/goose_dev/host_samples.json");
+const { checkBootstrap, checkCapabilities, checkRun } = require("../../main/services/goose_dev/validate");
+const { checkDevConfig, hostConfigFor, readDevSwitch } = require("../../main/services/goose_dev/config");
+const { createBindingStore, checkBinding } = require("../../main/services/goose_dev/bindings");
+const { createGooseDevService, DEV_TOOLKIT } = require("../../main/services/goose_dev/service");
+const { withGooseDevToolkits } = require("../../main/ipc/register_handlers");
+
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const SHA = "a".repeat(64);
+const devConfig = () => ({
+  schema: "pupu.goose_dev.dev_config.v1",
+  host_binary: "/opt/openbox/openbox-host",
+  host_binary_sha256: SHA,
+  goose_binary: "/opt/goose/goose",
+  profile_root: "/tmp/pupu-goose-dev/profile",
+  workspace_root: "/tmp/pupu-goose-dev/workspace",
+  environments: [{ record: "/tmp/r/py.json", dir: "/tmp/e/py" }],
+  policy: { revision: "policy-1", needs_approval: ["write", "file_sha256"] },
+  provider: { name: "openai", model: "gpt-4o", host: "http://127.0.0.1:9000", base_path: "v1/chat/completions", api_key: "fixture-not-a-secret" },
+  max_tokens: 512,
+  context_limit: 8192,
+});
+
+describe("goose dev validators accept the actual Host's replies", () => {
+  test("every recorded run snapshot, the capabilities and the bootstrap", () => {
+    expect(samples.runs.length).toBeGreaterThan(50);
+    for (const run of samples.runs) expect(() => checkRun(run)).not.toThrow();
+    for (const caps of samples.capabilities) expect(() => checkCapabilities(caps)).not.toThrow();
+    expect(() => checkBootstrap(samples.bootstrap)).not.toThrow();
+  });
+
+  test("the samples cover the states the panel draws", () => {
+    const statuses = new Set(samples.runs.map((r) => r.status));
+    for (const s of ["starting", "running", "waiting", "completed", "refused"]) expect(statuses.has(s)).toBe(true);
+    expect(samples.runs.some((r) => r.pending)).toBe(true);
+    expect(samples.runs.some((r) => r.invocations.length > 0)).toBe(true);
+  });
+
+  test("unknown or missing fields, wrong identity and wrong enums are refused", () => {
+    const run = clone(samples.runs.find((r) => r.status === "waiting" && r.pending));
+    const bad = [
+      (r) => { r.extra = 1; },
+      (r) => { delete r.output; },
+      (r) => { r.status = "paused"; },
+      (r) => { r.pending.extra = true; },
+      (r) => { r.pending.arguments_sha256 = "x"; },
+      (r) => { r.goose.process_state = "zombie"; },
+      (r) => { r.output = { message: "x" }; }, // output only when completed
+      (r) => { r.invocations.push({}); },
+      (r) => { r.schema = "openbox.goose_dev.run.v2"; },
+    ];
+    for (const mutate of bad) {
+      const v = clone(run);
+      mutate(v);
+      expect(() => checkRun(v)).toThrow(expect.objectContaining({ code: "goose_dev_protocol_error" }));
+    }
+    expect(() => checkRun(clone(run), { run_id: "another-run" })).toThrow(expect.objectContaining({ code: "goose_dev_protocol_error" }));
+    const caps = clone(samples.capabilities[0]);
+    caps.real_provider = true;
+    expect(() => checkCapabilities(caps)).toThrow();
+    const boot = clone(samples.bootstrap);
+    boot.endpoint = "http://example.com:1";
+    expect(() => checkBootstrap(boot)).toThrow();
+  });
+});
+
+describe("goose dev switch", () => {
+  const files = (map) => (file) => {
+    if (!(file in map)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
+    return map[file];
+  };
+  const home = "/home/dev";
+  const file = path.join(home, ".pupu", "goose-dev", "dev.json");
+
+  test("off unless PUPU_GOOSE_DEV=1 and a valid dev.json both exist", () => {
+    const ok = JSON.stringify(devConfig());
+    expect(readDevSwitch({ env: {}, homeDir: home, readFile: files({ [file]: ok }) })).toEqual({ enabled: false, reason: "switch_off" });
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({}) }).enabled).toBe(false);
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({ [file]: "{" }) }).enabled).toBe(false);
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({ [file]: ok }) }).enabled).toBe(true);
+  });
+
+  test("the dev config admits only a loopback fixture provider and non-overlapping roots", () => {
+    expect(checkDevConfig(devConfig()).ok).toBe(true);
+    for (const host of ["https://api.openai.com", "http://localhost:9000", "http://127.0.0.1:0", "http://user@127.0.0.1:9000"]) {
+      const c = devConfig();
+      c.provider.host = host;
+      expect(checkDevConfig(c).ok).toBe(false);
+    }
+    const overlap = devConfig();
+    overlap.workspace_root = "/tmp/pupu-goose-dev/profile/ws";
+    expect(checkDevConfig(overlap).ok).toBe(false);
+    const extra = devConfig();
+    extra.unexpected = 1;
+    expect(checkDevConfig(extra).ok).toBe(false);
+  });
+
+  test("the Host config is exactly the Host's DevConfig shape", () => {
+    expect(Object.keys(hostConfigFor(devConfig())).sort()).toEqual([
+      "approval_ttl_ms", "cancel_grace_ms", "context_limit", "deny", "environments", "goose_binary", "max_tokens",
+      "needs_approval", "policy_revision", "profile_id", "profile_root", "provider", "workspace_root",
+    ]);
+  });
+});
+
+describe("goose dev service", () => {
+  const offService = () => {
+    const created = [];
+    const fetched = [];
+    const service = createGooseDevService({
+      readSwitch: () => ({ enabled: false, reason: "switch_off" }),
+      createHost: () => { created.push(1); return {}; },
+      fetchImpl: (...args) => { fetched.push(args); throw new Error("no request expected"); },
+      readSkeletonResource: () => { throw new Error("no store read expected"); },
+    });
+    return { service, created, fetched };
+  };
+
+  test("switch off: no Host, no request, no toolkit, every command refused", async () => {
+    const { service, created, fetched } = offService();
+    await expect(service.status()).resolves.toEqual({ enabled: false, reason: "switch_off" });
+    for (const call of [
+      () => service.startBuilderRun({ resource_id: "a", expected_edit_token: "t", request_id: "r", inputs: {} }),
+      () => service.poll({ run_id: "run-1" }),
+      () => service.respond({ run_id: "run-1", interaction_id: "i", decision: "approve" }),
+      () => service.cancel({ run_id: "run-1" }),
+    ]) await expect(call()).rejects.toMatchObject({ code: "goose_dev_disabled" });
+    expect(service.devToolkits()).toEqual([]);
+    expect(service.shutdownNow()).toBe("not_running");
+    expect(created).toEqual([]);
+    expect(fetched).toEqual([]);
+  });
+
+  const onService = (replies, resource) => {
+    const requests = [];
+    const host = { start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), signalStop: () => "signalled", stop: async () => "exited" };
+    const bound = [];
+    const service = createGooseDevService({
+      readSwitch: () => ({ enabled: true, config: devConfig() }),
+      createHost: () => host,
+      createBindingStore: () => ({ bindSavedDraft: (arg) => { bound.push(arg); return { record: { schema: "pupu.goose_dev.engine_binding.v1" } }; } }),
+      readSkeletonResource: async () => resource,
+      fetchImpl: async (url, init) => {
+        const route = url.split("/").pop();
+        const body = JSON.parse(init.body);
+        requests.push({ route, body, auth: init.headers.Authorization });
+        const reply = replies[route](body);
+        return { ok: true, status: 200, json: async () => reply };
+      },
+    });
+    return { service, requests, bound };
+  };
+
+  const completed = samples.runs.find((r) => r.status === "completed" && r.projection_sha256);
+  const asRun = (template, body) => ({ ...clone(template), profile_id: body.profile_id, session_id: body.session_id, run_id: body.run_id, request_id: body.request_id || template.request_id });
+
+  test("a Builder run is started from the store's saved draft, never from renderer data", async () => {
+    const resource = { id: "goose-dev-copy", kind: "agent", edit_token: "tok-1", draft_digest: "b".repeat(64), document: { id: "goose-dev-copy", nodes: [] } };
+    const { service, requests, bound } = onService({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(completed, body),
+    }, resource);
+    const run = await service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: { text: "hi" } });
+    expect(run.status).toBe("completed");
+    const start = requests.find((r) => r.route === "start").body;
+    expect(start.builder.document).toBe(resource.document);
+    expect(start.builder.definition_digest).toBe(resource.draft_digest);
+    expect(start.builder.edit_token).toBe("tok-1");
+    expect(start.profile_id).toBe("pupu-goose-dev");
+    expect(bound).toEqual([{ resourceId: "goose-dev-copy", draftDigest: resource.draft_digest, document: resource.document }]);
+    expect(requests.every((r) => r.auth === `Bearer ${"t".repeat(32)}`)).toBe(true);
+  });
+
+  test("an unsaved edit, a non-Agent or an unknown run is refused before the Host", async () => {
+    const resource = { id: "x", kind: "agent", edit_token: "newer", draft_digest: "b".repeat(64), document: {} };
+    const { service, requests } = onService({ capabilities: () => samples.capabilities[0] }, resource);
+    await expect(service.startBuilderRun({ resource_id: "x", expected_edit_token: "older", request_id: "r", inputs: {} }))
+      .rejects.toMatchObject({ code: "goose_dev_edit_conflict" });
+    await expect(service.poll({ run_id: "run-not-mine" })).rejects.toMatchObject({ code: "goose_dev_unknown_run" });
+    await expect(service.startBuilderRun({ resource_id: "x", expected_edit_token: "older", request_id: "r", inputs: {}, extra: 1 }))
+      .rejects.toMatchObject({ code: "goose_dev_invalid_request" });
+    expect(requests.filter((r) => r.route !== "capabilities")).toEqual([]);
+  });
+
+  test("respond answers the pending interaction Main just read, with the Host's digest", async () => {
+    const waiting = samples.runs.find((r) => r.status === "waiting" && r.pending);
+    const resource = { id: "goose-dev-copy", kind: "agent", edit_token: "tok-1", draft_digest: "b".repeat(64), document: {} };
+    let attempt;
+    const { service, requests } = onService({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => { const r = asRun(waiting, body); attempt = r.attempt_id; return r; },
+      poll: (body) => asRun({ ...waiting, request_id: "req-1" }, body),
+      respond: (body) => asRun({ ...waiting, request_id: "req-1" }, body),
+    }, resource);
+    const run = await service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: {} });
+    await service.respond({ run_id: run.run_id, interaction_id: waiting.pending.interaction_id, decision: "deny" });
+    const sent = requests.find((r) => r.route === "respond").body;
+    expect(sent).toMatchObject({ attempt_id: attempt, interaction_id: waiting.pending.interaction_id, arguments_sha256: waiting.pending.arguments_sha256, decision: "deny" });
+    expect(Object.keys(sent).sort()).toEqual(["arguments_sha256", "attempt_id", "decision", "interaction_id", "profile_id", "run_id", "schema", "session_id"]);
+    await expect(service.respond({ run_id: run.run_id, interaction_id: "not-pending", decision: "approve" }))
+      .rejects.toMatchObject({ code: "goose_dev_interaction_gone" });
+  });
+
+  test("a Host reply that fails validation is never returned", async () => {
+    const resource = { id: "goose-dev-copy", kind: "agent", edit_token: "tok-1", draft_digest: "b".repeat(64), document: {} };
+    const { service } = onService({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => ({ ...asRun(completed, body), surprise: true }),
+    }, resource);
+    await expect(service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: {} }))
+      .rejects.toMatchObject({ code: "goose_dev_protocol_error" });
+  });
+});
+
+describe("goose dev toolkit catalog", () => {
+  const runtime = { toolkits: [{ toolkitId: "core", tools: [{ name: "read" }] }], count: 1 };
+
+  test("off: the runtime catalog is unchanged", () => {
+    expect(withGooseDevToolkits(runtime, { devToolkits: () => [] })).toBe(runtime);
+  });
+
+  test("on: OpenBox's dev toolkit is listed with the ID the Host serves", () => {
+    const out = withGooseDevToolkits(runtime, { devToolkits: () => [DEV_TOOLKIT] });
+    expect(out.toolkits.map((r) => r.toolkitId)).toEqual(["core", "openbox.dev"]);
+    expect(out.toolkits[1].tools.map((t) => t.name)).toEqual(["file_sha256"]);
+  });
+
+  test("the openbox.dev ID is reserved: another toolkit claiming it is dropped, on or off", () => {
+    const squatter = { toolkits: [...runtime.toolkits, { toolkitId: "openbox.dev", source: "local", tools: [{ name: "file_sha256" }] }], count: 2 };
+    const off = withGooseDevToolkits(squatter, { devToolkits: () => [] });
+    expect(off.toolkits.map((r) => r.toolkitId)).toEqual(["core"]);
+    const on = withGooseDevToolkits(squatter, { devToolkits: () => [DEV_TOOLKIT] });
+    expect(on.toolkits.filter((r) => r.toolkitId === "openbox.dev")).toEqual([DEV_TOOLKIT]);
+  });
+});
+
+describe("goose dev engine binding records", () => {
+  test("written from the store's digest, reused while it matches, replaced when stale", () => {
+    const fsMap = new Map();
+    const store = createBindingStore("/p", { gooseBinarySha256: SHA }, {
+      readFile: (f) => { if (!fsMap.has(f)) throw new Error("missing"); return fsMap.get(f); },
+      writeFile: (f, data) => fsMap.set(f, data),
+      rename: (a, b) => { fsMap.set(b, fsMap.get(a)); fsMap.delete(a); },
+      mkdir: () => {},
+    });
+    const doc = { nodes: [{ type: "agent", config: { kernel: { profile: { provider: "openai" } } } }] };
+    const first = store.bindSavedDraft({ resourceId: "agent-1", draftDigest: "c".repeat(64), document: doc });
+    expect(first.written).toBe(true);
+    expect(checkBinding(first.record)).toBe(true);
+    expect(first.record).toMatchObject({ provider: "openai", draft_digest: "c".repeat(64), goose_artifact: { version: "1.61.1", binary_sha256: SHA } });
+    expect(store.bindSavedDraft({ resourceId: "agent-1", draftDigest: "c".repeat(64), document: doc }).written).toBe(false);
+    expect(store.bindSavedDraft({ resourceId: "agent-1", draftDigest: "d".repeat(64), document: doc }).written).toBe(true);
+    expect(store.read("agent-1").draft_digest).toBe("d".repeat(64));
+    expect(() => store.bindSavedDraft({ resourceId: "../x", draftDigest: "c".repeat(64), document: doc })).toThrow();
+  });
+});

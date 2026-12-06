@@ -54,6 +54,7 @@ const {
   createBootReadinessService,
 } = require("./services/boot_readiness/service");
 const { createTestApiService } = require("./services/test-api");
+const { createGooseDevService } = require("./services/goose_dev/service");
 const { registerIpcHandlers } = require("./ipc/register_handlers");
 const sqlite = require("node:sqlite");
 
@@ -242,10 +243,19 @@ if (!gotSingleInstanceLock) {
     electron: require("electron"),
   });
 
+  // Goose dev mode (PuPu#522 S4). Off unless PuPu was launched with
+  // PUPU_GOOSE_DEV=1 and ~/.pupu/goose-dev/dev.json is valid; while off it
+  // starts nothing and refuses every dev command.
+  const gooseDevService = createGooseDevService({
+    readSkeletonResource: (resourceId) =>
+      unchainService.runMisoSkeletonResourceCommand("get", { resource_id: resourceId }),
+  });
+
   registerIpcHandlers({
     ipcMain,
     app,
     services: {
+      gooseDevService,
       windowService,
       updateService,
       ollamaService,
@@ -307,6 +317,9 @@ if (!gotSingleInstanceLock) {
     // process group, then closes the DB. will-quit does not await promises, so
     // an async drain would let a worker holding plaintext outlive the app.
     memoryVaultService.close();
+    // Goose dev mode: SIGTERM the OpenBox Host (it stops Goose and its
+    // workers itself). No-op when dev mode is off or was never used.
+    gooseDevService.shutdownNow();
     // Belt-and-braces: covers the case where the registry was created but
     // configureSinkExecutors failed, so the vault never learned about it.
     // close() is idempotent.
