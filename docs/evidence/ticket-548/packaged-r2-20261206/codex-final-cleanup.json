@@ -1,0 +1,25 @@
+{
+  "final_app_exit_sha256": "b5426043ddc1ade923fe5902cfbc36d0e820b988362d73db01f229e9c3e76dc6",
+  "final_ports_sha256": "4e1673156fef801ca22c03ef7bfdb4af158fba3b48370c69081c2022031ac0fe",
+  "final_receipt_pid_list": [
+    36572,
+    36585,
+    36586,
+    38248,
+    38256,
+    38260
+  ],
+  "fixture_pid": 31886,
+  "observed_pre_exit_pids": [
+    36572,
+    36573,
+    36574,
+    36581,
+    36583,
+    36586,
+    38248,
+    38256,
+    38260
+  ],
+  "ports_refused": true
+}

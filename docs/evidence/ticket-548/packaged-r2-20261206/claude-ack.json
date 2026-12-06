@@ -1,0 +1,22 @@
+{
+  "auxiliary_rows": 1,
+  "effect_count": 0,
+  "fixture_pid": 39579,
+  "generations": [
+    {
+      "audit_sha256": "2bc38b99ba2cb9d6ae419e578ec0e79691b3ff4376f76311fd8977e694e3caae",
+      "consumer_pid": 39638,
+      "module_count": 16,
+      "worker_pid": 39714
+    },
+    {
+      "audit_sha256": "0fb6f0686a839026a2d7ba4d01f406d6af3f59d024db1ace89e3a10862749176",
+      "consumer_pid": 40111,
+      "module_count": 16
+    }
+  ],
+  "listeners_closed": true,
+  "result": "BOUNDED_PARSED_ACK_PASS",
+  "wire_rows": 3,
+  "wire_sha256": "9dc5af0e1d67a0f8add3d3366f9e1e21adbd7ef43c79023994de82cb10745edb"
+}
