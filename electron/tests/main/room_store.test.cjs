@@ -22,6 +22,8 @@ const {
   createRoomStore,
   TYPING_TTL_MS,
   MAX_REACTIONS_PER_MEMBER,
+  CLAIM_TTL_MS,
+  AGENT_RUN_LIMIT,
 } = require("../../main/services/room/store");
 
 const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-store-"));
@@ -474,5 +476,178 @@ describeIfSqlite("room store (#556 S1)", () => {
       raw.close();
     }
     store = open();
+  });
+  /* ---------- claims (#556 BC-007 / SEQ-004 / SEQ-005) ---------- */
+
+  const ownerSays = (room, id, text, mentions) =>
+    store.postMessage(room.room_id, room.owner_member_id, {
+      client_message_id: id,
+      text,
+      ...(mentions ? { mentions } : {}),
+    }).event.seq;
+  const claimEvents = (roomId) =>
+    store.readEvents(roomId).events.filter((e) => e.type === "claim.changed");
+  const claimRow = (roomId, seq) => {
+    const raw = new sqlite.DatabaseSync(dbPath);
+    try {
+      return raw
+        .prepare("SELECT holder_member_id, state FROM claims WHERE room_id = ? AND target_seq = ?")
+        .get(roomId, seq);
+    } finally {
+      raw.close();
+    }
+  };
+
+  test("BC-007: the first claimant of an owner message wins; repeats and losers change nothing", () => {
+    const { room, codex, claude } = setupRoom();
+    const msg = ownerSays(room, "c1", "who can look at the build?");
+    const won = store.claim(room.room_id, codex.member_id, { seq: msg });
+    expect(won).toEqual({
+      target_seq: msg,
+      granted: true,
+      holder_member_id: codex.member_id,
+      state: "held",
+      changed: true,
+    });
+    expect(Object.keys(won).sort()).toEqual(
+      ["changed", "granted", "holder_member_id", "state", "target_seq"].sort(),
+    );
+    const lost = store.claim(room.room_id, claude.member_id, { seq: msg });
+    expect(lost).toMatchObject({ granted: false, holder_member_id: codex.member_id, changed: false });
+    const again = store.claim(room.room_id, codex.member_id, { seq: msg, on: true });
+    expect(again).toMatchObject({ granted: true, changed: false });
+    const events = claimEvents(room.room_id);
+    expect(events).toHaveLength(1);
+    expect(events[0].sender_member_id).toBe(codex.member_id);
+    expect(events[0].payload).toEqual({ target_seq: msg, holder_member_id: codex.member_id, on: true });
+  });
+
+  test("BC-007: only owner messages to nobody or to every agent can be claimed", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const toCodex = ownerSays(room, "m1", "@Codex look", [codex.member_id]);
+    const toAll = ownerSays(room, "m2", "@all look", [codex.member_id, claude.member_id]);
+    const status = store.postMessage(room.room_id, room.owner_member_id, {
+      client_message_id: "m3",
+      text: "fyi",
+      kind: "status",
+    }).event.seq;
+    const fromAgent = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "a1",
+      text: "anyone?",
+    }).event.seq;
+    expectCode(() => store.claim(room.room_id, claude.member_id, { seq: toCodex }), "invalid_target");
+    expectCode(() => store.claim(room.room_id, claude.member_id, { seq: status }), "invalid_target");
+    expectCode(() => store.claim(room.room_id, claude.member_id, { seq: fromAgent }), "invalid_target");
+    expectCode(() => store.claim(room.room_id, claude.member_id, { seq: 99999 }), "invalid_target");
+    expect(store.claim(room.room_id, claude.member_id, { seq: toAll }).granted).toBe(true);
+    // Closed input, typed fields.
+    expectCode(() => store.claim(room.room_id, codex.member_id, { seq: toAll, x: 1 }), "unknown_field");
+    expectCode(() => store.claim(room.room_id, codex.member_id, {}), "missing_field");
+    expectCode(() => store.claim(room.room_id, codex.member_id, { seq: toAll, on: "yes" }), "invalid_field");
+    // Another room's message is not a target here.
+    const other = store.createRoom({ name: "Other", ownerDisplayName: "Haoxiang" }).room;
+    const elsewhere = ownerSays(other, "o1", "hi");
+    expectCode(() => store.claim(room.room_id, codex.member_id, { seq: elsewhere }), "invalid_target");
+    // @mention obligations: only the owner's, and not an @all.
+    const ev = (seq) => store.readEvents(room.room_id, { after: seq - 1, limit: 1 }).events[0];
+    expect(store.mentionObliges(room.room_id, ev(toCodex))).toBe(true);
+    expect(store.mentionObliges(room.room_id, ev(toAll))).toBe(false);
+    expect(store.mentionObliges(room.room_id, ev(fromAgent))).toBe(false);
+    expect(owner.member_id).toBe(room.owner_member_id);
+  });
+
+  test("SEQ-004: held → working on a start report → done on the reply; release only while not done", () => {
+    const { room, codex, claude } = setupRoom();
+    const msg = ownerSays(room, "s1", "migrate the build");
+    store.claim(room.room_id, codex.member_id, { seq: msg });
+    // Someone else's reply to it moves nothing.
+    store.postMessage(room.room_id, claude.member_id, { client_message_id: "x", text: "+1", reply_to: msg });
+    expect(claimRow(room.room_id, msg)).toEqual({ holder_member_id: codex.member_id, state: "held" });
+    store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "r1",
+      text: "plan: 1, 2, 3",
+      kind: "status",
+      reply_to: msg,
+    });
+    expect(claimRow(room.room_id, msg).state).toBe("working");
+    // Working is past the hold TTL: it never lapses.
+    clock += CLAIM_TTL_MS + 1000;
+    expect(claimEvents(room.room_id)).toHaveLength(1);
+    store.postMessage(room.room_id, codex.member_id, { client_message_id: "r2", text: "done", reply_to: msg });
+    expect(claimRow(room.room_id, msg).state).toBe("done");
+    // Done cannot be released; it is the answer.
+    expect(store.claim(room.room_id, codex.member_id, { seq: msg, on: false }).changed).toBe(false);
+    expect(claimRow(room.room_id, msg).state).toBe("done");
+
+    // Release by the holder frees it for the next claimant; a non-holder cannot release.
+    const msg2 = ownerSays(room, "s2", "second task");
+    store.claim(room.room_id, codex.member_id, { seq: msg2 });
+    expect(store.claim(room.room_id, claude.member_id, { seq: msg2, on: false }).changed).toBe(false);
+    expect(store.claim(room.room_id, codex.member_id, { seq: msg2, on: false })).toEqual({
+      target_seq: msg2,
+      granted: false,
+      holder_member_id: null,
+      state: null,
+      changed: true,
+    });
+    expect(store.claim(room.room_id, claude.member_id, { seq: msg2 }).granted).toBe(true);
+    const payloads = claimEvents(room.room_id).map((e) => e.payload);
+    expect(payloads.slice(-2)).toEqual([
+      { target_seq: msg2, holder_member_id: codex.member_id, on: false, reason: "released" },
+      { target_seq: msg2, holder_member_id: claude.member_id, on: true },
+    ]);
+  });
+
+  test("SEQ-005: a held claim lapses after its TTL, once, and claims survive reopening", () => {
+    const { room, codex, claude } = setupRoom();
+    const msg = ownerSays(room, "e1", "anyone");
+    store.claim(room.room_id, codex.member_id, { seq: msg });
+    store.close();
+    store = open();
+    // Restart: still held, so the other agent still loses.
+    expect(store.claim(room.room_id, claude.member_id, { seq: msg }).granted).toBe(false);
+    clock += CLAIM_TTL_MS - 1;
+    expect(claimEvents(room.room_id)).toHaveLength(1);
+    clock += 1;
+    const lapsed = claimEvents(room.room_id);
+    expect(lapsed).toHaveLength(2);
+    expect(lapsed[1].payload).toEqual({
+      target_seq: msg,
+      holder_member_id: codex.member_id,
+      on: false,
+      reason: "expired",
+    });
+    expect(claimEvents(room.room_id)).toHaveLength(2);
+    expect(store.claim(room.room_id, claude.member_id, { seq: msg }).granted).toBe(true);
+    // Deleting the room takes its claims along.
+    store.deleteRoom(room.room_id);
+    store.close();
+    const raw = new sqlite.DatabaseSync(dbPath);
+    try {
+      expect(raw.prepare("SELECT COUNT(*) AS n FROM claims").get().n).toBe(0);
+    } finally {
+      raw.close();
+    }
+    store = open();
+  });
+
+  test("agents talking among themselves: past the run limit their @mentions are dropped until the owner speaks", () => {
+    const { room, codex, claude } = setupRoom();
+    ownerSays(room, "h1", "discuss");
+    const says = (sender, id, mentions) =>
+      store.postMessage(room.room_id, sender, { client_message_id: id, text: id, mentions }).event;
+    for (let i = 0; i < AGENT_RUN_LIMIT; i += 1) {
+      const from = i % 2 ? claude : codex;
+      const to = i % 2 ? codex : claude;
+      expect(says(from.member_id, `run-${i}`, [to.member_id]).payload.mentions).toEqual([to.member_id]);
+    }
+    const dropped = says(codex.member_id, "run-over", [claude.member_id]);
+    expect(dropped.payload.mentions).toEqual([]);
+    // The retry is still the same request, not a conflict.
+    expect(says(codex.member_id, "run-over", [claude.member_id]).seq).toBe(dropped.seq);
+    ownerSays(room, "h2", "go on");
+    expect(says(claude.member_id, "after-owner", [codex.member_id]).payload.mentions).toEqual([
+      codex.member_id,
+    ]);
   });
 });

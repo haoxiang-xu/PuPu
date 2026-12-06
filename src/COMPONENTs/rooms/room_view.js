@@ -22,7 +22,13 @@ import {
   platformLabel,
   useRoomPalette,
 } from "./room_atoms";
-import { buildTranscript, mentionReadState, mentionsInText } from "./room_transcript";
+import {
+  NO_TAKER_MS,
+  buildTranscript,
+  isClaimableItem,
+  mentionReadState,
+  mentionsInText,
+} from "./room_transcript";
 import { useRoomFeed } from "./use_room_feed";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
 import RoomMembersPopover from "./room_members_popover";
@@ -81,7 +87,7 @@ const SystemLine = ({ item }) => {
 const KindTag = ({ kind }) => {
   const { t } = useTranslation();
   if (!kind || kind === "message") return null;
-  const tone = kind === "handoff" ? "busy" : kind === "question" ? "wait" : null;
+  const tone = kind === "handoff" || kind === "status" ? "busy" : kind === "question" ? "wait" : null;
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
 
@@ -119,7 +125,79 @@ const useReactionSlot = ({ item, reacting }) => {
   };
 };
 
-const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
+/* Under an owner message agents settle by claiming (#556 BC-007): who took
+   it on, or, for the latest one, that nobody has yet, with a button per
+   agent to hand it over (an @ wakes even an agent that is not live). */
+const ClaimLine = ({ claim, noTaker, membersById, onHandTo }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  if (claim && claim.state !== "done") {
+    const name = membersById[claim.holderId]?.display_name || t("rooms.unknown_member");
+    return (
+      <div data-testid="room-claim" data-claim-state={claim.state} style={{ fontSize: 11, color: statusColor(claim.state === "working" ? "busy" : "good", c.isDark), marginTop: 2 }}>
+        {t(`rooms.claim.${claim.state}`, { name })}
+      </div>
+    );
+  }
+  if (!noTaker) return null;
+  return (
+    <div
+      data-testid="room-no-taker"
+      data-reason={noTaker.reason}
+      style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", alignItems: "center", gap: 6, fontSize: 11, color: statusColor("wait", c.isDark), marginTop: 2 }}
+    >
+      <span>
+        {t(noTaker.reason === "offline" ? "rooms.claim.none_online" : "rooms.claim.nobody")}
+        {noTaker.readers.length ? ` · ${t("rooms.claim.read_by", { names: noTaker.readers.join(t("rooms.claim.name_separator")) })}` : ""}
+      </span>
+      {noTaker.agents.map((agent) => (
+        <Button
+          key={agent.member_id}
+          label={t("rooms.claim.hand_to", { name: agent.display_name })}
+          onClick={() => onHandTo(agent)}
+          style={{ fontSize: 11, padding: "1px 8px", borderRadius: CONTROL_RADIUS }}
+        />
+      ))}
+    </div>
+  );
+};
+
+/* A start report (kind status) is a heads-up, not the answer: smaller, two
+   lines at most until opened. */
+const STATUS_CLAMP_CHARS = 120;
+const StatusText = ({ item }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const long = item.text.length > STATUS_CLAMP_CHARS || item.text.split("\n").length > 2;
+  return (
+    <div data-testid="room-status-text" style={{ fontSize: 13, lineHeight: 1.5, color: c.muted }}>
+      <div
+        style={{
+          whiteSpace: "pre-wrap",
+          overflowWrap: "anywhere",
+          ...(long && !open
+            ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }
+            : null),
+        }}
+      >
+        <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+      </div>
+      {long && (
+        <button
+          type="button"
+          data-testid="room-status-toggle"
+          onClick={() => setOpen((v) => !v)}
+          style={{ border: "none", background: "none", padding: 0, marginTop: 2, fontSize: 11, color: c.accent, cursor: "pointer", fontFamily: "inherit" }}
+        >
+          {t(open ? "rooms.status.less" : "rooms.status.more")}
+        </button>
+      )}
+    </div>
+  );
+};
+
+const OwnerMessage = ({ item, readCursors, membersById, reacting, claim, noTaker, onHandTo }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const slot = useReactionSlot({ item, reacting });
@@ -220,6 +298,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting }) => {
           {slot.loose}
         </div>
       </div>
+      <ClaimLine claim={claim} noTaker={noTaker} membersById={membersById} onHandTo={(agent) => onHandTo(agent, item)} />
     </div>
   );
 };
@@ -243,9 +322,13 @@ const MemberMessage = ({ item, reacting }) => {
             <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
           </div>
         )}
-        <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-          <RoomRichText text={item.text} mentionNames={item.mentionNames} />
-        </div>
+        {item.kind === "status" ? (
+          <StatusText item={item} />
+        ) : (
+          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+          </div>
+        )}
         {slot.chips}
         {slot.loose && (
           /* A line of its own under the text, like the one under your own
@@ -578,6 +661,50 @@ const RoomView = ({ room, active }) => {
   const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
   const hasMessages = items.some((i) => i.type === "message");
 
+  /* The latest owner message, if agents settle it by claiming and nobody
+     has taken it on or answered it: flagged at once when no agent is live,
+     otherwise once NO_TAKER_MS has passed. Older ones are history. */
+  const lastOwner = useMemo(() => {
+    for (let i = items.length - 1; i >= 0; i -= 1) {
+      if (items[i].type === "message" && items[i].isOwner) return items[i];
+    }
+    return null;
+  }, [items]);
+  const openClaimable =
+    lastOwner &&
+    lastOwner.seq != null &&
+    agents.length > 0 &&
+    isClaimableItem(lastOwner, feed.members) &&
+    !feed.claims.claims[lastOwner.seq] &&
+    !feed.claims.answered[lastOwner.seq]
+      ? lastOwner
+      : null;
+  const [noTakerDue, setNoTakerDue] = useState(null);
+  useEffect(() => {
+    if (!openClaimable) return undefined;
+    const wait = openClaimable.createdAt + NO_TAKER_MS - Date.now();
+    if (wait <= 0) {
+      setNoTakerDue(openClaimable.seq);
+      return undefined;
+    }
+    const timer = setTimeout(() => setNoTakerDue(openClaimable.seq), wait);
+    return () => clearTimeout(timer);
+  }, [openClaimable]);
+  const noTaker = useMemo(() => {
+    if (!openClaimable) return null;
+    const live = agents.filter((m) => agentReach(m) === "live");
+    const reason = live.length === 0 ? "offline" : noTakerDue === openClaimable.seq ? "nobody" : null;
+    if (!reason) return null;
+    return {
+      seq: openClaimable.seq,
+      reason,
+      agents,
+      readers: agents
+        .filter((m) => (feed.readCursors[m.member_id] || 0) >= openClaimable.seq)
+        .map((m) => m.display_name),
+    };
+  }, [openClaimable, agents, noTakerDue, feed.readCursors]);
+
   /* Follow new messages while the reader is at the bottom; leave them be
      when they have scrolled up to read. */
   useLayoutEffect(() => {
@@ -642,6 +769,22 @@ const RoomView = ({ room, active }) => {
   const onSend = async (draft) => {
     stickRef.current = true;
     await feed.send(draft);
+  };
+
+  /* Hands an owner message nobody took to one agent: an @ that replies to
+     it and quotes it, so even an agent woken only by @s knows the ask. */
+  const onHandTo = async (agent, item) => {
+    stickRef.current = true;
+    const quote = item.text.length > 80 ? `${item.text.slice(0, 80)}…` : item.text;
+    try {
+      await feed.send({
+        text: t("rooms.claim.hand_text", { name: agent.display_name, quote }),
+        mentions: [agent.member_id],
+        replyTo: item.seq,
+      });
+    } catch (error) {
+      setReactError(error?.message || t("rooms.composer.send_failed"));
+    }
   };
 
   /* Reactions: one picker for the room, opened from a bubble's hover
@@ -779,6 +922,9 @@ const RoomView = ({ room, active }) => {
                     readCursors={feed.readCursors}
                     membersById={membersById}
                     reacting={reacting}
+                    claim={item.seq != null ? feed.claims.claims[item.seq] : null}
+                    noTaker={noTaker && noTaker.seq === item.seq ? noTaker : null}
+                    onHandTo={onHandTo}
                   />
                 );
               }

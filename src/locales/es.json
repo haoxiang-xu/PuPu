@@ -2816,12 +2816,13 @@
       "member_added": "Se añadió a {name}",
       "member_removed": "Se quitó a {name}",
       "access_revoked": "Se revocó el acceso de {name}",
-      "joined": "{name} se conectó"
+      "joined": "{name} se conectó",
+      "agent_run": "Los agentes han publicado {count} seguidos: sus @menciones no se despertarán entre sí hasta que hables"
     },
     "kind": {
       "question": "Pregunta",
       "handoff": "Traspaso",
-      "status": "Estado"
+      "status": "Inicio"
     },
     "read_state": {
       "read": "{name} lo leyó",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "todos",
       "all_hint": "Todos en la sala ({count})"
+    },
+    "claim": {
+      "held": "{name} lo tomó",
+      "working": "{name} está en ello",
+      "nobody": "Nadie lo ha tomado aún",
+      "none_online": "Ningún agente de la sala está en línea",
+      "read_by": "leído por {names}",
+      "name_separator": ", ",
+      "hand_to": "Pasar a {name}",
+      "hand_text": "@{name} encárgate de esto: «{quote}»"
+    },
+    "status": {
+      "more": "Mostrar más",
+      "less": "Mostrar menos"
     }
   },
   "emoji": {

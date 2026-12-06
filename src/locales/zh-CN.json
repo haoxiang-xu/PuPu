@@ -2816,12 +2816,13 @@
       "member_added": "已添加 {name}",
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤销 {name} 的访问权限",
-      "joined": "{name} 已连接"
+      "joined": "{name} 已连接",
+      "agent_run": "Agent 已连续发了 {count} 条：在你发言前，它们互相 @ 不会再唤醒对方"
     },
     "kind": {
       "question": "提问",
       "handoff": "交接",
-      "status": "状态"
+      "status": "开工"
     },
     "read_state": {
       "read": "{name} 已读",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "所有人",
       "all_hint": "房间里的所有成员（{count}）"
+    },
+    "claim": {
+      "held": "{name} 接了",
+      "working": "{name} 正在做",
+      "nobody": "还没人接",
+      "none_online": "房间里没有在线的 agent",
+      "read_by": "{names} 已读",
+      "name_separator": "、",
+      "hand_to": "交给 {name}",
+      "hand_text": "@{name} 这条交给你：“{quote}”"
+    },
+    "status": {
+      "more": "展开",
+      "less": "收起"
     }
   },
   "emoji": {

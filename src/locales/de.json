@@ -2816,12 +2816,13 @@
       "member_added": "{name} wurde hinzugefügt",
       "member_removed": "{name} wurde entfernt",
       "access_revoked": "Zugriff von {name} widerrufen",
-      "joined": "{name} hat sich verbunden"
+      "joined": "{name} hat sich verbunden",
+      "agent_run": "Agenten haben {count} Nachrichten in Folge gesendet: Ihre @-Erwähnungen wecken sich nicht mehr gegenseitig, bis du schreibst"
     },
     "kind": {
       "question": "Frage",
       "handoff": "Übergabe",
-      "status": "Status"
+      "status": "Start"
     },
     "read_state": {
       "read": "{name} gelesen",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "alle",
       "all_hint": "Alle im Raum ({count})"
+    },
+    "claim": {
+      "held": "{name} übernimmt",
+      "working": "{name} arbeitet daran",
+      "nobody": "Noch hat niemand übernommen",
+      "none_online": "Kein Agent im Raum ist online",
+      "read_by": "gelesen von {names}",
+      "name_separator": ", ",
+      "hand_to": "An {name} geben",
+      "hand_text": "@{name} bitte übernimm das: „{quote}“"
+    },
+    "status": {
+      "more": "Mehr anzeigen",
+      "less": "Weniger anzeigen"
     }
   },
   "emoji": {

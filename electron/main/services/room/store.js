@@ -58,6 +58,12 @@ const PRESENCE_STATES = Object.freeze(["online", "idle", "offline"]);
 const TYPING_TTL_MS = 8 * 1000;
 // Distinct emoji one member may leave on one message.
 const MAX_REACTIONS_PER_MEMBER = 12;
+/* Claims (#556, BC-007): a held claim with no reply and no start report
+   lapses after this long. */
+const CLAIM_TTL_MS = 10 * 60 * 1000;
+/* After this many agent messages in a row since the owner last spoke, an
+   agent's @mentions no longer wake anyone (agents cannot ping-pong). */
+const AGENT_RUN_LIMIT = 6;
 // One emoji: exactly one grapheme that is a pictograph, a flag or a keycap,
 // with no letters, digits or spaces outside a keycap.
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
@@ -152,6 +158,18 @@ CREATE TABLE IF NOT EXISTS reactions (
   emoji      TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   PRIMARY KEY (room_id, target_seq, member_id, emoji)
+);
+
+-- Who took on an owner message (#556, BC-007): one row per message. state is
+-- held (claimed), working (a start report was posted) or done (replied).
+-- Released and expired claims are deleted; every change is a claim.changed.
+CREATE TABLE IF NOT EXISTS claims (
+  room_id          TEXT NOT NULL,
+  target_seq       INTEGER NOT NULL,
+  holder_member_id TEXT NOT NULL,
+  state            TEXT NOT NULL,
+  claimed_at       INTEGER NOT NULL,
+  PRIMARY KEY (room_id, target_seq)
 );
 
 CREATE TABLE IF NOT EXISTS cursors (
@@ -450,6 +468,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         "credentials",
         "cursors",
         "reactions",
+        "claims",
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
       }
@@ -901,6 +920,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
+    // The digest is of what was asked, so a retry still matches even when
+    // the stored payload drops mentions past the agent run limit.
     const digest = sha256(canonicalJson(payload));
 
     const existing = db
@@ -934,13 +955,50 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           throw invalid("invalid_mention", "A member cannot mention itself");
         }
       }
+      // Agents talking among themselves: past AGENT_RUN_LIMIT messages since
+      // the owner last spoke, an agent's @mentions are kept out of the log,
+      // so no waiter wakes on them and nobody owes a reply.
+      let stored = payload;
+      if (sender.kind === "agent" && mentions.length) {
+        const lastOwner =
+          db
+            .prepare(
+              `SELECT MAX(seq) AS seq FROM room_events
+                WHERE room_id = ? AND type = 'message.posted' AND sender_member_id = ?`,
+            )
+            .get(room.room_id, current.owner_member_id).seq || 0;
+        const run = db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM room_events
+              WHERE room_id = ? AND type = 'message.posted' AND seq > ?`,
+          )
+          .get(room.room_id, lastOwner).n;
+        if (run >= AGENT_RUN_LIMIT) stored = { ...payload, mentions: [] };
+      }
       seq = appendEvent(room.room_id, {
         type: "message.posted",
         sender: sender.member_id,
-        payload,
+        payload: stored,
         clientMessageId,
         digest,
       });
+      // A reply to a message this member claimed moves the claim on: a start
+      // report (kind status) means work began, anything else finishes it.
+      if (replyTo !== null) {
+        const claim = db
+          .prepare(
+            "SELECT * FROM claims WHERE room_id = ? AND target_seq = ? AND holder_member_id = ?",
+          )
+          .get(room.room_id, replyTo, sender.member_id);
+        if (claim && claim.state !== "done") {
+          const next = kind === "status" ? "working" : "done";
+          if (next !== claim.state) {
+            db.prepare(
+              "UPDATE claims SET state = ? WHERE room_id = ? AND target_seq = ?",
+            ).run(next, room.room_id, replyTo);
+          }
+        }
+      }
     });
     // Whoever just posted has stopped typing.
     typingByRoom.get(room.room_id)?.delete(sender.member_id);
@@ -951,9 +1009,11 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   };
 
   const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
-    const room = requireRoom(roomId);
+    requireRoom(roomId);
     v.integer(after, "after", { min: 0 });
     v.integer(limit, "limit", { min: 1, max: v.LIMITS.PAGE_EVENTS });
+    expireClaims(roomId);
+    const room = requireRoom(roomId);
     const rows = db
       .prepare(
         "SELECT * FROM room_events WHERE room_id = ? AND seq > ? ORDER BY seq ASC LIMIT ?",
@@ -1091,6 +1151,149 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return { target_seq: targetSeq, emoji, on, changed };
   };
 
+  /* ---------- claims (#556, BC-007) ---------- */
+
+  /* An owner message an agent may take on by claiming it: a plain message
+     from the owner that mentions nobody, or every active agent (@all). A
+     message that names some agents is theirs to answer; no claim. */
+  const isClaimable = (room, row) => {
+    if (!row || row.type !== "message.posted") return false;
+    if (row.sender_member_id !== room.owner_member_id) return false;
+    const payload = JSON.parse(row.payload);
+    if (payload.kind !== "message") return false;
+    const mentions = Array.isArray(payload.mentions) ? payload.mentions : [];
+    if (!mentions.length) return true;
+    const agents = db
+      .prepare(
+        "SELECT member_id FROM members WHERE room_id = ? AND kind = 'agent' AND status = 'active'",
+      )
+      .all(room.room_id)
+      .map((r) => r.member_id);
+    return agents.length >= 2 && agents.every((id) => mentions.includes(id));
+  };
+
+  // A held claim with no reply or start report lapses after CLAIM_TTL_MS.
+  const expireClaims = (roomId, at = now()) => {
+    const stale = db
+      .prepare("SELECT * FROM claims WHERE room_id = ? AND state = 'held' AND claimed_at <= ?")
+      .all(roomId, at - CLAIM_TTL_MS);
+    if (!stale.length) return;
+    writeTx(roomId, () => {
+      for (const claim of stale) {
+        const removed = db
+          .prepare(
+            "DELETE FROM claims WHERE room_id = ? AND target_seq = ? AND state = 'held' AND claimed_at = ?",
+          )
+          .run(roomId, claim.target_seq, claim.claimed_at);
+        if (removed.changes !== 1) continue;
+        appendEvent(roomId, {
+          type: "claim.changed",
+          sender: claim.holder_member_id,
+          payload: {
+            target_seq: claim.target_seq,
+            holder_member_id: claim.holder_member_id,
+            on: false,
+            reason: "expired",
+          },
+        });
+      }
+    });
+  };
+
+  /* For the bridge's inferred typing: whether a delivered @mention obliges a
+     reply. Only the owner's do, and not an @all (a claim decides who answers). */
+  const mentionObliges = (roomId, event) => {
+    const room = roomRow(roomId);
+    if (!room || event?.sender_member_id !== room.owner_member_id) return false;
+    const row = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(roomId, event.seq);
+    return !isClaimable(room, row);
+  };
+
+  /* Take on (on: true) or let go of (on: false) an owner message. The first
+     claimant wins; a later one is told who holds it and nothing is written.
+     Claiming again what you hold is a no-op. */
+  const claim = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "claim", ["seq", "on"], ["seq"]);
+    const targetSeq = v.integer(input.seq, "seq", { min: 1 });
+    const on = input.on === undefined ? true : input.on;
+    if (typeof on !== "boolean") throw invalid("invalid_field", "on must be a boolean");
+    expireClaims(room.room_id);
+    let result;
+    writeTx(room.room_id, () => {
+      const target = db
+        .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+        .get(room.room_id, targetSeq);
+      if (!isClaimable(roomRow(room.room_id), target)) {
+        throw invalid(
+          "invalid_target",
+          "seq must name an owner message that mentions nobody or every agent",
+        );
+      }
+      const held = db
+        .prepare("SELECT * FROM claims WHERE room_id = ? AND target_seq = ?")
+        .get(room.room_id, targetSeq);
+      if (on) {
+        if (held) {
+          result = {
+            target_seq: targetSeq,
+            granted: held.holder_member_id === member.member_id,
+            holder_member_id: held.holder_member_id,
+            state: held.state,
+            changed: false,
+          };
+          return;
+        }
+        db.prepare(
+          `INSERT INTO claims(room_id, target_seq, holder_member_id, state, claimed_at)
+           VALUES (?, ?, ?, 'held', ?)`,
+        ).run(room.room_id, targetSeq, member.member_id, now());
+        appendEvent(room.room_id, {
+          type: "claim.changed",
+          sender: member.member_id,
+          payload: { target_seq: targetSeq, holder_member_id: member.member_id, on: true },
+        });
+        result = {
+          target_seq: targetSeq,
+          granted: true,
+          holder_member_id: member.member_id,
+          state: "held",
+          changed: true,
+        };
+        return;
+      }
+      if (held && held.holder_member_id === member.member_id && held.state !== "done") {
+        db.prepare("DELETE FROM claims WHERE room_id = ? AND target_seq = ?").run(
+          room.room_id,
+          targetSeq,
+        );
+        appendEvent(room.room_id, {
+          type: "claim.changed",
+          sender: member.member_id,
+          payload: {
+            target_seq: targetSeq,
+            holder_member_id: member.member_id,
+            on: false,
+            reason: "released",
+          },
+        });
+        result = { target_seq: targetSeq, granted: false, holder_member_id: null, state: null, changed: true };
+        return;
+      }
+      result = {
+        target_seq: targetSeq,
+        granted: false,
+        holder_member_id: held ? held.holder_member_id : null,
+        state: held ? held.state : null,
+        changed: false,
+      };
+    });
+    return result;
+  };
+
   /* ttlMs is for the bridge's inferred typing (a mention was delivered and
      the agent is working on it), which lasts until the reply instead of the
      agent's own 8 s renewals. An explicit or inferred entry never shortens
@@ -1171,6 +1374,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     ack,
     touchPresence,
     react,
+    claim,
+    mentionObliges,
     setTyping,
     listTyping,
     onAppend,
@@ -1189,6 +1394,8 @@ module.exports = {
   PRESENCE_STALE_MS,
   TYPING_TTL_MS,
   MAX_REACTIONS_PER_MEMBER,
+  CLAIM_TTL_MS,
+  AGENT_RUN_LIMIT,
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,

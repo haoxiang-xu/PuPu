@@ -2816,12 +2816,13 @@
       "member_added": "已新增 {name}",
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤銷 {name} 的存取權限",
-      "joined": "{name} 已連線"
+      "joined": "{name} 已連線",
+      "agent_run": "Agent 已連續發了 {count} 則：在你發言前，它們互相 @ 不會再喚醒對方"
     },
     "kind": {
       "question": "提問",
       "handoff": "交接",
-      "status": "狀態"
+      "status": "開工"
     },
     "read_state": {
       "read": "{name} 已讀",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "所有人",
       "all_hint": "房間裡的所有成員（{count}）"
+    },
+    "claim": {
+      "held": "{name} 接了",
+      "working": "{name} 正在做",
+      "nobody": "還沒人接",
+      "none_online": "房間裡沒有在線的 agent",
+      "read_by": "{names} 已讀",
+      "name_separator": "、",
+      "hand_to": "交給 {name}",
+      "hand_text": "@{name} 這則交給你：「{quote}」"
+    },
+    "status": {
+      "more": "展開",
+      "less": "收起"
     }
   },
   "emoji": {

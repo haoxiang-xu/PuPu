@@ -2816,12 +2816,13 @@
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",
       "access_revoked": "{name} のアクセスを取り消しました",
-      "joined": "{name} が接続しました"
+      "joined": "{name} が接続しました",
+      "agent_run": "エージェントが {count} 件続けて投稿しました：あなたが発言するまで、互いの @ では起こしません"
     },
     "kind": {
       "question": "質問",
       "handoff": "引き継ぎ",
-      "status": "ステータス"
+      "status": "着手"
     },
     "read_state": {
       "read": "{name} 既読",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "全員",
       "all_hint": "ルームの全員（{count}）"
+    },
+    "claim": {
+      "held": "{name} が担当",
+      "working": "{name} が対応中",
+      "nobody": "まだ誰も担当していません",
+      "none_online": "オンラインのエージェントがいません",
+      "read_by": "{names} が既読",
+      "name_separator": "、",
+      "hand_to": "{name} に任せる",
+      "hand_text": "@{name} これをお願いします：「{quote}」"
+    },
+    "status": {
+      "more": "もっと見る",
+      "less": "閉じる"
     }
   },
   "emoji": {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { newClientMessageId, refreshRooms, roomsClient } from "../../SERVICEs/rooms_store";
+import { claimsFromEvents } from "./room_transcript";
 
 /* A room's transcript and members, kept current by polling Main: the room
    log has no push channel to the renderer in v1. Events are read after the
@@ -186,7 +187,7 @@ export const useRoomFeed = (roomId, active) => {
      its event, which arrives through the next poll, read right away. A send
      Main refuses takes its row back out. */
   const send = useCallback(
-    async ({ text, mentions = [], clientMessageId = newClientMessageId() }) => {
+    async ({ text, mentions = [], replyTo = null, clientMessageId = newClientMessageId() }) => {
       const id = roomRef.current;
       const withdraw = () =>
         setFeed((prev) => ({
@@ -205,6 +206,7 @@ export const useRoomFeed = (roomId, active) => {
           client_message_id: clientMessageId,
           text,
           ...(mentions.length ? { mentions } : {}),
+          ...(Number.isInteger(replyTo) ? { reply_to: replyTo } : {}),
         });
       } catch (error) {
         if (roomRef.current === id) withdraw();
@@ -237,10 +239,12 @@ export const useRoomFeed = (roomId, active) => {
   );
 
   const reactions = useMemo(() => reactionsFromEvents(feed.events), [feed.events]);
+  const claims = useMemo(() => claimsFromEvents(feed.events), [feed.events]);
 
   return {
     ...feed,
     reactions,
+    claims,
     send,
     react,
     reloadMembers: loadMembers,

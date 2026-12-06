@@ -162,6 +162,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "long_poll",
       "reactions",
       "typing",
+      "claims",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(Object.keys(hello.limits).sort()).toEqual(
@@ -624,5 +625,118 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     const other = mention("ask-3", "@Claude note", [claude.member_id]);
     await cli("read", "--profile", "codex", "--after", String(other - 1));
     expect(listTyping()).toEqual([]);
+  });
+  test("claims through the real client: first wins, the loser sends nothing, a named @ needs none (#556 BC-007)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const listTyping = () => ops.listTyping({ schema: SCHEMA, room_id: room.room_id }).typing;
+    const owner = (id, text, mentions = []) =>
+      ops.postMessage({
+        schema: SCHEMA,
+        room_id: room.room_id,
+        message: { client_message_id: id, text, mentions },
+      }).event.seq;
+    const messages = () =>
+      ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).events.filter((e) => e.type === "message.posted");
+
+    // @all: delivered to both, nobody is shown writing until one claims.
+    const all = owner("all-1", "@all who takes this?", [codex.member_id, claude.member_id]);
+    await cli("read", "--profile", "codex", "--after", String(all - 1));
+    await cli("read", "--profile", "claude", "--after", String(all - 1));
+    expect(listTyping()).toEqual([]);
+    const claimed = await cli("claim", "--profile", "codex", "--seq", String(all));
+    expect(claimed.claim).toEqual({
+      target_seq: all,
+      granted: true,
+      holder_member_id: codex.member_id,
+      state: "held",
+      changed: true,
+    });
+    expect(listTyping()).toEqual([codex.member_id]);
+
+    // The loser's send --claim posts nothing and still acks.
+    const before = messages().length;
+    const lost = await cli(
+      "send", "--profile", "claude", "--reply-to", String(all), "--claim", "true",
+      "--text", "I can", "--ack", String(all),
+    );
+    expect(lost.sent).toBe(false);
+    expect(lost.claim).toMatchObject({ granted: false, holder_member_id: codex.member_id });
+    expect(lost.ack.ok).toBe(true);
+    expect(lost.event).toBeUndefined();
+    expect(messages()).toHaveLength(before);
+    expect((await cli("whoami", "--profile", "claude")).cursor).toBe(all);
+
+    // The holder's start report and answer move the claim; typing clears.
+    const started = await cli(
+      "send", "--profile", "codex", "--reply-to", String(all), "--claim", "true",
+      "--kind", "status", "--text", "plan: a, b",
+    );
+    expect(started.sent).toBe(true);
+    expect(started.claim.changed).toBe(false);
+    expect(listTyping()).toEqual([]);
+    const done = await cli("send", "--profile", "codex", "--reply-to", String(all), "--text", "done");
+    expect(done.event.payload.kind).toBe("message");
+
+    // A plain owner message: one command claims and answers.
+    const plain = owner("plain-1", "anyone around?");
+    const answered = await cli(
+      "send", "--profile", "claude", "--reply-to", String(plain), "--claim", "true",
+      "--mention", room.owner_member_id, "--text", "here", "--ack", String(plain),
+    );
+    expect(answered.sent).toBe(true);
+    expect(answered.claim).toMatchObject({ granted: true, changed: true });
+    expect(answered.ack.ok).toBe(true);
+
+    // A message that names Codex needs no claim: send --claim just posts.
+    const named = owner("named-1", "@Codex check", [codex.member_id]);
+    const direct = await cli(
+      "send", "--profile", "codex", "--reply-to", String(named), "--claim", "true", "--text", "checked",
+    );
+    expect(direct.sent).toBe(true);
+    expect(direct.claim).toEqual({ target_seq: named, granted: null, needed: false });
+    expect(direct.event.seq).toBeGreaterThan(named);
+
+    // Negative: claiming an agent message is refused at the bridge.
+    const err = await cliError("claim", "--profile", "codex", "--seq", String(direct.event.seq));
+    expect(err.code).toBe("invalid_target");
+    // The event log carries each claim change in order.
+    const changes = ops
+      .readEvents({ schema: SCHEMA, room_id: room.room_id })
+      .events.filter((e) => e.type === "claim.changed")
+      .map((e) => [e.payload.target_seq, e.payload.holder_member_id, e.payload.on]);
+    expect(changes).toEqual([
+      [all, codex.member_id, true],
+      [plain, claude.member_id, true],
+    ]);
+  });
+
+  test("a claim body is closed and the route needs a credential (#556 BC-007)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const seq = ops.postMessage({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      message: { client_message_id: "q", text: "hi" },
+    }).event.seq;
+    const { credential } = JSON.parse(
+      fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json"), "utf8"),
+    );
+    const route = `/rooms/${room.room_id}/claims`;
+    const headers = { "Agent-Bridge-Version": "1", Authorization: `Bearer ${credential}` };
+    const extra = await rawRequest(port, { method: "POST", route, headers, body: { seq, holder: "mem_x" } });
+    expect(extra.status).toBe(400);
+    expect(extra.body.error.code).toBe("unknown_field");
+    const anonymous = await rawRequest(port, {
+      method: "POST",
+      route,
+      headers: { "Agent-Bridge-Version": "1" },
+      body: { seq },
+    });
+    expect(anonymous.status).toBe(401);
+    // Nothing above took the message; a proper claim still can.
+    const ok = await rawRequest(port, { method: "POST", route, headers, body: { seq } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.claim.granted).toBe(true);
+    expect(ok.body.claim.changed).toBe(true);
   });
 });

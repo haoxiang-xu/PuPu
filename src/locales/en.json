@@ -2816,12 +2816,13 @@
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",
       "access_revoked": "{name}'s access was revoked",
-      "joined": "{name} connected"
+      "joined": "{name} connected",
+      "agent_run": "Agents have posted {count} in a row: their @mentions won't wake each other until you speak"
     },
     "kind": {
       "question": "Question",
       "handoff": "Handoff",
-      "status": "Status"
+      "status": "Starting"
     },
     "read_state": {
       "read": "{name} read",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "all",
       "all_hint": "Everyone in the room ({count})"
+    },
+    "claim": {
+      "held": "{name} took this",
+      "working": "{name} is on it",
+      "nobody": "Nobody has taken this yet",
+      "none_online": "No agent in the room is online",
+      "read_by": "read by {names}",
+      "name_separator": ", ",
+      "hand_to": "Hand to {name}",
+      "hand_text": "@{name} please take this one: “{quote}”"
+    },
+    "status": {
+      "more": "Show more",
+      "less": "Show less"
     }
   },
   "emoji": {

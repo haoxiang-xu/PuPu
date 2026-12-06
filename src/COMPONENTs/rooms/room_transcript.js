@@ -6,6 +6,12 @@
    view and its test share it. */
 
 export const GROUP_WINDOW_MS = 5 * 60 * 1000;
+/* Main's rules for who answers (#556 BC-007), mirrored for display: after
+   this many messages in a row with no word from the owner, agents' @s stop
+   waking each other; an owner message nobody has taken on is flagged after
+   NO_TAKER_MS. */
+export const AGENT_RUN_LIMIT = 6;
+export const NO_TAKER_MS = 20 * 1000;
 
 const SYSTEM_KEYS = {
   "room.created": "rooms.event.created",
@@ -75,6 +81,7 @@ export const buildTranscript = ({
   const nameOf = (id) => names[id] || t("rooms.unknown_member");
   const items = [];
   let previous = null;
+  let run = 0;
 
   for (const event of [...events, ...pendingEvents(pending, events, members)]) {
     const p = event.payload || {};
@@ -100,11 +107,26 @@ export const buildTranscript = ({
         text: String(p.text ?? ""),
         mentions: Array.isArray(p.mentions) ? p.mentions : [],
         mentionNames: (Array.isArray(p.mentions) ? p.mentions : []).map(nameOf),
+        replyTo: Number.isInteger(p.reply_to) ? p.reply_to : null,
         createdAt: event.created_at,
         grouped: Boolean(grouped),
       };
       items.push(item);
       previous = item;
+      // A run of messages with no word from the owner: at the limit, say
+      // once that agents' @s no longer wake each other until the owner speaks.
+      run = item.isOwner ? 0 : run + 1;
+      if (run === AGENT_RUN_LIMIT && !item.pending) {
+        items.push({
+          type: "system",
+          key: `run-${event.seq}`,
+          seq: event.seq,
+          createdAt: event.created_at,
+          tone: "wait",
+          text: t("rooms.event.agent_run", { count: AGENT_RUN_LIMIT }),
+        });
+        previous = null;
+      }
       continue;
     }
 
@@ -167,4 +189,41 @@ export const mentionsInText = (text, members = [], allTokens = []) => {
     }
   }
   return found;
+};
+
+/* Who took on which owner message, replayed from the log as Main keeps it
+   (#556 BC-007): { [seq]: { holderId, state } }, state "held" once claimed,
+   "working" after the holder's start report (kind status) in reply,
+   "done" after any other reply from the holder. A released or expired
+   claim drops out. `answered` marks owner messages any other member has
+   replied to, claimed or not. */
+export const claimsFromEvents = (events = []) => {
+  const claims = {};
+  const answered = {};
+  for (const event of events) {
+    const p = event?.payload || {};
+    if (event?.type === "claim.changed") {
+      if (!Number.isInteger(p.target_seq)) continue;
+      if (p.on) claims[p.target_seq] = { holderId: p.holder_member_id, state: "held" };
+      else if (claims[p.target_seq]?.holderId === p.holder_member_id) delete claims[p.target_seq];
+      continue;
+    }
+    if (event?.type !== "message.posted" || !Number.isInteger(p.reply_to)) continue;
+    answered[p.reply_to] = true;
+    const claim = claims[p.reply_to];
+    if (claim && claim.holderId === event.sender_member_id && claim.state !== "done") {
+      claim.state = p.kind === "status" ? "working" : "done";
+    }
+  }
+  return { claims, answered };
+};
+
+/* An owner message agents settle by claiming: a plain message to nobody, or
+   to every active agent (@all, two or more). One that names some agents is
+   theirs to answer. */
+export const isClaimableItem = (item, members = []) => {
+  if (!item || item.type !== "message" || !item.isOwner || item.kind !== "message") return false;
+  if (!item.mentions.length) return true;
+  const agents = members.filter((m) => m.kind === "agent" && m.status === "active");
+  return agents.length >= 2 && agents.every((m) => item.mentions.includes(m.member_id));
 };

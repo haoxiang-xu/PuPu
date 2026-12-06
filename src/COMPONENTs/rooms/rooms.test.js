@@ -14,7 +14,10 @@ import {
   toMemberPreview,
 } from "../../SERVICEs/rooms_store";
 import {
+  AGENT_RUN_LIMIT,
   buildTranscript,
+  claimsFromEvents,
+  isClaimableItem,
   mentionReadState,
   MENTION_LIMIT,
   mentionsInText,
@@ -977,5 +980,173 @@ describe("room reactions and typing", () => {
       fireEvent.click(screen.getByTestId("room-reaction"));
     });
     expect((await screen.findByTestId("room-react-error")).textContent).toBe("A message takes at most 12 reactions from you.");
+  });
+});
+
+describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC-007)", () => {
+  const claude = { ...codex, member_id: "mem_l", display_name: "Claude" };
+  const msg = (seq, sender, text, extra = {}, at) =>
+    ev(seq, "message.posted", { kind: "message", text, reply_to: null, mentions: [], ...extra }, sender, at);
+
+  beforeAll(() => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("claims replay from the log: held, working on a start report, done on the reply; a release drops it", () => {
+    const { claims, answered } = claimsFromEvents([
+      msg(1, "mem_o", "anyone?"),
+      ev(2, "claim.changed", { target_seq: 1, holder_member_id: "mem_c", on: true }, "mem_c"),
+      msg(3, "mem_c", "plan", { kind: "status", reply_to: 1 }, "mem_c"),
+      msg(4, "mem_o", "second"),
+      ev(5, "claim.changed", { target_seq: 4, holder_member_id: "mem_l", on: true }, "mem_l"),
+      // Someone else's reply moves nothing.
+      msg(6, "mem_c", "fyi", { reply_to: 4 }, "mem_c"),
+      msg(7, "mem_o", "third"),
+      ev(8, "claim.changed", { target_seq: 7, holder_member_id: "mem_c", on: true }, "mem_c"),
+      ev(9, "claim.changed", { target_seq: 7, holder_member_id: "mem_c", on: false, reason: "expired" }, "mem_c"),
+    ]);
+    expect(claims).toEqual({ 1: { holderId: "mem_c", state: "working" }, 4: { holderId: "mem_l", state: "held" } });
+    expect(answered).toEqual({ 1: true, 4: true });
+    const done = claimsFromEvents([
+      ev(2, "claim.changed", { target_seq: 1, holder_member_id: "mem_c", on: true }, "mem_c"),
+      msg(3, "mem_c", "done", { reply_to: 1 }, "mem_c"),
+    ]).claims;
+    expect(done[1].state).toBe("done");
+  });
+
+  test("claimable: the owner's plain message to nobody or to every agent; not one naming some", () => {
+    const members = [owner, codex, claude];
+    const item = (mentions, extra = {}) => ({ type: "message", isOwner: true, kind: "message", mentions, ...extra });
+    expect(isClaimableItem(item([]), members)).toBe(true);
+    expect(isClaimableItem(item(["mem_c", "mem_l"]), members)).toBe(true);
+    expect(isClaimableItem(item(["mem_c"]), members)).toBe(false);
+    expect(isClaimableItem(item([], { isOwner: false }), members)).toBe(false);
+    expect(isClaimableItem(item([], { kind: "status" }), members)).toBe(false);
+    // With one agent, an @ of it names it: no claim.
+    expect(isClaimableItem(item(["mem_c"]), [owner, codex])).toBe(false);
+  });
+
+  test("after the run limit with no word from the owner, one quiet line says @s stop waking agents", () => {
+    const events = [msg(1, "mem_o", "discuss")];
+    for (let i = 0; i < AGENT_RUN_LIMIT + 2; i += 1) {
+      events.push(msg(2 + i, i % 2 ? "mem_l" : "mem_c", `m${i}`));
+    }
+    const items = buildTranscript({ t, members: [owner, codex, claude], events });
+    const notes = items.filter((i) => i.key?.startsWith("run-"));
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ type: "system", tone: "wait", text: `rooms.event.agent_run(${AGENT_RUN_LIMIT})` });
+    // It follows the limit-th message.
+    expect(items[items.indexOf(notes[0]) - 1].seq).toBe(1 + AGENT_RUN_LIMIT);
+    // The owner speaking resets the run.
+    const reset = buildTranscript({ t, members: [owner, codex, claude], events: [...events.slice(0, 4), msg(50, "mem_o", "go"), ...events.slice(4, 6)] });
+    expect(reset.some((i) => i.key?.startsWith("run-"))).toBe(false);
+  });
+
+  const mount = async ({ log, members, readCursors = {} }) => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members, read_cursors: readCursors })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+      react: jest.fn(async () => ({})),
+    };
+    const { default: RoomView } = await import("./room_view");
+    render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+  };
+
+  test("a claimed owner message says who took it, and who is working on it", async () => {
+    const now = Date.now();
+    await mount({
+      members: [owner, codex, claude],
+      log: [
+        msg(1, "mem_o", "who looks at the build?", {}, now),
+        ev(2, "claim.changed", { target_seq: 1, holder_member_id: "mem_c", on: true }, "mem_c", now),
+        msg(3, "mem_o", "and the docs?", {}, now),
+        ev(4, "claim.changed", { target_seq: 3, holder_member_id: "mem_l", on: true }, "mem_l", now),
+        msg(5, "mem_l", "1. read 2. fix", { kind: "status", reply_to: 3 }, now),
+      ],
+    });
+    const claims = await screen.findAllByTestId("room-claim");
+    expect(claims.map((c) => c.getAttribute("data-claim-state"))).toEqual(["held", "working"]);
+    expect(claims[0].textContent).toContain("Codex");
+    expect(claims[1].textContent).toContain("Claude");
+    expect(screen.queryByTestId("room-no-taker")).toBeNull();
+  });
+
+  test("with no live agent the latest owner message says so at once, and hands it over with an @ that replies to it", async () => {
+    const away = { ...codex, presence: "offline", last_seen_at: 5 };
+    const awayToo = { ...claude, presence: "offline", last_seen_at: 5 };
+    await mount({
+      members: [owner, away, awayToo],
+      readCursors: { mem_c: 1 },
+      log: [msg(1, "mem_o", "anyone?", {}, Date.now())],
+    });
+    const line = await screen.findByTestId("room-no-taker");
+    expect(line.getAttribute("data-reason")).toBe("offline");
+    expect(line.textContent).toContain("Codex");
+    const hand = within(line).getAllByRole("button");
+    expect(hand).toHaveLength(2);
+    await act(async () => {
+      fireEvent.click(hand[1]);
+    });
+    const [, sent] = window.roomAPI.postMessage.mock.calls.at(-1);
+    expect(sent).toMatchObject({ mentions: ["mem_l"], reply_to: 1 });
+    expect(sent.text.startsWith("@Claude")).toBe(true);
+    expect(sent.text).toContain("anyone?");
+  });
+
+  test("with live agents nobody is flagged until 20 seconds pass", async () => {
+    jest.useFakeTimers();
+    try {
+      const start = Date.now();
+      await mount({ members: [owner, codex, claude], log: [msg(1, "mem_o", "anyone?", {}, start)] });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await screen.findByText("anyone?");
+      expect(screen.queryByTestId("room-no-taker")).toBeNull();
+      await act(async () => {
+        jest.advanceTimersByTime(20 * 1000);
+      });
+      expect(screen.getByTestId("room-no-taker").getAttribute("data-reason")).toBe("nobody");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("an old owner message that was answered, or that named one agent, shows no prompt", async () => {
+    await mount({
+      members: [owner, codex, claude],
+      log: [
+        msg(1, "mem_o", "anyone?", {}, 1000),
+        msg(2, "mem_c", "here", { reply_to: 1 }, 2000),
+        msg(3, "mem_o", "@Codex look", { mentions: ["mem_c"] }, 3000),
+      ],
+    });
+    await screen.findByText("here");
+    expect(screen.queryByTestId("room-no-taker")).toBeNull();
+  });
+
+  test("a start report is small, labelled, and two lines until opened", async () => {
+    const long = "1. read the migration plan\n2. port the build\n3. run the tests\nabout 20 minutes";
+    await mount({
+      members: [owner, codex],
+      log: [msg(1, "mem_c", long, { kind: "status" }, Date.now())],
+    });
+    const text = await screen.findByTestId("room-status-text");
+    expect(text.style.fontSize).toBe("13px");
+    expect(text.firstChild.style.WebkitLineClamp).toBe("2");
+    fireEvent.click(within(text).getByTestId("room-status-toggle"));
+    expect(text.firstChild.style.WebkitLineClamp).toBe("");
+    expect(screen.getByTestId("room-message").textContent).toMatch(/Starting/);
   });
 });

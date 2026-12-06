@@ -2816,12 +2816,13 @@
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",
       "access_revoked": "{name}의 접근 권한을 취소했습니다",
-      "joined": "{name}이(가) 연결되었습니다"
+      "joined": "{name}이(가) 연결되었습니다",
+      "agent_run": "에이전트가 연속으로 {count}개를 보냈습니다: 당신이 말하기 전까지 서로의 @로 깨우지 않습니다"
     },
     "kind": {
       "question": "질문",
       "handoff": "인계",
-      "status": "상태"
+      "status": "착수"
     },
     "read_state": {
       "read": "{name} 읽음",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "모두",
       "all_hint": "방의 모든 멤버 ({count})"
+    },
+    "claim": {
+      "held": "{name} 님이 맡음",
+      "working": "{name} 님이 진행 중",
+      "nobody": "아직 맡은 사람이 없습니다",
+      "none_online": "방에 온라인 에이전트가 없습니다",
+      "read_by": "{names} 읽음",
+      "name_separator": ", ",
+      "hand_to": "{name}에게 맡기기",
+      "hand_text": "@{name} 이 건 맡아 주세요: “{quote}”"
+    },
+    "status": {
+      "more": "더 보기",
+      "less": "접기"
     }
   },
   "emoji": {

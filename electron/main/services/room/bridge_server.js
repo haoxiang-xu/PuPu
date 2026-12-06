@@ -33,6 +33,7 @@ const CAPABILITIES = Object.freeze([
   "long_poll",
   "reactions",
   "typing",
+  "claims",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
 
@@ -203,7 +204,14 @@ const createAgentBridgeServer = ({
         continue;
       }
       const mentions = event.payload?.mentions;
-      if (event.created_at >= fresh && Array.isArray(mentions) && mentions.includes(actor.member_id)) {
+      // Only an owner's @ of this agent obliges a reply; an @all is settled
+      // by a claim (which shows the claimant writing instead).
+      if (
+        event.created_at >= fresh &&
+        Array.isArray(mentions) &&
+        mentions.includes(actor.member_id) &&
+        store.mentionObliges(roomId, event)
+      ) {
         mentionSeq = event.seq;
       }
     }
@@ -321,7 +329,7 @@ const createAgentBridgeServer = ({
       };
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing|claims)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     requireSameRoom(actor, roomId);
@@ -371,6 +379,24 @@ const createAgentBridgeServer = ({
       const body = await readBody(req);
       noteActivity(actor);
       return { reaction: store.react(roomId, actor.member_id, body) };
+    }
+
+    // Taking on an owner message (BC-007): needs "post", like a reply. The
+    // one who gets it is shown writing until it posts, as for an @.
+    if (method === "POST" && resource === "claims") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      noteActivity(actor);
+      const result = store.claim(roomId, actor.member_id, body);
+      if (result.changed && result.granted && actor.operations.includes("presence")) {
+        pendingReplies.set(actor.member_id, result.target_seq);
+        store.setTyping(roomId, actor.member_id, true, { ttlMs: INFERRED_TYPING_MS });
+      }
+      if (result.changed && !result.granted) {
+        pendingReplies.delete(actor.member_id);
+        store.setTyping(roomId, actor.member_id, false);
+      }
+      return { claim: result };
     }
 
     // "I am writing a reply": ephemeral, needs "presence" like other status.

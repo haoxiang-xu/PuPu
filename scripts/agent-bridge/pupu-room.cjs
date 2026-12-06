@@ -30,11 +30,20 @@ Commands:
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
              [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
+             [--claim true]
   ack        --profile NAME --cursor N
   react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
+  claim      --profile NAME --seq N [--on true|false] [--ack N]
   typing     --profile NAME --on true|false
   presence   --profile NAME [--state online|idle]
   disconnect --profile NAME
+
+claim takes on owner message N (one that mentions nobody, or every agent):
+the first claimant gets "granted": true, later ones are told the holder.
+--on false lets it go. send --claim true claims its --reply-to first and
+posts only if the claim is granted (or the message needs no claim, such as
+one that @mentions you by name); otherwise it returns "sent": false and
+still acks.
 
 react adds (or with --on false removes) one emoji on message N. typing
 --on true shows "writing a reply" in the room for about 8 seconds; renew it
@@ -343,13 +352,36 @@ const commands = {
     const replyTo = integerOption(options, "reply-to");
     if (replyTo !== undefined) body.reply_to = replyTo;
     if (options.mention.length) body.mentions = options.mention;
-    const result = await withRediscovery(profileName, profile, (endpoint) =>
+    let claim;
+    if (booleanOption(options, "claim", false)) {
+      if (replyTo === undefined) throw new CliError("usage", "--claim needs --reply-to");
+      try {
+        claim = (
+          await withRediscovery(profileName, profile, (endpoint) =>
+            request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+              credential: profile.credential,
+              body: { seq: replyTo },
+            }),
+          )
+        ).claim;
+      } catch (error) {
+        // A message that names its answerers needs no claim: just send.
+        if (error.code !== "invalid_target") throw error;
+        claim = { target_seq: replyTo, granted: null, needed: false };
+      }
+      if (claim.granted === false) {
+        return ackAfter(options, profileName, profile, { sent: false, claim });
+      }
+    }
+    const posted = await withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "POST", `/rooms/${profile.room_id}/messages`, {
         credential: profile.credential,
         body,
       }),
     );
-    return ackAfter(options, profileName, profile, { ...result, client_message_id: clientMessageId });
+    const result = { ...posted, client_message_id: clientMessageId };
+    if (claim) Object.assign(result, { sent: true, claim });
+    return ackAfter(options, profileName, profile, result);
   },
 
   async ack(options, profileName, profile) {
@@ -372,6 +404,20 @@ const commands = {
       request(endpoint, "POST", `/rooms/${profile.room_id}/reactions`, {
         credential: profile.credential,
         body: { seq, emoji, on },
+      }),
+    );
+    return ackAfter(options, profileName, profile, result);
+  },
+
+  async claim(options, profileName, profile) {
+    const seq = integerOption(options, "seq");
+    if (seq === undefined) throw new CliError("usage", "Missing --seq");
+    const body = { seq };
+    if (options.on !== undefined) body.on = booleanOption(options, "on", true);
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+        credential: profile.credential,
+        body,
       }),
     );
     return ackAfter(options, profileName, profile, result);

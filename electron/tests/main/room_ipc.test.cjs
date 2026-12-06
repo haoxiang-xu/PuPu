@@ -190,7 +190,7 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(text).toContain(`--code ${invite.code} --profile ${member.member_id}`);
     expect(text).toContain("Make yourself wakeable. REQUIRED");
     expect(text).toContain(UNREACHABLE_SENTENCE);
-    expect(text).toContain(`payload.mentions contains "${member.member_id}"`);
+    expect(text).toContain(`contains "${member.member_id}"`);
     // Live: every message wakes it; asleep: only an @mention brings it back.
     expect(text).toContain('Wake on any event of type "message.posted"');
     expect(text).toContain("The login waiter wakes ONLY on messages whose payload.mentions");
@@ -198,9 +198,17 @@ describeIfSqlite("room IPC against the real service", () => {
     // the agent writing from the read, and reply and ack go in one command.
     expect(text).toContain("hand the messages themselves to the session in the wake");
     expect(text).toContain("Read the room only if the wake text has no messages.");
-    expect(text).toContain("so do not turn typing on;");
+    expect(text).toContain("the room already shows you writing, so no typing call");
+    expect(text).toContain("keep reading until 2 seconds pass with nothing new");
     expect(text).not.toContain("Your FIRST command after waking,");
-    expect(text).toMatch(/send --profile \S+ --reply-to <seq> --mention <sender id> --ack <last seq> --text/);
+    // Option C (#556 BC-007): owner messages are claimed in the same command
+    // as the reply; agents never owe each other a reply.
+    expect(text).toContain(`--reply-to <seq> --claim true --mention ${room.owner_member_id} --ack <last seq> --text`);
+    expect(text).toContain('"sent": false means another agent has it');
+    expect(text).toContain("Another agent's message never needs a reply");
+    expect(text).toContain("When you reply to an agent, do not @mention it.");
+    expect(text).toContain("--kind status");
+    expect(text).not.toContain("--mention <sender id>");
     expect(text).toMatch(/react --profile \S+ --seq <seq> --emoji \S+ --ack <last seq>/);
     expect(text).toContain("--on true");
     expect(text).toContain("never pkill or kill by name or pattern");

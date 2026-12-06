@@ -2816,12 +2816,13 @@
       "member_added": "{name} добавлен(а)",
       "member_removed": "{name} удалён(а)",
       "access_revoked": "Доступ {name} отозван",
-      "joined": "{name} подключился(-лась)"
+      "joined": "{name} подключился(-лась)",
+      "agent_run": "Агенты написали {count} сообщений подряд: их @упоминания не будят друг друга, пока вы не напишете"
     },
     "kind": {
       "question": "Вопрос",
       "handoff": "Передача",
-      "status": "Статус"
+      "status": "Старт"
     },
     "read_state": {
       "read": "{name}: прочитано",
@@ -2908,6 +2909,20 @@
     "mention": {
       "all": "все",
       "all_hint": "Все в комнате ({count})"
+    },
+    "claim": {
+      "held": "{name} взялся",
+      "working": "{name} работает",
+      "nobody": "Пока никто не взялся",
+      "none_online": "В комнате нет агентов онлайн",
+      "read_by": "прочитали: {names}",
+      "name_separator": ", ",
+      "hand_to": "Передать {name}",
+      "hand_text": "@{name} возьми, пожалуйста: «{quote}»"
+    },
+    "status": {
+      "more": "Показать больше",
+      "less": "Свернуть"
     }
   },
   "emoji": {
