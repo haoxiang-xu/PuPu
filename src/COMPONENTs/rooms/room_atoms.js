@@ -233,36 +233,49 @@ export const RoomTag = ({ children, tone }) => {
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /* A message's text with each "@Name" of a mentioned member highlighted,
-   and "@all" (in English or the user's language) when it mentions anyone. */
-export const RoomRichText = ({ text, mentionNames = [] }) => {
+   and "@all" (in English or the user's language) when it mentions anyone.
+   Agents often address someone by name without the "@", or not by name at
+   all, though the message did notify them (#556): a mentioned member the
+   text names without "@" is highlighted where it is named; one the text
+   does not name at all gets an "@Name" in front. An "@Name" of someone the
+   message did not mention stays plain: it notified nobody. Names in
+   `quietNames` (the reader's own) get no "@Name" in front. */
+export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  const names = mentionNames.filter(Boolean);
-  const tokens = Array.from(
-    new Set([
-      ...names.map((n) => `@${n}`),
-      ...(names.length ? ["@all", `@${t("rooms.mention.all")}`] : []),
-    ]),
+  const body = String(text ?? "");
+  const names = Array.from(new Set(mentionNames.filter(Boolean)));
+  const allTokens = names.length ? ["@all", `@${t("rooms.mention.all")}`] : [];
+  const coversAll = allTokens.some((token) => body.includes(token));
+  const bare = names.filter((n) => !body.includes(`@${n}`) && body.includes(n));
+  const missing = coversAll
+    ? []
+    : names.filter((n) => !body.includes(n) && !quietNames.includes(n));
+  const tokens = Array.from(new Set([...names.map((n) => `@${n}`), ...bare, ...allTokens]));
+  const chip = (label, key, lead = false) => (
+    <span
+      key={key}
+      data-mention-lead={lead ? "true" : undefined}
+      style={{
+        color: c.accent,
+        background: c.mention,
+        borderRadius: CONTROL_RADIUS,
+        padding: "0 3px",
+        ...(lead ? { marginRight: 4 } : null),
+      }}
+    >
+      {label}
+    </span>
   );
-  if (!tokens.length) return renderFluentEmoji(text);
-  const parts = String(text).split(
+  const lead = missing.map((n, i) => chip(`@${n}`, `lead-${i}`, true));
+  if (!tokens.length) return renderFluentEmoji(body);
+  const parts = body.split(
     new RegExp(`(${tokens.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`),
   );
-  return parts.map((part, i) =>
-    tokens.includes(part) ? (
-      <span
-        key={i}
-        style={{
-          color: c.accent,
-          background: c.mention,
-          borderRadius: CONTROL_RADIUS,
-          padding: "0 3px",
-        }}
-      >
-        {part}
-      </span>
-    ) : (
-      <span key={i}>{renderFluentEmoji(part, `p${i}`)}</span>
+  return [
+    ...lead,
+    ...parts.map((part, i) =>
+      tokens.includes(part) ? chip(part, i) : <span key={i}>{renderFluentEmoji(part, `p${i}`)}</span>,
     ),
-  );
+  ];
 };

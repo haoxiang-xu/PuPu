@@ -181,7 +181,7 @@ const StatusText = ({ item }) => {
             : null),
         }}
       >
-        <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+        <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       {long && (
         <button
@@ -256,7 +256,7 @@ const OwnerMessage = ({ item, readCursors, membersById, reacting, claim, noTaker
           overflowWrap: "anywhere",
         }}
       >
-        <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+        <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       </div>
       {slot.chips}
@@ -326,7 +326,7 @@ const MemberMessage = ({ item, reacting }) => {
           <StatusText item={item} />
         ) : (
           <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            <RoomRichText text={item.text} mentionNames={item.mentionNames} />
+            <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
           </div>
         )}
         {slot.chips}

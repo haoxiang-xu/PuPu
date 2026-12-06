@@ -207,6 +207,8 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(text).toContain('"sent": false means another agent has it');
     expect(text).toContain("Another agent's message never needs a reply");
     expect(text).toContain("When you reply to an agent, do not @mention it.");
+    // A --mention notifies; the @Name in the text is what the room shows.
+    expect(text).toContain("@<their display name> in the text so the room shows it.");
     expect(text).toContain("--kind status");
     expect(text).not.toContain("--mention <sender id>");
     expect(text).toMatch(/react --profile \S+ --seq <seq> --emoji \S+ --ack <last seq>/);

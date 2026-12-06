@@ -79,6 +79,7 @@ export const buildTranscript = ({
   const names = buildNameIndex(members, events);
   const byId = Object.fromEntries(members.map((m) => [m.member_id, m]));
   const nameOf = (id) => names[id] || t("rooms.unknown_member");
+  const ownerId = members.find((m) => m.role === "owner")?.member_id || null;
   const items = [];
   let previous = null;
   let run = 0;
@@ -108,6 +109,8 @@ export const buildTranscript = ({
         mentions: Array.isArray(p.mentions) ? p.mentions : [],
         mentionNames: (Array.isArray(p.mentions) ? p.mentions : []).map(nameOf),
         replyTo: Number.isInteger(p.reply_to) ? p.reply_to : null,
+        /* The reader is the owner: an @ of them needs no "@Name" in front. */
+        quietNames: ownerId ? [nameOf(ownerId)] : [],
         createdAt: event.created_at,
         grouped: Boolean(grouped),
       };

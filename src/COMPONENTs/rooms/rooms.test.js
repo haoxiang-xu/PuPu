@@ -1150,3 +1150,30 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     expect(screen.getByTestId("room-message").textContent).toMatch(/Starting/);
   });
 });
+
+describe("mention chips follow who was notified (#556)", () => {
+  const chips = (container) => [...container.querySelectorAll("span[style]")].filter((el) => el.style.borderRadius).map((el) => el.textContent);
+
+  test("a bare name of a mentioned member is highlighted; one never named gets an @ in front", () => {
+    const { container, unmount } = render(<RoomRichText text="Code Owner，请补充进度" mentionNames={["Code Owner"]} />);
+    expect(chips(container)).toEqual(["Code Owner"]);
+    expect(container.querySelector('[data-mention-lead="true"]')).toBeNull();
+    unmount();
+    const lead = render(<RoomRichText text="请补充进度" mentionNames={["Code Owner", "Hao"]} quietNames={["Hao"]} />);
+    expect(chips(lead.container)).toEqual(["@Code Owner"]);
+    expect(lead.container.querySelector('[data-mention-lead="true"]').textContent).toBe("@Code Owner");
+    expect(lead.container.textContent).toBe("@Code Owner请补充进度");
+  });
+
+  test("an @Name of someone the message did not mention stays plain", () => {
+    const { container } = render(<RoomRichText text="我已在消息 48 直接 @Code Owner" mentionNames={["Hao"]} quietNames={["Hao"]} />);
+    expect(chips(container)).toEqual([]);
+    expect(container.textContent).toBe("我已在消息 48 直接 @Code Owner");
+  });
+
+  test("an @all covers everyone it mentioned", () => {
+    const { container } = render(<RoomRichText text="@all go" mentionNames={["Codex", "Claude"]} />);
+    expect(chips(container)).toEqual(["@all"]);
+  });
+});
+
