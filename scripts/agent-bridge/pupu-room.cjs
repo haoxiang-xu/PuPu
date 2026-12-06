@@ -1,0 +1,543 @@
+#!/usr/bin/env node
+// PuPu Agent Bridge v1 reference client (#556). Zero dependencies.
+//
+// An agent running on the same machine as PuPu uses this to pair with a room
+// invite and then read, post, acknowledge and report presence. The credential
+// returned by pairing is stored in a private profile file (0600) and is never
+// printed. Every command prints one JSON object on stdout; failures print a
+// JSON error on stderr and exit with status 1.
+
+"use strict";
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const http = require("http");
+const crypto = require("crypto");
+// The skill text lives with the Bridge, so PuPu and this client agree.
+const skill = require("../../electron/main/services/room/agent_skill.js");
+
+const BASE_PATH = "/agent-bridge/v1";
+const CLIENT_VERSION = "1.0.0";
+const PROTOCOL = "pupu.agent-bridge";
+const VERSION = 1;
+
+const USAGE = `Usage: pupu-room <command> [options]
+
+Commands:
+  hello      --endpoint URL
+  pair       --endpoint URL --code CODE --profile NAME [--name CLIENT] [--platform P]
+             [--replace true]
+  whoami     --profile NAME
+  members    --profile NAME
+  read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
+             [--heartbeat false]
+  send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
+             [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
+             [--claim true]
+  ack        --profile NAME --cursor N
+  react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
+  claim      --profile NAME --seq N [--on true|false] [--ack N]
+  typing     --profile NAME --on true|false
+  skill      [--out PATH] [--profile NAME]
+  onboard    --profile NAME --step login_item --choice installed|declined
+  presence   --profile NAME [--state online|idle]
+  disconnect --profile NAME
+
+claim takes on owner message N (one that mentions nobody, or every agent):
+the first claimant gets "granted": true, later ones are told the holder.
+--on false lets it go. send --claim true claims its --reply-to first and
+posts only if the claim is granted (or the message needs no claim, such as
+one that @mentions you by name); otherwise it returns "sent": false and
+still acks.
+
+react adds (or with --on false removes) one emoji on message N. typing
+--on true shows "writing a reply" in the room for about 8 seconds; renew it
+while you work. Posting a message clears it.
+
+skill prints the pupu-room skill (how to behave in a room); with --out it
+saves it there and, with --profile, reports the saved version to the room.
+onboard reports the answer to the login-item question. read --heartbeat
+false (a closed session's login waiter) reads without looking present.
+
+read never advances your cursor; ack only what you fully handled. send and
+react take --ack N to ack in the same command once they succeed; a failed
+ack is reported under "ack" and does not undo the send. Reuse the same
+--client-message-id when retrying a send whose response was lost.
+Profiles live in $PUPU_AGENT_BRIDGE_HOME or ~/.pupu/agent-bridge.`;
+
+class CliError extends Error {
+  constructor(code, message, extra = {}) {
+    super(message);
+    this.code = code;
+    Object.assign(this, extra);
+  }
+}
+
+const parseArgs = (argv) => {
+  const [command, ...rest] = argv;
+  const options = { mention: [] };
+  for (let i = 0; i < rest.length; i += 1) {
+    const token = rest[i];
+    if (!token.startsWith("--")) {
+      throw new CliError("usage", `Unexpected argument "${token}"`);
+    }
+    const key = token.slice(2);
+    const value = rest[i + 1];
+    if (value === undefined || value.startsWith("--")) {
+      throw new CliError("usage", `Option --${key} needs a value`);
+    }
+    i += 1;
+    if (key === "mention") options.mention.push(value);
+    else options[key] = value;
+  }
+  return { command, options };
+};
+
+const homeDir = () =>
+  process.env.PUPU_AGENT_BRIDGE_HOME ||
+  path.join(os.homedir(), ".pupu", "agent-bridge");
+
+const profilePath = (name) => {
+  if (typeof name !== "string" || !/^[A-Za-z0-9._-]{1,64}$/.test(name)) {
+    throw new CliError("usage", "--profile must be 1-64 chars of [A-Za-z0-9._-]");
+  }
+  return path.join(homeDir(), "profiles", `${name}.json`);
+};
+
+const loadProfile = (name) => {
+  const file = profilePath(name);
+  if (!fs.existsSync(file)) {
+    throw new CliError("profile_not_found", `No profile "${name}". Pair first.`);
+  }
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+};
+
+const saveProfile = (name, profile) => {
+  const file = profilePath(name);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(profile, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+};
+
+const normalizeEndpoint = (raw) => {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch (_error) {
+    throw new CliError("usage", "--endpoint must be a URL like http://127.0.0.1:PORT");
+  }
+  // Every request (and the credential it carries) goes only to the literal
+  // IPv4 loopback address PuPu binds. "localhost" is refused: name
+  // resolution (a hosts file, IPv6 ::1) could send the credential elsewhere.
+  // The endpoint may come from a file (a profile or the discovery file), so
+  // this check is what keeps file contents from steering the request.
+  if (
+    url.protocol !== "http:" ||
+    url.hostname !== "127.0.0.1" ||
+    !url.port ||
+    url.username ||
+    url.password
+  ) {
+    throw new CliError("usage", "The Agent Bridge is loopback-only (http://127.0.0.1:PORT)");
+  }
+  return `http://127.0.0.1:${url.port}${BASE_PATH}`;
+};
+
+const request = (endpoint, method, route, { body, credential, query } = {}) =>
+  new Promise((resolve, reject) => {
+    const url = new URL(`${endpoint}${route}`);
+    for (const [key, value] of Object.entries(query || {})) {
+      if (value !== undefined) url.searchParams.set(key, String(value));
+    }
+    const payload = body === undefined ? null : JSON.stringify(body);
+    const headers = { "Agent-Bridge-Version": String(VERSION) };
+    if (payload !== null) {
+      headers["Content-Type"] = "application/json";
+      headers["Content-Length"] = Buffer.byteLength(payload);
+    }
+    if (credential) headers.Authorization = `Bearer ${credential}`;
+    const req = http.request(
+      url,
+      // One-shot CLI: no keep-alive pool holding the process (or PuPu) open.
+      { method, headers, timeout: 40000, agent: false },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          let parsed;
+          try {
+            parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+          } catch (_error) {
+            reject(new CliError("bad_response", `Non-JSON response (HTTP ${res.statusCode})`));
+            return;
+          }
+          if (parsed && parsed.ok === true) {
+            delete parsed.ok;
+            resolve(parsed);
+          } else {
+            const error = parsed?.error || {};
+            reject(
+              new CliError(error.code || "request_failed", error.message || "Request failed", {
+                status: res.statusCode,
+              }),
+            );
+          }
+        });
+      },
+    );
+    req.on("timeout", () => req.destroy(new CliError("timeout", "Request timed out")));
+    req.on("error", (error) =>
+      reject(
+        error instanceof CliError
+          ? error
+          : new CliError(error.code === "ECONNREFUSED" ? "bridge_unreachable" : "network_error", error.message),
+      ),
+    );
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+
+// PuPu may pick a new port after a restart. Before sending a credential the
+// client resolves the CURRENT endpoint from the discovery file PuPu writes
+// (path returned at pairing; it holds no secret and is removed when the
+// bridge stops). A credential is therefore never sent to a stale port that
+// another program may have taken.
+const resolveEndpoint = (profileName, profile) => {
+  if (!profile.discovery) return profile.endpoint;
+  let discovered;
+  try {
+    discovered = JSON.parse(fs.readFileSync(profile.discovery, "utf8"));
+  } catch (_error) {
+    throw new CliError(
+      "bridge_unreachable",
+      "PuPu's Agent Bridge is not running (open PuPu and enable the Agent Bridge)",
+    );
+  }
+  if (discovered.protocol !== PROTOCOL || !discovered.versions?.includes(VERSION)) {
+    throw new CliError("unsupported_version", "PuPu's Agent Bridge does not speak v1");
+  }
+  const endpoint = normalizeEndpoint(discovered.endpoint);
+  if (endpoint !== profile.endpoint) {
+    saveProfile(profileName, { ...profile, endpoint });
+  }
+  return endpoint;
+};
+
+const withRediscovery = async (profileName, profile, fn) =>
+  fn(resolveEndpoint(profileName, profile));
+
+const requireOption = (options, key) => {
+  if (options[key] === undefined) throw new CliError("usage", `Missing --${key}`);
+  return options[key];
+};
+
+const integerOption = (options, key) => {
+  if (options[key] === undefined) return undefined;
+  if (!/^\d+$/.test(options[key])) {
+    throw new CliError("usage", `--${key} must be a non-negative integer`);
+  }
+  return Number(options[key]);
+};
+
+const booleanOption = (options, key, fallback) => {
+  if (options[key] === undefined) return fallback;
+  if (options[key] !== "true" && options[key] !== "false") {
+    throw new CliError("usage", `--${key} must be true or false`);
+  }
+  return options[key] === "true";
+};
+
+/* --ack N on send/react: ack after the main call succeeded. The main call's
+   result stands either way; the ack's outcome is reported beside it. */
+const ackAfter = async (options, profileName, profile, result) => {
+  const cursor = integerOption(options, "ack");
+  if (cursor === undefined) return result;
+  try {
+    const acked = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
+        credential: profile.credential,
+        body: { cursor },
+      }),
+    );
+    return { ...result, ack: { ok: true, ...acked } };
+  } catch (error) {
+    return { ...result, ack: { ok: false, error: { code: error.code || "error", message: error.message } } };
+  }
+};
+
+const commands = {
+  async hello(options) {
+    const endpoint = normalizeEndpoint(requireOption(options, "endpoint"));
+    return request(endpoint, "GET", "/hello");
+  },
+
+  async pair(options) {
+    const endpoint = normalizeEndpoint(requireOption(options, "endpoint"));
+    const code = requireOption(options, "code");
+    const profileName = requireOption(options, "profile");
+    const file = profilePath(profileName);
+    // --replace true: an update invite for a member that already paired
+    // here. The old profile is overwritten only once the new pairing has
+    // succeeded, so a failed pair leaves it as it was.
+    const replace = booleanOption(options, "replace", false);
+    const existed = fs.existsSync(file);
+    if (existed && !replace) {
+      throw new CliError(
+        "profile_exists",
+        `Profile "${profileName}" already exists. Pass --replace true to update it with a new invite.`,
+      );
+    }
+    const hello = await request(endpoint, "GET", "/hello");
+    if (hello.protocol !== PROTOCOL || !hello.versions?.includes(VERSION)) {
+      throw new CliError(
+        "unsupported_version",
+        `Server speaks ${hello.protocol} ${JSON.stringify(hello.versions)}; this client needs v${VERSION}`,
+      );
+    }
+    const result = await request(endpoint, "POST", "/pair", {
+      body: {
+        code,
+        connector: {
+          id: crypto.randomUUID(),
+          name: options.name || "pupu-room reference client",
+          // Which agent client this is (claude-code, codex, ...), shown as
+          // the member's tag. Claude Code sets CLAUDECODE=1 for its commands.
+          platform:
+            options.platform || (process.env.CLAUDECODE === "1" ? "claude-code" : undefined),
+          version: CLIENT_VERSION,
+        },
+      },
+    });
+    saveProfile(profileName, {
+      endpoint,
+      credential: result.credential,
+      room_id: result.room.room_id,
+      member_id: result.member.member_id,
+      discovery: result.discovery || null,
+      paired_at: new Date().toISOString(),
+    });
+    // The credential is deliberately omitted from output.
+    return {
+      paired: true,
+      ...(existed ? { replaced: true } : {}),
+      profile: profileName,
+      room: result.room,
+      member: result.member,
+      operations: result.operations,
+    };
+  },
+
+  async whoami(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", "/me", { credential: profile.credential }),
+    );
+  },
+
+  async members(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", `/rooms/${profile.room_id}/members`, {
+        credential: profile.credential,
+      }),
+    );
+  },
+
+  async read(options, profileName, profile) {
+    const query = {
+      after: integerOption(options, "after"),
+      limit: integerOption(options, "limit"),
+      wait: integerOption(options, "wait"),
+      heartbeat: booleanOption(options, "heartbeat", true) ? undefined : 0,
+    };
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", `/rooms/${profile.room_id}/events`, {
+        credential: profile.credential,
+        query,
+      }),
+    );
+  },
+
+  async send(options, profileName, profile) {
+    if ((options.text === undefined) === (options.file === undefined)) {
+      throw new CliError("usage", "Use exactly one of --text or --file");
+    }
+    const text =
+      options.text !== undefined ? options.text : fs.readFileSync(options.file, "utf8");
+    const clientMessageId = options["client-message-id"] || `cli-${crypto.randomUUID()}`;
+    const body = { client_message_id: clientMessageId, text };
+    if (options.kind !== undefined) body.kind = options.kind;
+    const replyTo = integerOption(options, "reply-to");
+    if (replyTo !== undefined) body.reply_to = replyTo;
+    if (options.mention.length) body.mentions = options.mention;
+    let claim;
+    if (booleanOption(options, "claim", false)) {
+      if (replyTo === undefined) throw new CliError("usage", "--claim needs --reply-to");
+      try {
+        claim = (
+          await withRediscovery(profileName, profile, (endpoint) =>
+            request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+              credential: profile.credential,
+              body: { seq: replyTo },
+            }),
+          )
+        ).claim;
+      } catch (error) {
+        // A message that names its answerers needs no claim: just send.
+        if (error.code !== "invalid_target") throw error;
+        claim = { target_seq: replyTo, granted: null, needed: false };
+      }
+      if (claim.granted === false) {
+        return ackAfter(options, profileName, profile, { sent: false, claim });
+      }
+    }
+    const posted = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/messages`, {
+        credential: profile.credential,
+        body,
+      }),
+    );
+    const result = { ...posted, client_message_id: clientMessageId };
+    if (claim) Object.assign(result, { sent: true, claim });
+    return ackAfter(options, profileName, profile, result);
+  },
+
+  async ack(options, profileName, profile) {
+    const cursor = integerOption(options, "cursor");
+    if (cursor === undefined) throw new CliError("usage", "Missing --cursor");
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
+        credential: profile.credential,
+        body: { cursor },
+      }),
+    );
+  },
+
+  async react(options, profileName, profile) {
+    const seq = integerOption(options, "seq");
+    if (seq === undefined) throw new CliError("usage", "Missing --seq");
+    const emoji = requireOption(options, "emoji");
+    const on = booleanOption(options, "on", true);
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/reactions`, {
+        credential: profile.credential,
+        body: { seq, emoji, on },
+      }),
+    );
+    return ackAfter(options, profileName, profile, result);
+  },
+
+  async claim(options, profileName, profile) {
+    const seq = integerOption(options, "seq");
+    if (seq === undefined) throw new CliError("usage", "Missing --seq");
+    const body = { seq };
+    if (options.on !== undefined) body.on = booleanOption(options, "on", true);
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+        credential: profile.credential,
+        body,
+      }),
+    );
+    return ackAfter(options, profileName, profile, result);
+  },
+
+  /* The skill text, or saved to --out (with --profile, also reported to
+     the room as onboarding's skill_saved). Written whole or not at all. */
+  async skill(options) {
+    const content = skill.renderSkill({ client: `node "${path.resolve(__filename)}"` });
+    if (options.out === undefined) {
+      return { name: skill.SKILL_NAME, version: skill.SKILL_VERSION, content };
+    }
+    const out = path.resolve(options.out);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    const tmp = `${out}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, content, { mode: 0o644 });
+    fs.renameSync(tmp, out);
+    const result = {
+      saved: true,
+      name: skill.SKILL_NAME,
+      version: skill.SKILL_VERSION,
+      path: out,
+      sha256: crypto.createHash("sha256").update(content).digest("hex"),
+    };
+    if (options.profile === undefined) return result;
+    const profile = loadProfile(options.profile);
+    try {
+      const reported = await withRediscovery(options.profile, profile, (endpoint) =>
+        request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+          credential: profile.credential,
+          body: { step: "skill_saved", version: skill.SKILL_VERSION },
+        }),
+      );
+      return { ...result, reported: { ok: true, ...reported } };
+    } catch (error) {
+      return { ...result, reported: { ok: false, error: { code: error.code || "error", message: error.message } } };
+    }
+  },
+
+  async onboard(options, profileName, profile) {
+    const step = requireOption(options, "step");
+    if (step !== "login_item") {
+      throw new CliError("usage", "--step must be login_item (skill --out reports the skill)");
+    }
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+        credential: profile.credential,
+        body: { step, choice: requireOption(options, "choice") },
+      }),
+    );
+  },
+
+  async typing(options, profileName, profile) {
+    if (options.on === undefined) throw new CliError("usage", "Missing --on");
+    const on = booleanOption(options, "on", true);
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", `/rooms/${profile.room_id}/typing`, {
+        credential: profile.credential,
+        body: { on },
+      }),
+    );
+  },
+
+  async presence(options, profileName, profile) {
+    const body = options.state === undefined ? {} : { state: options.state };
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", "/presence", { credential: profile.credential, body }),
+    );
+  },
+
+  async disconnect(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", "/disconnect", { credential: profile.credential, body: {} }),
+    );
+  },
+};
+
+const PROFILE_FREE = new Set(["hello", "pair", "skill"]);
+
+const run = async (argv) => {
+  const { command, options } = parseArgs(argv);
+  if (!command || command === "help" || command === "--help") {
+    return { usage: USAGE };
+  }
+  const handler = commands[command];
+  if (!handler) throw new CliError("usage", `Unknown command "${command}"\n\n${USAGE}`);
+  if (PROFILE_FREE.has(command)) return handler(options);
+  const profileName = requireOption(options, "profile");
+  return handler(options, profileName, loadProfile(profileName));
+};
+
+if (require.main === module) {
+  run(process.argv.slice(2))
+    .then((result) => {
+      process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    })
+    .catch((error) => {
+      process.stderr.write(
+        `${JSON.stringify({ ok: false, error: { code: error.code || "error", message: error.message } })}\n`,
+      );
+      process.exitCode = 1;
+    });
+}
+
+module.exports = { run, normalizeEndpoint };

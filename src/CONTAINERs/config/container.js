@@ -16,6 +16,9 @@ import SideMenu from "../../COMPONENTs/side-menu/side_menu";
 import InitSetupModal from "../../COMPONENTs/init-setup/init_setup_modal";
 import AgentsWorkspaceHost from "../../COMPONENTs/agents/agents_workspace_host";
 import AgentsDetailHost from "../../COMPONENTs/agents/agents_detail_host";
+import RoomWorkspaceHost, {
+  ChatSurface,
+} from "../../COMPONENTs/rooms/room_workspace_host";
 import {
   readSideMenuWidth,
   writeSideMenuWidthVar,
@@ -609,16 +612,9 @@ const ConfigContainer = ({ children }) => {
               {/* The chat stays mounted under the Agents workspace, so a
                   stream in flight and the draft in the input survive a trip
                   to the builder and back. */}
-              <div
-                aria-hidden={appMode === "agents" ? true : undefined}
-                style={{
-                  position: "absolute",
-                  inset: 0,
-                  visibility: appMode === "agents" ? "hidden" : "visible",
-                }}
-              >
-                {children}
-              </div>
+              <ChatSurface appMode={appMode}>{children}</ChatSurface>
+              {/* A chat room (#556) shows in the chat's place. */}
+              <RoomWorkspaceHost />
               <AgentsWorkspaceHost />
             </div>
             <SideMenu />

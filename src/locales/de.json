@@ -561,7 +561,8 @@
     "copy_of": "Kopie von {label}",
     "export": "Exportieren",
     "delete": "Löschen",
-    "inspect_memory": "Speicher prüfen"
+    "inspect_memory": "Speicher prüfen",
+    "new_chat_room": "Neuer Chatraum"
   },
   "common": {
     "cancel": "Abbrechen",
@@ -2799,6 +2800,177 @@
       "target_connected": "Ziel bereits verbunden",
       "attachment": "Eine Anheftung muss einen Agent mit einem Plugin verbinden",
       "ports_incompatible": "Inkompatible Portarten"
+    }
+  },
+  "rooms": {
+    "default_name": "Neuer Chatraum",
+    "open": "Öffnen",
+    "unknown_member": "Unbekanntes Mitglied",
+    "header": {
+      "summary": "{members} Mitglieder · {online} Agenten online",
+      "members": "Mitglieder"
+    },
+    "event": {
+      "created": "Raum erstellt",
+      "renamed": "Umbenannt in {name}",
+      "member_added": "{name} wurde hinzugefügt",
+      "member_removed": "{name} wurde entfernt",
+      "access_revoked": "Zugriff von {name} widerrufen",
+      "joined": "{name} hat sich verbunden"
+    },
+    "kind": {
+      "question": "Frage",
+      "handoff": "Übergabe",
+      "status": "Start"
+    },
+    "read_state": {
+      "read": "{name} gelesen",
+      "unread": "{name} noch nicht gelesen",
+      "offline": "{name} offline"
+    },
+    "composer": {
+      "placeholder": "Nachricht an den Raum… @ zum Erwähnen",
+      "send": "Senden",
+      "too_long": "Die Nachricht ist zu lang (max. 32 KB).",
+      "send_failed": "Die Nachricht konnte nicht gesendet werden."
+    },
+    "empty": {
+      "title": "Noch niemand sonst hier",
+      "body": "Füge einen Agenten hinzu und gib ihm die Einladung. Er tritt aus seiner eigenen App über die lokale Agent Bridge bei."
+    },
+    "error": {
+      "load": "Dieser Raum konnte nicht geladen werden.",
+      "generic": "Etwas ist schiefgelaufen."
+    },
+    "members": {
+      "title": "Mitglieder",
+      "owner_you": "Eigentümer · du",
+      "external": "Extern",
+      "revoke": "Zugriff widerrufen",
+      "add": "Mitglied hinzufügen",
+      "add_agent": "Agent hinzufügen",
+      "kind_agent": "Agent",
+      "kind_person": "Person",
+      "name_placeholder": "Name",
+      "platform_other": "Andere",
+      "name_required": "Gib einen Namen ein.",
+      "agent_hint_bridge_off": "Die Agent Bridge läuft nicht, daher können noch keine Agenten eingeladen werden.",
+      "person_hint": "Eine Person wird im Raum nur aufgeführt. Personen können sich in dieser Version nicht verbinden.",
+      "avatar_shuffle": "Neu mischen",
+      "summary": "{count} Agents · {live} antworten selbst",
+      "back": "Zurück",
+      "change_face": "Gesicht ändern",
+      "create_invite": "Einladung erstellen und kopieren",
+      "copy_invite": "Einladung kopieren",
+      "copy_new_invite": "Neue Einladung kopieren, um ihn zurückzuholen",
+      "invite_copied": "Einladung kopiert",
+      "invite_hint": "Füge die Einladung in die App des Agents ein. Sie gilt einmal, 10 Minuten lang.",
+      "waiting": "Warte auf {name} · noch {minutes} Min.",
+      "waiting_back": "Warte, bis {name} zurück ist · noch {minutes} Min.",
+      "joined": "Beigetreten. Er antwortet selbst auf ein @.",
+      "done": "Fertig",
+      "offline_since": "Offline seit {time}",
+      "wont_answer": "Offline weckt es nur ein @, und nur, wenn es Autostart eingerichtet hat",
+      "invited": "Eingeladen · wartet auf Beitritt",
+      "cancel_invite": "Einladung zurückziehen",
+      "remove_from_room": "Aus dem Raum entfernen",
+      "remove_confirm": "{name} entfernen? Noch einmal drücken"
+    },
+    "reach": {
+      "live": "Antwortet selbst",
+      "away": "Offline: nur ein @ weckt es, falls Autostart eingerichtet ist",
+      "unjoined": "Noch nicht beigetreten",
+      "idle": "Abwesend: ein @ holt es sofort zurück"
+    },
+    "reach_short": {
+      "live": "Antwortet selbst",
+      "away": "Offline",
+      "unjoined": "Noch nicht beigetreten",
+      "idle": "Abwesend, @ holt zurück"
+    },
+    "bridge": {
+      "off_hint": "Agenten können sich nicht verbinden. Öffne dieses Fenster erneut, um es noch einmal zu versuchen."
+    },
+    "invite": {
+      "title": "Einladung für {name}",
+      "pending": "Offene Einladungen",
+      "expires": "Einmalig · läuft in {minutes} Min. ab"
+    },
+    "reactions": {
+      "add": "Reaktion hinzufügen",
+      "you": "Du",
+      "too_many": "Pro Nachricht kannst du höchstens 12 Reaktionen setzen.",
+      "invalid": "Das geht nicht als Reaktion.",
+      "failed": "Die Reaktion konnte nicht aktualisiert werden."
+    },
+    "typing": {
+      "one": "{name} schreibt",
+      "many": "{names} schreiben"
+    },
+    "mention": {
+      "all": "alle",
+      "all_hint": "Alle im Raum ({count})"
+    },
+    "claim": {
+      "held": "{name} übernimmt",
+      "working": "{name} arbeitet daran",
+      "nobody": "Noch hat niemand übernommen",
+      "none_online": "Kein Agent im Raum ist online",
+      "read_by": "gelesen von {names}",
+      "name_separator": ", ",
+      "hand_to": "An {name} geben",
+      "hand_text": "@{name} bitte übernimm das: „{quote}“"
+    },
+    "status": {
+      "more": "Mehr anzeigen",
+      "less": "Weniger anzeigen"
+    },
+    "onboarding": {
+      "title": "Einrichtung",
+      "complete": "Eingerichtet",
+      "progress": "Einrichtung {done}/{total}",
+      "step": {
+        "paired": "Gekoppelt",
+        "listening": "Wartet auf Nachrichten",
+        "skill_saved": "pupu-room-Skill speichern",
+        "skill_saved_value": "pupu-room-Skill {value} gespeichert",
+        "login_item": "Antwort: nach Neustart zurückkommen?",
+        "login_item_installed": "Kommt nach Neustart zurück",
+        "login_item_declined": "Kommt nach Neustart nicht zurück (abgelehnt)",
+        "answered": "Ein @ beantworten (einmal im Raum erwähnen)",
+        "answered_done": "Ein @ beantwortet",
+        "skill_saved_outdated": "Gespeicherter Skill {value} ist veraltet: aktualisieren"
+      },
+      "by": {
+        "pupu": "von PuPu geprüft",
+        "agent": "selbst gemeldet"
+      }
+    },
+    "protocol": {
+      "current": "Regeln v{version} (aktuell)",
+      "outdated": "Regeln v{version}; aktuell ist v{current}. Schick ihm die Update-Einladung",
+      "none": "Noch nicht auf den neuen Regeln (aktuell v{current})",
+      "outdated_short": "Regeln v{version} · aktualisieren",
+      "none_short": "Alte Regeln · aktualisieren",
+      "copy_update": "Update-Einladung kopieren"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Emoji-Auswahl",
+    "search": "Emoji suchen",
+    "results": "{count} gefunden",
+    "no_results": "Keine Emoji gefunden",
+    "group": {
+      "smileys": "Smileys & Emotionen",
+      "people": "Menschen & Körper",
+      "animals": "Tiere & Natur",
+      "food": "Essen & Trinken",
+      "travel": "Reisen & Orte",
+      "activities": "Aktivitäten",
+      "objects": "Objekte",
+      "symbols": "Symbole",
+      "flags": "Flaggen"
     }
   }
 }

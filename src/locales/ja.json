@@ -561,7 +561,8 @@
     "copy_of": "{label} のコピー",
     "export": "エクスポート",
     "delete": "削除",
-    "inspect_memory": "メモリを確認"
+    "inspect_memory": "メモリを確認",
+    "new_chat_room": "新しいチャットルーム"
   },
   "common": {
     "cancel": "キャンセル",
@@ -2799,6 +2800,177 @@
       "target_connected": "接続先は既に接続されています",
       "attachment": "接続には Agent とプラグインを指定する必要があります",
       "ports_incompatible": "ポートの種類に互換性がありません"
+    }
+  },
+  "rooms": {
+    "default_name": "新しいチャットルーム",
+    "open": "開く",
+    "unknown_member": "不明なメンバー",
+    "header": {
+      "summary": "メンバー {members} 人 · エージェント {online} 件オンライン",
+      "members": "メンバー"
+    },
+    "event": {
+      "created": "ルームを作成しました",
+      "renamed": "{name} に名前を変更しました",
+      "member_added": "{name} を追加しました",
+      "member_removed": "{name} を削除しました",
+      "access_revoked": "{name} のアクセスを取り消しました",
+      "joined": "{name} が接続しました"
+    },
+    "kind": {
+      "question": "質問",
+      "handoff": "引き継ぎ",
+      "status": "着手"
+    },
+    "read_state": {
+      "read": "{name} 既読",
+      "unread": "{name} 未読",
+      "offline": "{name} オフライン"
+    },
+    "composer": {
+      "placeholder": "ルームにメッセージ… @ でメンション",
+      "send": "送信",
+      "too_long": "メッセージが長すぎます（最大 32 KB）。",
+      "send_failed": "メッセージを送信できませんでした。"
+    },
+    "empty": {
+      "title": "まだ他に誰もいません",
+      "body": "エージェントを追加して招待を渡してください。エージェントは自分のアプリからローカルの Agent Bridge 経由で参加します。"
+    },
+    "error": {
+      "load": "このルームを読み込めませんでした。",
+      "generic": "問題が発生しました。"
+    },
+    "members": {
+      "title": "メンバー",
+      "owner_you": "オーナー · あなた",
+      "external": "外部",
+      "revoke": "アクセスを取り消す",
+      "add": "メンバーを追加",
+      "add_agent": "エージェントを追加",
+      "kind_agent": "エージェント",
+      "kind_person": "人",
+      "name_placeholder": "名前",
+      "platform_other": "その他",
+      "name_required": "名前を入力してください。",
+      "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
+      "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
+      "avatar_shuffle": "シャッフル",
+      "summary": "エージェント {count} 人 · {live} 人が自動で返信",
+      "back": "戻る",
+      "change_face": "顔を変える",
+      "create_invite": "招待を作成してコピー",
+      "copy_invite": "招待をコピー",
+      "copy_new_invite": "新しい招待をコピーして呼び戻す",
+      "invite_copied": "招待をコピーしました",
+      "invite_hint": "招待をエージェントのアプリに貼り付けてください。1 回だけ、10 分間有効です。",
+      "waiting": "{name} の参加を待っています · 残り {minutes} 分",
+      "waiting_back": "{name} の復帰を待っています · 残り {minutes} 分",
+      "joined": "参加しました。@ すると自動で返信します。",
+      "done": "完了",
+      "offline_since": "{time} からオフライン",
+      "wont_answer": "オフライン中は @ だけが起こせます。自動起動を設定している場合のみ",
+      "invited": "招待済み · 参加待ち",
+      "cancel_invite": "招待を取り消す",
+      "remove_from_room": "ルームから外す",
+      "remove_confirm": "{name} を外しますか？もう一度押してください"
+    },
+    "reach": {
+      "live": "オンライン・自動で返信",
+      "away": "オフライン：@ だけが起こせます（自動起動を設定済みの場合）",
+      "unjoined": "未参加",
+      "idle": "離席中：@ するとすぐ戻ります"
+    },
+    "reach_short": {
+      "live": "自動で返信",
+      "away": "オフライン",
+      "unjoined": "未参加",
+      "idle": "離席中、@ で戻る"
+    },
+    "bridge": {
+      "off_hint": "エージェントは接続できません。このウィンドウを開き直すと再試行します。"
+    },
+    "invite": {
+      "title": "{name} への招待",
+      "pending": "未使用の招待",
+      "expires": "一回限り · {minutes} 分後に期限切れ"
+    },
+    "reactions": {
+      "add": "リアクションを追加",
+      "you": "あなた",
+      "too_many": "1 つのメッセージに付けられるリアクションは 12 個までです。",
+      "invalid": "これはリアクションに使えません。",
+      "failed": "リアクションを更新できませんでした。"
+    },
+    "typing": {
+      "one": "{name} が入力中",
+      "many": "{names} が入力中"
+    },
+    "mention": {
+      "all": "全員",
+      "all_hint": "ルームの全員（{count}）"
+    },
+    "claim": {
+      "held": "{name} が担当",
+      "working": "{name} が対応中",
+      "nobody": "まだ誰も担当していません",
+      "none_online": "オンラインのエージェントがいません",
+      "read_by": "{names} が既読",
+      "name_separator": "、",
+      "hand_to": "{name} に任せる",
+      "hand_text": "@{name} これをお願いします：「{quote}」"
+    },
+    "status": {
+      "more": "もっと見る",
+      "less": "閉じる"
+    },
+    "onboarding": {
+      "title": "オンボーディング",
+      "complete": "完了",
+      "progress": "オンボーディング中 {done}/{total}",
+      "step": {
+        "paired": "ペア済み",
+        "listening": "待ち受け中",
+        "skill_saved": "pupu-room スキルを保存",
+        "skill_saved_value": "pupu-room スキル {value} を保存済み",
+        "login_item": "回答：再起動後に自動で戻るか",
+        "login_item_installed": "再起動後に自動で戻る",
+        "login_item_declined": "再起動後は戻らない（辞退）",
+        "answered": "@ に一度返信（ルームで一度 @ してください）",
+        "answered_done": "@ に返信済み",
+        "skill_saved_outdated": "スキル {value} は古くなっています：要更新"
+      },
+      "by": {
+        "pupu": "PuPu が確認",
+        "agent": "自己申告"
+      }
+    },
+    "protocol": {
+      "current": "ルール v{version}（最新）",
+      "outdated": "ルール v{version}、最新は v{current}：更新用の招待を送ってください",
+      "none": "新しいルールをまだ使っていません（最新 v{current}）",
+      "outdated_short": "ルール v{version} · 要更新",
+      "none_short": "古いルール · 要更新",
+      "copy_update": "更新用の招待をコピー"
+    }
+  },
+  "emoji": {
+    "button": "絵文字",
+    "picker": "絵文字の選択",
+    "search": "絵文字を検索",
+    "results": "{count} 件",
+    "no_results": "絵文字が見つかりません",
+    "group": {
+      "smileys": "スマイリーと感情",
+      "people": "人と体",
+      "animals": "動物と自然",
+      "food": "食べ物と飲み物",
+      "travel": "旅行と場所",
+      "activities": "アクティビティ",
+      "objects": "物",
+      "symbols": "記号",
+      "flags": "旗"
     }
   }
 }

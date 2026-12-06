@@ -271,19 +271,34 @@ function collectVendored() {
     "computer_control",
     "CLICK3_NOTICE.md",
   );
+  const entries = [];
   if (!fs.existsSync(noticePath)) {
     problems.push("[vendored] clickclickclick notice file is missing");
-    return [];
-  }
-  return [
-    {
+  } else {
+    entries.push({
       id: "instavm/clickclickclick@e4ce8f958b4d7748a95af6d7201d1fa12ca5d2cb",
       license: "MIT",
       publisher: "Checksum Labs, Inc",
       text: fs.readFileSync(noticePath, "utf8").trim(),
       sourceOffer: "",
-    },
-  ];
+    });
+  }
+  // The chat room's emoji pictures (public/emoji/fluent3d/), resized from
+  // the 3D set by scripts/fluent-emoji/build_fluent_emoji.py.
+  const fluentLicense = path.join(root, "public", "emoji", "fluent3d", "LICENSE.txt");
+  const fluentIndex = path.join(root, "src", "COMPONENTs", "emoji", "fluent_emoji_index.json");
+  if (!fs.existsSync(fluentLicense) || !fs.existsSync(fluentIndex)) {
+    problems.push("[vendored] fluentui-emoji license or index is missing");
+  } else {
+    entries.push({
+      id: JSON.parse(fs.readFileSync(fluentIndex, "utf8")).source,
+      license: "MIT",
+      publisher: "Microsoft Corporation",
+      text: fs.readFileSync(fluentLicense, "utf8").trim(),
+      sourceOffer: "",
+    });
+  }
+  return entries;
 }
 
 function collectBundledMcpRuntimes({

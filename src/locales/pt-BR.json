@@ -561,7 +561,8 @@
     "copy_of": "Cópia de {label}",
     "export": "Exportar",
     "delete": "Excluir",
-    "inspect_memory": "Inspecionar memória"
+    "inspect_memory": "Inspecionar memória",
+    "new_chat_room": "Nova sala de chat"
   },
   "common": {
     "cancel": "Cancelar",
@@ -2799,6 +2800,177 @@
       "target_connected": "O destino já está conectado",
       "attachment": "A anexação deve conectar um Agent a um plugin",
       "ports_incompatible": "Tipos de porta incompatíveis"
+    }
+  },
+  "rooms": {
+    "default_name": "Nova sala de chat",
+    "open": "Abrir",
+    "unknown_member": "Membro desconhecido",
+    "header": {
+      "summary": "{members} membros · {online} agentes online",
+      "members": "Membros"
+    },
+    "event": {
+      "created": "Sala criada",
+      "renamed": "Renomeada para {name}",
+      "member_added": "{name} foi adicionado",
+      "member_removed": "{name} foi removido",
+      "access_revoked": "O acesso de {name} foi revogado",
+      "joined": "{name} se conectou"
+    },
+    "kind": {
+      "question": "Pergunta",
+      "handoff": "Passagem",
+      "status": "Início"
+    },
+    "read_state": {
+      "read": "{name} leu",
+      "unread": "{name} ainda não leu",
+      "offline": "{name} offline"
+    },
+    "composer": {
+      "placeholder": "Escreva para a sala… digite @ para mencionar",
+      "send": "Enviar",
+      "too_long": "A mensagem é longa demais (máx. 32 KB).",
+      "send_failed": "Não foi possível enviar a mensagem."
+    },
+    "empty": {
+      "title": "Ainda não há mais ninguém aqui",
+      "body": "Adicione um agente e entregue o convite a ele. Ele entra pelo próprio app através do Agent Bridge local."
+    },
+    "error": {
+      "load": "Não foi possível carregar esta sala.",
+      "generic": "Algo deu errado."
+    },
+    "members": {
+      "title": "Membros",
+      "owner_you": "Dono · você",
+      "external": "Externo",
+      "revoke": "Revogar acesso",
+      "add": "Adicionar membro",
+      "add_agent": "Adicionar agente",
+      "kind_agent": "Agente",
+      "kind_person": "Pessoa",
+      "name_placeholder": "Nome",
+      "platform_other": "Outro",
+      "name_required": "Digite um nome.",
+      "agent_hint_bridge_off": "O Agent Bridge não está em execução, então ainda não é possível convidar agentes.",
+      "person_hint": "Uma pessoa só aparece listada na sala. Pessoas não podem se conectar nesta versão.",
+      "avatar_shuffle": "Embaralhar",
+      "summary": "{count} agentes · {live} respondem sozinhos",
+      "back": "Voltar",
+      "change_face": "Trocar rosto",
+      "create_invite": "Criar e copiar convite",
+      "copy_invite": "Copiar convite",
+      "copy_new_invite": "Copiar um novo convite para trazê-lo de volta",
+      "invite_copied": "Convite copiado",
+      "invite_hint": "Cole o convite no app do agente. Ele vale uma vez, por 10 minutos.",
+      "waiting": "Aguardando {name} entrar · faltam {minutes} min",
+      "waiting_back": "Aguardando {name} voltar · faltam {minutes} min",
+      "joined": "Entrou. Responde sozinho a um @.",
+      "done": "Pronto",
+      "offline_since": "Offline desde {time}",
+      "wont_answer": "Offline, só um @ o acorda, e só se ele configurou o início automático",
+      "invited": "Convidado · aguardando",
+      "cancel_invite": "Cancelar o convite",
+      "remove_from_room": "Remover da sala",
+      "remove_confirm": "Remover {name}? Pressione de novo"
+    },
+    "reach": {
+      "live": "Responde sozinho",
+      "away": "Offline: só um @ o acorda, se configurou início automático",
+      "unjoined": "Ainda não entrou",
+      "idle": "Ausente: um @ o traz de volta na hora"
+    },
+    "reach_short": {
+      "live": "Responde sozinho",
+      "away": "Offline",
+      "unjoined": "Ainda não entrou",
+      "idle": "Ausente, volta com @"
+    },
+    "bridge": {
+      "off_hint": "Agentes não conseguem se conectar. Reabra esta janela para tentar de novo."
+    },
+    "invite": {
+      "title": "Convite para {name}",
+      "pending": "Convites pendentes",
+      "expires": "Uso único · expira em {minutes} min"
+    },
+    "reactions": {
+      "add": "Adicionar uma reação",
+      "you": "Você",
+      "too_many": "Você pode colocar no máximo 12 reações por mensagem.",
+      "invalid": "Isso não pode ser usado como reação.",
+      "failed": "Não foi possível atualizar a reação."
+    },
+    "typing": {
+      "one": "{name} está digitando",
+      "many": "{names} estão digitando"
+    },
+    "mention": {
+      "all": "todos",
+      "all_hint": "Todos na sala ({count})"
+    },
+    "claim": {
+      "held": "{name} assumiu",
+      "working": "{name} está nisso",
+      "nobody": "Ninguém assumiu ainda",
+      "none_online": "Nenhum agente da sala está online",
+      "read_by": "lido por {names}",
+      "name_separator": ", ",
+      "hand_to": "Passar para {name}",
+      "hand_text": "@{name} pode assumir esta: “{quote}”"
+    },
+    "status": {
+      "more": "Mostrar mais",
+      "less": "Mostrar menos"
+    },
+    "onboarding": {
+      "title": "Integração",
+      "complete": "Integrado",
+      "progress": "Integração {done}/{total}",
+      "step": {
+        "paired": "Pareado",
+        "listening": "Ouvindo mensagens",
+        "skill_saved": "Salvar a skill pupu-room",
+        "skill_saved_value": "Skill pupu-room {value} salva",
+        "login_item": "Resposta: voltar após reiniciar?",
+        "login_item_installed": "Volta após reiniciar",
+        "login_item_declined": "Não volta após reiniciar (recusado)",
+        "answered": "Responder a um @ (mencione-o uma vez)",
+        "answered_done": "Respondeu a um @",
+        "skill_saved_outdated": "Skill {value} salva está desatualizada: atualizar"
+      },
+      "by": {
+        "pupu": "verificado pelo PuPu",
+        "agent": "autodeclarado"
+      }
+    },
+    "protocol": {
+      "current": "Regras v{version} (atuais)",
+      "outdated": "Regras v{version}; a mais recente é v{current}. Envie o convite de atualização",
+      "none": "Ainda sem as novas regras (mais recente v{current})",
+      "outdated_short": "Regras v{version} · atualizar",
+      "none_short": "Regras antigas · atualizar",
+      "copy_update": "Copiar o convite de atualização"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Seletor de emoji",
+    "search": "Buscar emoji",
+    "results": "{count} encontrados",
+    "no_results": "Nenhum emoji encontrado",
+    "group": {
+      "smileys": "Carinhas e emoções",
+      "people": "Pessoas e corpo",
+      "animals": "Animais e natureza",
+      "food": "Comida e bebida",
+      "travel": "Viagens e lugares",
+      "activities": "Atividades",
+      "objects": "Objetos",
+      "symbols": "Símbolos",
+      "flags": "Bandeiras"
     }
   }
 }

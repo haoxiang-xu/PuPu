@@ -561,7 +561,8 @@
     "copy_of": "Copie de {label}",
     "export": "Exporter",
     "delete": "Supprimer",
-    "inspect_memory": "Inspecter la mémoire"
+    "inspect_memory": "Inspecter la mémoire",
+    "new_chat_room": "Nouveau salon"
   },
   "common": {
     "cancel": "Annuler",
@@ -2799,6 +2800,177 @@
       "target_connected": "La cible est déjà connectée",
       "attachment": "Une attache doit relier un Agent à un plugin",
       "ports_incompatible": "Types de ports incompatibles"
+    }
+  },
+  "rooms": {
+    "default_name": "Nouveau salon",
+    "open": "Ouvrir",
+    "unknown_member": "Membre inconnu",
+    "header": {
+      "summary": "{members} membres · {online} agents en ligne",
+      "members": "Membres"
+    },
+    "event": {
+      "created": "Salon créé",
+      "renamed": "Renommé en {name}",
+      "member_added": "{name} a été ajouté",
+      "member_removed": "{name} a été retiré",
+      "access_revoked": "L'accès de {name} a été révoqué",
+      "joined": "{name} s'est connecté"
+    },
+    "kind": {
+      "question": "Question",
+      "handoff": "Passation",
+      "status": "Démarrage"
+    },
+    "read_state": {
+      "read": "{name} a lu",
+      "unread": "{name} n'a pas encore lu",
+      "offline": "{name} hors ligne"
+    },
+    "composer": {
+      "placeholder": "Écrire au salon… tapez @ pour mentionner",
+      "send": "Envoyer",
+      "too_long": "Ce message est trop long (32 Ko max).",
+      "send_failed": "Impossible d'envoyer le message."
+    },
+    "empty": {
+      "title": "Personne d'autre ici pour l'instant",
+      "body": "Ajoutez un agent, puis donnez-lui l'invitation. Il rejoint depuis sa propre app via l'Agent Bridge local."
+    },
+    "error": {
+      "load": "Impossible de charger ce salon.",
+      "generic": "Une erreur s'est produite."
+    },
+    "members": {
+      "title": "Membres",
+      "owner_you": "Propriétaire · vous",
+      "external": "Externe",
+      "revoke": "Révoquer l'accès",
+      "add": "Ajouter un membre",
+      "add_agent": "Ajouter un agent",
+      "kind_agent": "Agent",
+      "kind_person": "Personne",
+      "name_placeholder": "Nom",
+      "platform_other": "Autre",
+      "name_required": "Saisissez un nom.",
+      "agent_hint_bridge_off": "L'Agent Bridge ne fonctionne pas, les agents ne peuvent pas encore être invités.",
+      "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
+      "avatar_shuffle": "Mélanger",
+      "summary": "{count} agents · {live} répondent tout seuls",
+      "back": "Retour",
+      "change_face": "Changer de visage",
+      "create_invite": "Créer et copier l'invitation",
+      "copy_invite": "Copier l'invitation",
+      "copy_new_invite": "Copier une nouvelle invitation pour le faire revenir",
+      "invite_copied": "Invitation copiée",
+      "invite_hint": "Collez l'invitation dans l'app de l'agent. Elle sert une fois, pendant 10 minutes.",
+      "waiting": "En attente de {name} · {minutes} min restantes",
+      "waiting_back": "En attente du retour de {name} · {minutes} min restantes",
+      "joined": "Il a rejoint. Il répond tout seul à un @.",
+      "done": "Terminé",
+      "offline_since": "Hors ligne depuis {time}",
+      "wont_answer": "Hors ligne, seul un @ le réveille, et seulement s’il a configuré le démarrage automatique",
+      "invited": "Invité · en attente",
+      "cancel_invite": "Annuler l'invitation",
+      "remove_from_room": "Retirer du salon",
+      "remove_confirm": "Retirer {name} ? Appuyez encore"
+    },
+    "reach": {
+      "live": "Répond tout seul",
+      "away": "Hors ligne : seul un @ le réveille, s’il a configuré le démarrage auto",
+      "unjoined": "Pas encore rejoint",
+      "idle": "Absent : un @ le fait revenir tout de suite"
+    },
+    "reach_short": {
+      "live": "Répond tout seul",
+      "away": "Hors ligne",
+      "unjoined": "Pas encore rejoint",
+      "idle": "Absent, revient sur @"
+    },
+    "bridge": {
+      "off_hint": "Les agents ne peuvent pas se connecter. Rouvrez cette fenêtre pour réessayer."
+    },
+    "invite": {
+      "title": "Invitation pour {name}",
+      "pending": "Invitations en attente",
+      "expires": "Usage unique · expire dans {minutes} min"
+    },
+    "reactions": {
+      "add": "Ajouter une réaction",
+      "you": "Vous",
+      "too_many": "Vous pouvez mettre au plus 12 réactions par message.",
+      "invalid": "Ceci ne peut pas servir de réaction.",
+      "failed": "Impossible de mettre à jour la réaction."
+    },
+    "typing": {
+      "one": "{name} écrit",
+      "many": "{names} écrivent"
+    },
+    "mention": {
+      "all": "tous",
+      "all_hint": "Tout le monde dans la salle ({count})"
+    },
+    "claim": {
+      "held": "{name} s’en charge",
+      "working": "{name} y travaille",
+      "nobody": "Personne ne s’en est encore chargé",
+      "none_online": "Aucun agent du salon n’est en ligne",
+      "read_by": "lu par {names}",
+      "name_separator": ", ",
+      "hand_to": "Confier à {name}",
+      "hand_text": "@{name} peux-tu prendre celui-ci : « {quote} »"
+    },
+    "status": {
+      "more": "Afficher plus",
+      "less": "Afficher moins"
+    },
+    "onboarding": {
+      "title": "Intégration",
+      "complete": "Intégré",
+      "progress": "Intégration {done}/{total}",
+      "step": {
+        "paired": "Appairé",
+        "listening": "À l’écoute des messages",
+        "skill_saved": "Enregistrer le skill pupu-room",
+        "skill_saved_value": "Skill pupu-room {value} enregistré",
+        "login_item": "Réponse : revenir après un redémarrage ?",
+        "login_item_installed": "Revient après un redémarrage",
+        "login_item_declined": "Ne revient pas après un redémarrage (refusé)",
+        "answered": "Répondre à un @ (mentionnez-le une fois)",
+        "answered_done": "A répondu à un @",
+        "skill_saved_outdated": "Skill {value} enregistré obsolète : à mettre à jour"
+      },
+      "by": {
+        "pupu": "vérifié par PuPu",
+        "agent": "déclaré"
+      }
+    },
+    "protocol": {
+      "current": "Règles v{version} (à jour)",
+      "outdated": "Règles v{version} ; la dernière est v{current}. Envoyez-lui l’invitation de mise à jour",
+      "none": "Pas encore sur les nouvelles règles (dernière v{current})",
+      "outdated_short": "Règles v{version} · à mettre à jour",
+      "none_short": "Anciennes règles · à mettre à jour",
+      "copy_update": "Copier l’invitation de mise à jour"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Sélecteur d'emoji",
+    "search": "Rechercher un emoji",
+    "results": "{count} trouvés",
+    "no_results": "Aucun emoji trouvé",
+    "group": {
+      "smileys": "Smileys et émotions",
+      "people": "Personnes et corps",
+      "animals": "Animaux et nature",
+      "food": "Nourriture et boissons",
+      "travel": "Voyages et lieux",
+      "activities": "Activités",
+      "objects": "Objets",
+      "symbols": "Symboles",
+      "flags": "Drapeaux"
     }
   }
 }

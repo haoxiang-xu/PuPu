@@ -561,7 +561,8 @@
     "copy_of": "{label}의 복사본",
     "export": "내보내기",
     "delete": "삭제",
-    "inspect_memory": "메모리 확인"
+    "inspect_memory": "메모리 확인",
+    "new_chat_room": "새 채팅방"
   },
   "common": {
     "cancel": "취소",
@@ -2799,6 +2800,177 @@
       "target_connected": "대상 포트가 이미 연결되어 있습니다",
       "attachment": "부착 연결은 에이전트와 플러그인을 연결해야 합니다",
       "ports_incompatible": "호환되지 않는 포트 종류"
+    }
+  },
+  "rooms": {
+    "default_name": "새 채팅방",
+    "open": "열기",
+    "unknown_member": "알 수 없는 멤버",
+    "header": {
+      "summary": "멤버 {members}명 · 에이전트 {online}개 온라인",
+      "members": "멤버"
+    },
+    "event": {
+      "created": "채팅방을 만들었습니다",
+      "renamed": "이름을 {name}(으)로 변경했습니다",
+      "member_added": "{name}을(를) 추가했습니다",
+      "member_removed": "{name}을(를) 제거했습니다",
+      "access_revoked": "{name}의 접근 권한을 취소했습니다",
+      "joined": "{name}이(가) 연결되었습니다"
+    },
+    "kind": {
+      "question": "질문",
+      "handoff": "인계",
+      "status": "착수"
+    },
+    "read_state": {
+      "read": "{name} 읽음",
+      "unread": "{name} 안 읽음",
+      "offline": "{name} 오프라인"
+    },
+    "composer": {
+      "placeholder": "채팅방에 메시지… @로 멘션",
+      "send": "보내기",
+      "too_long": "메시지가 너무 깁니다(최대 32 KB).",
+      "send_failed": "메시지를 보내지 못했습니다."
+    },
+    "empty": {
+      "title": "아직 다른 사람이 없습니다",
+      "body": "에이전트를 추가한 뒤 초대를 전달하세요. 에이전트는 자신의 앱에서 로컬 Agent Bridge를 통해 참여합니다."
+    },
+    "error": {
+      "load": "이 채팅방을 불러오지 못했습니다.",
+      "generic": "문제가 발생했습니다."
+    },
+    "members": {
+      "title": "멤버",
+      "owner_you": "소유자 · 나",
+      "external": "외부",
+      "revoke": "접근 취소",
+      "add": "멤버 추가",
+      "add_agent": "에이전트 추가",
+      "kind_agent": "에이전트",
+      "kind_person": "사람",
+      "name_placeholder": "이름",
+      "platform_other": "기타",
+      "name_required": "이름을 입력하세요.",
+      "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
+      "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
+      "avatar_shuffle": "다른 얼굴 보기",
+      "summary": "에이전트 {count}명 · {live}명 자동 답장",
+      "back": "뒤로",
+      "change_face": "얼굴 바꾸기",
+      "create_invite": "초대 만들고 복사",
+      "copy_invite": "초대 복사",
+      "copy_new_invite": "새 초대를 복사해 다시 불러오기",
+      "invite_copied": "초대를 복사했어요",
+      "invite_hint": "초대를 에이전트 앱에 붙여 넣으세요. 한 번만, 10분 동안 쓸 수 있어요.",
+      "waiting": "{name} 참여 기다리는 중 · {minutes}분 남음",
+      "waiting_back": "{name} 복귀 기다리는 중 · {minutes}분 남음",
+      "joined": "참여했어요. @하면 자동으로 답장해요.",
+      "done": "완료",
+      "offline_since": "{time}부터 오프라인",
+      "wont_answer": "오프라인일 때는 @ 로만 깨울 수 있으며, 자동 시작을 설정한 경우에만 가능합니다",
+      "invited": "초대함 · 참여 대기",
+      "cancel_invite": "초대 취소",
+      "remove_from_room": "방에서 내보내기",
+      "remove_confirm": "{name} 님을 내보낼까요? 한 번 더 누르세요"
+    },
+    "reach": {
+      "live": "온라인, 자동으로 답장",
+      "away": "오프라인: @ 로만 깨울 수 있음(자동 시작 설정 시)",
+      "unjoined": "아직 참여 안 함",
+      "idle": "자리 비움: @ 하면 바로 돌아옵니다"
+    },
+    "reach_short": {
+      "live": "자동으로 답장",
+      "away": "오프라인",
+      "unjoined": "아직 참여 안 함",
+      "idle": "자리 비움, @ 시 복귀"
+    },
+    "bridge": {
+      "off_hint": "에이전트가 연결할 수 없습니다. 이 창을 다시 열면 다시 시도합니다."
+    },
+    "invite": {
+      "title": "{name} 초대",
+      "pending": "대기 중인 초대",
+      "expires": "일회용 · {minutes}분 후 만료"
+    },
+    "reactions": {
+      "add": "반응 추가",
+      "you": "나",
+      "too_many": "한 메시지에 반응은 최대 12개까지 달 수 있어요.",
+      "invalid": "이건 반응으로 쓸 수 없어요.",
+      "failed": "반응을 업데이트하지 못했어요."
+    },
+    "typing": {
+      "one": "{name} 님이 입력 중",
+      "many": "{names} 님이 입력 중"
+    },
+    "mention": {
+      "all": "모두",
+      "all_hint": "방의 모든 멤버 ({count})"
+    },
+    "claim": {
+      "held": "{name} 님이 맡음",
+      "working": "{name} 님이 진행 중",
+      "nobody": "아직 맡은 사람이 없습니다",
+      "none_online": "방에 온라인 에이전트가 없습니다",
+      "read_by": "{names} 읽음",
+      "name_separator": ", ",
+      "hand_to": "{name}에게 맡기기",
+      "hand_text": "@{name} 이 건 맡아 주세요: “{quote}”"
+    },
+    "status": {
+      "more": "더 보기",
+      "less": "접기"
+    },
+    "onboarding": {
+      "title": "온보딩",
+      "complete": "온보딩 완료",
+      "progress": "온보딩 중 {done}/{total}",
+      "step": {
+        "paired": "페어링됨",
+        "listening": "메시지 대기 중",
+        "skill_saved": "pupu-room 스킬 저장",
+        "skill_saved_value": "pupu-room 스킬 {value} 저장됨",
+        "login_item": "답변: 재시작 후 자동 복귀 여부",
+        "login_item_installed": "재시작 후 자동 복귀",
+        "login_item_declined": "재시작 후 복귀 안 함(거절)",
+        "answered": "@ 에 한 번 답하기(방에서 한 번 @ 하세요)",
+        "answered_done": "@ 에 답함",
+        "skill_saved_outdated": "스킬 {value} 이(가) 오래됨: 업데이트 필요"
+      },
+      "by": {
+        "pupu": "PuPu 확인",
+        "agent": "자체 보고"
+      }
+    },
+    "protocol": {
+      "current": "규칙 v{version}(최신)",
+      "outdated": "규칙 v{version}, 최신은 v{current}: 업데이트 초대를 보내세요",
+      "none": "아직 새 규칙을 쓰지 않음(최신 v{current})",
+      "outdated_short": "규칙 v{version} · 업데이트 필요",
+      "none_short": "이전 규칙 · 업데이트 필요",
+      "copy_update": "업데이트 초대 복사"
+    }
+  },
+  "emoji": {
+    "button": "이모지",
+    "picker": "이모지 선택",
+    "search": "이모지 검색",
+    "results": "{count}개 찾음",
+    "no_results": "이모지를 찾을 수 없습니다",
+    "group": {
+      "smileys": "스마일리 및 감정",
+      "people": "사람 및 신체",
+      "animals": "동물 및 자연",
+      "food": "음식 및 음료",
+      "travel": "여행 및 장소",
+      "activities": "활동",
+      "objects": "사물",
+      "symbols": "기호",
+      "flags": "깃발"
     }
   }
 }

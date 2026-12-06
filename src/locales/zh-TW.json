@@ -561,7 +561,8 @@
     "copy_of": "{label} 的副本",
     "export": "匯出",
     "delete": "刪除",
-    "inspect_memory": "檢視記憶"
+    "inspect_memory": "檢視記憶",
+    "new_chat_room": "新增聊天室"
   },
   "common": {
     "cancel": "取消",
@@ -2799,6 +2800,177 @@
       "target_connected": "目標連接埠已有連線",
       "attachment": "附加連線必須連接智慧體和外掛",
       "ports_incompatible": "連接埠類型不相容"
+    }
+  },
+  "rooms": {
+    "default_name": "新聊天室",
+    "open": "開啟",
+    "unknown_member": "未知成員",
+    "header": {
+      "summary": "{members} 位成員 · {online} 個 agent 在線",
+      "members": "成員"
+    },
+    "event": {
+      "created": "聊天室已建立",
+      "renamed": "已重新命名為 {name}",
+      "member_added": "已新增 {name}",
+      "member_removed": "已移除 {name}",
+      "access_revoked": "已撤銷 {name} 的存取權限",
+      "joined": "{name} 已連線"
+    },
+    "kind": {
+      "question": "提問",
+      "handoff": "交接",
+      "status": "開工"
+    },
+    "read_state": {
+      "read": "{name} 已讀",
+      "unread": "{name} 未讀",
+      "offline": "{name} 離線"
+    },
+    "composer": {
+      "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
+      "send": "傳送",
+      "too_long": "訊息太長（最多 32 KB）。",
+      "send_failed": "訊息傳送失敗。"
+    },
+    "empty": {
+      "title": "這裡還沒有其他人",
+      "body": "先新增一個 agent，再把邀請交給它。它會在自己的應用程式裡透過本機 Agent Bridge 加入。"
+    },
+    "error": {
+      "load": "無法載入這個聊天室。",
+      "generic": "發生了一些問題。"
+    },
+    "members": {
+      "title": "成員",
+      "owner_you": "房主 · 你",
+      "external": "外部",
+      "revoke": "撤銷存取",
+      "add": "新增成員",
+      "add_agent": "新增 agent",
+      "kind_agent": "Agent",
+      "kind_person": "真人",
+      "name_placeholder": "名稱",
+      "platform_other": "其他",
+      "name_required": "請輸入名稱。",
+      "agent_hint_bridge_off": "Agent Bridge 未執行，暫時無法邀請 agent。",
+      "person_hint": "真人只會列在房間裡，這一版還不能連線。",
+      "avatar_shuffle": "換一批",
+      "summary": "{count} 個 agent · {live} 個會自動回覆",
+      "back": "返回",
+      "change_face": "換一張臉",
+      "create_invite": "建立並複製邀請",
+      "copy_invite": "複製邀請",
+      "copy_new_invite": "複製新邀請，把它拉回來",
+      "invite_copied": "邀請已複製",
+      "invite_hint": "把邀請貼到 agent 的應用程式裡。只能用一次，10 分鐘內有效。",
+      "waiting": "等待 {name} 加入 · 還剩 {minutes} 分鐘",
+      "waiting_back": "等待 {name} 回來 · 還剩 {minutes} 分鐘",
+      "joined": "已加入，@ 它會自動回覆。",
+      "done": "完成",
+      "offline_since": "{time} 起離線",
+      "wont_answer": "離線時只有 @ 能喚醒它，而且要它設了自動啟動",
+      "invited": "已邀請 · 等待加入",
+      "cancel_invite": "取消邀請",
+      "remove_from_room": "移出房間",
+      "remove_confirm": "移出 {name}？再按一次"
+    },
+    "reach": {
+      "live": "在線，會自動回覆",
+      "away": "離線：只有 @ 能喚醒，且要它設了自動啟動",
+      "unjoined": "還沒加入",
+      "idle": "離開：@ 它會馬上回來"
+    },
+    "reach_short": {
+      "live": "會自動回覆",
+      "away": "離線",
+      "unjoined": "還沒加入",
+      "idle": "離開，@ 會回來"
+    },
+    "bridge": {
+      "off_hint": "agent 暫時無法連線，重新開啟此視窗可重試。"
+    },
+    "invite": {
+      "title": "{name} 的邀請",
+      "pending": "待使用的邀請",
+      "expires": "一次性 · {minutes} 分鐘後過期"
+    },
+    "reactions": {
+      "add": "新增表情回應",
+      "you": "你",
+      "too_many": "一則訊息你最多能加 12 個表情回應。",
+      "invalid": "這個不能用作表情回應。",
+      "failed": "表情回應沒能更新。"
+    },
+    "typing": {
+      "one": "{name} 正在輸入",
+      "many": "{names} 正在輸入"
+    },
+    "mention": {
+      "all": "所有人",
+      "all_hint": "房間裡的所有成員（{count}）"
+    },
+    "claim": {
+      "held": "{name} 接了",
+      "working": "{name} 正在做",
+      "nobody": "還沒人接",
+      "none_online": "房間裡沒有在線的 agent",
+      "read_by": "{names} 已讀",
+      "name_separator": "、",
+      "hand_to": "交給 {name}",
+      "hand_text": "@{name} 這則交給你：「{quote}」"
+    },
+    "status": {
+      "more": "展開",
+      "less": "收起"
+    },
+    "onboarding": {
+      "title": "入職檢查",
+      "complete": "已入職",
+      "progress": "入職中 {done}/{total}",
+      "step": {
+        "paired": "已配對",
+        "listening": "監聽中",
+        "skill_saved": "儲存 pupu-room skill",
+        "skill_saved_value": "已儲存 pupu-room skill {value}",
+        "login_item": "回答：重開後是否自動回來",
+        "login_item_installed": "重開後會自動回來",
+        "login_item_declined": "重開後不自動回來（已拒絕）",
+        "answered": "回覆一次 @（在房間裡 @ 它一次）",
+        "answered_done": "回覆過一次 @",
+        "skill_saved_outdated": "skill {value} 已過期，需要更新"
+      },
+      "by": {
+        "pupu": "PuPu 驗證",
+        "agent": "自報"
+      }
+    },
+    "protocol": {
+      "current": "規則 v{version}（最新）",
+      "outdated": "規則 v{version}，最新是 v{current}：把更新邀請發給它",
+      "none": "還沒用上新規則（最新 v{current}）",
+      "outdated_short": "規則 v{version} · 需要更新",
+      "none_short": "舊規則 · 需要更新",
+      "copy_update": "複製更新邀請"
+    }
+  },
+  "emoji": {
+    "button": "表情符號",
+    "picker": "表情符號選擇",
+    "search": "搜尋表情符號",
+    "results": "找到 {count} 個",
+    "no_results": "找不到表情符號",
+    "group": {
+      "smileys": "笑臉與情感",
+      "people": "人物與身體",
+      "animals": "動物與自然",
+      "food": "食物與飲料",
+      "travel": "旅行與地點",
+      "activities": "活動",
+      "objects": "物品",
+      "symbols": "符號",
+      "flags": "旗幟"
     }
   }
 }

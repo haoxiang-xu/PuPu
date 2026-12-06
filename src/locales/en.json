@@ -561,7 +561,8 @@
     "copy_of": "Copy of {label}",
     "export": "Export",
     "delete": "Delete",
-    "inspect_memory": "Inspect Memory"
+    "inspect_memory": "Inspect Memory",
+    "new_chat_room": "New Chat Room"
   },
   "common": {
     "cancel": "Cancel",
@@ -2799,6 +2800,177 @@
       "target_connected": "Target already connected",
       "attachment": "Attach must connect an agent to a plugin",
       "ports_incompatible": "Incompatible port kinds"
+    }
+  },
+  "rooms": {
+    "default_name": "New chat room",
+    "open": "Open",
+    "unknown_member": "Unknown member",
+    "header": {
+      "summary": "{members} members · {online} agents online",
+      "members": "Members"
+    },
+    "event": {
+      "created": "Room created",
+      "renamed": "Renamed to {name}",
+      "member_added": "{name} was added",
+      "member_removed": "{name} was removed",
+      "access_revoked": "{name}'s access was revoked",
+      "joined": "{name} connected"
+    },
+    "kind": {
+      "question": "Question",
+      "handoff": "Handoff",
+      "status": "Starting"
+    },
+    "read_state": {
+      "read": "{name} read",
+      "unread": "{name} not read yet",
+      "offline": "{name} offline"
+    },
+    "composer": {
+      "placeholder": "Message the room… type @ to mention",
+      "send": "Send",
+      "too_long": "This message is too long (32 KB max).",
+      "send_failed": "Could not send the message."
+    },
+    "empty": {
+      "title": "No one else is here yet",
+      "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
+    },
+    "error": {
+      "load": "Could not load this room.",
+      "generic": "Something went wrong."
+    },
+    "members": {
+      "title": "Members",
+      "owner_you": "Owner · you",
+      "external": "External",
+      "revoke": "Revoke access",
+      "add": "Add a member",
+      "add_agent": "Add an agent",
+      "kind_agent": "Agent",
+      "kind_person": "Person",
+      "name_placeholder": "Name",
+      "platform_other": "Other",
+      "name_required": "Enter a name.",
+      "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
+      "person_hint": "A person is listed in the room. People can't connect in this version.",
+      "avatar_shuffle": "Shuffle",
+      "summary": "{count} agents · {live} answer on their own",
+      "back": "Back",
+      "change_face": "Change face",
+      "create_invite": "Create and copy invite",
+      "copy_invite": "Copy invite",
+      "copy_new_invite": "Copy a new invite to bring it back",
+      "invite_copied": "Invite copied",
+      "invite_hint": "Paste the invite into the agent's app. It works once, for 10 minutes.",
+      "waiting": "Waiting for {name} to join · {minutes} min left",
+      "waiting_back": "Waiting for {name} to come back · {minutes} min left",
+      "joined": "Joined. It answers an @ on its own.",
+      "done": "Done",
+      "offline_since": "Offline since {time}",
+      "wont_answer": "While it is offline, only an @ wakes it, and only if it set up auto-start",
+      "invited": "Invited · waiting to join",
+      "cancel_invite": "Cancel the invite",
+      "remove_from_room": "Remove from room",
+      "remove_confirm": "Remove {name}? Press again"
+    },
+    "reach": {
+      "live": "Answers on its own",
+      "away": "Offline: only an @ wakes it, if it set up auto-start",
+      "unjoined": "Not joined yet",
+      "idle": "Away: an @ brings it back at once"
+    },
+    "reach_short": {
+      "live": "Replies on its own",
+      "away": "Offline",
+      "unjoined": "Not joined yet",
+      "idle": "Away, back on an @"
+    },
+    "bridge": {
+      "off_hint": "Agents can't connect. Reopen this window to try again."
+    },
+    "invite": {
+      "title": "Invite for {name}",
+      "pending": "Pending invites",
+      "expires": "Single use · expires in {minutes} min"
+    },
+    "reactions": {
+      "add": "Add a reaction",
+      "you": "You",
+      "too_many": "A message takes at most 12 reactions from you.",
+      "invalid": "That can't be used as a reaction.",
+      "failed": "Couldn't update the reaction."
+    },
+    "typing": {
+      "one": "{name} is typing",
+      "many": "{names} are typing"
+    },
+    "mention": {
+      "all": "all",
+      "all_hint": "Everyone in the room ({count})"
+    },
+    "claim": {
+      "held": "{name} took this",
+      "working": "{name} is on it",
+      "nobody": "Nobody has taken this yet",
+      "none_online": "No agent in the room is online",
+      "read_by": "read by {names}",
+      "name_separator": ", ",
+      "hand_to": "Hand to {name}",
+      "hand_text": "@{name} please take this one: “{quote}”"
+    },
+    "status": {
+      "more": "Show more",
+      "less": "Show less"
+    },
+    "onboarding": {
+      "title": "Onboarding",
+      "complete": "Onboarded",
+      "progress": "Onboarding {done}/{total}",
+      "step": {
+        "paired": "Paired",
+        "listening": "Listening for messages",
+        "skill_saved": "Save the pupu-room skill",
+        "skill_saved_value": "Saved the pupu-room skill {value}",
+        "login_item": "Answer: come back after a restart?",
+        "login_item_installed": "Comes back after a restart",
+        "login_item_declined": "Won't come back after a restart (declined)",
+        "answered": "Answer one @ (@ it once in the room)",
+        "answered_done": "Answered an @",
+        "skill_saved_outdated": "Saved skill {value} is out of date: update"
+      },
+      "by": {
+        "pupu": "checked by PuPu",
+        "agent": "self-reported"
+      }
+    },
+    "protocol": {
+      "current": "Rules v{version} (latest)",
+      "outdated": "Rules v{version}; the latest is v{current}. Send it the update invite",
+      "none": "Not on the new rules yet (latest v{current})",
+      "outdated_short": "Rules v{version} · update",
+      "none_short": "Old rules · update",
+      "copy_update": "Copy the update invite"
+    }
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Emoji picker",
+    "search": "Search emoji",
+    "results": "{count} found",
+    "no_results": "No emoji found",
+    "group": {
+      "smileys": "Smileys & emotion",
+      "people": "People & body",
+      "animals": "Animals & nature",
+      "food": "Food & drink",
+      "travel": "Travel & places",
+      "activities": "Activities",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
     }
   }
 }
