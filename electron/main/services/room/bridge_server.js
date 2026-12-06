@@ -40,6 +40,7 @@ const CAPABILITIES = Object.freeze([
   "claims",
   "onboarding",
   "quiet_read",
+  "accounts",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "edit", "delete"]);
 
@@ -130,11 +131,20 @@ const createAgentBridgeServer = ({
       req.on("error", reject);
     });
 
-  const parseQuery = (url, allowed) => {
+  /* Integers only, except the keys in `lists`: a short list of
+     id:integer pairs, checked by the route. */
+  const parseQuery = (url, allowed, lists = []) => {
     const out = {};
     for (const [key, value] of url.searchParams) {
       if (!allowed.includes(key)) {
         throw invalid("unknown_field", `Unknown query parameter "${key}"`);
+      }
+      if (lists.includes(key)) {
+        if (value.length > 4096 || !/^[a-z0-9_:,]*$/.test(value)) {
+          throw invalid("invalid_field", `${key} is not a valid list`);
+        }
+        out[key] = value;
+        continue;
       }
       if (!/^\d{1,15}$/.test(value)) {
         throw invalid("invalid_field", `${key} must be a non-negative integer`);
@@ -237,11 +247,30 @@ const createAgentBridgeServer = ({
     if (ackedTo !== null) store.setTyping(roomId, actor.member_id, false);
   };
 
-  const requireSameRoom = (actor, roomId) => {
-    if (roomId !== actor.room_id) {
-      throw forbidden("wrong_room", "Credential is not valid for this room");
-    }
-  };
+  /* Wakes on a new event in any of the rooms (room_id -> after). */
+  const waitForAny = (res, rooms, ms) =>
+    new Promise((resolve) => {
+      const waiter = { done: false };
+      const finish = () => {
+        if (waiter.done) return;
+        waiter.done = true;
+        clearTimeout(waiter.timer);
+        waiter.unsubscribe();
+        waiters.delete(waiter);
+        res.off("close", finish);
+        resolve();
+      };
+      waiter.finish = finish;
+      waiter.unsubscribe = store.onAppend((event) => {
+        if (event.seq === 0) return finish();
+        // A room the agent was just added to wakes it as well.
+        if (!rooms.has(event.room_id) || event.seq > rooms.get(event.room_id)) finish();
+        return undefined;
+      });
+      waiter.timer = setTimeout(finish, Math.max(1, ms));
+      res.on("close", finish);
+      waiters.add(waiter);
+    });
 
   const waitForEvents = (res, roomId, after, seconds) =>
     new Promise((resolve) => {
@@ -332,10 +361,80 @@ const createAgentBridgeServer = ({
     }
 
     // Authenticate before parsing any room-scoped input.
-    const actor = store.authenticate(bearer(req));
+    let actor = store.authenticate(bearer(req));
+
+    /* Agent accounts (#556): one credential, every room the agent sits in. */
+    if (method === "GET" && route === "/agent/me") {
+      parseQuery(url, []);
+      if (!actor.agent_id) throw forbidden("no_account", "This credential has no agent account");
+      return { agent: store.listAgents().agents.find((a) => a.agent_id === actor.agent_id) || null, rooms: store.agentRooms(actor.agent_id) };
+    }
+
+    /* One long poll over all the agent's rooms. `after` is room_id:seq,...
+       (a room left out reads from its cursor). Returns every room it sits
+       in, each with its own page as /rooms/{id}/events would give it, and
+       wakes when any of them has something. A wake names the room; the
+       agent reads and answers there, so one room never pulls another's
+       history into its context. */
+    if (method === "GET" && route === "/agent/events") {
+      requireOperation(actor, "read");
+      if (!actor.agent_id) throw forbidden("no_account", "This credential has no agent account");
+      const query = parseQuery(url, ["after", "limit", "wait", "heartbeat"], ["after"]);
+      const afterOf = new Map();
+      if (query.after) {
+        for (const part of String(query.after).split(",")) {
+          const m = /^(room_[0-9a-f]{24}):(\d+)$/.exec(part);
+          if (!m) throw invalid("invalid_field", "after is room_id:seq,...");
+          afterOf.set(m[1], Number(m[2]));
+        }
+      }
+      const limit = query.limit !== undefined ? query.limit : v.LIMITS.PAGE_EVENTS;
+      const wait = query.wait !== undefined ? query.wait : 0;
+      v.integer(wait, "wait", { min: 0, max: v.LIMITS.LONG_POLL_SECONDS });
+      const heartbeat = query.heartbeat !== undefined ? query.heartbeat : 1;
+      v.integer(heartbeat, "heartbeat", { min: 0, max: 1 });
+      const pages = () =>
+        store.agentRooms(actor.agent_id).map((room) => {
+          const here = store.actorForRoom(actor, room.room_id);
+          const after = afterOf.has(room.room_id) ? afterOf.get(room.room_id) : room.cursor;
+          return { room: { room_id: room.room_id, name: room.name, member_id: here.member_id }, here, after, page: visiblePage(room.room_id, after, limit) };
+        });
+      let current = pages();
+      if (heartbeat) {
+        for (const { here, room } of current) {
+          noteActivity(here);
+          if (wait > 0 && !listening.has(here.member_id)) {
+            listening.add(here.member_id);
+            try {
+              store.noteListening(room.room_id, here.member_id);
+            } catch (_error) {
+              // A display aid: never fails a read.
+            }
+          }
+        }
+      }
+      const deadline = Date.now() + wait * 1000;
+      const any = () => current.some(({ page }) => page.events.length > 0);
+      while (!any() && Date.now() < deadline && !res.destroyed) {
+        const remaining = deadline - Date.now();
+        const release = current.map(({ page }) => page.releaseAt).filter(Boolean);
+        const rooms = new Map(current.map(({ room, after }) => [room.room_id, after]));
+        await waitForAny(res, rooms, Math.min(remaining, release.length ? Math.min(...release) - Date.now() : remaining));
+        actor = store.authenticate(bearer(req));
+        current = pages();
+      }
+      return {
+        rooms: current.map(({ room, here, page }) => {
+          delete page.releaseAt;
+          noteDelivered(here, room.room_id, page.events);
+          return { ...room, ...page };
+        }),
+      };
+    }
 
     if (method === "GET" && route === "/me") {
       parseQuery(url, []);
+      if (!actor.room_id) throw forbidden("no_room", "This agent is not in any room");
       const room = store.getRoom(actor.room_id);
       const me = store
         .listMembers(actor.room_id)
@@ -348,31 +447,51 @@ const createAgentBridgeServer = ({
       };
     }
 
+    /* Presence is per room (#556): an account is online where it was just
+       woken. room_id names the room; without it, an account sets all its
+       rooms (going away or offline everywhere), and a seat its own. */
+    const seatsFor = (roomId) => {
+      if (roomId !== undefined) {
+        v.id(roomId, "room");
+        return [store.actorForRoom(actor, roomId)];
+      }
+      if (actor.agent_id) return store.agentRooms(actor.agent_id).map((r) => store.actorForRoom(actor, r.room_id));
+      return actor.room_id ? [actor] : [];
+    };
+
     if (method === "POST" && route === "/presence") {
       requireOperation(actor, "presence");
       const body = await readBody(req);
-      v.closedObject(body, "presence", ["state"]);
-      lastActivity.set(actor.member_id, Date.now());
+      v.closedObject(body, "presence", ["state", "room_id"]);
       const state = body.state === undefined ? null : body.state;
       if (state === "offline") {
         throw invalid("invalid_field", "Use /disconnect to go offline");
       }
-      return { member: store.touchPresence(actor.room_id, actor.member_id, state) };
+      const seats = seatsFor(body.room_id);
+      if (!seats.length) throw forbidden("no_room", "This agent is not in any room");
+      const members = seats.map((seat) => {
+        lastActivity.set(seat.member_id, Date.now());
+        return store.touchPresence(seat.room_id, seat.member_id, state);
+      });
+      return { member: members[0], members };
     }
 
     if (method === "POST" && route === "/disconnect") {
       const body = await readBody(req);
-      v.closedObject(body, "disconnect", []);
-      lastActivity.delete(actor.member_id);
-      return {
-        member: store.touchPresence(actor.room_id, actor.member_id, "offline"),
-      };
+      v.closedObject(body, "disconnect", ["room_id"]);
+      const seats = seatsFor(body.room_id);
+      if (!seats.length) throw forbidden("no_room", "This agent is not in any room");
+      const members = seats.map((seat) => {
+        lastActivity.delete(seat.member_id);
+        return store.touchPresence(seat.room_id, seat.member_id, "offline");
+      });
+      return { member: members[0], members };
     }
 
     const match = /^\/rooms\/([^/]+)\/(members|events|messages|ack|reactions|typing|claims|onboarding)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
-    requireSameRoom(actor, roomId);
+    actor = store.actorForRoom(actor, roomId);
     const resource = match[2];
 
     if (method === "GET" && resource === "members") {
@@ -416,9 +535,9 @@ const createAgentBridgeServer = ({
         } else {
           await waitForEvents(res, roomId, after, remaining / 1000);
         }
-        // Re-authenticate: the credential may have been revoked (or the room
-        // deleted) while this request was parked.
-        store.authenticate(bearer(req));
+        // Re-authenticate: the credential may have been revoked, the seat
+        // removed or the room deleted while this request was parked.
+        store.actorForRoom(store.authenticate(bearer(req)), roomId);
         page = visiblePage(roomId, after, limit);
       }
       delete page.releaseAt;

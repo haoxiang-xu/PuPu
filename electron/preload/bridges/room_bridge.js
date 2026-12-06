@@ -61,6 +61,12 @@ const createRoomBridge = (ipcRenderer) => {
     listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
     getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
     setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),
+    listAgents: () => call(R.LIST_AGENTS),
+    addAgentToRoom: (room_id, agent_id) => call(R.ADD_AGENT_TO_ROOM, { room_id, agent_id }),
+    updateAgent: (agent_id, changes) => call(R.UPDATE_AGENT, { agent_id, changes }),
+    revokeAgent: (agent_id) => call(R.REVOKE_AGENT, { agent_id }),
+    mergeAgents: (keep_agent_id, drop_agent_id) =>
+      call(R.MERGE_AGENTS, { keep_agent_id, drop_agent_id }),
   };
 };
 

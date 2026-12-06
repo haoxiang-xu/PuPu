@@ -41,8 +41,17 @@ Commands:
   typing     --profile NAME --on true|false
   skill      [--out PATH] [--profile NAME]
   onboard    --profile NAME --step login_item --choice installed|declined
-  presence   --profile NAME [--state online|idle]
-  disconnect --profile NAME
+  presence   --profile NAME [--state online|idle] [--room ROOM_ID]
+  disconnect --profile NAME [--room ROOM_ID]
+  rooms      --profile NAME
+  inbox      --profile NAME [--after ROOM_ID:N,...] [--wait SECONDS] [--limit N]
+             [--heartbeat false]
+
+An agent is one account in every room it sits in (#556). Room commands act
+in the room you paired in unless you pass --room ROOM_ID (members, read,
+send, ack, react, claim, typing, onboard). rooms lists your rooms; inbox
+waits on all of them at once and returns each room's page. presence and
+disconnect without --room set every room you sit in.
 
 claim takes on owner message N (one that mentions nobody, or every agent):
 the first claimant gets "granted": true, later ones are told the holder.
@@ -233,6 +242,16 @@ const requireOption = (options, key) => {
   return options[key];
 };
 
+/* The room a command acts in: --room for an agent in several rooms (#556),
+   else the room it paired in. Never written back to the profile. */
+const roomOf = (options, profile) => {
+  if (options.room === undefined) return profile.room_id;
+  if (!/^room_[0-9a-f]{24}$/.test(options.room)) {
+    throw new CliError("usage", "--room must be a room id (room_...)");
+  }
+  return options.room;
+};
+
 const integerOption = (options, key) => {
   if (options[key] === undefined) return undefined;
   if (!/^\d+$/.test(options[key])) {
@@ -256,7 +275,7 @@ const ackAfter = async (options, profileName, profile, result) => {
   if (cursor === undefined) return result;
   try {
     const acked = await withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/ack`, {
         credential: profile.credential,
         body: { cursor },
       }),
@@ -337,7 +356,7 @@ const commands = {
 
   async members(options, profileName, profile) {
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "GET", `/rooms/${profile.room_id}/members`, {
+      request(endpoint, "GET", `/rooms/${roomOf(options, profile)}/members`, {
         credential: profile.credential,
       }),
     );
@@ -351,7 +370,7 @@ const commands = {
       heartbeat: booleanOption(options, "heartbeat", true) ? undefined : 0,
     };
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "GET", `/rooms/${profile.room_id}/events`, {
+      request(endpoint, "GET", `/rooms/${roomOf(options, profile)}/events`, {
         credential: profile.credential,
         query,
       }),
@@ -376,7 +395,7 @@ const commands = {
       try {
         claim = (
           await withRediscovery(profileName, profile, (endpoint) =>
-            request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+            request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/claims`, {
               credential: profile.credential,
               body: { seq: replyTo },
             }),
@@ -392,7 +411,7 @@ const commands = {
       }
     }
     const posted = await withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/messages`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/messages`, {
         credential: profile.credential,
         body,
       }),
@@ -406,7 +425,7 @@ const commands = {
     const cursor = integerOption(options, "cursor");
     if (cursor === undefined) throw new CliError("usage", "Missing --cursor");
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/ack`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/ack`, {
         credential: profile.credential,
         body: { cursor },
       }),
@@ -419,7 +438,7 @@ const commands = {
     const emoji = requireOption(options, "emoji");
     const on = booleanOption(options, "on", true);
     const result = await withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/reactions`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/reactions`, {
         credential: profile.credential,
         body: { seq, emoji, on },
       }),
@@ -433,7 +452,7 @@ const commands = {
     const body = { seq };
     if (options.on !== undefined) body.on = booleanOption(options, "on", true);
     const result = await withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/claims`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/claims`, {
         credential: profile.credential,
         body,
       }),
@@ -464,7 +483,7 @@ const commands = {
     const profile = loadProfile(options.profile);
     try {
       const reported = await withRediscovery(options.profile, profile, (endpoint) =>
-        request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+        request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/onboarding`, {
           credential: profile.credential,
           body: { step: "skill_saved", version: skill.SKILL_VERSION },
         }),
@@ -481,7 +500,7 @@ const commands = {
       throw new CliError("usage", "--step must be login_item (skill --out reports the skill)");
     }
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/onboarding`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/onboarding`, {
         credential: profile.credential,
         body: { step, choice: requireOption(options, "choice") },
       }),
@@ -492,15 +511,42 @@ const commands = {
     if (options.on === undefined) throw new CliError("usage", "Missing --on");
     const on = booleanOption(options, "on", true);
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", `/rooms/${profile.room_id}/typing`, {
+      request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/typing`, {
         credential: profile.credential,
         body: { on },
       }),
     );
   },
 
+  /* Your account and the rooms you sit in (#556). */
+  async rooms(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", "/agent/me", { credential: profile.credential }),
+    );
+  },
+
+  /* One long poll over all your rooms: --after room_id:seq,... (a room left
+     out reads from its cursor). Every room comes back with its own page. */
+  async inbox(options, profileName, profile) {
+    if (options.after !== undefined && !/^(room_[0-9a-f]{24}:\d+)(,room_[0-9a-f]{24}:\d+)*$/.test(options.after)) {
+      throw new CliError("usage", "--after must be room_id:seq[,room_id:seq...]");
+    }
+    const query = {
+      after: options.after,
+      limit: integerOption(options, "limit"),
+      wait: integerOption(options, "wait"),
+      heartbeat: booleanOption(options, "heartbeat", true) ? undefined : 0,
+    };
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", "/agent/events", { credential: profile.credential, query }),
+    );
+  },
+
   async presence(options, profileName, profile) {
-    const body = options.state === undefined ? {} : { state: options.state };
+    const body = {
+      ...(options.state === undefined ? {} : { state: options.state }),
+      ...(options.room === undefined ? {} : { room_id: roomOf(options, profile) }),
+    };
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "POST", "/presence", { credential: profile.credential, body }),
     );
@@ -508,7 +554,10 @@ const commands = {
 
   async disconnect(options, profileName, profile) {
     return withRediscovery(profileName, profile, (endpoint) =>
-      request(endpoint, "POST", "/disconnect", { credential: profile.credential, body: {} }),
+      request(endpoint, "POST", "/disconnect", {
+        credential: profile.credential,
+        body: options.room === undefined ? {} : { room_id: roomOf(options, profile) },
+      }),
     );
   },
 };

@@ -188,6 +188,20 @@ CREATE TABLE IF NOT EXISTS onboarding (
   PRIMARY KEY (room_id, member_id, step)
 );
 
+-- Agent accounts (#556): one per paired agent, across rooms. A room seat is
+-- a members row with agent_id; the credential belongs to the account.
+CREATE TABLE IF NOT EXISTS agents (
+  agent_id     TEXT PRIMARY KEY,
+  display_name TEXT NOT NULL,
+  name_key     TEXT NOT NULL,
+  avatar       TEXT,
+  platform     TEXT,
+  status       TEXT NOT NULL,
+  merged_into  TEXT,
+  created_at   INTEGER NOT NULL,
+  updated_at   INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS cursors (
   room_id    TEXT NOT NULL,
   member_id  TEXT NOT NULL,
@@ -248,6 +262,36 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     throw error;
   }
 
+  /* Agent accounts (#556), added to schema 1 without a version bump: the
+     columns are additive and an older build ignores them. Every agent seat
+     that has no account yet gets its own (1:1), and its credentials follow,
+     so nothing paired before stops working. Idempotent. */
+  const hasColumn = (table, column) =>
+    db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
+  for (const [table, column] of [["members", "agent_id"], ["credentials", "agent_id"]]) {
+    if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_members_agent ON members(agent_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_credentials_agent ON credentials(agent_id)");
+  db.tx(() => {
+    const seats = db
+      .prepare("SELECT * FROM members WHERE kind = 'agent' AND agent_id IS NULL ORDER BY created_at")
+      .all();
+    for (const seat of seats) {
+      const agentId = newId("agt");
+      db.prepare(
+        `INSERT INTO agents(agent_id, display_name, name_key, avatar, platform, status,
+           merged_into, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'active', NULL, ?, ?)`,
+      ).run(agentId, seat.display_name, seat.name_key, seat.avatar, seat.platform, seat.created_at, seat.updated_at);
+      db.prepare("UPDATE members SET agent_id = ? WHERE member_id = ?").run(agentId, seat.member_id);
+      db.prepare("UPDATE credentials SET agent_id = ? WHERE member_id = ? AND agent_id IS NULL").run(
+        agentId,
+        seat.member_id,
+      );
+    }
+  });
+
   const listeners = new Set();
   let closed = false;
   // room_id -> Map(member_id -> expires_at). Ephemeral by design (#556).
@@ -281,6 +325,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       platform: row.platform ?? null,
       management: row.management ?? null,
       status: row.status,
+      agent_id: row.agent_id ?? null,
       presence: row.kind === "agent" ? (live ? row.presence : "offline") : null,
       last_seen_at: row.last_seen_at ?? null,
       created_at: row.created_at,
@@ -477,11 +522,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   const deleteRoom = (roomId) => {
     const room = requireRoom(roomId);
     db.tx(() => {
+      // An account's credential outlives a room it was paired in: it still
+      // reaches the agent's other rooms (#556).
+      db.prepare("DELETE FROM credentials WHERE room_id = ? AND agent_id IS NULL").run(room.room_id);
       for (const table of [
         "room_events",
         "members",
         "invites",
-        "credentials",
         "cursors",
         "reactions",
         "claims",
@@ -494,6 +541,198 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     // Wake long-pollers so they observe the room is gone instead of hanging.
     notify(room.room_id, 0);
     return { room_id: room.room_id, deleted: true };
+  };
+
+  /* ---------- agent accounts (#556) ---------- */
+
+  const agentRow = (agentId) => db.prepare("SELECT * FROM agents WHERE agent_id = ?").get(agentId);
+  const requireAgent = (agentId) => {
+    const row = agentRow(v.id(agentId, "agent"));
+    if (!row || row.status !== "active") throw notFound("agent_not_found", "Agent does not exist");
+    return row;
+  };
+  const activeSeats = (agentId) =>
+    db
+      .prepare(
+        `SELECT m.* FROM members m JOIN rooms r ON r.room_id = m.room_id
+          WHERE m.agent_id = ? AND m.status = 'active' ORDER BY m.created_at, m.rowid`,
+      )
+      .all(agentId);
+  const agentProjection = (row) =>
+    row
+      ? {
+          agent_id: row.agent_id,
+          display_name: row.display_name,
+          avatar: row.avatar ?? null,
+          platform: row.platform ?? null,
+          created_at: row.created_at,
+        }
+      : null;
+
+  /* The rooms an agent sits in, as it may know them. */
+  const agentRooms = (agentId) =>
+    activeSeats(agentId).map((seat) => {
+      const room = roomRow(seat.room_id);
+      return {
+        room_id: room.room_id,
+        name: room.name,
+        member_id: seat.member_id,
+        cursor: getCursor(room.room_id, seat.member_id),
+        last_seq: room.last_seq,
+      };
+    });
+
+  /* Every account, for the owner's UI: its rooms (with the seat's presence
+     there), whether it holds a live credential, and twins that look like
+     the same agent paired twice (same name), offered for a merge the
+     owner confirms. */
+  const listAgents = () => {
+    const at = now();
+    const rows = db.prepare("SELECT * FROM agents WHERE status = 'active' ORDER BY created_at, rowid").all();
+    const agents = rows.map((row) => {
+      const seats = activeSeats(row.agent_id);
+      const connected = Boolean(
+        db
+          .prepare("SELECT 1 FROM credentials WHERE agent_id = ? AND revoked_at IS NULL LIMIT 1")
+          .get(row.agent_id),
+      );
+      const rooms = seats.map((seat) => {
+        const member = memberProjection(seat, at);
+        return {
+          room_id: seat.room_id,
+          name: roomRow(seat.room_id).name,
+          member_id: seat.member_id,
+          presence: member.presence,
+          last_seen_at: member.last_seen_at,
+        };
+      });
+      const seen = rooms.map((r) => r.last_seen_at).filter(Number.isFinite);
+      return {
+        ...agentProjection(row),
+        connected,
+        last_seen_at: seen.length ? Math.max(...seen) : null,
+        rooms,
+      };
+    });
+    const groups = new Map();
+    for (const row of rows) {
+      const key = row.name_key;
+      groups.set(key, [...(groups.get(key) || []), row.agent_id]);
+    }
+    return { agents, twins: [...groups.values()].filter((ids) => ids.length > 1) };
+  };
+
+  /* Seats an agent you already have in a room: no invite, its account's
+     credential reaches the room at once. A seat it once had there comes
+     back, history and cursor included. */
+  const addAgentToRoom = (roomId, agentId) => {
+    const room = requireRoom(roomId);
+    const agent = requireAgent(agentId);
+    const at = now();
+    const old = db
+      .prepare("SELECT * FROM members WHERE room_id = ? AND agent_id = ? ORDER BY created_at DESC")
+      .get(room.room_id, agent.agent_id);
+    if (old && old.status === "active") {
+      throw conflict("already_member", "This agent is already in the room");
+    }
+    const memberId = old ? old.member_id : newId("mem");
+    writeTx(room.room_id, () => {
+      assertUniqueName(room.room_id, agent.name_key, old ? old.member_id : null);
+      if (old) {
+        db.prepare(
+          `UPDATE members SET status = 'active', presence = 'offline', display_name = ?, name_key = ?,
+             avatar = ?, platform = ?, updated_at = ? WHERE member_id = ?`,
+        ).run(agent.display_name, agent.name_key, agent.avatar, agent.platform, at, old.member_id);
+      } else {
+        db.prepare(
+          `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
+             avatar, platform, management, status, presence, last_seen_at, created_at, updated_at,
+             agent_id)
+           VALUES (?, ?, 'agent', 'member', ?, ?, ?, ?, 'external', 'active', 'offline', NULL, ?, ?, ?)`,
+        ).run(memberId, room.room_id, agent.display_name, agent.name_key, agent.avatar, agent.platform, at, at, agent.agent_id);
+      }
+      appendEvent(room.room_id, {
+        type: "member.added",
+        sender: room.owner_member_id,
+        payload: { member: memberProjection(memberRow(room.room_id, memberId), at) },
+      });
+    });
+    return memberProjection(memberRow(room.room_id, memberId));
+  };
+
+  /* A new face for the account, shown in every room it sits in. */
+  const updateAgent = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    v.closedObject(input, "agent update", ["avatar"], ["avatar"]);
+    const avatar =
+      input.avatar === null ? null : v.text(input.avatar, "avatar", { maxChars: v.LIMITS.AVATAR_CHARS });
+    const at = now();
+    db.prepare("UPDATE agents SET avatar = ?, updated_at = ? WHERE agent_id = ?").run(avatar, at, agent.agent_id);
+    for (const seat of activeSeats(agent.agent_id)) {
+      updateMember(seat.room_id, seat.member_id, { avatar });
+    }
+    return agentProjection(agentRow(agent.agent_id));
+  };
+
+  /* Cuts the agent off everywhere: its credential is revoked and every seat
+     goes offline (the seats stay, so a fresh invite brings it back). */
+  const revokeAgent = (agentId) => {
+    const agent = requireAgent(agentId);
+    const at = now();
+    db.tx(() => {
+      db.prepare("UPDATE credentials SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL").run(
+        at,
+        agent.agent_id,
+      );
+    });
+    for (const seat of activeSeats(agent.agent_id)) {
+      writeTx(seat.room_id, () => {
+        const revokedInvites = revokeMemberAccess(seat.room_id, seat.member_id, at);
+        const room = roomRow(seat.room_id);
+        for (const inviteId of revokedInvites) {
+          appendEvent(seat.room_id, {
+            type: "invite.revoked",
+            sender: room.owner_member_id,
+            payload: { invite_id: inviteId, member_id: seat.member_id },
+          });
+        }
+        db.prepare("UPDATE members SET presence = 'offline', updated_at = ? WHERE member_id = ?").run(
+          at,
+          seat.member_id,
+        );
+        appendEvent(seat.room_id, {
+          type: "member.credentials_revoked",
+          sender: room.owner_member_id,
+          payload: { member_id: seat.member_id },
+        });
+      });
+    }
+    return agentProjection(agentRow(agent.agent_id));
+  };
+
+  /* Two accounts the owner says are one agent (twins from older per-room
+     invites): the second's seats move to the first, rooms and history as
+     they were, and its credential keeps working as the first's until the
+     agent re-pairs. Refused when both sit in the same room. */
+  const mergeAgents = (keepId, dropId) => {
+    const keep = requireAgent(keepId);
+    const drop = requireAgent(dropId);
+    if (keep.agent_id === drop.agent_id) throw invalid("invalid_field", "Pick two different agents");
+    const keepRooms = new Set(activeSeats(keep.agent_id).map((seat) => seat.room_id));
+    if (activeSeats(drop.agent_id).some((seat) => keepRooms.has(seat.room_id))) {
+      throw conflict("same_room", "Both agents sit in the same room; remove one there first");
+    }
+    const at = now();
+    db.tx(() => {
+      db.prepare("UPDATE members SET agent_id = ? WHERE agent_id = ?").run(keep.agent_id, drop.agent_id);
+      db.prepare("UPDATE credentials SET agent_id = ? WHERE agent_id = ?").run(keep.agent_id, drop.agent_id);
+      db.prepare("UPDATE agents SET status = 'merged', merged_into = ?, updated_at = ? WHERE agent_id = ?").run(
+        keep.agent_id,
+        at,
+        drop.agent_id,
+      );
+    });
+    return agentProjection(agentRow(keep.agent_id));
   };
 
   /* ---------- members ---------- */
@@ -547,13 +786,23 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     }
     const key = nameKey(name);
     const memberId = newId("mem");
+    // A new agent is a new account (#556); its seat here is its first room.
+    const agentId = kind === "agent" ? newId("agt") : null;
     const at = now();
     writeTx(room.room_id, () => {
       assertUniqueName(room.room_id, key);
+      if (agentId) {
+        db.prepare(
+          `INSERT INTO agents(agent_id, display_name, name_key, avatar, platform, status,
+             merged_into, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, 'active', NULL, ?, ?)`,
+        ).run(agentId, name, key, avatar, platform, at, at);
+      }
       db.prepare(
         `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
-           avatar, platform, management, status, presence, last_seen_at, created_at, updated_at)
-         VALUES (?, ?, ?, 'member', ?, ?, ?, ?, ?, 'active', 'offline', NULL, ?, ?)`,
+           avatar, platform, management, status, presence, last_seen_at, created_at, updated_at,
+           agent_id)
+         VALUES (?, ?, ?, 'member', ?, ?, ?, ?, ?, 'active', 'offline', NULL, ?, ?, ?)`,
       ).run(
         memberId,
         room.room_id,
@@ -565,6 +814,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         management,
         at,
         at,
+        agentId,
       );
       appendEvent(room.room_id, {
         type: "member.added",
@@ -613,9 +863,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return memberProjection(memberRow(room.room_id, member.member_id));
   };
 
+  /* A seat's pending invites, and a credential that has no account. An
+     account's credential is not the seat's: removing an agent from one
+     room leaves its other rooms alone (#556). */
   const revokeMemberAccess = (roomId, memberId, at) => {
     db.prepare(
-      "UPDATE credentials SET revoked_at = ? WHERE room_id = ? AND member_id = ? AND revoked_at IS NULL",
+      `UPDATE credentials SET revoked_at = ?
+        WHERE room_id = ? AND member_id = ? AND agent_id IS NULL AND revoked_at IS NULL`,
     ).run(at, roomId, memberId);
     const pending = db
       .prepare(
@@ -659,12 +913,17 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   };
 
   // Revokes the member's live connector credential without removing the
-  // member, so the owner can re-pair it with a fresh invite.
+  // member, so the owner can re-pair it with a fresh invite. The credential
+  // is the account's (#556), so this cuts the agent off in every room.
   const revokeMemberCredentials = (roomId, memberId) => {
     const room = requireRoom(roomId);
     const member = requireActiveMember(room.room_id, memberId);
     if (member.kind !== "agent") {
       throw invalid("not_an_agent", "Only agent members hold connector credentials");
+    }
+    if (member.agent_id) {
+      revokeAgent(member.agent_id);
+      return memberProjection(memberRow(room.room_id, member.member_id));
     }
     const at = now();
     writeTx(room.room_id, () => {
@@ -841,9 +1100,16 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       if (claimed.changes !== 1) {
         throw gone("invite_already_redeemed", "Invite was already used");
       }
+      // Re-pairing replaces: the seat's old credential and, for an account,
+      // the account's (an update invite renews the agent in every room).
       db.prepare(
         "UPDATE credentials SET revoked_at = ? WHERE room_id = ? AND member_id = ? AND revoked_at IS NULL",
       ).run(at, room.room_id, member.member_id);
+      if (member.agent_id) {
+        db.prepare(
+          "UPDATE credentials SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL",
+        ).run(at, member.agent_id);
+      }
       // The agent names its own client; the owner no longer picks one.
       const platform = member.kind === "agent" ? reportedPlatform(normalizedConnector) : null;
       if (platform && platform !== member.platform) {
@@ -851,10 +1117,17 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           "UPDATE members SET platform = ?, updated_at = ? WHERE member_id = ?",
         ).run(platform, at, member.member_id);
       }
+      if (platform && member.agent_id) {
+        db.prepare("UPDATE agents SET platform = ?, updated_at = ? WHERE agent_id = ?").run(
+          platform,
+          at,
+          member.agent_id,
+        );
+      }
       db.prepare(
         `INSERT INTO credentials(token_hash, room_id, member_id, invite_id, connector,
-           operations, created_at, revoked_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
+           operations, created_at, revoked_at, agent_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
       ).run(
         sha256(credential),
         room.room_id,
@@ -863,6 +1136,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         JSON.stringify(normalizedConnector),
         invite.operations,
         at,
+        member.agent_id || null,
       );
       appendEvent(room.room_id, {
         type: "invite.redeemed",
@@ -882,6 +1156,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       credential,
       room: roomProjection(roomRow(room.room_id)),
       member: memberProjection(memberRow(room.room_id, member.member_id)),
+      agent: member.agent_id ? agentProjection(agentRow(member.agent_id)) : null,
       operations: parseOperations(invite.operations),
     };
   };
@@ -897,14 +1172,45 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       .prepare("SELECT * FROM credentials WHERE token_hash = ?")
       .get(sha256(credential));
     if (!row || row.revoked_at) throw unauthorized();
+    if (row.agent_id) {
+      // An account (#556): valid while the account is. Its home seat is the
+      // one it paired with, or else its first room, or none (no rooms yet).
+      const agent = agentRow(row.agent_id);
+      if (!agent || agent.status !== "active") throw unauthorized();
+      const seats = activeSeats(agent.agent_id);
+      const home = seats.find((seat) => seat.member_id === row.member_id) || seats[0] || null;
+      return {
+        agent_id: agent.agent_id,
+        room_id: home ? home.room_id : null,
+        member_id: home ? home.member_id : null,
+        operations: parseOperations(row.operations),
+      };
+    }
     const room = roomRow(row.room_id);
     const member = room ? memberRow(row.room_id, row.member_id) : null;
     if (!room || !member || member.status !== "active") throw unauthorized();
     return {
+      agent_id: null,
       room_id: row.room_id,
       member_id: row.member_id,
       operations: parseOperations(row.operations),
     };
+  };
+
+  /* The actor as it acts in one room: its seat there. An account reaches
+     every room it sits in; a credential without an account only its own. */
+  const actorForRoom = (actor, roomId) => {
+    if (actor.agent_id) {
+      const seat = db
+        .prepare("SELECT member_id FROM members WHERE agent_id = ? AND room_id = ? AND status = 'active'")
+        .get(actor.agent_id, roomId);
+      if (!seat) throw forbidden("wrong_room", "This agent is not in that room");
+      return { ...actor, room_id: roomId, member_id: seat.member_id };
+    }
+    if (roomId !== actor.room_id) {
+      throw forbidden("wrong_room", "Credential is not valid for this room");
+    }
+    return actor;
   };
 
   /* ---------- messages ---------- */
@@ -1347,6 +1653,23 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       .all(room.room_id)) {
       (out[row.member_id] ||= {})[row.step] = { value: row.value, by: row.by_whom, at: row.at };
     }
+    /* An account sets up once (#556): a step it reported in any of its
+       rooms counts here too, the latest report winning. */
+    const seats = db
+      .prepare("SELECT member_id, agent_id FROM members WHERE room_id = ? AND agent_id IS NOT NULL")
+      .all(room.room_id);
+    for (const seat of seats) {
+      for (const row of db
+        .prepare(
+          `SELECT o.* FROM onboarding o JOIN members m ON m.member_id = o.member_id
+            WHERE m.agent_id = ? ORDER BY o.at ASC`,
+        )
+        .all(seat.agent_id)) {
+        const steps = (out[seat.member_id] ||= {});
+        const mine = steps[row.step];
+        if (!mine || mine.at <= row.at) steps[row.step] = { value: row.value, by: row.by_whom, at: row.at };
+      }
+    }
     return out;
   };
 
@@ -1445,6 +1768,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     revokeInvite,
     redeemInvite,
     authenticate,
+    actorForRoom,
+    agentRooms,
+    listAgents,
+    addAgentToRoom,
+    updateAgent,
+    revokeAgent,
+    mergeAgents,
     postMessage,
     readEvents,
     getCursor,

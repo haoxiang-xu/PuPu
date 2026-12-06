@@ -197,9 +197,18 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(result.room.room_id).toBe(room.room_id);
     expect(result.credential.startsWith("pupu-agt-")).toBe(true);
     expect(store.authenticate(result.credential)).toEqual({
+      agent_id: codex.agent_id,
       room_id: room.room_id,
       member_id: codex.member_id,
       operations: ["read", "post", "ack", "presence"],
+    });
+    expect(codex.agent_id).toMatch(/^agt_[0-9a-f]{24}$/);
+    expect(result.agent).toEqual({
+      agent_id: codex.agent_id,
+      display_name: codex.display_name,
+      avatar: codex.avatar,
+      platform: codex.platform,
+      created_at: expect.any(Number),
     });
     expectCode(
       () => store.redeemInvite({ code, connector: { id: "c-2", name: "again" } }),
@@ -260,10 +269,14 @@ describeIfSqlite("room store (#556 S1)", () => {
     const thirdPair = pair(room.room_id, codex.member_id);
     expect(store.authenticate(thirdPair.credential).member_id).toBe(codex.member_id);
 
+    // Removing a seat cuts that room, not the account (#556): the account
+    // keeps its credential and has no room left to act in.
     const claudePair = pair(room.room_id, claude.member_id);
     const pending = store.issueInvite(room.room_id, claude.member_id);
     store.removeMember(room.room_id, claude.member_id);
-    expectCode(() => store.authenticate(claudePair.credential), "unauthorized");
+    const left = store.authenticate(claudePair.credential);
+    expect(left).toMatchObject({ agent_id: claude.agent_id, room_id: null, member_id: null });
+    expectCode(() => store.actorForRoom(left, room.room_id), "wrong_room");
     expectCode(
       () => store.redeemInvite({ code: pending.code, connector: { id: "x", name: "x" } }),
       "invite_revoked",
@@ -413,13 +426,16 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(caught && caught.code).toBe("room_schema_unsupported");
   });
 
-  test("deleting a room purges it and kills its credentials", () => {
+  test("deleting a room purges it; an account outlives it, with no seat there", () => {
     const { room, codex } = setupRoom();
     const paired = pair(room.room_id, codex.member_id);
     store.deleteRoom(room.room_id);
     expect(store.listRooms()).toEqual([]);
-    expectCode(() => store.authenticate(paired.credential), "unauthorized");
+    const actor = store.authenticate(paired.credential);
+    expect(actor).toMatchObject({ agent_id: codex.agent_id, room_id: null });
+    expectCode(() => store.actorForRoom(actor, room.room_id), "wrong_room");
     expectCode(() => store.readEvents(room.room_id), "room_not_found");
+    expect(store.listAgents().agents.find((a) => a.agent_id === codex.agent_id).rooms).toEqual([]);
   });
 
   test("presence: heartbeats bring an agent online, staleness reads offline", () => {
@@ -685,5 +701,138 @@ describeIfSqlite("room store (#556 S1)", () => {
     }
     store = open();
   });
-});
 
+  /* ---------- agent accounts (#556 BC-009 / SEQ-009) ---------- */
+
+  test("BC-009: one credential reaches every room the account sits in, and only those", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const { room: other } = store.createRoom({ name: "Other", ownerDisplayName: "Haoxiang" });
+    const paired = pair(room.room_id, codex.member_id);
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    expect(seat).toMatchObject({ agent_id: codex.agent_id, kind: "agent", display_name: "Codex reviewer", avatar: "🦉" });
+    expect(seat.member_id).not.toBe(codex.member_id);
+    const added = store.readEvents(qa.room_id).events.at(-1);
+    expect(added.type).toBe("member.added");
+    expect(added.payload.member.member_id).toBe(seat.member_id);
+
+    const actor = store.authenticate(paired.credential);
+    expect(store.actorForRoom(actor, qa.room_id)).toMatchObject({ room_id: qa.room_id, member_id: seat.member_id });
+    expect(store.actorForRoom(actor, room.room_id).member_id).toBe(codex.member_id);
+    expectCode(() => store.actorForRoom(actor, other.room_id), "wrong_room");
+    expectCode(() => store.addAgentToRoom(qa.room_id, codex.agent_id), "already_member");
+    expectCode(() => store.addAgentToRoom(qa.room_id, "agt_000000000000000000000000"), "agent_not_found");
+    expectCode(() => store.addAgentToRoom(qa.room_id, "mem_000000000000000000000000"), "invalid_field");
+    expect(store.agentRooms(codex.agent_id).map((r) => r.room_id)).toEqual([room.room_id, qa.room_id]);
+  });
+
+  test("SEQ-009: removed from one room, an account keeps the rest; re-added it gets its seat back", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const paired = pair(room.room_id, codex.member_id);
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    store.postMessage(qa.room_id, seat.member_id, { client_message_id: "q1", text: "hi" });
+    store.ack(qa.room_id, seat.member_id, store.readEvents(qa.room_id).latest_seq);
+    store.removeMember(room.room_id, codex.member_id);
+    const actor = store.authenticate(paired.credential);
+    expect(actor).toMatchObject({ room_id: qa.room_id, member_id: seat.member_id });
+    expectCode(() => store.actorForRoom(actor, room.room_id), "wrong_room");
+    const cursor = store.getCursor(qa.room_id, seat.member_id);
+    store.removeMember(qa.room_id, seat.member_id);
+    const back = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    expect(back.member_id).toBe(seat.member_id);
+    expect(store.getCursor(qa.room_id, back.member_id)).toBe(cursor);
+    expect(store.actorForRoom(store.authenticate(paired.credential), qa.room_id).member_id).toBe(seat.member_id);
+  });
+
+  test("revoking an account cuts it everywhere; an update invite in any room renews it everywhere", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const first = pair(room.room_id, codex.member_id);
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    store.touchPresence(qa.room_id, seat.member_id, "online");
+    store.revokeAgent(codex.agent_id);
+    expectCode(() => store.authenticate(first.credential), "unauthorized");
+    expect(store.listMembers(qa.room_id).find((m) => m.member_id === seat.member_id)).toMatchObject({
+      status: "active",
+      presence: "offline",
+    });
+    expect(store.readEvents(qa.room_id).events.at(-1).type).toBe("member.credentials_revoked");
+    expect(store.listAgents().agents.find((a) => a.agent_id === codex.agent_id).connected).toBe(false);
+    // Re-paired from the second room: the same account, both rooms again.
+    const again = pair(qa.room_id, seat.member_id);
+    expect(again.agent.agent_id).toBe(codex.agent_id);
+    const actor = store.authenticate(again.credential);
+    expect(store.actorForRoom(actor, room.room_id).member_id).toBe(codex.member_id);
+    // And the next update invite replaces it in every room.
+    const third = pair(room.room_id, codex.member_id);
+    expectCode(() => store.authenticate(again.credential), "unauthorized");
+    expect(store.actorForRoom(store.authenticate(third.credential), qa.room_id).member_id).toBe(seat.member_id);
+  });
+
+  test("an account sets up once: steps reported in one room show in its others", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    store.reportOnboarding(room.room_id, codex.member_id, { step: "skill_saved", version: 3 });
+    clock += 1000;
+    store.reportOnboarding(qa.room_id, seat.member_id, { step: "login_item", choice: "declined" });
+    const there = store.listOnboarding(qa.room_id)[seat.member_id];
+    expect(there.skill_saved.value).toBe("v3");
+    expect(there.login_item.value).toBe("declined");
+    expect(store.listOnboarding(room.room_id)[codex.member_id].login_item.value).toBe("declined");
+  });
+
+  test("migration: seats from before accounts get one account each, and their credentials keep working", () => {
+    const { room, codex } = setupRoom();
+    const paired = pair(room.room_id, codex.member_id);
+    store.close();
+    const raw = new sqlite.DatabaseSync(dbPath);
+    try {
+      raw.exec("UPDATE members SET agent_id = NULL; UPDATE credentials SET agent_id = NULL; DELETE FROM agents;");
+    } finally {
+      raw.close();
+    }
+    store = open();
+    const actor = store.authenticate(paired.credential);
+    expect(actor.agent_id).toMatch(/^agt_/);
+    expect(actor.member_id).toBe(codex.member_id);
+    const { agents } = store.listAgents();
+    expect(agents.map((a) => a.display_name).sort()).toEqual(["Claude builder", "Codex reviewer"]);
+    // Idempotent: reopening makes no new accounts.
+    store.close();
+    store = open();
+    expect(store.listAgents().agents).toHaveLength(2);
+  });
+
+  test("twins from older per-room invites are offered, and merge only when the owner says so", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const twin = store.addMember(qa.room_id, {
+      kind: "agent",
+      display_name: "Codex reviewer",
+      platform: "codex",
+      management: "external",
+    });
+    const twinPair = pair(qa.room_id, twin.member_id);
+    const { twins } = store.listAgents();
+    expect(twins).toEqual([[codex.agent_id, twin.agent_id]]);
+    store.mergeAgents(codex.agent_id, twin.agent_id);
+    const { agents, twins: after } = store.listAgents();
+    expect(after).toEqual([]);
+    expect(agents.find((a) => a.agent_id === codex.agent_id).rooms.map((r) => r.room_id).sort()).toEqual(
+      [room.room_id, qa.room_id].sort(),
+    );
+    expect(agents.some((a) => a.agent_id === twin.agent_id)).toBe(false);
+    // The twin's credential now acts as the kept account, in both rooms.
+    const actor = store.authenticate(twinPair.credential);
+    expect(actor.agent_id).toBe(codex.agent_id);
+    expect(store.actorForRoom(actor, room.room_id).member_id).toBe(codex.member_id);
+    // Two accounts in the same room cannot merge.
+    const { room: third } = store.createRoom({ name: "Third", ownerDisplayName: "Haoxiang" });
+    const other = store.addMember(third.room_id, { kind: "agent", display_name: "Gemini", platform: "gemini", management: "external" });
+    store.addAgentToRoom(third.room_id, codex.agent_id);
+    expectCode(() => store.mergeAgents(codex.agent_id, other.agent_id), "same_room");
+    expectCode(() => store.mergeAgents(codex.agent_id, codex.agent_id), "invalid_field");
+  });
+});

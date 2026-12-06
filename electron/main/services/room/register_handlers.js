@@ -22,6 +22,11 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.LIST_TYPING]: "listTyping",
   [CHANNELS.ROOM.GET_BRIDGE_STATUS]: "getBridgeStatus",
   [CHANNELS.ROOM.SET_BRIDGE_ENABLED]: "setBridgeEnabled",
+  [CHANNELS.ROOM.LIST_AGENTS]: "listAgents",
+  [CHANNELS.ROOM.ADD_AGENT_TO_ROOM]: "addAgentToRoom",
+  [CHANNELS.ROOM.UPDATE_AGENT]: "updateAgent",
+  [CHANNELS.ROOM.REVOKE_AGENT]: "revokeAgent",
+  [CHANNELS.ROOM.MERGE_AGENTS]: "mergeAgents",
 });
 
 const ROOM_INVOKE_CHANNELS = Object.freeze(Object.keys(ROOM_CHANNEL_OPS));

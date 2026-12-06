@@ -281,6 +281,27 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
       const p = envelope(payload, ["room_id", "member_id"], ["room_id", "member_id"]);
       return { member: requireStore().removeMember(p.room_id, p.member_id) };
     },
+    listAgents: (payload) => {
+      envelope(payload, [], []);
+      const s = requireStore();
+      return { ...s.listAgents(), skill_version: SKILL_VERSION };
+    },
+    addAgentToRoom: (payload) => {
+      const p = envelope(payload, ["room_id", "agent_id"], ["room_id", "agent_id"]);
+      return { member: requireStore().addAgentToRoom(p.room_id, p.agent_id) };
+    },
+    updateAgent: (payload) => {
+      const p = envelope(payload, ["agent_id", "changes"], ["agent_id", "changes"]);
+      return { agent: requireStore().updateAgent(p.agent_id, p.changes) };
+    },
+    revokeAgent: (payload) => {
+      const p = envelope(payload, ["agent_id"], ["agent_id"]);
+      return { agent: requireStore().revokeAgent(p.agent_id) };
+    },
+    mergeAgents: (payload) => {
+      const p = envelope(payload, ["keep_agent_id", "drop_agent_id"], ["keep_agent_id", "drop_agent_id"]);
+      return { agent: requireStore().mergeAgents(p.keep_agent_id, p.drop_agent_id) };
+    },
     revokeMemberAccess: (payload) => {
       const p = envelope(payload, ["room_id", "member_id"], ["room_id", "member_id"]);
       return {

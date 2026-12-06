@@ -80,6 +80,7 @@ const ID_PATTERNS = Object.freeze({
   room: /^room_[0-9a-f]{24}$/,
   member: /^mem_[0-9a-f]{24}$/,
   invite: /^inv_[0-9a-f]{24}$/,
+  agent: /^agt_[0-9a-f]{24}$/,
 });
 
 const id = (value, kind, name = `${kind}_id`) => {

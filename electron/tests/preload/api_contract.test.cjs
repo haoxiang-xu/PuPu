@@ -65,8 +65,13 @@ describe("preload API contract", () => {
   test("room API exposes owner operations and no credential surface (#556)", () => {
     expect(Object.keys(exposed.roomAPI).sort()).toEqual(
       [
+        "addAgentToRoom",
         "addMember",
         "createRoom",
+        "listAgents",
+        "mergeAgents",
+        "revokeAgent",
+        "updateAgent",
         "deleteRoom",
         "getBridgeStatus",
         "issueInvite",

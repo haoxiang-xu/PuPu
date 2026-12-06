@@ -258,6 +258,11 @@ export const roomsClient = {
   listTyping: (roomId) => requireApi().listTyping(roomId),
   getBridgeStatus: () => requireApi().getBridgeStatus(),
   setBridgeEnabled: (enabled) => requireApi().setBridgeEnabled(enabled),
+  listAgents: () => requireApi().listAgents(),
+  addAgentToRoom: (roomId, agentId) => requireApi().addAgentToRoom(roomId, agentId),
+  updateAgent: (agentId, changes) => requireApi().updateAgent(agentId, changes),
+  revokeAgent: (agentId) => requireApi().revokeAgent(agentId),
+  mergeAgents: (keepId, dropId) => requireApi().mergeAgents(keepId, dropId),
   /* A room is only usable with the Agent Bridge running, so there is no
      switch: opening a room turns it on (and Main remembers that for the
      next launch). Resolves to the bridge status either way. */

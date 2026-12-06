@@ -133,6 +133,12 @@ const CHANNELS = Object.freeze({
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
     SET_BRIDGE_ENABLED: "room:set-bridge-enabled",
+    // Agent accounts (#556): paired once, seated in any room.
+    LIST_AGENTS: "room:list-agents",
+    ADD_AGENT_TO_ROOM: "room:add-agent-to-room",
+    UPDATE_AGENT: "room:update-agent",
+    REVOKE_AGENT: "room:revoke-agent",
+    MERGE_AGENTS: "room:merge-agents",
   }),
   MEMORY_VAULT: Object.freeze({
     // Memory V2 P0 vault control plane. Storage / opaque handle / descriptor /

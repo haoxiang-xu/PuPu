@@ -167,6 +167,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "claims",
       "onboarding",
       "quiet_read",
+      "accounts",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(Object.keys(hello.limits).sort()).toEqual(
@@ -394,7 +395,8 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     setTimeout(() => {
       ops.removeMember({ schema: SCHEMA, room_id: room.room_id, member_id: codex.member_id });
     }, 200);
-    expect((await parked).code).toBe("unauthorized");
+    // Removed from this room: the account stays, this room is closed to it.
+    expect((await parked).code).toBe("wrong_room");
   });
 
   test("presence and disconnect are visible to the owner", async () => {
@@ -865,5 +867,77 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     // The owner's own view never waited.
     expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(second);
   });
-});
 
+  test("BC-009: one paired account answers in every room it was added to, through the real client", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const { room: qa } = ops.createRoom({ schema: SCHEMA, name: "QA", owner_display_name: "Haoxiang" });
+    const { room: other } = ops.createRoom({ schema: SCHEMA, name: "Other", owner_display_name: "Haoxiang" });
+    const seat = ops.addAgentToRoom({ schema: SCHEMA, room_id: qa.room_id, agent_id: codex.agent_id }).member;
+
+    await cli("presence", "--profile", "codex");
+    const me = await cli("rooms", "--profile", "codex");
+    expect(me.agent.agent_id).toBe(codex.agent_id);
+    expect(me.rooms.map((r) => [r.room_id, r.member_id])).toEqual([
+      [room.room_id, codex.member_id],
+      [qa.room_id, seat.member_id],
+    ]);
+
+    // One long poll over both rooms wakes on the second room's message.
+    const after = me.rooms.map((r) => `${r.room_id}:${r.last_seq}`).join(",");
+    const pending = cli("inbox", "--profile", "codex", "--after", after, "--wait", "10");
+    setTimeout(() => {
+      ops.postMessage({
+        schema: SCHEMA,
+        room_id: qa.room_id,
+        message: { client_message_id: "qa-1", text: "@Codex look", mentions: [seat.member_id] },
+      });
+    }, 200);
+    const inbox = await pending;
+    const byRoom = Object.fromEntries(inbox.rooms.map((r) => [r.room_id, r]));
+    expect(byRoom[room.room_id].events).toEqual([]);
+    expect(byRoom[qa.room_id].member_id).toBe(seat.member_id);
+    expect(byRoom[qa.room_id].events.map((e) => e.payload.text)).toEqual(["@Codex look"]);
+
+    // It answers there with --room, as its seat there; the first room is untouched.
+    const sent = await cli("send", "--profile", "codex", "--room", qa.room_id, "--text", "on it");
+    expect(sent.event.sender_member_id).toBe(seat.member_id);
+    expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).events.some((e) => e.payload?.text === "on it")).toBe(false);
+
+    // Presence is per room.
+    await cli("presence", "--profile", "codex", "--state", "idle", "--room", qa.room_id);
+    const presenceOf = (roomId, memberId) =>
+      ops.listMembers({ schema: SCHEMA, room_id: roomId }).members.find((m) => m.member_id === memberId).presence;
+    expect(presenceOf(qa.room_id, seat.member_id)).toBe("idle");
+    expect(presenceOf(room.room_id, codex.member_id)).toBe("online");
+
+    // A room it does not sit in is closed to it.
+    expect((await cliError("read", "--profile", "codex", "--room", other.room_id)).code).toBe("wrong_room");
+    expect((await cliError("send", "--profile", "codex", "--room", "nope", "--text", "x")).code).toBe("usage");
+  });
+
+  test("the owner adds, lists and merges accounts over IPC; the agents list never carries a credential", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const { room: qa } = ops.createRoom({ schema: SCHEMA, name: "QA", owner_display_name: "Haoxiang" });
+    const twin = ops.addMember({
+      schema: SCHEMA,
+      room_id: qa.room_id,
+      member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
+    }).member;
+    const listed = ops.listAgents({ schema: SCHEMA });
+    expect(Object.keys(listed).sort()).toEqual(["agents", "skill_version", "twins"]);
+    expect(listed.twins).toEqual([[codex.agent_id, twin.agent_id]]);
+    const entry = listed.agents.find((a) => a.agent_id === codex.agent_id);
+    expect(Object.keys(entry).sort()).toEqual(
+      ["agent_id", "avatar", "connected", "created_at", "display_name", "last_seen_at", "platform", "rooms"].sort(),
+    );
+    expect(entry.connected).toBe(true);
+    expect(JSON.stringify(listed)).not.toMatch(/pupu-agt-/);
+    expect(() => ops.listAgents({ schema: SCHEMA, extra: 1 })).toThrow();
+    ops.mergeAgents({ schema: SCHEMA, keep_agent_id: codex.agent_id, drop_agent_id: twin.agent_id });
+    const merged = ops.listAgents({ schema: SCHEMA });
+    expect(merged.twins).toEqual([]);
+    expect(merged.agents.find((a) => a.agent_id === codex.agent_id).rooms).toHaveLength(2);
+    const me = await cli("rooms", "--profile", "codex");
+    expect(me.rooms.map((r) => r.room_id).sort()).toEqual([room.room_id, qa.room_id].sort());
+  });
+});
