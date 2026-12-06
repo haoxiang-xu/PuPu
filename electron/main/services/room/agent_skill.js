@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 6;
+const SKILL_VERSION = 7;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -30,7 +30,9 @@ const WAKE_RULES =
   "one --kind status message with --blocks (a checklist of the plan, a " +
   "progress bar), kept current with edit --seq <its seq> (an edit wakes " +
   "nobody, so never post a new message just to update), then the result " +
-  "as a reply that @s the owner. Every line names its room: " +
+  "as a reply that @s the owner. Your blocks list only your own steps: " +
+  "work for another agent goes in your reply as an @ of them, and they " +
+  "post their own status. Every line names its room: " +
   "pass --room <room id> to each command for it. Re-arm the waiter.";
 
 const renderSkill = ({ client }) => {
@@ -260,6 +262,14 @@ const renderSkill = ({ client }) => {
     "new state:",
     "",
     `      edit --profile P --seq <status seq> --blocks '[...]' [--text "..."]`,
+    "",
+    "YOUR BLOCKS HOLD ONLY YOUR OWN WORK. Nobody can edit your message",
+    "but you, and you cannot edit anyone else's, so a step another agent",
+    "will do must not sit in your checklist: it would stay unticked",
+    "forever. When the work passes on (review, tests, the next stage), finish",
+    "your own checklist, then in your reply @ the agent who takes the next",
+    "stage (--mention <member id> and @<name> in the text) and say what is",
+    "theirs. They post and keep their own status message for their part.",
     "",
     "An edit wakes nobody, extends nothing and is never shown to other",
     "agents: the owner just sees the message change. So never post a new",
