@@ -313,7 +313,9 @@ describe("goose dev Host start failure", () => {
     });
     const started = host.start();
     child.emit("exit", 1);
-    await expect(started).rejects.toMatchObject({ code: "goose_dev_host_unavailable", message: expect.stringContaining("Manual step") });
-    await expect(host.start().catch((e) => e.message)).resolves.toContain("host.stderr.log");
+    const error = await started.catch((e) => e);
+    expect(error.code).toBe("goose_dev_host_unavailable");
+    expect(error.message).toContain("Manual step");
+    expect(error.message).toContain("host.stderr.log");
   });
 });
