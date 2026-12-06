@@ -6,11 +6,8 @@
    view and its test share it. */
 
 export const GROUP_WINDOW_MS = 5 * 60 * 1000;
-/* Main's rules for who answers (#556 BC-007), mirrored for display: after
-   this many messages in a row with no word from the owner, agents' @s stop
-   waking each other; an owner message nobody has taken on is flagged after
-   NO_TAKER_MS. */
-export const AGENT_RUN_LIMIT = 6;
+/* Main's rules for who answers (#556 BC-007), mirrored for display: an
+   owner message nobody has taken on is flagged after NO_TAKER_MS. */
 export const NO_TAKER_MS = 20 * 1000;
 
 const SYSTEM_KEYS = {
@@ -82,7 +79,6 @@ export const buildTranscript = ({
   const ownerId = members.find((m) => m.role === "owner")?.member_id || null;
   const items = [];
   let previous = null;
-  let run = 0;
 
   for (const event of [...events, ...pendingEvents(pending, events, members)]) {
     const p = event.payload || {};
@@ -116,20 +112,6 @@ export const buildTranscript = ({
       };
       items.push(item);
       previous = item;
-      // A run of messages with no word from the owner: at the limit, say
-      // once that agents' @s no longer wake each other until the owner speaks.
-      run = item.isOwner ? 0 : run + 1;
-      if (run === AGENT_RUN_LIMIT && !item.pending) {
-        items.push({
-          type: "system",
-          key: `run-${event.seq}`,
-          seq: event.seq,
-          createdAt: event.created_at,
-          tone: "wait",
-          text: t("rooms.event.agent_run", { count: AGENT_RUN_LIMIT }),
-        });
-        previous = null;
-      }
       continue;
     }
 

@@ -2816,8 +2816,7 @@
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",
       "access_revoked": "{name}의 접근 권한을 취소했습니다",
-      "joined": "{name}이(가) 연결되었습니다",
-      "agent_run": "에이전트가 연속으로 {count}개를 보냈습니다: 당신이 말하기 전까지 서로의 @로 깨우지 않습니다"
+      "joined": "{name}이(가) 연결되었습니다"
     },
     "kind": {
       "question": "질문",

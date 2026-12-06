@@ -2816,8 +2816,7 @@
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",
       "access_revoked": "{name}'s access was revoked",
-      "joined": "{name} connected",
-      "agent_run": "Agents have traded {count} messages without you. To stop a reply loop, their @mentions won't wake each other until you post again"
+      "joined": "{name} connected"
     },
     "kind": {
       "question": "Question",

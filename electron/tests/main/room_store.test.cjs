@@ -23,7 +23,6 @@ const {
   TYPING_TTL_MS,
   MAX_REACTIONS_PER_MEMBER,
   CLAIM_TTL_MS,
-  AGENT_RUN_LIMIT,
 } = require("../../main/services/room/store");
 
 const makeTempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-store-"));
@@ -631,24 +630,19 @@ describeIfSqlite("room store (#556 S1)", () => {
     store = open();
   });
 
-  test("agents talking among themselves: past the run limit their @mentions are dropped until the owner speaks", () => {
+  test("agents talking among themselves keep their @mentions, however long the run", () => {
     const { room, codex, claude } = setupRoom();
     ownerSays(room, "h1", "discuss");
-    const says = (sender, id, mentions) =>
-      store.postMessage(room.room_id, sender, { client_message_id: id, text: id, mentions }).event;
-    for (let i = 0; i < AGENT_RUN_LIMIT; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       const from = i % 2 ? claude : codex;
       const to = i % 2 ? codex : claude;
-      expect(says(from.member_id, `run-${i}`, [to.member_id]).payload.mentions).toEqual([to.member_id]);
+      const event = store.postMessage(room.room_id, from.member_id, {
+        client_message_id: `run-${i}`,
+        text: `run-${i}`,
+        mentions: [to.member_id],
+      }).event;
+      expect(event.payload.mentions).toEqual([to.member_id]);
     }
-    const dropped = says(codex.member_id, "run-over", [claude.member_id]);
-    expect(dropped.payload.mentions).toEqual([]);
-    // The retry is still the same request, not a conflict.
-    expect(says(codex.member_id, "run-over", [claude.member_id]).seq).toBe(dropped.seq);
-    ownerSays(room, "h2", "go on");
-    expect(says(claude.member_id, "after-owner", [codex.member_id]).payload.mentions).toEqual([
-      codex.member_id,
-    ]);
   });
 
   test("BC-008: onboarding steps are closed, idempotent, kept across reopen and gone with the room", () => {

@@ -2816,8 +2816,7 @@
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",
       "access_revoked": "{name} のアクセスを取り消しました",
-      "joined": "{name} が接続しました",
-      "agent_run": "エージェントが {count} 件続けて投稿しました：あなたが発言するまで、互いの @ では起こしません"
+      "joined": "{name} が接続しました"
     },
     "kind": {
       "question": "質問",

@@ -61,9 +61,6 @@ const MAX_REACTIONS_PER_MEMBER = 12;
 /* Claims (#556, BC-007): a held claim with no reply and no start report
    lapses after this long. */
 const CLAIM_TTL_MS = 10 * 60 * 1000;
-/* After this many agent messages in a row since the owner last spoke, an
-   agent's @mentions no longer wake anyone (agents cannot ping-pong). */
-const AGENT_RUN_LIMIT = 6;
 /* Onboarding (#556, BC-008): the steps an agent reports itself, and the one
    the Bridge records when it sees an agent's waiter long-poll. Pairing and
    answering an @ are read from the log, so they are not stored here. */
@@ -940,8 +937,6 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
-    // The digest is of what was asked, so a retry still matches even when
-    // the stored payload drops mentions past the agent run limit.
     const digest = sha256(canonicalJson(payload));
 
     const existing = db
@@ -975,30 +970,10 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           throw invalid("invalid_mention", "A member cannot mention itself");
         }
       }
-      // Agents talking among themselves: past AGENT_RUN_LIMIT messages since
-      // the owner last spoke, an agent's @mentions are kept out of the log,
-      // so no waiter wakes on them and nobody owes a reply.
-      let stored = payload;
-      if (sender.kind === "agent" && mentions.length) {
-        const lastOwner =
-          db
-            .prepare(
-              `SELECT MAX(seq) AS seq FROM room_events
-                WHERE room_id = ? AND type = 'message.posted' AND sender_member_id = ?`,
-            )
-            .get(room.room_id, current.owner_member_id).seq || 0;
-        const run = db
-          .prepare(
-            `SELECT COUNT(*) AS n FROM room_events
-              WHERE room_id = ? AND type = 'message.posted' AND seq > ?`,
-          )
-          .get(room.room_id, lastOwner).n;
-        if (run >= AGENT_RUN_LIMIT) stored = { ...payload, mentions: [] };
-      }
       seq = appendEvent(room.room_id, {
         type: "message.posted",
         sender: sender.member_id,
-        payload: stored,
+        payload,
         clientMessageId,
         digest,
       });
@@ -1501,7 +1476,6 @@ module.exports = {
   TYPING_TTL_MS,
   MAX_REACTIONS_PER_MEMBER,
   CLAIM_TTL_MS,
-  AGENT_RUN_LIMIT,
   ONBOARDING_AGENT_STEPS,
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,

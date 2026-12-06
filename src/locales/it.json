@@ -2816,8 +2816,7 @@
       "member_added": "{name} è stato aggiunto",
       "member_removed": "{name} è stato rimosso",
       "access_revoked": "Accesso di {name} revocato",
-      "joined": "{name} si è connesso",
-      "agent_run": "Gli agenti hanno scritto {count} messaggi di fila: le loro @menzioni non si svegliano a vicenda finché non parli"
+      "joined": "{name} si è connesso"
     },
     "kind": {
       "question": "Domanda",

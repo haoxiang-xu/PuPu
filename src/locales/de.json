@@ -2816,8 +2816,7 @@
       "member_added": "{name} wurde hinzugefügt",
       "member_removed": "{name} wurde entfernt",
       "access_revoked": "Zugriff von {name} widerrufen",
-      "joined": "{name} hat sich verbunden",
-      "agent_run": "Agenten haben {count} Nachrichten in Folge gesendet: Ihre @-Erwähnungen wecken sich nicht mehr gegenseitig, bis du schreibst"
+      "joined": "{name} hat sich verbunden"
     },
     "kind": {
       "question": "Frage",

@@ -14,7 +14,6 @@ import {
   toMemberPreview,
 } from "../../SERVICEs/rooms_store";
 import {
-  AGENT_RUN_LIMIT,
   answeredMentionsFromEvents,
   onboardingChecks,
   protocolOf,
@@ -1037,20 +1036,13 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     expect(isClaimableItem(item(["mem_c"]), [owner, codex])).toBe(false);
   });
 
-  test("after the run limit with no word from the owner, one quiet line says @s stop waking agents", () => {
+  test("a long run of agent messages draws no system line", () => {
     const events = [msg(1, "mem_o", "discuss")];
-    for (let i = 0; i < AGENT_RUN_LIMIT + 2; i += 1) {
+    for (let i = 0; i < 12; i += 1) {
       events.push(msg(2 + i, i % 2 ? "mem_l" : "mem_c", `m${i}`));
     }
     const items = buildTranscript({ t, members: [owner, codex, claude], events });
-    const notes = items.filter((i) => i.key?.startsWith("run-"));
-    expect(notes).toHaveLength(1);
-    expect(notes[0]).toMatchObject({ type: "system", tone: "wait", text: `rooms.event.agent_run(${AGENT_RUN_LIMIT})` });
-    // It follows the limit-th message.
-    expect(items[items.indexOf(notes[0]) - 1].seq).toBe(1 + AGENT_RUN_LIMIT);
-    // The owner speaking resets the run.
-    const reset = buildTranscript({ t, members: [owner, codex, claude], events: [...events.slice(0, 4), msg(50, "mem_o", "go"), ...events.slice(4, 6)] });
-    expect(reset.some((i) => i.key?.startsWith("run-"))).toBe(false);
+    expect(items.filter((i) => i.type === "system")).toHaveLength(0);
   });
 
   const mount = async ({ log, members, readCursors = {} }) => {
