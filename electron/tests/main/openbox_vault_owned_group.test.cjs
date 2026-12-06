@@ -33,8 +33,11 @@ posixTest.each([0, 7])('OpenBox shell exit %i reaps descendants holding its pipe
   });
   const signal = new AbortController();
   let lease;
+  let executionStarted = false;
+  let primaryFailure;
   try {
     lease = await provider.prepare({ sinkKind: 'shell_secret_env', openbox: true, signal: signal.signal });
+    executionStarted = true;
     const result = await lease.execute({
       intentId: 'pvi1_0123456789abcdef0123456789abcdef', interactionId: 'interaction-1',
       ownerChatId: 'chat-1', sessionId: 'session-1', attemptId: 'attempt-1',
@@ -48,11 +51,15 @@ posixTest.each([0, 7])('OpenBox shell exit %i reaps descendants holding its pipe
     expect(result.result.stdout).toContain('[REDACTED]');
     expect(JSON.stringify(result)).not.toContain(secret);
     expect(() => process.kill(-pid, 0)).toThrow(expect.objectContaining({ code: 'ESRCH' }));
+  } catch (error) {
+    primaryFailure = error;
+    throw error;
   } finally {
     try {
-      if (lease) { lease.abort(); await lease.awaitDrained(); }
+      if (lease && !executionStarted) { lease.abort(); await lease.awaitDrained(); }
+    } catch (error) {
+      if (!primaryFailure) throw error;
     } finally {
-      if (pid) { try { process.kill(-pid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; } }
       fs.rmSync(dir, { recursive: true, force: true });
     }
   }

@@ -166,6 +166,7 @@ def test_frozen_python_child_provenance_requires_real_parent_and_group(monkeypat
     worker._command = '/private/app/unchain-server'
     worker._temporary = type('Tmp', (), {'name': str(tmp_path)})()
     monkeypatch.setattr(module.sys, 'frozen', True, raising=False)
+    monkeypatch.setattr(module.sys, 'platform', 'darwin')
     monkeypatch.setattr(module.sys, 'executable', '/private/app/unchain-server')
     monkeypatch.setattr(module.os, 'getpgid', lambda pid: 501)
     monkeypatch.setattr(module.subprocess, 'check_output', lambda *args, **kwargs: b'501\n')

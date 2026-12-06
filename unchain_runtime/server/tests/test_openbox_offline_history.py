@@ -426,6 +426,8 @@ def test_closed_wrapper_features_gate_and_provenance(client, monkeypatch):
 
 def test_effect_markers_require_optin_and_actual_vault_client(client, monkeypatch):
     import vault_sink_client
+    import sys
+    monkeypatch.setattr(sys, 'platform', 'darwin')
     headers = {'x-unchain-auth': 'test-token'}
     monkeypatch.setenv('PUPU_OPENBOX_TOOLS_BRIDGE_QA', '1')
     monkeypatch.setenv('PUPU_OPENBOX_EFFECTS_QA', '1')
@@ -437,6 +439,9 @@ def test_effect_markers_require_optin_and_actual_vault_client(client, monkeypatc
     assert client.get('/api/openbox/features/v1', headers=headers).json['vault_execution'] is None
     monkeypatch.setattr(vault_sink_client, 'get_process_vault_sink_client', lambda: object())
     assert client.get('/api/openbox/features/v1', headers=headers).json['vault_execution'] == 1
+    monkeypatch.setattr(sys, 'platform', 'linux')
+    assert client.get('/api/openbox/features/v1', headers=headers).json['vault_execution'] is None
+    monkeypatch.setattr(sys, 'platform', 'darwin')
     monkeypatch.delenv('PUPU_OPENBOX_EFFECTS_QA')
     value = client.get('/api/openbox/features/v1', headers=headers).json
     assert value['tool_execution'] is None and value['vault_execution'] is None

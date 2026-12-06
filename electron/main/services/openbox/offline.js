@@ -139,7 +139,11 @@ function createOfflineHost({ app, env = process.env, resourcesPath = process.res
     const controller = coldResume && ['poll', 'cancel'].includes(action) ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
     try {
+      // Main-only bearer to a validated integer port on fixed IPv4 loopback; actions are allowlisted and redirects rejected. Re-review on transport changes.
+      // codeql[js/file-access-to-http]
       const response = await fetch(`http://127.0.0.1:${config.port}/v1/offline/${action}`, {
+        // Same validated loopback request; the bootstrap bearer remains in Main and redirects are disabled.
+        // codeql[js/file-access-to-http]
         method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${config.token}` },
         redirect: 'error', body: JSON.stringify(body), ...(controller ? { signal:controller.signal } : {}),
       });

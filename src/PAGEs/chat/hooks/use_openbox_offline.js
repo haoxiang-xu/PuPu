@@ -831,7 +831,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
         OPENBOX_SKILL_UNAVAILABLE: "The selected Skill is unavailable. Refresh and select it again. No request was sent.",
       };
       const code = Object.keys(preDispatchFailures).find(value => e?.code === value || String(e?.message || "").includes(value));
-      if (code && (official || (!official && ["OPENBOX_STOPPED_BEFORE_DISPATCH", "OPENBOX_CANCELLED_BEFORE_DISPATCH", "OPENBOX_QUESTION_UNAVAILABLE", "OPENBOX_MEDIA_UNAVAILABLE", "OPENBOX_SKILL_STALE", "OPENBOX_SKILL_UNAVAILABLE", "OPENBOX_TOOLS_UNAVAILABLE", "OPENBOX_WORKSPACE_UNAVAILABLE", "OPENBOX_EFFORT_UNAVAILABLE", "OPENBOX_TOOL_SESSION_RESTART_REQUIRED"].includes(code)))) {
+      if (code && (official || ["OPENBOX_STOPPED_BEFORE_DISPATCH", "OPENBOX_CANCELLED_BEFORE_DISPATCH", "OPENBOX_QUESTION_UNAVAILABLE", "OPENBOX_MEDIA_UNAVAILABLE", "OPENBOX_SKILL_STALE", "OPENBOX_SKILL_UNAVAILABLE", "OPENBOX_TOOLS_UNAVAILABLE", "OPENBOX_WORKSPACE_UNAVAILABLE", "OPENBOX_EFFORT_UNAVAILABLE", "OPENBOX_TOOL_SESSION_RESTART_REQUIRED"].includes(code))) {
         if (["OPENBOX_STOPPED_BEFORE_DISPATCH", "OPENBOX_CANCELLED_BEFORE_DISPATCH"].includes(code)) {
           try { await recordNotDispatched(target, run); }
           catch (_) { setUncertain(true); setError("No request was sent. PuPu could not record the failed attempt."); }

@@ -22,16 +22,29 @@ function createRunLedger(profile) {
   const filename = (engine, chat) => `${hash([engine, chat])}.json`;
   const syncRoot = () => { const fd = fs.openSync(root, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } };
   const parse = file => {
-    const p = path.join(root, file), st = fs.lstatSync(p);
-    if (!st.isFile() || st.isSymbolicLink() || (st.mode & 0o077) || st.size > 4 * 1024 * 1024) throw fail();
-    let value; try { value = JSON.parse(fs.readFileSync(p, 'utf8')); } catch (_) { throw fail(); }
+    const p = path.join(root, file), limit = 4 * 1024 * 1024;
+    let value, fd;
+    try {
+      const before = fs.lstatSync(p);
+      if (!before.isFile() || before.isSymbolicLink()) throw fail();
+      fd = fs.openSync(p, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+      const st = fs.fstatSync(fd);
+      if (!st.isFile() || st.dev !== before.dev || st.ino !== before.ino || (st.mode & 0o077)
+        || (typeof process.getuid === 'function' && st.uid !== process.getuid()) || !Number.isSafeInteger(st.size) || st.size < 0 || st.size > limit) throw fail();
+      const buffer = Buffer.alloc(st.size + 1); let length = 0, count;
+      while (length < buffer.length && (count = fs.readSync(fd, buffer, length, buffer.length - length, null)) > 0) length += count;
+      if (length !== st.size) throw fail();
+      value = JSON.parse(buffer.subarray(0, length).toString('utf8'));
+    } catch (_) { throw fail(); }
+    finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { throw fail(); } } }
     if (!exact(value, ['schema', 'engine', 'chat_id', 'runs']) || value.schema !== 'pupu.openbox.chat-ledger.v1'
       || !['codex', 'claude'].includes(value.engine) || !bounded(value.chat_id) || filename(value.engine, value.chat_id) !== file
-      || !Array.isArray(value.runs) || value.runs.length > 10000 || new Set(value.runs.map(r => r.run_id)).size !== value.runs.length
+      || !Array.isArray(value.runs) || value.runs.length > 10000
       || value.runs.some(r => !exact(r, ['run_id', 'intent', 'state', 'scope', 'sid']) || !bounded(r.run_id) || !hex(r.intent)
         || !['reserved', 'dispatched', 'stop_requested', 'not_dispatched', 'stopped', 'completed', 'unknown'].includes(r.state)
         || !(r.scope === null || hex(r.scope)) || !(r.sid === null || bounded(r.sid))
-        || (r.state === 'completed' && (!r.scope || !r.sid)))) throw fail();
+        || (r.state === 'completed' && (!r.scope || !r.sid)))
+      || new Set(value.runs.map(r => r.run_id)).size !== value.runs.length) throw fail();
     return value;
   };
   const readAll = () => fs.readdirSync(root).filter(name => name.endsWith('.json')).map(parse);

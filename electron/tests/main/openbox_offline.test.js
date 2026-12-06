@@ -48,11 +48,31 @@ describe('offline Host bootstrap', () => {
     { endpoint: 'http://127.0.0.1:80', token: 'x', extra: true },
     { port: 80, token: 'x', endpoint: 'http://127.0.0.1:80' },
     { port: 80, token: '' },
+    { port: 0, token: 'x' },
+    { port: 65536, token: 'x' },
+    { port: 1.5, token: 'x' },
+    { port: '80', token: 'x' },
     null,
   ])('rejects invalid bootstrap %# before network access', async bootstrap => {
     write(bootstrap);
     await expect(host().request('poll', {})).rejects.toThrow('Invalid offline Host config');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('rejects unlisted actions before accessing the network', async () => {
+    write({port:80, token:'x'});
+    for (const action of ['../poll', 'capabilities', 'http://example.invalid/', 'cancel']) {
+      await expect(host().request(action, {})).rejects.toThrow('Invalid offline action');
+    }
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('does not follow a redirected Host response', async () => {
+    write({port:80, token:'x'});
+    global.fetch.mockRejectedValueOnce(new TypeError('redirect blocked'));
+    await expect(host().request('poll', {})).rejects.toThrow();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(global.fetch.mock.calls[0][1].redirect).toBe('error');
   });
 
   test('packaged applications cannot use the offline Host', async () => {

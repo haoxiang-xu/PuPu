@@ -1,12 +1,13 @@
 import threading
 import time
+from pathlib import Path
 
 import requests
 from flask import Flask
 from werkzeug.serving import make_server
 
 
-def test_v2_private_http_binding_approval_and_worker_provenance(tmp_path, monkeypatch):
+def test_v2_private_http_binding_approval_and_worker_provenance(tmp_path, monkeypatch, expected_openbox_runtime):
     import route_openbox_tools as route
     import routes  # register the complete blueprint before attaching it
     monkeypatch.setenv('PUPU_OPENBOX_TOOLS_BRIDGE_QA', '1')
@@ -26,19 +27,21 @@ def test_v2_private_http_binding_approval_and_worker_provenance(tmp_path, monkey
         actual = requests.get(url + '/api/openbox/tools/runtime-provenance/v3', headers=headers, timeout=5).json()
         assert set(actual) == {'schema', 'pid', 'unchain_file', 'runtime_protocol_file', 'manifest_digest', 'mcp_sdk_file'}
         assert actual['schema'] == 'openbox.tools.runtime-provenance.v3'
-        assert actual['manifest_digest'] == 'sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b'
+        for key, expected in expected_openbox_runtime.items():
+            assert actual[key] == expected
         wrappers = requests.get(url + '/api/openbox/features/provenance/v2', headers=headers, timeout=5).json()
         assert wrappers['pid'] == actual['pid'] and wrappers['manifest_digest'] == actual['manifest_digest']
         assert set(wrappers['files']) == {'effect_bridge', 'effect_policy', 'effect_supervisor', 'effect_worker', 'installed_mcp', 'mcp_session', 'vault_mcp_worker', 'vault_runtime', 'vault_projection', 'tools_route'}
-        assert all('PuPu-openbox-tags/unchain_runtime/server/' in path for path in wrappers['files'].values())
+        server_root = Path(__file__).resolve().parents[1]
+        assert wrappers['files'] == {name: str((server_root / (('route_openbox_tools' if name == 'tools_route' else 'openbox_' + name) + '.py')).resolve()) for name in wrappers['files']}
         prepared = requests.post(url + '/api/openbox/tools/v2/prepare', headers=headers, json=request, timeout=10)
         assert prepared.status_code == 200
         binding = {'binding_id': prepared.json()['binding_id'], 'operation_id': 'http'}
         provenance = requests.post(url + '/api/openbox/tools/runtime-provenance/v2', headers=headers, json=binding, timeout=5).json()
         worker = provenance['workers'][0]
         assert worker['pid'] != provenance['pid']
-        assert worker['manifest_digest'] == 'sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b'
-        assert '.venv-openbox-item3' in worker['unchain_file']
+        for key, expected in expected_openbox_runtime.items():
+            assert worker[key] == expected
         call = {**binding, 'call_id': 'call'}
         payload = {**call, 'name': 'shell', 'arguments': {'action': 'run', 'command': 'printf safe'}}
         assert requests.post(url + '/api/openbox/tools/v1/call', headers=headers, json=payload, timeout=5).status_code == 400

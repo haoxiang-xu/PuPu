@@ -16,7 +16,7 @@ def read_frame(stream):
     return json.loads(stream.read(size))
 
 
-def test_retarget_is_rejected_before_secret_and_after_ready(tmp_path):
+def test_retarget_is_rejected_before_secret_and_after_ready(tmp_path, expected_openbox_runtime):
     from openbox_installed_mcp import InstalledMCP
     from mcp_toolkits import _vault_schema_fingerprint
     scripts = []
@@ -36,7 +36,7 @@ def test_retarget_is_rejected_before_secret_and_after_ready(tmp_path):
         client.close()
     worker_script = Path(__file__).resolve().parents[1] / 'openbox_vault_mcp_worker.py'
     def start():
-        env = {'PATH': '/usr/bin:/bin', 'UNCHAIN_DATA_DIR': str(tmp_path)}
+        env = {'PATH': '/usr/bin:/bin', 'UNCHAIN_DATA_DIR': str(tmp_path), 'PYTHONPATH': str(Path(expected_openbox_runtime['unchain_file']).parent.parent)}
         return subprocess.Popen([sys.executable, str(worker_script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=env)
     record['args'] = [str(scripts[1])]
     save()
@@ -53,7 +53,9 @@ def test_retarget_is_rejected_before_secret_and_after_ready(tmp_path):
         child.stdin.write(frame(target)); child.stdin.flush()
         response = read_frame(child.stdout)
         assert response['version'] == 1 and response['ready'] is True and response['nonce'] == 'c' * 64
-        assert response['provenance']['manifest_digest'] == 'sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b'
+        assert set(response['provenance']) == {'pid', 'parent_pid', 'frozen', 'unchain_file', 'runtime_protocol_file', 'manifest_digest', 'mcp_sdk_file'}
+        for key, expected in expected_openbox_runtime.items():
+            assert response['provenance'][key] == expected
         record['args'] = [str(scripts[1])]
         save()
         child.stdin.write(frame({'version': 1, 'arguments': {}, 'bindings': [{'field': 'password', 'plaintext': 'synthetic-only'}]})); child.stdin.flush()
@@ -107,7 +109,7 @@ def test_unversioned_literal_auth_refused_before_any_connection(tmp_path):
     assert not requests_seen
 
 
-def test_versioned_secret_ref_and_vault_secret_reach_only_selected_sink(tmp_path):
+def test_versioned_secret_ref_and_vault_secret_reach_only_selected_sink(tmp_path, expected_openbox_runtime):
     import io
     from openbox_installed_mcp import InstalledMCP
     from openbox_vault_mcp_worker import process
@@ -133,8 +135,8 @@ def test_versioned_secret_ref_and_vault_secret_reach_only_selected_sink(tmp_path
     assert ready['version'] == 1 and ready['ready'] is True and ready['nonce'] == 'c' * 64
     assert set(ready['provenance']) == {'pid', 'parent_pid', 'frozen', 'unchain_file', 'runtime_protocol_file', 'manifest_digest', 'mcp_sdk_file'}
     assert ready['provenance']['frozen'] is False
-    assert ready['provenance']['manifest_digest'] == 'sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b'
-    assert '.venv-openbox-item3' in ready['provenance']['unchain_file']
+    for key, expected in expected_openbox_runtime.items():
+        assert ready['provenance'][key] == expected
     result = read_frame(response)
     assert result == {'version': 1, 'ok': True, 'sink_kind': 'mcp_schema_secret', 'result': {'isError': False}}
     assert 'synthetic-' not in json.dumps(result)

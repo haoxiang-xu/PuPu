@@ -771,10 +771,15 @@ const prepareFramedWorkerLease = async ({
     } finally { clearTimeout(timer); }
     if (!openboxSignal || platform === 'win32') return;
     for (;;) {
-      try { processKill(-child.pid, 0); }
-      catch (error) { if (error?.code === 'ESRCH') return; throw workerError('vault_worker_unavailable'); }
       if (Date.now() >= deadline) throw workerError('vault_worker_timeout');
-      await new Promise(resolve => setTimeout(resolve, 25));
+      try { processKill(-child.pid, 0); }
+      catch (error) {
+        if (error?.code === 'ESRCH') return;
+        if (error?.code !== 'EPERM') throw workerError('vault_worker_unavailable');
+      }
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw workerError('vault_worker_timeout');
+      await new Promise(resolve => setTimeout(resolve, Math.min(25, remaining)));
     }
   };
   const lease = {

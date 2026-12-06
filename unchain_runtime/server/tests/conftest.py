@@ -13,6 +13,17 @@ if str(SERVER_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVER_ROOT))
 
 
+@pytest.fixture(scope='session')
+def expected_openbox_runtime():
+    import os
+    import unchain_adapter  # apply the actual consumer's explicit path selection
+    import unchain
+    from unchain.runtime import runtime_protocol
+    from openbox_expected_runtime import expected_runtime
+    return expected_runtime(os.environ, unchain.__file__, runtime_protocol.__file__,
+                            runtime_protocol.runtime_protocol_manifest())
+
+
 @pytest.fixture(autouse=True)
 def mcp_test_keyring(monkeypatch):
     import mcp_credential_store

@@ -9,14 +9,31 @@ const fail = () => new Error('OPENBOX_MEDIA_UNAVAILABLE');
 async function invokeHelper({ binary, sha256, data, tmpRoot = os.tmpdir(), spawnProcess = spawn, verifyCode = spawnSync }, args = []) {
   if (process.platform !== 'darwin' || process.arch !== 'arm64' || !path.isAbsolute(binary)
     || !/^[0-9a-f]{64}$/.test(sha256) || !Buffer.isBuffer(data) || !data.length || data.length > 8 * 1024 * 1024) throw fail();
-  const stat = fs.lstatSync(binary);
-  if (!stat.isFile() || stat.isSymbolicLink() || crypto.createHash('sha256').update(fs.readFileSync(binary)).digest('hex') !== sha256
-    || verifyCode('/usr/bin/codesign', ['--verify', '--strict', binary], { timeout: 5000, stdio: 'ignore' }).status !== 0) throw fail();
-  const home = fs.mkdtempSync(path.join(tmpRoot, 'openbox-pdf-'));
-  fs.chmodSync(home, 0o700);
+  const limit = 64 * 1024 * 1024;
+  let fd, snapshot;
   try {
+    const before = fs.lstatSync(binary);
+    if (!before.isFile() || before.isSymbolicLink()) throw fail();
+    fd = fs.openSync(binary, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.dev !== before.dev || stat.ino !== before.ino || !Number.isSafeInteger(stat.size) || stat.size < 0 || stat.size > limit) throw fail();
+    const bytes = Buffer.alloc(stat.size + 1); let length = 0, count;
+    while (length < bytes.length && (count = fs.readSync(fd, bytes, length, bytes.length - length, null)) > 0) length += count;
+    if (length !== stat.size) throw fail();
+    snapshot = bytes.subarray(0, length);
+    if (crypto.createHash('sha256').update(snapshot).digest('hex') !== sha256) throw fail();
+  } catch (_) { throw fail(); }
+  finally { if (fd !== undefined) { try { fs.closeSync(fd); } catch (_) { throw fail(); } } }
+  let home;
+  try {
+    home = fs.mkdtempSync(path.join(tmpRoot, 'openbox-pdf-'));
+    fs.chmodSync(home, 0o700);
+    const privateBinary = path.join(home, 'helper');
+    fs.writeFileSync(privateBinary, snapshot, { flag:'wx', mode:0o700 });
+    fs.chmodSync(privateBinary, 0o700);
+    if (verifyCode('/usr/bin/codesign', ['--verify', '--strict', privateBinary], { timeout: 5000, stdio: 'ignore' }).status !== 0) throw fail();
     const result = await new Promise((resolve, reject) => {
-      const child = spawnProcess(binary, args, { cwd:home, env:{ HOME:home, CFFIXED_USER_HOME:home, TMPDIR:home, PATH:'/usr/bin:/bin', LANG:'C' }, stdio:['pipe','pipe','ignore'] });
+      const child = spawnProcess(privateBinary, args, { cwd:home, env:{ HOME:home, CFFIXED_USER_HOME:home, TMPDIR:home, PATH:'/usr/bin:/bin', LANG:'C' }, stdio:['pipe','pipe','ignore'] });
       const chunks = []; let size = 0; let done = false;
       const stop = error => { if (done) return; done = true; clearTimeout(timer); try { child.kill('SIGKILL'); } catch (_) {} reject(error); };
       const timer = setTimeout(() => stop(fail()), 15000);
@@ -28,7 +45,7 @@ async function invokeHelper({ binary, sha256, data, tmpRoot = os.tmpdir(), spawn
     });
     let value; try { value = JSON.parse(result.toString('utf8')); } catch (_) { throw fail(); }
     return value;
-  } finally { fs.rmSync(home, { recursive:true, force:true }); }
+  } finally { if (home) fs.rmSync(home, { recursive:true, force:true }); }
 }
 async function renderPdfPages(options) {
     const value = await invokeHelper(options);
