@@ -262,7 +262,7 @@ describe("goose dev service when the Host exits during a run", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body });
         const reply = replies[route](body); // a throw here is a failed connection
-        if (reply && reply.__httpStatus) return withJson({ ok: false, status: reply.__httpStatus, text: async () => JSON.stringify(reply.body) });
+        if (reply && reply.__httpStatus) return withJson({ ok: false, status: reply.__httpStatus, text: async () => (reply.raw !== undefined ? reply.raw : JSON.stringify(reply.body)) });
         if (reply && reply.__bodyFails) return withJson({ ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } });
         if (reply && reply.__raw !== undefined) return withJson({ ok: true, status: 200, text: async () => reply.__raw });
         return withJson({ ok: true, status: 200, text: async () => JSON.stringify(reply) });
@@ -360,7 +360,8 @@ describe("goose dev service when the Host exits during a run", () => {
     const { service, requests } = lifecycle({
       capabilities: () => samples.capabilities[0],
       start: (body) => { n += 1; if (n === 1) throw new Error("connection refused"); return asRun(running, body); },
-      poll: () => ({ __httpStatus: 404, body: { code: "unknown_run" } }),
+      // The Host's own refusal body (devapi.rs `bad`): {"refused": "unknown_run"}.
+      poll: () => ({ __httpStatus: 404, body: { refused: "unknown_run" } }),
     }, resource);
     const error = await service.startBuilderRun(startCmd).catch((e) => e);
     expect(error.code).toBe("goose_dev_start_unconfirmed");
@@ -368,6 +369,48 @@ describe("goose dev service when the Host exits during a run", () => {
     await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_unknown_run" });
     await expect(service.startBuilderRun({ ...startCmd, request_id: "req-2" })).resolves.toMatchObject({ status: "running" });
     expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
+  });
+
+  test("S4-CO-01: another Agent cannot adopt an unconfirmed start; it is refused without that run's ID", async () => {
+    let docId = "agent-a";
+    const resourceFor = () => ({ ...resource, id: docId });
+    const requests = [];
+    const host = {
+      start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32),
+      instance: () => 1, boot: () => ({ recovered_unknown: [] }), onExit: () => () => {}, signalStop: () => "signalled", stop: async () => "exited",
+    };
+    const service = createGooseDevService({
+      readSwitch: () => ({ enabled: true, config: devConfig() }),
+      createHost: () => host,
+      createBindingStore: () => ({ bindSavedDraft: () => ({ record: { schema: "pupu.goose_dev.engine_binding.v1" } }) }),
+      readSkeletonResource: async () => resourceFor(),
+      fetchImpl: async (url, init) => {
+        const route = url.split("/").pop();
+        requests.push(route);
+        if (route === "start") throw new Error("connection reset");
+        return withJson({ ok: true, status: 200, text: async () => JSON.stringify(samples.capabilities[0]) });
+      },
+    });
+    const a = await service.startBuilderRun({ ...startCmd, resource_id: "agent-a" }).catch((e) => e);
+    expect(a).toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: expect.stringMatching(/^run-/) });
+    docId = "agent-b";
+    const b = await service.startBuilderRun({ ...startCmd, resource_id: "agent-b", request_id: "req-b" }).catch((e) => e);
+    expect(b.code).toBe("goose_dev_other_start_unconfirmed");
+    expect(b.run_id).toBeUndefined();
+    docId = "agent-a";
+    const again = await service.startBuilderRun({ ...startCmd, resource_id: "agent-a", request_id: "req-a2" }).catch((e) => e);
+    expect(again).toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: a.run_id });
+    expect(requests.filter((r) => r === "start")).toHaveLength(1);
+  });
+
+  test("a Host refusal without a body (401) is the Host refusing, not a protocol error", async () => {
+    const { service } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: () => ({ __httpStatus: 401, raw: "" }),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    await expect(service.poll({ run_id: run.run_id })).rejects.toMatchObject({ code: "goose_dev_host_http_401" });
   });
 
   test("S4-CO-01: a lost start reply whose Host then dies is outcome_unknown by its original ID", async () => {

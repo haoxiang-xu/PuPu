@@ -189,3 +189,22 @@ test("S4-CO-03: hiding and reopening the panel keeps the run, its approval, Stop
   expect(api.respond).not.toHaveBeenCalled();
   expect(api.cancel).not.toHaveBeenCalled();
 });
+
+test("within one run, an older read that answers late does not overwrite a newer snapshot", async () => {
+  const t = manualTimers();
+  const slow = deferred();
+  const api = {
+    start: jest.fn(async () => snap("run-a", "running")),
+    poll: jest.fn().mockImplementationOnce(() => slow.promise).mockResolvedValue(snap("run-a", "completed", { output: { message: "done" } })),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  await t.fire(); // read 1 in flight
+  await act(() => c.refresh()); // read 2 answers first: completed
+  expect(c.getState().run.status).toBe("completed");
+  slow.resolve(snap("run-a", "running"));
+  await flush();
+  expect(c.getState().run.status).toBe("completed");
+  expect(t.pending()).toEqual([]);
+});

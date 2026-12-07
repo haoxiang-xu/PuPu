@@ -142,15 +142,25 @@ const createGooseDevService = (deps = {}) => {
     } finally {
       clearTimeout(timer);
     }
+    if (!response.ok) {
+      // The Host's refusal body is {"refused": "<code>"} (devapi.rs `bad`);
+      // some refusals (401) have no body. Either way the Host answered and
+      // refused: nothing was done.
+      let refused = null;
+      try {
+        const body = JSON.parse(text);
+        if (isRecord(body) && typeof body.refused === "string" && /^[a-z0-9_]{1,60}$/.test(body.refused)) refused = body.refused;
+      } catch {
+        /* no or non-JSON body: fall back to the status */
+      }
+      const code = refused || `http_${response.status}`;
+      throw Object.assign(refuse(`goose_dev_host_${code}`, `Goose dev Host refused the request (${code})`), { hostRefused: true });
+    }
     let value;
     try {
       value = JSON.parse(text); // a complete body that is not JSON stays a protocol error
     } catch {
       throw refuse("goose_dev_protocol_error", "Goose dev Host reply is not JSON");
-    }
-    if (!response.ok) {
-      const code = isRecord(value) && typeof value.code === "string" ? value.code : `http_${response.status}`;
-      throw refuse(`goose_dev_host_${code}`.slice(0, 80), `Goose dev Host refused the request (${code})`);
     }
     return value;
   };
@@ -221,8 +231,14 @@ const createGooseDevService = (deps = {}) => {
     // found never accepted) before another run may start.
     for (const [id, other] of runs) {
       if (other.last === null && !other.lost) {
-        throw Object.assign(refuse("goose_dev_start_unconfirmed",
-          "The previous start was not confirmed; read that run before starting another"), { run_id: id });
+        // Only this Agent's own run is handed back to read; another Agent's
+        // panel must not adopt it (its approvals and Stop would act on it).
+        if (other.resource_id === resource.id) {
+          throw Object.assign(refuse("goose_dev_start_unconfirmed",
+            "The previous start was not confirmed; read that run before starting another"), { run_id: id });
+        }
+        throw refuse("goose_dev_other_start_unconfirmed",
+          "Another Agent's Goose dev start is not confirmed yet; open that Agent's Run panel to read it");
       }
     }
     const runId = randomId("run");
@@ -257,7 +273,7 @@ const createGooseDevService = (deps = {}) => {
         return r;
       });
     } catch (error) {
-      if (/^goose_dev_host_/.test(error.code || "")) {
+      if (error.hostRefused) {
         runs.delete(runId); // the Host answered and refused: nothing was started
         throw error;
       }

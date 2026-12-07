@@ -51,6 +51,10 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
   };
   let generation = 0;
   let timer = null;
+  // Within one run, a reply is applied only if no later-sent request's reply
+  // was applied already (an older snapshot must not overwrite a newer one).
+  let sent = 0;
+  let appliedSeq = 0;
   const listeners = new Set();
 
   const set = (patch) => {
@@ -64,8 +68,10 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
   const current = (gen, runId) => gen === generation && runId === state.runId;
 
   // A reply for the current run: show it, and keep reading while it is live.
-  const apply = (gen, runId, run) => {
+  const apply = (gen, runId, run, seq) => {
     if (!current(gen, runId)) return false;
+    if (seq < appliedSeq) return false;
+    appliedSeq = seq;
     set({ run, error: null, failures: 0, stalled: false });
     if (terminal(run)) stopTimer();
     else schedule(gen, runId, POLL_MS);
@@ -91,9 +97,10 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
   };
 
   const read = async (gen, runId) => {
+    const seq = ++sent;
     try {
       const run = await api.poll(runId);
-      apply(gen, runId, run);
+      apply(gen, runId, run, seq);
     } catch (error) {
       fail(gen, runId, error, { retry: true });
     }
@@ -116,6 +123,7 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
     generation += 1;
     const gen = generation;
     set({ runId: null, run: null, error: null, busy: true, failures: 0, stalled: false });
+    const seq = ++sent;
     try {
       let target = session;
       if (!target || target.dirty || !target.edit_token) target = await onSave();
@@ -130,7 +138,7 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
       });
       if (gen !== generation) return;
       set({ runId: first.run_id, busy: false });
-      apply(gen, first.run_id, first);
+      apply(gen, first.run_id, first, seq);
     } catch (error) {
       if (gen !== generation) return;
       if (error && error.runId) {
@@ -149,9 +157,10 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
     const gen = generation;
     const runId = state.runId;
     if (!runId) return;
+    const seq = ++sent;
     try {
       const run = await send(runId);
-      apply(gen, runId, run);
+      apply(gen, runId, run, seq);
     } catch (error) {
       fail(gen, runId, error, { retry: false });
       if (current(gen, runId) && live()) {
