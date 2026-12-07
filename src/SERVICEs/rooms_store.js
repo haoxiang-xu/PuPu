@@ -19,6 +19,9 @@ const EMPTY = Object.freeze({
   loaded: false,
   rooms: Object.freeze([]),
   activeRoomId: null,
+  /* The agent whose contact page Teams shows (#484), instead of a room. At
+     most one of activeRoomId and activeAgentId is set. Not remembered. */
+  activeAgentId: null,
   error: null,
   /* room_id → the members the sidebar draws as the room's icon, in list
      order, owner last. Filled after the room list, one listMembers per room
@@ -58,6 +61,7 @@ const setState = (patch) => {
     next.loaded === state.loaded &&
     next.rooms === state.rooms &&
     next.activeRoomId === state.activeRoomId &&
+    next.activeAgentId === state.activeAgentId &&
     next.error === state.error &&
     next.memberPreviews === state.memberPreviews
   ) {
@@ -199,10 +203,21 @@ export const refreshRooms = async () => {
 };
 
 export const openRoom = (roomId) => {
-  setState({ activeRoomId: typeof roomId === "string" && roomId ? roomId : null });
+  setState({
+    activeRoomId: typeof roomId === "string" && roomId ? roomId : null,
+    activeAgentId: null,
+  });
 };
 
-export const closeRoom = () => setState({ activeRoomId: null });
+export const closeRoom = () => setState({ activeRoomId: null, activeAgentId: null });
+
+/* An agent's contact page, in Teams' place of the room (#484). */
+export const openAgent = (agentId) => {
+  setState({
+    activeAgentId: typeof agentId === "string" && agentId ? agentId : null,
+    activeRoomId: null,
+  });
+};
 
 export const createRoom = async ({ name, ownerDisplayName } = {}) => {
   const api = roomAPI();

@@ -9,8 +9,7 @@ import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
-import { roomsClient } from "../../SERVICEs/rooms_store";
-import { agentRailId, dispatchOpenModelProviders } from "../../SERVICEs/open_model_providers";
+import { openAgent, roomsClient } from "../../SERVICEs/rooms_store";
 import useAgentAccounts from "./use_agent_accounts";
 import {
   AVATAR_PREFIX,
@@ -556,7 +555,7 @@ const AddPage = ({ roomId, members, bridge, run, busy, onBack, onDone, onClose, 
         testId="room-agent-all"
         onClick={() => {
           onClose?.();
-          dispatchOpenModelProviders(agentRailId(others[0].agent_id));
+          openAgent(others[0].agent_id);
         }}
       >
         <span style={{ width: 28, display: "flex", justifyContent: "center", flexShrink: 0 }}>

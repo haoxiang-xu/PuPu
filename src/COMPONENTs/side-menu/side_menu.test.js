@@ -5,6 +5,7 @@ import { ConfigContext, LocaleContext } from "../../CONTAINERs/config/context";
 import { writeFeatureFlags } from "../../SERVICEs/feature_flags";
 import { getAgentsSidebarSearch, setAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, setAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
+import { __resetRoomsStoreForTests, getRoomsState, openRoom, refreshRooms } from "../../SERVICEs/rooms_store";
 
 const originalWindowStateAPI = window.windowStateAPI;
 const originalRuntime = window.runtime;
@@ -224,6 +225,28 @@ describe("SideMenu", () => {
     /* The chat list is slid away and hidden. */
     expect(screen.getByTestId("side-menu-chats-title").closest("[aria-hidden]")).not.toBeNull();
     expect(screen.getByTestId("side-menu-crumb-teams")).toBeInTheDocument();
+  });
+
+  test("in Teams the breadcrumb names the open room, and Teams goes back to the list", async () => {
+    const room = { room_id: "room_a", name: "Release room", updated_at: 1 };
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [room] }),
+      listMembers: async () => ({ members: [] }),
+      listAgents: async () => ({ agents: [] }),
+    };
+    __resetRoomsStoreForTests();
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    await act(async () => {
+      await refreshRooms();
+    });
+    expect(screen.queryByTestId("side-menu-crumb-room")).toBeNull();
+    act(() => openRoom("room_a"));
+    const crumb = screen.getByTestId("side-menu-crumb-room");
+    expect(crumb).toHaveTextContent("Release room");
+    fireEvent.click(screen.getByTestId("side-menu-crumb-teams"));
+    expect(getRoomsState().activeRoomId).toBeNull();
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
   });
 
   test("dragging the edge moves the width without a render per move, then commits it once", () => {

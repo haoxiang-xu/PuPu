@@ -1,8 +1,8 @@
 import { Children, Fragment, useCallback, useEffect, useState } from "react";
-import Icon from "../../../BUILTIN_COMPONENTs/icon/icon";
-import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
-import { REGION_RADIUS, statusColor } from "../../agents/pages/recipes_page/detail_panel/panel_style";
-import { refreshRooms, roomsClient, useRoomsState } from "../../../SERVICEs/rooms_store";
+import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import { REGION_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { refreshRooms, roomsClient, useRoomsState } from "../../SERVICEs/rooms_store";
 import {
   AVATAR_PREFIX,
   PILL,
@@ -13,10 +13,10 @@ import {
   platformLabel,
   reachTone,
   useRoomPalette,
-} from "../../rooms/room_atoms";
-import { onboardingChecks, protocolOf } from "../../rooms/room_transcript";
-import { FacePicker, SmallButton, checkLabel } from "../../rooms/room_members_popover";
-import PanelInput from "../../agents/pages/recipes_page/detail_panel/panel_input";
+} from "./room_atoms";
+import { onboardingChecks, protocolOf } from "./room_transcript";
+import { FacePicker, SmallButton, checkLabel } from "./room_members_popover";
+import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 
 /**
  * AgentPane — one paired agent's contact page (#556 BC-009), in the Model

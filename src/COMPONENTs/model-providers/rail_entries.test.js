@@ -177,20 +177,3 @@ describe("hasConfiguredProvider / defaultRailSelection", () => {
     expect(hasConfiguredProvider(entries)).toBe(false);
   });
 });
-
-describe("buildAgentRailEntries (#556)", () => {
-  const { buildAgentRailEntries, RAIL_KIND: KIND } = require("./rail_entries");
-  test("one entry per account, its dot the live credential, never counted as a provider", () => {
-    const entries = buildAgentRailEntries([
-      { agent_id: "agt_a", display_name: "Dev", connected: true, rooms: [] },
-      { agent_id: "agt_b", display_name: "Old", connected: false, rooms: [] },
-      null,
-      { display_name: "no id" },
-    ]);
-    expect(entries.map((e) => [e.id, e.kind, e.configured])).toEqual([
-      ["agent:agt_a", KIND.AGENT, true],
-      ["agent:agt_b", KIND.AGENT, false],
-    ]);
-    expect(buildAgentRailEntries(undefined)).toEqual([]);
-  });
-});

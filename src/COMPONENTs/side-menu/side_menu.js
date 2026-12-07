@@ -47,6 +47,7 @@ import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle"
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
+import useAgentAccounts from "../rooms/use_agent_accounts";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
@@ -61,6 +62,7 @@ import {
 import { createLiveResizeWidth } from "../../SERVICEs/live_resize_width";
 import { PUPU_OPEN_MODEL_PROVIDERS } from "../../SERVICEs/open_model_providers";
 import {
+  closeRoom,
   createRoom,
   deleteRoom,
   openRoom,
@@ -333,6 +335,14 @@ const SideMenu = () => {
      list shows no selection. */
   const roomsState = useRoomsState();
   const activeRoomId = roomsState.activeRoomId;
+  const activeRoom = activeRoomId
+    ? roomsState.rooms.find((room) => room.room_id === activeRoomId) || null
+    : null;
+  /* Paired agents, listed in Teams; read only while Teams shows. */
+  const teamsAccounts = useAgentAccounts(inTeams && roomsState.available);
+  const teamsAgent = roomsState.activeAgentId
+    ? teamsAccounts.agents.find((agent) => agent.agent_id === roomsState.activeAgentId) || null
+    : null;
   const [roomRenaming, setRoomRenaming] = useState({ nodeId: null, value: "" });
   useEffect(() => {
     refreshRooms();
@@ -808,7 +818,34 @@ const SideMenu = () => {
               : inTeams
                 ? [
                     { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                    { key: "teams", icon: "chat_room", label: t("side_menu.teams") },
+                    /* Teams, then the open room by name, the way the Agent
+                       Builder names the agent it has open; Teams goes back
+                       to the room list's hint. */
+                    {
+                      key: "teams",
+                      icon: "chat_room",
+                      label: t("side_menu.teams"),
+                      onClick: activeRoom || teamsAgent ? closeRoom : undefined,
+                    },
+                    ...(activeRoom
+                      ? [
+                          {
+                            key: "room",
+                            icon: "chat_room",
+                            label: activeRoom.name || t("rooms.default_name"),
+                            showLabel: true,
+                          },
+                        ]
+                      : teamsAgent
+                        ? [
+                            {
+                              key: "agent",
+                              icon: "user",
+                              label: teamsAgent.display_name || "",
+                              showLabel: true,
+                            },
+                          ]
+                        : []),
                   ]
                 : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
           }
@@ -1095,7 +1132,6 @@ const SideMenu = () => {
             }}
           >
             <SideMenuTeamsPane
-              active={inTeams}
               theme={theme}
               isDark={isDark}
               t={t}
@@ -1104,6 +1140,8 @@ const SideMenu = () => {
               roomData={roomExplorerData}
               roomRoot={roomExplorer.root}
               activeRoomNodeId={activeRoomId ? roomNodeId(activeRoomId) : null}
+              activeAgentId={roomsState.activeAgentId}
+              agents={teamsAccounts.agents}
               contextMenuNodeId={contextMenu.visible ? contextMenu.node?.id : undefined}
               onNewRoom={handleNewRoom}
             />

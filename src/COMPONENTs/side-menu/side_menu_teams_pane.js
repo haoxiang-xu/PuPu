@@ -3,8 +3,7 @@ import Button from "../../BUILTIN_COMPONENTs/input/button";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
 import { RoomAvatar } from "../rooms/room_atoms";
-import useAgentAccounts from "../rooms/use_agent_accounts";
-import { agentRailId, dispatchOpenModelProviders } from "../../SERVICEs/open_model_providers";
+import { openAgent } from "../../SERVICEs/rooms_store";
 
 /* The Teams pane of the side menu (#484): chat rooms and the agents seated
    in them, kept out of the chat list so the room feature stays one block
@@ -100,7 +99,6 @@ const EmptyLine = ({ theme, isDark, children }) => (
 );
 
 export default function SideMenuTeamsPane({
-  active,
   theme,
   isDark,
   t,
@@ -109,16 +107,17 @@ export default function SideMenuTeamsPane({
   roomData,
   roomRoot,
   activeRoomNodeId,
+  activeAgentId,
+  agents = [],
   contextMenuNodeId,
   onNewRoom,
 }) {
-  const { agents } = useAgentAccounts(Boolean(active && roomsAvailable));
   const agentExplorer = useMemo(
     () =>
       buildAgentExplorer({
         agents,
         query,
-        onOpen: (agentId) => dispatchOpenModelProviders(agentRailId(agentId)),
+        onOpen: openAgent,
       }),
     [agents, query],
   );
@@ -178,6 +177,7 @@ export default function SideMenuTeamsPane({
           root={agentExplorer.root}
           draggable={false}
           style={{ width: "100%", fontSize: 13, padding: 0, minHeight: 0 }}
+          active_node_id={activeAgentId ? `${AGENT_NODE_PREFIX}${activeAgentId}` : null}
         />
       ) : (
         <EmptyLine theme={theme} isDark={isDark}>

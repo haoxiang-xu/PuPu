@@ -53,3 +53,44 @@ describe("Teams mode", () => {
     expect(buildAgentExplorer({ agents, query: "claude" }).root).toEqual(["agent:agt_b"]);
   });
 });
+
+describe("Teams agent contact page (#484)", () => {
+  const { act, waitFor } = require("@testing-library/react");
+  const { openAgent, getRoomsState } = require("../../SERVICEs/rooms_store");
+  const agent = {
+    agent_id: "agt_c",
+    display_name: "Codex",
+    avatar: null,
+    platform: "codex",
+    connected: true,
+    onboarding: {},
+    rooms: [{ room_id: "room_1", name: "Review", member_id: "mem_c", presence: "online", last_seen_at: 1 }],
+  };
+  beforeEach(() => __resetRoomsStoreForTests());
+  afterEach(() => {
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
+  });
+
+  test("opening an agent shows its contact page in Teams", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listAgents: jest.fn(async () => ({ agents: [agent], twins: [], skill_version: 9 })),
+    };
+    renderHost("teams");
+    act(() => openAgent("agt_c"));
+    expect(await screen.findByTestId("agent-pane")).toHaveAttribute("data-agent-id", "agt_c");
+    expect(screen.getByTestId("teams-agent-page")).toHaveTextContent("Codex");
+  });
+
+  test("an agent that is gone closes its page", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listAgents: jest.fn(async () => ({ agents: [], twins: [], skill_version: 9 })),
+    };
+    renderHost("teams");
+    act(() => openAgent("agt_gone"));
+    await waitFor(() => expect(getRoomsState().activeAgentId).toBeNull());
+    expect(screen.getByTestId("teams-empty-state")).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { AgentPane } from "./agent_pane";
-import { __resetRoomsStoreForTests } from "../../../SERVICEs/rooms_store";
+import { AgentPane } from "./agent_contact_pane";
+import { __resetRoomsStoreForTests } from "../../SERVICEs/rooms_store";
 
 /* One paired agent's contact page (#556 BC-009). */
 

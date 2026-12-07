@@ -1562,15 +1562,16 @@ describe("agents you already paired join a room without an invite (#556 BC-009)"
     expect(await screen.findAllByTestId("room-agent-option")).toHaveLength(1);
   });
 
-  test("All agents opens the Model Providers contacts on the first agent", async () => {
+  test("All agents opens the first agent's contact page in Teams (#484), not Models", async () => {
     window.roomAPI = { getBridgeStatus: bridgeOn(), listAgents: jest.fn(async () => ({ agents: [goose], twins: [], skill_version: 4 })) };
+    const { getRoomsState } = require("../../SERVICEs/rooms_store");
     const opened = jest.fn();
     window.addEventListener("pupu:open-model-providers", opened);
     render(<RoomMembersPopover {...props} intent="add" members={[owner]} onChanged={() => {}} />);
     fireEvent.click(await screen.findByTestId("room-agent-all"));
     window.removeEventListener("pupu:open-model-providers", opened);
-    expect(opened).toHaveBeenCalledTimes(1);
-    expect(opened.mock.calls[0][0].detail).toEqual({ entryId: "agent:agt_g" });
+    expect(opened).not.toHaveBeenCalled();
+    expect(getRoomsState().activeAgentId).toBe("agt_g");
   });
 
   test("with no agent to offer, Add an agent is the pairing page, as before", async () => {
