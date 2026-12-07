@@ -257,7 +257,8 @@ describe("goose dev service when the Host exits during a run", () => {
         const route = url.split("/").pop();
         const body = JSON.parse(init.body);
         requests.push({ route, body });
-        return { ok: true, status: 200, json: async () => replies[route](body) };
+        const reply = replies[route](body); // a throw here is a failed connection
+        return { ok: true, status: 200, json: async () => reply };
       },
     });
     return { service, requests, starts, exit, crashQuietly: () => { running = false; } };
@@ -287,11 +288,37 @@ describe("goose dev service when the Host exits during a run", () => {
     expect(polled.host_lost.message).toContain("result is unknown");
     expect(polled.host_lost.detail).toContain("panicked");
     expect(polled.host_lost.detail).toContain("/p/host.stderr.log");
+    expect(polled.goose.process_state).toBe("unknown");
     await expect(service.respond({ run_id: run.run_id, interaction_id: waiting.pending.interaction_id, decision: "approve" }))
       .resolves.toMatchObject({ status: "outcome_unknown" });
     await expect(service.cancel({ run_id: run.run_id })).resolves.toMatchObject({ status: "outcome_unknown" });
     expect(starts).toEqual([1]);
     expect(requests.length).toBe(sent);
+  });
+
+  test("a poll in flight when the Host dies waits for the exit notice and reports the run lost, not unanswered", async () => {
+    let dying = null;
+    const { service, starts, exit, crashQuietly } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: () => { crashQuietly(); setTimeout(() => dying(), 30); throw new Error("connection reset"); },
+    }, resource);
+    dying = () => exit();
+    const run = await service.startBuilderRun(startCmd);
+    const polled = await service.poll({ run_id: run.run_id });
+    expect(polled.status).toBe("outcome_unknown");
+    expect(polled.host_lost.detail).toContain("panicked");
+    expect(starts).toEqual([1]);
+  });
+
+  test("a Host that is still running but does not answer stays an unconfirmed error", async () => {
+    const { service } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: () => { throw new Error("timeout"); },
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    await expect(service.poll({ run_id: run.run_id })).rejects.toMatchObject({ code: "goose_dev_unconfirmed" });
   });
 
   test("a Host that is gone without an exit notice is not restarted for an old run", async () => {

@@ -26,6 +26,7 @@ const TERMINAL = new Set(["completed", "failed", "cancelled", "refused", "outcom
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_INPUT_BYTES = 65536;
+const EXIT_NOTICE_WAIT_MS = 2000;
 
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const closed = (v, keys) =>
@@ -73,7 +74,16 @@ const createGooseDevService = (deps = {}) => {
   const lostFor = (instance) => exits.get(instance) ||
     hostLost({ stopping: false, code: null, signal: null, reason: "", log: path.join(devSwitch.config.profile_root, "host.stderr.log") });
 
-  const lostRun = (own) => ({ ...own.last, status: "outcome_unknown", pending: null, host_lost: own.lost });
+  // Goose went down with the Host: its process state is unknown, not running.
+  const lostRun = (own) => ({
+    ...own.last,
+    status: "outcome_unknown",
+    pending: null,
+    goose: own.last.goose && own.last.goose.process_state !== "not_started"
+      ? { ...own.last.goose, process_state: "unknown" }
+      : own.last.goose,
+    host_lost: own.lost,
+  });
 
   const enabled = () => devSwitch.enabled === true;
   const requireEnabled = () => {
@@ -252,14 +262,36 @@ const createGooseDevService = (deps = {}) => {
   /** A run whose Host is gone: its last state, as outcome_unknown if it had not ended. */
   const afterHost = (own) => (own.lost ? lostRun(own) : own.last);
 
+  /**
+   * A request to the run's Host. When the Host dies, a request in flight (or
+   * sent right then) fails before Main has handled the exit: wait briefly for
+   * the exit to be heard; if this run's Host is gone, the run is lost, not
+   * "did not answer".
+   */
+  const viaHost = async (own, h, send) => {
+    try {
+      return await send(h);
+    } catch (error) {
+      if (error.code !== "goose_dev_unconfirmed") throw error;
+      const deadline = Date.now() + EXIT_NOTICE_WAIT_MS;
+      // Wait for the notice itself (it carries the Host's reason), not only
+      // for the instance to change.
+      while (!own.lost && !exits.has(own.instance) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      if (runHost(own)) throw error; // the Host is still there: it just did not answer
+      return afterHost(own);
+    }
+  };
+
   const poll = async (command) => {
     requireEnabled();
     if (!closed(command, ["run_id"])) throw invalid();
     const own = owned(command.run_id);
     const h = runHost(own);
     if (!h) return afterHost(own);
-    const reply = await post("poll", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, h);
-    return settle(own, command.run_id, reply);
+    return viaHost(own, h, async (live) =>
+      settle(own, command.run_id, await post("poll", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, live)));
   };
 
   const respond = async (command) => {
@@ -275,7 +307,7 @@ const createGooseDevService = (deps = {}) => {
     if (!current.pending || current.pending.interaction_id !== command.interaction_id) {
       throw refuse("goose_dev_interaction_gone", "That approval is no longer pending");
     }
-    const reply = await post("respond", {
+    return viaHost(own, h, async (live) => settle(own, command.run_id, await post("respond", {
       schema: "openbox.goose_dev.respond.v1",
       profile_id: DEV_PROFILE_ID,
       session_id: sessionId,
@@ -284,8 +316,7 @@ const createGooseDevService = (deps = {}) => {
       interaction_id: command.interaction_id,
       arguments_sha256: current.pending.arguments_sha256,
       decision: command.decision,
-    }, h);
-    return settle(own, command.run_id, reply);
+    }, live)));
   };
 
   const cancel = async (command) => {
@@ -294,8 +325,8 @@ const createGooseDevService = (deps = {}) => {
     const own = owned(command.run_id);
     const h = runHost(own);
     if (!h) return afterHost(own); // nothing left to stop: that Host and its Goose are gone
-    const reply = await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, h);
-    return settle(own, command.run_id, reply);
+    return viaHost(own, h, async (live) =>
+      settle(own, command.run_id, await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, live)));
   };
 
   /** Orderly Host stop (awaitable). A no-op when dev mode is off or never used. */
