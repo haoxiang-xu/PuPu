@@ -2842,6 +2842,14 @@
       "target_connected": "接続先は既に接続されています",
       "attachment": "接続には Agent とプラグインを指定する必要があります",
       "ports_incompatible": "ポートの種類に互換性がありません"
+    },
+    "home": {
+      "subtitle": "エージェントとワークフローを作り、どのチャットでも使えます。",
+      "new_agent_body": "ツール、スキル、メモリを備えた 1 つのモデル。",
+      "new_workflow_body": "順番に実行され、結果を次へ渡すステップ。",
+      "workflows": "ワークフロー",
+      "kind_agent": "エージェント",
+      "kind_workflow": "ワークフロー"
     }
   },
   "rooms": {

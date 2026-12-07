@@ -2842,6 +2842,14 @@
       "target_connected": "目標連接埠已有連線",
       "attachment": "附加連線必須連接智慧體和外掛",
       "ports_incompatible": "連接埠類型不相容"
+    },
+    "home": {
+      "subtitle": "建構智能體和工作流程，然後在任何聊天裡使用。",
+      "new_agent_body": "一個模型，加上它的工具、技能和記憶。",
+      "new_workflow_body": "依序執行的步驟，每一步把結果交給下一步。",
+      "workflows": "工作流程",
+      "kind_agent": "智能體",
+      "kind_workflow": "工作流程"
     }
   },
   "rooms": {

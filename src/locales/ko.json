@@ -2842,6 +2842,14 @@
       "target_connected": "대상 포트가 이미 연결되어 있습니다",
       "attachment": "부착 연결은 에이전트와 플러그인을 연결해야 합니다",
       "ports_incompatible": "호환되지 않는 포트 종류"
+    },
+    "home": {
+      "subtitle": "에이전트와 워크플로를 만들고 어떤 채팅에서든 사용하세요.",
+      "new_agent_body": "도구, 스킬, 메모리를 갖춘 하나의 모델.",
+      "new_workflow_body": "순서대로 실행되며 결과를 다음 단계로 넘기는 단계들.",
+      "workflows": "워크플로",
+      "kind_agent": "에이전트",
+      "kind_workflow": "워크플로"
     }
   },
   "rooms": {

@@ -2842,6 +2842,14 @@
       "target_connected": "Target already connected",
       "attachment": "Attach must connect an agent to a plugin",
       "ports_incompatible": "Incompatible port kinds"
+    },
+    "home": {
+      "subtitle": "Build agents and workflows, then use them in any chat.",
+      "new_agent_body": "One model with its tools, skills and memory.",
+      "new_workflow_body": "Steps that run in order, each handing its result on.",
+      "workflows": "Workflows",
+      "kind_agent": "Agent",
+      "kind_workflow": "Workflow"
     }
   },
   "rooms": {

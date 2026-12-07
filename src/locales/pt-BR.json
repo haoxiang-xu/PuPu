@@ -2842,6 +2842,14 @@
       "target_connected": "O destino já está conectado",
       "attachment": "A anexação deve conectar um Agent a um plugin",
       "ports_incompatible": "Tipos de porta incompatíveis"
+    },
+    "home": {
+      "subtitle": "Crie agentes e fluxos de trabalho e use-os em qualquer chat.",
+      "new_agent_body": "Um modelo com suas ferramentas, habilidades e memória.",
+      "new_workflow_body": "Etapas executadas em ordem, cada uma passando seu resultado adiante.",
+      "workflows": "Fluxos de trabalho",
+      "kind_agent": "Agente",
+      "kind_workflow": "Fluxo de trabalho"
     }
   },
   "rooms": {

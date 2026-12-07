@@ -2842,6 +2842,14 @@
       "target_connected": "Destinazione già collegata",
       "attachment": "L’associazione deve collegare un Agent a un plugin",
       "ports_incompatible": "Tipi di porta incompatibili"
+    },
+    "home": {
+      "subtitle": "Crea agenti e workflow, poi usali in qualsiasi chat.",
+      "new_agent_body": "Un modello con i suoi strumenti, le sue skill e la sua memoria.",
+      "new_workflow_body": "Passi eseguiti in ordine, ognuno passa il risultato al successivo.",
+      "workflows": "Workflow",
+      "kind_agent": "Agente",
+      "kind_workflow": "Workflow"
     }
   },
   "rooms": {

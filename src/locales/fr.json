@@ -2842,6 +2842,14 @@
       "target_connected": "La cible est déjà connectée",
       "attachment": "Une attache doit relier un Agent à un plugin",
       "ports_incompatible": "Types de ports incompatibles"
+    },
+    "home": {
+      "subtitle": "Créez des agents et des workflows, puis utilisez-les dans n'importe quelle discussion.",
+      "new_agent_body": "Un modèle avec ses outils, ses compétences et sa mémoire.",
+      "new_workflow_body": "Des étapes exécutées dans l'ordre, chacune transmettant son résultat.",
+      "workflows": "Workflows",
+      "kind_agent": "Agent",
+      "kind_workflow": "Workflow"
     }
   },
   "rooms": {

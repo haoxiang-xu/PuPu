@@ -50,6 +50,7 @@ import SideMenuTeamsPane from "./side_menu_teams_pane";
 import useAgentAccounts from "../rooms/use_agent_accounts";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
+import { requestAgentsHome } from "../../SERVICEs/agents_home";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
 import {
   AGENTS_SIDEBAR_DRAG_WIDTH,
@@ -813,7 +814,13 @@ const SideMenu = () => {
                   { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
                   /* Three levels, like Teams: Home › Agent Builder › the open
                      Agent or Workflow (and any graph drilled into after it). */
-                  { key: "agents", icon: "bot", label: t("side_menu.agents") },
+                  {
+                    key: "agents",
+                    icon: "bot",
+                    label: t("side_menu.agents"),
+                    /* Back to the Agent Builder's home page (#484). */
+                    onClick: agentsDrillTrail ? requestAgentsHome : undefined,
+                  },
                   ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
                 ]
               : inTeams

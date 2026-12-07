@@ -6,6 +6,7 @@ import { writeFeatureFlags } from "../../SERVICEs/feature_flags";
 import { getAgentsSidebarSearch, setAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, setAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
 import { __resetRoomsStoreForTests, getRoomsState, openRoom, refreshRooms } from "../../SERVICEs/rooms_store";
+import { subscribeAgentsHome } from "../../SERVICEs/agents_home";
 
 const originalWindowStateAPI = window.windowStateAPI;
 const originalRuntime = window.runtime;
@@ -359,6 +360,12 @@ describe("SideMenu", () => {
     const builder = screen.getByTestId("side-menu-crumb-agents");
     expect(builder).toHaveAttribute("aria-label", "Agent Builder");
     expect(builder).not.toHaveAttribute("aria-current");
+    /* The Agent Builder crumb leads back to the builder's home page. */
+    const goHome = jest.fn();
+    const stopHome = subscribeAgentsHome(goHome);
+    fireEvent.click(builder);
+    expect(goHome).toHaveBeenCalledTimes(1);
+    stopHome();
     const selected = screen.getByTestId("side-menu-crumb-drill-0");
     expect(selected).toHaveAttribute("aria-current", "page");
     expect(selected).toHaveAttribute("aria-disabled", "true");

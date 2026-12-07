@@ -2842,6 +2842,14 @@
       "target_connected": "目标端口已有连线",
       "attachment": "附加连线必须连接智能体和插件",
       "ports_incompatible": "端口类型不兼容"
+    },
+    "home": {
+      "subtitle": "搭建智能体和工作流，然后在任何聊天里使用。",
+      "new_agent_body": "一个模型，加上它的工具、技能和记忆。",
+      "new_workflow_body": "按顺序执行的步骤，每一步把结果交给下一步。",
+      "workflows": "工作流",
+      "kind_agent": "智能体",
+      "kind_workflow": "工作流"
     }
   },
   "rooms": {
