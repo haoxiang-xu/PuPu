@@ -32,8 +32,6 @@ export {
   updateChatDraft,
   applyExplorerReorder,
   flushStoreEmitSync,
-  placeRoomNode,
-  syncRoomNodes,
 } from "./chat_storage/chat_storage_store";
 export { chatsStorageConstants } from "./chat_storage/chat_storage_constants";
 export { buildExplorerFromTree, sanitizeExplorerReorderPayload } from "./chat_storage/chat_storage_tree";

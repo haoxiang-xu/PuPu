@@ -45,31 +45,6 @@ export const createChatNode = ({ id, chatId, label }) => {
   };
 };
 
-/* A chat room (#556) placed in the chat tree, so it is dragged, ordered
-   and filed into folders like a chat. The room itself lives in Main's
-   rooms.db; this node only records where it sits. Its id is derived from
-   the room id (one node per room), its label is a fallback only (the side
-   menu draws the room's live name), and it never becomes the selected
-   chat node. A build that does not know rooms drops these nodes. */
-export const ROOM_NODE_PREFIX = "room:";
-const ROOM_ID_PATTERN = /^room_[0-9a-f]{24}$/;
-export const isRoomIdForTree = (roomId) =>
-  typeof roomId === "string" && ROOM_ID_PATTERN.test(roomId);
-export const toRoomNodeId = (roomId) => `${ROOM_NODE_PREFIX}${roomId}`;
-
-export const createRoomNode = ({ roomId, label = "" }) => {
-  const stamp = now();
-  return {
-    id: toRoomNodeId(roomId),
-    entity: "room",
-    type: "file",
-    roomId,
-    label: sanitizeLabel(label, ""),
-    createdAt: stamp,
-    updatedAt: stamp,
-  };
-};
-
 export const createEmptyStoreV2 = () => ({
   schemaVersion: CHATS_SCHEMA_VERSION,
   updatedAt: now(),
@@ -492,27 +467,6 @@ export const sanitizeTree = (treeInput, chatsById, activeChatId, lruChatIds) => 
       continue;
     }
 
-    if (entity === "room") {
-      const roomId = rawNode.roomId;
-      if (!isRoomIdForTree(roomId) || nodeId !== toRoomNodeId(roomId)) {
-        continue;
-      }
-      provisional[nodeId] = {
-        id: nodeId,
-        entity: "room",
-        type: "file",
-        roomId,
-        label: sanitizeLabel(rawNode.label, ""),
-        createdAt: Number.isFinite(Number(rawNode.createdAt))
-          ? Number(rawNode.createdAt)
-          : now(),
-        updatedAt: Number.isFinite(Number(rawNode.updatedAt))
-          ? Number(rawNode.updatedAt)
-          : now(),
-      };
-      continue;
-    }
-
     const chatId = typeof rawNode.chatId === "string" ? rawNode.chatId : null;
     if (
       !chatId ||
@@ -570,11 +524,6 @@ export const sanitizeTree = (treeInput, chatsById, activeChatId, lruChatIds) => 
         ...node,
         children: nextChildren,
       };
-      return nodeId;
-    }
-
-    if (node.entity === "room") {
-      normalized.nodesById[nodeId] = { ...node };
       return nodeId;
     }
 
@@ -882,9 +831,6 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
 
   const data = {};
   for (const [nodeId, node] of Object.entries(nodesById)) {
-    // A room's row comes from the side menu's room list (live name,
-    // members, handlers); the tree only places it.
-    if (node.entity === "room") continue;
     const selected = handlers.selectedNodeId === nodeId;
 
     if (node.entity === "folder") {

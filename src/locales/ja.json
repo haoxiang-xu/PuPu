@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "検索...",
     "tools": "プラグイン",
-    "agents": "エージェント",
+    "agents": "エージェントビルダー",
     "workspaces": "ワークスペース",
     "settings": "設定",
     "chats": "チャット",
     "home": "ホーム",
     "no_chats_found": "チャットが見つかりません",
     "models": "モデル",
-    "new": "新規作成"
+    "new": "新規作成",
+    "teams": "チーム",
+    "teams_rooms": "ルーム",
+    "teams_agents": "エージェント",
+    "teams_no_rooms": "ルームはまだありません。+ で作成できます。",
+    "no_rooms_found": "ルームが見つかりません",
+    "teams_no_agents": "エージェントはまだいません。ルームのメンバーから招待できます。",
+    "no_agents_found": "エージェントが見つかりません"
   },
   "context_menu": {
     "new_chat": "新規チャット",
@@ -3021,5 +3028,9 @@
       "failed": "失敗",
       "skipped": "スキップ"
     }
+  },
+  "teams": {
+    "empty_title": "ルームを選択",
+    "empty_hint": "左からルームを選ぶか、「ルーム」の横の + で新しく作成します。"
   }
 }

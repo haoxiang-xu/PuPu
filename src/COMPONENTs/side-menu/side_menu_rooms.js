@@ -1,15 +1,13 @@
 import { formatRelativeAgeShort } from "../../SERVICEs/chat_storage/chat_storage_sanitize";
 import { RoomIconMark } from "../rooms/room_atoms";
 
-import { ROOM_NODE_PREFIX } from "../../SERVICEs/chat_storage/chat_storage_tree";
+/* Chat rooms (#556) in the Chats list. They sit at the top level above the
+   chats, in their own non-draggable Explorer: a room is not a chat-tree node
+   (it lives in Main's rooms.db, not chat storage), so it cannot be dragged
+   into a folder or reordered among chats. The `room:` prefix keeps its row
+   ids apart from tree node ids in the shared context menu. */
 
-/* Chat rooms (#556) in the Chats list: the rows for the rooms' nodes in the
-   chat tree. The tree only places a room (top level or a folder, dragged
-   and ordered like a chat); the room itself lives in Main's rooms.db, so
-   its name, members and handlers come from here. A row's id is the tree
-   node's id, `room:` + the room id. */
-
-export { ROOM_NODE_PREFIX };
+export const ROOM_NODE_PREFIX = "room:";
 
 export const roomNodeId = (roomId) => `${ROOM_NODE_PREFIX}${roomId}`;
 

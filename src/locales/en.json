@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "Search...",
     "tools": "Plugins",
-    "agents": "Agents",
+    "agents": "Agent Builder",
     "workspaces": "Workspaces",
     "settings": "Settings",
     "chats": "Chats",
     "home": "Home",
     "no_chats_found": "No chats found",
     "models": "Models",
-    "new": "New"
+    "new": "New",
+    "teams": "Teams",
+    "teams_rooms": "Rooms",
+    "teams_agents": "Agents",
+    "teams_no_rooms": "No rooms yet. Use + to make one.",
+    "no_rooms_found": "No rooms found",
+    "teams_no_agents": "No agents yet. Invite one from a room's members.",
+    "no_agents_found": "No agents found"
   },
   "context_menu": {
     "new_chat": "New Chat",
@@ -3021,5 +3028,9 @@
       "failed": "failed",
       "skipped": "skipped"
     }
+  },
+  "teams": {
+    "empty_title": "Pick a room",
+    "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
   }
 }

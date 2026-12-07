@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "Cerca...",
     "tools": "Plugin",
-    "agents": "Agenti",
+    "agents": "Agent Builder",
     "workspaces": "Spazi",
     "settings": "Impostazioni",
     "chats": "Chat",
     "home": "Home",
     "no_chats_found": "Nessuna chat trovata",
     "models": "Modelli",
-    "new": "Nuovo"
+    "new": "Nuovo",
+    "teams": "Team",
+    "teams_rooms": "Stanze",
+    "teams_agents": "Agenti",
+    "teams_no_rooms": "Ancora nessuna stanza. Usa + per crearne una.",
+    "no_rooms_found": "Nessuna stanza trovata",
+    "teams_no_agents": "Ancora nessun agente. Invitane uno dai membri di una stanza.",
+    "no_agents_found": "Nessun agente trovato"
   },
   "context_menu": {
     "new_chat": "Nuova chat",
@@ -3021,5 +3028,9 @@
       "failed": "non riuscito",
       "skipped": "saltato"
     }
+  },
+  "teams": {
+    "empty_title": "Scegli una stanza",
+    "empty_hint": "Scegli una stanza a sinistra o creane una nuova con il + accanto a Stanze."
   }
 }

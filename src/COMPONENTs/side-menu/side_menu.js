@@ -18,7 +18,7 @@ import { Input } from "../../BUILTIN_COMPONENTs/input/input";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
-import { buildExplorerFromTree, placeRoomNode, syncRoomNodes } from "../../SERVICEs/chat_storage";
+import { buildExplorerFromTree } from "../../SERVICEs/chat_storage";
 import {
   ConfirmDeleteModal,
   ContextMenu,
@@ -46,6 +46,7 @@ import { WorkspaceModal } from "../workspace/workspace_modal";
 import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
+import SideMenuTeamsPane from "./side_menu_teams_pane";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
@@ -60,7 +61,6 @@ import {
 import { createLiveResizeWidth } from "../../SERVICEs/live_resize_width";
 import { PUPU_OPEN_MODEL_PROVIDERS } from "../../SERVICEs/open_model_providers";
 import {
-  closeRoom,
   createRoom,
   deleteRoom,
   openRoom,
@@ -260,6 +260,9 @@ const SideMenu = () => {
     if (resizeFrameRef.current) cancelAnimationFrame(resizeFrameRef.current);
   }, []);
   const inAgents = appMode === "agents";
+  /* Teams (#484): chat rooms and their agents, in a mode of their own like
+     the Agent Builder, never mixed into the chat list. */
+  const inTeams = appMode === "teams";
   const switchMode = useCallback(
     (mode) => {
       if (typeof setAppMode === "function") setAppMode(mode);
@@ -314,8 +317,9 @@ const SideMenu = () => {
      place of the Agents crumb, each graph its icon and its name, and a click
      on a graph left behind goes back to it. */
   const agentsDrillTrail = useAgentsDrillTrail();
-  const activeQuery = inAgents ? agentsQuery : searchQuery;
-  const setActiveQuery = inAgents ? setAgentsQuery : setSearchQuery;
+  const [teamsQuery, setTeamsQuery] = useState("");
+  const activeQuery = inAgents ? agentsQuery : inTeams ? teamsQuery : searchQuery;
+  const setActiveQuery = inAgents ? setAgentsQuery : inTeams ? setTeamsQuery : setSearchQuery;
   const [memoryInspect, setMemoryInspect] = useState({
     open: false,
     sessionId: null,
@@ -520,10 +524,7 @@ const SideMenu = () => {
      object (selectedNodeId / relativeNow) are refreshed in place before each
      build; their row-level effects are value-checked by the cache itself. */
   const explorerHandlerCallbacksRef = useRef({});
-  explorerHandlerCallbacksRef.current.onSelect = (nodeId) => {
-    closeRoom();
-    handleSelectNode(nodeId);
-  };
+  explorerHandlerCallbacksRef.current.onSelect = handleSelectNode;
   explorerHandlerCallbacksRef.current.onContextMenu = handleContextMenu;
   explorerHandlerCallbacksRef.current.onStartRename = handleStartRename;
 
@@ -556,34 +557,18 @@ const SideMenu = () => {
     );
   }, [chatStore, selectedNodeId, relativeNow]);
 
-  /* Rooms sit in the chat tree (#556): every room Main has gets a node
-     (new ones at the top), and a deleted room's node goes. Only from a
-     list that really loaded: a failed read must not drop placements. */
-  useEffect(() => {
-    if (!roomsState.available || !roomsState.loaded || roomsState.error) return;
-    const next = syncRoomNodes({ roomIds: roomsState.rooms.map((room) => room.room_id) });
-    if (next) setChatStore(next);
-  }, [roomsState.available, roomsState.loaded, roomsState.error, roomsState.rooms, setChatStore]);
-
-  const handleNewRoom = useCallback(
-    async (parentFolderId = null) => {
-      closeContextMenu();
-      try {
-        const created = await createRoom({ name: t("rooms.default_name") });
-        const roomId = created?.room?.room_id;
-        if (roomId) {
-          if (parentFolderId) {
-            const next = placeRoomNode({ roomId, parentFolderId });
-            if (next) setChatStore(next);
-          }
-          setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
-        }
-      } catch (error) {
-        console.error("[side-menu] could not create a chat room:", error);
+  const handleNewRoom = useCallback(async () => {
+    closeContextMenu();
+    try {
+      const created = await createRoom({ name: t("rooms.default_name") });
+      const roomId = created?.room?.room_id;
+      if (roomId) {
+        setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
       }
-    },
-    [closeContextMenu, setChatStore, t],
-  );
+    } catch (error) {
+      console.error("[side-menu] could not create a chat room:", error);
+    }
+  }, [closeContextMenu, t]);
 
   const handleStartRoomRename = useCallback(
     (node) => {
@@ -598,6 +583,7 @@ const SideMenu = () => {
       buildRoomExplorer({
         rooms: roomsState.rooms,
         memberPreviews: roomsState.memberPreviews,
+        query: teamsQuery,
         relativeNow,
         handlers: {
           onSelect: openRoom,
@@ -608,6 +594,7 @@ const SideMenu = () => {
     [
       roomsState.rooms,
       roomsState.memberPreviews,
+      teamsQuery,
       relativeNow,
       handleContextMenu,
       handleStartRoomRename,
@@ -674,15 +661,12 @@ const SideMenu = () => {
         onInspectMemory: handleInspectMemory,
         onExport: handleExport,
         onImport: handleImport,
-        onNewRoom: roomsState.available ? handleNewRoom : undefined,
         t,
       }),
     [
       contextMenu.node,
       closeContextMenu,
       handleStartRoomRename,
-      roomsState.available,
-      handleNewRoom,
       clipboard,
       chatStore,
       handleStartRename,
@@ -696,10 +680,6 @@ const SideMenu = () => {
 
   const explorerData = useMemo(() => {
     const nextData = { ...explorerModel.data };
-    /* A room's row, wherever the tree places it (top level or a folder). */
-    for (const [nodeId, row] of Object.entries(roomExplorerData)) {
-      if (chatStore?.tree?.nodesById?.[nodeId]?.entity === "room") nextData[nodeId] = row;
-    }
 
     Object.entries(nextData).forEach(([nodeId, node]) => {
       if (node?.entity !== "chat" || node?.chatKind !== "character") {
@@ -741,8 +721,6 @@ const SideMenu = () => {
     return nextData;
   }, [
     explorerModel.data,
-    roomExplorerData,
-    chatStore,
     renaming.nodeId,
     renaming.value,
     handleConfirmRename,
@@ -827,7 +805,12 @@ const SideMenu = () => {
                     ? drillTrailCrumbs(agentsDrillTrail)
                     : [{ key: "agents", icon: "bot", label: t("side_menu.agents") }]),
                 ]
-              : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
+              : inTeams
+                ? [
+                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                    { key: "teams", icon: "chat_room", label: t("side_menu.teams") },
+                  ]
+                : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
           }
         />
       </div>
@@ -901,23 +884,27 @@ const SideMenu = () => {
           data-testid="side-menu-panes"
           style={{
             display: "flex",
-            width: "200%",
+            width: "300%",
             height: "100%",
-            transform: inAgents ? "translateX(-50%)" : "translateX(0)",
+            transform: inAgents
+              ? "translateX(-33.3333%)"
+              : inTeams
+                ? "translateX(-66.6667%)"
+                : "translateX(0)",
             transition: "transform 0.32s cubic-bezier(0.32,1,0.32,1)",
           }}
         >
           <div
-            aria-hidden={inAgents ? true : undefined}
+            aria-hidden={inAgents || inTeams ? true : undefined}
             style={{
-              width: "50%",
+              width: "33.3333%",
               height: "100%",
               boxSizing: "border-box",
               padding: "0 12px",
               display: "flex",
               flexDirection: "column",
               gap: 0,
-              visibility: inAgents ? "hidden" : "visible",
+              visibility: inAgents || inTeams ? "hidden" : "visible",
               transition: "visibility 0.32s",
             }}
           >
@@ -975,6 +962,13 @@ const SideMenu = () => {
               onClick={() => switchMode("agents")}
               isDark={isDark}
               testId="side-menu-agents-entry"
+            />
+            <SideMenuDrillButton
+              icon="chat_room"
+              label={t("side_menu.teams")}
+              onClick={() => switchMode("teams")}
+              isDark={isDark}
+              testId="side-menu-teams-entry"
             />
             {/* The section title with its action, like the Agents list's:
                 New chat lives here, not in the window's top bar. */}
@@ -1048,7 +1042,7 @@ const SideMenu = () => {
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
                   style={{ width: "100%", fontSize: 13 }}
-                  active_node_id={activeRoomId ? roomNodeId(activeRoomId) : selectedNodeId}
+                  active_node_id={selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
                   }
@@ -1060,7 +1054,7 @@ const SideMenu = () => {
           <div
             aria-hidden={inAgents ? undefined : true}
             style={{
-              width: "50%",
+              width: "33.3333%",
               height: "100%",
               boxSizing: "border-box",
               padding: "0 12px",
@@ -1083,6 +1077,35 @@ const SideMenu = () => {
                 flexDirection: "column",
                 WebkitAppRegion: "no-drag",
               }}
+            />
+          </div>
+
+          <div
+            aria-hidden={inTeams ? undefined : true}
+            style={{
+              width: "33.3333%",
+              height: "100%",
+              boxSizing: "border-box",
+              padding: "0 12px",
+              display: "flex",
+              flexDirection: "column",
+              minHeight: 0,
+              visibility: inTeams ? "visible" : "hidden",
+              transition: "visibility 0.32s",
+            }}
+          >
+            <SideMenuTeamsPane
+              active={inTeams}
+              theme={theme}
+              isDark={isDark}
+              t={t}
+              query={teamsQuery}
+              roomsAvailable={roomsState.available}
+              roomData={roomExplorerData}
+              roomRoot={roomExplorer.root}
+              activeRoomNodeId={activeRoomId ? roomNodeId(activeRoomId) : null}
+              contextMenuNodeId={contextMenu.visible ? contextMenu.node?.id : undefined}
+              onNewRoom={handleNewRoom}
             />
           </div>
         </div>

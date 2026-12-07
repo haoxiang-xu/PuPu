@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "搜尋...",
     "tools": "外掛",
-    "agents": "智能體",
+    "agents": "智能體建構器",
     "workspaces": "工作區",
     "settings": "設定",
     "chats": "聊天",
     "home": "首頁",
     "no_chats_found": "找不到聊天",
     "models": "模型",
-    "new": "新增"
+    "new": "新增",
+    "teams": "團隊",
+    "teams_rooms": "房間",
+    "teams_agents": "智能體",
+    "teams_no_rooms": "還沒有房間，點 + 新建一個。",
+    "no_rooms_found": "找不到房間",
+    "teams_no_agents": "還沒有智能體，可以在房間的成員裡邀請。",
+    "no_agents_found": "找不到智能體"
   },
   "context_menu": {
     "new_chat": "新增聊天",
@@ -3021,5 +3028,9 @@
       "failed": "失敗",
       "skipped": "已略過"
     }
+  },
+  "teams": {
+    "empty_title": "選一個房間",
+    "empty_hint": "在左邊選一個房間，或點「房間」旁邊的 + 新建。"
   }
 }

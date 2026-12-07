@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
    is open, so the side menu (the list) and the room view (what is open) share
    one source without a new context: a store read with useSyncExternalStore,
    like agents_sidebar_search. Which room is open is remembered across
-   restarts, as the open chat is: picking a chat clears it. */
+   restarts, as the open chat is. Rooms live in Teams (#484), apart from the
+   chats, so picking a chat leaves the open room alone. */
 
 const roomAPI = () =>
   (typeof window !== "undefined" && window.roomAPI) || null;

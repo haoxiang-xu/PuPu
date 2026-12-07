@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "搜索...",
     "tools": "插件",
-    "agents": "智能体",
+    "agents": "智能体构建器",
     "workspaces": "工作区",
     "settings": "设置",
     "chats": "聊天",
     "home": "主页",
     "no_chats_found": "没有找到聊天",
     "models": "模型",
-    "new": "新建"
+    "new": "新建",
+    "teams": "团队",
+    "teams_rooms": "房间",
+    "teams_agents": "智能体",
+    "teams_no_rooms": "还没有房间，点 + 新建一个。",
+    "no_rooms_found": "没有找到房间",
+    "teams_no_agents": "还没有智能体，可以在房间的成员里邀请。",
+    "no_agents_found": "没有找到智能体"
   },
   "context_menu": {
     "new_chat": "新建聊天",
@@ -3021,5 +3028,9 @@
       "failed": "失败",
       "skipped": "已跳过"
     }
+  },
+  "teams": {
+    "empty_title": "选一个房间",
+    "empty_hint": "在左边选一个房间，或者点「房间」旁边的 + 新建。"
   }
 }

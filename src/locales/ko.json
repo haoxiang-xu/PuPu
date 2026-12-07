@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "검색...",
     "tools": "플러그인",
-    "agents": "에이전트",
+    "agents": "에이전트 빌더",
     "workspaces": "워크스페이스",
     "settings": "설정",
     "chats": "채팅",
     "home": "홈",
     "no_chats_found": "채팅을 찾을 수 없습니다",
     "models": "모델",
-    "new": "새로 만들기"
+    "new": "새로 만들기",
+    "teams": "팀",
+    "teams_rooms": "방",
+    "teams_agents": "에이전트",
+    "teams_no_rooms": "아직 방이 없습니다. +로 만드세요.",
+    "no_rooms_found": "방을 찾을 수 없습니다",
+    "teams_no_agents": "아직 에이전트가 없습니다. 방의 멤버에서 초대하세요.",
+    "no_agents_found": "에이전트를 찾을 수 없습니다"
   },
   "context_menu": {
     "new_chat": "새 채팅",
@@ -3021,5 +3028,9 @@
       "failed": "실패",
       "skipped": "건너뜀"
     }
+  },
+  "teams": {
+    "empty_title": "방을 선택하세요",
+    "empty_hint": "왼쪽에서 방을 고르거나 '방' 옆의 +로 새로 만드세요."
   }
 }

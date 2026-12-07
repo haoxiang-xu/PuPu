@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "Buscar...",
     "tools": "Plugins",
-    "agents": "Agentes",
+    "agents": "Creador de agentes",
     "workspaces": "Espacios",
     "settings": "Ajustes",
     "chats": "Chats",
     "home": "Inicio",
     "no_chats_found": "No se encontraron chats",
     "models": "Modelos",
-    "new": "Nuevo"
+    "new": "Nuevo",
+    "teams": "Equipos",
+    "teams_rooms": "Salas",
+    "teams_agents": "Agentes",
+    "teams_no_rooms": "Aún no hay salas. Usa + para crear una.",
+    "no_rooms_found": "No se encontraron salas",
+    "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala.",
+    "no_agents_found": "No se encontraron agentes"
   },
   "context_menu": {
     "new_chat": "Nuevo chat",
@@ -3021,5 +3028,9 @@
       "failed": "fallido",
       "skipped": "omitido"
     }
+  },
+  "teams": {
+    "empty_title": "Elige una sala",
+    "empty_hint": "Elige una sala a la izquierda o crea una nueva con el + junto a Salas."
   }
 }

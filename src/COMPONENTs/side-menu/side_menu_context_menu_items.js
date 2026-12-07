@@ -19,7 +19,6 @@ export const buildSideMenuContextMenuItems = ({
   onInspectMemory,
   onExport,
   onImport,
-  onNewRoom,
   t = (k) => k,
 }) => {
   const isCharacterChatNode = (chatId) =>
@@ -82,16 +81,6 @@ export const buildSideMenuContextMenuItems = ({
           setChatStore(res.store);
         },
       },
-      /* A chat room (#556) is made here too, and from a folder's menu. */
-      ...(typeof onNewRoom === "function"
-        ? [
-            {
-              icon: "chat_room",
-              label: t("context_menu.new_chat_room"),
-              onClick: () => onNewRoom(),
-            },
-          ]
-        : []),
       {
         icon: "folder_new",
         label: t("context_menu.new_folder"),
@@ -140,15 +129,6 @@ export const buildSideMenuContextMenuItems = ({
           setChatStore(res.store);
         },
       },
-      ...(typeof onNewRoom === "function"
-        ? [
-            {
-              icon: "chat_room",
-              label: t("context_menu.new_chat_room"),
-              onClick: () => onNewRoom(node.id),
-            },
-          ]
-        : []),
       {
         icon: "folder_new",
         label: t("context_menu.new_folder"),

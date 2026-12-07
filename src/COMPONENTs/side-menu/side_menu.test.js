@@ -119,7 +119,7 @@ describe("SideMenu", () => {
   test("shows the shipped Agents entry without feature flags", () => {
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("a retired false Agents override cannot hide its entry", () => {
@@ -127,7 +127,7 @@ describe("SideMenu", () => {
 
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("shows the Agents entry when only the characters flag is enabled", () => {
@@ -135,7 +135,7 @@ describe("SideMenu", () => {
 
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("right-clicking the chats title opens the root context menu", () => {
@@ -181,7 +181,7 @@ describe("SideMenu", () => {
     const setAppMode = jest.fn();
 
     renderSideMenu({ appMode: "chat", setAppMode });
-    fireEvent.click(screen.getByText("Agents"));
+    fireEvent.click(screen.getByText("Agent Builder"));
 
     expect(setAppMode).toHaveBeenCalledWith("agents");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -196,10 +196,34 @@ describe("SideMenu", () => {
     const slot = screen.getByTestId("side-menu-agents-slot");
     expect(setAgentsSidebarSlot).toHaveBeenCalledWith(slot);
     expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
-      "translateX(-50%)",
+      "translateX(-33.3333%)",
     );
     /* The chat pane is the one slid away and hidden. */
     expect(slot.closest("[aria-hidden]")).toBeNull();
+  });
+
+  test("Teams drills the side menu into its own pane (#484)", () => {
+    const setAppMode = jest.fn();
+    renderSideMenu({ appMode: "chat", setAppMode });
+    fireEvent.click(
+      within(screen.getByTestId("side-menu-teams-entry")).getByRole("button", { name: "Teams" }),
+    );
+    expect(setAppMode).toHaveBeenCalledWith("teams");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("in Teams the panes slide to the Teams pane and the chat pane is hidden", () => {
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
+      "translateX(-66.6667%)",
+    );
+    const pane = screen.getByTestId("side-menu-teams-pane");
+    expect(pane.closest("[aria-hidden]")).toBeNull();
+    expect(screen.getByTestId("side-menu-teams-rooms-title")).toBeInTheDocument();
+    expect(screen.getByTestId("side-menu-teams-agents-title")).toBeInTheDocument();
+    /* The chat list is slid away and hidden. */
+    expect(screen.getByTestId("side-menu-chats-title").closest("[aria-hidden]")).not.toBeNull();
+    expect(screen.getByTestId("side-menu-crumb-teams")).toBeInTheDocument();
   });
 
   test("dragging the edge moves the width without a render per move, then commits it once", () => {
@@ -335,7 +359,7 @@ describe("SideMenu", () => {
     const setAppMode = jest.fn();
     renderSideMenu({ appMode: "chat", setAppMode });
     const entry = screen.getByTestId("side-menu-agents-entry");
-    const button = within(entry).getByRole("button", { name: "Agents" });
+    const button = within(entry).getByRole("button", { name: "Agent Builder" });
     // Decorative layers have no accessible role to query.
     // eslint-disable-next-line testing-library/no-node-access
     const highlight = button.firstElementChild;

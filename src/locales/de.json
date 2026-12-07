@@ -577,14 +577,21 @@
   "side_menu": {
     "search": "Suchen...",
     "tools": "Plugins",
-    "agents": "Agents",
+    "agents": "Agent Builder",
     "workspaces": "Bereiche",
     "settings": "Einstellungen",
     "chats": "Chats",
     "home": "Startseite",
     "no_chats_found": "Keine Chats gefunden",
     "models": "Modelle",
-    "new": "Neu"
+    "new": "Neu",
+    "teams": "Teams",
+    "teams_rooms": "Räume",
+    "teams_agents": "Agents",
+    "teams_no_rooms": "Noch keine Räume. Mit + einen anlegen.",
+    "no_rooms_found": "Keine Räume gefunden",
+    "teams_no_agents": "Noch keine Agents. Lade einen über die Mitglieder eines Raums ein.",
+    "no_agents_found": "Keine Agents gefunden"
   },
   "context_menu": {
     "new_chat": "Neuer Chat",
@@ -3021,5 +3028,9 @@
       "failed": "fehlgeschlagen",
       "skipped": "übersprungen"
     }
+  },
+  "teams": {
+    "empty_title": "Raum auswählen",
+    "empty_hint": "Wähle links einen Raum oder lege mit + neben „Räume“ einen neuen an."
   }
 }

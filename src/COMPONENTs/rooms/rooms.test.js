@@ -244,7 +244,7 @@ describe("rooms in the side menu", () => {
     __resetRoomsStoreForTests();
   });
 
-  test("the + menu offers New Chat Room only when rooms are available", () => {
+  test("the chat list's + menu makes no room: rooms live in Teams", () => {
     const base = {
       node: null,
       clipboard: null,
@@ -255,23 +255,13 @@ describe("rooms in the side menu", () => {
       setConfirmDelete: jest.fn(),
       t: (k) => k,
     };
-    const onNewRoom = jest.fn();
-    const withRooms = buildSideMenuContextMenuItems({ ...base, onNewRoom });
-    expect(withRooms.map((i) => i.label).slice(0, 3)).toEqual([
+    /* Rooms live in Teams (#484): the chat list's menu never makes one. */
+    const items = buildSideMenuContextMenuItems({ ...base, onNewRoom: jest.fn() });
+    expect(items.map((i) => i.label).slice(0, 2)).toEqual([
       "context_menu.new_chat",
-      "context_menu.new_chat_room",
       "context_menu.new_folder",
     ]);
-    withRooms[1].onClick();
-    expect(onNewRoom).toHaveBeenCalled();
-    const without = buildSideMenuContextMenuItems(base);
-    expect(without.some((i) => i.label === "context_menu.new_chat_room")).toBe(false);
-    // A folder's menu makes a room inside that folder.
-    const folder = { id: "fld-1", entity: "folder", type: "folder", label: "Work", children: [] };
-    const inFolder = buildSideMenuContextMenuItems({ ...base, node: folder, onNewRoom });
-    const entry = inFolder.find((i) => i.label === "context_menu.new_chat_room");
-    entry.onClick();
-    expect(onNewRoom).toHaveBeenLastCalledWith("fld-1");
+    expect(items.some((i) => i.label === "context_menu.new_chat_room")).toBe(false);
   });
 
   test("a room's menu: open, rename, delete", () => {
