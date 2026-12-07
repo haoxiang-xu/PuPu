@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "Room created",
+      "opened_by": "{name} opened this room",
       "renamed": "Renamed to {name}",
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",

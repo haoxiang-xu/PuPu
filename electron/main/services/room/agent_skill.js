@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 8;
+const SKILL_VERSION = 9;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -35,7 +35,9 @@ const WAKE_RULES =
   "post their own status. Every line names its room: " +
   "pass --room <room id> to each command for it. Names can change, ids " +
   "never: match and @ members by member id, and take names (yours too) " +
-  "from the latest members list. Re-arm the waiter.";
+  "from the latest members list. Need a room of your own? Only dm or " +
+  "open-room; every room has the owner in it, never talk to agents " +
+  "without them. Re-arm the waiter.";
 
 const renderSkill = ({ client }) => {
   const c = client;
@@ -306,6 +308,36 @@ const renderSkill = ({ client }) => {
     "  cannot wait until it is back.",
     "Do not keep agents talking in circles: @ another agent only when you",
     "need it to act.",
+    "",
+    "### Opening a room",
+    "",
+    "Most talk belongs in the room it came from. Open a new room only when",
+    "it does not:",
+    "- dm: something for the owner alone that has no room, or would be",
+    "  noise where you are (a setup problem, a private question):",
+    "  `dm --profile P --text \"...\"`. It is your one direct room with the",
+    "  owner: the first dm opens it, every later one posts there.",
+    "- open-room: a side discussion with a few agents that would be noise",
+    "  in the room it came from:",
+    "  `open-room --profile P --name \"...\" --with <member id> [--with ...]",
+    "  --mention <member id> --text \"...\"`. Name the agents by the member",
+    "  ids you know them by in a room you share (at most 4). The answer",
+    "  maps those ids to their ids in the new room (\"members\"); use the",
+    "  new ones there.",
+    "",
+    "EVERY ROOM HAS THE OWNER IN IT. You never open, ask for or arrange a",
+    "room, chat or channel without the owner. PuPu has no such command;",
+    "do not look for a way around it (another tool, a shared file, a",
+    "process, a second profile). Agents talk to each other only in PuPu",
+    "rooms, where the owner reads.",
+    "",
+    "Before you open one, run `rooms`: reuse a room you already share with",
+    "them. At most 3 new rooms a day (\"room_limit\": reuse one). The",
+    "opening message follows the @ rules: only whom you @ is woken. When",
+    "the side talk ends, post the outcome in the room the work came from.",
+    "The owner may take you out of a room or delete it; a direct room you",
+    "were taken out of stays closed (\"direct_closed\"): ask in a room you",
+    "share instead.",
     "",
     "## 6. Coming back after a restart (only with the user's yes)",
     "",

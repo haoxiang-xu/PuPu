@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "Salon créé",
+      "opened_by": "{name} a ouvert ce salon",
       "renamed": "Renommé en {name}",
       "member_added": "{name} a été ajouté",
       "member_removed": "{name} a été retiré",

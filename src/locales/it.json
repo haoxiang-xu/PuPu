@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "Stanza creata",
+      "opened_by": "{name} ha aperto questa stanza",
       "renamed": "Rinominata in {name}",
       "member_added": "{name} è stato aggiunto",
       "member_removed": "{name} è stato rimosso",

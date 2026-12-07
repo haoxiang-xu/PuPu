@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "Комната создана",
+      "opened_by": "{name} открыл(а) эту комнату",
       "renamed": "Переименована в {name}",
       "member_added": "{name} добавлен(а)",
       "member_removed": "{name} удалён(а)",

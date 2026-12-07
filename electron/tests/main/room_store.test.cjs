@@ -814,6 +814,111 @@ describeIfSqlite("room store (#556 S1)", () => {
     expectCode(() => store.updateAgent(codex.agent_id, { display_name: "   " }), "invalid_field");
   });
 
+  /* SEQ-011: rooms an agent opens itself. The owner is in every one. */
+  test("an agent's direct room with the owner: opened once, then reused; closed for good once the owner takes it out", () => {
+    const { room, owner, codex } = setupRoom();
+    const first = store.openDirectRoom(codex.agent_id, { client_message_id: "d1", text: "Setup is stuck on the login item" });
+    expect(first.opened).toBe(true);
+    expect(first.room).toMatchObject({ name: "Codex reviewer", opened_by: codex.agent_id, direct: true });
+    const members = store.listMembers(first.room.room_id);
+    expect(members.map((m) => [m.kind, m.role, m.display_name]).sort()).toEqual([
+      ["agent", "member", "Codex reviewer"],
+      ["human", "owner", owner.display_name],
+    ]);
+    expect(first.room.owner_member_id).toBe(members.find((m) => m.role === "owner").member_id);
+    expect(first.event.payload).toMatchObject({ text: "Setup is stuck on the login item", mentions: [] });
+    const created = store.readEvents(first.room.room_id).events[0];
+    expect(created).toMatchObject({ type: "room.created", payload: { name: "Codex reviewer", opened_by: codex.agent_id } });
+
+    // Second time: the same room, a new message; a lost answer retried: no new message.
+    const second = store.openDirectRoom(codex.agent_id, { client_message_id: "d2", text: "Fixed it" });
+    expect(second).toMatchObject({ opened: false, duplicate: false, member_id: first.member_id });
+    expect(second.room.room_id).toBe(first.room.room_id);
+    const retry = store.openDirectRoom(codex.agent_id, { client_message_id: "d2", text: "Fixed it" });
+    expect(retry.duplicate).toBe(true);
+    expect(store.listRooms().filter((r) => r.direct)).toHaveLength(1);
+    // Kept across a restart: still the agent's direct room, still reused.
+    store.close();
+    store = open();
+    expect(store.getRoom(first.room.room_id)).toMatchObject({ opened_by: codex.agent_id, direct: true });
+    expect(store.openDirectRoom(codex.agent_id, { client_message_id: "d2b", text: "back" }).room.room_id).toBe(first.room.room_id);
+    // Owner-made rooms say so.
+    expect(store.getRoom(room.room_id)).toMatchObject({ opened_by: null, direct: false });
+
+    // The owner takes the agent out: it cannot reopen one, not even after a day.
+    store.removeMember(first.room.room_id, first.member_id);
+    expectCode(() => store.openDirectRoom(codex.agent_id, { client_message_id: "d3", text: "hi" }), "direct_closed");
+    clock += 2 * 24 * 60 * 60 * 1000;
+    expectCode(() => store.openDirectRoom(codex.agent_id, { client_message_id: "d4", text: "hi" }), "direct_closed");
+    // The owner deletes it instead: the next dm opens a new one.
+    store.deleteRoom(first.room.room_id);
+    expect(store.openDirectRoom(codex.agent_id, { client_message_id: "d5", text: "hi" }).opened).toBe(true);
+
+    // Nothing in the input can leave the owner out or seat anyone else.
+    for (const extra of [{ owner: false }, { without_owner: true }, { with: [room.owner_member_id] }, { members: [] }]) {
+      expectCode(() => store.openDirectRoom(codex.agent_id, { client_message_id: "x", text: "x", ...extra }), "unknown_field");
+    }
+  });
+
+  test("an agent opens a room with agents it knows, the owner always in it; @ by the ids it knows; capped per day", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const { room: other } = store.createRoom({ name: "Elsewhere", ownerDisplayName: "Haoxiang" });
+    const stranger = store.addMember(other.room_id, { kind: "agent", display_name: "Gemini", platform: "gemini", management: "external" });
+
+    const opened = store.openRoom(codex.agent_id, {
+      client_message_id: "o1",
+      name: "Side talk",
+      with: [claude.member_id],
+      text: "@Claude builder can you check the schema?",
+      mentions: [claude.member_id],
+    });
+    expect(opened).toMatchObject({ opened: true, room: { name: "Side talk", opened_by: codex.agent_id, direct: false } });
+    const members = store.listMembers(opened.room.room_id);
+    expect(members.map((m) => [m.role, m.display_name]).sort()).toEqual([
+      ["member", "Claude builder"],
+      ["member", "Codex reviewer"],
+      ["owner", owner.display_name],
+    ]);
+    const claudeThere = members.find((m) => m.display_name === "Claude builder").member_id;
+    expect(claudeThere).not.toBe(claude.member_id);
+    expect(opened.members).toEqual({ [claude.member_id]: claudeThere, [room.owner_member_id]: opened.room.owner_member_id });
+    // The @ points at the new room's ids, so it wakes Claude there and nobody else.
+    expect(opened.event.payload.mentions).toEqual([claudeThere]);
+    expect(store.agentRooms(claude.agent_id).map((r) => r.room_id)).toContain(opened.room.room_id);
+    // Retried with the same key: the same room.
+    const again = store.openRoom(codex.agent_id, { client_message_id: "o1", name: "Side talk", with: [claude.member_id], text: "x" });
+    expect(again).toMatchObject({ opened: false, duplicate: true });
+    expect(again.room.room_id).toBe(opened.room.room_id);
+
+    // Only agents it shares a room with; never itself; at most 4; @ only from with or the owner.
+    const bad = (input, code) => expectCode(() => store.openRoom(codex.agent_id, { client_message_id: "b", name: "x", text: "x", ...input }), code);
+    bad({ with: [stranger.member_id] }, "invalid_member");
+    bad({ with: [codex.member_id] }, "invalid_member");
+    bad({ with: [room.owner_member_id] }, "invalid_member");
+    bad({ with: [] }, "invalid_field");
+    bad({ with: [claude.member_id], mentions: [stranger.member_id] }, "invalid_mention");
+    bad({ with: [claude.member_id], owner: false }, "unknown_field");
+    bad({ with: [claude.member_id], room_id: room.room_id }, "unknown_field");
+    expect(store.listRooms()).toHaveLength(3);
+
+    // Three new rooms a day (the direct room counts), then reuse.
+    store.openDirectRoom(codex.agent_id, { client_message_id: "d", text: "hi" });
+    store.openRoom(codex.agent_id, { client_message_id: "o2", name: "Third", with: [claude.member_id], text: "x" });
+    const limited = expectCode(
+      () => store.openRoom(codex.agent_id, { client_message_id: "o3", name: "Fourth", with: [claude.member_id], text: "x" }),
+      "room_limit",
+    );
+    expect(limited.status).toBe(429);
+    // Reusing the direct room is not a new room.
+    expect(store.openDirectRoom(codex.agent_id, { client_message_id: "d2", text: "still here" }).opened).toBe(false);
+    clock += 24 * 60 * 60 * 1000 + 1;
+    expect(store.openRoom(codex.agent_id, { client_message_id: "o4", name: "Next day", with: [claude.member_id], text: "x" }).opened).toBe(true);
+    // Every room there is has the owner in it.
+    for (const r of store.listRooms()) {
+      expect(store.listMembers(r.room_id).filter((m) => m.role === "owner")).toHaveLength(1);
+    }
+  });
+
   test("an account has answered an @ once any of its seats replied to an owner message that @ed it", () => {
     const { room, codex } = setupRoom();
     const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });

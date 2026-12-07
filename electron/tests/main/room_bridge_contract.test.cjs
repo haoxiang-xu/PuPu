@@ -170,13 +170,15 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "accounts",
       "edits",
       "blocks",
+      "open_rooms",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(hello.unsupported).not.toContain("edit");
     expect(Object.keys(hello.limits).sort()).toEqual(
       [
         "blocks", "body_bytes", "checklist_items", "edits_per_message",
-        "long_poll_seconds", "mentions", "page_events", "text_bytes",
+        "long_poll_seconds", "mentions", "page_events", "room_invitees",
+        "rooms_opened_per_day", "text_bytes",
       ].sort(),
     );
   });
@@ -1017,6 +1019,109 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(took).toBeLessThan(3000);
     // The owner's own view never waited.
     expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(second);
+  });
+
+  /* BC-011: rooms an agent opens, real client -> Bridge -> store, read
+     back by the owner over IPC. The owner is in every one. */
+  const OPENED_KEYS = ["duplicate", "event", "member_id", "members", "opened", "room"];
+  const ROOM_KEYS = ["created_at", "direct", "last_seq", "name", "opened_by", "owner_member_id", "room_id", "updated_at"];
+
+  test("BC-011: dm opens the agent's direct room with the owner once, then reuses it", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const first = await cli("dm", "--profile", "codex", "--text", "The login item step fails");
+    expect(Object.keys(first).sort()).toEqual(OPENED_KEYS);
+    expect(Object.keys(first.room).sort()).toEqual(ROOM_KEYS);
+    expect(first).toMatchObject({ opened: true, duplicate: false, members: {}, room: { direct: true, opened_by: codex.agent_id, name: "Codex" } });
+    expect(JSON.stringify(first)).not.toMatch(/pupu-agt-/);
+
+    // The owner sees it, and is in it.
+    const listed = ops.listRooms({ schema: SCHEMA }).rooms.find((r) => r.room_id === first.room.room_id);
+    expect(Object.keys(listed).sort()).toEqual(ROOM_KEYS);
+    const members = ops.listMembers({ schema: SCHEMA, room_id: first.room.room_id }).members;
+    expect(members.filter((m) => m.role === "owner").map((m) => [m.member_id, m.display_name])).toEqual([
+      [first.room.owner_member_id, "Haoxiang"],
+    ]);
+    expect(members.map((m) => m.member_id).sort()).toEqual([first.member_id, first.room.owner_member_id].sort());
+
+    const again = await cli("dm", "--profile", "codex", "--text", "Fixed");
+    expect(again).toMatchObject({ opened: false, member_id: first.member_id, room: { room_id: first.room.room_id } });
+    // The agent now sits in it: rooms lists it, send --room reaches it.
+    expect((await cli("rooms", "--profile", "codex")).rooms.map((r) => r.room_id)).toContain(first.room.room_id);
+  });
+
+  test("BC-011: open-room seats the owner, the agent and whom it names; the @ maps to the new ids and wakes only them", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const me = await cli("rooms", "--profile", "claude");
+    const after = me.rooms.map((r) => `${r.room_id}:${r.last_seq}`).join(",");
+    const parked = cli("inbox", "--profile", "claude", "--after", after, "--wait", "10");
+    await new Promise((r) => setTimeout(r, 200));
+    const t0 = Date.now();
+    const opened = await cli(
+      "open-room", "--profile", "codex", "--name", "Schema check", "--with", claude.member_id,
+      "--mention", claude.member_id, "--text", "@Claude does the schema hold?",
+    );
+    expect(Object.keys(opened).sort()).toEqual(OPENED_KEYS);
+    expect(opened.room).toMatchObject({ name: "Schema check", opened_by: codex.agent_id, direct: false });
+    const claudeThere = opened.members[claude.member_id];
+    expect(opened.members[room.owner_member_id]).toBe(opened.room.owner_member_id);
+    expect(opened.event.payload.mentions).toEqual([claudeThere]);
+
+    // Claude's one waiter wakes with the new room, @ing its seat there.
+    const inbox = await parked;
+    expect(Date.now() - t0).toBeLessThan(5000);
+    const fresh = inbox.rooms.find((r) => r.room_id === opened.room.room_id);
+    expect(fresh.member_id).toBe(claudeThere);
+    const msg = fresh.events.find((e) => e.type === "message.posted");
+    expect(msg.payload.mentions).toEqual([claudeThere]);
+    expect(fresh.events.filter((e) => e.type === "member.added")).toHaveLength(3);
+
+    const members = ops.listMembers({ schema: SCHEMA, room_id: opened.room.room_id }).members;
+    expect(members.map((m) => m.role).sort()).toEqual(["member", "member", "owner"]);
+    // Without an @ the opening message names nobody, so no waiter wakes on it.
+    const quiet = await cli("open-room", "--profile", "codex", "--name", "Notes", "--with", claude.member_id, "--text", "notes here");
+    expect(quiet.event.payload.mentions).toEqual([]);
+  });
+
+  test("BC-011: no request opens a room without the owner, or with anyone the agent does not know", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const { room: other } = ops.createRoom({ schema: SCHEMA, name: "Other", owner_display_name: "Haoxiang" });
+    const stranger = ops.addMember({
+      schema: SCHEMA,
+      room_id: other.room_id,
+      member: { kind: "agent", display_name: "Gemini", platform: "gemini", management: "external" },
+    }).member;
+    const profile = JSON.parse(
+      fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json"), "utf8"),
+    );
+    const headers = { "Agent-Bridge-Version": "1", Authorization: `Bearer ${profile.credential}` };
+    const post = (route, body) => rawRequest(port, { method: "POST", route, headers, body });
+    const base = { client_message_id: "r1", name: "Side", with: [claude.member_id], text: "x" };
+    const before = ops.listRooms({ schema: SCHEMA }).rooms.length;
+    for (const [route, body, code] of [
+      ["/agent/rooms", { ...base, owner: false }, "unknown_field"],
+      ["/agent/rooms", { ...base, include_owner: false }, "unknown_field"],
+      ["/agent/rooms", { ...base, owner_member_id: claude.member_id }, "unknown_field"],
+      ["/agent/rooms", { ...base, with: [room.owner_member_id] }, "invalid_member"],
+      ["/agent/rooms", { ...base, with: [stranger.member_id] }, "invalid_member"],
+      ["/agent/rooms", { ...base, with: [] }, "invalid_field"],
+      ["/agent/direct", { client_message_id: "d", text: "x", with: [claude.member_id] }, "unknown_field"],
+      ["/agent/direct", { client_message_id: "d", text: "x", owner: false }, "unknown_field"],
+    ]) {
+      const res = await post(route, body);
+      expect([route, res.status, res.body.error.code]).toEqual([route, 400, code]);
+    }
+    expect(ops.listRooms({ schema: SCHEMA }).rooms).toHaveLength(before);
+    // Without a credential nothing opens.
+    const anon = await rawRequest(port, { method: "POST", route: "/agent/direct", headers: { "Agent-Bridge-Version": "1" }, body: { client_message_id: "d", text: "x" } });
+    expect(anon.status).toBe(401);
+    // The fourth new room in a day is refused; the direct room is reused.
+    await post("/agent/direct", { client_message_id: "d1", text: "x" });
+    await post("/agent/rooms", { ...base, client_message_id: "a" });
+    await post("/agent/rooms", { ...base, client_message_id: "b" });
+    const limited = await post("/agent/rooms", { ...base, client_message_id: "c" });
+    expect([limited.status, limited.body.error.code]).toEqual([429, "room_limit"]);
+    expect((await post("/agent/direct", { client_message_id: "d2", text: "y" })).body.opened).toBe(false);
   });
 
   test("BC-009: one paired account answers in every room it was added to, through the real client", async () => {

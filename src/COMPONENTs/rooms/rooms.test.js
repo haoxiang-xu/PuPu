@@ -71,6 +71,22 @@ describe("room transcript", () => {
     expect(items[4]).toMatchObject({ isOwner: false, kind: "handoff", senderName: "Codex" });
   });
 
+  test("a room an agent opened says who opened it, by the name its account goes by now (BC-011)", () => {
+    const opener = { ...codex, agent_id: "agt_c", display_name: "Gatekeeper" };
+    const items = buildTranscript({
+      t,
+      members: [owner, opener],
+      events: [
+        ev(1, "room.created", { name: "Codex", opened_by: "agt_c" }),
+        ev(2, "member.added", { member: owner }),
+        ev(3, "member.added", { member: { ...opener, display_name: "Codex" } }),
+      ],
+    });
+    expect(items[0].text).toBe("rooms.event.opened_by(Gatekeeper,)");
+    // An owner-made room keeps the plain line.
+    expect(buildTranscript({ t, members: [owner], events: [ev(1, "room.created", { name: "R" })] })[0].text).toBe("rooms.event.created(Hao,)");
+  });
+
   test("a removed member keeps its name; close messages from one sender group", () => {
     const items = buildTranscript({
       t,

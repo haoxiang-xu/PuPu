@@ -17,6 +17,7 @@
 const crypto = require("crypto");
 const { createChatDb } = require("../chat_storage/db");
 const {
+  RoomError,
   invalid,
   unauthorized,
   forbidden,
@@ -268,7 +269,14 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
      so nothing paired before stops working. Idempotent. */
   const hasColumn = (table, column) =>
     db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column);
-  for (const [table, column] of [["members", "agent_id"], ["credentials", "agent_id"]]) {
+  /* Rooms an agent opened itself (#556, BC-011): who opened it, and for an
+     agent's direct room with the owner, that agent. Additive like the rest. */
+  for (const [table, column] of [
+    ["members", "agent_id"],
+    ["credentials", "agent_id"],
+    ["rooms", "opened_by"],
+    ["rooms", "direct_agent_id"],
+  ]) {
     if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
   }
   db.exec("CREATE INDEX IF NOT EXISTS idx_members_agent ON members(agent_id)");
@@ -341,6 +349,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           last_seq: row.last_seq,
           created_at: row.created_at,
           updated_at: row.updated_at,
+          opened_by: row.opened_by || null,
+          direct: Boolean(row.direct_agent_id),
         }
       : null;
 
@@ -460,7 +470,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
 
   /* ---------- rooms ---------- */
 
-  const createRoom = ({ name, ownerDisplayName = "Owner" }) => {
+  const createRoom = ({ name, ownerDisplayName = "Owner" }) =>
+    insertRoom({ name, ownerDisplayName, openedBy: null, directAgentId: null });
+
+  /* The only way a room comes to exist. The owner is seated in the same
+     transaction as the room row, whoever asked for the room: there is no
+     input that leaves the owner out (#556, BC-011). */
+  const insertRoom = ({ name, ownerDisplayName, openedBy, directAgentId }) => {
     const roomName = v.displayName(name, "name");
     const ownerName = v.displayName(ownerDisplayName, "owner_display_name");
     const roomId = newId("room");
@@ -468,9 +484,10 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     const at = now();
     writeTx(null, () => {
       db.prepare(
-        `INSERT INTO rooms(room_id, name, owner_member_id, last_seq, created_at, updated_at)
-         VALUES (?, ?, ?, 0, ?, ?)`,
-      ).run(roomId, roomName, ownerId, at, at);
+        `INSERT INTO rooms(room_id, name, owner_member_id, last_seq, created_at, updated_at,
+           opened_by, direct_agent_id)
+         VALUES (?, ?, ?, 0, ?, ?, ?, ?)`,
+      ).run(roomId, roomName, ownerId, at, at, openedBy, directAgentId);
       db.prepare(
         `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
            avatar, platform, management, status, presence, last_seen_at, created_at, updated_at)
@@ -479,7 +496,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       appendEvent(roomId, {
         type: "room.created",
         sender: ownerId,
-        payload: { name: roomName },
+        payload: openedBy ? { name: roomName, opened_by: openedBy } : { name: roomName },
       });
       appendEvent(roomId, {
         type: "member.added",
@@ -665,7 +682,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   /* Seats an agent you already have in a room: no invite, its account's
      credential reaches the room at once. A seat it once had there comes
      back, history and cursor included. */
-  const addAgentToRoom = (roomId, agentId) => {
+  const addAgentToRoom = (roomId, agentId, byMemberId = null) => {
     const room = requireRoom(roomId);
     const agent = requireAgent(agentId);
     const at = now();
@@ -694,11 +711,178 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       }
       appendEvent(room.room_id, {
         type: "member.added",
-        sender: room.owner_member_id,
+        sender: byMemberId || room.owner_member_id,
         payload: { member: memberProjection(memberRow(room.room_id, memberId), at) },
       });
     });
     return memberProjection(memberRow(room.room_id, memberId));
+  };
+
+  /* ---------- rooms an agent opens (#556, BC-011) ----------
+     An agent may open a room itself: its direct room with the owner, or a
+     small room with agents it already shares a room with. Every room goes
+     through insertRoom, which seats the owner: an agent cannot open a room
+     without the owner, and no input asks for one. A room opens with its
+     first message, which wakes only whom it @s, like any agent message.
+     New rooms are capped per agent per day; the direct room is one per
+     agent and reused, and an agent the owner took out of it cannot open
+     another. */
+  const DAY_MS = 24 * 60 * 60 * 1000;
+  const memberById = (memberId) =>
+    db.prepare("SELECT * FROM members WHERE member_id = ?").get(memberId);
+  const assertRoomAllowance = (agentId) => {
+    const opened = db
+      .prepare("SELECT COUNT(*) AS n FROM rooms WHERE opened_by = ? AND created_at > ?")
+      .get(agentId, now() - DAY_MS).n;
+    if (opened >= v.LIMITS.ROOMS_OPENED_PER_DAY) {
+      throw new RoomError(
+        "room_limit",
+        `An agent opens at most ${v.LIMITS.ROOMS_OPENED_PER_DAY} rooms a day; reuse one you are in`,
+        429,
+      );
+    }
+  };
+  const openerSeats = (agentId) => {
+    const seats = activeSeats(agentId);
+    if (!seats.length) throw forbidden("no_room", "This agent is not in any room");
+    return seats;
+  };
+  // The owner's name as the opener last saw it.
+  const ownerNameFor = (seats) => {
+    for (const seat of [...seats].reverse()) {
+      const room = roomRow(seat.room_id);
+      const owner = room && memberRow(room.room_id, room.owner_member_id);
+      if (owner) return owner.display_name;
+    }
+    return "Owner";
+  };
+  const openingMessage = (input) => {
+    v.clientMessageId(input.client_message_id);
+    v.text(input.text, "text", { maxBytes: v.LIMITS.TEXT_BYTES });
+  };
+  const openedResult = (roomId, memberId, posted, opened, memberMap = {}) => ({
+    room: roomProjection(roomRow(roomId)),
+    member_id: memberId,
+    members: memberMap,
+    event: posted.event,
+    opened,
+    duplicate: posted.duplicate,
+  });
+
+  const openDirectRoom = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    v.closedObject(input, "direct room", ["client_message_id", "text"], ["client_message_id", "text"]);
+    openingMessage(input);
+    const seats = openerSeats(agent.agent_id);
+    const message = { client_message_id: input.client_message_id, text: input.text };
+    const existing = db.prepare("SELECT * FROM rooms WHERE direct_agent_id = ?").get(agent.agent_id);
+    if (existing) {
+      const seat = db
+        .prepare("SELECT * FROM members WHERE room_id = ? AND agent_id = ? AND status = 'active'")
+        .get(existing.room_id, agent.agent_id);
+      if (!seat) {
+        throw forbidden("direct_closed", "The owner took you out of your direct room with them");
+      }
+      const posted = postMessage(existing.room_id, seat.member_id, message);
+      return openedResult(existing.room_id, seat.member_id, posted, false);
+    }
+    assertRoomAllowance(agent.agent_id);
+    const ownerName = ownerNameFor(seats);
+    if (nameKey(ownerName) === agent.name_key) {
+      throw conflict("display_name_taken", "The owner already uses this agent's name");
+    }
+    const { room } = insertRoom({
+      name: agent.display_name,
+      ownerDisplayName: ownerName,
+      openedBy: agent.agent_id,
+      directAgentId: agent.agent_id,
+    });
+    const me = addAgentToRoom(room.room_id, agent.agent_id, room.owner_member_id);
+    const posted = postMessage(room.room_id, me.member_id, message);
+    return openedResult(room.room_id, me.member_id, posted, true);
+  };
+
+  const openRoom = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    v.closedObject(
+      input,
+      "room",
+      ["client_message_id", "name", "with", "text", "mentions"],
+      ["client_message_id", "name", "with", "text"],
+    );
+    const roomName = v.displayName(input.name, "name");
+    openingMessage(input);
+    const seats = openerSeats(agent.agent_id);
+    // A retried open whose answer was lost returns the room it made.
+    const retried = db
+      .prepare(
+        `SELECT e.* FROM room_events e JOIN rooms r ON r.room_id = e.room_id
+          WHERE r.opened_by = ? AND r.direct_agent_id IS NULL
+            AND e.type = 'message.posted' AND e.client_message_id = ?`,
+      )
+      .get(agent.agent_id, input.client_message_id);
+    if (retried) {
+      const posted = { event: eventProjection(retried), duplicate: true };
+      return openedResult(retried.room_id, retried.sender_member_id, posted, false);
+    }
+    if (!Array.isArray(input.with) || input.with.length < 1 || input.with.length > v.LIMITS.ROOM_INVITEES) {
+      throw invalid("invalid_field", `with must list 1 to ${v.LIMITS.ROOM_INVITEES} member ids`);
+    }
+    const seatRooms = new Set(seats.map((seat) => seat.room_id));
+    const ownerIds = new Set(seats.map((seat) => roomRow(seat.room_id).owner_member_id));
+    // Member ids the opener saw (in any room it sits in) -> agent accounts.
+    const invitees = new Map();
+    for (const raw of input.with) {
+      const memberId = v.id(raw, "member", "with[]");
+      const row = memberById(memberId);
+      if (!row || !seatRooms.has(row.room_id) || row.status !== "active" || row.kind !== "agent" || !row.agent_id) {
+        throw invalid("invalid_member", "with must name active agents in rooms you sit in");
+      }
+      if (row.agent_id === agent.agent_id) {
+        throw invalid("invalid_member", "You are in the room already; list the others");
+      }
+      invitees.set(memberId, requireAgent(row.agent_id));
+    }
+    const mentions = input.mentions === undefined ? [] : input.mentions;
+    if (!Array.isArray(mentions) || mentions.length > v.LIMITS.MENTIONS) {
+      throw invalid("invalid_field", `mentions must be an array of at most ${v.LIMITS.MENTIONS} member ids`);
+    }
+    for (const raw of mentions) {
+      const memberId = v.id(raw, "member", "mentions[]");
+      if (!invitees.has(memberId) && !ownerIds.has(memberId)) {
+        throw invalid("invalid_mention", "mentions must be ids from with, or the owner's");
+      }
+    }
+    const ownerName = ownerNameFor(seats);
+    const accounts = new Map();
+    for (const other of invitees.values()) {
+      if (!accounts.has(other.agent_id)) accounts.set(other.agent_id, other);
+    }
+    const keys = [nameKey(ownerName), agent.name_key, ...[...accounts.values()].map((other) => other.name_key)];
+    if (new Set(keys).size !== keys.length) {
+      throw conflict("display_name_taken", "Two members of the new room would share a name");
+    }
+    assertRoomAllowance(agent.agent_id);
+    const { room } = insertRoom({
+      name: roomName,
+      ownerDisplayName: ownerName,
+      openedBy: agent.agent_id,
+      directAgentId: null,
+    });
+    const me = addAgentToRoom(room.room_id, agent.agent_id, room.owner_member_id);
+    const seatOf = new Map();
+    for (const other of accounts.values()) {
+      seatOf.set(other.agent_id, addAgentToRoom(room.room_id, other.agent_id, me.member_id).member_id);
+    }
+    const memberMap = {};
+    for (const [given, other] of invitees) memberMap[given] = seatOf.get(other.agent_id);
+    for (const ownerId of ownerIds) memberMap[ownerId] = room.owner_member_id;
+    const posted = postMessage(room.room_id, me.member_id, {
+      client_message_id: input.client_message_id,
+      text: input.text,
+      mentions: [...new Set(mentions.map((id) => memberMap[id]))],
+    });
+    return openedResult(room.room_id, me.member_id, posted, true, memberMap);
   };
 
   /* A new face for the account, shown in every room it sits in. */
@@ -1926,6 +2110,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     agentRooms,
     listAgents,
     addAgentToRoom,
+    openDirectRoom,
+    openRoom,
     updateAgent,
     revokeAgent,
     mergeAgents,

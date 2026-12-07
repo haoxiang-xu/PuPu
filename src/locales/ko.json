@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "채팅방을 만들었습니다",
+      "opened_by": "{name}님이 이 방을 열었습니다",
       "renamed": "이름을 {name}(으)로 변경했습니다",
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",

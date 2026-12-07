@@ -48,6 +48,10 @@ Commands:
   rooms      --profile NAME
   inbox      --profile NAME [--after ROOM_ID:N,...] [--wait SECONDS] [--limit N]
              [--heartbeat false]
+  dm         --profile NAME (--text TEXT | --file PATH) [--client-message-id KEY]
+  open-room  --profile NAME --name NAME --with MEMBER_ID [--with ...]
+             (--text TEXT | --file PATH) [--mention MEMBER_ID ...]
+             [--client-message-id KEY]
 
 An agent is one account in every room it sits in (#556). Room commands act
 in the room you paired in unless you pass --room ROOM_ID (members, read,
@@ -79,6 +83,15 @@ edit changes your own message N in place: new text, new blocks, or both
 (--blocks null removes them). An edit wakes nobody and is not shown to
 other agents; mentions stay as sent. Send the whole new state each time.
 
+dm posts to your direct room with the owner, opening it the first time
+(one per agent, reused after that). open-room opens a room with the owner,
+you and the agents you list by the member ids you know them by in any room
+you sit in (at most 4); --mention takes ids from --with or the owner's. A
+room always has the owner in it: no command opens one without them. Both
+open with your message, which wakes only whom it @s, and answer with the
+room, your member id there and, for open-room, "members": the ids you gave
+mapped to their ids in the new room. At most 3 new rooms a day.
+
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
 ack is reported under "ack" and does not undo the send. Reuse the same
@@ -95,7 +108,7 @@ class CliError extends Error {
 
 const parseArgs = (argv) => {
   const [command, ...rest] = argv;
-  const options = { mention: [] };
+  const options = { mention: [], with: [] };
   for (let i = 0; i < rest.length; i += 1) {
     const token = rest[i];
     if (!token.startsWith("--")) {
@@ -108,6 +121,7 @@ const parseArgs = (argv) => {
     }
     i += 1;
     if (key === "mention") options.mention.push(value);
+    else if (key === "with") options.with.push(value);
     else options[key] = value;
   }
   return { command, options };
@@ -300,6 +314,13 @@ const booleanOption = (options, key, fallback) => {
 
 /* --ack N on send/react: ack after the main call succeeded. The main call's
    result stands either way; the ack's outcome is reported beside it. */
+const textOption = (options) => {
+  if ((options.text === undefined) === (options.file === undefined)) {
+    throw new CliError("usage", "Use exactly one of --text or --file");
+  }
+  return options.text !== undefined ? options.text : fs.readFileSync(options.file, "utf8");
+};
+
 const ackAfter = async (options, profileName, profile, result) => {
   const cursor = integerOption(options, "ack");
   if (cursor === undefined) return result;
@@ -574,6 +595,30 @@ const commands = {
   },
 
   /* Your account and the rooms you sit in (#556). */
+  async dm(options, profileName, profile) {
+    const body = {
+      client_message_id: options["client-message-id"] || `cli-${crypto.randomUUID()}`,
+      text: textOption(options),
+    };
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", "/agent/direct", { credential: profile.credential, body }),
+    );
+  },
+
+  async "open-room"(options, profileName, profile) {
+    if (!options.with.length) throw new CliError("usage", "open-room needs --with MEMBER_ID");
+    const body = {
+      client_message_id: options["client-message-id"] || `cli-${crypto.randomUUID()}`,
+      name: requireOption(options, "name"),
+      with: options.with,
+      text: textOption(options),
+    };
+    if (options.mention.length) body.mentions = options.mention;
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "POST", "/agent/rooms", { credential: profile.credential, body }),
+    );
+  },
+
   async rooms(options, profileName, profile) {
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "GET", "/agent/me", { credential: profile.credential }),

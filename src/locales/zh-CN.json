@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "聊天室已创建",
+      "opened_by": "{name} 开了这个房间",
       "renamed": "已重命名为 {name}",
       "member_added": "已添加 {name}",
       "member_removed": "已移除 {name}",

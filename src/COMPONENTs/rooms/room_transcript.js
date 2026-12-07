@@ -74,6 +74,14 @@ export const buildTranscript = ({
   const byId = Object.fromEntries(members.map((m) => [m.member_id, m]));
   const nameOf = (id) => names[id] || t("rooms.unknown_member");
   const ownerId = members.find((m) => m.role === "owner")?.member_id || null;
+  /* A room an agent opened (BC-011) names its account; the line shows the
+     name that account goes by in this room now. */
+  const agentNames = {};
+  for (const event of events) {
+    const m = event?.payload?.member;
+    if (m?.agent_id && m.member_id) agentNames[m.agent_id] = m.member_id;
+  }
+  for (const m of members) if (m?.agent_id) agentNames[m.agent_id] = m.member_id;
   const items = [];
   const indexBySeq = new Map();
   let previous = null;
@@ -145,8 +153,13 @@ export const buildTranscript = ({
       seq: event.seq,
       createdAt: event.created_at,
       tone: event.type === "member.credentials_revoked" ? "wait" : null,
-      text: t(key, {
-        name: event.type === "room.renamed" ? p.name : nameOf(subjectId),
+      text: t(event.type === "room.created" && p.opened_by ? "rooms.event.opened_by" : key, {
+        name:
+          event.type === "room.renamed"
+            ? p.name
+            : event.type === "room.created" && p.opened_by
+              ? nameOf(agentNames[p.opened_by])
+              : nameOf(subjectId),
         platform: p.connector?.platform || p.connector?.name || "",
       }),
     });

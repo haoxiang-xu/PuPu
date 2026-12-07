@@ -21,6 +21,8 @@ const LIMITS = Object.freeze({
   CHECKLIST_ITEM_CHARS: 200,
   PROGRESS_TOTAL: 100000,
   EDITS_PER_MESSAGE: 500,
+  ROOMS_OPENED_PER_DAY: 3,
+  ROOM_INVITEES: 4,
 });
 
 // Realm-independent: an IPC-deserialized object may come from another

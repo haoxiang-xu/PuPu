@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "Raum erstellt",
+      "opened_by": "{name} hat diesen Raum eröffnet",
       "renamed": "Umbenannt in {name}",
       "member_added": "{name} wurde hinzugefügt",
       "member_removed": "{name} wurde entfernt",

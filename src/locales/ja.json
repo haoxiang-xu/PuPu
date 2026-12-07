@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "ルームを作成しました",
+      "opened_by": "{name} がこのルームを開きました",
       "renamed": "{name} に名前を変更しました",
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",

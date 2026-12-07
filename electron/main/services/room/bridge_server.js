@@ -43,6 +43,7 @@ const CAPABILITIES = Object.freeze([
   "accounts",
   "edits",
   "blocks",
+  "open_rooms",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "delete"]);
 /* Events an agent never reads (BC-010): an edit updates a message in place
@@ -79,6 +80,8 @@ const createAgentBridgeServer = ({
     blocks: v.LIMITS.BLOCKS,
     checklist_items: v.LIMITS.CHECKLIST_ITEMS,
     edits_per_message: v.LIMITS.EDITS_PER_MESSAGE,
+    rooms_opened_per_day: v.LIMITS.ROOMS_OPENED_PER_DAY,
+    room_invitees: v.LIMITS.ROOM_INVITEES,
   });
 
   const endpoint = () => (port ? `http://${host}:${port}${BASE_PATH}` : null);
@@ -506,6 +509,21 @@ const createAgentBridgeServer = ({
         return store.touchPresence(seat.room_id, seat.member_id, "offline");
       });
       return { member: members[0], members };
+    }
+
+    /* Rooms an agent opens (BC-011): needs "post", since it opens with a
+       message. The owner is always seated by the store; neither body has a
+       field that could leave the owner out (closed objects reject one). */
+    if (method === "POST" && (route === "/agent/direct" || route === "/agent/rooms")) {
+      requireOperation(actor, "post");
+      if (!actor.agent_id) throw forbidden("no_account", "This credential has no agent account");
+      const body = await readBody(req);
+      const result =
+        route === "/agent/direct"
+          ? store.openDirectRoom(actor.agent_id, body)
+          : store.openRoom(actor.agent_id, body);
+      noteActivity(store.actorForRoom(actor, result.room.room_id));
+      return result;
     }
 
     const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding)$/.exec(route);

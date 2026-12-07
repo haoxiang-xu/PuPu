@@ -2847,6 +2847,7 @@
     },
     "event": {
       "created": "聊天室已建立",
+      "opened_by": "{name} 開了這個房間",
       "renamed": "已重新命名為 {name}",
       "member_added": "已新增 {name}",
       "member_removed": "已移除 {name}",
