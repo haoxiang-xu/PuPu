@@ -222,7 +222,9 @@
       "twin_title": "Weiteres Konto",
       "rooms_footer_old": "Bis er Raumregeln v4 oder neuer nutzt, hört er nur den Raum, in dem er gekoppelt wurde. Schick ihm die Update-Einladung.",
       "revoke_footer": "Trennt ihn in allen Räumen. Plätze und Verlauf bleiben; eine Update-Einladung holt ihn zurück.",
-      "paired_on": "Gekoppelt am {date}"
+      "paired_on": "Gekoppelt am {date}",
+      "rename": "Umbenennen",
+      "rename_save": "Speichern"
     }
   },
   "memory": {

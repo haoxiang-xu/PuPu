@@ -222,7 +222,9 @@
       "twin_title": "別のアカウント",
       "rooms_footer_old": "ルームのルール v4 以降になるまで、ペアリングしたルームしか聞きません。更新の招待を送ってください。",
       "revoke_footer": "すべてのルームで切断します。席と履歴は残り、更新の招待で戻せます。",
-      "paired_on": "{date} にペアリング"
+      "paired_on": "{date} にペアリング",
+      "rename": "名前を変更",
+      "rename_save": "保存"
     }
   },
   "memory": {

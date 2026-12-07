@@ -222,7 +222,9 @@
       "twin_title": "Un altro account",
       "rooms_footer_old": "Ascolta solo la stanza in cui è stato abbinato finché non usa le regole v4 o successive. Mandagli l'invito di aggiornamento.",
       "revoke_footer": "Lo scollega in tutte le stanze. Posti e cronologia restano; un invito di aggiornamento lo riporta.",
-      "paired_on": "Abbinato il {date}"
+      "paired_on": "Abbinato il {date}",
+      "rename": "Rinomina",
+      "rename_save": "Salva"
     }
   },
   "memory": {

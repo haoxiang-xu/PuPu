@@ -16,6 +16,7 @@ import {
 } from "../../rooms/room_atoms";
 import { onboardingChecks, protocolOf } from "../../rooms/room_transcript";
 import { FacePicker, SmallButton, checkLabel } from "../../rooms/room_members_popover";
+import PanelInput from "../../agents/pages/recipes_page/detail_panel/panel_input";
 
 /**
  * AgentPane — one paired agent's contact page (#556 BC-009), in the Model
@@ -161,6 +162,8 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [faces, setFaces] = useState(false);
+  /* The name being typed, while renaming (null when not). */
+  const [naming, setNaming] = useState(null);
   const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -172,6 +175,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   // A new agent selected: nothing half-done carries over.
   useEffect(() => {
     setFaces(false);
+    setNaming(null);
     setPicking(false);
     setConfirm(null);
     setCopied(false);
@@ -232,6 +236,14 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       const invite = await roomsClient.issueInvite(seat.room_id, seat.member_id);
       setCopied(await copyText(invite.instruction));
     });
+
+  const saveName = () => {
+    const name = String(naming ?? "").trim();
+    if (!name || name === agent.display_name) return;
+    run(() => roomsClient.updateAgent(agent.agent_id, { display_name: name })).then((result) => {
+      if (result) setNaming(null);
+    });
+  };
 
   /* Destructive steps ask once: the first press arms, the second acts. */
   const armed = (key, act) => () => {
@@ -409,6 +421,42 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             disabled={busy}
             onClick={copyUpdate}
           />
+        )}
+        <ActionRow
+          key="rename"
+          testId="agent-rename"
+          icon="rename"
+          label={t("model_providers.agents.rename")}
+          value={naming === null ? agent.display_name : null}
+          expanded={naming !== null}
+          onClick={() => setNaming((v) => (v === null ? agent.display_name : null))}
+        />
+        {naming !== null && (
+          /* Only the name changes: the agent keeps its id, its seats, its
+             history and every @ of it, which PuPu keys by id. */
+          <div key="naming" style={{ display: "flex", alignItems: "center", gap: 8, padding: `6px 14px 10px ${ICON_INSET}px` }}>
+            <div style={{ flex: 1, minWidth: 0 }} data-testid="agent-rename-input">
+              <PanelInput
+                aria_label={t("model_providers.agents.rename")}
+                value={naming}
+                placeholder=""
+                max_length={80}
+                set_value={(next) => setNaming(next)}
+                on_key_down={(e) => {
+                  if (e.key === "Escape") setNaming(null);
+                  if (e.key === "Enter") saveName();
+                }}
+                style={{ width: "100%", fontSize: 13 }}
+              />
+            </div>
+            <SmallButton
+              testId="agent-rename-save"
+              primary
+              label={t("model_providers.agents.rename_save")}
+              disabled={busy || !naming.trim() || naming.trim() === agent.display_name}
+              onClick={() => saveName()}
+            />
+          </div>
         )}
         <ActionRow
           key="face"

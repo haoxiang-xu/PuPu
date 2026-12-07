@@ -222,7 +222,9 @@
       "twin_title": "다른 계정",
       "rooms_footer_old": "방 규칙 v4 이상을 쓰기 전까지는 페어링한 방만 듣습니다. 업데이트 초대를 보내세요.",
       "revoke_footer": "모든 방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
-      "paired_on": "{date} 페어링"
+      "paired_on": "{date} 페어링",
+      "rename": "이름 변경",
+      "rename_save": "저장"
     }
   },
   "memory": {

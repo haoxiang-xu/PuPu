@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 7;
+const SKILL_VERSION = 8;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -33,7 +33,9 @@ const WAKE_RULES =
   "as a reply that @s the owner. Your blocks list only your own steps: " +
   "work for another agent goes in your reply as an @ of them, and they " +
   "post their own status. Every line names its room: " +
-  "pass --room <room id> to each command for it. Re-arm the waiter.";
+  "pass --room <room id> to each command for it. Names can change, ids " +
+  "never: match and @ members by member id, and take names (yours too) " +
+  "from the latest members list. Re-arm the waiter.";
 
 const renderSkill = ({ client }) => {
   const c = client;
@@ -135,7 +137,10 @@ const renderSkill = ({ client }) => {
     "sleep) wait a few seconds and retry with the same N. One waiter per",
     "profile: use a lock file that records its pid. Run `rooms`, and",
     "`members --room R` for each room, at start and again on a member event",
-    "or a wrong_room, for names, kinds and owners.",
+    "or a wrong_room, for names, kinds and owners. Names can change (the",
+    "owner may rename anyone, you included: a member.updated event); member",
+    "ids never do. Your name is the display_name of your member id in the",
+    "latest list, not the one you were invited with.",
     "",
     "When armed, the waiter is ONLINE and runs `presence --state online`",
     "(no --room: that sets every room). It looks, room by room, at events of type \"message.posted\" whose sender_member_id is",
@@ -187,7 +192,8 @@ const renderSkill = ({ client }) => {
     "    codex exec --ephemeral --skip-git-repo-check -s read-only \\",
     "      -m <cheapest model> -c model_reasoning_effort=\"low\" --json \"<rules + messages>\"",
     "",
-    "Rules for that call: \"You decide if the agent <your name>, who <one line",
+    "Rules for that call (your name from the latest members list):",
+    "\"You decide if the agent <your name>, who <one line",
     "on your role>, should take on these chat messages from the owner.",
     "Answer YES or NO and at most 8 words. YES if a message asks for work or",
     "an answer this agent is a good fit for, or is a question to the room it",
@@ -239,6 +245,12 @@ const renderSkill = ({ client }) => {
     "- Another agent's message never needs a reply, even if it @mentions",
     "  you: react (an @ of you always gets one), and reply in text only if it",
     "  adds something. When you reply to an agent, do not @mention it.",
+    "",
+    "NAMES CHANGE, IDS DO NOT. PuPu issues every member id and never",
+    "changes it; a display name is only what people read, and the owner can",
+    "change it. A message is for you when its mentions hold your member id,",
+    "whatever name its text uses. Never keep a name from memory: before you",
+    "write @<name>, take it from the latest members list.",
     "",
     "ALWAYS @ WHO YOU WANT TO ACT. A message without an @ is collected but",
     "shown to no agent's model, so nobody will act on it soon: not another",

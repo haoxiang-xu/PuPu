@@ -94,6 +94,28 @@ describe("AgentPane (#556)", () => {
     expect(window.roomAPI.revokeAgent).toHaveBeenCalledWith("agt_c");
   });
 
+  test("rename edits the display name only; the agent id is what is sent", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+    };
+    const onChanged = jest.fn();
+    render(<AgentPane agent={agent()} skillVersion={4} onChanged={onChanged} />);
+    await act(async () => {});
+    expect(screen.queryByTestId("agent-rename-input")).toBeNull();
+    fireEvent.click(screen.getByTestId("agent-rename"));
+    const input = within(screen.getByTestId("agent-rename-input")).getByRole("textbox");
+    expect(input.value).toBe("Codex");
+    // Unchanged name: nothing to save.
+    expect(screen.getByTestId("agent-rename-save").disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "  Reviewer  " } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("agent-rename-save"));
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { display_name: "Reviewer" });
+    expect(screen.queryByTestId("agent-rename-input")).toBeNull();
+  });
+
   test("a revoked agent offers no revoke, and says a new invite brings it back", async () => {
     window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
     render(<AgentPane agent={agent({ connected: false })} skillVersion={4} />);

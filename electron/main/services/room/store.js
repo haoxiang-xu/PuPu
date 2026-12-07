@@ -702,15 +702,57 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   };
 
   /* A new face for the account, shown in every room it sits in. */
+  /* The owner changes an account's face or name (#556). Identity is the
+     account and its seats' member ids, which PuPu issued and which never
+     change; the name is only what people read. A new name goes to the
+     account and every seat at once, or nowhere: if any room already has a
+     member by that name, nothing changes and the error names the room.
+     Each room logs member.updated, so agents read the new name there. */
   const updateAgent = (agentId, input) => {
     const agent = requireAgent(agentId);
-    v.closedObject(input, "agent update", ["avatar"], ["avatar"]);
+    v.closedObject(input, "agent update", ["avatar", "display_name"]);
+    if (input.avatar === undefined && input.display_name === undefined) {
+      throw invalid("missing_field", "Nothing to update");
+    }
     const avatar =
-      input.avatar === null ? null : v.text(input.avatar, "avatar", { maxChars: v.LIMITS.AVATAR_CHARS });
+      input.avatar === undefined || input.avatar === null
+        ? input.avatar
+        : v.text(input.avatar, "avatar", { maxChars: v.LIMITS.AVATAR_CHARS });
+    const name = input.display_name === undefined ? undefined : v.displayName(input.display_name);
+    const seats = activeSeats(agent.agent_id);
+    if (name !== undefined) {
+      const key = nameKey(name);
+      for (const seat of seats) {
+        try {
+          assertUniqueName(seat.room_id, key, seat.member_id);
+        } catch (error) {
+          const room = roomRow(seat.room_id);
+          throw conflict(
+            "display_name_taken",
+            `Another member of "${room ? room.name : seat.room_id}" already uses this name`,
+          );
+        }
+      }
+    }
     const at = now();
-    db.prepare("UPDATE agents SET avatar = ?, updated_at = ? WHERE agent_id = ?").run(avatar, at, agent.agent_id);
-    for (const seat of activeSeats(agent.agent_id)) {
-      updateMember(seat.room_id, seat.member_id, { avatar });
+    db.tx(() => {
+      if (avatar !== undefined) {
+        db.prepare("UPDATE agents SET avatar = ?, updated_at = ? WHERE agent_id = ?").run(avatar, at, agent.agent_id);
+      }
+      if (name !== undefined) {
+        db.prepare("UPDATE agents SET display_name = ?, name_key = ?, updated_at = ? WHERE agent_id = ?").run(
+          name,
+          nameKey(name),
+          at,
+          agent.agent_id,
+        );
+      }
+    });
+    const changes = {};
+    if (avatar !== undefined) changes.avatar = avatar;
+    if (name !== undefined) changes.display_name = name;
+    for (const seat of seats) {
+      updateMember(seat.room_id, seat.member_id, changes);
     }
     return agentProjection(agentRow(agent.agent_id));
   };

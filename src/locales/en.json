@@ -222,7 +222,9 @@
       "twin_title": "Another account",
       "rooms_footer_old": "It hears only the room it paired in until it runs room rules v4 or later. Send it the update invite.",
       "revoke_footer": "Cuts it off in every room. Its seats and history stay; an update invite brings it back.",
-      "paired_on": "Paired {date}"
+      "paired_on": "Paired {date}",
+      "rename": "Rename",
+      "rename_save": "Save"
     }
   },
   "memory": {

@@ -222,7 +222,9 @@
       "twin_title": "Outra conta",
       "rooms_footer_old": "Ele só ouve a sala em que foi pareado até usar as regras de sala v4 ou mais novas. Envie o convite de atualização.",
       "revoke_footer": "Desconecta em todas as salas. Os lugares e o histórico ficam; um convite de atualização o traz de volta.",
-      "paired_on": "Pareado em {date}"
+      "paired_on": "Pareado em {date}",
+      "rename": "Renomear",
+      "rename_save": "Salvar"
     }
   },
   "memory": {

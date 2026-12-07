@@ -222,7 +222,9 @@
       "twin_title": "Otra cuenta",
       "rooms_footer_old": "Solo escucha la sala donde se emparejó hasta que use las reglas de sala v4 o posteriores. Envíale la invitación de actualización.",
       "revoke_footer": "Lo desconecta en todas las salas. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
-      "paired_on": "Emparejado el {date}"
+      "paired_on": "Emparejado el {date}",
+      "rename": "Cambiar nombre",
+      "rename_save": "Guardar"
     }
   },
   "memory": {

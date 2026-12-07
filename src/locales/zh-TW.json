@@ -222,7 +222,9 @@
       "twin_title": "另一個帳號",
       "rooms_footer_old": "在用上 v4 及以後的房間規則之前，它只聽配對時的那個房間。把更新邀請發給它。",
       "revoke_footer": "在所有房間斷開它。席位和記錄都保留，發更新邀請就能讓它回來。",
-      "paired_on": "{date} 配對"
+      "paired_on": "{date} 配對",
+      "rename": "改名",
+      "rename_save": "儲存"
     }
   },
   "memory": {

@@ -765,6 +765,55 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(store.agentRooms(codex.agent_id).map((r) => r.room_id)).toEqual([room.room_id, qa.room_id]);
   });
 
+  test("renaming an account changes its name in every room at once, never its ids; a clash anywhere changes nothing", () => {
+    const { room, codex, claude } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const paired = pair(room.room_id, codex.member_id);
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    const mentioned = store.postMessage(room.room_id, room.owner_member_id, {
+      client_message_id: "m1",
+      text: "@Codex reviewer look",
+      mentions: [codex.member_id],
+    }).event.seq;
+
+    // A name another member of one room uses: refused, and naming that room.
+    let clash = null;
+    try {
+      store.updateAgent(codex.agent_id, { display_name: "claude BUILDER" });
+    } catch (error) {
+      clash = error;
+    }
+    expect(clash.code).toBe("display_name_taken");
+    expect(clash.message).toContain('"Review"');
+    const names = () => [
+      store.listMembers(room.room_id).find((m) => m.member_id === codex.member_id).display_name,
+      store.listMembers(qa.room_id).find((m) => m.member_id === seat.member_id).display_name,
+      store.listAgents().agents.find((a) => a.agent_id === codex.agent_id).display_name,
+    ];
+    expect(names()).toEqual(["Codex reviewer", "Codex reviewer", "Codex reviewer"]);
+    expect(claude.display_name).toBe("Claude builder");
+
+    const before = store.readEvents(qa.room_id).latest_seq;
+    const renamed = store.updateAgent(codex.agent_id, { display_name: "  Gatekeeper " });
+    expect(renamed).toMatchObject({ agent_id: codex.agent_id, display_name: "Gatekeeper" });
+    expect(names()).toEqual(["Gatekeeper", "Gatekeeper", "Gatekeeper"]);
+    // Every room logs it, keyed by the unchanged member id.
+    const logged = store.readEvents(qa.room_id, { after: before }).events;
+    expect(logged.map((e) => e.type)).toEqual(["member.updated"]);
+    expect(logged[0].payload).toEqual({ member_id: seat.member_id, display_name: "Gatekeeper" });
+    // Identity holds: the same credential, seats and @ by id.
+    const actor = store.authenticate(paired.credential);
+    expect(store.actorForRoom(actor, qa.room_id).member_id).toBe(seat.member_id);
+    const mention = store.readEvents(room.room_id, { after: mentioned - 1, limit: 1 }).events[0];
+    expect(mention.payload.mentions).toEqual([codex.member_id]);
+    // The old name is free again; the face path still works alone.
+    store.updateMember(room.room_id, claude.member_id, { display_name: "Codex reviewer" });
+    expect(store.updateAgent(codex.agent_id, { avatar: "🦊" }).display_name).toBe("Gatekeeper");
+    expectCode(() => store.updateAgent(codex.agent_id, {}), "missing_field");
+    expectCode(() => store.updateAgent(codex.agent_id, { display_name: "x", agent_id: "agt_x" }), "unknown_field");
+    expectCode(() => store.updateAgent(codex.agent_id, { display_name: "   " }), "invalid_field");
+  });
+
   test("an account has answered an @ once any of its seats replied to an owner message that @ed it", () => {
     const { room, codex } = setupRoom();
     const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
