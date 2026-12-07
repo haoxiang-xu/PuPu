@@ -345,7 +345,7 @@ describe("SideMenu", () => {
     expect(setAppMode).toHaveBeenCalledWith("chat");
   });
 
-  test("an open Agent takes the Agents crumb's place; drilled in, the graph left behind leads back", async () => {
+  test("an open Agent follows the Agent Builder crumb (three levels); drilled in, the graph left behind leads back", async () => {
     /* Lets a crumb that left finish sliding out. */
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 250)));
     writeFeatureFlags({ enable_user_access_to_agents: true });
@@ -355,8 +355,12 @@ describe("SideMenu", () => {
     /* Selected, nothing drilled: one grey segment, its icon and its name. */
     act(() => setAgentsDrillTrail(owner, [{ key: "drill-0", label: "Default", depth: null, presentation: null }], navigate));
     await settle();
-    expect(screen.queryByTestId("side-menu-crumb-agents")).toBeNull();
+    /* Home › Agent Builder › Default: the Agent Builder crumb stays. */
+    const builder = screen.getByTestId("side-menu-crumb-agents");
+    expect(builder).toHaveAttribute("aria-label", "Agent Builder");
+    expect(builder).not.toHaveAttribute("aria-current");
     const selected = screen.getByTestId("side-menu-crumb-drill-0");
+    expect(selected).toHaveAttribute("aria-current", "page");
     expect(selected).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByTestId("side-menu-crumb-drill-0-label")).toHaveTextContent("Default");
     expect(screen.getByTestId("side-menu-crumb-drill-0-avatar")).toBeInTheDocument();

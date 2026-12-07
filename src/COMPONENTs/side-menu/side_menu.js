@@ -811,9 +811,10 @@ const SideMenu = () => {
             inAgents
               ? [
                   { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                  ...(agentsDrillTrail
-                    ? drillTrailCrumbs(agentsDrillTrail)
-                    : [{ key: "agents", icon: "bot", label: t("side_menu.agents") }]),
+                  /* Three levels, like Teams: Home › Agent Builder › the open
+                     Agent or Workflow (and any graph drilled into after it). */
+                  { key: "agents", icon: "bot", label: t("side_menu.agents") },
+                  ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
                 ]
               : inTeams
                 ? [
