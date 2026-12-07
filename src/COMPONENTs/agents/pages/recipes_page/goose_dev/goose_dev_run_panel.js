@@ -29,11 +29,14 @@ const button = (isDark, disabled) => ({
 });
 
 export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
-  const { devStatus, run, error, busy, live, start, answer, stop } = useGooseDevRun({ session, onSave, deps });
+  const {
+    devStatus, run, runId, error, busy, live, stalled, unknownAcknowledged,
+    start, answer, stop, refresh, acknowledgeUnknown,
+  } = useGooseDevRun({ session, onSave, deps });
   const [text, setText] = useState("");
   // After an unknown outcome the author confirms they checked before the next
-  // run (the Host has already stopped that Goose process).
-  const [unknownAcknowledged, setUnknownAcknowledged] = useState(null);
+  // run (the Host has already stopped that Goose process). The confirmation is
+  // kept with the run, so closing the panel does not reset it.
   if (!devStatus.enabled || session?.document?.kind !== "agent") return null;
   const pending = run && run.pending;
   const endOk = end_returns_message(session.document);
@@ -71,6 +74,19 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
         )}
       </div>
       {error && <div data-testid="goose-dev-error" style={{ ...problemStyle(isDark), marginTop: 6 }}>{error.code}: {error.message}</div>}
+      {runId && !run && (
+        <div data-testid="goose-dev-start-unconfirmed" style={{ ...note(isDark), marginTop: 6 }}>
+          The Host may have started this run ({runId}); it is being read. Run stays off until it is.
+        </div>
+      )}
+      {runId && (stalled || (error && live)) && (
+        <div style={{ marginTop: 6 }}>
+          <button data-testid="goose-dev-refresh" type="button" style={button(isDark, false)} onClick={refresh}>
+            Refresh run
+          </button>
+          {stalled && <span style={{ ...note(isDark), marginLeft: 6 }}>Reading stopped after repeated failures.</span>}
+        </div>
+      )}
       {run && (
         <div data-testid="goose-dev-status" style={{ ...note(isDark), marginTop: 6 }}>
           Status: {run.status}
@@ -99,7 +115,7 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
             </>
           )}
           <div style={{ marginTop: 4 }}>
-            <button data-testid="goose-dev-unknown-ack" type="button" style={button(isDark, false)} onClick={() => setUnknownAcknowledged(run.run_id)}>
+            <button data-testid="goose-dev-unknown-ack" type="button" style={button(isDark, false)} onClick={acknowledgeUnknown}>
               I checked, allow a new run
             </button>
           </div>

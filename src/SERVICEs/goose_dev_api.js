@@ -7,9 +7,11 @@
 const bridge = () => (typeof window !== "undefined" ? window.gooseDevAPI : undefined);
 
 export class GooseDevError extends Error {
-  constructor(code, message) {
+  constructor(code, message, runId) {
     super(message || code);
     this.code = code;
+    // Set when Main owns a run whose start was not confirmed: read it by this ID.
+    if (runId) this.runId = runId;
   }
 }
 
@@ -18,7 +20,10 @@ const call = async (method, command) => {
   if (!api || typeof api[method] !== "function") throw new GooseDevError("goose_dev_unavailable", "Goose dev mode is not available in this PuPu");
   const reply = command === undefined ? await api[method]() : await api[method](command);
   if (!reply || typeof reply !== "object" || typeof reply.ok !== "boolean") throw new GooseDevError("goose_dev_protocol_error", "Invalid Goose dev reply");
-  if (!reply.ok) throw new GooseDevError(String(reply.code || "goose_dev_failed"), String(reply.message || ""));
+  if (!reply.ok) {
+    throw new GooseDevError(String(reply.code || "goose_dev_failed"), String(reply.message || ""),
+      typeof reply.run_id === "string" ? reply.run_id : undefined);
+  }
   return reply.value;
 };
 

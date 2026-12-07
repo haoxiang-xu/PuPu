@@ -65,7 +65,7 @@ const createGooseDevService = (deps = {}) => {
   // Every run the exited Host held that had not ended becomes outcome_unknown.
   const markLost = (instance, lost) => {
     for (const own of runs.values()) {
-      if (own.instance === instance && !own.lost && !TERMINAL.has(own.last.status)) own.lost = lost;
+      if (own.instance === instance && !own.lost && !ended(own)) own.lost = lost;
     }
   };
 
@@ -75,7 +75,11 @@ const createGooseDevService = (deps = {}) => {
     hostLost({ stopping: false, code: null, signal: null, reason: "", log: path.join(devSwitch.config.profile_root, "host.stderr.log") });
 
   // Goose went down with the Host: its process state is unknown, not running.
-  const lostRun = (own) => ({
+  const lostRun = (own) => (own.last === null ? {
+    // A start whose reply never came: only Main's own identity is known.
+    run_id: own.run_id, request_id: own.request_id, status: "outcome_unknown", refusal: null, pending: null,
+    invocations: [], messages: [], output: null, goose: null, host_lost: own.lost,
+  } : {
     ...own.last,
     status: "outcome_unknown",
     pending: null,
@@ -84,6 +88,8 @@ const createGooseDevService = (deps = {}) => {
       : own.last.goose,
     host_lost: own.lost,
   });
+
+  const ended = (own) => own.last !== null && TERMINAL.has(own.last.status);
 
   const enabled = () => devSwitch.enabled === true;
   const requireEnabled = () => {
@@ -119,6 +125,10 @@ const createGooseDevService = (deps = {}) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
+    let text;
+    // The deadline covers the whole exchange, body included. A connection
+    // that fails or is cut off at any point (before or after the headers) is
+    // a transport failure: the request may or may not have taken effect.
     try {
       response = await fetchImpl(`${h.endpoint()}/v1/dev/goose/${route}`, {
         method: "POST",
@@ -126,6 +136,7 @@ const createGooseDevService = (deps = {}) => {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
+      text = await response.text();
     } catch {
       throw refuse("goose_dev_unconfirmed", "The Goose dev Host did not answer; read the run before trying again");
     } finally {
@@ -133,7 +144,7 @@ const createGooseDevService = (deps = {}) => {
     }
     let value;
     try {
-      value = await response.json();
+      value = JSON.parse(text); // a complete body that is not JSON stays a protocol error
     } catch {
       throw refuse("goose_dev_protocol_error", "Goose dev Host reply is not JSON");
     }
@@ -206,9 +217,21 @@ const createGooseDevService = (deps = {}) => {
       draftDigest: resource.draft_digest,
       document: resource.document,
     });
+    // Only one start whose outcome is not known yet: it must be read (or
+    // found never accepted) before another run may start.
+    for (const [id, other] of runs) {
+      if (other.last === null && !other.lost) {
+        throw Object.assign(refuse("goose_dev_start_unconfirmed",
+          "The previous start was not confirmed; read that run before starting another"), { run_id: id });
+      }
+    }
     const runId = randomId("run");
     const instance = h.instance();
-    const reply = await post("start", {
+    // Owned before dispatch: if the reply is lost, this run can still be read
+    // and stopped by its original ID, and no replacement start is sent.
+    const own = { run_id: runId, resource_id: resource.id, request_id: command.request_id, attempt_id: undefined, instance, last: null, lost: null };
+    runs.set(runId, own);
+    const sent = (async () => post("start", {
       schema: "openbox.goose_dev.start.v1",
       profile_id: DEV_PROFILE_ID,
       session_id: sessionId,
@@ -223,10 +246,27 @@ const createGooseDevService = (deps = {}) => {
         engine_binding: record,
         inputs: command.inputs,
       },
-    }, h);
-    const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: command.request_id });
-    const own = { resource_id: resource.id, request_id: command.request_id, attempt_id: run.attempt_id, instance, last: run, lost: null };
-    runs.set(runId, own);
+    }, h))();
+    let run;
+    try {
+      run = await viaHost(own, h, async () => {
+        const reply = await sent;
+        const r = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: command.request_id });
+        own.attempt_id = r.attempt_id;
+        own.last = r;
+        return r;
+      });
+    } catch (error) {
+      if (/^goose_dev_host_/.test(error.code || "")) {
+        runs.delete(runId); // the Host answered and refused: nothing was started
+        throw error;
+      }
+      // No reply, a cut-off reply or an invalid one: the Host may have
+      // accepted the run. Keep it owned and hand back its ID to read.
+      throw Object.assign(refuse("goose_dev_start_unconfirmed",
+        "The Host may have started this run; read it before starting another"), { run_id: runId });
+    }
+    if (own.lost) return lostRun(own);
     // The Host may have exited between its reply and now.
     if (h.instance() !== instance) markLost(instance, lostFor(instance));
     const recovered = recoveredUnknown();
@@ -245,9 +285,7 @@ const createGooseDevService = (deps = {}) => {
   const runHost = (own) => {
     if (own.lost) return null;
     if (!host || host.instance() !== own.instance) {
-      if (!TERMINAL.has(own.last.status)) {
-        own.lost = lostFor(own.instance);
-      }
+      if (!ended(own)) own.lost = lostFor(own.instance);
       return null;
     }
     return host;
@@ -255,8 +293,22 @@ const createGooseDevService = (deps = {}) => {
 
   const settle = (own, runId, reply) => {
     const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: own.request_id, attempt_id: own.attempt_id });
+    own.attempt_id = run.attempt_id;
     own.last = run;
     return run;
+  };
+
+  /**
+   * Reading a start that was never confirmed: the Host not knowing the run
+   * means it never accepted it. Main lets go of it, so a new run may start.
+   */
+  const notAccepted = (runId, error) => {
+    const own = runs.get(runId);
+    if (own && own.last === null && error.code === "goose_dev_host_unknown_run") {
+      runs.delete(runId);
+      return refuse("goose_dev_start_not_accepted", "The Host never started that run; you can run again");
+    }
+    return error;
   };
 
   /** A run whose Host is gone: its last state, as outcome_unknown if it had not ended. */
@@ -286,6 +338,14 @@ const createGooseDevService = (deps = {}) => {
 
   const poll = async (command) => {
     requireEnabled();
+    try {
+      return await pollOwned(command);
+    } catch (error) {
+      throw notAccepted(command.run_id, error);
+    }
+  };
+
+  const pollOwned = async (command) => {
     if (!closed(command, ["run_id"])) throw invalid();
     const own = owned(command.run_id);
     const h = runHost(own);
@@ -296,6 +356,14 @@ const createGooseDevService = (deps = {}) => {
 
   const respond = async (command) => {
     requireEnabled();
+    try {
+      return await respondOwned(command);
+    } catch (error) {
+      throw notAccepted(command.run_id, error);
+    }
+  };
+
+  const respondOwned = async (command) => {
     if (!closed(command, ["run_id", "interaction_id", "decision"]) || !ID.test(command.interaction_id) ||
       !["approve", "deny"].includes(command.decision)) throw invalid();
     const own = owned(command.run_id);
@@ -321,6 +389,14 @@ const createGooseDevService = (deps = {}) => {
 
   const cancel = async (command) => {
     requireEnabled();
+    try {
+      return await cancelOwned(command);
+    } catch (error) {
+      throw notAccepted(command.run_id, error);
+    }
+  };
+
+  const cancelOwned = async (command) => {
     if (!closed(command, ["run_id"])) throw invalid();
     const own = owned(command.run_id);
     const h = runHost(own);

@@ -1,116 +1,61 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  GOOSE_DEV_TERMINAL,
-  gooseDevCancel,
-  gooseDevPoll,
-  gooseDevRespond,
-  gooseDevStartBuilderRun,
-  gooseDevAvailable,
-  gooseDevStatus,
-} from "../../../../../SERVICEs/goose_dev_api";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { gooseDevAvailable, gooseDevStatus } from "../../../../../SERVICEs/goose_dev_api";
+import { createGooseDevRunController, gooseDevRunController } from "./goose_dev_run_controller";
 
-const POLL_MS = 600;
-const newRequestId = () =>
-  `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-
-/* One Goose dev run of the saved Agent at a time. Status comes from Main; the
- * run is read by polling Main, which reads the OpenBox Host. Poll never
- * dispatches anything; Stop is the only stop request. */
+/* The Run panel's view of the Goose dev run of this saved Agent. The run
+ * itself (identity, last snapshot, polling, the "I checked" acknowledgement)
+ * lives in a controller outside the panel, so hiding and reopening the panel
+ * shows the same run with its approval and Stop. Status comes from Main. */
 export default function useGooseDevRun({ session, onSave, deps = {} }) {
-  const api = {
-    status: deps.status || gooseDevStatus,
-    start: deps.start || gooseDevStartBuilderRun,
-    poll: deps.poll || gooseDevPoll,
-    respond: deps.respond || gooseDevRespond,
-    cancel: deps.cancel || gooseDevCancel,
-  };
-  const apiRef = useRef(api);
-  apiRef.current = api;
-  const [devStatus, setDevStatus] = useState({ enabled: false });
-  const [run, setRun] = useState(null);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const timer = useRef(null);
-  const mounted = useRef(true);
+  const resourceId = session?.document?.id || null;
+  // Tests inject the Main calls: they get a controller of their own.
+  const injected = Boolean(deps.start || deps.poll || deps.respond || deps.cancel);
+  const controller = useMemo(() => {
+    const api = { start: deps.start, poll: deps.poll, respond: deps.respond, cancel: deps.cancel };
+    if (deps.controller) return deps.controller;
+    if (injected) return createGooseDevRunController(api);
+    return resourceId ? gooseDevRunController(resourceId) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resourceId, injected, deps.controller]);
 
+  const subscribe = useCallback((fn) => (controller ? controller.subscribe(fn) : () => {}), [controller]);
+  const snapshot = useCallback(() => (controller ? controller.getState() : EMPTY), [controller]);
+  const state = useSyncExternalStore(subscribe, snapshot);
+
+  const [devStatus, setDevStatus] = useState({ enabled: false });
   useEffect(() => {
-    mounted.current = true;
+    let mounted = true;
+    const status = deps.status || gooseDevStatus;
     // No bridge (web build, tests): stay off without asking anyone.
-    if (deps.status || gooseDevAvailable()) {
-      apiRef.current.status().then((s) => mounted.current && setDevStatus(s));
-    }
+    if (deps.status || gooseDevAvailable()) status().then((s) => mounted && setDevStatus(s));
     return () => {
-      mounted.current = false;
-      clearTimeout(timer.current);
+      mounted = false; // the run and its polling stay with the controller
     };
     // Read once on mount: the dev switch only changes with a PuPu restart.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const schedule = useCallback((runId) => {
-    clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      try {
-        const next = await apiRef.current.poll(runId);
-        if (!mounted.current) return;
-        setRun(next);
-        if (!GOOSE_DEV_TERMINAL.includes(next.status)) schedule(runId);
-      } catch (e) {
-        if (mounted.current) setError(e);
-      }
-    }, POLL_MS);
-  }, []);
+  const start = useCallback((text) => controller && controller.start({ session, onSave, text }), [controller, session, onSave]);
+  const answer = useCallback((decision) => controller && controller.answer(decision), [controller]);
+  const stop = useCallback(() => controller && controller.stop(), [controller]);
+  const refresh = useCallback(() => controller && controller.refresh(), [controller]);
+  const acknowledgeUnknown = useCallback(() => controller && controller.acknowledgeUnknown(), [controller]);
 
-  const start = useCallback(async (text) => {
-    setError(null);
-    setBusy(true);
-    try {
-      let target = session;
-      if (!target || target.dirty || !target.edit_token) target = await onSave();
-      if (!target || target.dirty || !target.edit_token || !target.document?.id) {
-        throw Object.assign(new Error("Save the Agent first"), { code: "goose_dev_unsaved" });
-      }
-      const first = await apiRef.current.start({
-        resource_id: target.document.id,
-        expected_edit_token: target.edit_token,
-        request_id: newRequestId(),
-        inputs: { text },
-      });
-      if (!mounted.current) return;
-      setRun(first);
-      if (!GOOSE_DEV_TERMINAL.includes(first.status)) schedule(first.run_id);
-    } catch (e) {
-      if (mounted.current) setError(e);
-    } finally {
-      if (mounted.current) setBusy(false);
-    }
-  }, [session, onSave, schedule]);
-
-  const answer = useCallback(async (decision) => {
-    if (!run || !run.pending) return;
-    setError(null);
-    try {
-      const next = await apiRef.current.respond(run.run_id, run.pending.interaction_id, decision);
-      if (!mounted.current) return;
-      setRun(next);
-      if (!GOOSE_DEV_TERMINAL.includes(next.status)) schedule(next.run_id);
-    } catch (e) {
-      if (mounted.current) setError(e);
-    }
-  }, [run, schedule]);
-
-  const stop = useCallback(async () => {
-    if (!run) return;
-    try {
-      const next = await apiRef.current.cancel(run.run_id);
-      if (!mounted.current) return;
-      setRun(next);
-      if (!GOOSE_DEV_TERMINAL.includes(next.status)) schedule(next.run_id);
-    } catch (e) {
-      if (mounted.current) setError(e);
-    }
-  }, [run, schedule]);
-
-  const live = Boolean(run) && !GOOSE_DEV_TERMINAL.includes(run.status);
-  return { devStatus, run, error, busy, live, start, answer, stop };
+  return {
+    devStatus,
+    run: state.run,
+    runId: state.runId,
+    error: state.error,
+    busy: state.busy,
+    stalled: state.stalled,
+    unknownAcknowledged: state.unknownAcknowledged,
+    live: Boolean(controller) && controller.live(),
+    start,
+    answer,
+    stop,
+    refresh,
+    acknowledgeUnknown,
+  };
 }
+
+const EMPTY = Object.freeze({ runId: null, run: null, error: null, busy: false, stalled: false, unknownAcknowledged: null });

@@ -2,7 +2,7 @@ const { CHANNELS } = require("../../../shared/channels");
 
 // PuPu#522 S4 — Goose dev mode IPC. Invoke/handle only. Every reply is an
 // envelope, so the renderer gets a stable code (Electron drops custom error
-// fields across invoke): {ok:true, value} or {ok:false, code, message}.
+// fields across invoke): {ok:true, value} or {ok:false, code, message[, run_id]}.
 // Payloads are never logged; only the operation and the code are.
 const GOOSE_DEV_INVOKE_CHANNELS = Object.freeze([
   CHANNELS.GOOSE_DEV.STATUS,
@@ -19,7 +19,13 @@ const envelope = async (operation, fn) => {
   } catch (error) {
     const code = error && typeof error.code === "string" && /^[a-z0-9_]{1,80}$/.test(error.code) ? error.code : "goose_dev_failed";
     if (code !== "goose_dev_disabled") console.warn(`[goose-dev] ${operation} failed:`, code);
-    return { ok: false, code, message: error && typeof error.message === "string" ? error.message.slice(0, 300) : "Goose dev request failed" };
+    return {
+      ok: false,
+      code,
+      message: error && typeof error.message === "string" ? error.message.slice(0, 300) : "Goose dev request failed",
+      // A start whose outcome is unknown names the run to read (Main owns it).
+      ...(error && typeof error.run_id === "string" && /^run-[a-f0-9]{24}$/.test(error.run_id) ? { run_id: error.run_id } : {}),
+    };
   }
 };
 

@@ -157,7 +157,7 @@ describe("goose dev service", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body, auth: init.headers.Authorization });
         const reply = replies[route](body);
-        return { ok: true, status: 200, json: async () => reply };
+        return { ok: true, status: 200, text: async () => JSON.stringify(reply) };
       },
     });
     return { service, requests, bound };
@@ -213,14 +213,15 @@ describe("goose dev service", () => {
       .rejects.toMatchObject({ code: "goose_dev_interaction_gone" });
   });
 
-  test("a Host reply that fails validation is never returned", async () => {
+  test("a Host reply that fails validation is never returned; the start stays owned as unconfirmed", async () => {
     const resource = { id: "goose-dev-copy", kind: "agent", edit_token: "tok-1", draft_digest: "b".repeat(64), document: {} };
     const { service } = onService({
       capabilities: () => samples.capabilities[0],
       start: (body) => ({ ...asRun(completed, body), surprise: true }),
     }, resource);
-    await expect(service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: {} }))
-      .rejects.toMatchObject({ code: "goose_dev_protocol_error" });
+    const error = await service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: {} }).catch((e) => e);
+    expect(error.code).toBe("goose_dev_start_unconfirmed");
+    expect(error.run_id).toMatch(/^run-[a-f0-9]{24}$/);
   });
 });
 
@@ -259,7 +260,10 @@ describe("goose dev service when the Host exits during a run", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body });
         const reply = replies[route](body); // a throw here is a failed connection
-        return { ok: true, status: 200, json: async () => reply };
+        if (reply && reply.__httpStatus) return { ok: false, status: reply.__httpStatus, text: async () => JSON.stringify(reply.body) };
+        if (reply && reply.__bodyFails) return { ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } };
+        if (reply && reply.__raw !== undefined) return { ok: true, status: 200, text: async () => reply.__raw };
+        return { ok: true, status: 200, text: async () => JSON.stringify(reply) };
       },
     });
     return { service, requests, starts, exit, crashQuietly: () => { running = false; } };
@@ -320,6 +324,92 @@ describe("goose dev service when the Host exits during a run", () => {
     }, resource);
     const run = await service.startBuilderRun(startCmd);
     await expect(service.poll({ run_id: run.run_id })).rejects.toMatchObject({ code: "goose_dev_unconfirmed" });
+  });
+
+  test("S4-CO-01: a lost start reply keeps the run owned: it is read and stopped by its original ID, never started again", async () => {
+    let accepted = null;
+    const { service, requests } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => {
+        if (accepted) return asRun(running, body);
+        accepted = asRun(running, body);
+        throw new Error("connection reset after the Host accepted");
+      },
+      poll: (body) => { expect(body.run_id).toBe(accepted.run_id); return asRun(running, body); },
+      cancel: (body) => asRun({ ...running, status: "cancelled" }, body),
+    }, resource);
+    const error = await service.startBuilderRun(startCmd).catch((e) => e);
+    expect(error.code).toBe("goose_dev_start_unconfirmed");
+    expect(error.run_id).toBe(accepted.run_id);
+    // No replacement: another start is refused while this one is unread.
+    const again = await service.startBuilderRun({ ...startCmd, request_id: "req-2" }).catch((e) => e);
+    expect(again).toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: accepted.run_id });
+    expect(requests.filter((r) => r.route === "start")).toHaveLength(1);
+    await expect(service.poll({ run_id: accepted.run_id })).resolves.toMatchObject({ run_id: accepted.run_id, status: "running" });
+    await expect(service.cancel({ run_id: accepted.run_id })).resolves.toMatchObject({ status: "cancelled" });
+    // Read and ended: a new run may start.
+    const next = await service.startBuilderRun({ ...startCmd, request_id: "req-3" });
+    expect(next.run_id).not.toBe(accepted.run_id);
+    expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
+  });
+
+  test("S4-CO-01: a start the Host never accepted is let go when the Host does not know it", async () => {
+    let n = 0;
+    const { service, requests } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => { n += 1; if (n === 1) throw new Error("connection refused"); return asRun(running, body); },
+      poll: () => ({ __httpStatus: 404, body: { code: "unknown_run" } }),
+    }, resource);
+    const error = await service.startBuilderRun(startCmd).catch((e) => e);
+    expect(error.code).toBe("goose_dev_start_unconfirmed");
+    await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_start_not_accepted" });
+    await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_unknown_run" });
+    await expect(service.startBuilderRun({ ...startCmd, request_id: "req-2" })).resolves.toMatchObject({ status: "running" });
+    expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
+  });
+
+  test("S4-CO-01: a lost start reply whose Host then dies is outcome_unknown by its original ID", async () => {
+    let dying = null;
+    let startedId = null;
+    const { service, starts, exit, crashQuietly } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => { startedId = body.run_id; crashQuietly(); setTimeout(() => dying(), 30); throw new Error("connection reset"); },
+    }, resource);
+    dying = () => exit();
+    const result = await service.startBuilderRun(startCmd);
+    expect(result).toMatchObject({ run_id: startedId, request_id: "req-1", status: "outcome_unknown", pending: null, host_lost: { code: "goose_dev_host_lost" } });
+    expect(result.host_lost.detail).toContain("panicked");
+    await expect(service.poll({ run_id: startedId })).resolves.toMatchObject({ status: "outcome_unknown" });
+    expect(starts).toEqual([1]);
+  });
+
+  test("S4-CO-02: a reply cut off after its headers, as the Host dies, is the run lost, not a JSON error", async () => {
+    let exitNow = null;
+    let polls = 0;
+    const { service, exit, crashQuietly } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: (body) => {
+        polls += 1;
+        if (polls === 1) return { __bodyFails: async () => { crashQuietly(); setTimeout(() => exitNow(), 30); } };
+        return asRun(running, body);
+      },
+    }, resource);
+    exitNow = () => exit();
+    const run = await service.startBuilderRun(startCmd);
+    const polled = await service.poll({ run_id: run.run_id });
+    expect(polled).toMatchObject({ run_id: run.run_id, status: "outcome_unknown" });
+    expect(polled.host_lost.detail).toContain("panicked");
+  });
+
+  test("S4-CO-02: a complete reply that is not JSON, from a live Host, stays a protocol error", async () => {
+    const { service } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: () => ({ __raw: "<html>not json</html>" }),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    await expect(service.poll({ run_id: run.run_id })).rejects.toMatchObject({ code: "goose_dev_protocol_error" });
   });
 
   test("a Host that is gone without an exit notice is not restarted for an old run", async () => {
@@ -413,6 +503,25 @@ describe("goose dev Builder tool library (through the IPC handler)", () => {
   test("on: an unreadable runtime catalog is an error, not an empty library", async () => {
     const { invoke } = handlerFor({ enabled: true, config: devConfig() }, { nope: true });
     await expect(invoke()).resolves.toMatchObject({ ok: false, code: "goose_dev_protocol_error" });
+  });
+});
+
+describe("goose dev IPC envelope", () => {
+  test("S4-CO-01: an unconfirmed start crosses IPC with the run ID to read; other fields never do", async () => {
+    const handlers = new Map();
+    const run_id = `run-${"a".repeat(24)}`;
+    registerGooseDevHandlers({
+      ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+      gooseDevService: {
+        startBuilderRun: async () => { throw Object.assign(new Error("may have started"), { code: "goose_dev_start_unconfirmed", run_id, token: "secret" }); },
+        poll: async () => { throw Object.assign(new Error("x"), { code: "goose_dev_unconfirmed", run_id: "not-a-run-id" }); },
+      },
+      readRuntimeToolCatalog: async () => ({ toolkits: [] }),
+    });
+    const start = await handlers.get(CHANNELS.GOOSE_DEV.START_BUILDER_RUN)({}, {});
+    expect(start).toEqual({ ok: false, code: "goose_dev_start_unconfirmed", message: "may have started", run_id });
+    const poll = await handlers.get(CHANNELS.GOOSE_DEV.POLL)({}, {});
+    expect(Object.keys(poll).sort()).toEqual(["code", "message", "ok"]);
   });
 });
 
