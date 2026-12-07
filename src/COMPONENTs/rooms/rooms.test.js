@@ -250,6 +250,12 @@ describe("rooms in the side menu", () => {
     expect(onNewRoom).toHaveBeenCalled();
     const without = buildSideMenuContextMenuItems(base);
     expect(without.some((i) => i.label === "context_menu.new_chat_room")).toBe(false);
+    // A folder's menu makes a room inside that folder.
+    const folder = { id: "fld-1", entity: "folder", type: "folder", label: "Work", children: [] };
+    const inFolder = buildSideMenuContextMenuItems({ ...base, node: folder, onNewRoom });
+    const entry = inFolder.find((i) => i.label === "context_menu.new_chat_room");
+    entry.onClick();
+    expect(onNewRoom).toHaveBeenLastCalledWith("fld-1");
   });
 
   test("a room's menu: open, rename, delete", () => {

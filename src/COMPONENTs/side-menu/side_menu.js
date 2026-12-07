@@ -18,7 +18,7 @@ import { Input } from "../../BUILTIN_COMPONENTs/input/input";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
-import { buildExplorerFromTree } from "../../SERVICEs/chat_storage";
+import { buildExplorerFromTree, placeRoomNode, syncRoomNodes } from "../../SERVICEs/chat_storage";
 import {
   ConfirmDeleteModal,
   ContextMenu,
@@ -556,18 +556,34 @@ const SideMenu = () => {
     );
   }, [chatStore, selectedNodeId, relativeNow]);
 
-  const handleNewRoom = useCallback(async () => {
-    closeContextMenu();
-    try {
-      const created = await createRoom({ name: t("rooms.default_name") });
-      const roomId = created?.room?.room_id;
-      if (roomId) {
-        setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
+  /* Rooms sit in the chat tree (#556): every room Main has gets a node
+     (new ones at the top), and a deleted room's node goes. Only from a
+     list that really loaded: a failed read must not drop placements. */
+  useEffect(() => {
+    if (!roomsState.available || !roomsState.loaded || roomsState.error) return;
+    const next = syncRoomNodes({ roomIds: roomsState.rooms.map((room) => room.room_id) });
+    if (next) setChatStore(next);
+  }, [roomsState.available, roomsState.loaded, roomsState.error, roomsState.rooms, setChatStore]);
+
+  const handleNewRoom = useCallback(
+    async (parentFolderId = null) => {
+      closeContextMenu();
+      try {
+        const created = await createRoom({ name: t("rooms.default_name") });
+        const roomId = created?.room?.room_id;
+        if (roomId) {
+          if (parentFolderId) {
+            const next = placeRoomNode({ roomId, parentFolderId });
+            if (next) setChatStore(next);
+          }
+          setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
+        }
+      } catch (error) {
+        console.error("[side-menu] could not create a chat room:", error);
       }
-    } catch (error) {
-      console.error("[side-menu] could not create a chat room:", error);
-    }
-  }, [closeContextMenu, t]);
+    },
+    [closeContextMenu, setChatStore, t],
+  );
 
   const handleStartRoomRename = useCallback(
     (node) => {
@@ -582,7 +598,6 @@ const SideMenu = () => {
       buildRoomExplorer({
         rooms: roomsState.rooms,
         memberPreviews: roomsState.memberPreviews,
-        query: searchQuery,
         relativeNow,
         handlers: {
           onSelect: openRoom,
@@ -593,7 +608,6 @@ const SideMenu = () => {
     [
       roomsState.rooms,
       roomsState.memberPreviews,
-      searchQuery,
       relativeNow,
       handleContextMenu,
       handleStartRoomRename,
@@ -682,6 +696,10 @@ const SideMenu = () => {
 
   const explorerData = useMemo(() => {
     const nextData = { ...explorerModel.data };
+    /* A room's row, wherever the tree places it (top level or a folder). */
+    for (const [nodeId, row] of Object.entries(roomExplorerData)) {
+      if (chatStore?.tree?.nodesById?.[nodeId]?.entity === "room") nextData[nodeId] = row;
+    }
 
     Object.entries(nextData).forEach(([nodeId, node]) => {
       if (node?.entity !== "chat" || node?.chatKind !== "character") {
@@ -723,6 +741,8 @@ const SideMenu = () => {
     return nextData;
   }, [
     explorerModel.data,
+    roomExplorerData,
+    chatStore,
     renaming.nodeId,
     renaming.value,
     handleConfirmRename,
@@ -1005,25 +1025,7 @@ const SideMenu = () => {
               onDrop={handleDrop}
               onDragOver={handleDragOver}
             >
-              {roomExplorer.root.length > 0 && (
-                /* Rooms and chats read as one list: the room explorer gives
-                   up its bottom padding and minimum height, the chat
-                   explorer its top padding, so the rows keep the list's
-                   one rhythm across the seam. */
-                <Explorer
-                  data={roomExplorerData}
-                  root={roomExplorer.root}
-                  draggable={false}
-                  style={{ width: "100%", fontSize: 13, padding: "4px 0 0", minHeight: 0 }}
-                  active_node_id={activeRoomId ? roomNodeId(activeRoomId) : null}
-                  context_menu_node_id={
-                    contextMenu.visible ? contextMenu.node?.id : undefined
-                  }
-                />
-              )}
-              {filteredRoot &&
-              filteredRoot.length === 0 &&
-              roomExplorer.root.length === 0 ? (
+              {filteredRoot && filteredRoot.length === 0 ? (
                 <div
                   style={{
                     padding: "12px 8px",
@@ -1045,12 +1047,8 @@ const SideMenu = () => {
                   }
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
-                  style={{
-                    width: "100%",
-                    fontSize: 13,
-                    ...(roomExplorer.root.length > 0 ? { paddingTop: 0 } : null),
-                  }}
-                  active_node_id={activeRoomId ? null : selectedNodeId}
+                  style={{ width: "100%", fontSize: 13 }}
+                  active_node_id={activeRoomId ? roomNodeId(activeRoomId) : selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
                   }

@@ -82,8 +82,7 @@ export const buildSideMenuContextMenuItems = ({
           setChatStore(res.store);
         },
       },
-      /* A chat room (#556) is made here too, but only at the top level:
-         rooms are not chat-tree nodes, so a folder's menu has no entry. */
+      /* A chat room (#556) is made here too, and from a folder's menu. */
       ...(typeof onNewRoom === "function"
         ? [
             {
@@ -141,6 +140,15 @@ export const buildSideMenuContextMenuItems = ({
           setChatStore(res.store);
         },
       },
+      ...(typeof onNewRoom === "function"
+        ? [
+            {
+              icon: "chat_room",
+              label: t("context_menu.new_chat_room"),
+              onClick: () => onNewRoom(node.id),
+            },
+          ]
+        : []),
       {
         icon: "folder_new",
         label: t("context_menu.new_folder"),
