@@ -287,3 +287,73 @@ describe("ModelProvidersModal shell", () => {
     expect(readCustomProviders).not.toHaveBeenCalled();
   });
 });
+
+/* ── Contacts: paired agents (#556 BC-009) ─────────────────────────────── */
+
+describe("Model Providers — Contacts (#556)", () => {
+  const agent = {
+    agent_id: "agt_c",
+    display_name: "Codex",
+    avatar: "face:mem_c",
+    platform: "codex",
+    connected: true,
+    onboarding: {},
+    rooms: [{ room_id: "room_1", name: "Review", member_id: "mem_c", presence: "online", last_seen_at: 1 }],
+  };
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("paired agents get their own group after the providers; they never count as a configured provider", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listAgents: jest.fn(async () => ({ agents: [agent], twins: [], skill_version: 4 })),
+    };
+    renderModal();
+    await flushLazy();
+    const row = await screen.findByTestId("provider-rail-row-agent:agt_c");
+    expect(screen.getByText("model_providers.page.rail_agents")).toBeInTheDocument();
+    expect(row.dataset.configured).toBe("true");
+    // No provider configured: still the welcome, not the agent.
+    expect(screen.queryByTestId("agent-pane")).toBeNull();
+    clickRailRow("agent:agt_c");
+    expect(screen.getByTestId("agent-pane").dataset.agentId).toBe("agt_c");
+  });
+
+  test("opened at an agent before the list arrives, it lands there instead of falling back", async () => {
+    let resolve;
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listAgents: jest.fn(() => new Promise((r) => (resolve = r))),
+    };
+    renderModal({ initialEntryId: "agent:agt_c" });
+    await flushLazy();
+    await act(async () => {
+      resolve({ agents: [agent], twins: [], skill_version: 4 });
+    });
+    expect(await screen.findByTestId("agent-pane")).toBeInTheDocument();
+  });
+
+  test("asked for an agent while already open, it moves there", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listAgents: jest.fn(async () => ({ agents: [agent], twins: [], skill_version: 4 })),
+    };
+    const { rerender } = renderModal();
+    await flushLazy();
+    await screen.findByTestId("provider-rail-row-agent:agt_c");
+    expect(screen.queryByTestId("agent-pane")).toBeNull();
+    rerender(
+      <ConfigContext.Provider value={{ theme: {}, onThemeMode: "dark_mode" }}>
+        <ModelProvidersModal open onClose={() => {}} initialEntryId="agent:agt_c" />
+      </ConfigContext.Provider>,
+    );
+    expect(await screen.findByTestId("agent-pane")).toBeInTheDocument();
+  });
+
+  test("without rooms (web build) there is no Contacts group", async () => {
+    renderModal();
+    await flushLazy();
+    expect(screen.queryByText("model_providers.page.rail_agents")).toBeNull();
+  });
+});

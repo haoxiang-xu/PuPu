@@ -166,7 +166,8 @@
       "path_local_action": "安装 Ollama",
       "path_local_open": "打开 Ollama",
       "ollama_running": "运行中",
-      "installed_models": "已安装的模型"
+      "installed_models": "已安装的模型",
+      "rail_agents": "联系人"
     },
     "store": {
       "search_count": "在 ollama.com 上搜索 {count} 个模型",
@@ -190,6 +191,40 @@
       "open_in_models": "在模型页面中打开",
       "open_models_page": "打开模型页面",
       "ollama_hint": "已安装的模型和模型库都在模型页面。"
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "连接",
+      "listening": "正在监听",
+      "connected": "已连接，未在监听",
+      "revoked": "已撤销",
+      "rules": "房间规则",
+      "rules_current": "v{version} · 最新",
+      "rules_outdated": "v{version} · 最新是 v{current}",
+      "rules_none": "还没保存",
+      "login": "自启",
+      "login_installed": "开",
+      "login_declined": "关",
+      "login_unknown": "还没问过",
+      "twin": "{name} 配对过不止一次，所以多了一个账号。把那个合并进这个：它的房间和记录都会移过来。",
+      "merge": "合并",
+      "merge_confirm": "合并？再按一次",
+      "no_rooms": "不在任何房间。在下面把它加进一个房间。",
+      "add_to_room": "加入房间",
+      "in_every_room": "已在所有房间",
+      "copy_update": "复制更新邀请",
+      "update_hint": "它的房间规则旧了。把更新邀请粘贴进它的会话：所有房间里的它都会更新。",
+      "revoked_hint": "把新邀请粘贴进它的会话，它会在所有房间回来。",
+      "status": "状态",
+      "setup": "设置",
+      "setup_progress": "{done}/{total}",
+      "setup_footer": "PuPu 亲眼确认的打勾；标「自报」的是 agent 自己报告的。",
+      "twin_title": "另一个账号",
+      "rooms_footer_old": "在用上 v4 及以后的房间规则之前，它只听配对时的那个房间。把更新邀请发给它。",
+      "revoke_footer": "在所有房间断开它。席位和记录都保留，发更新邀请就能让它回来。",
+      "paired_on": "{date} 配对",
+      "rename": "改名",
+      "rename_save": "保存"
     }
   },
   "memory": {
@@ -561,7 +596,8 @@
     "copy_of": "{label} 的副本",
     "export": "导出",
     "delete": "删除",
-    "inspect_memory": "查看记忆"
+    "inspect_memory": "查看记忆",
+    "new_chat_room": "新建聊天室"
   },
   "common": {
     "cancel": "取消",
@@ -2799,6 +2835,191 @@
       "target_connected": "目标端口已有连线",
       "attachment": "附加连线必须连接智能体和插件",
       "ports_incompatible": "端口类型不兼容"
+    }
+  },
+  "rooms": {
+    "default_name": "新聊天室",
+    "open": "打开",
+    "unknown_member": "未知成员",
+    "header": {
+      "summary": "{members} 位成员 · {online} 个 agent 在线",
+      "members": "成员"
+    },
+    "event": {
+      "created": "聊天室已创建",
+      "opened_by": "{name} 开了这个房间",
+      "renamed": "已重命名为 {name}",
+      "member_added": "已添加 {name}",
+      "member_removed": "已移除 {name}",
+      "access_revoked": "已撤销 {name} 的访问权限",
+      "joined": "{name} 已连接"
+    },
+    "kind": {
+      "question": "提问",
+      "handoff": "交接",
+      "status": "开工"
+    },
+    "composer": {
+      "placeholder": "给聊天室发消息… 输入 @ 提及成员",
+      "send": "发送",
+      "too_long": "消息太长（最多 32 KB）。",
+      "send_failed": "消息发送失败。"
+    },
+    "empty": {
+      "title": "这里还没有其他人",
+      "body": "先添加一个 agent，再把邀请交给它。它会在自己的应用里通过本机 Agent Bridge 加入。"
+    },
+    "error": {
+      "load": "无法加载这个聊天室。",
+      "generic": "出了点问题。"
+    },
+    "members": {
+      "title": "成员",
+      "owner_you": "房主 · 你",
+      "external": "外部",
+      "revoke": "撤销访问",
+      "add": "添加成员",
+      "add_agent": "添加 agent",
+      "kind_agent": "Agent",
+      "kind_person": "真人",
+      "name_placeholder": "名称",
+      "platform_other": "其他",
+      "name_required": "请输入名称。",
+      "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
+      "person_hint": "真人只会列在房间里，这一版还不能连接。",
+      "avatar_shuffle": "换一批",
+      "summary": "{count} 个 agent · {live} 个会自动回复",
+      "back": "返回",
+      "change_face": "换一张脸",
+      "create_invite": "创建并复制邀请",
+      "copy_invite": "复制邀请",
+      "copy_new_invite": "复制新邀请，把它拉回来",
+      "invite_copied": "邀请已复制",
+      "invite_hint": "把邀请粘贴到 agent 的应用里。只能用一次，10 分钟内有效。",
+      "waiting": "等待 {name} 加入 · 还剩 {minutes} 分钟",
+      "waiting_back": "等待 {name} 回来 · 还剩 {minutes} 分钟",
+      "joined": "已加入，@ 它会自动回复。",
+      "done": "完成",
+      "offline_since": "{time} 起离线",
+      "wont_answer": "离线时只有 @ 能叫醒它，而且要它设了自启",
+      "invited": "已邀请 · 等待加入",
+      "cancel_invite": "取消邀请",
+      "remove_from_room": "移出房间",
+      "remove_confirm": "移出 {name}？再按一次"
+    },
+    "reach": {
+      "live": "在线，会自动回复",
+      "away": "离线：只有 @ 能叫醒，且要它设了自启",
+      "unjoined": "还没加入",
+      "idle": "离开：@ 它会马上回来"
+    },
+    "reach_short": {
+      "live": "会自动回复",
+      "away": "离线",
+      "unjoined": "还没加入",
+      "idle": "离开，@ 会回来"
+    },
+    "bridge": {
+      "off_hint": "agent 暂时无法连接，重新打开此窗口可重试。"
+    },
+    "invite": {
+      "title": "{name} 的邀请",
+      "pending": "待使用的邀请",
+      "expires": "一次性 · {minutes} 分钟后过期"
+    },
+    "reactions": {
+      "add": "添加表情回应",
+      "you": "你",
+      "too_many": "一条消息你最多能加 12 个表情回应。",
+      "invalid": "这个不能用作表情回应。",
+      "failed": "表情回应没能更新。"
+    },
+    "typing": {
+      "one": "{name} 正在输入",
+      "many": "{names} 正在输入"
+    },
+    "mention": {
+      "all": "所有人",
+      "all_hint": "房间里的所有成员（{count}）"
+    },
+    "status": {
+      "more": "展开",
+      "less": "收起"
+    },
+    "onboarding": {
+      "title": "入职检查",
+      "complete": "已入职",
+      "progress": "入职中 {done}/{total}",
+      "step": {
+        "paired": "已配对",
+        "listening": "监听在线",
+        "skill_saved": "保存 pupu-room skill",
+        "skill_saved_value": "已保存 pupu-room skill {value}",
+        "login_item": "回答：重启后是否自动回来",
+        "login_item_installed": "重启后会自动回来",
+        "login_item_declined": "重启后不自动回来（已拒绝）",
+        "answered": "回复一次 @（在房间里 @ 它一次）",
+        "answered_done": "回复过一次 @",
+        "skill_saved_outdated": "skill {value} 已过期，需要更新"
+      },
+      "by": {
+        "pupu": "PuPu 验证",
+        "agent": "自报"
+      }
+    },
+    "protocol": {
+      "current": "规则 v{version}（最新）",
+      "outdated": "规则 v{version}，最新是 v{current}：把更新邀请发给它",
+      "none": "还没用上新规则（最新 v{current}）",
+      "outdated_short": "规则 v{version} · 需要更新",
+      "none_short": "旧规则 · 需要更新",
+      "copy_update": "复制更新邀请"
+    },
+    "agents": {
+      "yours": "你的 agent",
+      "in_rooms": "在 {rooms}",
+      "no_rooms": "不在任何房间",
+      "add": "添加",
+      "pair_new": "配对新的 agent",
+      "pair_new_hint": "只需一次，之后可以加入任何房间。",
+      "all": "全部 agent…",
+      "needs_update": "需要发更新邀请",
+      "revoked": "访问已撤销 · 需要新邀请",
+      "rooms_count": "房间 · {count}",
+      "this_room": "本房间",
+      "one_connection": "所有房间共用一个连接。只在刚叫醒它的房间里显示在线。",
+      "stays_elsewhere": "它仍留在其他房间。",
+      "revoke_everywhere": "在所有房间撤销",
+      "revoke_confirm": "在所有房间撤销 {name}？再按一次",
+      "not_listening_here": "还没在这里监听"
+    },
+    "edited": "已编辑"
+  },
+  "emoji": {
+    "button": "表情",
+    "picker": "表情选择",
+    "search": "搜索表情",
+    "results": "找到 {count} 个",
+    "no_results": "没有找到表情",
+    "group": {
+      "smileys": "笑脸与情感",
+      "people": "人物与身体",
+      "animals": "动物与自然",
+      "food": "食物与饮料",
+      "travel": "旅行与地点",
+      "activities": "活动",
+      "objects": "物品",
+      "symbols": "符号",
+      "flags": "旗帜"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "待办",
+      "doing": "进行中",
+      "done": "已完成",
+      "failed": "失败",
+      "skipped": "已跳过"
     }
   }
 }

@@ -18,7 +18,7 @@ import { Input } from "../../BUILTIN_COMPONENTs/input/input";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
-import { buildExplorerFromTree } from "../../SERVICEs/chat_storage";
+import { buildExplorerFromTree, placeRoomNode, syncRoomNodes } from "../../SERVICEs/chat_storage";
 import {
   ConfirmDeleteModal,
   ContextMenu,
@@ -58,6 +58,21 @@ import {
   writeSideMenuWidthVar,
 } from "../../SERVICEs/side_menu_width";
 import { createLiveResizeWidth } from "../../SERVICEs/live_resize_width";
+import { PUPU_OPEN_MODEL_PROVIDERS } from "../../SERVICEs/open_model_providers";
+import {
+  closeRoom,
+  createRoom,
+  deleteRoom,
+  openRoom,
+  refreshRooms,
+  renameRoom,
+  useRoomsState,
+} from "../../SERVICEs/rooms_store";
+import {
+  buildRoomContextMenuItems,
+  buildRoomExplorer,
+  roomNodeId,
+} from "./side_menu_rooms";
 
 /* eslint-disable import/first -- dynamic import() inside lazy() is not a static import */
 const MemoryInspectModal = lazy(() =>
@@ -267,6 +282,17 @@ const SideMenu = () => {
   if (toolkitOpen) lazyMountedRef.current.toolkit = true;
   if (workspaceModalOpen) lazyMountedRef.current.workspace = true;
   if (modelProvidersOpen) lazyMountedRef.current.modelProviders = true;
+
+  /* Another surface (a room's members popover, #556) asks for the Model
+     Providers page at an entry: the agent's contact page. */
+  useEffect(() => {
+    const onOpen = (event) => {
+      setModelProvidersInitialEntry(event?.detail?.entryId || null);
+      setModelProvidersOpen(true);
+    };
+    window.addEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+    return () => window.removeEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+  }, []);
   const [relativeNow, setRelativeNow] = useState(() => Date.now());
   const [contextMenu, setContextMenu] = useState({
     visible: false,
@@ -299,6 +325,18 @@ const SideMenu = () => {
   if (memoryInspect.open) lazyMountedRef.current.memory = true;
 
   const { chatStore, setChatStore, selectedNodeId } = useChatTreeStore();
+  /* Chat rooms (#556): listed above the chats; while one is open the chat
+     list shows no selection. */
+  const roomsState = useRoomsState();
+  const activeRoomId = roomsState.activeRoomId;
+  const [roomRenaming, setRoomRenaming] = useState({ nodeId: null, value: "" });
+  useEffect(() => {
+    refreshRooms();
+    /* Agents post while PuPu is open; the list's order and ages follow
+       without a push channel. */
+    const timer = window.setInterval(() => refreshRooms(), 10 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const characterAvailabilityMap = useCharacterAvailability(
     chatStore?.chatsById,
   );
@@ -482,7 +520,10 @@ const SideMenu = () => {
      object (selectedNodeId / relativeNow) are refreshed in place before each
      build; their row-level effects are value-checked by the cache itself. */
   const explorerHandlerCallbacksRef = useRef({});
-  explorerHandlerCallbacksRef.current.onSelect = handleSelectNode;
+  explorerHandlerCallbacksRef.current.onSelect = (nodeId) => {
+    closeRoom();
+    handleSelectNode(nodeId);
+  };
   explorerHandlerCallbacksRef.current.onContextMenu = handleContextMenu;
   explorerHandlerCallbacksRef.current.onStartRename = handleStartRename;
 
@@ -515,9 +556,114 @@ const SideMenu = () => {
     );
   }, [chatStore, selectedNodeId, relativeNow]);
 
+  /* Rooms sit in the chat tree (#556): every room Main has gets a node
+     (new ones at the top), and a deleted room's node goes. Only from a
+     list that really loaded: a failed read must not drop placements. */
+  useEffect(() => {
+    if (!roomsState.available || !roomsState.loaded || roomsState.error) return;
+    const next = syncRoomNodes({ roomIds: roomsState.rooms.map((room) => room.room_id) });
+    if (next) setChatStore(next);
+  }, [roomsState.available, roomsState.loaded, roomsState.error, roomsState.rooms, setChatStore]);
+
+  const handleNewRoom = useCallback(
+    async (parentFolderId = null) => {
+      closeContextMenu();
+      try {
+        const created = await createRoom({ name: t("rooms.default_name") });
+        const roomId = created?.room?.room_id;
+        if (roomId) {
+          if (parentFolderId) {
+            const next = placeRoomNode({ roomId, parentFolderId });
+            if (next) setChatStore(next);
+          }
+          setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
+        }
+      } catch (error) {
+        console.error("[side-menu] could not create a chat room:", error);
+      }
+    },
+    [closeContextMenu, setChatStore, t],
+  );
+
+  const handleStartRoomRename = useCallback(
+    (node) => {
+      closeContextMenu();
+      if (node?.id) setRoomRenaming({ nodeId: node.id, value: node.label || "" });
+    },
+    [closeContextMenu],
+  );
+
+  const roomExplorer = useMemo(
+    () =>
+      buildRoomExplorer({
+        rooms: roomsState.rooms,
+        memberPreviews: roomsState.memberPreviews,
+        relativeNow,
+        handlers: {
+          onSelect: openRoom,
+          onContextMenu: handleContextMenu,
+          onStartRename: handleStartRoomRename,
+        },
+      }),
+    [
+      roomsState.rooms,
+      roomsState.memberPreviews,
+      relativeNow,
+      handleContextMenu,
+      handleStartRoomRename,
+    ],
+  );
+
+  const roomExplorerData = useMemo(() => {
+    if (!roomRenaming.nodeId || !roomExplorer.data[roomRenaming.nodeId]) {
+      return roomExplorer.data;
+    }
+    const target = roomExplorer.data[roomRenaming.nodeId];
+    const finish = async (value) => {
+      setRoomRenaming({ nodeId: null, value: "" });
+      const name = String(value ?? "").trim();
+      if (name && name !== target.label) {
+        try {
+          await renameRoom(target.roomId, name);
+        } catch (error) {
+          console.error("[side-menu] could not rename the chat room:", error);
+        }
+      }
+    };
+    return {
+      ...roomExplorer.data,
+      [roomRenaming.nodeId]: {
+        ...target,
+        component: ({ node }) => (
+          <RenameRow
+            node={node}
+            initialValue={roomRenaming.value}
+            onConfirm={finish}
+            onCancel={() => setRoomRenaming({ nodeId: null, value: "" })}
+            isDark={isDark}
+          />
+        ),
+      },
+    };
+  }, [roomExplorer.data, roomRenaming, isDark]);
+
   const contextMenuItems = useMemo(
     () =>
-      buildSideMenuContextMenuItems({
+      contextMenu.node?.entity === "room"
+        ? buildRoomContextMenuItems({
+            node: contextMenu.node,
+            onOpen: (node) => {
+              closeContextMenu();
+              openRoom(node.roomId);
+            },
+            onRename: handleStartRoomRename,
+            onDelete: (node) => {
+              closeContextMenu();
+              setConfirmDelete({ open: true, node });
+            },
+            t,
+          })
+        : buildSideMenuContextMenuItems({
         node: contextMenu.node,
         clipboard,
         chatStore,
@@ -528,10 +674,15 @@ const SideMenu = () => {
         onInspectMemory: handleInspectMemory,
         onExport: handleExport,
         onImport: handleImport,
+        onNewRoom: roomsState.available ? handleNewRoom : undefined,
         t,
       }),
     [
       contextMenu.node,
+      closeContextMenu,
+      handleStartRoomRename,
+      roomsState.available,
+      handleNewRoom,
       clipboard,
       chatStore,
       handleStartRename,
@@ -545,6 +696,10 @@ const SideMenu = () => {
 
   const explorerData = useMemo(() => {
     const nextData = { ...explorerModel.data };
+    /* A room's row, wherever the tree places it (top level or a folder). */
+    for (const [nodeId, row] of Object.entries(roomExplorerData)) {
+      if (chatStore?.tree?.nodesById?.[nodeId]?.entity === "room") nextData[nodeId] = row;
+    }
 
     Object.entries(nextData).forEach(([nodeId, node]) => {
       if (node?.entity !== "chat" || node?.chatKind !== "character") {
@@ -586,6 +741,8 @@ const SideMenu = () => {
     return nextData;
   }, [
     explorerModel.data,
+    roomExplorerData,
+    chatStore,
     renaming.nodeId,
     renaming.value,
     handleConfirmRename,
@@ -891,7 +1048,7 @@ const SideMenu = () => {
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
                   style={{ width: "100%", fontSize: 13 }}
-                  active_node_id={selectedNodeId}
+                  active_node_id={activeRoomId ? roomNodeId(activeRoomId) : selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
                   }
@@ -1061,7 +1218,17 @@ const SideMenu = () => {
       <ConfirmDeleteModal
         open={confirmDelete.open}
         onClose={() => setConfirmDelete({ open: false, node: null })}
-        onConfirm={() => handleDelete(confirmDelete.node)}
+        onConfirm={() => {
+          const node = confirmDelete.node;
+          if (node?.entity === "room") {
+            setConfirmDelete({ open: false, node: null });
+            deleteRoom(node.roomId).catch((error) =>
+              console.error("[side-menu] could not delete the chat room:", error),
+            );
+            return;
+          }
+          handleDelete(node);
+        }}
         label={confirmDelete.node?.label || ""}
         isDark={isDark}
       />
