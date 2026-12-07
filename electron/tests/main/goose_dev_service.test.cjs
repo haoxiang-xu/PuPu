@@ -15,6 +15,8 @@ const { registerGooseDevHandlers } = require("../../main/services/goose_dev/regi
 const { CHANNELS } = require("../../shared/channels");
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
+// Fake fetch responses: text() is the body; json() reads the same body.
+const withJson = (r) => ({ ...r, json: async () => JSON.parse(await r.text()) });
 const SHA = "a".repeat(64);
 const devConfig = () => ({
   schema: "pupu.goose_dev.dev_config.v1",
@@ -157,7 +159,7 @@ describe("goose dev service", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body, auth: init.headers.Authorization });
         const reply = replies[route](body);
-        return { ok: true, status: 200, text: async () => JSON.stringify(reply) };
+        return withJson({ ok: true, status: 200, text: async () => JSON.stringify(reply) });
       },
     });
     return { service, requests, bound };
@@ -260,10 +262,10 @@ describe("goose dev service when the Host exits during a run", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body });
         const reply = replies[route](body); // a throw here is a failed connection
-        if (reply && reply.__httpStatus) return { ok: false, status: reply.__httpStatus, text: async () => JSON.stringify(reply.body) };
-        if (reply && reply.__bodyFails) return { ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } };
-        if (reply && reply.__raw !== undefined) return { ok: true, status: 200, text: async () => reply.__raw };
-        return { ok: true, status: 200, text: async () => JSON.stringify(reply) };
+        if (reply && reply.__httpStatus) return withJson({ ok: false, status: reply.__httpStatus, text: async () => JSON.stringify(reply.body) });
+        if (reply && reply.__bodyFails) return withJson({ ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } });
+        if (reply && reply.__raw !== undefined) return withJson({ ok: true, status: 200, text: async () => reply.__raw });
+        return withJson({ ok: true, status: 200, text: async () => JSON.stringify(reply) });
       },
     });
     return { service, requests, starts, exit, crashQuietly: () => { running = false; } };

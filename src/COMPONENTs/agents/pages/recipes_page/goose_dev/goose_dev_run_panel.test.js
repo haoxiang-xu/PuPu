@@ -125,3 +125,17 @@ test("tool calls a previous Host left unknown are listed", async () => {
   render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
   expect((await screen.findByTestId("goose-dev-recovered-unknown")).textContent).toMatch(/1 tool call whose[\s\S]*inv-left-1/);
 });
+
+test("S4-CO-04: one failed read does not freeze the panel; the run's completion still shows", async () => {
+  const live = { run_id: "run-p", status: "running", refusal: null, pending: null, output: null, invocations: [] };
+  const done = { ...live, status: "completed", output: { message: "finished" } };
+  const poll = jest.fn()
+    .mockRejectedValueOnce(Object.assign(new Error("x"), { code: "goose_dev_unconfirmed" }))
+    .mockResolvedValue(done);
+  const d = deps({ start: jest.fn(async () => live), poll });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  await waitFor(() => expect(screen.getByTestId("goose-dev-output").textContent).toBe("finished"), { timeout: 4000 });
+  expect(d.start).toHaveBeenCalledTimes(1);
+});
