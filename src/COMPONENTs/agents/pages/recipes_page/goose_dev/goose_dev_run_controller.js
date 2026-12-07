@@ -80,12 +80,6 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
 
   const fail = (gen, runId, error, { retry }) => {
     if (!current(gen, runId)) return;
-    if (error && error.code === "goose_dev_start_not_accepted") {
-      // The Host never took that start: nothing is running, Run may be used.
-      stopTimer();
-      set({ runId: null, run: null, error, failures: 0, stalled: false });
-      return;
-    }
     const failures = state.failures + 1;
     if (retry && failures < RETRY_LIMIT) {
       set({ error, failures });

@@ -57,19 +57,24 @@ test("S4-CO-01: a start whose reply was lost is read by its original ID; Run sta
   expect(c.live()).toBe(false);
 });
 
-test("S4-CO-01: a start the Host never accepted frees Run again", async () => {
+test("S4-CO-01: the Host not knowing the start yet keeps the original ID and Run off; the run found later is shown", async () => {
   const t = manualTimers();
   const api = {
     start: jest.fn(async () => { throw err("goose_dev_start_unconfirmed", "run-a"); }),
-    poll: jest.fn(async () => { throw err("goose_dev_start_not_accepted"); }),
+    poll: jest.fn()
+      .mockRejectedValueOnce(err("goose_dev_start_unconfirmed", "run-a"))
+      .mockResolvedValue(snap("run-a", "running")),
     respond: jest.fn(), cancel: jest.fn(),
   };
   const c = createGooseDevRunController(api, t.timers);
   await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
-  await t.fire();
-  expect(c.getState()).toMatchObject({ runId: null, run: null, error: { code: "goose_dev_start_not_accepted" } });
-  expect(c.live()).toBe(false);
-  expect(t.pending()).toEqual([]);
+  await t.fire(); // not known yet
+  expect(c.getState()).toMatchObject({ runId: "run-a", run: null });
+  expect(c.live()).toBe(true);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "again" }));
+  expect(api.start).toHaveBeenCalledTimes(1);
+  await t.fire(); // registered now
+  expect(c.getState().run).toMatchObject({ run_id: "run-a", status: "running" });
 });
 
 test("S4-CO-04: a failed read is retried (read-only), and waiting, completion and a lost Host stay observable", async () => {

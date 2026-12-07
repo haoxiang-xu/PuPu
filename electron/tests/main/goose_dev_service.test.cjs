@@ -355,20 +355,39 @@ describe("goose dev service when the Host exits during a run", () => {
     expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
   });
 
-  test("S4-CO-01: a start the Host never accepted is let go when the Host does not know it", async () => {
-    let n = 0;
+  test("S4-CO-01: the Host not knowing an unconfirmed start yet does not release it; the run registered later is read by its original ID", async () => {
+    let registered = null; // the original start registers only after the first read
     const { service, requests } = lifecycle({
       capabilities: () => samples.capabilities[0],
-      start: (body) => { n += 1; if (n === 1) throw new Error("connection refused"); return asRun(running, body); },
+      start: () => { throw new Error("connection reset"); },
       // The Host's own refusal body (devapi.rs `bad`): {"refused": "unknown_run"}.
-      poll: () => ({ __httpStatus: 404, body: { refused: "unknown_run" } }),
+      poll: (body) => (registered ? asRun(running, body) : { __httpStatus: 404, body: { refused: "unknown_run" } }),
+      cancel: (body) => asRun({ ...running, status: "cancelled" }, body),
     }, resource);
     const error = await service.startBuilderRun(startCmd).catch((e) => e);
     expect(error.code).toBe("goose_dev_start_unconfirmed");
-    await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_start_not_accepted" });
-    await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_unknown_run" });
-    await expect(service.startBuilderRun({ ...startCmd, request_id: "req-2" })).resolves.toMatchObject({ status: "running" });
-    expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
+    const notYet = await service.poll({ run_id: error.run_id }).catch((e) => e);
+    expect(notYet).toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: error.run_id });
+    // Still owned and still blocking a replacement start.
+    await expect(service.startBuilderRun({ ...startCmd, request_id: "req-2" })).rejects.toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: error.run_id });
+    registered = true; // the queued original start registers now
+    await expect(service.poll({ run_id: error.run_id })).resolves.toMatchObject({ run_id: error.run_id, status: "running" });
+    await expect(service.cancel({ run_id: error.run_id })).resolves.toMatchObject({ status: "cancelled" });
+    expect(requests.filter((r) => r.route === "start")).toHaveLength(1);
+  });
+
+  test("S4-CO-01: an unconfirmed start that the Host never registers stays owned until that Host ends, then is outcome_unknown", async () => {
+    const { service, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: () => { throw new Error("connection refused"); },
+      poll: () => ({ __httpStatus: 404, body: { refused: "unknown_run" } }),
+    }, resource);
+    const error = await service.startBuilderRun(startCmd).catch((e) => e);
+    for (let i = 0; i < 3; i += 1) {
+      await expect(service.poll({ run_id: error.run_id })).rejects.toMatchObject({ code: "goose_dev_start_unconfirmed" });
+    }
+    exit();
+    await expect(service.poll({ run_id: error.run_id })).resolves.toMatchObject({ run_id: error.run_id, status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost" } });
   });
 
   test("S4-CO-01: another Agent cannot adopt an unconfirmed start; it is refused without that run's ID", async () => {

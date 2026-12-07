@@ -315,14 +315,20 @@ const createGooseDevService = (deps = {}) => {
   };
 
   /**
-   * Reading a start that was never confirmed: the Host not knowing the run
-   * means it never accepted it. Main lets go of it, so a new run may start.
+   * Reading a start that was never confirmed. The Host not knowing the run
+   * is only what it knows now: the original start request may still be
+   * queued or in preparation and register later. So Main keeps the run
+   * owned and unconfirmed under its original ID (never declared "never
+   * started"); the next read by that ID may find it. Main never releases it
+   * on its own: only that Host instance ending (the run is then
+   * outcome_unknown) does.
    */
   const notAccepted = (runId, error) => {
     const own = runs.get(runId);
-    if (own && own.last === null && error.code === "goose_dev_host_unknown_run") {
-      runs.delete(runId);
-      return refuse("goose_dev_start_not_accepted", "The Host never started that run; you can run again");
+    if (own && own.last === null && !own.lost && error.code === "goose_dev_host_unknown_run") {
+      return Object.assign(refuse("goose_dev_start_unconfirmed",
+        "The Host does not know this run yet; the start may still be in progress. Read it again before starting another"),
+      { run_id: runId });
     }
     return error;
   };
