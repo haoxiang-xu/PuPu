@@ -76,7 +76,8 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
       {error && <div data-testid="goose-dev-error" style={{ ...problemStyle(isDark), marginTop: 6 }}>{error.code}: {error.message}</div>}
       {runId && !run && (
         <div data-testid="goose-dev-start-unconfirmed" style={{ ...note(isDark), marginTop: 6 }}>
-          The Host may have started this run ({runId}); it is being read. Run stays off until it is.
+          The Host may have started this run ({runId}); it is being read. Run stays off, for every Agent, until the Host
+          reports it or the Host stops. If it never shows up, quit and reopen PuPu to clear it.
         </div>
       )}
       {runId && (stalled || (error && live)) && (

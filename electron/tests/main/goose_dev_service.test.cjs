@@ -416,6 +416,9 @@ describe("goose dev service when the Host exits during a run", () => {
     const b = await service.startBuilderRun({ ...startCmd, resource_id: "agent-b", request_id: "req-b" }).catch((e) => e);
     expect(b.code).toBe("goose_dev_other_start_unconfirmed");
     expect(b.run_id).toBeUndefined();
+    // The other Agent is told how long Run stays off and how to clear it.
+    expect(b.message).toMatch(/until the Host reports it or stops/);
+    expect(b.message).toMatch(/quit and reopen PuPu/);
     docId = "agent-a";
     const again = await service.startBuilderRun({ ...startCmd, resource_id: "agent-a", request_id: "req-a2" }).catch((e) => e);
     expect(again).toMatchObject({ code: "goose_dev_start_unconfirmed", run_id: a.run_id });

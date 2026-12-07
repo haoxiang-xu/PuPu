@@ -103,6 +103,22 @@ test("a refusal shows the Host's detail, including any manual step", async () =>
   expect(screen.getByTestId("goose-dev-refusal-detail").textContent).toMatch(/children\.json\.unresolved.*Manual step/);
 });
 
+test("an unconfirmed start says Run stays off until the Host reports it or stops, and how to clear it", async () => {
+  const unconfirmed = Object.assign(new Error("The Host may have started this run"), { code: "goose_dev_start_unconfirmed", runId: "run-u" });
+  const d = deps({
+    start: jest.fn(async () => { throw unconfirmed; }),
+    poll: jest.fn(async () => { throw Object.assign(new Error("not yet"), { code: "goose_dev_start_unconfirmed", runId: "run-u" }); }),
+  });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  const note = await screen.findByTestId("goose-dev-start-unconfirmed");
+  expect(note.textContent).toMatch(/run-u/);
+  expect(note.textContent).toMatch(/for every Agent, until the Host\s+reports it or the Host stops/);
+  expect(note.textContent).toMatch(/quit and reopen PuPu/);
+  expect(screen.getByTestId("goose-dev-run").disabled).toBe(true);
+});
+
 test("a run whose Host exited is shown as unknown with the Host's reason, and polling stops", async () => {
   const live = { run_id: "run-h", status: "running", refusal: null, pending: null, output: null, invocations: [] };
   const lost = { ...live, status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost",

@@ -238,7 +238,7 @@ const createGooseDevService = (deps = {}) => {
             "The previous start was not confirmed; read that run before starting another"), { run_id: id });
         }
         throw refuse("goose_dev_other_start_unconfirmed",
-          "Another Agent's Goose dev start is not confirmed yet; open that Agent's Run panel to read it");
+          "Another Agent's Goose dev start is not confirmed yet; Run stays off until the Host reports it or stops. Open that Agent's Run panel to read it, or quit and reopen PuPu to clear it");
       }
     }
     const runId = randomId("run");
