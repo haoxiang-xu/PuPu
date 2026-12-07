@@ -84,7 +84,15 @@
     "note": "Snapshots and capabilities are byte-for-byte what the Host answered (re-serialized JSON). The bootstrap token is replaced by zeros; it was a one-time loopback token of a Host that has exited. OpenBox head is the merge of PR 16 (718021b7) on claude/openbox-c1-host-baseline; cargo reported the debug Host binary fresh for that checkout (no rebuild needed: the merged tree equals the reviewed tree). The Builder actual run passed 18/18, offline (loopback fixture provider), under supervise_batch.py with cleanup confirmed_empty.",
     "openbox_repo_head": "718021b71d67583974f7bf0e902035db08cfb4cb",
     "producer": "OpenBox Host --dev-goose (actual process) with official Goose v1.61.1, recorded by apps/openbox-host/tests/goose_dev_builder_actual.py",
-    "repo_dirty": false
+    "repo_dirty": false,
+    "supplement": {
+      "runs_appended": 2,
+      "why": "The Builder cases cannot produce outcome_unknown or a Goose process_state of unknown. These snapshots come from the S2 actual run (no-reply case) recorded for PR 16.",
+      "producer": "apps/openbox-host/tests/goose_dev_goose_actual.py (S2, 30/30)",
+      "openbox_repo_head": "7d2a84b4e4d5e720eb18a350296e31f643cf90f3",
+      "host_binary_sha256": "e8b2076747c828cd0f01935d2f32f140555a74e1132042beab7430cefec12a97",
+      "note": "Same Host binary as the main samples (7d2a84b..718021b7 changed only docs); evidence committed in OpenBox docs/evidence/goose-522-s4/head-7d2a84b/s2.json. Selected: every S2 snapshot whose status is outcome_unknown or whose goose.process_state is unknown, unchanged."
+    }
   },
   "runs": [
     {
@@ -3724,6 +3732,66 @@
       "schema": "openbox.goose_dev.run.v1",
       "session_id": "sess-midturn",
       "status": "refused"
+    },
+    {
+      "attempt_id": "9ec19c07d20db7a0491a53d0b1c45ce0",
+      "goose": {
+        "pid": 64112,
+        "process_group": 64112,
+        "process_state": "unknown",
+        "session_id": "20261206_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "this turn never gets an answer"
+        },
+        {
+          "role": "assistant",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-no-reply-1",
+      "run_id": "run-no-reply-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-no-reply",
+      "status": "running"
+    },
+    {
+      "attempt_id": "9ec19c07d20db7a0491a53d0b1c45ce0",
+      "goose": {
+        "pid": 64112,
+        "process_group": 64112,
+        "process_state": "exited",
+        "session_id": "20261206_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "this turn never gets an answer"
+        },
+        {
+          "role": "assistant",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-no-reply-1",
+      "run_id": "run-no-reply-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-no-reply",
+      "status": "outcome_unknown"
     }
   ]
 }

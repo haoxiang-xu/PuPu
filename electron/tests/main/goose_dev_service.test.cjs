@@ -40,7 +40,8 @@ describe("goose dev validators accept the actual Host's replies", () => {
 
   test("the samples cover the states the panel draws", () => {
     const statuses = new Set(samples.runs.map((r) => r.status));
-    for (const s of ["starting", "running", "waiting", "completed", "refused"]) expect(statuses.has(s)).toBe(true);
+    for (const s of ["starting", "running", "waiting", "completed", "refused", "outcome_unknown"]) expect(statuses.has(s)).toBe(true);
+    expect(samples.runs.some((r) => r.goose.process_state === "unknown")).toBe(true);
     expect(samples.runs.some((r) => r.pending)).toBe(true);
     expect(samples.runs.some((r) => r.invocations.length > 0)).toBe(true);
   });
