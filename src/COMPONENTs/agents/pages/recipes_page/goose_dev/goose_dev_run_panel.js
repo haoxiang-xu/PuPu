@@ -38,6 +38,7 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
   const pending = run && run.pending;
   const endOk = end_returns_message(session.document);
   const unknownPending = run && run.status === "outcome_unknown" && unknownAcknowledged !== run.run_id;
+  const recovered = (run && run.host_recovered_unknown) || devStatus.recovered_unknown || [];
   const blocked = busy || live || !text.trim() || !endOk || unknownPending;
   return (
     <Region isDark={isDark} testid="goose-dev-run-panel" style={{ marginTop: 8 }}>
@@ -83,14 +84,31 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
       )}
       {unknownPending && (
         <div data-testid="goose-dev-unknown" style={{ ...problemStyle(isDark), marginTop: 6 }}>
-          The result of this run is unknown: Goose did not answer, so it may or may not have
-          finished, and a tool may or may not have taken effect. That Goose process was stopped.
-          Check the dev workspace before running again.
+          {run.host_lost ? (
+            <>
+              {run.host_lost.message}
+              {run.host_lost.detail && (
+                <div data-testid="goose-dev-host-lost-detail" style={{ marginTop: 4, whiteSpace: "pre-wrap" }}>{run.host_lost.detail}</div>
+              )}
+            </>
+          ) : (
+            <>
+              The result of this run is unknown: Goose did not answer, so it may or may not have
+              finished, and a tool may or may not have taken effect. That Goose process was stopped.
+              Check the dev workspace before running again.
+            </>
+          )}
           <div style={{ marginTop: 4 }}>
             <button data-testid="goose-dev-unknown-ack" type="button" style={button(isDark, false)} onClick={() => setUnknownAcknowledged(run.run_id)}>
               I checked, allow a new run
             </button>
           </div>
+        </div>
+      )}
+      {recovered.length > 0 && (
+        <div data-testid="goose-dev-recovered-unknown" style={{ ...problemStyle(isDark), marginTop: 6 }}>
+          The previous OpenBox Host stopped with {recovered.length} tool call{recovered.length === 1 ? "" : "s"} whose
+          outcome is unknown ({recovered.join(", ")}). Check the dev workspace.
         </div>
       )}
       {pending && (

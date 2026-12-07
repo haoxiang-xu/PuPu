@@ -7,7 +7,11 @@
 //   * reads the saved Agent draft and its digest from the Skeleton store itself;
 //   * writes the engine binding record for that draft;
 //   * starts runs only in its own dev session and answers only runs it started;
-//   * validates every Host reply with the strict S0 validators before using it.
+//   * validates every Host reply with the strict S0 validators before using it;
+//   * starts the Host only for status and a new run. Poll, answer and Stop go
+//     to the Host instance that started the run; when that Host has exited,
+//     Main does not start another one for them: the run is reported as
+//     outcome_unknown, because nobody can say what Goose or a tool still did.
 // The Host's dev-API token and endpoint never leave Main.
 
 const crypto = require("crypto");
@@ -16,6 +20,8 @@ const { DEV_PROFILE_ID, readDevSwitch } = require("./config");
 const { createHostProcess } = require("./host_process");
 const { createBindingStore } = require("./bindings");
 const { checkCapabilities, checkRun } = require("./validate");
+
+const TERMINAL = new Set(["completed", "failed", "cancelled", "refused", "outcome_unknown"]);
 
 const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -36,26 +42,70 @@ const randomId = (prefix) => `${prefix}-${crypto.randomBytes(12).toString("hex")
 const createGooseDevService = (deps = {}) => {
   const devSwitch = (deps.readSwitch || readDevSwitch)();
   const fetchImpl = deps.fetchImpl || ((...args) => fetch(...args));
-  const runs = new Map(); // run_id -> {resource_id, request_id, attempt_id}
+  // run_id -> {resource_id, request_id, attempt_id, instance, last, lost}
+  const runs = new Map();
   let host = null;
   let sessionId = null;
+  let sessionInstance = 0; // the Host instance sessionId belongs to
+
+  const hostLost = (info) => {
+    const how = info.stopping
+      ? "PuPu stopped the OpenBox Host"
+      : `The OpenBox Host exited (${info.signal ? `signal ${info.signal}` : `code ${info.code}`})`;
+    return {
+      code: "goose_dev_host_lost",
+      message: `${how} while this run was in progress. Goose was stopped with it, so the result is unknown: ` +
+        "the run may or may not have finished, and a tool may or may not have taken effect. " +
+        "Check the dev workspace before running again.",
+      detail: info.reason ? `${info.reason} (log: ${info.log})` : `log: ${info.log}`,
+    };
+  };
+
+  // Every run the exited Host held that had not ended becomes outcome_unknown.
+  const markLost = (instance, lost) => {
+    for (const own of runs.values()) {
+      if (own.instance === instance && !own.lost && !TERMINAL.has(own.last.status)) own.lost = lost;
+    }
+  };
+
+  // instance -> what Main heard when that Host exited (onExit), for runs read later.
+  const exits = new Map();
+  const lostFor = (instance) => exits.get(instance) ||
+    hostLost({ stopping: false, code: null, signal: null, reason: "", log: path.join(devSwitch.config.profile_root, "host.stderr.log") });
+
+  const lostRun = (own) => ({ ...own.last, status: "outcome_unknown", pending: null, host_lost: own.lost });
 
   const enabled = () => devSwitch.enabled === true;
   const requireEnabled = () => {
     if (!enabled()) throw refuse("goose_dev_disabled", "Goose dev mode is off");
   };
 
+  /** Only status and a new run may start the Host. */
   const ensureHost = async () => {
     requireEnabled();
-    if (!host) host = (deps.createHost || createHostProcess)(devSwitch.config);
+    if (!host) {
+      host = (deps.createHost || createHostProcess)(devSwitch.config);
+      host.onExit((info) => {
+        exits.set(info.instance, hostLost(info));
+        markLost(info.instance, exits.get(info.instance));
+      });
+    }
     await host.start();
-    // One dev session per Host generation (the Host serves one session).
-    if (!sessionId) sessionId = randomId("pupu-dev");
+    // One dev session per Host instance (the Host serves one session).
+    if (sessionInstance !== host.instance()) {
+      sessionId = randomId("pupu-dev");
+      sessionInstance = host.instance();
+    }
     return host;
   };
 
-  const post = async (route, body) => {
-    const h = await ensureHost();
+  /** Tool calls a previous Host left with an unknown outcome (its bootstrap). */
+  const recoveredUnknown = () => {
+    const boot = host && host.boot();
+    return boot && Array.isArray(boot.recovered_unknown) ? boot.recovered_unknown : [];
+  };
+
+  const post = async (route, body, h) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
@@ -104,8 +154,9 @@ const createGooseDevService = (deps = {}) => {
   /** Never starts the Host while off; reads capabilities when on. */
   const status = async () => {
     if (!enabled()) return { enabled: false, reason: devSwitch.reason };
-    const caps = checkCapabilities(await post("capabilities", {}));
+    const caps = checkCapabilities(await post("capabilities", {}, await ensureHost()));
     return {
+      recovered_unknown: recoveredUnknown(),
       enabled: true,
       capabilities: {
         goose: caps.goose,
@@ -117,8 +168,8 @@ const createGooseDevService = (deps = {}) => {
     };
   };
 
-  const pinnedGoose = async () => {
-    const caps = checkCapabilities(await post("capabilities", {}));
+  const pinnedGoose = async (h) => {
+    const caps = checkCapabilities(await post("capabilities", {}, h));
     if (!caps.goose.verified) throw refuse("goose_dev_goose_unverified", "The Goose binary does not match the pinned digest");
     return caps.goose.binary_sha256;
   };
@@ -128,7 +179,7 @@ const createGooseDevService = (deps = {}) => {
     if (!closed(command, ["resource_id", "expected_edit_token", "request_id", "inputs"]) || !ID.test(command.resource_id) ||
       typeof command.expected_edit_token !== "string" || !command.expected_edit_token || !ID.test(command.request_id) ||
       !isRecord(command.inputs) || Buffer.byteLength(JSON.stringify(command.inputs), "utf8") > MAX_INPUT_BYTES) throw invalid();
-    await ensureHost();
+    const h = await ensureHost();
     const resource = await deps.readSkeletonResource(command.resource_id);
     if (!isRecord(resource) || resource.id !== command.resource_id || resource.kind !== "agent" || !isRecord(resource.document)) {
       throw refuse("goose_dev_not_agent", "Only a saved Agent can run on Goose in dev mode");
@@ -138,7 +189,7 @@ const createGooseDevService = (deps = {}) => {
     }
     // The record names the Goose artifact the Host verified (capabilities).
     const bindings = (deps.createBindingStore || createBindingStore)(devSwitch.config.profile_root, {
-      gooseBinarySha256: await pinnedGoose(),
+      gooseBinarySha256: await pinnedGoose(h),
     });
     const { record } = bindings.bindSavedDraft({
       resourceId: resource.id,
@@ -146,6 +197,7 @@ const createGooseDevService = (deps = {}) => {
       document: resource.document,
     });
     const runId = randomId("run");
+    const instance = h.instance();
     const reply = await post("start", {
       schema: "openbox.goose_dev.start.v1",
       profile_id: DEV_PROFILE_ID,
@@ -161,10 +213,14 @@ const createGooseDevService = (deps = {}) => {
         engine_binding: record,
         inputs: command.inputs,
       },
-    });
+    }, h);
     const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: command.request_id });
-    runs.set(runId, { resource_id: resource.id, request_id: command.request_id, attempt_id: run.attempt_id });
-    return run;
+    const own = { resource_id: resource.id, request_id: command.request_id, attempt_id: run.attempt_id, instance, last: run, lost: null };
+    runs.set(runId, own);
+    // The Host may have exited between its reply and now.
+    if (h.instance() !== instance) markLost(instance, lostFor(instance));
+    const recovered = recoveredUnknown();
+    return own.lost ? lostRun(own) : recovered.length ? { ...run, host_recovered_unknown: recovered } : run;
   };
 
   const owned = (runId) => {
@@ -172,12 +228,38 @@ const createGooseDevService = (deps = {}) => {
     return runs.get(runId);
   };
 
+  /**
+   * The Host instance that started this run, or null when it is gone (the
+   * run is then marked lost). Never starts a Host.
+   */
+  const runHost = (own) => {
+    if (own.lost) return null;
+    if (!host || host.instance() !== own.instance) {
+      if (!TERMINAL.has(own.last.status)) {
+        own.lost = lostFor(own.instance);
+      }
+      return null;
+    }
+    return host;
+  };
+
+  const settle = (own, runId, reply) => {
+    const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: own.request_id, attempt_id: own.attempt_id });
+    own.last = run;
+    return run;
+  };
+
+  /** A run whose Host is gone: its last state, as outcome_unknown if it had not ended. */
+  const afterHost = (own) => (own.lost ? lostRun(own) : own.last);
+
   const poll = async (command) => {
     requireEnabled();
     if (!closed(command, ["run_id"])) throw invalid();
     const own = owned(command.run_id);
-    const reply = await post("poll", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id });
-    return checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id, request_id: own.request_id, attempt_id: own.attempt_id });
+    const h = runHost(own);
+    if (!h) return afterHost(own);
+    const reply = await post("poll", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, h);
+    return settle(own, command.run_id, reply);
   };
 
   const respond = async (command) => {
@@ -188,6 +270,8 @@ const createGooseDevService = (deps = {}) => {
     // Answer exactly the pending interaction Main just read for this run, with
     // the arguments digest the Host showed for it.
     const current = await poll({ run_id: command.run_id });
+    const h = runHost(own);
+    if (!h) return afterHost(own);
     if (!current.pending || current.pending.interaction_id !== command.interaction_id) {
       throw refuse("goose_dev_interaction_gone", "That approval is no longer pending");
     }
@@ -200,16 +284,18 @@ const createGooseDevService = (deps = {}) => {
       interaction_id: command.interaction_id,
       arguments_sha256: current.pending.arguments_sha256,
       decision: command.decision,
-    });
-    return checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id, request_id: own.request_id, attempt_id: own.attempt_id });
+    }, h);
+    return settle(own, command.run_id, reply);
   };
 
   const cancel = async (command) => {
     requireEnabled();
     if (!closed(command, ["run_id"])) throw invalid();
     const own = owned(command.run_id);
-    const reply = await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id });
-    return checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id, request_id: own.request_id, attempt_id: own.attempt_id });
+    const h = runHost(own);
+    if (!h) return afterHost(own); // nothing left to stop: that Host and its Goose are gone
+    const reply = await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, h);
+    return settle(own, command.run_id, reply);
   };
 
   /** Orderly Host stop (awaitable). A no-op when dev mode is off or never used. */

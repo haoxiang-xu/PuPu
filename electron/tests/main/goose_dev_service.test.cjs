@@ -141,7 +141,10 @@ describe("goose dev service", () => {
 
   const onService = (replies, resource) => {
     const requests = [];
-    const host = { start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), signalStop: () => "signalled", stop: async () => "exited" };
+    const host = {
+      start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), signalStop: () => "signalled", stop: async () => "exited",
+      instance: () => 1, boot: () => ({ recovered_unknown: [] }), onExit: () => () => {},
+    };
     const bound = [];
     const service = createGooseDevService({
       readSwitch: () => ({ enabled: true, config: devConfig() }),
@@ -217,6 +220,120 @@ describe("goose dev service", () => {
     }, resource);
     await expect(service.startBuilderRun({ resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: {} }))
       .rejects.toMatchObject({ code: "goose_dev_protocol_error" });
+  });
+});
+
+describe("goose dev service when the Host exits during a run", () => {
+  // A Host fake with the real lifecycle surface: each start after an exit is a
+  // new instance, and a running Host's exit is reported to onExit listeners.
+  const lifecycle = (replies, resource, { recovered = [] } = {}) => {
+    const requests = [];
+    const starts = [];
+    const listeners = new Set();
+    let instance = 0;
+    let running = false;
+    const host = {
+      start: async () => { if (!running) { running = true; instance += 1; starts.push(instance); } return {}; },
+      endpoint: () => (running ? "http://127.0.0.1:5555" : null),
+      token: () => "t".repeat(32),
+      instance: () => (running ? instance : 0),
+      boot: () => (running ? { recovered_unknown: recovered } : null),
+      onExit: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
+      signalStop: () => "signalled",
+      stop: async () => "exited",
+    };
+    const exit = (info = {}) => {
+      const was = instance;
+      running = false;
+      for (const fn of listeners) fn({ instance: was, code: 101, signal: null, stopping: false, reason: "thread 'main' panicked", log: "/p/host.stderr.log", ...info });
+    };
+    const service = createGooseDevService({
+      readSwitch: () => ({ enabled: true, config: devConfig() }),
+      createHost: () => host,
+      createBindingStore: () => ({ bindSavedDraft: () => ({ record: { schema: "pupu.goose_dev.engine_binding.v1" } }) }),
+      readSkeletonResource: async () => resource,
+      fetchImpl: async (url, init) => {
+        if (!running) throw new Error("connection refused");
+        const route = url.split("/").pop();
+        const body = JSON.parse(init.body);
+        requests.push({ route, body });
+        return { ok: true, status: 200, json: async () => replies[route](body) };
+      },
+    });
+    return { service, requests, starts, exit, crashQuietly: () => { running = false; } };
+  };
+  const resource = { id: "goose-dev-copy", kind: "agent", edit_token: "tok-1", draft_digest: "b".repeat(64), document: {} };
+  const running = samples.runs.find((r) => r.status === "running");
+  const waiting = samples.runs.find((r) => r.status === "waiting" && r.pending);
+  const asRun = (template, body) => ({ ...clone(template), profile_id: body.profile_id, session_id: body.session_id, run_id: body.run_id, request_id: body.request_id || "req-1" });
+  const startCmd = { resource_id: "goose-dev-copy", expected_edit_token: "tok-1", request_id: "req-1", inputs: { text: "hi" } };
+
+  test("the run becomes outcome_unknown with the Host's reason; poll, answer and Stop start no new Host", async () => {
+    const { service, requests, starts, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(waiting, body),
+      poll: (body) => asRun(waiting, body),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    expect(run.status).toBe("waiting");
+    expect(starts).toEqual([1]);
+    exit();
+    const sent = requests.length;
+    const polled = await service.poll({ run_id: run.run_id });
+    expect(polled.status).toBe("outcome_unknown");
+    expect(polled.pending).toBe(null);
+    expect(polled.run_id).toBe(run.run_id);
+    expect(polled.host_lost.code).toBe("goose_dev_host_lost");
+    expect(polled.host_lost.message).toContain("result is unknown");
+    expect(polled.host_lost.detail).toContain("panicked");
+    expect(polled.host_lost.detail).toContain("/p/host.stderr.log");
+    await expect(service.respond({ run_id: run.run_id, interaction_id: waiting.pending.interaction_id, decision: "approve" }))
+      .resolves.toMatchObject({ status: "outcome_unknown" });
+    await expect(service.cancel({ run_id: run.run_id })).resolves.toMatchObject({ status: "outcome_unknown" });
+    expect(starts).toEqual([1]);
+    expect(requests.length).toBe(sent);
+  });
+
+  test("a Host that is gone without an exit notice is not restarted for an old run", async () => {
+    const { service, requests, starts, crashQuietly } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    crashQuietly();
+    const sent = requests.length;
+    await expect(service.poll({ run_id: run.run_id })).resolves.toMatchObject({ status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost" } });
+    expect(starts).toEqual([1]);
+    expect(requests.length).toBe(sent);
+  });
+
+  test("a run that had ended keeps its result after the Host exits", async () => {
+    const completed = samples.runs.find((r) => r.status === "completed");
+    const { service, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(completed, body),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    exit();
+    const after = await service.poll({ run_id: run.run_id });
+    expect(after.status).toBe("completed");
+    expect(after.host_lost).toBeUndefined();
+  });
+
+  test("a new run starts a new Host and a new dev session, and shows what the old Host left unknown", async () => {
+    const { service, requests, starts, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+    }, resource, { recovered: ["inv-left-1"] });
+    const first = await service.startBuilderRun(startCmd);
+    exit();
+    const second = await service.startBuilderRun({ ...startCmd, request_id: "req-2" });
+    expect(starts).toEqual([1, 2]);
+    const sessions = requests.filter((r) => r.route === "start").map((r) => r.body.session_id);
+    expect(sessions[0]).not.toBe(sessions[1]);
+    expect(second.host_recovered_unknown).toEqual(["inv-left-1"]);
+    await expect(service.poll({ run_id: first.run_id })).resolves.toMatchObject({ status: "outcome_unknown" });
+    await expect(service.status()).resolves.toMatchObject({ enabled: true, recovered_unknown: ["inv-left-1"] });
   });
 });
 
@@ -317,5 +434,72 @@ describe("goose dev Host start failure", () => {
     expect(error.code).toBe("goose_dev_host_unavailable");
     expect(error.message).toContain("Manual step");
     expect(error.message).toContain("host.stderr.log");
+  });
+});
+
+describe("goose dev Host process exit", () => {
+  const { EventEmitter } = require("events");
+  const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+  const crypto = require("crypto");
+  const make = () => {
+    const binary = Buffer.from("host");
+    const config = { ...devConfig(), host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+    const children = [];
+    const host = createHostProcess(config, {
+      spawn: () => {
+        const child = new EventEmitter();
+        child.stdout = new EventEmitter();
+        child.stdout.setEncoding = () => {};
+        child.pid = 424242 + children.length;
+        child.kill = () => {};
+        children.push(child);
+        return child;
+      },
+      readFile: (f) => (f === config.host_binary ? binary : "Error: boom\n"),
+      writeFile: () => {},
+      mkdir: () => {},
+      openLog: () => 99,
+    });
+    const boot = () => {
+      const b = clone(samples.bootstrap);
+      b.token = "t".repeat(32);
+      children[children.length - 1].stdout.emit("data", `${JSON.stringify(b)}\n`);
+    };
+    return { host, children, boot };
+  };
+
+  test("a running Host's exit reaches onExit once, with its instance; the next start is a new instance", async () => {
+    const { host, children, boot } = make();
+    const heard = [];
+    host.onExit((info) => heard.push(info));
+    const first = host.start();
+    boot();
+    await first;
+    expect(host.instance()).toBe(1);
+    children[0].emit("exit", null, "SIGKILL");
+    expect(host.phase()).toBe("stopped");
+    expect(host.instance()).toBe(0);
+    expect(heard).toEqual([expect.objectContaining({ instance: 1, signal: "SIGKILL", stopping: false, reason: "Error: boom" })]);
+    const second = host.start();
+    boot();
+    await second;
+    expect(host.instance()).toBe(2);
+  });
+
+  test("an orderly stop is reported as stopping; a Host that never started reports nothing", async () => {
+    const { host, children, boot } = make();
+    const heard = [];
+    host.onExit((info) => heard.push(info));
+    const started = host.start();
+    boot();
+    await started;
+    const stopped = host.stop();
+    children[0].emit("exit", 0, null);
+    await expect(stopped).resolves.toBe("exited");
+    expect(heard).toEqual([expect.objectContaining({ instance: 1, stopping: true })]);
+    const failed = host.start();
+    children[1].emit("exit", 1, null);
+    await expect(failed).rejects.toMatchObject({ code: "goose_dev_host_unavailable" });
+    expect(heard).toHaveLength(1);
   });
 });

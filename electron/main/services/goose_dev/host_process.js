@@ -7,6 +7,11 @@
 // (it never crosses IPC), and stops the Host on app quit: SIGTERM (orderly
 // stop: Goose turn cancelled, gateway token revoked, Goose and workers
 // stopped), then SIGKILL of its process group if it does not exit.
+//
+// Each successful start is one Host instance (a counter Main keeps). When a
+// running Host exits, whether it crashed or was stopped, the `onExit`
+// listeners hear it once, with the instance number and the Host's last
+// stderr line, so Main can mark the runs that Host held.
 
 const childProcess = require("child_process");
 const crypto = require("crypto");
@@ -46,6 +51,12 @@ const createHostProcess = (config, deps = {}) => {
   const mkdir = deps.mkdir || ((dir) => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }));
   const openLog = deps.openLog || ((file) => fs.openSync(file, "a", 0o600));
   let state = { phase: "stopped", child: null, boot: null, starting: null };
+  let instance = 0;
+  const exitListeners = new Set();
+  const onExit = (listener) => {
+    exitListeners.add(listener);
+    return () => exitListeners.delete(listener);
+  };
 
   const start = () => {
     if (state.phase === "running") return Promise.resolve(state.boot);
@@ -77,6 +88,7 @@ const createHostProcess = (config, deps = {}) => {
       state.child = child;
       let buffered = "";
       let settled = false;
+      let runningInstance = 0; // set once this child's bootstrap was accepted
       const done = (error, boot) => {
         if (settled) return;
         settled = true;
@@ -86,6 +98,8 @@ const createHostProcess = (config, deps = {}) => {
           try { process.kill(-child.pid, "SIGKILL"); } catch { /* already gone */ }
           reject(error);
         } else {
+          instance += 1;
+          runningInstance = instance;
           state = { phase: "running", child, boot, starting: null };
           resolve(boot);
         }
@@ -107,11 +121,18 @@ const createHostProcess = (config, deps = {}) => {
         }
       });
       child.on("error", () => done(refusal("goose_dev_host_unavailable", "OpenBox Host could not be started")));
-      child.on("exit", () => {
+      child.on("exit", (code, signal) => {
         const reason = lastStartError(logFile, readFile);
         done(refusal("goose_dev_host_unavailable",
           reason ? `OpenBox Host stopped during start: ${reason} (log: ${logFile})` : `OpenBox Host exited during start (log: ${logFile})`));
+        const stopping = state.child === child && state.phase === "stopping";
         if (state.child === child) state = { phase: "stopped", child: null, boot: null, starting: null };
+        if (runningInstance) {
+          const info = { instance: runningInstance, code, signal, stopping, reason, log: logFile };
+          for (const listener of exitListeners) {
+            try { listener(info); } catch { /* a listener must not break the others */ }
+          }
+        }
       });
     });
     return state.starting;
@@ -159,6 +180,10 @@ const createHostProcess = (config, deps = {}) => {
     endpoint: () => (state.phase === "running" ? state.boot.endpoint : null),
     token: () => (state.phase === "running" ? state.boot.token : null),
     phase: () => state.phase,
+    /** The running instance's number (1, 2, ...), or 0 when no Host is running. */
+    instance: () => (state.phase === "running" ? instance : 0),
+    boot: () => (state.phase === "running" ? state.boot : null),
+    onExit,
   };
 };
 

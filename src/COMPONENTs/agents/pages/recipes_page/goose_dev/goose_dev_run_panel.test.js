@@ -102,3 +102,26 @@ test("a refusal shows the Host's detail, including any manual step", async () =>
   await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
   expect(screen.getByTestId("goose-dev-refusal-detail").textContent).toMatch(/children\.json\.unresolved.*Manual step/);
 });
+
+test("a run whose Host exited is shown as unknown with the Host's reason, and polling stops", async () => {
+  const live = { run_id: "run-h", status: "running", refusal: null, pending: null, output: null, invocations: [] };
+  const lost = { ...live, status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost",
+    message: "The OpenBox Host exited (code 101) while this run was in progress. Goose was stopped with it, so the result is unknown.",
+    detail: "thread 'main' panicked (log: /p/host.stderr.log)" } };
+  const d = deps({ start: jest.fn(async () => live), poll: jest.fn(async () => lost) });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  await waitFor(() => expect(screen.getByTestId("goose-dev-unknown").textContent).toMatch(/OpenBox Host exited/), { timeout: 3000 });
+  expect(screen.getByTestId("goose-dev-host-lost-detail").textContent).toMatch(/host\.stderr\.log/);
+  expect(screen.queryByTestId("goose-dev-error")).toBe(null);
+  expect(screen.getByTestId("goose-dev-run").disabled).toBe(true);
+  await new Promise((r) => setTimeout(r, 1300));
+  expect(d.poll).toHaveBeenCalledTimes(1);
+});
+
+test("tool calls a previous Host left unknown are listed", async () => {
+  const d = deps({ status: jest.fn(async () => ({ enabled: true, recovered_unknown: ["inv-left-1"] })) });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  expect((await screen.findByTestId("goose-dev-recovered-unknown")).textContent).toMatch(/1 tool call whose[\s\S]*inv-left-1/);
+});
