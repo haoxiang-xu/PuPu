@@ -3,6 +3,7 @@ import { ConfigContext } from "../../CONTAINERs/config/context";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { RAIL_KIND } from "./rail_entries";
+import { RoomAvatar } from "../rooms/room_atoms";
 
 /**
  * ProviderRail — the left strip of the Model Providers page (#204, design B1).
@@ -42,8 +43,14 @@ const RailCaption = ({ children }) => {
   );
 };
 
+/* An agent's face at the rail's icon size, as the Chats list draws a room. */
+const AgentFace = ({ agent }) => (
+  <RoomAvatar member={{ kind: "agent", member_id: agent?.agent_id, avatar: agent?.avatar }} size={16} dot={false} />
+);
+
 const RailRow = ({ entry, selected, onSelect, label }) => {
   const isAction = entry.kind === RAIL_KIND.ADD_CUSTOM;
+  const isAgent = entry.kind === RAIL_KIND.AGENT;
   return (
     <div
       data-testid={`provider-rail-row-${entry.id}`}
@@ -53,7 +60,8 @@ const RailRow = ({ entry, selected, onSelect, label }) => {
       }
     >
       <Button
-        prefix_icon={entry.icon}
+        prefix_icon={isAgent ? undefined : entry.icon}
+        prefix={isAgent ? <AgentFace agent={entry.agent} /> : undefined}
         label={label}
         onClick={() => onSelect(entry.id)}
         ariaLabel={label}
@@ -100,8 +108,14 @@ export const ProviderRail = ({ entries, selectedId, onSelect }) => {
   const { t } = useTranslation();
 
   const providers = entries.filter(
-    (e) => e.kind !== RAIL_KIND.CUSTOM && e.kind !== RAIL_KIND.ADD_CUSTOM,
+    (e) =>
+      e.kind !== RAIL_KIND.CUSTOM &&
+      e.kind !== RAIL_KIND.ADD_CUSTOM &&
+      e.kind !== RAIL_KIND.AGENT,
   );
+  /* Agents paired for rooms (#556): their own group, last. Not providers,
+     so they never reach the model picker. */
+  const agents = entries.filter((e) => e.kind === RAIL_KIND.AGENT);
   const custom = entries.filter(
     (e) => e.kind === RAIL_KIND.CUSTOM || e.kind === RAIL_KIND.ADD_CUSTOM,
   );
@@ -153,6 +167,20 @@ export const ProviderRail = ({ entries, selectedId, onSelect }) => {
                   ? t("model_providers.custom.add")
                   : entry.title
               }
+            />
+          ))}
+        </>
+      )}
+      {agents.length > 0 && (
+        <>
+          <RailCaption>{t("model_providers.page.rail_agents")}</RailCaption>
+          {agents.map((entry) => (
+            <RailRow
+              key={entry.id}
+              entry={entry}
+              selected={entry.id === selectedId}
+              onSelect={onSelect}
+              label={entry.title}
             />
           ))}
         </>

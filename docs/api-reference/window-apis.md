@@ -198,6 +198,18 @@ Source: `electron/preload/bridges/chat_storage_bridge.js`
 
 ---
 
+## window.roomAPI
+
+Multi-participant rooms (#556), backed by the `room:*` channels. All methods return Promises and reject with an `Error` carrying a stable `code` (for example `unknown_field`, `display_name_taken`, `agent_bridge_disabled`).
+
+| Method | Purpose |
+|--------|---------|
+| `listRooms()` / `createRoom({ name, owner_display_name? })` / `renameRoom(roomId, name)` / `deleteRoom(roomId)` | Room lifecycle |
+| `listMembers(roomId)` / `addMember(roomId, member)` / `updateMember(roomId, memberId, changes)` / `removeMember(roomId, memberId)` / `revokeMemberAccess(roomId, memberId)` | Membership |
+| `issueInvite(roomId, memberId, { ttl_ms? })` / `listInvites(roomId)` / `revokeInvite(roomId, inviteId)` | Agent pairing; the code is single-use and short-lived |
+| `postMessage(roomId, { client_message_id, text, kind?, reply_to?, mentions? })` / `readEvents(roomId, { after?, limit? })` | Transcript (owner is always the sender) |
+| `getBridgeStatus()` / `setBridgeEnabled(enabled)` | Local Agent Bridge control |
+
 ## window.__pupuTestBridge
 
 Source: `electron/preload/test_bridge_preload.js`

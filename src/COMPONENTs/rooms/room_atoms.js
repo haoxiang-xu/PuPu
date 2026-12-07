@@ -1,0 +1,289 @@
+import { useContext } from "react";
+import { ConfigContext } from "../../CONTAINERs/config/context";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import {
+  CONTROL_RADIUS,
+  fill,
+  hairline,
+  muted,
+  statusColor,
+  text as textColor,
+} from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
+import { renderFluentEmoji } from "../emoji/fluent_emoji";
+import { LineFace } from "./room_line_face";
+
+/* Shared pieces of the chat room view (#556, layout A "conversation"). Radii
+   come from the shared tiers only: controls and tags CONTROL_RADIUS, an
+   agent's square avatar NODE_ICON_RADIUS (the canvas's node icon), a person
+   and a dot a pill. */
+
+export const PILL = 999;
+
+export const useRoomPalette = () => {
+  const { onThemeMode, theme } = useContext(ConfigContext) || {};
+  const isDark = onThemeMode === "dark_mode";
+  return {
+    isDark,
+    font: theme?.font?.fontFamily || "Jost, sans-serif",
+    text: textColor(isDark),
+    muted: muted(isDark),
+    hairline: hairline(isDark),
+    region: fill(isDark),
+    bubble: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.045)",
+    card: isDark ? "#1b1b1e" : "var(--pupu-surface, #ffffff)",
+    border: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
+    shadow: isDark ? "0 8px 28px rgba(0,0,0,0.45)" : "0 8px 28px rgba(0,0,0,0.06)",
+    accent: isDark ? "#7aa2ff" : "#3b63d8",
+    mention: isDark ? "rgba(122,162,255,0.16)" : "rgba(59,99,216,0.09)",
+    ring: isDark ? "#121212" : "#ffffff",
+  };
+};
+
+/* A slug's display name; an unknown platform shows as it was declared. */
+const PLATFORM_LABELS = {
+  codex: "Codex",
+  "claude-code": "Claude Code",
+  claude: "Claude",
+  goose: "Goose",
+  cursor: "Cursor",
+  gemini: "Gemini",
+  "gemini-cli": "Gemini CLI",
+  aider: "Aider",
+  opencode: "OpenCode",
+};
+/* "other" is the tag of an agent that has not said which client it is yet:
+   it has no label. */
+export const platformLabel = (slug) =>
+  slug && slug !== "other" ? PLATFORM_LABELS[slug] || slug : "";
+
+/* A steady tint per agent, from its id, so one agent keeps one colour. */
+const AGENT_TINTS = ["#4f6bed", "#d97745", "#2f9e6e", "#9b5de5", "#c2417a", "#2f8fb3", "#b08a1e"];
+const idHash = (memberId = "") => {
+  let h = 0;
+  for (let i = 0; i < memberId.length; i += 1) h = (h * 31 + memberId.charCodeAt(i)) >>> 0;
+  return h;
+};
+export const agentTint = (memberId = "") => AGENT_TINTS[idHash(memberId) % AGENT_TINTS.length];
+
+/* A member's face is a line face drawn from a seed. The stored avatar is
+   "face:<seed>" ("beam:<seed>" from the earlier beam faces reads the same);
+   an agent that has not chosen one gets the face of its id, a person shows
+   their initial until they choose. Anything else stored (an older emoji
+   pick) falls back to that default. */
+export const AVATAR_PREFIX = "face:";
+const AVATAR_PREFIXES = [AVATAR_PREFIX, "beam:"];
+export const AVATAR_CHOICE_COUNT = 18;
+/* A set of faces for a member to choose from; set 0 starts with the
+   default face, each later set ("shuffle") is new. */
+export const avatarChoices = (member, batch = 0) => {
+  const id = member?.member_id || "";
+  return Array.from({ length: AVATAR_CHOICE_COUNT }, (_, i) => {
+    if (!batch) return i === 0 ? id : `${id}#${i}`;
+    return `${id}#${batch}.${i}`;
+  });
+};
+export const memberAvatar = (member) => {
+  const stored = member?.avatar;
+  const prefix =
+    typeof stored === "string" ? AVATAR_PREFIXES.find((p) => stored.startsWith(p)) : null;
+  if (prefix) return stored.slice(prefix.length) || null;
+  if (member?.kind === "agent") return member.member_id || null;
+  return null;
+};
+
+/* How an agent can be reached, from what the member list already carries
+   (no Bridge call), in the three tiers of #556:
+   - "live" (online): its session hears every message;
+   - "idle" (away): its session is open; an @ wakes it at once, other
+     messages only if its cheap check says they need it;
+   - "away" (offline): nothing listens with a heartbeat. An @ brings it back
+     only if it set up a login waiter (which reads quietly), slowly;
+   - "unjoined": it never paired (the invite was not used, or expired).
+   People, the owner included, have no reach. */
+export const agentReach = (member) => {
+  if (member?.kind !== "agent") return null;
+  if (member.presence === "online") return "live";
+  // Away (#556): its session is open and listening, but only an @, or a
+  // message its cheap check says needs it, wakes it.
+  if (member.presence === "idle") return "idle";
+  if (member.last_seen_at == null) return "unjoined";
+  return "away";
+};
+
+/* An agent whose session is listening right now: online or away. */
+export const isListening = (reach) => reach === "live" || reach === "idle";
+
+/* Colour for a reach: online is green, away yellow; offline and never
+   joined have no tone (the quiet grey). */
+export const reachTone = (reach) => ({ live: "good", idle: "wait" }[reach] || null);
+
+const initial = (name) => {
+  const s = String(name || "").trim();
+  return s ? Array.from(s)[0].toUpperCase() : "?";
+};
+
+export const RoomAvatar = ({ member, size = 28, dot = true }) => {
+  const c = useRoomPalette();
+  const isAgent = member?.kind === "agent";
+  const reach = agentReach(member);
+  const avatar = memberAvatar(member);
+  const glyph = avatar ? <LineFace seed={avatar} size={size} /> : initial(member?.display_name);
+  return (
+    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      <div
+        aria-hidden="true"
+        style={{
+          width: size,
+          height: size,
+          borderRadius: isAgent ? NODE_ICON_RADIUS : PILL,
+          background: isAgent
+            ? agentTint(member?.member_id)
+            : c.isDark
+              ? "#3a3a40"
+              : "#e4e4e8",
+          color: isAgent ? "#fff" : c.text,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "hidden",
+          fontSize: size * 0.45,
+          lineHeight: 1,
+          fontFamily: c.font,
+          fontWeight: 500,
+          userSelect: "none",
+        }}
+      >
+        {glyph}
+      </div>
+      {isAgent && dot && (
+        /* Presence, readable at a glance: a solid green dot while it
+           is online, a solid yellow one while it is away, a hollow grey
+           ring otherwise. The avatar
+           itself never greys out. */
+        <div
+          data-testid="room-avatar-reach"
+          data-reach={reach}
+          style={{
+            position: "absolute",
+            right: -2,
+            bottom: -2,
+            width: Math.max(9, Math.round(size * 0.36)),
+            height: Math.max(9, Math.round(size * 0.36)),
+            boxSizing: "border-box",
+            borderRadius: PILL,
+            background: isListening(reach) ? statusColor(reachTone(reach), c.isDark) : c.ring,
+            border: isListening(reach) ? "none" : `2px solid ${c.isDark ? "#8a8a92" : "#9a9aa2"}`,
+            boxShadow: `0 0 0 2px ${c.ring}`,
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
+/* A room's mark in the Chats list: its members' avatars at the row's icon
+   size. One member besides the owner shows whole; two or more show the first
+   two as an overlapping pair, the front one cut out of the row by a ring in
+   the sidebar colour. The preview lists the owner last, so a room with only
+   its owner shows the owner. */
+export const RoomIconMark = ({ members = [], size = 15 }) => {
+  const others = members.filter((m) => m.role !== "owner");
+  const shown = (others.length ? others : members).slice(0, 2);
+  if (!shown.length) return null;
+  if (shown.length === 1) {
+    return <RoomAvatar member={shown[0]} size={size} dot={false} />;
+  }
+  const small = Math.round(size * 0.74);
+  return (
+    <div
+      data-testid="room-icon-mark"
+      style={{ position: "relative", width: size, height: size, flexShrink: 0 }}
+    >
+      <div style={{ position: "absolute", left: 0, top: 0 }}>
+        <RoomAvatar member={shown[0]} size={small} dot={false} />
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          right: -1,
+          bottom: -1,
+          padding: 1,
+          borderRadius: PILL,
+          background: "var(--pupu-sidebar)",
+        }}
+      >
+        <RoomAvatar member={shown[1]} size={small} dot={false} />
+      </div>
+    </div>
+  );
+};
+
+export const RoomTag = ({ children, tone }) => {
+  const c = useRoomPalette();
+  return (
+    <span
+      style={{
+        fontSize: 11,
+        lineHeight: "16px",
+        padding: "0 6px",
+        borderRadius: CONTROL_RADIUS,
+        background: c.bubble,
+        color: tone ? statusColor(tone, c.isDark) : c.muted,
+        whiteSpace: "nowrap",
+      }}
+    >
+      {children}
+    </span>
+  );
+};
+
+const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/* A message's text with each "@Name" of a mentioned member highlighted,
+   and "@all" (in English or the user's language) when it mentions anyone.
+   Agents often address someone by name without the "@", or not by name at
+   all, though the message did notify them (#556): a mentioned member the
+   text names without "@" is highlighted where it is named; one the text
+   does not name at all gets an "@Name" in front. An "@Name" of someone the
+   message did not mention stays plain: it notified nobody. Names in
+   `quietNames` (the reader's own) get no "@Name" in front. */
+export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const body = String(text ?? "");
+  const names = Array.from(new Set(mentionNames.filter(Boolean)));
+  const allTokens = names.length ? ["@all", `@${t("rooms.mention.all")}`] : [];
+  const coversAll = allTokens.some((token) => body.includes(token));
+  const bare = names.filter((n) => !body.includes(`@${n}`) && body.includes(n));
+  const missing = coversAll
+    ? []
+    : names.filter((n) => !body.includes(n) && !quietNames.includes(n));
+  const tokens = Array.from(new Set([...names.map((n) => `@${n}`), ...bare, ...allTokens]));
+  const chip = (label, key, lead = false) => (
+    <span
+      key={key}
+      data-mention-lead={lead ? "true" : undefined}
+      style={{
+        color: c.accent,
+        background: c.mention,
+        borderRadius: CONTROL_RADIUS,
+        padding: "0 3px",
+        ...(lead ? { marginRight: 4 } : null),
+      }}
+    >
+      {label}
+    </span>
+  );
+  const lead = missing.map((n, i) => chip(`@${n}`, `lead-${i}`, true));
+  if (!tokens.length) return renderFluentEmoji(body);
+  const parts = body.split(
+    new RegExp(`(${tokens.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`),
+  );
+  return [
+    ...lead,
+    ...parts.map((part, i) =>
+      tokens.includes(part) ? chip(part, i) : <span key={i}>{renderFluentEmoji(part, `p${i}`)}</span>,
+    ),
+  ];
+};

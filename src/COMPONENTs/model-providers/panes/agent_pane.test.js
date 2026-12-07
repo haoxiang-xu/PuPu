@@ -1,0 +1,185 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { AgentPane } from "./agent_pane";
+import { __resetRoomsStoreForTests } from "../../../SERVICEs/rooms_store";
+
+/* One paired agent's contact page (#556 BC-009). */
+
+const agent = (over = {}) => ({
+  agent_id: "agt_c",
+  display_name: "Codex",
+  avatar: "face:mem_c",
+  platform: "codex",
+  connected: true,
+  onboarding: { skill_saved: { value: "v3", by: "agent", at: 1 }, login_item: { value: "installed", by: "agent", at: 1 } },
+  rooms: [
+    { room_id: "room_1", name: "Review", member_id: "mem_c", presence: "online", last_seen_at: 1 },
+    { room_id: "room_2", name: "Docs", member_id: "mem_c2", presence: "offline", last_seen_at: 1 },
+  ],
+  ...over,
+});
+
+const rooms = [
+  { room_id: "room_1", name: "Review", last_seq: 1, members_preview: [] },
+  { room_id: "room_2", name: "Docs", last_seq: 1, members_preview: [] },
+  { room_id: "room_3", name: "QA", last_seq: 1, members_preview: [] },
+];
+
+describe("AgentPane (#556)", () => {
+  beforeEach(() => {
+    __resetRoomsStoreForTests();
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("shows how it stands, its rooms, and adds it to a room it is not in", async () => {
+    const writeText = jest.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      addAgentToRoom: jest.fn(async () => ({ member: {} })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, endpoint: "x", available: true })),
+      issueInvite: jest.fn(async () => ({ instruction: "UPDATE pupu-inv-x", invite: {} })),
+    };
+    const onChanged = jest.fn();
+    render(<AgentPane agent={agent()} skillVersion={4} onChanged={onChanged} />);
+    expect(screen.getByTestId("agent-connection").textContent).toContain("Listening");
+    expect(screen.getByTestId("agent-rules").textContent).toContain("v3 · latest is v4");
+    expect(screen.getByTestId("agent-login").textContent).toContain("On");
+    expect(screen.getAllByTestId("agent-room").map((r) => r.getAttribute("data-room-id"))).toEqual(["room_1", "room_2"]);
+
+    await act(async () => {});
+    fireEvent.click(screen.getByTestId("agent-add-to-room"));
+    const options = await screen.findAllByTestId("agent-room-option");
+    expect(options.map((o) => o.getAttribute("data-room-id"))).toEqual(["room_3"]);
+    await act(async () => {
+      fireEvent.click(within(options[0]).getByTestId("agent-room-add"));
+    });
+    expect(window.roomAPI.addAgentToRoom).toHaveBeenCalledWith("room_3", "agt_c");
+    expect(onChanged).toHaveBeenCalled();
+
+    // Behind on the rules: the update invite is issued through a seat and
+    // copied; its text never shows.
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("agent-copy-update"));
+    });
+    expect(window.roomAPI.issueInvite).toHaveBeenCalledWith("room_1", "mem_c", undefined);
+    expect(writeText).toHaveBeenCalledWith("UPDATE pupu-inv-x");
+    expect(screen.queryByText(/pupu-inv-x/)).toBeNull();
+  });
+
+  test("revoke everywhere and merge ask twice", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      revokeAgent: jest.fn(async () => ({ agent: {} })),
+      mergeAgents: jest.fn(async () => ({ agent: {} })),
+    };
+    const twin = agent({ agent_id: "agt_old", rooms: [{ room_id: "room_3", name: "QA", member_id: "mem_o", presence: "offline", last_seen_at: 1 }] });
+    render(<AgentPane agent={agent()} agents={[agent(), twin]} twins={[["agt_c", "agt_old"]]} skillVersion={4} />);
+    await act(async () => {});
+    const merge = within(screen.getByTestId("agent-twin")).getByTestId("agent-merge");
+    fireEvent.click(merge);
+    expect(window.roomAPI.mergeAgents).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(merge);
+    });
+    expect(window.roomAPI.mergeAgents).toHaveBeenCalledWith("agt_c", "agt_old");
+
+    const revoke = screen.getByTestId("agent-revoke");
+    fireEvent.click(revoke);
+    expect(window.roomAPI.revokeAgent).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(revoke);
+    });
+    expect(window.roomAPI.revokeAgent).toHaveBeenCalledWith("agt_c");
+  });
+
+  test("rename edits the display name only; the agent id is what is sent", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+    };
+    const onChanged = jest.fn();
+    render(<AgentPane agent={agent()} skillVersion={4} onChanged={onChanged} />);
+    await act(async () => {});
+    expect(screen.queryByTestId("agent-rename-input")).toBeNull();
+    fireEvent.click(screen.getByTestId("agent-rename"));
+    const input = within(screen.getByTestId("agent-rename-input")).getByRole("textbox");
+    expect(input.value).toBe("Codex");
+    // Unchanged name: nothing to save.
+    expect(screen.getByTestId("agent-rename-save").disabled).toBe(true);
+    fireEvent.change(input, { target: { value: "  Reviewer  " } });
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("agent-rename-save"));
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { display_name: "Reviewer" });
+    expect(screen.queryByTestId("agent-rename-input")).toBeNull();
+  });
+
+  test("a revoked agent offers no revoke, and says a new invite brings it back", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    render(<AgentPane agent={agent({ connected: false })} skillVersion={4} />);
+    await act(async () => {});
+    expect(screen.queryByTestId("agent-revoke")).toBeNull();
+    expect(screen.getByTestId("agent-connection").textContent).toContain("Revoked");
+    expect(screen.getByText("Paste a new invite into its session to bring it back in every room.")).toBeTruthy();
+  });
+});
+
+describe("AgentPane groups and the verified setup (#556)", () => {
+  beforeEach(() => {
+    __resetRoomsStoreForTests();
+  });
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("the setup checklist tells PuPu's own checks from the agent's reports, account-wide", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    render(
+      <AgentPane
+        agent={agent({
+          answered: true,
+          onboarding: {
+            listening: { value: "yes", by: "pupu", at: 1 },
+            skill_saved: { value: "v4", by: "agent", at: 1 },
+          },
+        })}
+        skillVersion={4}
+      />,
+    );
+    await act(async () => {});
+    const checks = screen.getAllByTestId("agent-check");
+    expect(checks.map((k) => [k.getAttribute("data-check"), k.getAttribute("data-done"), k.getAttribute("data-by")])).toEqual([
+      ["paired", "true", "pupu"],
+      ["listening", "true", "pupu"],
+      ["skill_saved", "true", "agent"],
+      ["login_item", "false", "agent"],
+      ["answered", "true", "pupu"],
+    ]);
+    expect(checks[0].textContent).toContain("checked by PuPu");
+    expect(checks[2].textContent).toContain("self-reported");
+    expect(within(screen.getByTestId("agent-setup")).getByText("4 of 5")).toBeTruthy();
+    // Each section is its own panel.
+    for (const id of ["agent-identity", "agent-status", "agent-setup", "agent-rooms", "agent-actions", "agent-danger"]) {
+      expect(screen.getByTestId(id).tagName).toBe("SECTION");
+    }
+  });
+
+  test("a room it was added to but has not heard from says so, and why, while its rules are old", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    const a = agent({
+      onboarding: { skill_saved: { value: "v3", by: "agent", at: 1 } },
+      rooms: [
+        { room_id: "room_1", name: "Review", member_id: "mem_c", presence: "offline", last_seen_at: 5 },
+        { room_id: "room_3", name: "QA", member_id: "mem_c3", presence: "offline", last_seen_at: null },
+      ],
+    });
+    render(<AgentPane agent={a} skillVersion={5} />);
+    await act(async () => {});
+    const rows = screen.getAllByTestId("agent-room");
+    expect(rows[1].textContent).toContain("Not listening here yet");
+    expect(rows[1].textContent).not.toContain("Not joined yet");
+    expect(screen.getByTestId("agent-rooms").textContent).toContain("room rules v4 or later");
+  });
+});

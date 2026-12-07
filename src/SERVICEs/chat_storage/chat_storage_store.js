@@ -38,7 +38,10 @@ import {
   collectSubtreeNodeIds,
   createEmptyStoreV2,
   createFolderNode,
+  createRoomNode,
   ensureTreeHasNodeForChat,
+  isRoomIdForTree,
+  toRoomNodeId,
   ensureUniqueLabel,
   findFallbackChatIdNearContainer,
   firstChatInTree,
@@ -1935,6 +1938,89 @@ export const applyExplorerReorder = ({ data, root } = {}, options = {}) => {
     },
   );
 
+  return clone(next) || next;
+};
+
+/* Chat rooms in the tree (#556): keep one room node per existing room.
+   `roomIds` is every room Main has, in the side menu's order; a room with
+   no node yet goes to the top level, above the rest (where new rooms have
+   always shown), and the node of a room that no longer exists goes away.
+   Placement of existing nodes is never touched. Nothing is written when
+   nothing changes, so the side menu may call this on every rooms update. */
+const roomNodeIdsIn = (tree) =>
+  Object.values(tree?.nodesById || {})
+    .filter((node) => node?.entity === "room")
+    .map((node) => node.roomId);
+
+export const syncRoomNodes = ({ roomIds } = {}, options = {}) => {
+  const wanted = unique(
+    (Array.isArray(roomIds) ? roomIds : []).filter(isRoomIdForTree),
+  );
+  const wantedSet = new Set(wanted);
+  const current = readStore();
+  const present = new Set(roomNodeIdsIn(current?.tree));
+  const missing = wanted.filter((roomId) => !present.has(roomId));
+  const stale = [...present].filter((roomId) => !wantedSet.has(roomId));
+  if (!missing.length && !stale.length) {
+    return null;
+  }
+
+  const next = withStore(
+    (store) => {
+      const tree = store.tree;
+      const staleIds = new Set(stale.map(toRoomNodeId));
+      tree.root = tree.root.filter((id) => !staleIds.has(id));
+      for (const node of Object.values(tree.nodesById)) {
+        if (node.entity === "folder") {
+          node.children = node.children.filter((id) => !staleIds.has(id));
+        }
+      }
+      for (const id of staleIds) delete tree.nodesById[id];
+      const added = [];
+      for (const roomId of missing) {
+        const node = createRoomNode({ roomId });
+        if (tree.nodesById[node.id]) continue;
+        tree.nodesById[node.id] = node;
+        added.push(node.id);
+      }
+      tree.root = [...added, ...tree.root];
+      store.updatedAt = now();
+      return store;
+    },
+    { source: options.source || "rooms", type: "tree_reorder" },
+  );
+  return clone(next) || next;
+};
+
+/* A room made from a folder's menu goes into that folder, at the top. */
+export const placeRoomNode = ({ roomId, parentFolderId = null } = {}, options = {}) => {
+  if (!isRoomIdForTree(roomId)) return null;
+  const next = withStore(
+    (store) => {
+      const tree = store.tree;
+      const nodeId = toRoomNodeId(roomId);
+      if (!tree.nodesById[nodeId]) {
+        tree.nodesById[nodeId] = createRoomNode({ roomId });
+      }
+      const folder =
+        parentFolderId && tree.nodesById[parentFolderId]?.entity === "folder"
+          ? parentFolderId
+          : null;
+      tree.root = tree.root.filter((id) => id !== nodeId);
+      for (const node of Object.values(tree.nodesById)) {
+        if (node.entity === "folder") {
+          node.children = node.children.filter((id) => id !== nodeId);
+        }
+      }
+      applySiblingIds(tree, folder, [nodeId, ...getSiblingIds(tree, folder)]);
+      if (folder && !tree.expandedFolderIds.includes(folder)) {
+        tree.expandedFolderIds = [...tree.expandedFolderIds, folder];
+      }
+      store.updatedAt = now();
+      return store;
+    },
+    { source: options.source || "rooms", type: "tree_reorder" },
+  );
   return clone(next) || next;
 };
 

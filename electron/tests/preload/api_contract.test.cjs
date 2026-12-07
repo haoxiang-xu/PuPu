@@ -43,6 +43,7 @@ describe("preload API contract", () => {
         "ollamaAPI",
         "ollamaLibraryAPI",
         "osInfo",
+        "roomAPI",
         "runtime",
         "runBundleStorageAPI",
         "screenshotAPI",
@@ -59,6 +60,36 @@ describe("preload API contract", () => {
     expect(exposed.osInfo).toEqual({
       platform: process.platform,
     });
+  });
+
+  test("room API exposes owner operations and no credential surface (#556)", () => {
+    expect(Object.keys(exposed.roomAPI).sort()).toEqual(
+      [
+        "addAgentToRoom",
+        "addMember",
+        "createRoom",
+        "listAgents",
+        "mergeAgents",
+        "revokeAgent",
+        "updateAgent",
+        "deleteRoom",
+        "getBridgeStatus",
+        "issueInvite",
+        "listInvites",
+        "listMembers",
+        "listRooms",
+        "listTyping",
+        "postMessage",
+        "react",
+        "readEvents",
+        "removeMember",
+        "renameRoom",
+        "revokeInvite",
+        "revokeMemberAccess",
+        "setBridgeEnabled",
+        "updateMember",
+      ].sort(),
+    );
   });
 
   test("run bundle storage API exposes only the keyed storage contract", () => {

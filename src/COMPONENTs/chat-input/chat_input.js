@@ -6,6 +6,8 @@ import AttachPanel from "./components/attach_panel";
 import TurnMutationQuarantine from "../chat-messages/components/turn_mutation_quarantine";
 import CommandPalettePanel from "./components/command_palette_panel";
 import InputActionButtons from "./components/input_action_buttons";
+import EmojiPickerPanel, { EmojiPickerToggle } from "../emoji/emoji_picker";
+import { renderFluentEmoji } from "../emoji/fluent_emoji";
 import { useChatInputModels } from "./hooks/use_chat_input_models";
 import { useFileDropOverlay } from "./hooks/use_file_drop_overlay";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
@@ -25,6 +27,24 @@ import { captureSendOrigin } from "../chat-messages/send_morph/send_morph_origin
  * { start, query } (query includes the leading "/") or null. This is what
  * opens the command menu — anywhere in the text, not just at the start.
  */
+/**
+ * Detect an in-progress "@" mention at the caret: an "@" at the start or after
+ * whitespace, then up to 40 characters with no newline or second "@". Spaces
+ * are allowed, since a member's name can have them; the menu closes by itself
+ * once nothing matches. Returns { start, query } (query includes the "@").
+ */
+export const detectMentionTrigger = (text, caret) => {
+  if (typeof text !== "string") return null;
+  const at = Number.isFinite(caret) ? caret : text.length;
+  const before = text.slice(0, at);
+  const idx = before.lastIndexOf("@");
+  if (idx === -1) return null;
+  if (idx > 0 && !/\s/.test(before[idx - 1])) return null;
+  const between = before.slice(idx + 1);
+  if (/[\n@]/.test(between) || between.length > 40) return null;
+  return { start: idx, query: before.slice(idx) };
+};
+
 export const detectSlashTrigger = (text, caret) => {
   if (typeof text !== "string") return null;
   const at = Number.isFinite(caret) ? caret : text.length;
@@ -103,6 +123,22 @@ const ChatInput = ({
      no other Agent to switch to, and the panel is narrow. */
   showAgentSelector = true,
   compact = false,
+  /* A chat room (#556) borrows this composer for plain text: no "/" command
+     palette and no command tokens, since nothing there runs them. */
+  showCommands = true,
+  /* "@" mentions, opened in the same palette as "/" commands: rows of
+     { name: "@Name", description, renderIcon?, sourceLabel? }. A pick writes
+     `${name} ` in place of the typed "@query". Null: "@" is plain text. */
+  mentionItems = null,
+  /* A chat room (#556) rests on one line, as a pill, and grows with what is
+     typed; the chat's composer keeps its five-line card. */
+  singleLine = false,
+  /* Keep the disclaimer's line even when there is nothing to say, so the
+     composer sits as far from the window's bottom as the chat's does. */
+  reserveDisclaimerLine = false,
+  /* Fluent emoji (#556): a picker beside the send button, and emoji drawn
+     as Fluent pictures in the field itself. */
+  fluentEmoji = false,
 }) => {
   const { t } = useTranslation();
   const placeholder = placeholderProp || t("chat.placeholder");
@@ -208,16 +244,20 @@ const ChatInput = ({
   const [organizerOpen, setOrganizerOpen] = useState(false);
 
   /* ── Inline command tokens (overlay-dyed; the value string is untouched) ── */
-  const commandTokens = findCommandTokens(value, {
-    isStreaming,
-    selectedToolkits,
-  });
+  const commandTokens = showCommands
+    ? findCommandTokens(value, {
+        isStreaming,
+        selectedToolkits,
+      })
+    : [];
   const activeTokens = commandTokens.filter((t) => t.active);
   const activeCommandNames = activeTokens.map((t) => t.name);
-  const { body: strippedBody } = extractCommands(value, {
-    isStreaming,
-    selectedToolkits,
-  });
+  const { body: strippedBody } = showCommands
+    ? extractCommands(value, {
+        isStreaming,
+        selectedToolkits,
+      })
+    : { body: value };
 
   /* Slash trigger at the caret (anywhere in the text) */
   const [slashTrigger, setSlashTrigger] = useState(null);
@@ -230,10 +270,19 @@ const ChatInput = ({
         event?.target && Number.isFinite(event.target.selectionStart)
           ? event.target.selectionStart
           : nextValue.length;
-      setSlashTrigger(detectSlashTrigger(nextValue, caret));
+      const slash = showCommands ? detectSlashTrigger(nextValue, caret) : null;
+      const mention =
+        !slash && mentionItems ? detectMentionTrigger(nextValue, caret) : null;
+      setSlashTrigger(
+        slash
+          ? { ...slash, kind: "command" }
+          : mention
+            ? { ...mention, kind: "mention" }
+            : null,
+      );
       onChange(nextValue);
     },
-    [onChange],
+    [onChange, showCommands, mentionItems],
   );
 
   // restore the caret after a pick rewrote the value
@@ -257,6 +306,7 @@ const ChatInput = ({
      the transparent textarea text exactly */
   const renderCommandOverlay = useCallback(
     (text) => {
+      if (!showCommands) return fluentEmoji ? renderFluentEmoji(text) : text;
       const tokens = findCommandTokens(text, {
         isStreaming,
         selectedToolkits,
@@ -296,13 +346,47 @@ const ChatInput = ({
       parts.push(text.slice(cursor));
       return parts;
     },
-    [isStreaming, isDark, selectedToolkits],
+    [isStreaming, isDark, selectedToolkits, showCommands, fluentEmoji],
+  );
+
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  /* Mounted from opening until the panel's exit animation ends. */
+  const [emojiMounted, setEmojiMounted] = useState(false);
+  const closeEmoji = useCallback(() => setEmojiOpen(false), []);
+  const emojiExited = useCallback(() => setEmojiMounted(false), []);
+  const toggleEmoji = useCallback(() => {
+    setEmojiOpen((was) => {
+      if (!was) setEmojiMounted(true);
+      return !was;
+    });
+  }, []);
+  /* Insert at the caret (the field keeps its selection while the picker
+     has focus), then hand the caret back just after the emoji. */
+  const insertEmoji = useCallback(
+    (glyph) => {
+      if (!onChange) return;
+      const el = inputRef.current;
+      const current = value || "";
+      const start = Number.isFinite(el?.selectionStart) ? el.selectionStart : current.length;
+      const end = Number.isFinite(el?.selectionEnd) ? el.selectionEnd : start;
+      pendingCaretRef.current = start + glyph.length;
+      onChange(current.slice(0, start) + glyph + current.slice(end));
+    },
+    [onChange, value],
   );
 
   /* descriptions are i18n keys (default English; t() passes unknown raw
      strings through unchanged, so custom commands with literal text still
      render as-is) */
-  const commandItems = (
+  const mentionOpen = slashTrigger?.kind === "mention";
+  const mentionQuery = mentionOpen
+    ? slashTrigger.query.slice(1).toLowerCase()
+    : "";
+  const commandItems = mentionOpen
+    ? (mentionItems || []).filter((item) =>
+        String(item.name).slice(1).toLowerCase().includes(mentionQuery),
+      )
+    : (
     slashTrigger
       ? listCommands(
           {
@@ -320,7 +404,7 @@ const ChatInput = ({
   /* Re-read the user's categories each time the palette opens. It is the only
      moment they can have changed (the organizer is modal), so there is no bus
      to subscribe to and no stale tree to worry about mid-session. */
-  const paletteOpen = !!slashTrigger;
+  const paletteOpen = !!slashTrigger && !mentionOpen;
   useEffect(() => {
     if (paletteOpen && !organizerOpen) {
       setSkillFolderState(getSkillFolderState());
@@ -516,11 +600,34 @@ const ChatInput = ({
     ],
   );
 
+  /* One line is a pill: half the resting height, from the same textfield
+     tokens FloatingTextField sizes itself with. Taller, it stays a softly
+     rounded card at that radius. */
+  const tf = theme?.textfield || {};
+  const composerRadius = singleLine
+    ? (Math.round((tf.fontSize || 16) * (tf.lineHeight || 1.5)) +
+        2 * (tf.padding ?? 12)) /
+      2
+    : 22;
+
   const handleClear = () => {
     if (onChange) {
       onChange("");
     }
   };
+
+  const actionButtons = (
+    <InputActionButtons
+      value={strippedBody}
+      color={color}
+      isDark={isDark}
+      isStreaming={isStreaming}
+      sendDisabled={sendDisabled}
+      onClear={handleClear}
+      onSend={sendWithMorphOrigin}
+      onStop={onStop}
+    />
+  );
 
   return (
     <div
@@ -546,6 +653,14 @@ const ChatInput = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
+          {fluentEmoji && (emojiOpen || emojiMounted) && (
+            <EmojiPickerPanel
+              open={emojiOpen}
+              onPick={insertEmoji}
+              onClose={closeEmoji}
+              onExited={emojiExited}
+            />
+          )}
           {isDragging && (
             <div
               style={{
@@ -581,8 +696,8 @@ const ChatInput = ({
             textarea_ref={inputRef}
             aria_label={placeholder}
             value={value}
-            min_rows={compact ? 3 : 5}
-            max_display_rows={compact ? 7 : 9}
+            min_rows={singleLine ? 1 : compact ? 3 : 5}
+            max_display_rows={singleLine ? 6 : compact ? 7 : 9}
             set_value={handleValueChange}
             placeholder={placeholderHushed ? "" : placeholder}
             overlay_render={renderCommandOverlay}
@@ -607,12 +722,17 @@ const ChatInput = ({
                     )
                   }
                   onVisibleChange={setCommandVisibleIds}
-                  folderState={skillFolderState}
+                  folderState={mentionOpen ? null : skillFolderState}
                   expandRef={commandExpandRef}
-                  onOrganize={() => {
-                    setCommandMenuDismissed(true);
-                    setOrganizerOpen(true);
-                  }}
+                  hintLabel={mentionOpen ? "MEMBERS" : undefined}
+                  onOrganize={
+                    mentionOpen
+                      ? null
+                      : () => {
+                          setCommandMenuDismissed(true);
+                          setOrganizerOpen(true);
+                        }
+                  }
                   organizeLabel={t("commands.organize_action")}
                   visibleRowCount={commandVisibleIds.length}
                   isDark={isDark}
@@ -688,21 +808,35 @@ const ChatInput = ({
             }
             force_content_active={chatActive}
             functional_section={
-              <InputActionButtons
-                value={strippedBody}
-                color={color}
-                isDark={isDark}
-                isStreaming={isStreaming}
-                sendDisabled={sendDisabled}
-                onClear={handleClear}
-                onSend={sendWithMorphOrigin}
-                onStop={onStop}
-              />
+              fluentEmoji ? (
+                /* The pill's end is a half circle; the send circle sits on
+                   its centre. InputActionButtons pulls itself out by 6px on
+                   every side (margin -6), which the field would otherwise
+                   measure as a smaller box and centre off by that much: the
+                   6px padding gives the field the button's true size back.
+                   The emoji button keeps its distance from the send pair. */
+                <div style={{ display: "flex", alignItems: "center" }}>
+                  <EmojiPickerToggle
+                    open={emojiOpen}
+                    onToggle={toggleEmoji}
+                    label={t("emoji.button")}
+                    color={color}
+                    style={{ marginRight: 12 }}
+                  />
+                  <div style={{ padding: 6 }}>
+                    {actionButtons}
+                  </div>
+                </div>
+              ) : (
+                actionButtons
+              )
             }
             style={{
               width: "100%",
               margin: 0,
-              borderRadius: composerTopDocked ? "0px 0px 22px 22px" : 22,
+              borderRadius: composerTopDocked
+                ? `0px 0px ${composerRadius}px ${composerRadius}px`
+                : composerRadius,
               /* border: textfield's own default (theme-aware); softness
                  comes from the wider, lower-alpha shadow */
               boxShadow: isDark
@@ -723,7 +857,7 @@ const ChatInput = ({
           />
         </div>
 
-        {disclaimer && (
+        {(disclaimer || reserveDisclaimerLine) && (
           <div
             style={{
               textAlign: "center",
@@ -736,7 +870,7 @@ const ChatInput = ({
               WebkitUserSelect: "none",
             }}
           >
-            {disclaimer}
+            {disclaimer || "\u00A0"}
           </div>
         )}
       </div>

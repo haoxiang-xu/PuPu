@@ -29,6 +29,7 @@ import {
 import { providerSecretConfigured } from "../../SERVICEs/provider_secret_status";
 import { isFeatureFlagEnabled } from "../../SERVICEs/feature_flags";
 import { CUSTOM_MODEL_GROUP_ICON } from "../chat-input/constants";
+import { agentRailId } from "../../SERVICEs/open_model_providers";
 
 export const RAIL_KIND = Object.freeze({
   NATIVE: "native",
@@ -36,6 +37,7 @@ export const RAIL_KIND = Object.freeze({
   OLLAMA: "ollama",
   CUSTOM: "custom",
   ADD_CUSTOM: "add_custom",
+  AGENT: "agent",
 });
 
 export const OLLAMA_RAIL_ID = "ollama";
@@ -150,6 +152,27 @@ export const buildProviderRailEntries = ({
 
   return entries;
 };
+
+export { agentRailId };
+
+/**
+ * The Contacts group (#556): one entry per agent account PuPu paired. Kept
+ * apart from `buildProviderRailEntries` because agents are not providers:
+ * they never appear in the model picker, and their list comes from the
+ * rooms store asynchronously. The dot is "has a live credential".
+ */
+export const buildAgentRailEntries = (agents = []) =>
+  (Array.isArray(agents) ? agents : [])
+    .filter((agent) => agent && typeof agent.agent_id === "string")
+    .map((agent) => ({
+      id: agentRailId(agent.agent_id),
+      kind: RAIL_KIND.AGENT,
+      title: agent.display_name || "",
+      icon: null,
+      configured: agent.connected === true,
+      provider: null,
+      agent,
+    }));
 
 /** True when at least one real provider is usable — the G3 welcome pane
  *  shows only while this is false. */

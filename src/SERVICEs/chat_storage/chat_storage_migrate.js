@@ -208,6 +208,7 @@ const treeNodesEquivalent = (a, b) => {
     a.type !== b.type ||
     a.label !== b.label ||
     (a.chatId ?? null) !== (b.chatId ?? null) ||
+    (a.roomId ?? null) !== (b.roomId ?? null) ||
     Number(a.createdAt) !== Number(b.createdAt) ||
     Number(a.updatedAt) !== Number(b.updatedAt)
   ) {
