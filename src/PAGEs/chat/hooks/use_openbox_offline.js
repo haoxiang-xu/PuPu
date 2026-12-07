@@ -57,7 +57,7 @@ const validToolCapabilities = value => value && typeof value === "object" && !Ar
   && Array.isArray(value.unsupported) && value.unsupported.every(item => item && typeof item === "object" && !Array.isArray(item)
     && Object.keys(item).sort().join(",") === "reason,tool_name,toolkit_id"
     && [item.reason, item.tool_name, item.toolkit_id].every(field => typeof field === "string"))
-  && (value.presentation === undefined || (Array.isArray(value.presentation) && value.presentation.length <= 128 && value.presentation.every(item => item && typeof item === 'object' && !Array.isArray(item) && Object.keys(item).sort().join(',') === 'name,server_name,tool_name,toolkit_id' && Object.values(item).every(field => typeof field === 'string' && field.length > 0 && field.length <= 512 && !/[\x00-\x1f\x7f]/.test(field))) && new Set(value.presentation.map(item => item.name)).size === value.presentation.length));
+  && (value.presentation === undefined || (Array.isArray(value.presentation) && value.presentation.length <= 128 && value.presentation.every(item => item && typeof item === 'object' && !Array.isArray(item) && Object.keys(item).sort().join(',') === 'name,server_name,tool_name,toolkit_id' && Object.values(item).every(field => typeof field === 'string' && field.length > 0 && field.length <= 512 && !Array.from(field).some(character => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127))) && new Set(value.presentation.map(item => item.name)).size === value.presentation.length));
 const validReasoningOption = value => value && typeof value === "object" && !Array.isArray(value)
   && Object.keys(value).sort().join(",") === "current_value,id,options"
   && typeof value.id === "string" && value.id.length > 0 && typeof value.current_value === "string"
@@ -197,6 +197,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
   }, []);
   useEffect(() => {
     let live = true;
+    const target = activeRef.current;
     const generation = ++statusGeneration.current;
     if (!bridge) { setChecking(false); return () => { live = false; }; }
     const delays = [250, 500, 1000, 2000, 4000];
@@ -212,7 +213,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       } catch (_) {
         if (!live || generation !== statusGeneration.current) return;
         if (ready && attempt < delays.length) timer = setTimeout(() => read(attempt + 1), delays[attempt]);
-        else { setError("Engine status unavailable"); setChecking(false); }
+        else { setErrorByChat(previous => ({ ...previous, [target]: "Engine status unavailable" })); setChecking(false); }
       }
     };
     void read();
@@ -238,20 +239,21 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
   const installedEngineIds = engines.filter(item => item.installed === true).map(item => item.id).sort().join(",");
   useEffect(() => {
     if (!official || !bridge?.inspect) return undefined;
+    const catalog = catalogGenerations.current;
     const installed = installedEngineIds ? installedEngineIds.split(",") : [];
     setModelsByEngine(previous => Object.fromEntries(installed.map(id => [id, previous[id] || []])));
     const generations = {};
     for (const id of installed) {
       if (id === selectedEngineRef.current) continue;
-      const generation = catalogGenerations.current[id] = (catalogGenerations.current[id] || 0) + 1;
+      const generation = catalog[id] = (catalog[id] || 0) + 1;
       generations[id] = generation;
       readInspection(id).then(value => {
-        if (catalogGenerations.current[id] === generation) setModelsByEngine(previous => ({ ...previous, [id]: value.auth === "authenticated" && value.metadata_status === "available" && Array.isArray(value.model_options) ? value.model_options : [] }));
+        if (catalog[id] === generation) setModelsByEngine(previous => ({ ...previous, [id]: value.auth === "authenticated" && value.metadata_status === "available" && Array.isArray(value.model_options) ? value.model_options : [] }));
       }).catch(() => {
-        if (catalogGenerations.current[id] === generation) setModelsByEngine(previous => ({ ...previous, [id]: [] }));
+        if (catalog[id] === generation) setModelsByEngine(previous => ({ ...previous, [id]: [] }));
       });
     }
-    return () => { for (const [id, generation] of Object.entries(generations)) if (catalogGenerations.current[id] === generation) catalogGenerations.current[id] += 1; };
+    return () => { for (const [id, generation] of Object.entries(generations)) if (catalog[id] === generation) catalog[id] += 1; };
   }, [official, bridge, installedEngineIds, readInspection]);
   useEffect(() => {
     setInspection(null);
@@ -280,12 +282,12 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
     } else {
       refreshInspection();
     }
-  }), [bridge, selectedEngine, refreshInspection, adoptStatus]);
+  }), [bridge, selectedEngine, refreshInspection, adoptStatus, setError]);
   const selectNativeModel = useCallback((id, model) => {
     if (!["codex", "claude"].includes(id) || typeof model !== "string") return;
     if (selectedEngineRef.current === id) setNativeModel(model);
     else pendingNativeSelection.current = { engine: id, model };
-  }, []);
+  }, [setNativeModel]);
   useEffect(() => {
     if (!official || !selectedEngine || inspection?.engine !== selectedEngine || inspection.auth !== "authenticated") return undefined;
     const generation = ++effortGeneration.current;
@@ -314,7 +316,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
     setReasoningEffort(value);
     // The shared preference service lowercases values. Store only if lossless.
     if (effortModel && value === value.trim().toLowerCase()) writeReasoningEffortPref(effortPrefKey(selectedEngine, effortModel), value);
-  }, [nativeModel, reasoningOption, effortModel, selectedEngine, chatId]);
+  }, [nativeModel, reasoningOption, effortModel, selectedEngine, chatId, setError]);
   const engineInstalled = engines.some(item => item.id === selectedEngine && item.installed === true);
   const requiresNewChat = toolBinding?.chatId === chatId && Boolean((official && toolBinding.toolId) || ((official || pupuTools) && !pupuToolsMultiturn && toolBinding.toolkitIds?.length));
   const nativeModelValid = !nativeModel || (inspection?.metadata_status === "available" && Array.isArray(inspection.model_options) && inspection.model_options.some(item => item.id === nativeModel));
@@ -324,7 +326,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
     const message = "The saved reasoning effort is unavailable for this model. Select an available effort before sending.";
     if (official && restoredForModel && !effortLoading && !reasoningValid) setError(message);
     else if (reasoningValid) setError(previous => previous === message ? "" : previous);
-  }, [official, restoredForModel, effortLoading, reasoningValid]);
+  }, [official, restoredForModel, effortLoading, reasoningValid, setError]);
   const officialReady = !official || (!effortLoading && reasoningValid && engineInstalled && inspection?.engine === selectedEngine && inspection.auth === "authenticated" && !inspecting && nativeModelValid);
   const install = useCallback(async () => {
     if (!selectedEngine || !bridge?.install) return;
@@ -335,12 +337,12 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       if (selectedEngineRef.current === selectedEngine) await refreshInspection();
     } catch (_error) { if (selectedEngineRef.current === selectedEngine) setError("Engine installation failed. Please try again."); }
     finally { setInstalling(false); }
-  }, [bridge, selectedEngine, refreshInspection]);
+  }, [bridge, selectedEngine, refreshInspection, setError]);
   const connect = useCallback(async () => {
     if (!selectedEngine || !bridge?.connect) return;
     try { await bridge.connect(selectedEngine); }
     catch (_error) { setError("Sign-in could not be started. Please try again."); }
-  }, [bridge, selectedEngine]);
+  }, [bridge, selectedEngine, setError]);
   const skillWorkspaceIdsKey = JSON.stringify(toolBinding?.chatId === chatId && toolBinding.workspaceIds ? toolBinding.workspaceIds : selectedWorkspaceIds);
   const skillToolkitIdsKey = JSON.stringify(toolBinding?.chatId === chatId && toolBinding.toolkitIds ? toolBinding.toolkitIds : selectedToolkits.filter(isPupuCoreToolkit));
   const refreshSkills = useCallback(async () => {
@@ -644,7 +646,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       setRunning(false);
       if (followup && attempt?.monitorArgs) void monitor(...attempt.monitorArgs);
     }
-  }, [append, bridge, load, recordNotDispatched, setMessages, setRunning, setUncertain]);
+  }, [append, bridge, load, recordNotDispatched, setMessages, setRunning, setUncertain, setError]);
   useEffect(() => {
     if (!enabled || !available || !ready || !chatId) return undefined;
     let live = true;
@@ -714,7 +716,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       }
     }).catch(e => { if (live) { setUncertain(true); setError(e.message); } });
     return () => { live = false; };
-  }, [enabled, available, ready, chatId, load, monitor, managed, selectedEngine]);
+  }, [enabled, available, ready, chatId, load, monitor, managed, selectedEngine, setError, setUncertain]);
   const send = useCallback(async () => {
     let text = input.trim() ? input : draftAttachments.length && attachmentApi?.createAttachmentPrompt ? attachmentApi.createAttachmentPrompt(draftAttachments) : "";
     if (!enabled || !ready || running || !historyReady || uncertain || !officialReady || requiresNewChat || (skillEnabled && skillBusy) || !text.trim()) return;
@@ -860,7 +862,7 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       if (attemptRef.current === attempt && !attempt.reconcilePending && (attempt.notDispatched || !(attempt.cancelled && !attempt.cancelConfirmed))) { attemptsRef.current.delete(run); attemptRef.current = null; }
       setRunning(false);
     }
-  }, [append, bridge, chatId, enabled, historyReady, input, load, markChatStarted, monitor, recordNotDispatched, ready, running, setInput, uncertain, managed, selectedEngine, engines, official, officialReady, requiresNewChat, nativeModel, effortModel, reasoningOption, reasoningEffort, selectedToolkits, selectedWorkspaceIds, pupuTools, pupuToolsCancel, pupuToolEffects, toolOptions, toolBinding, skillEnabled, skillBusy, skillSelection, boundSkill, adoptStatus, draftAttachments, setDraftAttachments, attachmentApi, gateOutgoingText]);
+  }, [append, bridge, chatId, enabled, historyReady, input, load, markChatStarted, monitor, recordNotDispatched, ready, running, setInput, uncertain, managed, selectedEngine, engines, official, officialReady, requiresNewChat, nativeModel, reasoningOption, reasoningEffort, selectedToolkits, selectedWorkspaceIds, pupuTools, pupuToolsCancel, pupuToolEffects, toolOptions, toolBinding, skillEnabled, skillBusy, skillSelection, boundSkill, adoptStatus, draftAttachments, setDraftAttachments, attachmentApi, gateOutgoingText, setError, setNativeModel, setRunning, setUncertain]);
   const stop = useCallback(async () => {
     const attempt = attemptRef.current;
     if (!attempt || !attempt.stoppable || attempt.target !== activeRef.current || attempt.cancelInFlight || attempt.cancelConfirmed) return;
@@ -921,6 +923,6 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       if (!['allow','deny'].includes(effective)) throw new Error('Invalid approval acknowledgement');
       await append(run.target, run.run, "tool.decision", { approval_id: confirmationId, decision:effective }, `decision${item.index}`);
     } catch (e) { setUncertain(true); if (activeRef.current === run.target) setError("The approval outcome is unknown. Check its status before responding again."); }
-  }, [append, bridge, pending]);
+  }, [append, bridge, pending, setError, setUncertain]);
   return { enabled, available, engine: managed ? selectedEngine : engine, managed, engines, checking, historyReady, uncertain, running, installing, pending, error, send, stop, canStop: (running || uncertain) && attemptRef.current?.target === chatId && attemptRef.current?.stoppable === true && !attemptRef.current?.cancelInFlight && !attemptRef.current?.cancelConfirmed, decide, official, officialReady, nativeModelValid, requiresNewChat, engineInstalled, inspection, inspecting, modelsByEngine, nativeModel, setNativeModel, selectNativeModel, reasoningOption, reasoningEffort, selectReasoningEffort, reasoningValid, effortLoading, refreshInspection, connect, install, pupuTools, pupuToolsMultiturn, pupuToolEffects, toolOptions, toolCapabilities, toolBinding: toolBinding?.chatId === chatId ? toolBinding : null, skillEnabled, skills, skillSelection: boundSkill?.chatId === chatId ? boundSkill : skillSelection?.chatId === chatId ? skillSelection : null, skillBound: boundSkill?.chatId === chatId, skillBusy, skillError, chooseSkill, refreshSkills };
 }

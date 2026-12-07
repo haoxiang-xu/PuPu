@@ -550,6 +550,7 @@ export const useChatAttachments = ({
     await saveAttachmentPayload(id, payload, "screenshot.png").catch(() => {});
     appendDraftAttachments(targetChatId, [metadata]);
   }, [
+    allowCliAttachments,
     appendDraftAttachments,
     attachmentsDisabledReason,
     attachmentsEnabled,

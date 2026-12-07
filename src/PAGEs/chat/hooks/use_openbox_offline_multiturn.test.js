@@ -419,6 +419,26 @@ test('late initial status cannot replace the ready-generation engine catalog', a
  await act(async()=>{release({enabled:true,engines:[{id:'codex',installed:false}]});});expect(result.current.engines[0].fixture).toBe(true);
 });
 
+test('bootstrap status stays scoped to its original chat without refetching on chat switch', async () => {
+  const { bridge } = makeBridge();
+  let rejectFirst;
+  bridge.status = jest.fn()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectFirst = reject; }))
+    .mockResolvedValue({ enabled: true, engines: [{ id: 'codex', installed: true }], pupu_tools: true, pupu_tool_execution: 2 });
+  window.openboxOfflineAPI = bridge;
+  const options = { ...props(), chatId: 'chat-a', ready: false };
+  const { result, rerender } = renderHook(value => useOpenboxOffline(value), { initialProps: options });
+  expect(bridge.status).toHaveBeenCalledTimes(1);
+  rerender({ ...options, chatId: 'chat-b' });
+  expect(bridge.status).toHaveBeenCalledTimes(1);
+  await act(async () => { rejectFirst(new Error('offline')); });
+  expect(result.current.error).toBe('');
+  rerender(options);
+  expect(result.current.error).toBe('Engine status unavailable');
+  rerender({ ...options, chatId: 'chat-b', ready: true });
+  await waitFor(() => expect(bridge.status).toHaveBeenCalledTimes(2));
+});
+
 test('lost start acknowledgement reconciles the original run without redispatch', async () => {
   const { bridge, events } = makeBridge();
   const original = bridge.request.getMockImplementation();
