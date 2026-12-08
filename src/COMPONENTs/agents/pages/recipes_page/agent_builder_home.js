@@ -189,7 +189,10 @@ export default function AgentBuilderHome({ items = [], canCreate = true, onOpen,
       data-testid="agent-builder-home"
       style={{
         position: "absolute",
-        top: 0,
+        /* Starts under the title bar: a no-drag region anywhere over the
+           title bar wins over its drag region in Electron, whatever the
+           z-order, so covering it would stop the window from being moved. */
+        top: TOP_BAR_HEIGHT,
         bottom: 0,
         right: 0,
         left: c.left,
@@ -199,7 +202,7 @@ export default function AgentBuilderHome({ items = [], canCreate = true, onOpen,
         transition: c.resizing ? "none" : "left 0.3s ease",
       }}
     >
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: `${TOP_BAR_HEIGHT + 40}px 40px 40px` }}>
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 40px 40px" }}>
         <div
           style={{
             fontSize: 24,

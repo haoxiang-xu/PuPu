@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import AgentBuilderHome from "./agent_builder_home";
+import { TOP_BAR_HEIGHT } from "../../../../BUILTIN_COMPONENTs/electron/title_bar";
 
 /* The Agent Builder home (#484): the two ways to make something, then the
    library as cards; archived items stay off it, and a card only opens. */
@@ -31,4 +32,9 @@ test("the create tiles ask for an Agent or a Workflow, and are hidden when nothi
   expect(onCreate.mock.calls).toEqual([["agent"], ["workflow"]]);
   rerender(<AgentBuilderHome items={[]} canCreate={false} onOpen={jest.fn()} onCreate={onCreate} />);
   expect(screen.queryByTestId("agent-builder-home-new-agent")).toBeNull();
+});
+
+test("leaves the title bar uncovered, so the window can still be dragged from it", () => {
+  render(<AgentBuilderHome items={[]} onOpen={jest.fn()} onCreate={jest.fn()} />);
+  expect(screen.getByTestId("agent-builder-home")).toHaveStyle({ top: `${TOP_BAR_HEIGHT}px` });
 });
