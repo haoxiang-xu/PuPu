@@ -601,6 +601,24 @@ const SideMenu = () => {
   );
 
   return (
+    <div style={{ position: "absolute", inset: 0, zIndex: Z.APP_CHROME_TOP, pointerEvents: "none" }}>
+      <Button
+        prefix_icon={onFragment === "main" ? "side_menu_left" : "side_menu_close"}
+        ariaLabel={onFragment === "main" ? "Open sidebar" : "Close sidebar"}
+        style={{
+          position: "absolute",
+          top: 25,
+          transform: "translate(-50%, -50%)",
+          left: reserveDarwinTrafficLights ? 90 : 14,
+          fontSize: 14,
+          marginLeft: 12,
+          color: onFragment === "main" ? `var(--pupu-text, ${theme?.color || "rgba(255, 255, 255, 0.92)"})` : undefined,
+          WebkitAppRegion: "no-drag",
+          pointerEvents: "auto",
+          zIndex: Z.CONTENT_RAISED,
+        }}
+        onClick={() => setOnFragment(onFragment === "main" ? "side_menu" : "main")}
+      />
     <div
       style={{
         transition: sideMenuResizing ? "none" : "width 0.3s ease",
@@ -617,38 +635,14 @@ const SideMenu = () => {
         ...(!resizingAgentsSidebar && SURFACE_DITHER_STYLE),
         ...surface.style,
         display: "flex",
+        pointerEvents: "auto",
         flexDirection: "column",
         overflow: "hidden",
-        /* 必须压过 title bar(APP_CHROME)。迁移前靠 2049 > 2048 表达,
-           并由 container.js 的 JSX 顺序兜底;现在是显式的。 */
-        zIndex: Z.APP_CHROME_TOP,
+        /* The outer shell owns APP_CHROME_TOP; this clipped pane stays below
+           the persistent toggle within that same stacking context. */
       }}
     >
       {surface.definition}
-      <Button
-        prefix_icon={
-          onFragment === "main" ? "side_menu_left" : "side_menu_close"
-        }
-        ariaLabel={
-          onFragment === "main" ? "Open sidebar" : "Close sidebar"
-        }
-        style={{
-          position: "absolute",
-          top: 25,
-          transform: "translate(-50%, -50%)",
-          left: reserveDarwinTrafficLights ? 90 : 14,
-          fontSize: 14,
-          marginLeft: 12,
-          WebkitAppRegion: "no-drag",
-        }}
-        onClick={() => {
-          if (onFragment === "main") {
-            setOnFragment("side_menu");
-          } else {
-            setOnFragment("main");
-          }
-        }}
-      />
 
 
       {/* Two panes side by side, slid as one: the chat list, and the Agents
@@ -1065,6 +1059,7 @@ const SideMenu = () => {
         label={confirmDelete.node?.label || ""}
         isDark={isDark}
       />
+    </div>
     </div>
   );
 };

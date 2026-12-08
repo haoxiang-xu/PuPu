@@ -100,52 +100,29 @@ describe("title_bar follows the presentation platform (#256)", () => {
         <TitleBar />
       </ConfigContext.Provider>,
     );
-  /* icons resolve asynchronously in jsdom; count the buttons instead: the
-     side-menu toggle is always first, the Windows cluster adds three */
-  const controls = (container) => container.querySelectorAll("button").length - 1;
-  const toggleLeft = (container) => container.querySelector("button").style.left;
+  const controls = (container) => container.querySelectorAll("button").length;
 
   test("Builder keeps a transparent title-bar drag region over the full-height graph", () => {
     const { container } = mount("agents");
     expect(container.firstElementChild.style.background).toBe("transparent");
     expect(container.firstElementChild.style.WebkitBackdropFilter).toBe("none");
     expect(container.firstElementChild.style.WebkitAppRegion).toBe("drag");
-    expect(toggleLeft(container)).toBe("90px");
   });
 
   test("AC-256-3: a darwin host presenting win32 draws the Windows cluster and Windows offsets; back to darwin, they go", () => {
     const bridge = installWindowStateAPI();
     const { container } = mount();
     expect(controls(container)).toBe(0);
-    expect(toggleLeft(container)).toBe("90px");
     act(() => {
       writePlatformOverride("win32");
     });
     expect(controls(container)).toBe(3);
-    expect(toggleLeft(container)).toBe("14px");
     act(() => bridge.emit({ isFullScreen: true }));
-    expect(toggleLeft(container)).toBe("14px");
     act(() => bridge.emit({ isFullScreen: false }));
     act(() => {
       writePlatformOverride(null);
     });
     expect(controls(container)).toBe(0);
-    expect(toggleLeft(container)).toBe("90px");
-  });
-
-  test("moves the sidebar toggle during native fullscreen and restores it after exit", () => {
-    const bridge = installWindowStateAPI({ isFullScreen: true });
-    const { container } = mount();
-    const toggle = container.querySelector("button");
-
-    expect(bridge.actions).toEqual(["get-state"]);
-    expect(toggle.style.left).toBe("14px");
-    act(() => bridge.emit({ isMaximized: true, isFullScreen: false }));
-    expect(toggle.style.left).toBe("90px");
-    act(() => bridge.emit({ isFullScreen: true }));
-    expect(toggle.style.left).toBe("14px");
-    act(() => bridge.emit({ isFullScreen: false }));
-    expect(toggle.style.left).toBe("90px");
   });
 
   test("draws no wordmark: the side menus are see-through, so a title would show under them", () => {
@@ -157,18 +134,13 @@ describe("title_bar follows the presentation platform (#256)", () => {
   test("a win32 host presenting darwin hides its own cluster and takes the traffic-light offsets", () => {
     window.osInfo = { platform: "win32" };
     window.runtime = { isElectron: true, platform: "win32" };
-    const bridge = installWindowStateAPI();
+    installWindowStateAPI();
     const { container } = mount();
     expect(controls(container)).toBe(3);
     act(() => {
       writePlatformOverride("darwin");
     });
     expect(controls(container)).toBe(0);
-    expect(toggleLeft(container)).toBe("90px");
-    act(() => bridge.emit({ isFullScreen: true }));
-    expect(toggleLeft(container)).toBe("14px");
-    act(() => bridge.emit({ isFullScreen: false }));
-    expect(toggleLeft(container)).toBe("90px");
   });
 });
 
@@ -198,10 +170,8 @@ describe("title_bar draws Linux controls the GNOME way (#256)", () => {
   test("three round 24px buttons, minimize · maximize · close, in a cluster with breathing room; Windows keeps its flat 40×30 tiles", () => {
     const bridge = installWindowStateAPI();
     const { container } = mount();
-    expect(container.querySelector("button").style.left).toBe("14px");
     act(() => bridge.emit({ isFullScreen: true }));
-    expect(container.querySelector("button").style.left).toBe("14px");
-    const buttons = Array.from(container.querySelectorAll("button")).slice(1);
+    const buttons = Array.from(container.querySelectorAll("button"));
     expect(buttons).toHaveLength(3);
     buttons.forEach((b) => {
       expect(b.style.width).toBe("24px");
@@ -214,7 +184,7 @@ describe("title_bar draws Linux controls the GNOME way (#256)", () => {
     act(() => {
       writePlatformOverride("win32");
     });
-    const tiles = Array.from(container.querySelectorAll("button")).slice(1);
+    const tiles = Array.from(container.querySelectorAll("button"));
     expect(tiles).toHaveLength(3);
     tiles.forEach((b) => {
       expect(b.style.width).toBe("40px");
