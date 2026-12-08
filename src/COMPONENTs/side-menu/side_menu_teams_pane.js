@@ -54,6 +54,11 @@ export const buildAgentExplorer = ({ agents = [], query = "", onOpen } = {}) => 
   return { data, root };
 };
 
+/* The Explorer clips at its own edge, and a row's hover wash reaches a few
+   pixels past the row: keep its own 4px top and bottom (as the chat list
+   does), or the first and last rows lose the wash's edge. */
+const LIST_STYLE = { width: "100%", fontSize: 13, minHeight: 0 };
+
 const SectionTitle = ({ theme, testId, label, action }) => (
   <div
     data-testid={testId}
@@ -61,7 +66,7 @@ const SectionTitle = ({ theme, testId, label, action }) => (
       display: "flex",
       alignItems: "center",
       gap: 4,
-      padding: "4px 0 6px 4px",
+      padding: "4px 0 2px 4px",
       flexShrink: 0,
     }}
   >
@@ -156,7 +161,7 @@ export default function SideMenuTeamsPane({
           data={roomData}
           root={roomRoot}
           draggable={false}
-          style={{ width: "100%", fontSize: 13, padding: "0 0 8px", minHeight: 0 }}
+          style={{ ...LIST_STYLE, marginBottom: 4 }}
           active_node_id={activeRoomNodeId}
           context_menu_node_id={contextMenuNodeId}
         />
@@ -176,7 +181,7 @@ export default function SideMenuTeamsPane({
           data={agentExplorer.data}
           root={agentExplorer.root}
           draggable={false}
-          style={{ width: "100%", fontSize: 13, padding: 0, minHeight: 0 }}
+          style={LIST_STYLE}
           active_node_id={activeAgentId ? `${AGENT_NODE_PREFIX}${activeAgentId}` : null}
         />
       ) : (

@@ -94,3 +94,31 @@ describe("Teams agent contact page (#484)", () => {
     expect(screen.getByTestId("teams-empty-state")).toBeInTheDocument();
   });
 });
+
+describe("Teams side menu lists (#484)", () => {
+  const SideMenuTeamsPane = require("../side-menu/side_menu_teams_pane").default;
+
+  test("both lists keep the Explorer's own top and bottom padding, so the first and last rows' hover wash is not clipped", () => {
+    render(
+      <ConfigContext.Provider value={{ theme: {}, onThemeMode: "dark_mode" }}>
+        <SideMenuTeamsPane
+          theme={{}}
+          isDark
+          t={(key) => key}
+          roomsAvailable
+          roomData={{ "room:r1": { type: "file", label: "Board" } }}
+          roomRoot={["room:r1"]}
+          agents={[{ agent_id: "agt_a", display_name: "Codex", rooms: [] }]}
+          onNewRoom={jest.fn()}
+        />
+      </ConfigContext.Provider>,
+    );
+    // The Explorer root has no test id; the pane's children are its blocks.
+    // eslint-disable-next-line testing-library/no-node-access
+    const lists = [...screen.getByTestId("side-menu-teams-pane").children].filter(
+      (node) => !node.dataset.testid,
+    );
+    expect(lists).toHaveLength(2);
+    lists.forEach((list) => expect(list).toHaveStyle({ paddingTop: "4px", paddingBottom: "4px" }));
+  });
+});
