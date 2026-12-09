@@ -8,6 +8,8 @@ import { writeFeatureFlags } from "../../SERVICEs/feature_flags";
 import { writePlatformOverride } from "../../SERVICEs/platform_presentation";
 import { getAgentsSidebarSearch, setAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, setAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
+import { __resetRoomsStoreForTests, getRoomsState, openRoom, refreshRooms } from "../../SERVICEs/rooms_store";
+import { subscribeAgentsHome } from "../../SERVICEs/agents_home";
 
 const originalWindowStateAPI = window.windowStateAPI;
 const originalRuntime = window.runtime;
@@ -183,7 +185,7 @@ describe("SideMenu", () => {
   test("shows the shipped Agents entry without feature flags", () => {
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("a retired false Agents override cannot hide its entry", () => {
@@ -191,7 +193,7 @@ describe("SideMenu", () => {
 
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("shows the Agents entry when only the characters flag is enabled", () => {
@@ -199,7 +201,7 @@ describe("SideMenu", () => {
 
     renderSideMenu();
 
-    expect(screen.getByText("Agents")).toBeInTheDocument();
+    expect(screen.getByText("Agent Builder")).toBeInTheDocument();
   });
 
   test("right-clicking the chats title opens the root context menu", () => {
@@ -245,7 +247,7 @@ describe("SideMenu", () => {
     const setAppMode = jest.fn();
 
     renderSideMenu({ appMode: "chat", setAppMode });
-    fireEvent.click(screen.getByText("Agents"));
+    fireEvent.click(screen.getByText("Agent Builder"));
 
     expect(setAppMode).toHaveBeenCalledWith("agents");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -260,10 +262,56 @@ describe("SideMenu", () => {
     const slot = screen.getByTestId("side-menu-agents-slot");
     expect(setAgentsSidebarSlot).toHaveBeenCalledWith(slot);
     expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
-      "translateX(-50%)",
+      "translateX(-33.3333%)",
     );
     /* The chat pane is the one slid away and hidden. */
     expect(slot.closest("[aria-hidden]")).toBeNull();
+  });
+
+  test("Teams drills the side menu into its own pane (#484)", () => {
+    const setAppMode = jest.fn();
+    renderSideMenu({ appMode: "chat", setAppMode });
+    fireEvent.click(
+      within(screen.getByTestId("side-menu-teams-entry")).getByRole("button", { name: "Teams" }),
+    );
+    expect(setAppMode).toHaveBeenCalledWith("teams");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  test("in Teams the panes slide to the Teams pane and the chat pane is hidden", () => {
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
+      "translateX(-66.6667%)",
+    );
+    const pane = screen.getByTestId("side-menu-teams-pane");
+    expect(pane.closest("[aria-hidden]")).toBeNull();
+    expect(screen.getByTestId("side-menu-teams-rooms-title")).toBeInTheDocument();
+    expect(screen.getByTestId("side-menu-teams-agents-title")).toBeInTheDocument();
+    /* The chat list is slid away and hidden. */
+    expect(screen.getByTestId("side-menu-chats-title").closest("[aria-hidden]")).not.toBeNull();
+    expect(screen.getByTestId("side-menu-crumb-teams")).toBeInTheDocument();
+  });
+
+  test("in Teams the breadcrumb names the open room, and Teams goes back to the list", async () => {
+    const room = { room_id: "room_a", name: "Release room", updated_at: 1 };
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [room] }),
+      listMembers: async () => ({ members: [] }),
+      listAgents: async () => ({ agents: [] }),
+    };
+    __resetRoomsStoreForTests();
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    await act(async () => {
+      await refreshRooms();
+    });
+    expect(screen.queryByTestId("side-menu-crumb-room")).toBeNull();
+    act(() => openRoom("room_a"));
+    const crumb = screen.getByTestId("side-menu-crumb-room");
+    expect(crumb).toHaveTextContent("Release room");
+    fireEvent.click(screen.getByTestId("side-menu-crumb-teams"));
+    expect(getRoomsState().activeRoomId).toBeNull();
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
   });
 
   test("dragging the edge moves the width without a render per move, then commits it once", () => {
@@ -362,7 +410,7 @@ describe("SideMenu", () => {
     expect(setAppMode).toHaveBeenCalledWith("chat");
   });
 
-  test("an open Agent takes the Agents crumb's place; drilled in, the graph left behind leads back", async () => {
+  test("an open Agent follows the Agent Builder crumb (three levels); drilled in, the graph left behind leads back", async () => {
     /* Lets a crumb that left finish sliding out. */
     const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 250)));
     writeFeatureFlags({ enable_user_access_to_agents: true });
@@ -372,8 +420,18 @@ describe("SideMenu", () => {
     /* Selected, nothing drilled: one grey segment, its icon and its name. */
     act(() => setAgentsDrillTrail(owner, [{ key: "drill-0", label: "Default", depth: null, presentation: null }], navigate));
     await settle();
-    expect(screen.queryByTestId("side-menu-crumb-agents")).toBeNull();
+    /* Home › Agent Builder › Default: the Agent Builder crumb stays. */
+    const builder = screen.getByTestId("side-menu-crumb-agents");
+    expect(builder).toHaveAttribute("aria-label", "Agent Builder");
+    expect(builder).not.toHaveAttribute("aria-current");
+    /* The Agent Builder crumb leads back to the builder's home page. */
+    const goHome = jest.fn();
+    const stopHome = subscribeAgentsHome(goHome);
+    fireEvent.click(builder);
+    expect(goHome).toHaveBeenCalledTimes(1);
+    stopHome();
     const selected = screen.getByTestId("side-menu-crumb-drill-0");
+    expect(selected).toHaveAttribute("aria-current", "page");
     expect(selected).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByTestId("side-menu-crumb-drill-0-label")).toHaveTextContent("Default");
     expect(screen.getByTestId("side-menu-crumb-drill-0-avatar")).toBeInTheDocument();
@@ -399,7 +457,7 @@ describe("SideMenu", () => {
     const setAppMode = jest.fn();
     renderSideMenu({ appMode: "chat", setAppMode });
     const entry = screen.getByTestId("side-menu-agents-entry");
-    const button = within(entry).getByRole("button", { name: "Agents" });
+    const button = within(entry).getByRole("button", { name: "Agent Builder" });
     // Decorative layers have no accessible role to query.
     // eslint-disable-next-line testing-library/no-node-access
     const highlight = button.firstElementChild;

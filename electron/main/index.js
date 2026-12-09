@@ -36,6 +36,8 @@ const {
   registerRunBundleStorageHandlers,
 } = require("./services/run_bundle_storage/register_handlers");
 const { createMemoryVaultService } = require("./services/memory_vault/service");
+const { createRoomService } = require("./services/room/service");
+const { registerRoomHandlers } = require("./services/room/register_handlers");
 const {
   createVaultSinkExecutors,
 } = require("./services/memory_vault/vault_sink_executor");
@@ -130,6 +132,11 @@ if (!gotSingleInstanceLock) {
     ipcMain,
     runBundleStorageService,
   });
+
+  // Multi-participant rooms (#556): a separate rooms.db authority plus the
+  // optional loopback Agent Bridge (off until the owner enables it).
+  const roomService = createRoomService({ app, fs, path, sqlite, http });
+  registerRoomHandlers({ ipcMain, roomService });
 
   // Memory V2 P0 vault control plane. Shares the settings.db FILE through its
   // own connection but owns only the vault_* tables; init() runs inside
@@ -366,6 +373,7 @@ if (!gotSingleInstanceLock) {
     void testApiService.stop();
     chatStorageService.close();
     runBundleStorageService.close();
+    roomService.close();
     settingsStorageService.close();
     // Stops the broker, then SYNCHRONOUSLY SIGKILLs every live Vault worker
     // process group, then closes the DB. will-quit does not await promises, so
@@ -405,6 +413,9 @@ if (!gotSingleInstanceLock) {
     // Independent and degradation-safe: a failed accounting store does not
     // prevent the chat UI from opening, but its writes will fail explicitly.
     await runBundleStorageService.init();
+    // Degradation-safe like run bundles: a broken rooms.db disables rooms
+    // only. Starts the Agent Bridge if the owner previously enabled it.
+    await roomService.init();
     // After settings storage: both open the same file, and vault init() never
     // throws — a broken settings.db degrades the vault (file left in place).
     await memoryVaultService.init();

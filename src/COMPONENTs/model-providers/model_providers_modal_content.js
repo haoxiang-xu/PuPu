@@ -54,26 +54,36 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   const [tick, setTick] = useState(0);
   useEffect(() => subscribeModelCatalogRefresh(() => setTick((n) => n + 1)), []);
 
-  const entries = useMemo(
+  const providerEntries = useMemo(
     () => buildProviderRailEntries({ ollamaReady }),
     // `tick` is the catalog-refresh signal the builder's readers depend on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ollamaReady, tick],
   );
-  const anyConfigured = hasConfiguredProvider(entries);
+  /* Paired agents are not providers: their contact pages live in Teams
+     (#484), not here. */
+  const entries = providerEntries;
+  const anyConfigured = hasConfiguredProvider(providerEntries);
 
   const [selectedId, setSelectedId] = useState(() =>
-    initialEntryId || (anyConfigured ? defaultRailSelection(entries) : WELCOME_ID),
+    initialEntryId || (anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID),
   );
 
   /* Reset between openings so a reopen lands on the default again, not on
      whatever was last inspected. */
   const [wasOpen, setWasOpen] = useState(open);
+  /* Asked again while open for a named entry: go there. */
+  const [askedFor, setAskedFor] = useState(initialEntryId);
+  if (open && wasOpen && initialEntryId !== askedFor) {
+    setAskedFor(initialEntryId);
+    if (initialEntryId) setSelectedId(initialEntryId);
+  }
   if (open !== wasOpen) {
     setWasOpen(open);
+    setAskedFor(initialEntryId);
     if (open) {
       setSelectedId(
-        initialEntryId || (anyConfigured ? defaultRailSelection(entries) : WELCOME_ID),
+        initialEntryId || (anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID),
       );
     }
   }
@@ -87,14 +97,14 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   useEffect(() => {
     if (selectedId === WELCOME_ID) {
       if (anyConfigured) {
-        setSelectedId(defaultRailSelection(entries));
+        setSelectedId(defaultRailSelection(providerEntries));
       }
       return;
     }
     if (!selectedEntry) {
-      setSelectedId(anyConfigured ? defaultRailSelection(entries) : WELCOME_ID);
+      setSelectedId(anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID);
     }
-  }, [selectedId, selectedEntry, anyConfigured, entries]);
+  }, [selectedId, selectedEntry, anyConfigured, providerEntries]);
 
   const handleSelect = useCallback((id) => setSelectedId(id), []);
 
@@ -107,7 +117,7 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   let heading = null;
   if (selectedId === WELCOME_ID || !selectedEntry) {
     heading = { title: t("model_providers.page.welcome_title") };
-    pane = <WelcomePane entries={entries} onSelect={handleSelect} />;
+    pane = <WelcomePane entries={providerEntries} onSelect={handleSelect} />;
   } else if (
     selectedEntry.kind === RAIL_KIND.NATIVE ||
     selectedEntry.kind === RAIL_KIND.SHIPPED

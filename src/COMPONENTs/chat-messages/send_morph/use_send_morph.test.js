@@ -155,6 +155,41 @@ test("target text follows the bubble's whitespace while the draft keeps its line
   }
 });
 
+test("a rich bubble lands as a copy of its own content", () => {
+  const text = "hi @Codex 🎉";
+  const origin = captureSendOrigin({ textarea: composer(), text });
+  const bubble = document.createElement("div");
+  bubble.innerHTML = '<span data-kind="pill">@Codex</span> <span data-kind="glyph">🎉</span>';
+  bubble.getBoundingClientRect = () => rect(500, 100, 180, 41);
+  document.body.appendChild(bubble);
+
+  const morph = runSendMorph({ origin, bubble, text, hiddenRows: [], cloneContent: true });
+  try {
+    const [targetText] = ghost().children;
+    expect(targetText.querySelector('[data-kind="pill"]').textContent).toBe("@Codex");
+    expect(targetText.querySelector('[data-kind="glyph"]')).not.toBeNull();
+    expect(targetText.textContent).toBe(bubble.textContent);
+  } finally {
+    morph.finish();
+  }
+});
+
+test("a bubble that leaves the list mid-flight ends the morph", () => {
+  const text = "hello";
+  const origin = captureSendOrigin({ textarea: composer(), text });
+  const bubble = document.createElement("div");
+  bubble.textContent = text;
+  bubble.getBoundingClientRect = () => rect(500, 100, 80, 41);
+  document.body.appendChild(bubble);
+
+  const morph = runSendMorph({ origin, bubble, text, hiddenRows: [] });
+  morph.start();
+  expect(ghost()).not.toBeNull();
+  bubble.remove();
+  runFrames(1);
+  expect(ghost()).toBeNull();
+});
+
 test.each([
   [false, ""],
   [true, "collapse"],

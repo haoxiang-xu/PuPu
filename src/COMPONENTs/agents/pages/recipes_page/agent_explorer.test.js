@@ -370,6 +370,26 @@ describe("creating", () => {
   });
 });
 
+describe("the Agent Builder home (#484)", () => {
+  test("reports the library it read, and a home create request opens the naming row once per request", async () => {
+    api.unchain.listSkeletonResources = jest.fn().mockResolvedValue([agent("a", "Alpha")]);
+    const onLibrary = jest.fn();
+    const { p, rerender } = show({ onLibrary });
+    await screen.findByTestId("row-resource:a");
+    await waitFor(() => expect(onLibrary).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: "ready", canCreate: true, items: [expect.objectContaining({ id: "a" })] }),
+    ));
+    expect(screen.queryByTestId("row-__pending_agent__")).toBeNull();
+    rerender(<AgentExplorer {...p} createRequest={{ kind: "workflow", nonce: 1 }} />);
+    const input = within(screen.getByTestId("row-__pending_agent__")).getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Flow" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(p.onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: "Flow", kind: "workflow" }));
+    rerender(<AgentExplorer {...p} createRequest={{ kind: "workflow", nonce: 1 }} />);
+    expect(screen.queryByTestId("row-__pending_agent__")).toBeNull();
+  });
+});
+
 describe("the right-click verbs", () => {
   test("rename uses the listed token, refreshes, and asks the open editor to re-read", async () => {
     api.unchain.listSkeletonResources = jest.fn().mockResolvedValue([agent("a", "Alpha")]);

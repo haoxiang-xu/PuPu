@@ -2510,7 +2510,7 @@ describe("compact movable Agent selector", () => {
     render(<AttachPanel {...props()} />);
     expect(visibleAgent()).not.toBeNull();
     const trigger = within(visibleAgent()).getByTestId("attach-agent-trigger");
-    expect(trigger).toHaveAttribute("aria-label", "Agents · Research Agent");
+    expect(trigger).toHaveAttribute("aria-label", "Agent Builder · Research Agent");
     expect(trigger).toHaveAttribute("data-height", "32");
     expect(trigger).not.toHaveTextContent("Research Agent");
   });
@@ -2524,7 +2524,7 @@ describe("compact movable Agent selector", () => {
     const menu = screen.getByTestId("attach-more-menu");
     const item = menu.querySelector('[data-widget="agent"]');
     expect(item).not.toBeNull();
-    fireEvent.click(within(item).getByText("Agents"));
+    fireEvent.click(within(item).getByText("Agent Builder"));
     expect(within(menu).getByTestId("select-Agent: Default")).toHaveAttribute("data-open", "true");
     fireEvent.click(within(menu).getByTestId("option-skeleton:research.agent:v2"));
     expect(current.onSelectSkeletonAgent).toHaveBeenCalledTimes(1);

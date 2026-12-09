@@ -166,7 +166,8 @@
       "path_local_action": "Install Ollama",
       "path_local_open": "Open Ollama",
       "ollama_running": "running",
-      "installed_models": "Installed models"
+      "installed_models": "Installed models",
+      "rail_agents": "Contacts"
     },
     "store": {
       "search_count": "Search {count} models on ollama.com",
@@ -190,6 +191,40 @@
       "open_in_models": "Open in Models",
       "open_models_page": "Open Models page",
       "ollama_hint": "Installed models and the library live in the Models page."
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "Connection",
+      "listening": "Listening",
+      "connected": "Connected, not listening",
+      "revoked": "Revoked",
+      "rules": "Room rules",
+      "rules_current": "v{version} · latest",
+      "rules_outdated": "v{version} · latest is v{current}",
+      "rules_none": "Not saved yet",
+      "login": "Auto-start",
+      "login_installed": "On",
+      "login_declined": "Off",
+      "login_unknown": "Not asked yet",
+      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its rooms and history move here.",
+      "merge": "Merge",
+      "merge_confirm": "Merge? Press again",
+      "no_rooms": "Not in any room. Add it to one below.",
+      "add_to_room": "Add to a room",
+      "in_every_room": "In every room",
+      "copy_update": "Copy update invite",
+      "update_hint": "Its room rules are old. Paste the update invite into its session: it renews the agent in every room.",
+      "revoked_hint": "Paste a new invite into its session to bring it back in every room.",
+      "status": "Status",
+      "setup": "Setup",
+      "setup_progress": "{done} of {total}",
+      "setup_footer": "PuPu ticks what it saw itself; “self-reported” steps are the agent's own word.",
+      "twin_title": "Another account",
+      "rooms_footer_old": "It hears only the room it paired in until it runs room rules v4 or later. Send it the update invite.",
+      "revoke_footer": "Cuts it off in every room. Its seats and history stay; an update invite brings it back.",
+      "paired_on": "Paired {date}",
+      "rename": "Rename",
+      "rename_save": "Save"
     }
   },
   "memory": {
@@ -542,14 +577,21 @@
   "side_menu": {
     "search": "Search...",
     "tools": "Plugins",
-    "agents": "Agents",
+    "agents": "Agent Builder",
     "workspaces": "Workspaces",
     "settings": "Settings",
     "chats": "Chats",
     "home": "Home",
     "no_chats_found": "No chats found",
     "models": "Models",
-    "new": "New"
+    "new": "New",
+    "teams": "Teams",
+    "teams_rooms": "Rooms",
+    "teams_agents": "Agents",
+    "teams_no_rooms": "No rooms yet. Use + to make one.",
+    "no_rooms_found": "No rooms found",
+    "teams_no_agents": "No agents yet. Invite one from a room's members.",
+    "no_agents_found": "No agents found"
   },
   "context_menu": {
     "new_chat": "New Chat",
@@ -561,7 +603,8 @@
     "copy_of": "Copy of {label}",
     "export": "Export",
     "delete": "Delete",
-    "inspect_memory": "Inspect Memory"
+    "inspect_memory": "Inspect Memory",
+    "new_chat_room": "New Chat Room"
   },
   "common": {
     "cancel": "Cancel",
@@ -2800,6 +2843,203 @@
       "target_connected": "Target already connected",
       "attachment": "Attach must connect an agent to a plugin",
       "ports_incompatible": "Incompatible port kinds"
+    },
+    "home": {
+      "subtitle": "Build agents and workflows, then use them in any chat.",
+      "new_agent_body": "One model with its tools, skills and memory.",
+      "new_workflow_body": "Steps that run in order, each handing its result on.",
+      "workflows": "Workflows",
+      "kind_agent": "Agent",
+      "kind_workflow": "Workflow"
     }
+  },
+  "rooms": {
+    "default_name": "New chat room",
+    "open": "Open",
+    "unknown_member": "Unknown member",
+    "header": {
+      "summary": "{members} members · {online} agents online",
+      "members": "Members"
+    },
+    "event": {
+      "created": "Room created",
+      "opened_by": "{name} opened this room",
+      "renamed": "Renamed to {name}",
+      "member_added": "{name} was added",
+      "member_removed": "{name} was removed",
+      "access_revoked": "{name}'s access was revoked",
+      "joined": "{name} connected"
+    },
+    "kind": {
+      "question": "Question",
+      "handoff": "Handoff",
+      "status": "Starting"
+    },
+    "composer": {
+      "placeholder": "Message the room… type @ to mention",
+      "send": "Send",
+      "too_long": "This message is too long (32 KB max).",
+      "send_failed": "Could not send the message."
+    },
+    "empty": {
+      "title": "No one else is here yet",
+      "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
+    },
+    "error": {
+      "load": "Could not load this room.",
+      "generic": "Something went wrong."
+    },
+    "members": {
+      "title": "Members",
+      "owner_you": "Owner · you",
+      "external": "External",
+      "revoke": "Revoke access",
+      "add": "Add a member",
+      "add_agent": "Add an agent",
+      "kind_agent": "Agent",
+      "kind_person": "Person",
+      "name_placeholder": "Name",
+      "platform_other": "Other",
+      "name_required": "Enter a name.",
+      "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
+      "person_hint": "A person is listed in the room. People can't connect in this version.",
+      "avatar_shuffle": "Shuffle",
+      "summary": "{count} agents · {live} answer on their own",
+      "back": "Back",
+      "change_face": "Change face",
+      "create_invite": "Create and copy invite",
+      "copy_invite": "Copy invite",
+      "copy_new_invite": "Copy a new invite to bring it back",
+      "invite_copied": "Invite copied",
+      "invite_hint": "Paste the invite into the agent's app. It works once, for 10 minutes.",
+      "waiting": "Waiting for {name} to join · {minutes} min left",
+      "waiting_back": "Waiting for {name} to come back · {minutes} min left",
+      "joined": "Joined. It answers an @ on its own.",
+      "done": "Done",
+      "offline_since": "Offline since {time}",
+      "wont_answer": "While it is offline, only an @ wakes it, and only if it set up auto-start",
+      "invited": "Invited · waiting to join",
+      "cancel_invite": "Cancel the invite",
+      "remove_from_room": "Remove from room",
+      "remove_confirm": "Remove {name}? Press again"
+    },
+    "reach": {
+      "live": "Answers on its own",
+      "away": "Offline: only an @ wakes it, if it set up auto-start",
+      "unjoined": "Not joined yet",
+      "idle": "Away: an @ brings it back at once"
+    },
+    "reach_short": {
+      "live": "Replies on its own",
+      "away": "Offline",
+      "unjoined": "Not joined yet",
+      "idle": "Away, back on an @"
+    },
+    "bridge": {
+      "off_hint": "Agents can't connect. Reopen this window to try again."
+    },
+    "invite": {
+      "title": "Invite for {name}",
+      "pending": "Pending invites",
+      "expires": "Single use · expires in {minutes} min"
+    },
+    "reactions": {
+      "add": "Add a reaction",
+      "you": "You",
+      "too_many": "A message takes at most 12 reactions from you.",
+      "invalid": "That can't be used as a reaction.",
+      "failed": "Couldn't update the reaction."
+    },
+    "typing": {
+      "one": "{name} is typing",
+      "many": "{names} are typing"
+    },
+    "mention": {
+      "all": "all",
+      "all_hint": "Everyone in the room ({count})"
+    },
+    "status": {
+      "more": "Show more",
+      "less": "Show less"
+    },
+    "onboarding": {
+      "title": "Onboarding",
+      "complete": "Onboarded",
+      "progress": "Onboarding {done}/{total}",
+      "step": {
+        "paired": "Paired",
+        "listening": "Listening for messages",
+        "skill_saved": "Save the pupu-room skill",
+        "skill_saved_value": "Saved the pupu-room skill {value}",
+        "login_item": "Answer: come back after a restart?",
+        "login_item_installed": "Comes back after a restart",
+        "login_item_declined": "Won't come back after a restart (declined)",
+        "answered": "Answer one @ (@ it once in the room)",
+        "answered_done": "Answered an @",
+        "skill_saved_outdated": "Saved skill {value} is out of date: update"
+      },
+      "by": {
+        "pupu": "checked by PuPu",
+        "agent": "self-reported"
+      }
+    },
+    "protocol": {
+      "current": "Rules v{version} (latest)",
+      "outdated": "Rules v{version}; the latest is v{current}. Send it the update invite",
+      "none": "Not on the new rules yet (latest v{current})",
+      "outdated_short": "Rules v{version} · update",
+      "none_short": "Old rules · update",
+      "copy_update": "Copy the update invite"
+    },
+    "agents": {
+      "yours": "Your agents",
+      "in_rooms": "in {rooms}",
+      "no_rooms": "In no room",
+      "add": "Add",
+      "pair_new": "Pair a new agent",
+      "pair_new_hint": "Once. Afterwards it can join any room.",
+      "all": "All agents…",
+      "needs_update": "Needs the update invite",
+      "revoked": "Access revoked · needs a new invite",
+      "rooms_count": "Rooms · {count}",
+      "this_room": "this room",
+      "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
+      "stays_elsewhere": "It stays in its other rooms.",
+      "revoke_everywhere": "Revoke in every room",
+      "revoke_confirm": "Revoke {name} in every room? Press again",
+      "not_listening_here": "Not listening here yet"
+    },
+    "edited": "edited"
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Emoji picker",
+    "search": "Search emoji",
+    "results": "{count} found",
+    "no_results": "No emoji found",
+    "group": {
+      "smileys": "Smileys & emotion",
+      "people": "People & body",
+      "animals": "Animals & nature",
+      "food": "Food & drink",
+      "travel": "Travel & places",
+      "activities": "Activities",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "to do",
+      "doing": "in progress",
+      "done": "done",
+      "failed": "failed",
+      "skipped": "skipped"
+    }
+  },
+  "teams": {
+    "empty_title": "Pick a room",
+    "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
   }
 }

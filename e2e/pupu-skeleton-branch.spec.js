@@ -21,7 +21,7 @@ const openAgents = async (page) => {
   // Match the release probe: Electron's draggable title bar can intercept the
   // sidebar toggle. Branch fields, Save and navigation below use pointer input.
   if (await sidebar.isVisible()) await sidebar.dispatchEvent("click");
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await page.getByRole("button", { name: require("../src/locales/en.json").side_menu.agents, exact: true }).click();
   await expect(page.getByTestId("agent-explorer")).toBeVisible();
 };
 

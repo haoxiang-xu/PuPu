@@ -21,6 +21,8 @@ import {
 import AgentExplorer from "./recipes_page/agent_explorer";
 import { RECIPE_PANEL_HEADER } from "./recipes_page/recipe_list";
 import SkeletonResourcePage from "./skeleton_resource_page";
+import AgentBuilderHome from "./recipes_page/agent_builder_home";
+import { subscribeAgentsHome } from "../../../SERVICEs/agents_home";
 import { FlowEditor } from "../../../BUILTIN_COMPONENTs/flow_editor";
 import PanelResizeHandle from "./recipes_page/panel_resize_handle";
 import {
@@ -108,7 +110,13 @@ export default function RecipesPage({
   const openSkeletonResource = useCallback((id, draft) => {
     setNewSkeletonDraft(draft);
     setSkeletonResourceId(id);
-  }, []);
+    if (!id) {
+      /* Home (#484): nothing open, so nothing drilled, dirty or selected. */
+      setSkeletonDirty(false);
+      setSkeletonDrilled(false);
+      onSelectNode?.(null);
+    }
+  }, [onSelectNode]);
 
   const requestSkeletonResource = useCallback((id, draft = null) => {
     // Duplication can request navigation after an async library write. Check
@@ -120,6 +128,19 @@ export default function RecipesPage({
     }
     openSkeletonResource(id, draft);
   }, [openSkeletonResource]);
+
+  /* The Agent Builder home (#484): the library the docked list read, and a
+     request from the home page to start naming a new Agent or Workflow. The
+     breadcrumb's Agent Builder crumb asks to go home, through the same
+     unsaved-changes check as switching to another resource. */
+  const [homeLibrary, setHomeLibrary] = useState({ status: "loading", items: [], canCreate: false });
+  const [createRequest, setCreateRequest] = useState(null);
+  useEffect(
+    () => subscribeAgentsHome(() => {
+      if (skeletonResourceIdRef.current) requestSkeletonResource(null);
+    }),
+    [requestSkeletonResource],
+  );
 
 
   // Panel widths: the original fixed 200 / 300 are now the minimums; the user
@@ -297,7 +318,8 @@ export default function RecipesPage({
       activeId={skeletonResourceId}
       newDraft={newSkeletonDraft}
       activeDirty={skeletonDirty}
-      autoSelectDefault={!skeletonResourceId}
+      onLibrary={setHomeLibrary}
+      createRequest={createRequest}
       onSelect={requestSkeletonResource}
       onCreate={(args) => requestSkeletonResource(args.id, args)}
       onActiveChanged={(event) => {
@@ -384,7 +406,19 @@ export default function RecipesPage({
           />
           </div>
         ) : (
-        <EmptyCanvas isDark={isDark} />
+        <>
+          <EmptyCanvas isDark={isDark} />
+          {explorerDocked && (
+            <AgentBuilderHome
+              items={homeLibrary.items}
+              canCreate={homeLibrary.canCreate}
+              onOpen={(id) => requestSkeletonResource(id)}
+              onCreate={(kind) =>
+                setCreateRequest((previous) => ({ kind, nonce: (previous?.nonce || 0) + 1 }))
+              }
+            />
+          )}
+        </>
         )}
       </div>
 

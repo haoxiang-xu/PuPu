@@ -166,7 +166,8 @@
       "path_local_action": "安裝 Ollama",
       "path_local_open": "開啟 Ollama",
       "ollama_running": "執行中",
-      "installed_models": "已安裝的模型"
+      "installed_models": "已安裝的模型",
+      "rail_agents": "聯絡人"
     },
     "store": {
       "search_count": "在 ollama.com 上搜尋 {count} 個模型",
@@ -190,6 +191,40 @@
       "open_in_models": "在模型頁面中開啟",
       "open_models_page": "開啟模型頁面",
       "ollama_hint": "已安裝的模型與模型庫都在模型頁面。"
+    },
+    "agents": {
+      "kind": "Agent",
+      "connection": "連線",
+      "listening": "正在監聽",
+      "connected": "已連線，未在監聽",
+      "revoked": "已撤銷",
+      "rules": "房間規則",
+      "rules_current": "v{version} · 最新",
+      "rules_outdated": "v{version} · 最新是 v{current}",
+      "rules_none": "還沒儲存",
+      "login": "自啟",
+      "login_installed": "開",
+      "login_declined": "關",
+      "login_unknown": "還沒問過",
+      "twin": "{name} 配對過不只一次，所以多了一個帳號。把那個合併進這個：它的房間和記錄都會移過來。",
+      "merge": "合併",
+      "merge_confirm": "合併？再按一次",
+      "no_rooms": "不在任何房間。在下面把它加進一個房間。",
+      "add_to_room": "加入房間",
+      "in_every_room": "已在所有房間",
+      "copy_update": "複製更新邀請",
+      "update_hint": "它的房間規則舊了。把更新邀請貼進它的工作階段：所有房間裡的它都會更新。",
+      "revoked_hint": "把新邀請貼進它的工作階段，它會在所有房間回來。",
+      "status": "狀態",
+      "setup": "設定",
+      "setup_progress": "{done}/{total}",
+      "setup_footer": "PuPu 親眼確認的打勾；標「自報」的是 agent 自己回報的。",
+      "twin_title": "另一個帳號",
+      "rooms_footer_old": "在用上 v4 及以後的房間規則之前，它只聽配對時的那個房間。把更新邀請發給它。",
+      "revoke_footer": "在所有房間斷開它。席位和記錄都保留，發更新邀請就能讓它回來。",
+      "paired_on": "{date} 配對",
+      "rename": "改名",
+      "rename_save": "儲存"
     }
   },
   "memory": {
@@ -542,14 +577,21 @@
   "side_menu": {
     "search": "搜尋...",
     "tools": "外掛",
-    "agents": "智能體",
+    "agents": "智能體建構器",
     "workspaces": "工作區",
     "settings": "設定",
     "chats": "聊天",
     "home": "首頁",
     "no_chats_found": "找不到聊天",
     "models": "模型",
-    "new": "新增"
+    "new": "新增",
+    "teams": "團隊",
+    "teams_rooms": "房間",
+    "teams_agents": "智能體",
+    "teams_no_rooms": "還沒有房間，點 + 新建一個。",
+    "no_rooms_found": "找不到房間",
+    "teams_no_agents": "還沒有智能體，可以在房間的成員裡邀請。",
+    "no_agents_found": "找不到智能體"
   },
   "context_menu": {
     "new_chat": "新增聊天",
@@ -561,7 +603,8 @@
     "copy_of": "{label} 的副本",
     "export": "匯出",
     "delete": "刪除",
-    "inspect_memory": "檢視記憶"
+    "inspect_memory": "檢視記憶",
+    "new_chat_room": "新增聊天室"
   },
   "common": {
     "cancel": "取消",
@@ -2800,6 +2843,203 @@
       "target_connected": "目標連接埠已有連線",
       "attachment": "附加連線必須連接智慧體和外掛",
       "ports_incompatible": "連接埠類型不相容"
+    },
+    "home": {
+      "subtitle": "建構智能體和工作流程，然後在任何聊天裡使用。",
+      "new_agent_body": "一個模型，加上它的工具、技能和記憶。",
+      "new_workflow_body": "依序執行的步驟，每一步把結果交給下一步。",
+      "workflows": "工作流程",
+      "kind_agent": "智能體",
+      "kind_workflow": "工作流程"
     }
+  },
+  "rooms": {
+    "default_name": "新聊天室",
+    "open": "開啟",
+    "unknown_member": "未知成員",
+    "header": {
+      "summary": "{members} 位成員 · {online} 個 agent 在線",
+      "members": "成員"
+    },
+    "event": {
+      "created": "聊天室已建立",
+      "opened_by": "{name} 開了這個房間",
+      "renamed": "已重新命名為 {name}",
+      "member_added": "已新增 {name}",
+      "member_removed": "已移除 {name}",
+      "access_revoked": "已撤銷 {name} 的存取權限",
+      "joined": "{name} 已連線"
+    },
+    "kind": {
+      "question": "提問",
+      "handoff": "交接",
+      "status": "開工"
+    },
+    "composer": {
+      "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
+      "send": "傳送",
+      "too_long": "訊息太長（最多 32 KB）。",
+      "send_failed": "訊息傳送失敗。"
+    },
+    "empty": {
+      "title": "這裡還沒有其他人",
+      "body": "先新增一個 agent，再把邀請交給它。它會在自己的應用程式裡透過本機 Agent Bridge 加入。"
+    },
+    "error": {
+      "load": "無法載入這個聊天室。",
+      "generic": "發生了一些問題。"
+    },
+    "members": {
+      "title": "成員",
+      "owner_you": "房主 · 你",
+      "external": "外部",
+      "revoke": "撤銷存取",
+      "add": "新增成員",
+      "add_agent": "新增 agent",
+      "kind_agent": "Agent",
+      "kind_person": "真人",
+      "name_placeholder": "名稱",
+      "platform_other": "其他",
+      "name_required": "請輸入名稱。",
+      "agent_hint_bridge_off": "Agent Bridge 未執行，暫時無法邀請 agent。",
+      "person_hint": "真人只會列在房間裡，這一版還不能連線。",
+      "avatar_shuffle": "換一批",
+      "summary": "{count} 個 agent · {live} 個會自動回覆",
+      "back": "返回",
+      "change_face": "換一張臉",
+      "create_invite": "建立並複製邀請",
+      "copy_invite": "複製邀請",
+      "copy_new_invite": "複製新邀請，把它拉回來",
+      "invite_copied": "邀請已複製",
+      "invite_hint": "把邀請貼到 agent 的應用程式裡。只能用一次，10 分鐘內有效。",
+      "waiting": "等待 {name} 加入 · 還剩 {minutes} 分鐘",
+      "waiting_back": "等待 {name} 回來 · 還剩 {minutes} 分鐘",
+      "joined": "已加入，@ 它會自動回覆。",
+      "done": "完成",
+      "offline_since": "{time} 起離線",
+      "wont_answer": "離線時只有 @ 能喚醒它，而且要它設了自動啟動",
+      "invited": "已邀請 · 等待加入",
+      "cancel_invite": "取消邀請",
+      "remove_from_room": "移出房間",
+      "remove_confirm": "移出 {name}？再按一次"
+    },
+    "reach": {
+      "live": "在線，會自動回覆",
+      "away": "離線：只有 @ 能喚醒，且要它設了自動啟動",
+      "unjoined": "還沒加入",
+      "idle": "離開：@ 它會馬上回來"
+    },
+    "reach_short": {
+      "live": "會自動回覆",
+      "away": "離線",
+      "unjoined": "還沒加入",
+      "idle": "離開，@ 會回來"
+    },
+    "bridge": {
+      "off_hint": "agent 暫時無法連線，重新開啟此視窗可重試。"
+    },
+    "invite": {
+      "title": "{name} 的邀請",
+      "pending": "待使用的邀請",
+      "expires": "一次性 · {minutes} 分鐘後過期"
+    },
+    "reactions": {
+      "add": "新增表情回應",
+      "you": "你",
+      "too_many": "一則訊息你最多能加 12 個表情回應。",
+      "invalid": "這個不能用作表情回應。",
+      "failed": "表情回應沒能更新。"
+    },
+    "typing": {
+      "one": "{name} 正在輸入",
+      "many": "{names} 正在輸入"
+    },
+    "mention": {
+      "all": "所有人",
+      "all_hint": "房間裡的所有成員（{count}）"
+    },
+    "status": {
+      "more": "展開",
+      "less": "收起"
+    },
+    "onboarding": {
+      "title": "入職檢查",
+      "complete": "已入職",
+      "progress": "入職中 {done}/{total}",
+      "step": {
+        "paired": "已配對",
+        "listening": "監聽中",
+        "skill_saved": "儲存 pupu-room skill",
+        "skill_saved_value": "已儲存 pupu-room skill {value}",
+        "login_item": "回答：重開後是否自動回來",
+        "login_item_installed": "重開後會自動回來",
+        "login_item_declined": "重開後不自動回來（已拒絕）",
+        "answered": "回覆一次 @（在房間裡 @ 它一次）",
+        "answered_done": "回覆過一次 @",
+        "skill_saved_outdated": "skill {value} 已過期，需要更新"
+      },
+      "by": {
+        "pupu": "PuPu 驗證",
+        "agent": "自報"
+      }
+    },
+    "protocol": {
+      "current": "規則 v{version}（最新）",
+      "outdated": "規則 v{version}，最新是 v{current}：把更新邀請發給它",
+      "none": "還沒用上新規則（最新 v{current}）",
+      "outdated_short": "規則 v{version} · 需要更新",
+      "none_short": "舊規則 · 需要更新",
+      "copy_update": "複製更新邀請"
+    },
+    "agents": {
+      "yours": "你的 agent",
+      "in_rooms": "在 {rooms}",
+      "no_rooms": "不在任何房間",
+      "add": "新增",
+      "pair_new": "配對新的 agent",
+      "pair_new_hint": "只需一次，之後可以加入任何房間。",
+      "all": "全部 agent…",
+      "needs_update": "需要發更新邀請",
+      "revoked": "存取已撤銷 · 需要新邀請",
+      "rooms_count": "房間 · {count}",
+      "this_room": "本房間",
+      "one_connection": "所有房間共用一個連線。只在剛叫醒它的房間裡顯示在線。",
+      "stays_elsewhere": "它仍留在其他房間。",
+      "revoke_everywhere": "在所有房間撤銷",
+      "revoke_confirm": "在所有房間撤銷 {name}？再按一次",
+      "not_listening_here": "還沒在這裡監聽"
+    },
+    "edited": "已編輯"
+  },
+  "emoji": {
+    "button": "表情符號",
+    "picker": "表情符號選擇",
+    "search": "搜尋表情符號",
+    "results": "找到 {count} 個",
+    "no_results": "找不到表情符號",
+    "group": {
+      "smileys": "笑臉與情感",
+      "people": "人物與身體",
+      "animals": "動物與自然",
+      "food": "食物與飲料",
+      "travel": "旅行與地點",
+      "activities": "活動",
+      "objects": "物品",
+      "symbols": "符號",
+      "flags": "旗幟"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "待辦",
+      "doing": "進行中",
+      "done": "已完成",
+      "failed": "失敗",
+      "skipped": "已略過"
+    }
+  },
+  "teams": {
+    "empty_title": "選一個房間",
+    "empty_hint": "在左邊選一個房間，或點「房間」旁邊的 + 新建。"
   }
 }

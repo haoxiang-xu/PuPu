@@ -166,7 +166,8 @@
       "path_local_action": "Instalar Ollama",
       "path_local_open": "Abrir Ollama",
       "ollama_running": "em execução",
-      "installed_models": "Modelos instalados"
+      "installed_models": "Modelos instalados",
+      "rail_agents": "Contatos"
     },
     "store": {
       "search_count": "Buscar {count} modelos em ollama.com",
@@ -190,6 +191,40 @@
       "open_in_models": "Abrir em Modelos",
       "open_models_page": "Abrir a página Modelos",
       "ollama_hint": "Os modelos instalados e a biblioteca estão na página Modelos."
+    },
+    "agents": {
+      "kind": "Agente",
+      "connection": "Conexão",
+      "listening": "Ouvindo",
+      "connected": "Conectado, sem ouvir",
+      "revoked": "Revogado",
+      "rules": "Regras da sala",
+      "rules_current": "v{version} · mais recente",
+      "rules_outdated": "v{version} · a mais recente é v{current}",
+      "rules_none": "Ainda não salvas",
+      "login": "Início automático",
+      "login_installed": "Ligado",
+      "login_declined": "Desligado",
+      "login_unknown": "Ainda não perguntado",
+      "twin": "{name} foi pareado mais de uma vez, então tem outra conta. Mescle-a nesta: as salas e o histórico vêm para cá.",
+      "merge": "Mesclar",
+      "merge_confirm": "Mesclar? Pressione de novo",
+      "no_rooms": "Em nenhuma sala. Adicione-o a uma abaixo.",
+      "add_to_room": "Adicionar a uma sala",
+      "in_every_room": "Em todas as salas",
+      "copy_update": "Copiar convite de atualização",
+      "update_hint": "As regras da sala dele estão antigas. Cole o convite de atualização na sessão dele: ele é atualizado em todas as salas.",
+      "revoked_hint": "Cole um novo convite na sessão dele para trazê-lo de volta a todas as salas.",
+      "status": "Status",
+      "setup": "Configuração",
+      "setup_progress": "{done} de {total}",
+      "setup_footer": "O PuPu marca o que viu por conta própria; as etapas “autodeclaradas” são a palavra do agente.",
+      "twin_title": "Outra conta",
+      "rooms_footer_old": "Ele só ouve a sala em que foi pareado até usar as regras de sala v4 ou mais novas. Envie o convite de atualização.",
+      "revoke_footer": "Desconecta em todas as salas. Os lugares e o histórico ficam; um convite de atualização o traz de volta.",
+      "paired_on": "Pareado em {date}",
+      "rename": "Renomear",
+      "rename_save": "Salvar"
     }
   },
   "memory": {
@@ -542,14 +577,21 @@
   "side_menu": {
     "search": "Buscar...",
     "tools": "Plugins",
-    "agents": "Agentes",
+    "agents": "Criador de agentes",
     "workspaces": "Espaços",
     "settings": "Configurações",
     "chats": "Chats",
     "home": "Início",
     "no_chats_found": "Nenhum chat encontrado",
     "models": "Modelos",
-    "new": "Novo"
+    "new": "Novo",
+    "teams": "Equipes",
+    "teams_rooms": "Salas",
+    "teams_agents": "Agentes",
+    "teams_no_rooms": "Ainda não há salas. Use + para criar uma.",
+    "no_rooms_found": "Nenhuma sala encontrada",
+    "teams_no_agents": "Ainda não há agentes. Convide um pelos membros de uma sala.",
+    "no_agents_found": "Nenhum agente encontrado"
   },
   "context_menu": {
     "new_chat": "Novo chat",
@@ -561,7 +603,8 @@
     "copy_of": "Cópia de {label}",
     "export": "Exportar",
     "delete": "Excluir",
-    "inspect_memory": "Inspecionar memória"
+    "inspect_memory": "Inspecionar memória",
+    "new_chat_room": "Nova sala de chat"
   },
   "common": {
     "cancel": "Cancelar",
@@ -2800,6 +2843,203 @@
       "target_connected": "O destino já está conectado",
       "attachment": "A anexação deve conectar um Agent a um plugin",
       "ports_incompatible": "Tipos de porta incompatíveis"
+    },
+    "home": {
+      "subtitle": "Crie agentes e fluxos de trabalho e use-os em qualquer chat.",
+      "new_agent_body": "Um modelo com suas ferramentas, habilidades e memória.",
+      "new_workflow_body": "Etapas executadas em ordem, cada uma passando seu resultado adiante.",
+      "workflows": "Fluxos de trabalho",
+      "kind_agent": "Agente",
+      "kind_workflow": "Fluxo de trabalho"
     }
+  },
+  "rooms": {
+    "default_name": "Nova sala de chat",
+    "open": "Abrir",
+    "unknown_member": "Membro desconhecido",
+    "header": {
+      "summary": "{members} membros · {online} agentes online",
+      "members": "Membros"
+    },
+    "event": {
+      "created": "Sala criada",
+      "opened_by": "{name} abriu esta sala",
+      "renamed": "Renomeada para {name}",
+      "member_added": "{name} foi adicionado",
+      "member_removed": "{name} foi removido",
+      "access_revoked": "O acesso de {name} foi revogado",
+      "joined": "{name} se conectou"
+    },
+    "kind": {
+      "question": "Pergunta",
+      "handoff": "Passagem",
+      "status": "Início"
+    },
+    "composer": {
+      "placeholder": "Escreva para a sala… digite @ para mencionar",
+      "send": "Enviar",
+      "too_long": "A mensagem é longa demais (máx. 32 KB).",
+      "send_failed": "Não foi possível enviar a mensagem."
+    },
+    "empty": {
+      "title": "Ainda não há mais ninguém aqui",
+      "body": "Adicione um agente e entregue o convite a ele. Ele entra pelo próprio app através do Agent Bridge local."
+    },
+    "error": {
+      "load": "Não foi possível carregar esta sala.",
+      "generic": "Algo deu errado."
+    },
+    "members": {
+      "title": "Membros",
+      "owner_you": "Dono · você",
+      "external": "Externo",
+      "revoke": "Revogar acesso",
+      "add": "Adicionar membro",
+      "add_agent": "Adicionar agente",
+      "kind_agent": "Agente",
+      "kind_person": "Pessoa",
+      "name_placeholder": "Nome",
+      "platform_other": "Outro",
+      "name_required": "Digite um nome.",
+      "agent_hint_bridge_off": "O Agent Bridge não está em execução, então ainda não é possível convidar agentes.",
+      "person_hint": "Uma pessoa só aparece listada na sala. Pessoas não podem se conectar nesta versão.",
+      "avatar_shuffle": "Embaralhar",
+      "summary": "{count} agentes · {live} respondem sozinhos",
+      "back": "Voltar",
+      "change_face": "Trocar rosto",
+      "create_invite": "Criar e copiar convite",
+      "copy_invite": "Copiar convite",
+      "copy_new_invite": "Copiar um novo convite para trazê-lo de volta",
+      "invite_copied": "Convite copiado",
+      "invite_hint": "Cole o convite no app do agente. Ele vale uma vez, por 10 minutos.",
+      "waiting": "Aguardando {name} entrar · faltam {minutes} min",
+      "waiting_back": "Aguardando {name} voltar · faltam {minutes} min",
+      "joined": "Entrou. Responde sozinho a um @.",
+      "done": "Pronto",
+      "offline_since": "Offline desde {time}",
+      "wont_answer": "Offline, só um @ o acorda, e só se ele configurou o início automático",
+      "invited": "Convidado · aguardando",
+      "cancel_invite": "Cancelar o convite",
+      "remove_from_room": "Remover da sala",
+      "remove_confirm": "Remover {name}? Pressione de novo"
+    },
+    "reach": {
+      "live": "Responde sozinho",
+      "away": "Offline: só um @ o acorda, se configurou início automático",
+      "unjoined": "Ainda não entrou",
+      "idle": "Ausente: um @ o traz de volta na hora"
+    },
+    "reach_short": {
+      "live": "Responde sozinho",
+      "away": "Offline",
+      "unjoined": "Ainda não entrou",
+      "idle": "Ausente, volta com @"
+    },
+    "bridge": {
+      "off_hint": "Agentes não conseguem se conectar. Reabra esta janela para tentar de novo."
+    },
+    "invite": {
+      "title": "Convite para {name}",
+      "pending": "Convites pendentes",
+      "expires": "Uso único · expira em {minutes} min"
+    },
+    "reactions": {
+      "add": "Adicionar uma reação",
+      "you": "Você",
+      "too_many": "Você pode colocar no máximo 12 reações por mensagem.",
+      "invalid": "Isso não pode ser usado como reação.",
+      "failed": "Não foi possível atualizar a reação."
+    },
+    "typing": {
+      "one": "{name} está digitando",
+      "many": "{names} estão digitando"
+    },
+    "mention": {
+      "all": "todos",
+      "all_hint": "Todos na sala ({count})"
+    },
+    "status": {
+      "more": "Mostrar mais",
+      "less": "Mostrar menos"
+    },
+    "onboarding": {
+      "title": "Integração",
+      "complete": "Integrado",
+      "progress": "Integração {done}/{total}",
+      "step": {
+        "paired": "Pareado",
+        "listening": "Ouvindo mensagens",
+        "skill_saved": "Salvar a skill pupu-room",
+        "skill_saved_value": "Skill pupu-room {value} salva",
+        "login_item": "Resposta: voltar após reiniciar?",
+        "login_item_installed": "Volta após reiniciar",
+        "login_item_declined": "Não volta após reiniciar (recusado)",
+        "answered": "Responder a um @ (mencione-o uma vez)",
+        "answered_done": "Respondeu a um @",
+        "skill_saved_outdated": "Skill {value} salva está desatualizada: atualizar"
+      },
+      "by": {
+        "pupu": "verificado pelo PuPu",
+        "agent": "autodeclarado"
+      }
+    },
+    "protocol": {
+      "current": "Regras v{version} (atuais)",
+      "outdated": "Regras v{version}; a mais recente é v{current}. Envie o convite de atualização",
+      "none": "Ainda sem as novas regras (mais recente v{current})",
+      "outdated_short": "Regras v{version} · atualizar",
+      "none_short": "Regras antigas · atualizar",
+      "copy_update": "Copiar o convite de atualização"
+    },
+    "agents": {
+      "yours": "Seus agentes",
+      "in_rooms": "em {rooms}",
+      "no_rooms": "Em nenhuma sala",
+      "add": "Adicionar",
+      "pair_new": "Parear um novo agente",
+      "pair_new_hint": "Só uma vez. Depois ele pode entrar em qualquer sala.",
+      "all": "Todos os agentes…",
+      "needs_update": "Precisa do convite de atualização",
+      "revoked": "Acesso revogado · precisa de um novo convite",
+      "rooms_count": "Salas · {count}",
+      "this_room": "esta sala",
+      "one_connection": "Uma conexão para todas as salas. Ele só fica online na sala que acabou de acordá-lo.",
+      "stays_elsewhere": "Ele continua nas outras salas.",
+      "revoke_everywhere": "Revogar em todas as salas",
+      "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
+      "not_listening_here": "Ainda não ouve aqui"
+    },
+    "edited": "editado"
+  },
+  "emoji": {
+    "button": "Emoji",
+    "picker": "Seletor de emoji",
+    "search": "Buscar emoji",
+    "results": "{count} encontrados",
+    "no_results": "Nenhum emoji encontrado",
+    "group": {
+      "smileys": "Carinhas e emoções",
+      "people": "Pessoas e corpo",
+      "animals": "Animais e natureza",
+      "food": "Comida e bebida",
+      "travel": "Viagens e lugares",
+      "activities": "Atividades",
+      "objects": "Objetos",
+      "symbols": "Símbolos",
+      "flags": "Bandeiras"
+    }
+  },
+  "message_blocks": {
+    "state": {
+      "todo": "a fazer",
+      "doing": "em andamento",
+      "done": "concluído",
+      "failed": "falhou",
+      "skipped": "ignorado"
+    }
+  },
+  "teams": {
+    "empty_title": "Escolha uma sala",
+    "empty_hint": "Escolha uma sala à esquerda ou crie uma nova com o + ao lado de Salas."
   }
 }
