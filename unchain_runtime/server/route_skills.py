@@ -164,7 +164,7 @@ def openbox_prepare_skill_bundle() -> Response:
         if str(error) == "skill_operation_unknown":
             return root._json_error("skill_operation_unknown", "Prior operation status is unknown", 409)
         return root._json_error("skill_unavailable", "Skill bundle could not be prepared", 400)
-    except (TypeError, KeyError, UnicodeError, OSError):
+    except (TypeError, KeyError, OSError):
         return root._json_error("skill_unavailable", "Skill bundle could not be prepared", 400)
     except Exception:
         return root._json_error("skill_unavailable", "Skill bundle could not be prepared", 503)
