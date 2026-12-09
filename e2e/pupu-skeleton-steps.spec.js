@@ -24,7 +24,7 @@ const openAgents = async (page) => {
   // Only the title-bar navigation toggle needs the established fixture adapter.
   // Node fields, picking, Save and reopening below use actual pointer input.
   if (await sidebar.isVisible()) await sidebar.dispatchEvent("click");
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await page.getByRole("button", { name: require("../src/locales/en.json").side_menu.agents, exact: true }).click();
   await expect(page.getByTestId("agent-explorer")).toBeVisible();
 };
 
