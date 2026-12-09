@@ -283,9 +283,9 @@ def openbox_offline_history(chat_id):
             ).encode("utf-8")).hexdigest(), payload=data["payload"],
         )
         return jsonify(_repository(chat_id).append(request=draft.to_append_request()).to_dict())
-    except (TypeError, ValueError) as exc:
-        return _json_error("invalid_history_event", str(exc), 400)
+    except (TypeError, ValueError):
+        return _json_error("invalid_history_event", "Invalid history event", 400)
     except Exception as exc:
         if isinstance(exc, conflict_error):
-            return _json_error("history_conflict", str(exc), 409)
+            return _json_error("history_conflict", "History event conflicts with stored state", 409)
         return _json_error("history_unavailable", "History storage unavailable", 503)

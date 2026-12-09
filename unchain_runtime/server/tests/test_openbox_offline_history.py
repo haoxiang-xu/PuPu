@@ -45,6 +45,35 @@ def client(tmp_path, monkeypatch):
     return app.test_client()
 
 
+@pytest.mark.parametrize("method", ["get", "post"])
+@pytest.mark.parametrize("kind,status,code,message", [
+    ("validation", 400, "invalid_history_event", "Invalid history event"),
+    ("conflict", 409, "history_conflict", "History event conflicts with stored state"),
+])
+def test_history_errors_do_not_echo_storage_details(
+    client, monkeypatch, expected_openbox_runtime, method, kind, status, code, message
+):
+    from unchain.journal.ports import JournalConflictError
+
+    error_type = ValueError if kind == "validation" else JournalConflictError
+
+    def unavailable_repository(_chat_id):
+        raise error_type("private-history-detail-do-not-return")
+
+    monkeypatch.setattr(route_openbox_history, "_repository", unavailable_repository)
+    options = {"headers": {"x-unchain-auth": "test-token"}}
+    if method == "post":
+        options["json"] = {
+            "schema": "openbox.history.append.v1", "event_id": "error-event",
+            "operation_id": "error-run", "event_type": "user.message",
+            "attempt_id": "error-run", "payload": {"text": "hello"},
+        }
+    response = getattr(client, method)("/api/openbox/history/v1/error-chat", **options)
+    assert response.status_code == status
+    assert response.json == {"error": {"code": code, "message": message}}
+    assert "private-history-detail" not in response.get_data(as_text=True)
+
+
 def test_journal_roundtrip_conflict_isolation_and_runtime(client):
     import unchain
     protocol = importlib.import_module("unchain.runtime.runtime_protocol")
