@@ -1,0 +1,8 @@
+{
+  "case": "case-tools-d",
+  "case_c_unexpected_allow_remains_unattributed": true,
+  "pending_receipt_sha256": "eb49293bccd286e53863fac2b3a61f34e442083c20413096878ebb88b5760313",
+  "preserved_first_10_canonical_and_first_7_wire": true,
+  "result": "MATCH_D_BOUNDED_OFFLINE_COLD_ALLOW_DENY",
+  "settled_receipt_sha256": "831d750e3ee2a73d96e848b75b1dee70f08324f1be541dcf577a63a617e9360e"
+}

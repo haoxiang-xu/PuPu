@@ -1,0 +1,40 @@
+{
+  "records": [
+    {
+      "output": "observation.json",
+      "output_sha256": "110db89b5f2576d55ba2f8af340b95a903f2d9f67ba9f62ea2c7672ed28c1921",
+      "source": "<ARCHIVE>/sol-r2-skill-root-refusal-independently-verified.json",
+      "source_sha256": "c8d7d1538093154f84bbbaf6f449ac594ce3da5fc78fddd254ae5ee88654e5ab",
+      "transformation": "selected identities, typed outcomes and origin suffixes; private paths and credentials omitted"
+    },
+    {
+      "output": "observation.json",
+      "output_sha256": "110db89b5f2576d55ba2f8af340b95a903f2d9f67ba9f62ea2c7672ed28c1921",
+      "source": "<ARCHIVE>/qa-skill-negative-r2/runs/case-q2rB4Z/result.json",
+      "source_sha256": "25c3cc3911376faa24775ac1a121d08f965798d3ddf3aefa261195c1de94c2e9",
+      "transformation": "selected identities, typed outcomes and origin suffixes; private paths and credentials omitted"
+    },
+    {
+      "output": "observation.json",
+      "output_sha256": "110db89b5f2576d55ba2f8af340b95a903f2d9f67ba9f62ea2c7672ed28c1921",
+      "source": "<ARCHIVE>/qa-skill-negative-r2-sha256.json",
+      "source_sha256": "521d898de5d3973b8ecdfe9c85f3b89586c4f27f7dc220243e39862f224ef298",
+      "transformation": "selected identities, typed outcomes and origin suffixes; private paths and credentials omitted"
+    },
+    {
+      "output": "observation.json",
+      "output_sha256": "110db89b5f2576d55ba2f8af340b95a903f2d9f67ba9f62ea2c7672ed28c1921",
+      "source": "<ARCHIVE>/qa-skill-negative-r2/probe.cjs",
+      "source_sha256": "c1203b5becdcbc4572432f2917ef8770d8b43e3feac0bdfcc7c3bb0acc0f08ca",
+      "transformation": "selected identities, typed outcomes and origin suffixes; private paths and credentials omitted"
+    },
+    {
+      "output": "observation.json",
+      "output_sha256": "110db89b5f2576d55ba2f8af340b95a903f2d9f67ba9f62ea2c7672ed28c1921",
+      "source": "<ARCHIVE>/qa-skill-negative-r2/skills.js",
+      "source_sha256": "c8800a93d00b2b4346e33d4ea6000abd024ad8f0b2ca83173fb412709730ef34",
+      "transformation": "selected identities, typed outcomes and origin suffixes; private paths and credentials omitted"
+    }
+  ],
+  "schema": "pupu548-r2-root-refusal-v1"
+}

@@ -634,6 +634,7 @@
       "end": "Ende"
     },
     "attach": {
+      "cli_core_limit": "CLI Core unterstützt nur read, write, edit, glob und grep.",
       "select_model": "Modell auswählen...",
       "tools": "Tools",
       "workspace": "Bereich",

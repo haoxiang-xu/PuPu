@@ -100,6 +100,11 @@ const ChatInput = ({
      out from under an approval. */
   toolSelectDisabled = false,
   selectedToolkits = [],
+  toolkitOptionsOverride = null,
+  pupuToolsOnly = false,
+  pupuToolCapabilities = null,
+  pupuToolEffects = false,
+  offlineSkill = null,
   onToolkitsChange,
   showWorkspaceSelector = true,
   selectedWorkspaceIds = [],
@@ -775,6 +780,11 @@ const ChatInput = ({
                       showToolSelector={showToolSelector}
                       toolSelectDisabled={toolSelectDisabled}
                       selectedToolkits={selectedToolkits}
+                      toolkitOptionsOverride={toolkitOptionsOverride}
+                      pupuToolsOnly={pupuToolsOnly}
+                      pupuToolCapabilities={pupuToolCapabilities}
+                      pupuToolEffects={pupuToolEffects}
+                      offlineSkill={offlineSkill}
                       onToolkitsChange={onToolkitsChange}
                       showWorkspaceSelector={showWorkspaceSelector}
                       selectedWorkspaceIds={selectedWorkspaceIds}

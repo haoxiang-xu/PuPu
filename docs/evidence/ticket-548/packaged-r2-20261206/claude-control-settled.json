@@ -1,0 +1,124 @@
+{
+  "barrier_seq": 5,
+  "cold_exit_sha256": "f66e11a82088563d5899af482c8efbc4dd0ad22aa8883afc2c28d4b9cd25a791",
+  "effect_count": 1,
+  "effect_sha256": "cc593f8c6dab1828d5d2ca67d2bface39dc588c86dffefb0cbac03960cdb3c05",
+  "events": [
+    [
+      1,
+      "user.message",
+      "6109a530dc123b91b07c514887b1de8a8e5509c2b19415e9e03d1d1c3cba1139"
+    ],
+    [
+      2,
+      "openbox.skill.prepared",
+      "fad9b7d31d338bee59a4dad86152d5f5091d3ca39e03b490519dabe33c987785"
+    ],
+    [
+      3,
+      "host.started",
+      "53d1faaaf8aadeb7d73139252a4092b5ed6e820e76cc9453d7e57884ce61fb6c"
+    ],
+    [
+      4,
+      "tool.approval",
+      "e93e6474c6cae97183a25041e55fe56987b311b77072966dbfe902676ca3ab0d"
+    ],
+    [
+      5,
+      "tool.decision",
+      "a505d3aa571aa77276f4f5d9b1a110deb905f602f2fda67f0351fed0c5dbc249"
+    ],
+    [
+      6,
+      "openbox.tool.call",
+      "b07dbbef01310494a49baa8284bf1ed744a8a81d59e9b2ce14c07aef5eeccd2b"
+    ],
+    [
+      7,
+      "openbox.tool.result",
+      "2801b77b659c234dd2fba98b673a5be850e14efb7ffba75f762ccc47a601c732"
+    ],
+    [
+      8,
+      "assistant.message",
+      "f8d4faa3beb0a223a1deef4d6eab348ec1c2f020f8400413788fdaabcaf4288c"
+    ],
+    [
+      9,
+      "user.message",
+      "a109ed71093f06fca2ce01c838c177ea3e34befc98e34b32715d21fe16b5a934"
+    ],
+    [
+      10,
+      "openbox.skill.prepared",
+      "f2d09925cef3d9f4961028bc141f590321a0f3592f8a3276951d910daf64be95"
+    ],
+    [
+      11,
+      "host.started",
+      "a17296faa65bdb2f1656e7d23404390bbfbd28885bb6799d375928522f697fc4"
+    ],
+    [
+      12,
+      "tool.approval",
+      "b6388244f1dabc4503bad62b386bb57b7dc4a4843eddba5e44ae9d72c88c7816"
+    ],
+    [
+      13,
+      "tool.decision",
+      "c705cf6ca89895705e65a2c10e46cb534ceef66a859fbbf69b74edb520a765d5"
+    ],
+    [
+      14,
+      "openbox.tool.call",
+      "48bea90fd923bd4bdef64994e1572e0b81e9deca15dba8ee4c52b39ae848d962"
+    ],
+    [
+      15,
+      "openbox.tool.result",
+      "5f32f12776e747a5952aee653dd1c09b34c6711173415d0b2b85b31750a82f43"
+    ],
+    [
+      16,
+      "assistant.message",
+      "72c08c8c23111198a2833f839c57a7792ff1dc6d8dc62c531415a950688006d3"
+    ]
+  ],
+  "first_nonaux_N_seq": 6,
+  "main_and_sidecar_pids": [
+    [
+      44754,
+      44763
+    ],
+    [
+      46044,
+      46052
+    ]
+  ],
+  "prior_unexpected_allow_remains_unattributed": true,
+  "run_joins": [
+    {
+      "binding_sha256": "f8f9766220007e3507268e7a3ea5587839195b346140956f75d219078ea9c961",
+      "decision": "allow",
+      "receipt_status": "completed",
+      "rid_sha256": "aeac668832f2629f7d71677f9f965e0c1c1f804a031843967e50bcbf6284f22b"
+    },
+    {
+      "binding_sha256": "257be82cdcfa6510a80f4d9d19e3323af4519082cd656125e20afd3fedabb3ac",
+      "decision": "deny",
+      "receipt_status": "completed",
+      "rid_sha256": "8fc7e1c083fd3aadf02c83186a0302442f8f2a6064bdfd406abd3d44649ab380"
+    }
+  ],
+  "same_native_sid_sha256": "2c8925a91bd3eaf942cd9e3bb89d642267874f042a1ee12a6b41c74e213d8bd2",
+  "skill": {
+    "bundle_digest": "sha256:897dd1859e1c8a50167fd893cb5053d34f4ca873da7e32168a790ab63e6f5bbb",
+    "current_projection_count": 1,
+    "current_projection_sha256": "7b91fc831eb8592dca8974886d7b42f88567453c99175eee2d8ce62ac610cf26",
+    "historical_projection_count": 1,
+    "skill_revision": "sha256:c73927204e7c380fe1372b68cd7afefe6449a4ad78e1926b47a6ea7d37206d10"
+  },
+  "wire_rows": 8,
+  "wire_sha256": "debde64cf487ee1caf2e6a6c32ba0b70e332ea2326c5ec6ef3f0874b71009eeb"
+}

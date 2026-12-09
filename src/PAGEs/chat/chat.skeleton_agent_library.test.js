@@ -164,7 +164,7 @@ describe("the saved Agent library of a chat that is already open", () => {
 
   const openAgentSelector = async () => {
     const trigger = within(screen.getByTestId("attach-agent-row")).getByRole(
-      "button", { name: /^Agents/ },
+      "button", { name: /^Agent Builder/ },
     );
     fireEvent.click(trigger);
     await waitFor(() =>

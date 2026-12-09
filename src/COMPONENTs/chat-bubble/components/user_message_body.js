@@ -1,3 +1,4 @@
+import OfflineAttachmentChip from "./offline_attachment_chip";
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
 import { FloatingTextField } from "../../../BUILTIN_COMPONENTs/input/textfield";
 import CommandExpansionBody, {
@@ -107,6 +108,7 @@ const UserMessageBody = ({
               typeof attachment?.name === "string" && attachment.name.trim()
                 ? attachment.name.trim()
                 : "attachment";
+            if (attachment?.artifactRef && attachment?.operationId && attachment?.chatId) return <OfflineAttachmentChip key={attachmentId} attachment={attachment} isDark={isDark} />;
             return (
               <span
                 key={attachmentId}

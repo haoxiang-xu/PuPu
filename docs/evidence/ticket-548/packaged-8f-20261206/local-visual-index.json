@@ -1,0 +1,201 @@
+{
+  "note": "Originals remain private; filenames and content intentionally excluded.",
+  "records": [
+    {
+      "bytes": 108646,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 1,
+      "sha256": "e5f6cec6da50eade0f80996f025344f5e9b36c3f9d4c725e12858c7b10d407b9",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 138015,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 2,
+      "sha256": "969c7cdda4a08bc5501afab20e8b1b05fd5f555f316e8e28cb210217f05df705",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3193,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 3,
+      "sha256": "c0956fe648f3ec05bd5166c886725694f59c4c1ab53acb3f1a67eb10381d7dfa",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 156806,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 3,
+      "sha256": "bf144b31387aa84e30cebf0c7c8349a91695f3a62c1f296c9e7c4bff816bbeca",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 156681,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 4,
+      "sha256": "6d82338a2cd71bbd5c9b6a890aaff02e02ef586a865ebd4e00569ae61b37601b",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 125071,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 5,
+      "sha256": "ce7c39d77dded7889208782b5dee8e8065e79c976d32cef7b2d5ba28ba696113",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 128019,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 6,
+      "sha256": "d31972bb646a9530985e12b2a930ad22dec4aba655b315d45e498c116f23f324",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 144545,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 7,
+      "sha256": "688cf8f0ce2a89ef1dddc93ac432f9274d8f3fffab1fb6ae7f103d2fe7dc2a61",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3318,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 8,
+      "sha256": "f6ebb0ecff6edfcbc52d667e475bf69c39dd43725cc161616d750ae96e25f2b1",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 223209,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 8,
+      "sha256": "ec18411c9c10741ab5592e4fb67f230d4de2d4892d01b39abe0f6479afe10f71",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 126080,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 9,
+      "sha256": "22012733d1a7bd612a5a4494e61ac3b335d480e240ccea08ec62c30698f6eb1e",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 162936,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 10,
+      "sha256": "02ad18595e6b1ea22f125575827aaa19b669dfa15be0ea8add4e39d75b50dce4",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4220,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 11,
+      "sha256": "61f0d46d47e12506783beba138776e13e987376ea53f019f2ed4ce59285eb06b",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 211289,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 11,
+      "sha256": "0d20e54d2cb6c3a4b692e76fd588003a5889011c66163142c4565b7fbedb4589",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 145624,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 12,
+      "sha256": "a73186b5d0cb74e8fe6498895aa803e4f10e48ed477840e4402aa11b2e1d9ed2",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3338,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 13,
+      "sha256": "38fd512e896421292a414eaecbf570b6167cfeae3e481d9242b74e612fbde97d",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 224832,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 13,
+      "sha256": "d2ab08a6d500bd49442dd563bbe6170ced950d6c46dafe310b03f5f5c7b43077",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 127771,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 14,
+      "sha256": "10d328f66591ea94fb420c7213c9db126d4ce4220357c1f331b4cbda4e552017",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4652,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 15,
+      "sha256": "c7c9ee01978423afa13bad7f07de36afb69486fa13fef29b93ddd6a1c55d2502",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 150273,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 15,
+      "sha256": "8cfc3273c61acbba6b1b6b427dba078ed469a5d6882b6172598dcebab314bdb0",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 144647,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 16,
+      "sha256": "8f53f572d5339c3609149bea25ba393d48a4548b207e4e381965378277568c7b",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3580,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 17,
+      "sha256": "6164eaf617059800a1fc092ae8fcfaf516f032c1db9cb486cb994a3d72e6d86a",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 126584,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 17,
+      "sha256": "388a07290efd7dc00274e438272894ff1367499e6532bb24421ff0721957fe74",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 127620,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 18,
+      "sha256": "37b5b8fc95c08e192b6360297c906566bd64cba90f988bca864f46db9fba1eda",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 5086,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 19,
+      "sha256": "8b051be70a56df0275b1b28f4a3a6714ce4e759dee875dc7e380c4d4f5054d16",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 161781,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 19,
+      "sha256": "5528eec831ab9be4fd0aa8ad16c9acfdfb29c8da1248f119de1c24f32904a39b",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4535,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 20,
+      "sha256": "5f42e1b0bf50731fc8461b5dcda83170692125d71a83f02048ed8b766b206121",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 211219,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 20,
+      "sha256": "9323df98cbf086d45f919f64393597538a431e770a70434ddd2acee9457ad563",
+      "type": "screenshot"
+    }
+  ]
+}

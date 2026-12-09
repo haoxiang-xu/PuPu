@@ -1,0 +1,5 @@
+# Independent review of R2 root-refusal addendum
+
+The independent reviewer cleared the exact four-file sanitized addendum with checksum inventory SHA-256 `51d83af8be2fa1122c93348074fde585bf7e38ce16c5ed8015e6ed96e59489c3`. The review matched all five retained private source hashes, regenerated both public JSON projections byte-for-byte, found no private indicators in the inspected text, ran the fixed-text verifier and confirmed all seven semantic mutations were rejected. The independently verified result record SHA-256 is `c8d7d1538093154f84bbbaf6f449ac594ce3da5fc78fddd254ae5ee88654e5ab`.
+
+This bounded evidence concerns a headless actual Main module and frozen sidecar with a counting sentinel, not a real Host, provider, GUI wrong-root selection or enumeration of opaque in-memory leases. The probe checked the expected full manifest, but raw health was not retained and the independent reviewer did not recover a live full manifest body. The earlier fixed R2 38-file packet remains unchanged and correctly records its own earlier wrong-root status.

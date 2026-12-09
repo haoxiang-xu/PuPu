@@ -38,6 +38,8 @@ import {
 } from "../../../SERVICEs/skeleton_chat_selection";
 import useChatInputWorkspaces from "../hooks/use_chat_input_workspaces";
 import useAttachPanelLayout from "../hooks/use_attach_panel_layout";
+import { buildOfflineToolSelection, applyOfflineToolSelection } from "./offline_skill_options";
+import { pupuToolkitOptions } from "./pupu_tool_capabilities";
 import {
   MOVABLE_ATTACH_WIDGETS,
   moveAttachWidget,
@@ -467,12 +469,13 @@ const EffortSliderRow = ({
   theme,
   t,
 }) => {
-  const levels = Array.isArray(efforts) ? efforts : [];
-  if (levels.length === 0) return null;
-  const notches = levels.map((level) => ({
+  const entries = Array.isArray(efforts) ? efforts : [];
+  if (entries.length === 0) return null;
+  const notches = entries.map((level) => typeof level === "string" ? ({
     value: level,
     label: EFFORT_SHORT_LABELS[level] || level,
-  }));
+  }) : ({ value: level.value, label: level.name }));
+  const levels = notches.map(item => item.value);
   const shownLevel = selected || defaultEffort || levels[0];
   const shownIndex = Math.max(0, levels.indexOf(shownLevel));
   return (
@@ -571,6 +574,7 @@ const AttachPanel = forwardRef(({
   onAttachLink,
   onAttachScreenshot,
   modelOptions,
+  offlineSkill,
   showModelSelector = true,
   selectedModelId,
   onSelectModel,
@@ -593,6 +597,10 @@ const AttachPanel = forwardRef(({
   showToolSelector = true,
   toolSelectDisabled = false,
   selectedToolkits = [],
+  toolkitOptionsOverride = null,
+  pupuToolsOnly = false,
+  pupuToolCapabilities = null,
+  pupuToolEffects = false,
   onToolkitsChange,
   showWorkspaceSelector = true,
   selectedWorkspaceIds = [],
@@ -681,7 +689,7 @@ const AttachPanel = forwardRef(({
      Server truth still gates real mounting; this is a selection-consistency
      fix. Switching to a supported model + on again simply re-checks the box. */
   useEffect(() => {
-    if (!computerResolutionKnown || computerAvailable) return;
+    if (pupuToolsOnly || !computerResolutionKnown || computerAvailable) return;
     if (!Array.isArray(selectedToolkits)) return;
     if (!selectedToolkits.includes(COMPUTER_TOOLKIT_ID)) return;
     handleToolkitsValueChange(
@@ -690,6 +698,7 @@ const AttachPanel = forwardRef(({
   }, [
     computerAvailable,
     computerResolutionKnown,
+    pupuToolsOnly,
     selectedToolkits,
     handleToolkitsValueChange,
   ]);
@@ -968,7 +977,7 @@ const AttachPanel = forwardRef(({
   const handleToolsOpenChange = useCallback(
     (next) => {
       if (next) {
-        void refreshToolkits();
+        if (!toolkitOptionsOverride) void refreshToolkits();
         setOpenSelector("tools");
         return;
       }
@@ -980,7 +989,7 @@ const AttachPanel = forwardRef(({
         setKbIndex(kbReturnIndexRef.current);
       }
     },
-    [refreshToolkits, onRequestInputFocus],
+    [refreshToolkits, onRequestInputFocus, toolkitOptionsOverride],
   );
 
   const handleContextCompositionOpenChange = useCallback((next) => {
@@ -1993,17 +2002,19 @@ const AttachPanel = forwardRef(({
       />
     </span>
   );
+  const pickerToolOptions = pupuToolsOnly ? pupuToolkitOptions(toolkitOptions, t("chat.attach.cli_core_limit"), pupuToolCapabilities, pupuToolEffects).map(option => toolSelectDisabled ? { ...option, disabled: true } : option) : (toolkitOptionsOverride || toolkitOptions);
+  const offlineToolSelection = buildOfflineToolSelection(pickerToolOptions, localToolkits, offlineSkill, toolSelectDisabled);
   const toolsSelect = (trigger, extra = {}) => (
                 <Select
                   {...extra}
                   multi
-                  options={toolkitOptions}
-                  value={localToolkits}
-                  set_value={handleToolkitsValueChange}
+                  options={offlineToolSelection.options}
+                  value={offlineToolSelection.value}
+                  set_value={next => applyOfflineToolSelection(next, localToolkits, offlineSkill, toolSelectDisabled, handleToolkitsValueChange)}
                   filterable={true}
                   filter_mode="panel"
                   search_placeholder={t("toolkit.search_placeholder")}
-                  disabled={toolSelectDisabled}
+                  disabled={toolSelectDisabled && !offlineSkill && !pupuToolsOnly}
                   open={openSelector === "tools"}
                   on_open_change={handleToolsOpenChange}
                   dropdown_position="top"
@@ -2014,9 +2025,9 @@ const AttachPanel = forwardRef(({
                       : t("chat.attach.tools")
                   }
                   palette_actions={
-                    localToolkits.length > 0 ? (
+                    (localToolkits.length > 0 && !toolSelectDisabled) || (offlineSkill?.value && !offlineSkill.disabled) ? (
                       <HeaderAction
-                        onAct={() => handleToolkitsValueChange([])}
+                        onAct={() => { if (!toolSelectDisabled) handleToolkitsValueChange([]); if (offlineSkill?.value && !offlineSkill.disabled) offlineSkill.onChange(""); }}
                         isDark={isDark}
                         theme={theme}
                       >

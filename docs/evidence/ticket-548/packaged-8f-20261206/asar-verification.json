@@ -1,0 +1,13 @@
+{
+  "features_sha256": "ed60a543ed84b9623c154fd66c6a925e15c24f899132d9e9bf2e435fcf47e6cf",
+  "header_sha256": "d922013003e5da1dbd2c674540adc475000b8be36617990117154c732df7d8c9",
+  "packaged_version": "0.2.0",
+  "source_matches": {
+    "electron/main/index.js": "cddfe431941b25d83d7178ecc2f4255b2dfbe20dadd522fcf69033e1915fbe84",
+    "electron/main/services/memory_vault/vault_sink_executor.js": "98000f68c57364bcee25836b35c504197c2650e338b616c50c77605487cce3c0",
+    "electron/main/services/openbox/offline.js": "68cc3bf175141f3bf4337f7aa971e0750c9c26bfce2a438da448c489bc73b247",
+    "electron/main/services/openbox/pdf.js": "fb433d6ddb832342176a7e00091a2ac8580a3368fdd7eb611368049c2aa4af65",
+    "electron/main/services/openbox/run_ledger.js": "5e50b2ac7243909a2f49fb12b46e7390061f97069b850d0d8ea48aaffa91760d",
+    "electron/preload/index.js": "3ead47e0f9c58cf5a0ab742f954080b95265cf2fb4d5ff71b242751625d75415"
+  }
+}

@@ -1,0 +1,187 @@
+{
+  "note": "Snapshot of locally retained R2 visual evidence; files not distributed; in-progress cases are not assessed by inclusion.",
+  "records": [
+    {
+      "bytes": 132567,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 21,
+      "sha256": "f86049669a686083f1c504a3361236a37e50244931d6adc2a7b581a813d11df3",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 133062,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 22,
+      "sha256": "c65f9d3b4d564514199efee5f5ee0c2722a4ce77f5f71eedab8775e95091f43e",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 143916,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 23,
+      "sha256": "97d177ac5367508171ef3a18ea229943a20deac3b76e58794f0553c547129b01",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3475,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 24,
+      "sha256": "93b0db19795512a91bfb9c3d2fc68e5cbebd02097a78838a5c357884ac58aa9e",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 125618,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 24,
+      "sha256": "ff176016512f77c7d9139e27ff8b6eaaaa901fe7e5b4e644aaf80ee65b18c24a",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 125639,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 25,
+      "sha256": "c9f54cee412686b5b9849ef6eac25c633dc6580c0f0793871c84c59aaa133a11",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4837,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 26,
+      "sha256": "bca3148dd9c926898d616be03961de5ce0d7dc584b40cafb19704d5964dba9ad",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 167145,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 26,
+      "sha256": "214d8f3e98b97ac489351cdb7cdac6cbe73afde0c7ed280f42eced660d6906c1",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4439,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 27,
+      "sha256": "5cc09697ed63357f530a85c2cd0f68e9838dd61c06512244445ddcf1504cafae",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 148098,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 27,
+      "sha256": "438a5e0eb762b2ea9f86a11f1653238211c47facdb1f5df6716955f9c26710dd",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 5191,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 28,
+      "sha256": "564abf295cb320557bc63dea13710cc98275410096fdd44ee352d57e5f856086",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 192192,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 28,
+      "sha256": "f0ada989d364749d3cb0af7db605827b1711183b02055bbd87ffd181553e2be7",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 132154,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 29,
+      "sha256": "5e8ecc2cc6bc19583cef9e64160472ce1ade6c5571f8bfbc4f3bfd996fab93d6",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 134885,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 30,
+      "sha256": "a3e7e302f6385a069d56960265f1a7559910d0736ae46e0ffa973e206cbe26b2",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3497,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 31,
+      "sha256": "c767a2339eaa142de172b89c9f06723cfa153359e7f5a3a4155b5646fda9ae08",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 128256,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 31,
+      "sha256": "5c388acb4479b13e5298da4d7ae0bde38218b0809a97fd9fbed3d90cf7a2b38d",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 136874,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 32,
+      "sha256": "f5a86bc7cff7d78a4b63223bc8b382058bff4b9ae07a277bc8ef3cc2cac55fa4",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 145302,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 33,
+      "sha256": "1052464fc76c3961c83b1c40ebb6a12a6161579f6c171ccdb7176fb57a408474",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 3501,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 34,
+      "sha256": "aa88a22ca259babdfa88a355402806a3fdee6c1c906a3b5513d1879f497c9033",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 127399,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 34,
+      "sha256": "9dd6d386746e28c1da0002986e385e4d8e14655dfde2d733eb121e7a57c6604a",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 127455,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 35,
+      "sha256": "903ff76fce83bb42436224b5b65cd30b104b239b38f83e91da0e0eb782aefaab",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 168298,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 36,
+      "sha256": "14c731c8732be3592f2a147b25531d80e56e095feb4c97f2bd003cfe4e453b9a",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 4284,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 37,
+      "sha256": "9deadc17f4d279291e8fb39126c79ee2569725802970b41200669977e5e46531",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 213833,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 37,
+      "sha256": "8f44d9f4983074bdb1aae25698cc847531da4a9c973dc37ce464f25501224d4c",
+      "type": "screenshot"
+    },
+    {
+      "bytes": 5216,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 38,
+      "sha256": "312c82516e54d85e77a6ddfd5d395d9847e7706f29275e7e7dbfbf1f498758c8",
+      "type": "accessibility-text"
+    },
+    {
+      "bytes": 247398,
+      "distribution": "NOT_INCLUDED_PRIVATE_PATHS",
+      "ordinal": 38,
+      "sha256": "b0f176c7ddd3fd1f1a756d863721cc932b7f90e9e5b32861dccb93c27e9bf679",
+      "type": "screenshot"
+    }
+  ]
+}

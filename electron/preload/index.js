@@ -58,6 +58,23 @@ ipcRenderer.on(CHANNELS.UNCHAIN.RUNTIME_LOG, (_event, payload = {}) => {
   console.log(`[unchain] ${text}`);
 });
 
+contextBridge.exposeInMainWorld("openboxOfflineAPI", {
+  status: () => ipcRenderer.invoke("openbox-offline:status"),
+  request: (action, payload, engine) => ipcRenderer.invoke("openbox-offline:request", action, payload, engine),
+  install: (engine) => ipcRenderer.invoke("openbox-offline:install", engine),
+  uninstall: (engine) => ipcRenderer.invoke("openbox-offline:uninstall", engine),
+  connect: (engine) => ipcRenderer.invoke("openbox-offline:connect", engine),
+  inspect: (engine, modelId) => ipcRenderer.invoke("openbox-offline:inspect", engine, modelId),
+  readMedia: (payload) => ipcRenderer.invoke("openbox-offline:media-read", payload),
+  prepareMedia: (payload) => ipcRenderer.invoke("openbox-offline:media-prepare", payload),
+  skillInventory: (payload) => ipcRenderer.invoke("openbox-offline:skill-inventory", payload),
+  skillPreview: (payload) => ipcRenderer.invoke("openbox-offline:skill-preview", payload),
+  history: (payload) => ipcRenderer.invoke("openbox-offline:history", payload),
+  provenance: () => ipcRenderer.invoke("openbox-offline:provenance"),
+  features: () => ipcRenderer.invoke("openbox-offline:features"),
+  featuresProvenance: () => ipcRenderer.invoke("openbox-offline:features-provenance"),
+  toolsProvenance: () => ipcRenderer.invoke("openbox-offline:tools-provenance"),
+});
 contextBridge.exposeInMainWorld("runtime", runtimeInfo);
 contextBridge.exposeInMainWorld("appInfoAPI", createAppInfoBridge(ipcRenderer));
 contextBridge.exposeInMainWorld("appUpdateAPI", createAppUpdateBridge(ipcRenderer));

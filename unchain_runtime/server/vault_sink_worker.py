@@ -313,10 +313,12 @@ def _shell_executable() -> str | None:
     return "/bin/sh"
 
 
-def _terminate_process(process: subprocess.Popen[Any]) -> None:
+def _terminate_process(process: subprocess.Popen[Any], *, own_group: bool = True) -> None:
     try:
-        if os.name != "nt":
+        if os.name != "nt" and own_group:
             os.killpg(process.pid, signal.SIGKILL)
+        elif os.name != "nt":
+            process.kill()
         else:
             subprocess.run(
                 ["taskkill", "/PID", str(process.pid), "/T", "/F"],
@@ -340,6 +342,7 @@ def _execute_shell(
     containment_attested: bool,
     platform: str,
     popen_factory: Callable[..., subprocess.Popen[Any]] = subprocess.Popen,
+    openbox_owned_group: bool = False,
 ) -> dict[str, Any]:
     # A Windows shell may receive plaintext only from the private worker that
     # the Job-owning supervisor bootstrapped.  The wire payload never carries
@@ -436,7 +439,7 @@ def _execute_shell(
             "CREATE_NEW_PROCESS_GROUP",
             0,
         )
-    else:
+    elif not openbox_owned_group:
         popen_kwargs["start_new_session"] = True
     try:
         process = popen_factory(**popen_kwargs)
@@ -472,22 +475,24 @@ def _execute_shell(
         # Kill the process group even after a normal/non-zero shell exit. A
         # shell can otherwise leave `cmd &` descendants alive with a copy of
         # the one-shot secret environment.
-        _terminate_process(process)
+        _terminate_process(process, own_group=not openbox_owned_group)
         try:
             if returncode is None:
                 returncode = process.wait(timeout=5.0)
         except BaseException:
             returncode = None
+        join_timeout = 0.1 if openbox_owned_group else 5.0
         if stdin_writer is not None:
-            stdin_writer.join(timeout=5.0)
-        stdout_collector.join(timeout=5.0)
-        stderr_collector.join(timeout=5.0)
-        for stream in (process.stdout, process.stderr):
-            try:
-                stream.close()
-            except BaseException:
-                # Best-effort close of an already drained pipe.
-                pass
+            stdin_writer.join(timeout=join_timeout)
+        stdout_collector.join(timeout=join_timeout)
+        stderr_collector.join(timeout=join_timeout)
+        if not openbox_owned_group:
+            for stream in (process.stdout, process.stderr):
+                try:
+                    stream.close()
+                except BaseException:
+                    # Best-effort close of an already drained pipe.
+                    pass
 
     stdout_text = redactor.redact_text(
         bytes(stdout_collector.data).decode("utf-8", errors="replace")
@@ -1033,16 +1038,20 @@ def execute_intent(
     platform: str | None = None,
     ax_writer: Callable[[str], None] = _write_macos_secure_field,
     popen_factory: Callable[..., subprocess.Popen[Any]] = subprocess.Popen,
+    openbox_owned_group: bool = False,
 ) -> dict[str, Any]:
     intent = _validate_intent(payload)
     sink_kind = intent["sink_kind"]
     runtime_platform = sys.platform if platform is None else platform
+    if openbox_owned_group and (runtime_platform == 'win32' or sink_kind not in {'shell_secret_env', 'shell_secret_stdin'}):
+        raise VaultSinkWorkerError('vault_sink_not_allowed')
     if sink_kind in {"shell_secret_env", "shell_secret_stdin"}:
         return _execute_shell(
             intent,
             containment_attested=containment_attested,
             platform=runtime_platform,
             popen_factory=popen_factory,
+            openbox_owned_group=openbox_owned_group,
         )
     if sink_kind == "computer_input":
         return _execute_computer(
@@ -1147,7 +1156,7 @@ def process_one_frame(
         return 1
 
 
-def main(*, containment_attested: bool = False) -> int:
+def main(*, containment_attested: bool = False, openbox_owned_group: bool = False) -> int:
     # W2-07 consumes this attestation to gate Windows shell/MCP execution.
     # Keep the default false so direct invocation can never gain that authority.
     if sys.platform == "win32" and containment_attested is not True:
@@ -1164,6 +1173,7 @@ def main(*, containment_attested: bool = False) -> int:
             executor=lambda payload: execute_intent(
                 payload,
                 containment_attested=containment_attested,
+                openbox_owned_group=openbox_owned_group,
             ),
         )
     except BaseException:

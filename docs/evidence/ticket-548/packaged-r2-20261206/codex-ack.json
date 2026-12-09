@@ -1,0 +1,27 @@
+{
+  "effects": 0,
+  "fixture_pid": 38605,
+  "generations": [
+    {
+      "audit_sha256": "6b2a15f38de8e510c9d9d0d64f493a5de84fda00eb46cb5120422a25bcf5206f",
+      "bootloader_pid": 38623,
+      "generation": 1,
+      "module_count": 16,
+      "observed_processes": 9,
+      "shell_worker_pid": 38728,
+      "sidecar_pid": 38643
+    },
+    {
+      "audit_sha256": "5de0b02fb29fe77507be50be8a39645a77dca57bc75bc95085ba7baa80755dd4",
+      "bootloader_pid": 39128,
+      "generation": 2,
+      "module_count": 16,
+      "observed_processes": 5,
+      "sidecar_pid": 39146
+    }
+  ],
+  "listeners_closed": true,
+  "result": "BOUNDED_PARSED_ACK_PASS",
+  "wire_rows": 2,
+  "wire_sha256": "ef4779fd62a3d07176552f83d735799461234ba5b006a4cad0559fb00919e986"
+}

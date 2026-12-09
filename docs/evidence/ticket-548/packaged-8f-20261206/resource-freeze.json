@@ -1,0 +1,81 @@
+{
+  "assets/claude-v0.113.0/claude": {
+    "mode": "0o500",
+    "sha256": "4874591dc39bff1188921b82cbeb8a44e3a33b0f92c888b3d43639b9344101f7",
+    "size": 381464176
+  },
+  "assets/claude-v0.113.0/claude-agent-acp": {
+    "mode": "0o500",
+    "sha256": "bf613014aa60443a256a2d8168544c02694f1015e09bbbd9c928955b331f63d9",
+    "size": 92660610
+  },
+  "assets/codex-acp-v2.12.1/dist/index.js": {
+    "mode": "0o444",
+    "sha256": "df41d2b8fc9d1247c035adcaf73d639c610b579ed84dbe5e6e98f51cc2940827",
+    "size": 2295208
+  },
+  "assets/codex-v0.172.0/codex-aarch64-apple-darwin": {
+    "mode": "0o500",
+    "sha256": "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
+    "size": 304630320
+  },
+  "assets/codex-v0.172.0/codex-code-mode-host": {
+    "mode": "0o555",
+    "sha256": "0694f0e5c606a0015786cb94fb527b9526b4d892574cf5ba0e6bc7618cbc0d9d",
+    "size": 70103536
+  },
+  "fixtures/alpine.iso": {
+    "mode": "0o644",
+    "sha256": "a7a629b626a7bb9e72590b5ff37261aea99cf3fa5ddd395ca4681f15465a6f94",
+    "size": 94756864
+  },
+  "fixtures/callable_contract.py": {
+    "mode": "0o644",
+    "sha256": "80c32cb662dbe0b66fc15e1ed94a6d625c0096c245fc6c1f78cfe5d157b36363",
+    "size": 1075
+  },
+  "fixtures/lab.py": {
+    "mode": "0o644",
+    "sha256": "c8e83c860bbba50cc2116369d37f852c1f50116251763cf663decb0f798932a3",
+    "size": 11014
+  },
+  "fixtures/mcp": {
+    "mode": "0o755",
+    "sha256": "2e794f50a5e7fcdb68adabde8f0a335158565e39bab025bc2ae07d92865165dc",
+    "size": 3918544
+  },
+  "fixtures/readonly_block.py": {
+    "mode": "0o644",
+    "sha256": "bc214c2946260b0ee802e528a6565557da1009da6e3f9abfd1a9202d1fe5ecf7",
+    "size": 9254
+  },
+  "fixtures/sha256_callable.py": {
+    "mode": "0o644",
+    "sha256": "a76f8bb1784d4de2ccf70a19d98789797f96f6e151e63c0d781d19f39b779422",
+    "size": 2659
+  },
+  "fixtures/vfkit": {
+    "mode": "0o755",
+    "sha256": "0ed83fc8ca7aa708598835480dba1362406aa7cd1dab3b27464eb76327d9652d",
+    "size": 66431936
+  },
+  "node": {
+    "mode": "0o755",
+    "sha256": "ee6fb0e015284d83a91e8ec5213f43a157f8a392b58555301682892ba928c04a",
+    "size": 120965360
+  },
+  "openbox-host": {
+    "mode": "0o755",
+    "sha256": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+    "size": 5014480
+  },
+  "openbox-pdf-pages": {
+    "mode": "0o755",
+    "sha256": "046ca85b1a207b39de8ad3fb4a3512820e2d1bb599f5fbc1c08f032ad03a4727",
+    "size": 101168
+  },
+  "qa-offline.json": {
+    "sha256": "3f4037511c3319b018ec3f463d52acfa977f061e96cb65d425bb4b9f3e8da6bb",
+    "size": 1588
+  }
+}

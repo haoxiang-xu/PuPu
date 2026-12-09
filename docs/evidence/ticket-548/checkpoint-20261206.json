@@ -1,0 +1,82 @@
+{
+  "schema": "pupu.548.local-checkpoint.v2",
+  "date": "2026-12-06",
+  "base_revision": "b42ba42e2982d781156362c22559c311dbc2876b",
+  "source_inputs": {
+    ".github/workflows/_shared-release-deterministic.yml": "5b0e28fb8118af550a7daac486a02cfd7ea12d2675dedaea8b86667dd03efcb0",
+    "electron/main/services/memory_vault/vault_sink_executor.js": "98000f68c57364bcee25836b35c504197c2650e338b616c50c77605487cce3c0",
+    "electron/main/services/openbox/offline.js": "68cc3bf175141f3bf4337f7aa971e0750c9c26bfce2a438da448c489bc73b247",
+    "electron/main/services/openbox/pdf.js": "fb433d6ddb832342176a7e00091a2ac8580a3368fdd7eb611368049c2aa4af65",
+    "electron/main/services/openbox/run_ledger.js": "5e50b2ac7243909a2f49fb12b46e7390061f97069b850d0d8ea48aaffa91760d",
+    "electron/tests/main/openbox_offline.test.cjs": "6377538ef2367032d59175d6a43714936709ddb679ffe493d975922e74429cc2",
+    "electron/tests/main/openbox_offline.test.js": "6377538ef2367032d59175d6a43714936709ddb679ffe493d975922e74429cc2",
+    "electron/tests/main/openbox_pdf.test.cjs": "7be100b1a30cd848e75da90554596d9b43b1d33fc9cdd2c07a6ff4fdecd74663",
+    "electron/tests/main/openbox_pdf.test.js": "456af077896e0a3077c20c1c3583fd09c42574f43869566b67f3654a5417808e",
+    "electron/tests/main/openbox_run_ledger.test.cjs": "ec7995f18691b0652bf6dbaacacf47763cea7f8c93bf3afddf6b217f1baf1b6a",
+    "electron/tests/main/openbox_run_ledger.test.js": "ec7995f18691b0652bf6dbaacacf47763cea7f8c93bf3afddf6b217f1baf1b6a",
+    "electron/tests/main/openbox_vault_drain.test.cjs": "643ff4c17c81adbea8455612221beaee16e8524bb0db0ece5c5dfeefa99e25a0",
+    "electron/tests/main/openbox_vault_drain.test.js": "4a02e6d25dec46f1a3542d82023b0e5860fbaeed12ce670decbfb6788fc1fdc5",
+    "electron/tests/main/openbox_vault_owned_group.test.cjs": "4b1df72395414845856f0665bdbc937bd7d72cd1c4abcd46c2afa2c4ee66889b",
+    "scripts/release-qa/windows-memory-v2-w0-red-evidence.test.mjs": "8c5561f82db74c1d00c581462be65bd7a982eab1622c988e3f04f80aff94f688",
+    "src/PAGEs/chat/hooks/use_openbox_offline.js": "23bf113e0dbded0e055782cb4fb26b3cafb2a97539bc1fa2256e8d7156e03fad",
+    "unchain_runtime/server/tests/conftest.py": "3e8a0f9e3a1a4fcbf1f828483ea507657d7a0b664879a21d69fabed43eff429e",
+    "unchain_runtime/server/tests/openbox_expected_runtime.py": "bcc0e4ac1ce6f08ee06d4ce3ad39b565bfa7e0028b485572ef0149e35d8f6ed5",
+    "unchain_runtime/server/tests/test_openbox_effect_http.py": "53104d4226d03a1294f714929c23cb60d3700502cd6fb5f858690ecc9291a6d5",
+    "unchain_runtime/server/tests/test_openbox_effect_supervisor.py": "8d16574f35a672eb43d382eca38a5e851c47651529d698e114e7a6f30f2739f9",
+    "unchain_runtime/server/tests/test_openbox_expected_runtime.py": "501ebd955b47d9574b1a3873e5fad7b9fa09ed7e62a0092eb34ea45dd60b65e1",
+    "unchain_runtime/server/tests/test_openbox_offline_history.py": "8b95006a6cee132275d3df5fb9c69c909a87ab9f17e0d0522ec9500bbae84f58",
+    "unchain_runtime/server/tests/test_openbox_vault_mcp_worker.py": "4a107b18e896d91fac7103af671c93d8f1bbf6eaa52cf023b5c8b00e952429cd"
+  },
+  "worker": {
+    "cjs_passed": 42,
+    "js_passed": 42,
+    "overlapping_harnesses": true,
+    "observed_real_workers": 4,
+    "surviving_owned_groups": 0,
+    "rule": "Only ESRCH before the shared five-second deadline settles cleanup; EPERM/present group rechecks never resend SIGKILL."
+  },
+  "runtime": {
+    "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+    "evidence_sha256": "7b3be0a5497878853cb69732ac2caeded042f38c8db9e4f5acffd47c30048092",
+    "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "unchain_source": "4566816ec53aebcccf045d77ec347d8f397691e3",
+    "python_archive_sha256": "36a3944fac60849b70a557f7b3ae6bbe71ffd8776a903b836e9517067de83f65",
+    "sidecar_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+    "sidecar_scope": "Frozen crypto proof only; Main consumer and App qualification pending."
+  },
+  "backend": {
+    "passed": 65,
+    "skipped": 0,
+    "seconds": 23.71,
+    "windows_order_checks_passed": 7,
+    "actual_pytest_module_bytes_match_wheel": true,
+    "actual_complete_manifest_equals_evidence": true,
+    "surviving_same_identity_processes": 0
+  },
+  "file_identity": {
+    "core_main_passed_per_harness": 62,
+    "adjacent_media_passed_per_harness": 12,
+    "hook_frontend_passed": 51,
+    "codeql_new_head": "PENDING"
+  },
+  "native_pdf": {
+    "helper_sha256": "046ca85b1a207b39de8ad3fb4a3512820e2d1bb599f5fbc1c08f032ad03a4727",
+    "real_codesign_and_private_copy_exec": true,
+    "observed_children": 2,
+    "surviving_children": 0,
+    "fixture_inputs": "one synthetic PDF page and one synthetic pixel",
+    "output_pdf_page_png_dimensions": [
+      64,
+      64
+    ]
+  },
+  "proof_fingerprints": {
+    "sol-fix-verification.md": "eecd71b5a41a6ec8ee2bdb57ca53a23b65533dc4e73e9fb12687b67666ba6250",
+    "sol-backend-verification.md": "f993709fcda5d2ba3c15d0f0bad481067cd6f2046354afd3eb604b3efa408d07",
+    "sol-native-pdf.json": "0553623d3a9334caff66f879b49b61d83edc5661a9d1f0329cd64316c62919a7"
+  },
+  "packaged_app": "NOT_RUN",
+  "official_vendor_or_login": false,
+  "vm_or_c3": false,
+  "production_cold_enabled": false
+}

@@ -634,6 +634,7 @@
       "end": "底部"
     },
     "attach": {
+      "cli_core_limit": "CLI Core 僅支援 read、write、edit、glob 和 grep。",
       "select_model": "選擇模型...",
       "tools": "工具",
       "workspace": "工作區",

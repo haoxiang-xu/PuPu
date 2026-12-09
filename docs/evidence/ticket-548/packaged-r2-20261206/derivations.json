@@ -1,0 +1,271 @@
+{
+  "records": [
+    {
+      "public": "candidate.json",
+      "public_sha256": "6be65e6a10b8b63cff9a7935f01eae5ee5a8fcc0698aaae340f94cf97b8c4648",
+      "source": "<ARCHIVE>/qa-r2-identities.json",
+      "source_sha256": "515689776c75957a18b11baee4f3400c75f1b89a4233eaacad4cf15260a66f61",
+      "transformation": "fixed artifact identities only; app path omitted"
+    },
+    {
+      "public": "crypto-manifest.json",
+      "public_sha256": "a7451c9752375dbe7ba6b6d085adccb917b3b4aad3ffa323da20446babca4491",
+      "source": "<ARCHIVE>/packaged-r2-crypto-proof.json",
+      "source_sha256": "9e37c3b1bb602c5c35e1935ea4fa70fe6eee6486a222279c13e53b3cd1ee784c",
+      "transformation": "complete manifest object values preserved; wrapper paths and unrelated fields omitted"
+    },
+    {
+      "public": "mcp-manifest.json",
+      "public_sha256": "a7451c9752375dbe7ba6b6d085adccb917b3b4aad3ffa323da20446babca4491",
+      "source": "<ARCHIVE>/packaged-r2-mcp-proof.json",
+      "source_sha256": "b572943c326a73feb54281622701850543ffbfa5a606e6a3d51ae9508507db08",
+      "transformation": "complete manifest object values preserved; wrapper paths and unrelated fields omitted"
+    },
+    {
+      "public": "wheel-evidence.json",
+      "public_sha256": "856b0fd59f5a8b91886d116244960bb617a29b528c69b1fdaada710e42c70c3e",
+      "source": "<ARCHIVE>/runtime-inputs/unchain-artifact.json",
+      "source_sha256": "7b3be0a5497878853cb69732ac2caeded042f38c8db9e4f5acffd47c30048092",
+      "transformation": "complete manifest object values preserved; wrapper paths and unrelated fields omitted"
+    },
+    {
+      "public": "codex-pre-cold.json",
+      "public_sha256": "c27f1bc5d49d98fd63059ee1e87c65289e45f1b7be4fdf69d7b5d30bdba8cdcc",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-pre-cold.json",
+      "source_sha256": "8e3a3bddae0ac443b83c2053957937277e848228d49c41009a0c05b7ea94d6ef",
+      "transformation": "specific event/identity, effect, receipt and cleanup observations; free text and paths omitted"
+    },
+    {
+      "public": "codex-N-pending.json",
+      "public_sha256": "e19d4b994516f30001a5f12e4f123351ea83322994527572d8bbb2e3b3cdb0ca",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-N-pending.json",
+      "source_sha256": "e485ce532e3bcbccedab5b8bca372605721278c5c6e4d24076f5564a5a0280ad",
+      "transformation": "specific event/identity, effect, receipt and cleanup observations; free text and paths omitted"
+    },
+    {
+      "public": "codex-settled.json",
+      "public_sha256": "ca1dd7ed9b9bef5c2642321e35def5c2f3c79a2c82dbb8b4680b81c4b0e5b2f5",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-settled.json",
+      "source_sha256": "7a27ef18249485e7ed3df70ec56fa22bede0059a644b88f37a0817ccabcb5d10",
+      "transformation": "specific event/identity, effect, receipt and cleanup observations; free text and paths omitted"
+    },
+    {
+      "public": "codex-stale.json",
+      "public_sha256": "e564ac2271316f0d15bb26b83368c5a93c0768504770b7344735ef90b4c0e010",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-stale.json",
+      "source_sha256": "972ad0d8c8f3cf0a30b45a28fd6357ecbb8518e39cbc0780ff4d762edb1bfdda",
+      "transformation": "specific event/identity, effect, receipt and cleanup observations; free text and paths omitted"
+    },
+    {
+      "public": "codex-final-cleanup.json",
+      "public_sha256": "f7364656375d4f614de52eb781976725abec487628b07a2fb0f326bc12175604",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-final-cleanup.json",
+      "source_sha256": "97a59a386c9301179ed8fa968761332aa1a797c292a7b245cf4027159e296125",
+      "transformation": "specific event/identity, effect, receipt and cleanup observations; free text and paths omitted"
+    },
+    {
+      "public": "codex-ack.json",
+      "public_sha256": "23dec0d2939f091ab59d9cb421db731f2914d7cba6282a8b3057cbec071fb7f8",
+      "source": "<ARCHIVE>/sol-r2-codex-ack-independently-verified.json",
+      "source_sha256": "6a089698c3d81728af50b49600d60e73049313247a95437f035f526db239272c",
+      "transformation": "bounded parsed-ACK independent result, process IDs and hashes only"
+    },
+    {
+      "public": "claude-ack.json",
+      "public_sha256": "4cfb5d92fee775c8a5ce980cf49a0e8d66947c32fac7e6ab11a6632fe85c1834",
+      "source": "<ARCHIVE>/sol-r2-claude-ack-independently-verified.json",
+      "source_sha256": "9de0b42f4ec97aac14b57e22ac2f29015ded2bb0ea32fd474eb770f41ef6b146",
+      "transformation": "bounded parsed-ACK independent result, process IDs and hashes only"
+    },
+    {
+      "public": "codex-skill-initial-consumer.json",
+      "public_sha256": "f258d4ed8f32a3438b13b15aa0046e9afa09dea0e692b841d166f96daf0df93d",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-initial-bytecode.json",
+      "source_sha256": "c2ab51a519fa0fbf3ada704434b277650fcd16ad66ba438a48fb9f07d18ddb66",
+      "transformation": "observed consumer identity and relative virtual module map; no full live manifest"
+    },
+    {
+      "public": "codex-skill-recovery-consumer.json",
+      "public_sha256": "e8afaebdbdfc9cdca5f3e500e498d367f9e0c655c472854d3e667005592d8d9b",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-recovery-bytecode.json",
+      "source_sha256": "abfad8b443f1c990451046d0029eccfb1c57c8d31f332a29b06944cd875a0346",
+      "transformation": "observed consumer identity and relative virtual module map; no full live manifest"
+    },
+    {
+      "public": "claude-skill-initial-consumer.json",
+      "public_sha256": "b1f8d73c67dc738f3d42df1378d7603aec25910d6903733a222378ca662d27b1",
+      "source": "<ARCHIVE>/sol-r2-claude-skill-initial-bytecode.json",
+      "source_sha256": "352bef0ea7221bf3151a6ac8ff515397a5457f26a7f5ff6c900d67889f17b4a9",
+      "transformation": "observed consumer identity and relative virtual module map; no full live manifest"
+    },
+    {
+      "public": "codex-wire.jsonl",
+      "public_sha256": "bca3412c3974ba145dd05f78bb66da716e88e10f587ffed3db4f2c3ab09cc6d2",
+      "source": "<ARCHIVE>/qa-runs/case-r2-codex-skill/logs/requests.jsonl",
+      "source_sha256": "bca3412c3974ba145dd05f78bb66da716e88e10f587ffed3db4f2c3ab09cc6d2",
+      "transformation": "byte-identical synthetic wire; must pass closed schema verification"
+    },
+    {
+      "public": "claude-initial-unexpected-allow.json",
+      "public_sha256": "6803cca7f3624aa99e62d137d44069cc7bc22565755eb220d0353535d064d34e",
+      "source": "<ARCHIVE>/sol-r2-claude-skill-unexpected-allow.json",
+      "source_sha256": "b7ac727fab2c0e207d3233c5648ac4c9ac9f5da49b0db1fad4363320cf5e25ed",
+      "transformation": "typed actor-unknown case, canonical and process hashes; worker paths, call arguments and raw UI omitted"
+    },
+    {
+      "public": "ack-input.json",
+      "public_sha256": "fde457ed89735ee28e9761fcff32a77c2f8cc6dbfda7ef2d7bb91fadb6a78bfa",
+      "source": "<ARCHIVE>/qa-fault-r2/input-manifest.json",
+      "source_sha256": "999c3115a5e079f4d6b55268a13f24498800b72f14ba71dc8906f7e1fa87fde3",
+      "transformation": "exact fault harness artifact inputs; app path omitted"
+    },
+    {
+      "public": "codex-runtime-36586.json",
+      "public_sha256": "f9447ca83291247c098ab2d6d61e5411ee3b50225a770038e9e80cd5b2b48ee3",
+      "source": "<ARCHIVE>/qa-runs/case-r2-codex-skill/logs/<APP_RUN>/runtime.json",
+      "source_sha256": "7058dcd5564593864da388bb9cf8fb2303f21462931bef58ec6e7d224da1499e",
+      "transformation": "select consumer, launcher and normalized module origins; private path prefix and unrelated fields omitted"
+    },
+    {
+      "public": "codex-runtime-36586.json",
+      "public_sha256": "f9447ca83291247c098ab2d6d61e5411ee3b50225a770038e9e80cd5b2b48ee3",
+      "source": "<ARCHIVE>/qa-runs/case-r2-codex-skill/logs/<APP_RUN>/launch.json",
+      "source_sha256": "ddaf93cdb8b4d97c1b5dbe1f6f8bf95210f3c9b608a86a9c68a1a11697840e1e",
+      "transformation": "select consumer, launcher and normalized module origins; private path prefix and unrelated fields omitted"
+    },
+    {
+      "public": "codex-runtime-32480.json",
+      "public_sha256": "a9ea00506b1e0132e39e8e500bd8c5e3668fa610c6cf03119293acded3b46b6b",
+      "source": "<ARCHIVE>/qa-runs/case-r2-codex-skill/logs/<APP_RUN>/runtime.json",
+      "source_sha256": "8d0b030a43566ce753f6f6502dd57b31fb2ec2c22194f96eb0fa7be4f3bb562c",
+      "transformation": "select consumer, launcher and normalized module origins; private path prefix and unrelated fields omitted"
+    },
+    {
+      "public": "codex-runtime-32480.json",
+      "public_sha256": "a9ea00506b1e0132e39e8e500bd8c5e3668fa610c6cf03119293acded3b46b6b",
+      "source": "<ARCHIVE>/qa-runs/case-r2-codex-skill/logs/<APP_RUN>/launch.json",
+      "source_sha256": "127a9537dde9c5136234c622f91147c0567d147c6bedac30ab7e50b7c932ecce",
+      "transformation": "select consumer, launcher and normalized module origins; private path prefix and unrelated fields omitted"
+    },
+    {
+      "public": "claude-control-initial-bytecode.json",
+      "public_sha256": "1bb77cf1ff79846145386d595a144b4fe5e4ada5248f6468edc2483c0f4ef89c",
+      "source": "<ARCHIVE>/sol-r2-claude-control-initial-bytecode.json",
+      "source_sha256": "dc5306941551932cbf4a474f2699f59fb47b9798e499e85e5d86b2d4827e8753",
+      "transformation": "consumer and safe relative bytecode/source identities; private process paths omitted"
+    },
+    {
+      "public": "claude-control-recovery-bytecode.json",
+      "public_sha256": "86c6ccb592df3408c85db42351890eaee710eba30d173576d19b1e9daf74e635",
+      "source": "<ARCHIVE>/sol-r2-claude-control-recovery-bytecode.json",
+      "source_sha256": "b1ed70aa7e50c5aeae411995192f58d97aaffde9f556ea33ee57a1be31579fb9",
+      "transformation": "consumer and safe relative bytecode/source identities; private process paths omitted"
+    },
+    {
+      "public": "claude-control-pre-cold.json",
+      "public_sha256": "c84aea2b178efd7e40c525d5764651b4ba2b08a2df483c18d4ca31f6f50b9d32",
+      "source": "<ARCHIVE>/sol-r2-claude-control-pre-cold.json",
+      "source_sha256": "9d5aaf5bdd341863017a35de4df111f305bc82ec71b38a4d0c1baa155312ee67",
+      "transformation": "typed canonical, approval, Skill, effect and receipt facts; arbitrary UI text omitted"
+    },
+    {
+      "public": "claude-control-U-pending.json",
+      "public_sha256": "1508c5e8067e368bcc35e76d008f16ed99d355c7ca764d2845066d4fb73453ff",
+      "source": "<ARCHIVE>/sol-r2-claude-control-U-pending.json",
+      "source_sha256": "35dd1e435cac50d9877246bd96124fdabde5c0b07c39ff0142ff713d6844e9cb",
+      "transformation": "typed canonical, approval, Skill, effect and receipt facts; arbitrary UI text omitted"
+    },
+    {
+      "public": "claude-control-N-pending.json",
+      "public_sha256": "22e19b3ab8d2338ad819d6a1522afd8cd4a7233b816035b1009f7b4971e4e4ff",
+      "source": "<ARCHIVE>/sol-r2-claude-control-N-pending.json",
+      "source_sha256": "2167ab2c0443432e6e52d581b85f359e27296bbe2bf6a2288865b131c329780a",
+      "transformation": "typed canonical, approval, Skill, effect and receipt facts; arbitrary UI text omitted"
+    },
+    {
+      "public": "claude-control-settled.json",
+      "public_sha256": "15f045618cc135c9626f29c92cf1ea3b207df20292df0017ca3a9859b3c43b29",
+      "source": "<ARCHIVE>/sol-r2-claude-control-settled.json",
+      "source_sha256": "c950dfc95fb9ae3cdef47b16e66d30e6084f0ebe18f796958a6a7e5b29167586",
+      "transformation": "typed canonical, approval, Skill, effect and receipt facts; arbitrary UI text omitted"
+    },
+    {
+      "public": "claude-control-stale.json",
+      "public_sha256": "441e2be673ecbaf14cb655debb200d3c3400d97be195d65a613da149d0507e23",
+      "source": "<ARCHIVE>/sol-r2-claude-control-stale.json",
+      "source_sha256": "288583207a3f0e57c85bb16b6ffeb1b2a87a807f692cc0284d2450d1ad28ef5c",
+      "transformation": "typed canonical, approval, Skill, effect and receipt facts; arbitrary UI text omitted"
+    },
+    {
+      "public": "claude-control-cold-exit.json",
+      "public_sha256": "e24dc699b73298c775388258230913b3675e5174687a2c8ab034721312701cdc",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/cold-exit.json",
+      "source_sha256": "f66e11a82088563d5899af482c8efbc4dd0ad22aa8883afc2c28d4b9cd25a791",
+      "transformation": "cleanup PID absence and numeric loopback connection errors only; process descriptions and ports omitted"
+    },
+    {
+      "public": "claude-control-final-app-exit.json",
+      "public_sha256": "1646c39c561ddfeb8d6ecc715f2069b8290b9c3943be05a73746792f374f0cfe",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/final-app-exit.json",
+      "source_sha256": "683af6573a1ea07cad0cba8f5dab96ee0169917670e9abe39e59e00afea84661",
+      "transformation": "cleanup PID absence and numeric loopback connection errors only; process descriptions and ports omitted"
+    },
+    {
+      "public": "claude-control-final-ports.json",
+      "public_sha256": "aeac0bceee679b22662db2ca36fa7befbafa0a1cb2d225c88c353fc99c7beb80",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/final-ports.json",
+      "source_sha256": "b95a64e8fa9db3768fcf909406d972f0d7c9fdbb6bd244687d6e9d24693ee983",
+      "transformation": "cleanup PID absence and numeric loopback connection errors only; process descriptions and ports omitted"
+    },
+    {
+      "public": "claude-control-wire.jsonl",
+      "public_sha256": "debde64cf487ee1caf2e6a6c32ba0b70e332ea2326c5ec6ef3f0874b71009eeb",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/requests.jsonl",
+      "source_sha256": "debde64cf487ee1caf2e6a6c32ba0b70e332ea2326c5ec6ef3f0874b71009eeb",
+      "transformation": "byte-identical synthetic fixture wire; strict schema and join verification required"
+    },
+    {
+      "public": "claude-control-runtime-44763.json",
+      "public_sha256": "38816783c2daf6c1a64d0c848b6e063d23c5c2c19e73ac027f03b33e7d412fde",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/<APP_RUN>/runtime.json",
+      "source_sha256": "8c2a806f8ce134f86a669f0eb428f8650b350229c78c37b855708981d8bb9919",
+      "transformation": "selected consumer and launcher identity with normalized origin; private roots and unrelated fields omitted"
+    },
+    {
+      "public": "claude-control-runtime-44763.json",
+      "public_sha256": "38816783c2daf6c1a64d0c848b6e063d23c5c2c19e73ac027f03b33e7d412fde",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/<APP_RUN>/launch.json",
+      "source_sha256": "aa6c47bb017d2806c1df3b2a3d1ea378da775ee731c1d8eb15892b6117d012ab",
+      "transformation": "selected consumer and launcher identity with normalized origin; private roots and unrelated fields omitted"
+    },
+    {
+      "public": "claude-control-runtime-46052.json",
+      "public_sha256": "ebc5e3b4fd43ce0dc2e1fc0818370a58da5f80b96969d7fca89022d5fe2476f9",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/<APP_RUN>/runtime.json",
+      "source_sha256": "1daafbc541a22249e79534f7207c710bcac95e089aefdaa511421b88f937d4d4",
+      "transformation": "selected consumer and launcher identity with normalized origin; private roots and unrelated fields omitted"
+    },
+    {
+      "public": "claude-control-runtime-46052.json",
+      "public_sha256": "ebc5e3b4fd43ce0dc2e1fc0818370a58da5f80b96969d7fca89022d5fe2476f9",
+      "source": "<ARCHIVE>/qa-runs/case-r2-claude-control/logs/<APP_RUN>/launch.json",
+      "source_sha256": "9d60f376a59ceab42669700c8c20dc36ad5c8866bec37db7e1354edfe98a9b36",
+      "transformation": "selected consumer and launcher identity with normalized origin; private roots and unrelated fields omitted"
+    },
+    {
+      "public": "stale-refusal-comparison.json",
+      "public_sha256": "adca9c944d10d7028a64b12c83e814de9a3a1a3e783f661d55b835453f076d60",
+      "source": "<ARCHIVE>/sol-r2-codex-skill-stale.json",
+      "source_sha256": "972ad0d8c8f3cf0a30b45a28fd6357ecbb8518e39cbc0780ff4d762edb1bfdda",
+      "transformation": "compare identical generic refusal text via SHA and retain typed equality, unchanged fixture wire/effect hashes; no UI text"
+    },
+    {
+      "public": "stale-refusal-comparison.json",
+      "public_sha256": "adca9c944d10d7028a64b12c83e814de9a3a1a3e783f661d55b835453f076d60",
+      "source": "<ARCHIVE>/sol-r2-claude-control-stale.json",
+      "source_sha256": "288583207a3f0e57c85bb16b6ffeb1b2a87a807f692cc0284d2450d1ad28ef5c",
+      "transformation": "compare identical generic refusal text via SHA and retain typed equality, unchanged fixture wire/effect hashes; no UI text"
+    }
+  ],
+  "schema": "pupu548-r2-evidence-v1"
+}

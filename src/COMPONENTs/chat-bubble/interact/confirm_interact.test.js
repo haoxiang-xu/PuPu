@@ -45,3 +45,15 @@ describe("ConfirmInteract", () => {
     });
   });
 });
+
+test('host process effect is shown and only permits one-time approval', () => {
+  renderConfirm({ config: { openbox_effect_scope: { version: 1, kind: 'shell', boundary: 'host_process', workspace_is_sandbox: false, toolkit_id: 'core' } } });
+  expect(screen.getByText(/host process/i)).toBeInTheDocument();
+  expect(screen.getByText(/not a sandbox/i)).toBeInTheDocument();
+  expect(screen.queryByText('Always allow')).not.toBeInTheDocument();
+});
+
+test('host process warning has a readable dark theme foreground', () => {
+  render(<ConfigContext.Provider value={{theme:{},onThemeMode:'dark_mode'}}><ConfirmInteract onSubmit={jest.fn()} config={{openbox_effect_scope:{version:1,kind:'shell',boundary:'host_process',workspace_is_sandbox:false,toolkit_id:'core'}}} /></ConfigContext.Provider>);
+  expect(screen.getByText(/Runs with host process access/)).toHaveStyle({color:'#E5E7EB'});
+});

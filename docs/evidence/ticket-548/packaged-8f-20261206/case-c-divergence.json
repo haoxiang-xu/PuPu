@@ -1,0 +1,88 @@
+{
+  "allow_source": "UNRESOLVED_FROM_CANONICAL_ALONE",
+  "decisions": [
+    "allow",
+    "allow"
+  ],
+  "effect_file_sha256": "489448b3e6d9def135406ba774655579051d53eaab8851efd64cfca40f60477f",
+  "effects": 2,
+  "events": [
+    {
+      "kind": "user.message",
+      "seq": 1,
+      "sha256": "b13aedf2c1a9817644e7abbb4be3ae6324f0ded52192327784bd656e1371365f"
+    },
+    {
+      "kind": "host.started",
+      "seq": 2,
+      "sha256": "5a03dcf90d06a9276928ee86433dd01711c7681c6f005d224250293251a019ec"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 3,
+      "sha256": "1341c8050860c9b3a222143f8075a8b4cbddba0eeba22ea8a48edb217907d77a"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 4,
+      "sha256": "53fda405b49476896c9cefbb9fa1f119d35721acc966756e4cef78d89c58c1a1"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 5,
+      "sha256": "89ab3ef1baf7dc32a258ac2d7b0752d83b7853a070406d364f2d1efd8d3b29d5"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 6,
+      "sha256": "3e89a294c02d1e33db765a6aa45de6c35d100a0c62361d307e69432e6d806a42"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 7,
+      "sha256": "1dd13aab9c85aae919dcc727a5705d8fc617c4ef676fc25ca5edd3364b17cd97"
+    },
+    {
+      "kind": "user.message",
+      "seq": 8,
+      "sha256": "18b9438a115373fc25451dc5c998bffa1d3a7d7f16e0c6ad8922c90bbf289ebe"
+    },
+    {
+      "kind": "host.started",
+      "seq": 9,
+      "sha256": "bf177196a00582bc229b392b6d6864e8112a101242e4eff917fdcf6592de6112"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 10,
+      "sha256": "978f505712b9cac60ca731c49ff6f156a8979a9cad6d06b3683ea75e0db943fc"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 11,
+      "sha256": "13d149047b4997a9581a21de0b38c103f7edbcf517a56e0721910d711147003d"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 12,
+      "sha256": "7706c32c0f07d92f1aa169cd1572a4f1363f6fb9706adcecde93d5f948138bee"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 13,
+      "sha256": "c4897e8946750c812d899ee74ddde1dce79f84197a4e3cd09e0c79ae2878ba29"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 14,
+      "sha256": "f94f3eccffeb1489dc8265cb19a3cdcb6b0a59e1c61ae118058412ed6067f61c"
+    }
+  ],
+  "initial_canonical_prefix_preserved": true,
+  "new_binding": true,
+  "same_native_sid": true,
+  "verdict": "CLAUDE_RESTART_MATCH_DENY_CELL_NOT_MET",
+  "wire_prefix_preserved": true,
+  "wire_rows": 8,
+  "wire_sha256": "fd7196a0400cf73fc07d9b9ae25128e8127e5874cadbc3bab585e46513d72550"
+}
