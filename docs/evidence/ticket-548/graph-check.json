@@ -1,0 +1,20 @@
+{
+  "schema": "pupu.548.graph-check.v1",
+  "verdict": "INCOMPLETE",
+  "risk": "CRITICAL",
+  "scope": "all",
+  "analyzed_files": 217,
+  "changed_symbol_count": 2917,
+  "affected_processes": 121,
+  "returned_symbols": 1000,
+  "truncated": true,
+  "raw_response_sha256": "2d9f66ac2f1f1cfd60e27bd39ac9a17a98081d51ac24740c9abf36dea5ccaa49",
+  "attempts": [
+    "CLI limit 5000",
+    "CLI limit 10000",
+    "stdio MCP detect_changes after tools/list and explicit repository selection"
+  ],
+  "limitation": "MCP schema exposes no limit or offset; full response still caps changed_symbols at 1000. The refreshed index also reports truncated flow discovery. No clean or complete blast-radius claim.",
+  "rollout": "default-off; draft PR only",
+  "subsequent_changes": "review documentation and this summary only; product source frozen"
+}

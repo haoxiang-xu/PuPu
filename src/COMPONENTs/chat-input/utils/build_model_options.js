@@ -22,8 +22,26 @@ export const build_model_options = ({
   providers,
   collapsed_groups,
   custom_provider_groups,
+  cli_engines,
+  cli_models_by_engine,
 }) => {
   const groups = [];
+
+  if (Array.isArray(cli_engines)) {
+    const labels = { codex: "Codex", claude: "Claude Code CLI" };
+    for (const engine of cli_engines) {
+      if (!labels[engine.id]) continue;
+      const label = labels[engine.id];
+      const models = Array.isArray(cli_models_by_engine?.[engine.id]) ? cli_models_by_engine[engine.id] : [];
+      groups.push({
+        group: label,
+        group_key: `cli:${engine.id}`,
+        icon: engine.id === "codex" ? "open_ai" : "Anthropic",
+        collapsed: collapsed_groups?.[`cli:${engine.id}`] ?? true,
+        options: [...(engine.fixture === true && engine.installed === true ? [{ value: `openbox:${engine.id}`, label: "Offline fixture", trigger_label: `${label} · Offline fixture` }] : []), ...models.filter(model => typeof model?.id === "string" && model.id && typeof model.name === "string").map(model => ({ value: `openbox-model:${engine.id}:${encodeURIComponent(model.id)}`, label: model.name, trigger_label: `${label} · ${model.name}` }))],
+      });
+    }
+  }
 
   const ollamaProviderModels = Array.isArray(providers?.ollama)
     ? providers.ollama

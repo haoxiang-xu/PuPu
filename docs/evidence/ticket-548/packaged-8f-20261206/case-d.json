@@ -1,0 +1,134 @@
+{
+  "app_exe_sha256": "ee0d4823da4e482e9eebf84c71831c94d3be0a2e5ebbe306cd191d9ca9f8d6b9",
+  "asar_sha256": "6149f0befbf3547101f9c144e78241e6475e703dd43009cbecc4b709b21b99f4",
+  "case": "case-tools-d",
+  "cold_from_generation": 1,
+  "consumer_pids": [
+    21215,
+    23490
+  ],
+  "engine": "claude",
+  "events": [
+    {
+      "kind": "user.message",
+      "seq": 1,
+      "sha256": "0f862cce6648ba119d2d50547b4dd91aeac86f13e67f4e20a87ac709e0dc968c"
+    },
+    {
+      "kind": "host.started",
+      "seq": 2,
+      "sha256": "84757c01b512bd0588a95fe9cbe3e91c25824a13124bbf09f188b7001eb30793"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 3,
+      "sha256": "7e3a798564b78dce392343bfa92ba73b00525bccb3fccca349647b77c8e38912"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 4,
+      "sha256": "7bc650e664b399d40a441f5bda8dc088559ab8bc04328581ff0c5467a4737929"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 5,
+      "sha256": "3dbf45db5f18cba749cab203416deeb4d2ded1e1af38cd3a569e92d97acff4bd"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 6,
+      "sha256": "d37014748e601f9b35d4da44a346c106fdaa57ac520080d57628a749892c4233"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 7,
+      "sha256": "8b0a764443e27fa556c26fa51036e4791519054a8c95ea42f9192ed65a6c7b77"
+    },
+    {
+      "kind": "user.message",
+      "seq": 8,
+      "sha256": "7f0ceb7709bde9592268a30614417e43cadbb4c2517984f9debc143eae3162d8"
+    },
+    {
+      "kind": "host.started",
+      "seq": 9,
+      "sha256": "c3339ce99672dd2d97d3de640b38a01a80b6e2ff40e368ac92d63c2245e88eb8"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 10,
+      "sha256": "aef3a3f57312dfa56f799158156bb1349cef0cf7a7f2c610a2126ce0b4967e07"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 11,
+      "sha256": "8ec64d0acba2ffa711acd16a06d18b70745de0b6efdde72eb2d1b8d6ffbad95f"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 12,
+      "sha256": "09a0a962d20e55ee016d1d0ba5f89583c9a95c0ac12b5c11a268fcf87b4c1590"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 13,
+      "sha256": "41f5092d553aa7ce99042d5b9fdac9f8db01ec60bf444366c141983160315a0a"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 14,
+      "sha256": "5beedfb451b0682260243016454d23423da5428423d8218f6f760be934cea04c"
+    }
+  ],
+  "first_ledger_entry_preserved": true,
+  "fixture_pid": 21184,
+  "main_pids": [
+    21205,
+    23480
+  ],
+  "new_generation": 2,
+  "original_tree_exit_receipt_sha256": "1b82b686ad178be220c7e8fb97de8439cc671b02511977e3bb529256f700ef27",
+  "physical_effect": {
+    "rows": 1,
+    "sha256": "3c714363ddf1bbd7d00f496bfaf1f30f5b19d85f13eeb355f0935c99fdd91d01"
+  },
+  "run_joins": [
+    {
+      "binding_sha256": "eb694279b423af3a4865e9fef18eb1eb2081ca5b36e154a902420a42dc002be8",
+      "decision": "allow",
+      "receipt_sha256": "b301f1dd7946ad2806f8580a9b06a56c06aa1ca5eb839675db2c9cb957ccddaf",
+      "rid_sha256": "0452598c24afb80c7bd52592bd87d0fadc2dbc5a573eae687c59c3b0a9c8e7f2"
+    },
+    {
+      "binding_sha256": "6a5362fcb6f855e3739a6404b0415563429f2d82bc36890759035a1bc2c4872e",
+      "decision": "deny",
+      "receipt_sha256": "df62bfe6be738429eeef19224609ab4bc5fecb10cff90a2b53e6f90064823482",
+      "rid_sha256": "9a1b8db25f98b4929df42c8062276340786c0c860d6b977f9da8d18760c15d94"
+    }
+  ],
+  "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "scope_digest": "a9e1185cc6b10b6e1cfe83544d075408cf69c38e424e6e330fe4bc78cee25772",
+  "sid_sha256": "d326b58d008f8331d02571c5032e9859e86cfadfc504ada01332d1b028f5ab2a",
+  "sidecar_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+  "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+  "wire": {
+    "barrier": 5,
+    "deny_call_sha256": "64db38e20b2a018cb3da8196b82e63b91aec624f7301d81ccdff1565f73ae101",
+    "first_N_request": 6,
+    "old_call_sha256": "b3e8a45db9e931843cd63b437f6486be3890e62383528c5f230f1ca7564b5284",
+    "rows": 8,
+    "sha256": "433fbfbda3c590a65966dea44b42112fc4853870b5cdb696748b0c2f952972de"
+  },
+  "worker_identities": [
+    {
+      "parent_pid": 23211,
+      "pid": 23218,
+      "process_group": 23211
+    },
+    {
+      "parent_pid": 23612,
+      "pid": 23624,
+      "process_group": 23612
+    }
+  ]
+}

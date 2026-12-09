@@ -1,0 +1,311 @@
+{
+  "note": "Hash inventory only; raw sources withheld. Paths are relative beneath private archive. An external reviewer cannot recompute the originals without access to them.",
+  "records": [
+    {
+      "expected_sha256": "c21ce244d42f75f22b7d68ba4b2e62292bbe27f3bc78960c972528e846c558d6",
+      "match": true,
+      "observed_sha256": "c21ce244d42f75f22b7d68ba4b2e62292bbe27f3bc78960c972528e846c558d6",
+      "path": "<PRIVATE_ARCHIVE>/.local/cold-pair-package-v3/QUALIFICATION.json"
+    },
+    {
+      "expected_sha256": "e69a789234e005dbf736c25058ad2f3ba89d0c8a872513d4b04ef880f89f561a",
+      "match": true,
+      "observed_sha256": "e69a789234e005dbf736c25058ad2f3ba89d0c8a872513d4b04ef880f89f561a",
+      "path": "<PRIVATE_ARCHIVE>/.local/cold-pair-package-v3/package.json"
+    },
+    {
+      "expected_sha256": "f020ba1744965e2493d075d03a69365038a059c9428debe6bbaa14505f3b34c4",
+      "match": true,
+      "observed_sha256": "f020ba1744965e2493d075d03a69365038a059c9428debe6bbaa14505f3b34c4",
+      "path": "<PRIVATE_ARCHIVE>/.local/cold-pair-package-v3/source-freeze.json"
+    },
+    {
+      "expected_sha256": "3532d8b9aa12956303dc82b2b84ba68cf4a4cf25f07eeb63cbf1b478f17ebc5c",
+      "match": true,
+      "observed_sha256": "3532d8b9aa12956303dc82b2b84ba68cf4a4cf25f07eeb63cbf1b478f17ebc5c",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-fault-run-odAcXm/assessment.json"
+    },
+    {
+      "expected_sha256": "165c679db102160f950d152234a8cbd6bca5c518b305b627622bedd05e6ed14a",
+      "match": true,
+      "observed_sha256": "165c679db102160f950d152234a8cbd6bca5c518b305b627622bedd05e6ed14a",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-skill-v3-positive/assessment.json"
+    },
+    {
+      "expected_sha256": "6544467f34017f7b5d90a703380e81a237f4d69a11cbfaf5a82c2f0accc9a03b",
+      "match": true,
+      "observed_sha256": "6544467f34017f7b5d90a703380e81a237f4d69a11cbfaf5a82c2f0accc9a03b",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-F-settled-independent.json"
+    },
+    {
+      "expected_sha256": "2b4be0178fce9499ae4aa9d4bab13adc12b46f6be996d0b531caac6eb59ea49d",
+      "match": true,
+      "observed_sha256": "2b4be0178fce9499ae4aa9d4bab13adc12b46f6be996d0b531caac6eb59ea49d",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-N-pending-independent.json"
+    },
+    {
+      "expected_sha256": "4e566a95f6b40539d8b4833df5422d6f6ec33b97a55e06cfc34d2199dd9e2bba",
+      "match": true,
+      "observed_sha256": "4e566a95f6b40539d8b4833df5422d6f6ec33b97a55e06cfc34d2199dd9e2bba",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-N-settled-independent.json"
+    },
+    {
+      "expected_sha256": "9f979d5cdf5d28ccb6589dc69e4a2000923d91becf6a91a207786253b49be8a6",
+      "match": true,
+      "observed_sha256": "9f979d5cdf5d28ccb6589dc69e4a2000923d91becf6a91a207786253b49be8a6",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-U-pending-independent.json"
+    },
+    {
+      "expected_sha256": "287420d735c05f7a5e65eede0dba5dae08f5b38aaea793d64f33159189e30b2d",
+      "match": true,
+      "observed_sha256": "287420d735c05f7a5e65eede0dba5dae08f5b38aaea793d64f33159189e30b2d",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-U-settled-independent.json"
+    },
+    {
+      "expected_sha256": "3ddc366aeabfb310faa4c5f87e421a0c709a7352d2f6122d901b9c6fe0a289c6",
+      "match": true,
+      "observed_sha256": "3ddc366aeabfb310faa4c5f87e421a0c709a7352d2f6122d901b9c6fe0a289c6",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-actual-runtime-manifest.json"
+    },
+    {
+      "expected_sha256": "1fddbe5809e6d27f993e4eb84df6d1708d1de402430058aa2b274c8f0b74fc1d",
+      "match": true,
+      "observed_sha256": "1fddbe5809e6d27f993e4eb84df6d1708d1de402430058aa2b274c8f0b74fc1d",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/config.json"
+    },
+    {
+      "expected_sha256": "f61f2b44f201f53a9a4a81ab4e62f8d4a77ff3991166696362093bf4da2f26f1",
+      "match": true,
+      "observed_sha256": "f61f2b44f201f53a9a4a81ab4e62f8d4a77ff3991166696362093bf4da2f26f1",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/effects.jsonl"
+    },
+    {
+      "expected_sha256": "26329f2dc3cc93e4b56efdd95b674fc74fe8d956b79c86ce55d54d0004124c16",
+      "match": true,
+      "observed_sha256": "26329f2dc3cc93e4b56efdd95b674fc74fe8d956b79c86ce55d54d0004124c16",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/fixture-identity.json"
+    },
+    {
+      "expected_sha256": "3698c7fe29c0d84f5e920af11b02a097c69c00b64970b85744803e9137eca59f",
+      "match": true,
+      "observed_sha256": "3698c7fe29c0d84f5e920af11b02a097c69c00b64970b85744803e9137eca59f",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/fixture.json"
+    },
+    {
+      "expected_sha256": "5ecc16f56d94cf20eb7d65ad50bf5ccff0afa87124ce4093cf986848263b92c9",
+      "match": true,
+      "observed_sha256": "5ecc16f56d94cf20eb7d65ad50bf5ccff0afa87124ce4093cf986848263b92c9",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-8CuGQH/launch.json"
+    },
+    {
+      "expected_sha256": "31789f6facdf2d4242480c72868112e7936ae0cf91c3beeea400467285bd54a7",
+      "match": true,
+      "observed_sha256": "31789f6facdf2d4242480c72868112e7936ae0cf91c3beeea400467285bd54a7",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-8CuGQH/runtime.json"
+    },
+    {
+      "expected_sha256": "d25017ccdda27113888475ac9fd0bc233fea4be5fbce064b2c210579a4af7786",
+      "match": true,
+      "observed_sha256": "d25017ccdda27113888475ac9fd0bc233fea4be5fbce064b2c210579a4af7786",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-C2t9Ix/launch.json"
+    },
+    {
+      "expected_sha256": "df338dddad538fa4684d17ee519be452188c50795c1d9d1d07db5e43f78447c8",
+      "match": true,
+      "observed_sha256": "df338dddad538fa4684d17ee519be452188c50795c1d9d1d07db5e43f78447c8",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-C2t9Ix/runtime.json"
+    },
+    {
+      "expected_sha256": "2a32f1c745a58ef63b289d6762b31cbd8919814afd1c2438760c48056e8a59a6",
+      "match": true,
+      "observed_sha256": "2a32f1c745a58ef63b289d6762b31cbd8919814afd1c2438760c48056e8a59a6",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-Ev6Z1u/launch.json"
+    },
+    {
+      "expected_sha256": "9e208b922d12acf346a6d9873ab2bd70512e79b4e14e0e89162c0b4b59fda121",
+      "match": true,
+      "observed_sha256": "9e208b922d12acf346a6d9873ab2bd70512e79b4e14e0e89162c0b4b59fda121",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/app-run-Ev6Z1u/runtime.json"
+    },
+    {
+      "expected_sha256": "b5d469c0d26ac401f4e5eeade4dc04b8cd11af9e52e186e4b51eb23b0bcd5736",
+      "match": true,
+      "observed_sha256": "b5d469c0d26ac401f4e5eeade4dc04b8cd11af9e52e186e4b51eb23b0bcd5736",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/requests.jsonl"
+    },
+    {
+      "expected_sha256": "8963694b1bc767c7996d6e82b419d66be2b1a726637bcd6ce504b0f6d94bbd8b",
+      "match": true,
+      "observed_sha256": "8963694b1bc767c7996d6e82b419d66be2b1a726637bcd6ce504b0f6d94bbd8b",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/shutdown-N.json"
+    },
+    {
+      "expected_sha256": "7a19684beba96e9051ca8b522b586b396b9092320cb883bd2314f15e14ebafcf",
+      "match": true,
+      "observed_sha256": "7a19684beba96e9051ca8b522b586b396b9092320cb883bd2314f15e14ebafcf",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/logs/shutdown-U.json"
+    },
+    {
+      "expected_sha256": "099a524164abfc4abeed51174eb78fc18d664d4c458fae038cfb94e4055c33ba",
+      "match": true,
+      "observed_sha256": "099a524164abfc4abeed51174eb78fc18d664d4c458fae038cfb94e4055c33ba",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/claude-v3-run/teardown.json"
+    },
+    {
+      "expected_sha256": "d737303d49f8c2e9056edfdf4b29fe7b2822027f48f2bac9627aec7289f977b9",
+      "match": true,
+      "observed_sha256": "d737303d49f8c2e9056edfdf4b29fe7b2822027f48f2bac9627aec7289f977b9",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-fault-run-Ti8Wmd/assessment.json"
+    },
+    {
+      "expected_sha256": "bbc3b8ec960f541cede0c71f3d35d65fff816fce51624642abd20e366e853a95",
+      "match": true,
+      "observed_sha256": "bbc3b8ec960f541cede0c71f3d35d65fff816fce51624642abd20e366e853a95",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-skill-v3-input-red/assessment.json"
+    },
+    {
+      "expected_sha256": "b5ca0fa4ce8dd84ed9e340bf2ea94d9e70d898e2531e59bd952904349fec2ce0",
+      "match": true,
+      "observed_sha256": "b5ca0fa4ce8dd84ed9e340bf2ea94d9e70d898e2531e59bd952904349fec2ce0",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-skill-v3-input-red/reopened-qa-process-cleanup.json"
+    },
+    {
+      "expected_sha256": "d8c2988c4a7e100f898e6d50c74fed84dbf1b363e5ef79e3f752db298d0f71e7",
+      "match": true,
+      "observed_sha256": "d8c2988c4a7e100f898e6d50c74fed84dbf1b363e5ef79e3f752db298d0f71e7",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-skill-v3-paste-positive/assessment.json"
+    },
+    {
+      "expected_sha256": "74f855444b3d4177d12d758474df38230549930dfec9a9590e5683587abd5049",
+      "match": true,
+      "observed_sha256": "74f855444b3d4177d12d758474df38230549930dfec9a9590e5683587abd5049",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-skill-v3-stale-negative/assessment.json"
+    },
+    {
+      "expected_sha256": "1cc8ddac98ed64f3f76682e0b85b88595cb31d9f559289e6ba3a1ccf4f921fe6",
+      "match": true,
+      "observed_sha256": "1cc8ddac98ed64f3f76682e0b85b88595cb31d9f559289e6ba3a1ccf4f921fe6",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-F-settled-independent.json"
+    },
+    {
+      "expected_sha256": "90a39d8abe30ac9fe3040ea2982d90e80aabb335aba940976b7e591724320818",
+      "match": true,
+      "observed_sha256": "90a39d8abe30ac9fe3040ea2982d90e80aabb335aba940976b7e591724320818",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-N-pending-independent.json"
+    },
+    {
+      "expected_sha256": "c9b15874811462ee281aaa46ec7c2daefc352468452f301aeb4d2fa52dc3f9de",
+      "match": true,
+      "observed_sha256": "c9b15874811462ee281aaa46ec7c2daefc352468452f301aeb4d2fa52dc3f9de",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-N-settled-independent.json"
+    },
+    {
+      "expected_sha256": "884b35ed50550c086d7390b455e180442c8b8fa5e0f7256cb295cda4722e5a22",
+      "match": true,
+      "observed_sha256": "884b35ed50550c086d7390b455e180442c8b8fa5e0f7256cb295cda4722e5a22",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-U-approval-independent.json"
+    },
+    {
+      "expected_sha256": "8c7007de382018f3a49cdb4269a515f9be88ddfec31cddcedcb7b2a78ede308e",
+      "match": true,
+      "observed_sha256": "8c7007de382018f3a49cdb4269a515f9be88ddfec31cddcedcb7b2a78ede308e",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-U-pending-independent.json"
+    },
+    {
+      "expected_sha256": "448efb038e00918b786fb5e0c4bb1e3169a6ea51f81441ee4d9081d3cd889408",
+      "match": true,
+      "observed_sha256": "448efb038e00918b786fb5e0c4bb1e3169a6ea51f81441ee4d9081d3cd889408",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-U-settled-independent.json"
+    },
+    {
+      "expected_sha256": "6cd0227f79b10e27c9ceff7b113a05d6151393c9e599477be1ffd8ca62a6f1b0",
+      "match": true,
+      "observed_sha256": "6cd0227f79b10e27c9ceff7b113a05d6151393c9e599477be1ffd8ca62a6f1b0",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-actual-runtime-manifest.json"
+    },
+    {
+      "expected_sha256": "0af65c6720614fa37554005657f6c2b66ba56afc628dfb39f96f68bcae24d771",
+      "match": true,
+      "observed_sha256": "0af65c6720614fa37554005657f6c2b66ba56afc628dfb39f96f68bcae24d771",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/config.json"
+    },
+    {
+      "expected_sha256": "a51b858d7e348b35281b6c510d82b0e906456927f3bd9095ebc3cb019a03d99d",
+      "match": true,
+      "observed_sha256": "a51b858d7e348b35281b6c510d82b0e906456927f3bd9095ebc3cb019a03d99d",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/effects.jsonl"
+    },
+    {
+      "expected_sha256": "342eb3301428dd81f073d2b65700633e9bf9ec516b06ee6b9a23f6a76d617e1f",
+      "match": true,
+      "observed_sha256": "342eb3301428dd81f073d2b65700633e9bf9ec516b06ee6b9a23f6a76d617e1f",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/fixture-identity.json"
+    },
+    {
+      "expected_sha256": "d9d5b73eff529aca132fb4c28317a8b48c00e20f91139bf11b98126bd38b16eb",
+      "match": true,
+      "observed_sha256": "d9d5b73eff529aca132fb4c28317a8b48c00e20f91139bf11b98126bd38b16eb",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/fixture.json"
+    },
+    {
+      "expected_sha256": "b4ec536e80b8a32fcc46ae5faf730ad5edaf9c7fddf6d124eb2bc67c436db0af",
+      "match": true,
+      "observed_sha256": "b4ec536e80b8a32fcc46ae5faf730ad5edaf9c7fddf6d124eb2bc67c436db0af",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-AX9Q4i/launch.json"
+    },
+    {
+      "expected_sha256": "a0c7d4d3b1063fc621253f3226c6f5a1a962c23f40c6ac299b4b504f27100480",
+      "match": true,
+      "observed_sha256": "a0c7d4d3b1063fc621253f3226c6f5a1a962c23f40c6ac299b4b504f27100480",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-AX9Q4i/runtime.json"
+    },
+    {
+      "expected_sha256": "9978054e86d9dc8db55d81f75fafe6bac83bcc0a931f883f9daae151391eab87",
+      "match": true,
+      "observed_sha256": "9978054e86d9dc8db55d81f75fafe6bac83bcc0a931f883f9daae151391eab87",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-St5h2x/launch.json"
+    },
+    {
+      "expected_sha256": "9c90be28dbd5fb00e593a8d33b5849ae84a7f7f575ae58f1c4238296c24c91dc",
+      "match": true,
+      "observed_sha256": "9c90be28dbd5fb00e593a8d33b5849ae84a7f7f575ae58f1c4238296c24c91dc",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-St5h2x/runtime.json"
+    },
+    {
+      "expected_sha256": "71b2393908a75c1480ba18d604a2d2a35de2dbb6dc8939d0902ef510f6a791da",
+      "match": true,
+      "observed_sha256": "71b2393908a75c1480ba18d604a2d2a35de2dbb6dc8939d0902ef510f6a791da",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-fA4FC0/launch.json"
+    },
+    {
+      "expected_sha256": "e69338c6185809169b5098c7fd86483a02b4f8b0828f0a3fb72c554dfe5dd030",
+      "match": true,
+      "observed_sha256": "e69338c6185809169b5098c7fd86483a02b4f8b0828f0a3fb72c554dfe5dd030",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/app-run-fA4FC0/runtime.json"
+    },
+    {
+      "expected_sha256": "0fc4dcf4114331bc81e074580c08a78f7d150e5185ebda1768ed9ed759e2f2f0",
+      "match": true,
+      "observed_sha256": "0fc4dcf4114331bc81e074580c08a78f7d150e5185ebda1768ed9ed759e2f2f0",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/requests.jsonl"
+    },
+    {
+      "expected_sha256": "91664e6143c1412168a5903dcf11782000a8bf091cc02fa799526a2612601b98",
+      "match": true,
+      "observed_sha256": "91664e6143c1412168a5903dcf11782000a8bf091cc02fa799526a2612601b98",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/shutdown-N.json"
+    },
+    {
+      "expected_sha256": "1350c66e0b266519deb884c1feb6611e05da243a036d835be889e0bacc885d40",
+      "match": true,
+      "observed_sha256": "1350c66e0b266519deb884c1feb6611e05da243a036d835be889e0bacc885d40",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/logs/shutdown-U.json"
+    },
+    {
+      "expected_sha256": "696b7d3386c9731ec05228476de423d9ed685d49c804828141c8cceb679087f5",
+      "match": true,
+      "observed_sha256": "696b7d3386c9731ec05228476de423d9ed685d49c804828141c8cceb679087f5",
+      "path": "<PRIVATE_ARCHIVE>/.release-qa/cold-pair-prep/codex-v3-run/teardown.json"
+    }
+  ]
+}

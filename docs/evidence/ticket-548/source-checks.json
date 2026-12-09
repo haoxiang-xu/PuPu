@@ -1,0 +1,82 @@
+{
+  "schema": "pupu.548.source-checks.v1",
+  "base_revision": "ddfebe312e6b32d9ca89adefccd14372e8375331",
+  "tracked_patch_sha256": "4450b01067bfa170b7d9c6f84401c11971d17100a149db1433aacb01090940a4",
+  "source_inventory_sha256": "f025763e0e4c972e4cbb67b39bf312ace3d5362c485467bfdc670eba276655f5",
+  "node": "24.22.1",
+  "package_lock_sha256": "fcee22895950e4d4a303c2454031cb4311bf7d7e7e84b31ecafbcad2edd6a0f9",
+  "dependency_install": "npm ci --ignore-scripts --no-audit --fund=false",
+  "results": [
+    {
+      "scope": "first-main-cjs",
+      "private_report_sha256": "63e1bfc7ae0956ca179c46695dc47ab24f6bf99ac7ffa66305b3b8897f27770e",
+      "suites": 29,
+      "passed": 471,
+      "failed": 2,
+      "pending": 5,
+      "success": false
+    },
+    {
+      "scope": "first-main-js",
+      "private_report_sha256": "c8e900add6eb580e4a76e029fb9fef6f96cbaafa2a0cbc70129937af7a898a28",
+      "suites": 28,
+      "passed": 460,
+      "failed": 2,
+      "pending": 5,
+      "success": false
+    },
+    {
+      "scope": "frozen-main-cjs",
+      "private_report_sha256": "174fde706160a8fa501088917feaddf54ebdd265065b145c8645a07765081f7a",
+      "suites": 29,
+      "passed": 473,
+      "failed": 0,
+      "pending": 5,
+      "success": true
+    },
+    {
+      "scope": "frozen-main-js",
+      "private_report_sha256": "c59dd8b071b4b9a181f182093856da02ef01e342cfa84dcd85fadbcdc9e0653c",
+      "suites": 28,
+      "passed": 462,
+      "failed": 0,
+      "pending": 5,
+      "success": true
+    },
+    {
+      "scope": "unchanged-renderer",
+      "private_report_sha256": "0f53da6a9cfb591b8c68f3189e281a4266c6610fc00a5be39ec9556dd1299f6b",
+      "suites": 71,
+      "passed": 980,
+      "failed": 0,
+      "pending": 0,
+      "success": true
+    },
+    {
+      "scope": "separate-real-worker-cjs",
+      "private_report_sha256": "834a2a90fbad799d9eda734a650ec9e065140d3ba38740fe051415f8615d633a",
+      "suites": 1,
+      "passed": 1,
+      "failed": 2,
+      "pending": 0,
+      "success": false
+    },
+    {
+      "scope": "separate-real-worker-js",
+      "private_report_sha256": "d631549a92b8b11300e7ea4671a451995003b398ad953d1bb564f6000e0abf84",
+      "suites": 1,
+      "passed": 1,
+      "failed": 2,
+      "pending": 0,
+      "success": false
+    }
+  ],
+  "raw_reports_distributed": false,
+  "models_or_login": false,
+  "fresh_packaged_runtime_qualified": false,
+  "worker_scope": "synthetic stdlib shell worker only; failed drain tests, actual live import/argv evidence incomplete",
+  "worker_python": "3.12.10",
+  "worker_failure": "POSIX group probe non-ESRCH; cleanup EPERM may mask earlier error; unresolved",
+  "cleanup": "task-owned synthetic descendants/workers absent at follow-up; task-owned temporary PID directories removed; no authenticated profile touched",
+  "new_candidate_required": "current-dev compatible immutable Unchain wheel and fresh sidecar; retained v3 wheel lacks required crypto runtime module"
+}

@@ -1,0 +1,1768 @@
+{
+  "asar-verification.json": {
+    "features_sha256": "string",
+    "header_sha256": "string",
+    "packaged_version": "string",
+    "source_matches": {
+      "electron/main/index.js": "string",
+      "electron/main/services/memory_vault/vault_sink_executor.js": "string",
+      "electron/main/services/openbox/offline.js": "string",
+      "electron/main/services/openbox/pdf.js": "string",
+      "electron/main/services/openbox/run_ledger.js": "string",
+      "electron/preload/index.js": "string"
+    }
+  },
+  "candidate.json": {
+    "asar_sha256": "string",
+    "definitions_sha256": "string",
+    "executable_sha256": "string",
+    "mcp_manifest_sha256": "string",
+    "qa_manifest_sha256": "string",
+    "runtime_manifest_digest": "string",
+    "schema": "string",
+    "sidecar_sha256": "string",
+    "source_commit": "string",
+    "wheel_sha256": "string"
+  },
+  "case-a-cleanup-1.json": {
+    "all_exited": "bool",
+    "owned_remaining_count": "int",
+    "ports_connect_errno": [
+      "int",
+      "int"
+    ]
+  },
+  "case-a-counts.json": {
+    "effects": "int",
+    "errors": "int",
+    "requests": "int"
+  },
+  "case-a-live-provenance.json": {
+    "full_live_manifest_object": "bool",
+    "launch_json_sha256": "string",
+    "matched_virtual_module_count": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "openbox_skill_resources": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "openbox_skill_script_worker": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "route_memory_v2": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "route_openbox_attachments": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "route_openbox_history": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "route_openbox_tools": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "route_skills": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "unchain": {
+        "equal_compiled_optimize": [
+          "int",
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "equal_compiled_optimize": [
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "equal_compiled_optimize": [
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      },
+      "unchain.tools.execution": {
+        "equal_compiled_optimize": [
+          "int",
+          "int",
+          "int"
+        ],
+        "input_file_sha256": "string",
+        "loose_file_present": "bool",
+        "relative_virtual_origin": "string"
+      }
+    },
+    "observed_live_manifest_digest": "string",
+    "physical_crypto_sha256": "string",
+    "retained_full_manifest_equal": "bool",
+    "runtime_json_sha256": "string"
+  },
+  "case-a-runtime-88810.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-b-cleanup-1.json": {
+    "all_app_exited": "bool",
+    "fixture_term_pid": "int"
+  },
+  "case-b-cleanup-2.json": {
+    "ports_connect_errno": [
+      "int",
+      "int"
+    ]
+  },
+  "case-b-runtime-3567.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-b-runtime-5695.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-b.json": {
+    "app_exe_sha256": "string",
+    "asar_sha256": "string",
+    "case": "string",
+    "cold_from_generation": "int",
+    "consumer_pids": [
+      "int",
+      "int"
+    ],
+    "engine": "string",
+    "events": [
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      }
+    ],
+    "first_ledger_entry_preserved": "bool",
+    "fixture_pid": "int",
+    "main_pids": [
+      "int",
+      "int"
+    ],
+    "new_generation": "int",
+    "original_tree_exit_receipt_sha256": "string",
+    "physical_effect": {
+      "rows": "int",
+      "sha256": "string"
+    },
+    "run_joins": [
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_sha256": "string",
+        "rid_sha256": "string"
+      },
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_sha256": "string",
+        "rid_sha256": "string"
+      }
+    ],
+    "runtime_manifest_digest": "string",
+    "scope_digest": "string",
+    "sid_sha256": "string",
+    "sidecar_sha256": "string",
+    "wheel_sha256": "string",
+    "wire": {
+      "barrier": "int",
+      "deny_call_sha256": "string",
+      "first_N_request": "int",
+      "old_call_sha256": "string",
+      "rows": "int",
+      "sha256": "string"
+    },
+    "worker_identities": [
+      {
+        "parent_pid": "int",
+        "pid": "int",
+        "process_group": "int"
+      },
+      {
+        "parent_pid": "int",
+        "pid": "int",
+        "process_group": "int"
+      }
+    ]
+  },
+  "case-c-cleanup-1.json": {
+    "all_app_exited": "bool",
+    "fixture_term_pid": "int"
+  },
+  "case-c-cleanup-2.json": {
+    "all_exited": "bool",
+    "owned_remaining_count": "int",
+    "ports_connect_errno": [
+      "int",
+      "int"
+    ]
+  },
+  "case-c-divergence.json": {
+    "allow_source": "string",
+    "decisions": [
+      "string",
+      "string"
+    ],
+    "effect_file_sha256": "string",
+    "effects": "int",
+    "events": [
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      }
+    ],
+    "initial_canonical_prefix_preserved": "bool",
+    "new_binding": "bool",
+    "same_native_sid": "bool",
+    "verdict": "string",
+    "wire_prefix_preserved": "bool",
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "case-c-pre.json": {
+    "asar_sha256": "string",
+    "binding_sha256": "string",
+    "canonical_prefix": [
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      }
+    ],
+    "consumer_pid": "int",
+    "effect_sha256": "string",
+    "effects": "int",
+    "first_wire_prefix_sha256": "string",
+    "first_wire_rows": "int",
+    "fixture_pid": "int",
+    "initial_proposal_sha256": "string",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "pre_ledger_sha256": "string",
+    "pyz_matches": {
+      "openbox_media_lifecycle": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "optimize": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "optimize": [
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "optimize": [
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "unchain.toolkits.builtin.core.coding_backend": {
+        "optimize": [
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "optimize": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin": {
+          "normalized": "string",
+          "original_utf8_sha256": "string"
+        },
+        "source_sha256": "string"
+      }
+    },
+    "receipt_sha256": "string",
+    "rid_sha256": "string",
+    "runtime_report_sha256": "string",
+    "sid_sha256": "string",
+    "sidecar_sha256": "string",
+    "wheel_sha256": "string",
+    "worker_pids": {
+      "parent_pid": "int",
+      "pid": "int",
+      "process_group": "int"
+    }
+  },
+  "case-c-recovery.json": {
+    "actual_native_sha256": "string",
+    "main_pid": "int",
+    "matching_suffixes": "bool",
+    "runtime_json_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "case-c-runtime-6171.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-c-runtime-6803.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-d-cleanup-1.json": {
+    "all_app_exited": "bool",
+    "fixture_term_pid": "int"
+  },
+  "case-d-cleanup-2.json": {
+    "all_closed": "bool",
+    "ports_connect_errno": [
+      "int",
+      "int"
+    ]
+  },
+  "case-d-pending-settled.json": {
+    "case": "string",
+    "case_c_unexpected_allow_remains_unattributed": "bool",
+    "pending_receipt_sha256": "string",
+    "preserved_first_10_canonical_and_first_7_wire": "bool",
+    "result": "string",
+    "settled_receipt_sha256": "string"
+  },
+  "case-d-pending.json": {
+    "actual_native_sha256": "string",
+    "canonical_prefix": [
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      }
+    ],
+    "consumer_pid": "int",
+    "runtime_file_sha256": "string",
+    "wire_prefix7_sha256": "string"
+  },
+  "case-d-runtime-21215.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-d-runtime-23490.json": {
+    "case": "string",
+    "consumer_pid": "int",
+    "launch_fixture_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origin": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "case-d.json": {
+    "app_exe_sha256": "string",
+    "asar_sha256": "string",
+    "case": "string",
+    "cold_from_generation": "int",
+    "consumer_pids": [
+      "int",
+      "int"
+    ],
+    "engine": "string",
+    "events": [
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      },
+      {
+        "kind": "string",
+        "seq": "int",
+        "sha256": "string"
+      }
+    ],
+    "first_ledger_entry_preserved": "bool",
+    "fixture_pid": "int",
+    "main_pids": [
+      "int",
+      "int"
+    ],
+    "new_generation": "int",
+    "original_tree_exit_receipt_sha256": "string",
+    "physical_effect": {
+      "rows": "int",
+      "sha256": "string"
+    },
+    "run_joins": [
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_sha256": "string",
+        "rid_sha256": "string"
+      },
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_sha256": "string",
+        "rid_sha256": "string"
+      }
+    ],
+    "runtime_manifest_digest": "string",
+    "scope_digest": "string",
+    "sid_sha256": "string",
+    "sidecar_sha256": "string",
+    "wheel_sha256": "string",
+    "wire": {
+      "barrier": "int",
+      "deny_call_sha256": "string",
+      "first_N_request": "int",
+      "old_call_sha256": "string",
+      "rows": "int",
+      "sha256": "string"
+    },
+    "worker_identities": [
+      {
+        "parent_pid": "int",
+        "pid": "int",
+        "process_group": "int"
+      },
+      {
+        "parent_pid": "int",
+        "pid": "int",
+        "process_group": "int"
+      }
+    ]
+  },
+  "crypto-proof-manifest.json": {
+    "manifest_digest": "string",
+    "protocols": [
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      }
+    ],
+    "runtime": "string",
+    "schema": "string"
+  },
+  "later-source-tests.json": {
+    "numFailedTests": "int",
+    "numPassedTests": "int",
+    "numPendingTests": "int",
+    "numTotalTests": "int",
+    "qualification": "string",
+    "success": "bool"
+  },
+  "local-visual-index.json": {
+    "note": "string",
+    "records": [
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ]
+  },
+  "mcp-proof-manifest.json": {
+    "manifest_digest": "string",
+    "protocols": [
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      }
+    ],
+    "runtime": "string",
+    "schema": "string"
+  },
+  "packaged-crypto-proof.json": {
+    "aes_gcm_round_trip": "bool",
+    "architecture": "string",
+    "artifact_sha256": "string",
+    "crypto_version": "string",
+    "frozen": "bool",
+    "legacy_aes_gcm_decrypt": "bool",
+    "manifest_digest": "string",
+    "native_extension_sha256": "string",
+    "openssl_version": "string",
+    "pid": "int",
+    "proof_kind": "string",
+    "tampered_aad_rejected": "bool"
+  },
+  "packaged-mcp-proof.json": {
+    "aes_gcm_round_trip": "bool",
+    "architecture": "string",
+    "artifact_sha256": "string",
+    "binary_sha256": "string",
+    "crypto_version": "string",
+    "frozen": "bool",
+    "legacy_aes_gcm_decrypt": "bool",
+    "manifest_digest": "string",
+    "native_extension_sha256": "string",
+    "openssl_version": "string",
+    "pid": "int",
+    "proof_kind": "string",
+    "tampered_aad_rejected": "bool"
+  },
+  "resource-freeze.json": {
+    "assets/claude-v0.113.0/claude": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "assets/claude-v0.113.0/claude-agent-acp": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "assets/codex-acp-v2.12.1/dist/index.js": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "assets/codex-v0.172.0/codex-aarch64-apple-darwin": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "assets/codex-v0.172.0/codex-code-mode-host": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/alpine.iso": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/callable_contract.py": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/lab.py": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/mcp": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/readonly_block.py": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/sha256_callable.py": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "fixtures/vfkit": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "node": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "openbox-host": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "openbox-pdf-pages": {
+      "mode": "string",
+      "sha256": "string",
+      "size": "int"
+    },
+    "qa-offline.json": {
+      "sha256": "string",
+      "size": "int"
+    }
+  },
+  "wheel-evidence.json": {
+    "artifact": {
+      "name": "string",
+      "sha256": "string",
+      "size_bytes": "int"
+    },
+    "build": {
+      "built_once": "bool",
+      "wheel_count": "int"
+    },
+    "runtime_manifest": {
+      "manifest_digest": "string",
+      "protocols": [
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        }
+      ],
+      "runtime": "string",
+      "schema": "string"
+    },
+    "source": {
+      "dirty": "bool",
+      "revision": "string"
+    }
+  }
+}

@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
 
 import SideMenu from "./side_menu";
+import TitleBar from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { ConfigContext, LocaleContext } from "../../CONTAINERs/config/context";
 import { writeFeatureFlags } from "../../SERVICEs/feature_flags";
+import { writePlatformOverride } from "../../SERVICEs/platform_presentation";
 import { getAgentsSidebarSearch, setAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, setAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
 
@@ -74,6 +77,48 @@ const renderSideMenu = (nav = {}) =>
     </ConfigContext.Provider>,
   );
 
+const SidebarControls = () => {
+  const [onFragment, setOnFragment] = useState("main");
+  return (
+    <ConfigContext.Provider value={{ theme: {}, onFragment, setOnFragment, onThemeMode: "light_mode" }}>
+      <LocaleContext.Provider value={{ locale: "en", setLocale: jest.fn() }}>
+        <TitleBar />
+        <SideMenu />
+      </LocaleContext.Provider>
+    </ConfigContext.Provider>
+  );
+};
+
+describe("sidebar toggle accessibility", () => {
+  afterEach(() => {
+    window.windowStateAPI = originalWindowStateAPI;
+    window.runtime = originalRuntime;
+    window.osInfo = originalOsInfo;
+  });
+
+  test.each(["electron", "web"])("%s retains one focused toggle across both states", (mode) => {
+    if (mode === "electron") {
+      window.runtime = { isElectron: true, platform: "linux" };
+      installWindowStateAPI();
+    } else {
+      delete window.runtime;
+      delete window.windowStateAPI;
+    }
+    render(<SidebarControls />);
+    const toggle = screen.getByRole("button", { name: "Open sidebar", exact: true });
+    expect(toggle.style.pointerEvents).toBe("auto");
+    expect(screen.queryByRole("button", { name: "Close sidebar", exact: true })).toBeNull();
+    toggle.focus();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Close sidebar", exact: true })).toBe(toggle);
+    expect(screen.queryByRole("button", { name: "Open sidebar", exact: true })).toBeNull();
+    expect(toggle).toHaveFocus();
+    fireEvent.click(toggle);
+    expect(screen.getByRole("button", { name: "Open sidebar", exact: true })).toBe(toggle);
+    expect(toggle).toHaveFocus();
+  });
+});
+
 describe("SideMenu", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -114,6 +159,25 @@ describe("SideMenu", () => {
     expect(toggle.style.left).toBe("14px");
     act(() => bridge.emit({ isFullScreen: true }));
     expect(toggle.style.left).toBe("14px");
+  });
+
+  test("updates the persistent toggle for presentation platform and fullscreen", () => {
+    window.osInfo = { platform: "darwin" };
+    window.runtime = { isElectron: true, platform: "darwin" };
+    const bridge = installWindowStateAPI();
+    renderSideMenu();
+    const toggle = screen.getByRole("button", { name: "Close sidebar" });
+    expect(toggle.style.left).toBe("90px");
+    expect(toggle.style.WebkitAppRegion).toBe("no-drag");
+    act(() => writePlatformOverride("win32"));
+    expect(toggle.style.left).toBe("14px");
+    act(() => writePlatformOverride("darwin"));
+    expect(toggle.style.left).toBe("90px");
+    act(() => bridge.emit({ isFullScreen: true }));
+    expect(toggle.style.left).toBe("14px");
+    act(() => bridge.emit({ isFullScreen: false }));
+    expect(toggle.style.left).toBe("90px");
+    act(() => writePlatformOverride(null));
   });
 
   test("shows the shipped Agents entry without feature flags", () => {

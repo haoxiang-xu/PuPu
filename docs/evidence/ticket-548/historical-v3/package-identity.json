@@ -1,0 +1,14 @@
+{
+  "asar": "e7a8055783f765bbe553e6332eb690cd52acf011d6cb628fc539436c86168690",
+  "codesign": "ad-hoc deep strict verified",
+  "electron_allowlist": [],
+  "header": "23a4b33b5a9a9f033963d0e109429b42f85eff47d851b381bf4176a173b4e610",
+  "helper": "046ca85b1a207b39de8ad3fb4a3512820e2d1bb599f5fbc1c08f032ad03a4727",
+  "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+  "original_asar": "211db900c4fa0850973d2eedc4c76b9d4c11970539a90bca0fd9e72dac0f65d8",
+  "qa_manifest": "3f4037511c3319b018ec3f463d52acfa977f061e96cb65d425bb4b9f3e8da6bb",
+  "sidecar": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+  "unchanged_asar_files": 36338,
+  "unchanged_resource_files": 6577,
+  "wheel": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb"
+}

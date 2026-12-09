@@ -1,0 +1,41 @@
+{
+  "actual_manifest_digest": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "case": "skill-claude-U",
+  "electron_pid": 47181,
+  "executable": {
+    "normalized": "<APPBUNDLE>/Contents/Resources/unchain_runtime/dist/macos/unchain-server",
+    "original_utf8_sha256": "dc69593405858dc0ba521f9da1ee22b85cbaf03e90b9ddb231c05f7672bdd80e"
+  },
+  "health_runtime_protocol_immutable": true,
+  "health_runtime_protocol_ready": true,
+  "health_runtime_protocol_verification": "runtime_protocol",
+  "identity_before_after_match": true,
+  "live_provenance": {
+    "manifest_digest": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+    "origins": {
+      "runtime_protocol_file": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/runtime/runtime_protocol.py",
+        "original_utf8_sha256": "535976e4ec064b69378b9ab5e6e611b6a1ebdc7d25547506cf8a7919eff4a529"
+      },
+      "sqlite_v2_file": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/persistence/sqlite_v2.py",
+        "original_utf8_sha256": "ae974b57bedb3df9cf7b21c8a4a5e0ec1a8ac88d7bce16b0d5a4e4c139ada8a8"
+      },
+      "unchain_file": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/__init__.py",
+        "original_utf8_sha256": "d676f57dbcdb4b39cba42a96d1c0776bbe5aa7af9d4de49c15c3e6763ef98c68"
+      }
+    },
+    "pid": 47194
+  },
+  "manifest_file": "skill-claude-U-manifest.json",
+  "manifest_file_sha256": "69af5f6c8d9ff854cd26234f316ec90d4c2a555ad5fcdd2ad368afa54b257616",
+  "parent_pid": 47191,
+  "pid": 47194,
+  "process_start": "Thu Dec  3 17:37:17 2026",
+  "schema": "pupu.actual-consumer-manifest-evidence.v1",
+  "test_root": {
+    "normalized": "<CASE_ROOT>",
+    "original_utf8_sha256": "99db3719b596081ca695df4924d82ed242f3b42404d2c09e326d6f10e0497055"
+  }
+}

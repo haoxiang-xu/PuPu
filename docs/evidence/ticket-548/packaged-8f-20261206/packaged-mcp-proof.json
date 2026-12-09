@@ -1,0 +1,15 @@
+{
+  "aes_gcm_round_trip": true,
+  "architecture": "arm64",
+  "artifact_sha256": "sha256:535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+  "binary_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+  "crypto_version": "51.0.0",
+  "frozen": true,
+  "legacy_aes_gcm_decrypt": true,
+  "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "native_extension_sha256": "8da7c738dad2d866a8700f1850f7ddffdc83832bc0936a390254fb94d299a862",
+  "openssl_version": "OpenSSL 4.1.1 1 Dec 2026",
+  "pid": 73936,
+  "proof_kind": "mcp",
+  "tampered_aad_rejected": true
+}

@@ -1,0 +1,82 @@
+{
+  "approval_sha256": "9d45dab48f6c6695a93b34c1664484ed865556e01d90756d5e34681015c844b2",
+  "binding_sha256": "f5b10b2a3a83c8f324960274e1cbcf4322d470a057e3fb1fbaf35d14c0e4d135",
+  "bootloader_pid": 40414,
+  "canonical": [
+    {
+      "seq": 1,
+      "sha256": "5c449afb06c299f57f0975b1055cf8967110c783e70492919affaa725c577307",
+      "type": "user.message"
+    },
+    {
+      "seq": 2,
+      "sha256": "d1ebd712b212a022a70572dbcb710e6f2333c5b8c3be8943042607d5beb7d049",
+      "type": "openbox.skill.prepared"
+    },
+    {
+      "seq": 3,
+      "sha256": "e5314bb2ffc1da76a73dec32cea1f8cc4038750b2a4d8eaa197f559c268c278c",
+      "type": "host.started"
+    },
+    {
+      "seq": 4,
+      "sha256": "968a06f9f24bd51b368437473c78ab16bcb0a85da897ac8495932ff913f60ab3",
+      "type": "tool.approval"
+    },
+    {
+      "seq": 5,
+      "sha256": "e9a4e8643477b1e548f4b701089900eb4345cde3d05af29a21ef164f1b78f75b",
+      "type": "tool.decision"
+    },
+    {
+      "seq": 6,
+      "sha256": "cd70ec521d83fb1b1a6c3d9221dc2c79d8199fac9b1ada3ed0d2971d1953d6f9",
+      "type": "openbox.tool.call"
+    },
+    {
+      "seq": 7,
+      "sha256": "63a6e79f4047d298d005f32a70c9980781cf9e9f80516b3c10fcba2c530ced8e",
+      "type": "openbox.tool.result"
+    },
+    {
+      "seq": 8,
+      "sha256": "03ca1466b5d75b71e347f336af4a4f8d0ea46a3c9ecf9f95bff3fbff70745177",
+      "type": "assistant.message"
+    }
+  ],
+  "consumer_pid": 40415,
+  "decision": "allow",
+  "effect_sha256": "e019a7fddb9de2a7f67bfbc5962f0128313a7335608271181701f3dc4120fd47",
+  "effects": 1,
+  "fixture_pid": 40376,
+  "host_approval_record": {
+    "actor": null,
+    "call_id_sha256": "703564d9a0c99c1697b45610066e8b7f3e97229f2bf8bf77b888294376cc78c7",
+    "decision": "allow"
+  },
+  "host_pid": 40549,
+  "host_state_sha256": "0be6f52a823d8cfa0a9c6afcb79959c4de85b65b96c408bab2a4755ed55a5303",
+  "main_pid": 40407,
+  "operator_report": "MOUSE_SEND_NO_U_APPROVAL_RECORDED_ACTOR_UNRESOLVED",
+  "profile_ledger_sha256": "bca7db9409b543c306ecfc67e4587104748a3bdbe0f5d0ebef6ac264c151bd19",
+  "receipt_status": "completed",
+  "rid_sha256": "20c2377a97f4a781daa69eb2f43794184a29e2f84058b910968ef95a83f1d9ac",
+  "sid_sha256": "05186a29cc2a37e65994918519b2ed046ed4ec5716e57ff69c53d36ada9ec185",
+  "status": "UNEXPECTED_ALLOW_UNATTRIBUTED",
+  "visual_sha256": {
+    ".png": "5c388acb4479b13e5298da4d7ae0bde38218b0809a97fd9fbed3d90cf7a2b38d",
+    ".txt": "c767a2339eaa142de172b89c9f06723cfa153359e7f5a3a4155b5646fda9ae08"
+  },
+  "wire_rows": 4,
+  "wire_sha256": "055cddeeb720f4fc6a71236d5fbe3837404ef2338d2f8c46b7a235a0be357dfc",
+  "worker_proof_sha256": "4e61510afb1c4e048b9913761d4658148b1cd9af421efc0296ac7f34b018009f",
+  "workers": [
+    {
+      "frozen": true,
+      "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+      "parent_pid": 40557,
+      "pid": 40558,
+      "process_group": 40557
+    }
+  ]
+}

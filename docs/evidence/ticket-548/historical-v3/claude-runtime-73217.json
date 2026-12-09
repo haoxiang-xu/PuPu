@@ -1,0 +1,30 @@
+{
+  "electron_pid": 73208,
+  "engine": "claude",
+  "launch_artifact_hashes": {
+    "asar": "e7a8055783f765bbe553e6332eb690cd52acf011d6cb628fc539436c86168690",
+    "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+    "sidecar": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+    "wheel": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb"
+  },
+  "launch_electron_pid": 73208,
+  "launch_fixture_pid": 42217,
+  "launch_sha256": "5ecc16f56d94cf20eb7d65ad50bf5ccff0afa87124ce4093cf986848263b92c9",
+  "manifest_digest": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "origins": {
+    "runtime_protocol_file": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/runtime/runtime_protocol.py",
+      "original_utf8_sha256": "d56fb1f94eeec4548e44402d9a25ced772f2dbe617eb6d3330b1ec2a8e99d5b7"
+    },
+    "sqlite_v2_file": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/persistence/sqlite_v2.py",
+      "original_utf8_sha256": "6816778d98898941a0c51e76fcf8a58c4829906e978c9d089b02f05fc1a44d85"
+    },
+    "unchain_file": {
+      "normalized": "<EXTRACTION_ROOT>/unchain/__init__.py",
+      "original_utf8_sha256": "794b1e6c07c39e0d254f023dc9ddbce958fa53e8a049d9d19db1a009b13cd2c1"
+    }
+  },
+  "runtime_report_sha256": "31789f6facdf2d4242480c72868112e7936ae0cf91c3beeea400467285bd54a7",
+  "sidecar_pid": 73217
+}

@@ -1,0 +1,68 @@
+{
+  "binding_sha256": "f8f9766220007e3507268e7a3ea5587839195b346140956f75d219078ea9c961",
+  "effect_sha256": "cc593f8c6dab1828d5d2ca67d2bface39dc588c86dffefb0cbac03960cdb3c05",
+  "effects": 1,
+  "events": [
+    [
+      1,
+      "user.message",
+      "6109a530dc123b91b07c514887b1de8a8e5509c2b19415e9e03d1d1c3cba1139"
+    ],
+    [
+      2,
+      "openbox.skill.prepared",
+      "fad9b7d31d338bee59a4dad86152d5f5091d3ca39e03b490519dabe33c987785"
+    ],
+    [
+      3,
+      "host.started",
+      "53d1faaaf8aadeb7d73139252a4092b5ed6e820e76cc9453d7e57884ce61fb6c"
+    ],
+    [
+      4,
+      "tool.approval",
+      "e93e6474c6cae97183a25041e55fe56987b311b77072966dbfe902676ca3ab0d"
+    ],
+    [
+      5,
+      "tool.decision",
+      "a505d3aa571aa77276f4f5d9b1a110deb905f602f2fda67f0351fed0c5dbc249"
+    ],
+    [
+      6,
+      "openbox.tool.call",
+      "b07dbbef01310494a49baa8284bf1ed744a8a81d59e9b2ce14c07aef5eeccd2b"
+    ],
+    [
+      7,
+      "openbox.tool.result",
+      "2801b77b659c234dd2fba98b673a5be850e14efb7ffba75f762ccc47a601c732"
+    ],
+    [
+      8,
+      "assistant.message",
+      "f8d4faa3beb0a223a1deef4d6eab348ec1c2f020f8400413788fdaabcaf4288c"
+    ]
+  ],
+  "original_pending_prefix_preserved": true,
+  "receipt_status": "completed",
+  "rid_sha256": "aeac668832f2629f7d71677f9f965e0c1c1f804a031843967e50bcbf6284f22b",
+  "sid_sha256": "2c8925a91bd3eaf942cd9e3bb89d642267874f042a1ee12a6b41c74e213d8bd2",
+  "sidecar_pid": 44763,
+  "skill": {
+    "bundle_digest": "sha256:897dd1859e1c8a50167fd893cb5053d34f4ca873da7e32168a790ab63e6f5bbb",
+    "current_projection_count": 1,
+    "current_projection_sha256": "7b91fc831eb8592dca8974886d7b42f88567453c99175eee2d8ce62ac610cf26",
+    "historical_projection_count": 0,
+    "skill_revision": "sha256:c73927204e7c380fe1372b68cd7afefe6449a4ad78e1926b47a6ea7d37206d10"
+  },
+  "skill_source_sha256": "ae72ad2aaf0ee90052c7542be6093dcb161d91bf4a8597a08999b7158cba3ffc",
+  "wire_count": 4,
+  "wire_sha256": "4304c72b93321c40c418898692cae0fdcdc57514921081a3d422fccaf6f1fb64",
+  "worker_pids": [
+    {
+      "parent_pid": 45576,
+      "pid": 45577
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "claude_effect_unchanged_sha256": "cc593f8c6dab1828d5d2ca67d2bface39dc588c86dffefb0cbac03960cdb3c05",
+  "claude_wire_unchanged_sha256": "debde64cf487ee1caf2e6a6c32ba0b70e332ea2326c5ec6ef3f0874b71009eeb",
+  "codex_effect_unchanged_sha256": "463b971e5961cbb2224c10708cc89b77702037479cbc177a4c23e1b11269aa5d",
+  "codex_wire_unchanged_sha256": "bca3412c3974ba145dd05f78bb66da716e88e10f587ffed3db4f2c3ab09cc6d2",
+  "refusal_text_utf8_sha256": "4d4bc2fb69730a405540978ee50a5dd49c12719d4e1c5f6bd61c8f699d81ead3",
+  "same_refusal_text": true
+}

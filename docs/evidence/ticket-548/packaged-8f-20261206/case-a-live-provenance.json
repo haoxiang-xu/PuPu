@@ -1,0 +1,129 @@
+{
+  "full_live_manifest_object": false,
+  "launch_json_sha256": "08871008016a77df16011db20b09aab327f28bbba456e554ddbed23690249a26",
+  "matched_virtual_module_count": 13,
+  "modules": {
+    "openbox_media_lifecycle": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "72beb1fca96a5f852d526cc3828d7e8a473afcb907788380fadadc3f4f920ec1",
+      "loose_file_present": false,
+      "relative_virtual_origin": "openbox_media_lifecycle.py"
+    },
+    "openbox_skill_resources": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "7f2a7691b1650358b158d0560602cdca39aa4e9ca5595e7f1ecef08793bfda01",
+      "loose_file_present": false,
+      "relative_virtual_origin": "openbox_skill_resources.py"
+    },
+    "openbox_skill_script_supervisor": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "f3c7563cd4a803520923d3dbc998bda8b8ff113a8c0064dc0a5bb327f542a2a1",
+      "loose_file_present": false,
+      "relative_virtual_origin": "openbox_skill_script_supervisor.py"
+    },
+    "openbox_skill_script_worker": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "55cbe06b404a004e310ac9f95c90a05848c325d72dd02c778de5cfba927b7834",
+      "loose_file_present": false,
+      "relative_virtual_origin": "openbox_skill_script_worker.py"
+    },
+    "route_memory_v2": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "f4172b41920ecb05a0e94abc8aa191f422bbc616ee6b1ba566bf1317f420556a",
+      "loose_file_present": false,
+      "relative_virtual_origin": "route_memory_v2.py"
+    },
+    "route_openbox_attachments": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "71a7ed593ebbd65f688e393cb1926bba316794b578f0c6d7398a1aefad675dac",
+      "loose_file_present": false,
+      "relative_virtual_origin": "route_openbox_attachments.py"
+    },
+    "route_openbox_history": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "d01ad4cfbb151d3bf4cabbd1ca1d6ea3aeee3fac5cfce218e2d7e796f23c96a1",
+      "loose_file_present": false,
+      "relative_virtual_origin": "route_openbox_history.py"
+    },
+    "route_openbox_tools": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "41b3492c2486f02c4b8603a93ed99708647593007758572867882428438f7483",
+      "loose_file_present": false,
+      "relative_virtual_origin": "route_openbox_tools.py"
+    },
+    "route_skills": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "a04e6ec26067ffa6ff0a5263ee0ece6d0713647fa52bb596da0785f9c8c4192f",
+      "loose_file_present": false,
+      "relative_virtual_origin": "route_skills.py"
+    },
+    "unchain": {
+      "equal_compiled_optimize": [
+        0,
+        1,
+        2
+      ],
+      "input_file_sha256": "6486aa829e3ca59f575a40deb6934211ade73d6aed5a66e8760a515b5f8349ea",
+      "loose_file_present": false,
+      "relative_virtual_origin": "unchain/__init__.py"
+    },
+    "unchain.persistence.sqlite_v2": {
+      "equal_compiled_optimize": [
+        0
+      ],
+      "input_file_sha256": "916a678bed731175ab264fd65bb73403b3c0807656234cb7df54cc810d827900",
+      "loose_file_present": false,
+      "relative_virtual_origin": "unchain/persistence/sqlite_v2.py"
+    },
+    "unchain.runtime.runtime_protocol": {
+      "equal_compiled_optimize": [
+        0,
+        1
+      ],
+      "input_file_sha256": "2b5e933095f6244d68ed25b8a1bfa0ffe420185bf5d6a3b3f421c534d78b85e5",
+      "loose_file_present": false,
+      "relative_virtual_origin": "unchain/runtime/runtime_protocol.py"
+    },
+    "unchain.tools.execution": {
+      "equal_compiled_optimize": [
+        0,
+        1,
+        2
+      ],
+      "input_file_sha256": "6775e1d20c45c567bd7ed385be6760f8c6ef5b23f95a44e31b44254a47e7057f",
+      "loose_file_present": false,
+      "relative_virtual_origin": "unchain/tools/execution.py"
+    }
+  },
+  "observed_live_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "physical_crypto_sha256": "8da7c738dad2d866a8700f1850f7ddffdc83832bc0936a390254fb94d299a862",
+  "retained_full_manifest_equal": true,
+  "runtime_json_sha256": "72440afd5afcf61924b62fbbbd600cf107e135f7ed280f64358f97e1db0b2912"
+}
