@@ -514,7 +514,11 @@ const MessageMinimap = ({
         // Keep the measured track in layout while visually hidden. display:none
         // collapses clientHeight to zero, which changes the calculated capacity
         // and can immediately make the minimap decide to show itself again.
-        stackRef.current.style.visibility = visible ? "visible" : "hidden";
+        // Shown means "inherit", not "visible": the chat stays mounted under a
+        // room or the Agents workspace with its box at visibility:hidden, and
+        // an inline "visible" here would override that and paint the rail
+        // (ticks, pills, reading %) over the other view.
+        stackRef.current.style.visibility = visible ? "" : "hidden";
         stackRef.current.style.pointerEvents = visible ? "auto" : "none";
         stackRef.current.setAttribute("aria-hidden", visible ? "false" : "true");
       }

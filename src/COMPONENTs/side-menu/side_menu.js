@@ -754,7 +754,7 @@ const SideMenu = () => {
               display: "flex",
               flexDirection: "column",
               gap: 0,
-              visibility: inAgents ? "hidden" : "visible",
+              visibility: inAgents ? "hidden" : undefined,
               transition: "visibility 0.32s",
             }}
           >
@@ -904,7 +904,7 @@ const SideMenu = () => {
               display: "flex",
               flexDirection: "column",
               minHeight: 0,
-              visibility: inAgents ? "visible" : "hidden",
+              visibility: inAgents ? undefined : "hidden",
               transition: "visibility 0.32s",
             }}
           >
