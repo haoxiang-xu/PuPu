@@ -18,6 +18,7 @@ import {
   RoomAvatar,
   agentReach,
   isListening,
+  RoomMarkdown,
   RoomRichText,
   RoomTag,
   platformLabel,
@@ -142,17 +143,30 @@ const StatusText = ({ item }) => {
   const long = item.text.length > STATUS_CLAMP_CHARS || item.text.split("\n").length > 2;
   return (
     <div data-testid="room-status-text" style={{ fontSize: 13, lineHeight: 1.5, color: c.muted }}>
-      <div
-        style={{
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
-          ...(long && !open
-            ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }
-            : null),
-        }}
-      >
-        <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
-      </div>
+      {long && !open ? (
+        /* Two plain lines while closed; Markdown once opened. */
+        <div
+          style={{
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
+        </div>
+      ) : (
+        <RoomMarkdown
+          text={item.text}
+          mentionNames={item.mentionNames}
+          quietNames={item.quietNames}
+          fontSize={13}
+          lineHeight={1.5}
+          color={c.muted}
+        />
+      )}
       {long && (
         <button
           type="button"
@@ -235,13 +249,10 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
           borderRadius: DETAIL_RADIUS,
           background: c.bubble,
           color: c.text,
-          fontSize: 14.5,
-          lineHeight: 1.55,
-          whiteSpace: "pre-wrap",
-          overflowWrap: "anywhere",
+          minWidth: 0,
         }}
       >
-        <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
+        <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       </div>
       {slot.chips}
@@ -303,9 +314,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
         {item.kind === "status" ? (
           <StatusText item={item} />
         ) : (
-          <div style={{ fontSize: 14.5, lineHeight: 1.55, color: c.text, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            <RoomRichText text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
-          </div>
+          <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
         )}
         {item.blocks && <MessageBlocks blocks={item.blocks} style={{ marginTop: 6 }} />}
         {item.edited && <EditedMark at={item.editedAt} />}

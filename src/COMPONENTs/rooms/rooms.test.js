@@ -24,7 +24,7 @@ import {
   mentionsInText,
 } from "./room_transcript";
 import RoomMembersPopover from "./room_members_popover";
-import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomRichText, agentReach, isListening, memberAvatar } from "./room_atoms";
+import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomMarkdown, RoomRichText, agentReach, isListening, memberAvatar } from "./room_atoms";
 import { lineFace } from "./room_line_face";
 import { keepEqual, keepEqualList, reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 
@@ -570,7 +570,7 @@ describe("room composer sends", () => {
     expect(textarea.value).toBe("");
     expect(ownerRows()).toHaveLength(1);
     expect(ownerRows()[0].getAttribute("data-pending")).toBe("true");
-    expect(ownerRows()[0].querySelector("[data-send-morph-target]").textContent).toBe("hello room");
+    expect(ownerRows()[0].querySelector("[data-send-morph-target]").textContent.trim()).toBe("hello room");
     await act(async () => release({}));
   });
 
@@ -1169,7 +1169,7 @@ describe("who answers: claims, nobody yet, agent runs and start reports (#556 BC
     expect(text.style.fontSize).toBe("13px");
     expect(text.firstChild.style.WebkitLineClamp).toBe("2");
     fireEvent.click(within(text).getByTestId("room-status-toggle"));
-    expect(text.firstChild.style.WebkitLineClamp).toBe("");
+    expect(text.firstChild.style.WebkitLineClamp || "").toBe("");
     expect(screen.getByTestId("room-message").textContent).toMatch(/Starting/);
   });
 
@@ -1214,6 +1214,37 @@ describe("mention chips follow who was notified (#556)", () => {
   test("an @all covers everyone it mentioned", () => {
     const { container } = render(<RoomRichText text="@all go" mentionNames={["Codex", "Claude"]} />);
     expect(chips(container)).toEqual(["@all"]);
+  });
+});
+
+describe("room messages are Markdown (#484)", () => {
+  const chips = (container) => [...container.querySelectorAll("span[style]")].filter((el) => el.style.borderRadius).map((el) => el.textContent);
+
+  test("a table renders as a table, with mention chips in its cells", () => {
+    const text = "@Codex 结果如下\n\n| 项 | 状态 |\n| --- | --- |\n| 构建 | 通过 |\n| Codex | 待办 |";
+    const { container } = render(<RoomMarkdown text={text} mentionNames={["Codex"]} />);
+    const table = container.querySelector("table");
+    expect(table).not.toBeNull();
+    expect([...table.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["项", "状态"]);
+    expect(container.textContent).not.toContain("|");
+    expect(chips(container)).toEqual(["@Codex"]);
+  });
+
+  test("single newlines stay line breaks; code keeps its text verbatim", () => {
+    const { container } = render(<RoomMarkdown text={"第一行\n第二行 `@Codex`"} mentionNames={["Codex"]} />);
+    expect(container.querySelector("br")).not.toBeNull();
+    expect(container.querySelector("code").textContent).toBe("@Codex");
+    expect(chips(container)).toEqual([]);
+  });
+
+  test("an unnamed mentioned member leads the text, on its own line before a block", () => {
+    const inline = render(<RoomMarkdown text="请补充进度" mentionNames={["Code Owner"]} />);
+    expect(chips(inline.container)).toEqual(["@Code Owner"]);
+    expect(inline.container.textContent.trim()).toBe("@Code Owner 请补充进度");
+    inline.unmount();
+    const block = render(<RoomMarkdown text={"| a |\n| - |\n| 1 |"} mentionNames={["Code Owner"]} />);
+    expect(chips(block.container)).toEqual(["@Code Owner"]);
+    expect(block.container.querySelector("table")).not.toBeNull();
   });
 });
 

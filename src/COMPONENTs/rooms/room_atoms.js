@@ -1,4 +1,5 @@
-import { useContext } from "react";
+import { useContext, useMemo } from "react";
+import Markdown from "../../BUILTIN_COMPONENTs/markdown/markdown";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import {
@@ -248,10 +249,10 @@ const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
    does not name at all gets an "@Name" in front. An "@Name" of someone the
    message did not mention stays plain: it notified nobody. Names in
    `quietNames` (the reader's own) get no "@Name" in front. */
-export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
-  const c = useRoomPalette();
+/* Which names a message's text highlights (`tokens`) and which mentioned
+   members it does not name at all (`missing`, drawn as "@Name" in front). */
+const useMentionPlan = (body, mentionNames, quietNames) => {
   const { t } = useTranslation();
-  const body = String(text ?? "");
   const names = Array.from(new Set(mentionNames.filter(Boolean)));
   const allTokens = names.length ? ["@all", `@${t("rooms.mention.all")}`] : [];
   const coversAll = allTokens.some((token) => body.includes(token));
@@ -259,10 +260,15 @@ export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
   const missing = coversAll
     ? []
     : names.filter((n) => !body.includes(n) && !quietNames.includes(n));
-  const tokens = Array.from(new Set([...names.map((n) => `@${n}`), ...bare, ...allTokens]));
-  const chip = (label, key, lead = false) => (
+  const tokens = Array.from(new Set([...names.map((n) => `@${n}`), ...bare, ...allTokens]))
+    .sort((a, b) => b.length - a.length);
+  return { tokens, missing };
+};
+
+const MentionChip = ({ label, lead = false }) => {
+  const c = useRoomPalette();
+  return (
     <span
-      key={key}
       data-mention-lead={lead ? "true" : undefined}
       style={{
         color: c.accent,
@@ -275,15 +281,78 @@ export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
       {label}
     </span>
   );
-  const lead = missing.map((n, i) => chip(`@${n}`, `lead-${i}`, true));
-  if (!tokens.length) return renderFluentEmoji(body);
-  const parts = body.split(
-    new RegExp(`(${tokens.sort((a, b) => b.length - a.length).map(escapeRegExp).join("|")})`),
-  );
-  return [
-    ...lead,
-    ...parts.map((part, i) =>
-      tokens.includes(part) ? chip(part, i) : <span key={i}>{renderFluentEmoji(part, `p${i}`)}</span>,
+};
+
+/* A run of plain text with its tokens as chips and its emoji as Fluent. */
+const renderMentionRun = (text, tokens, keyPrefix) => {
+  if (!tokens.length) return renderFluentEmoji(text, keyPrefix);
+  const parts = text.split(new RegExp(`(${tokens.map(escapeRegExp).join("|")})`));
+  return parts.map((part, i) =>
+    tokens.includes(part) ? (
+      <MentionChip key={`${keyPrefix}-${i}`} label={part} />
+    ) : (
+      <span key={`${keyPrefix}-${i}`}>{renderFluentEmoji(part, `${keyPrefix}-p${i}`)}</span>
     ),
-  ];
+  );
+};
+
+/* A message's text with each "@Name" of a mentioned member highlighted,
+   and "@all" (in English or the user's language) when it mentions anyone.
+   Agents often address someone by name without the "@", or not by name at
+   all, though the message did notify them (#556): a mentioned member the
+   text names without "@" is highlighted where it is named; one the text
+   does not name at all gets an "@Name" in front. An "@Name" of someone the
+   message did not mention stays plain: it notified nobody. Names in
+   `quietNames` (the reader's own) get no "@Name" in front. */
+export const RoomRichText = ({ text, mentionNames = [], quietNames = [] }) => {
+  const body = String(text ?? "");
+  const { tokens, missing } = useMentionPlan(body, mentionNames, quietNames);
+  const lead = missing.map((n, i) => <MentionChip key={`lead-${i}`} label={`@${n}`} lead />);
+  if (!tokens.length) return renderFluentEmoji(body);
+  return [...lead, ...renderMentionRun(body, tokens, "p")];
+};
+
+/* Room messages are Markdown, drawn by the same renderer as chat answers
+   (tables, lists, code), with the mention chips and Fluent emoji of
+   RoomRichText on the text outside code. Single newlines stay line breaks,
+   as people type them in a room. */
+const ROOM_MARKDOWN_OPTIONS = Object.freeze({ simpleLineBreaks: true });
+const MARKDOWN_ESCAPE = /[\\`*_{}[\]()#+\-.!|<>~]/g;
+const BLOCK_START = /^\s*(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\||```|~~~)/;
+
+export const RoomMarkdown = ({ text, mentionNames = [], quietNames = [], fontSize = 14.5, lineHeight = 1.55, color }) => {
+  const c = useRoomPalette();
+  const body = String(text ?? "");
+  const { tokens, missing } = useMentionPlan(body, mentionNames, quietNames);
+  /* Unnamed mentioned members lead the text as "@Name", on the first line
+     unless that line starts a block (a table, list or heading). */
+  const leadText = missing.map((n) => `@${n.replace(MARKDOWN_ESCAPE, "\\$&")}`).join(" ");
+  const markdown = !leadText ? body : BLOCK_START.test(body) ? `${leadText}\n\n${body}` : `${leadText} ${body}`;
+  const tokenKey = tokens.join("\u0000");
+  const renderText = useMemo(
+    () => (value, key) => renderMentionRun(value, tokenKey ? tokenKey.split("\u0000") : [], `t${key}`),
+    [tokenKey],
+  );
+  const style = useMemo(
+    () => ({
+      fontSize,
+      lineHeight,
+      color: color || c.text,
+      blockGap: 8,
+      whiteSpace: "normal",
+      overflowWrap: "break-word",
+      overflowX: "auto",
+      minWidth: 0,
+    }),
+    [c.text, color, fontSize, lineHeight],
+  );
+  return (
+    <Markdown
+      className="room-markdown"
+      markdown={markdown}
+      options={ROOM_MARKDOWN_OPTIONS}
+      renderText={renderText}
+      style={style}
+    />
+  );
 };
