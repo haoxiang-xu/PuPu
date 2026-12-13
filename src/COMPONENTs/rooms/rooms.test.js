@@ -1237,6 +1237,18 @@ describe("room messages are Markdown (#484)", () => {
     expect(chips(container)).toEqual([]);
   });
 
+  test("links never navigate the app: web links open outside, a file path stays text", () => {
+    const text = "[网页](https://example.com/a) 和 [文稿](/Users/red/Desktop/RS.docx) 和 [锚点](#x)";
+    const { container } = render(<RoomMarkdown text={text} />);
+    const links = [...container.querySelectorAll("a")];
+    expect(links.map((a) => [a.getAttribute("href"), a.getAttribute("target")])).toEqual([["https://example.com/a", "_blank"]]);
+    const inert = [...container.querySelectorAll('[data-room-link="inert"]')];
+    expect(inert.map((el) => [el.textContent, el.getAttribute("title")])).toEqual([
+      ["文稿", "/Users/red/Desktop/RS.docx"],
+      ["锚点", "#x"],
+    ]);
+  });
+
   test("an unnamed mentioned member leads the text, on its own line before a block", () => {
     const inline = render(<RoomMarkdown text="请补充进度" mentionNames={["Code Owner"]} />);
     expect(chips(inline.container)).toEqual(["@Code Owner"]);

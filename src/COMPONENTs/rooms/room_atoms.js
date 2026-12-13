@@ -320,6 +320,29 @@ const ROOM_MARKDOWN_OPTIONS = Object.freeze({ simpleLineBreaks: true });
 const MARKDOWN_ESCAPE = /[\\`*_{}[\]()#+\-.!|<>~]/g;
 const BLOCK_START = /^\s*(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\||```|~~~)/;
 
+/* A link in a room message never navigates the app window: web and mail
+   links open outside (the window's open handler sends http(s) to the
+   browser); anything else, such as a local file path an agent cites, stays
+   text with its target as the tooltip. A same-origin path would otherwise
+   load the app itself at that path and break its relative assets. */
+const EXTERNAL_LINK = /^(?:https?:|mailto:)/i;
+const RoomLink = ({ href, children, className, title }) => {
+  const c = useRoomPalette();
+  if (typeof href === "string" && EXTERNAL_LINK.test(href.trim())) {
+    return (
+      <a href={href} className={className} title={title || href} target="_blank" rel="noopener noreferrer">
+        {children}
+      </a>
+    );
+  }
+  return (
+    <span data-room-link="inert" className={className} title={href || title} style={{ color: c.accent }}>
+      {children}
+    </span>
+  );
+};
+const ROOM_MARKDOWN_COMPONENTS = Object.freeze({ a: RoomLink });
+
 export const RoomMarkdown = ({ text, mentionNames = [], quietNames = [], fontSize = 14.5, lineHeight = 1.55, color }) => {
   const c = useRoomPalette();
   const body = String(text ?? "");
@@ -351,6 +374,7 @@ export const RoomMarkdown = ({ text, mentionNames = [], quietNames = [], fontSiz
       className="room-markdown"
       markdown={markdown}
       options={ROOM_MARKDOWN_OPTIONS}
+      components={ROOM_MARKDOWN_COMPONENTS}
       renderText={renderText}
       style={style}
     />
