@@ -486,3 +486,22 @@ describe("minimap snapshot card semantic surface binding", () => {
     expect(src).not.toMatch(/getContext\(/);
   });
 });
+
+test("a shown minimap inherits its host's visibility instead of forcing visible", () => {
+  // The chat stays mounted under a room or the Agents workspace with its
+  // box at visibility:hidden. An inline visibility:visible on the stack
+  // would override that and paint the chat's rail over the other view.
+  const host = document.createElement("div");
+  host.style.visibility = "hidden";
+  document.body.appendChild(host);
+  const props = baseProps(); // scrollHeight 2000 > clientHeight 400
+  const { container } = render(<MessageMinimap {...props} />, {
+    container: host,
+  });
+  const stack = container.querySelector("[data-mm-stack]");
+
+  expect(stack.style.visibility).not.toBe("visible");
+  expect(stack.style.visibility).toBe("");
+  expect(window.getComputedStyle(stack).visibility).toBe("hidden");
+  expect(stack.getAttribute("aria-hidden")).toBe("false");
+});
