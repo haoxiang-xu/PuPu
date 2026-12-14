@@ -86,7 +86,11 @@ const elementProps = (node) => {
   return props;
 };
 
-export const renderSafeMarkdown = (parser, markdown, components, transformHtml) => {
+/* `renderText`, when given, draws each text node outside code (a room's
+   @mention chips, for one); text inside <code>/<pre> stays verbatim. */
+const CODE_TAGS = new Set(["code", "pre"]);
+
+export const renderSafeMarkdown = (parser, markdown, components, transformHtml, renderText) => {
   let html = parser.render(markdown);
   // Keep the optional legacy transform, then enforce the same final policy.
   // A caller-provided sanitizer must never be able to disable sanitization.
@@ -100,8 +104,12 @@ export const renderSafeMarkdown = (parser, markdown, components, transformHtml) 
     ALLOW_DATA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,
   });
-  const mapNode = (node, index) => {
-    if (node.nodeType === 3) return node.textContent;
+  const mapNode = (node, index, inCode = false) => {
+    if (node.nodeType === 3) {
+      return typeof renderText === "function" && !inCode
+        ? renderText(node.textContent, index)
+        : node.textContent;
+    }
     if (node.nodeType !== 1) return null;
     const tag = node.localName;
     // The only form control supported by Markdown is a passive task checkbox.
@@ -120,10 +128,10 @@ export const renderSafeMarkdown = (parser, markdown, components, transformHtml) 
       .filter((child) => !(
         TABLE_CONTAINERS.has(tag) && child.nodeType === 3 && !child.textContent.trim()
       ))
-      .map(mapNode);
+      .map((child, i) => mapNode(child, i, inCode || CODE_TAGS.has(tag)));
     return createElement(component, props, children);
   };
   // Consume the sanitized DOM directly. No HTML reparse or attribute spreading
   // from the original source can undo the sanitizer's parser decisions.
-  return [...fragment.childNodes].map(mapNode);
+  return [...fragment.childNodes].map((node, i) => mapNode(node, i));
 };

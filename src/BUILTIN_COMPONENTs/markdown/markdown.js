@@ -180,6 +180,7 @@ const Markdown = ({
   options,
   components = EMPTY_COMPONENTS,
   sanitize_html = false,
+  renderText,
   className,
   style,
 }) => {
@@ -383,8 +384,8 @@ const Markdown = ({
   );
   const parser = useMemo(() => createMarkdownParser(mergedOptions), [mergedOptions]);
   const renderedMarkdown = useMemo(
-    () => renderSafeMarkdown(parser, markdownText, mergedComponents, sanitize_html),
-    [parser, markdownText, mergedComponents, sanitize_html],
+    () => renderSafeMarkdown(parser, markdownText, mergedComponents, sanitize_html, renderText),
+    [parser, markdownText, mergedComponents, sanitize_html, renderText],
   );
 
   const hasHeight =

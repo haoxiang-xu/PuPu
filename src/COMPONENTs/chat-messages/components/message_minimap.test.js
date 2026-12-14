@@ -81,6 +81,20 @@ test("scrollbar 语义指向真实消息容器并暴露当前位置", () => {
   expect(track).toHaveAttribute("aria-valuetext", "Message 2 of 3");
 });
 
+test("shown rail inherits visibility so a hidden chat hides it too (#556)", () => {
+  // The chat stays mounted under the Agents workspace or a chat room with
+  // visibility:hidden on an ancestor. An explicit "visible" here would
+  // override that and leave the rail painted over the room.
+  const { container } = render(
+    <div style={{ visibility: "hidden" }}>
+      <MessageMinimap {...baseProps()} />
+    </div>,
+  );
+  const stack = container.querySelector("[data-mm-stack]");
+  expect(stack.style.visibility).toBe("");
+  expect(getComputedStyle(stack).visibility).toBe("hidden");
+});
+
 test("无消息时不渲染", () => {
   const { container } = render(<MessageMinimap {...baseProps({ messages: [] })} />);
   expect(container.querySelector("[data-mm-track]")).toBeNull();

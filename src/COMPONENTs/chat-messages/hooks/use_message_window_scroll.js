@@ -75,6 +75,13 @@ export const useMessageWindowScroll = ({
   const bottomSentinelRef = useRef(null);
   const activeChatIdRef = useRef(chat_id);
   const isAtBottomRef = useRef(true);
+  // Whether the reader left the view at the bottom. Unlike isAtBottomRef it
+  // ignores scroll events a resize causes: a chat laid out while hidden, or
+  // a window resized, moves scrollTop without the reader asking for it, and
+  // the next send then thought they were reading history (#556).
+  const anchoredRef = useRef(true);
+  const lastScrollViewportRef = useRef(null);
+  const observedViewportRef = useRef(null);
   const streamingFollowEnabledRef = useRef(true);
   const userScrollIntentRef = useRef(false);
   // 程序性滚动深度计数:每次内部 scrollTo/scrollTop 写(只在位置真的变了时)+1,
@@ -183,7 +190,7 @@ export const useMessageWindowScroll = ({
 
   // 纯测量:只更新 isAtBottom/isAtTop 与 isAtBottomRef,不再改 follow/intent。
   // follow/intent 的状态迁移集中到 handleScroll 与显式动作里。
-  const updateIsAtBottom = useCallback((el) => {
+  const updateIsAtBottom = useCallback((el, { trackAnchor = true } = {}) => {
     const distance = el.scrollHeight - (el.scrollTop + el.clientHeight);
     const hasNewerMessages =
       visibleStartRef.current + effectiveMountedCount <
@@ -191,6 +198,9 @@ export const useMessageWindowScroll = ({
     const nextIsAtBottom =
       !hasNewerMessages && distance <= BOTTOM_FOLLOW_THRESHOLD;
     isAtBottomRef.current = nextIsAtBottom;
+    if (trackAnchor) {
+      anchoredRef.current = nextIsAtBottom;
+    }
     setIsAtBottom(nextIsAtBottom);
     setIsAtTop(
       visibleStartRef.current === 0 && el.scrollTop <= TOP_EDGE_THRESHOLD,
@@ -250,6 +260,7 @@ export const useMessageWindowScroll = ({
     clearScheduledStreamingBottomFollow();
     pendingScrollToBottomRef.current = null;
     isAtBottomRef.current = false;
+    anchoredRef.current = false;
     streamingFollowEnabledRef.current = false;
     userScrollIntentRef.current = true;
     setIsAtBottom(false);
@@ -432,7 +443,22 @@ export const useMessageWindowScroll = ({
       holdProgrammaticSmoothScroll();
     }
 
-    const nextIsAtBottom = updateIsAtBottom(el);
+    // A scroll that comes with a viewport size change is the resize's, not
+    // the reader's. Compared with both the last scroll and the last size the
+    // observer saw, as a resize's scroll event can come before its callback.
+    const sizeDiffers = (size) =>
+      Boolean(size) &&
+      (size.width !== el.clientWidth || size.height !== el.clientHeight);
+    const viewportResized =
+      sizeDiffers(lastScrollViewportRef.current) ||
+      sizeDiffers(observedViewportRef.current);
+    lastScrollViewportRef.current = {
+      width: el.clientWidth,
+      height: el.clientHeight,
+    };
+    const nextIsAtBottom = updateIsAtBottom(el, {
+      trackAnchor: !isProgrammatic && !viewportResized,
+    });
 
     if (!isProgrammatic) {
       // 真实用户滚动 = 用户已接管视口:取消在飞的落位结算循环(scheduleLandingCorrection)。
@@ -506,6 +532,7 @@ export const useMessageWindowScroll = ({
       // scrollHeight-clientHeight,写 scrollHeight 会让后续事件被误判为"上滚"。
       lastScrollTopRef.current = el.scrollTop;
       isAtBottomRef.current = true;
+      anchoredRef.current = true;
       streamingFollowEnabledRef.current = true;
       userScrollIntentRef.current = false;
       setIsAtBottom(true);
@@ -589,6 +616,7 @@ export const useMessageWindowScroll = ({
       });
       lastScrollTopRef.current = el.scrollTop;
       isAtBottomRef.current = true;
+      anchoredRef.current = true;
       setIsAtBottom(true);
       setIsAtTop(false);
       // 流式 append 把窗口撑过上限后,吸底落地的这一刻正好是安全收缩点(已贴底、
@@ -847,6 +875,7 @@ export const useMessageWindowScroll = ({
       mountedWindowCountRef.current !== initial_visible_count;
     visibleStartRef.current = nextStart;
     isAtBottomRef.current = true;
+    anchoredRef.current = true;
     streamingFollowEnabledRef.current = true;
     userScrollIntentRef.current = false;
     setIsAtBottom(true);
@@ -1102,6 +1131,7 @@ export const useMessageWindowScroll = ({
     setMountedWindowCount(effectiveBootCount);
     setVisibleStartIndex(bootStart);
     isAtBottomRef.current = true;
+    anchoredRef.current = true;
     streamingFollowEnabledRef.current = true;
     userScrollIntentRef.current = false;
     setIsAtBottom(true);
@@ -1191,6 +1221,7 @@ export const useMessageWindowScroll = ({
     setMountedWindowCount(initial_visible_count);
     setVisibleStartIndex(0);
     isAtBottomRef.current = true;
+    anchoredRef.current = true;
     streamingFollowEnabledRef.current = true;
     userScrollIntentRef.current = false;
     setIsAtBottom(true);
@@ -1213,6 +1244,7 @@ export const useMessageWindowScroll = ({
         });
         lastScrollTopRef.current = el.scrollTop;
         isAtBottomRef.current = true;
+        anchoredRef.current = true;
         streamingFollowEnabledRef.current = true;
         userScrollIntentRef.current = false;
         setIsAtBottom(true);
@@ -1441,6 +1473,43 @@ export const useMessageWindowScroll = ({
     scrollToBottom,
     safeVisibleStart,
   ]);
+
+  /* A viewport resize while the reader was at the bottom keeps them there:
+     window resizes, the side menu, and a chat laid out while hidden behind
+     a room or the Agents page. Without it the stale "not at bottom" skips
+     the next send's morph and the follow. */
+  const scrollToBottomRef = useRef(scrollToBottom);
+  useLayoutEffect(() => {
+    scrollToBottomRef.current = scrollToBottom;
+  }, [scrollToBottom]);
+  useEffect(() => {
+    const el = messagesRef.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      return undefined;
+    }
+    const observer = new ResizeObserver(() => {
+      const width = el.clientWidth;
+      const height = el.clientHeight;
+      const previous = observedViewportRef.current;
+      observedViewportRef.current = { width, height };
+      lastScrollViewportRef.current = { width, height };
+      if (!previous || (previous.width === width && previous.height === height)) {
+        return;
+      }
+      if (
+        !anchoredRef.current ||
+        pendingLandingActionRef.current ||
+        pendingJumpActionRef.current ||
+        windowShiftAnchorRef.current ||
+        prependCompensationRef.current
+      ) {
+        return;
+      }
+      scrollToBottomRef.current("auto");
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   return {
     messagesRef,

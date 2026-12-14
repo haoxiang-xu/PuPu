@@ -329,3 +329,88 @@ describe("ChatInput slash-command menu wiring", () => {
     });
   });
 });
+
+describe("ChatInput @ mentions in the command palette (#556)", () => {
+  const MentionInput = ({ onSend = () => {} }) => {
+    const [value, setValue] = useState("");
+    const items = [
+      { name: "@Codex", description: "Codex" },
+      { name: "@Codex reviewer", description: "Codex" },
+      { name: "@Claude", description: "Claude Code" },
+    ];
+    return (
+      <LocaleContext.Provider value={{ locale: "en", setLocale: () => {} }}>
+        <ChatInput
+          value={value}
+          onChange={setValue}
+          onSend={onSend}
+          showAttachments={false}
+          showCommands={false}
+          mentionItems={items}
+        />
+      </LocaleContext.Provider>
+    );
+  };
+
+  test("'@' opens the same palette with members; spaces narrow by name", () => {
+    render(<MentionInput />);
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "hi @" } });
+    expect(screen.getByText("@Codex")).toBeInTheDocument();
+    expect(screen.getByText("@Claude")).toBeInTheDocument();
+    expect(screen.getByText(/^MEMBERS · /)).toBeInTheDocument();
+    fireEvent.change(textarea, { target: { value: "hi @codex r" } });
+    expect(screen.getByText("@Codex reviewer")).toBeInTheDocument();
+    expect(screen.queryByText("@Claude")).not.toBeInTheDocument();
+  });
+
+  test("Enter picks the member in place instead of sending; '/' stays plain text", () => {
+    const onSend = jest.fn();
+    render(<MentionInput onSend={onSend} />);
+    const textarea = screen.getByRole("textbox");
+    fireEvent.change(textarea, { target: { value: "ask @cla" } });
+    fireEvent.keyDown(textarea, { key: "Enter" });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("ask @Claude ");
+    fireEvent.change(textarea, { target: { value: "/" } });
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  test("an '@' inside a word is not a mention", () => {
+    render(<MentionInput />);
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me@co" } });
+    expect(screen.queryByText("@Codex")).not.toBeInTheDocument();
+  });
+});
+
+describe("ChatInput single-line pill (chat room)", () => {
+  /* The field box: the nearest ancestor of the textarea that sizes itself. */
+  const fieldBox = () => {
+    let el = getTextarea().parentElement;
+    while (el && !el.style.height) el = el.parentElement;
+    return el;
+  };
+  const renderInput = (props) =>
+    render(
+      <LocaleContext.Provider value={{ locale: "en", setLocale: () => {} }}>
+        <ChatInput value="" onChange={() => {}} onSend={() => {}} showAttachments={false} {...props} />
+      </LocaleContext.Provider>,
+    );
+
+  test("rests on one line, rounded to half its height", () => {
+    renderInput({ singleLine: true });
+    expect(fieldBox().style.height).toBe("48px");
+    expect(fieldBox().style.borderRadius).toBe("24px");
+  });
+
+  test("the chat's composer keeps its five-line card", () => {
+    renderInput({});
+    expect(fieldBox().style.height).toBe("144px");
+    expect(fieldBox().style.borderRadius).toBe("22px");
+  });
+
+  test("reserves the disclaimer's line when there is nothing to say", () => {
+    const { container } = renderInput({ reserveDisclaimerLine: true });
+    expect([...container.querySelectorAll("div")].some((d) => d.textContent === " " && d.style.paddingTop === "8px")).toBe(true);
+  });
+});

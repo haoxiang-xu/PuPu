@@ -99,6 +99,7 @@ export const runSendMorph = ({
   host,
   column,
   text,
+  cloneContent = false,
 }) => {
   const doc = bubble.ownerDocument;
   const win = doc.defaultView;
@@ -142,6 +143,13 @@ export const runSendMorph = ({
     // landing text must use that layout, while the draft layer stays pre-wrap.
     whiteSpace: bubbleStyle.whiteSpace || "normal",
   });
+  /* A rich bubble (a room's mention pills and Fluent emoji) lands as a copy
+     of its own content, so the shape never swaps glyphs when it is revealed. */
+  if (cloneContent) {
+    targetText.replaceChildren(
+      ...Array.from(bubble.cloneNode(true).childNodes),
+    );
+  }
   ghost.appendChild(targetText);
   const originText = multiLine
     ? makeTextLayer(text, {
@@ -288,7 +296,9 @@ export const runSendMorph = ({
   const paint = (now) => {
     frameId = null;
     if (finished) return;
-    if (render(now, true)) {
+    /* The bubble left the list mid-flight (a failed send withdrawn, a
+       deleted message): there is nothing to land on. */
+    if (!bubble.isConnected || render(now, true)) {
       finish();
       return;
     }
@@ -319,6 +329,7 @@ export const useSendMorph = ({
   messagesRef,
   columnRef,
   enabled = true,
+  cloneBubbleContent = false,
 }) => {
   const reducedMotion = useReducedMotion();
   const previousRef = useRef({ chatId, lastId: null, atBottom: isAtBottom });
@@ -399,6 +410,7 @@ export const useSendMorph = ({
       host,
       column: columnRef.current,
       text: userMessage.content.trim(),
+      cloneContent: cloneBubbleContent,
     });
     finishRef.current = () => {
       syncRef.current = null;
@@ -406,7 +418,7 @@ export const useSendMorph = ({
     };
     syncRef.current = morph.sync;
     pendingStartRef.current = morph.start;
-  }, [chatId, columnRef, enabled, isAtBottom, messages, messagesRef, reducedMotion]);
+  }, [chatId, cloneBubbleContent, columnRef, enabled, isAtBottom, messages, messagesRef, reducedMotion]);
 
   /* Every commit: the scroll hook's layout effects (declared earlier in
      ChatMessages) may have just moved the list; redraw on top of that. */

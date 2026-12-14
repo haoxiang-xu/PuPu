@@ -42,6 +42,11 @@ const makeBottomSentinel = () => ({
   scrollIntoView: jest.fn(),
 });
 
+// The hook also observes its own scroll host (viewport resizes); the
+// landing correction's observer is the one watching anything else.
+const landingObservers = (observers, scrollHost) =>
+  observers.filter((observer) => observer.target !== scrollHost.host);
+
 const useScrollWithHost = (props, host) => {
   const scroll = useMessageWindowScroll(props);
   useLayoutEffect(() => {
@@ -692,13 +697,108 @@ describe("useMessageWindowScroll", () => {
     });
   });
 
+  const withFakeResizeObserver = (run) => {
+    const OriginalResizeObserver = global.ResizeObserver;
+    const observers = [];
+    global.ResizeObserver = class ResizeObserver {
+      constructor(callback) {
+        this.callback = callback;
+        this.observe = jest.fn((target) => {
+          this.target = target;
+        });
+        this.disconnect = jest.fn();
+        observers.push(this);
+      }
+      trigger() {
+        this.callback([]);
+      }
+    };
+    window.ResizeObserver = global.ResizeObserver;
+    try {
+      run(observers);
+    } finally {
+      global.ResizeObserver = OriginalResizeObserver;
+      window.ResizeObserver = OriginalResizeObserver;
+    }
+  };
+
+  const mountAtBottom = (chatId) => {
+    const scrollHost = makeScrollHost();
+    scrollHost.setScrollHeight(2600);
+    scrollHost.host.clientWidth = 800;
+    const { result } = renderHook(() =>
+      useScrollWithHost(
+        {
+          chat_id: chatId,
+          messages: makeMessages(8),
+          is_streaming: false,
+          initial_visible_count: 12,
+          load_batch_size: 6,
+          top_load_threshold: 80,
+          boot_visible_count: 12,
+        },
+        scrollHost.host,
+      ),
+    );
+    // A fake host fires no scroll events, so settle the boot's own
+    // programmatic scrolls as the browser's events would.
+    act(() => {
+      jest.advanceTimersByTime(1000);
+      for (let i = 0; i < 4; i += 1) result.current.handleScroll();
+    });
+    return { scrollHost, result };
+  };
+
+  it("a resize keeps a reader who was at the bottom there, even after the resize's own scroll (#556)", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, result } = mountAtBottom("chat-resize-anchored");
+      const viewport = observers.find((o) => o.target === scrollHost.host);
+      expect(viewport).toBeTruthy();
+      act(() => viewport.trigger());
+      expect(result.current.isAtBottom).toBe(true);
+
+      // A chat laid out while hidden, then the window shrinks: the browser
+      // moves scrollTop and fires a scroll the reader never made.
+      scrollHost.host.clientHeight = 300;
+      scrollHost.host.scrollTop = 1200;
+      act(() => result.current.handleScroll());
+      expect(result.current.isAtBottom).toBe(false);
+
+      scrollHost.host.scrollTo.mockClear();
+      act(() => viewport.trigger());
+      expect(scrollHost.host.scrollTo).toHaveBeenCalledWith({ top: 2600, behavior: "auto" });
+      expect(result.current.isAtBottom).toBe(true);
+    });
+  });
+
+  it("a resize leaves a reader who scrolled up where they are", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, result } = mountAtBottom("chat-resize-reading");
+      const viewport = observers.find((o) => o.target === scrollHost.host);
+      act(() => viewport.trigger());
+
+      // The reader scrolls up; the viewport is unchanged, so this is theirs.
+      scrollHost.host.scrollTop = 600;
+      act(() => result.current.handleScroll());
+      expect(result.current.isAtBottom).toBe(false);
+
+      scrollHost.host.clientHeight = 300;
+      scrollHost.host.scrollTo.mockClear();
+      act(() => viewport.trigger());
+      expect(scrollHost.host.scrollTo).not.toHaveBeenCalled();
+      expect(result.current.isAtBottom).toBe(false);
+    });
+  });
+
   it("re-aligns when ResizeObserver reports a late target layout shift", () => {
     const OriginalResizeObserver = global.ResizeObserver;
     const resizeObservers = [];
     global.ResizeObserver = class ResizeObserver {
       constructor(callback) {
         this.callback = callback;
-        this.observe = jest.fn();
+        this.observe = jest.fn((target) => {
+          this.target = target;
+        });
         this.disconnect = jest.fn();
         resizeObservers.push(this);
       }
@@ -733,7 +833,7 @@ describe("useMessageWindowScroll", () => {
       result.current.scrollToMessageIndex(38, "auto");
     });
 
-    expect(resizeObservers).toHaveLength(1);
+    expect(landingObservers(resizeObservers, scrollHost)).toHaveLength(1);
 
     // Three stable polls stop the 50ms polling loop, but keep the observer
     // armed for a genuinely late layout shift.
@@ -742,7 +842,7 @@ describe("useMessageWindowScroll", () => {
     });
     act(() => {
       targetNode.offsetTop = 1160;
-      resizeObservers[0].trigger();
+      landingObservers(resizeObservers, scrollHost)[0].trigger();
     });
 
     expect(scrollHost.host.scrollTo).toHaveBeenLastCalledWith({
@@ -753,7 +853,7 @@ describe("useMessageWindowScroll", () => {
     act(() => {
       jest.advanceTimersByTime(2000);
     });
-    expect(resizeObservers[0].disconnect).toHaveBeenCalled();
+    expect(landingObservers(resizeObservers, scrollHost)[0].disconnect).toHaveBeenCalled();
 
     global.ResizeObserver = OriginalResizeObserver;
     window.ResizeObserver = OriginalResizeObserver;
@@ -765,7 +865,9 @@ describe("useMessageWindowScroll", () => {
     global.ResizeObserver = class ResizeObserver {
       constructor(callback) {
         this.callback = callback;
-        this.observe = jest.fn();
+        this.observe = jest.fn((target) => {
+          this.target = target;
+        });
         this.disconnect = jest.fn();
         resizeObservers.push(this);
       }
@@ -792,12 +894,12 @@ describe("useMessageWindowScroll", () => {
       result.current.messageNodeRefs.current.set(38, { offsetTop: 1000 });
       result.current.scrollToMessageIndex(38, "auto");
     });
-    expect(resizeObservers).toHaveLength(1);
+    expect(landingObservers(resizeObservers, scrollHost)).toHaveLength(1);
 
     act(() => {
       result.current.handlePointerInteraction();
     });
-    expect(resizeObservers[0].disconnect).toHaveBeenCalledTimes(1);
+    expect(landingObservers(resizeObservers, scrollHost)[0].disconnect).toHaveBeenCalledTimes(1);
 
     global.ResizeObserver = OriginalResizeObserver;
     window.ResizeObserver = OriginalResizeObserver;
@@ -809,7 +911,9 @@ describe("useMessageWindowScroll", () => {
     global.ResizeObserver = class ResizeObserver {
       constructor(callback) {
         this.callback = callback;
-        this.observe = jest.fn();
+        this.observe = jest.fn((target) => {
+          this.target = target;
+        });
         this.disconnect = jest.fn();
         resizeObservers.push(this);
       }
@@ -840,17 +944,17 @@ describe("useMessageWindowScroll", () => {
       result.current.messageNodeRefs.current.set(38, targetNode);
       result.current.scrollToMessageIndex(38, "auto");
     });
-    expect(resizeObservers).toHaveLength(1);
+    expect(landingObservers(resizeObservers, scrollHost)).toHaveLength(1);
 
     act(() => {
       result.current.handleBackToBottom();
     });
-    expect(resizeObservers[0].disconnect).toHaveBeenCalledTimes(1);
+    expect(landingObservers(resizeObservers, scrollHost)[0].disconnect).toHaveBeenCalledTimes(1);
 
     scrollHost.host.scrollTo.mockClear();
     act(() => {
       targetNode.offsetTop = 1400;
-      resizeObservers[0].trigger();
+      landingObservers(resizeObservers, scrollHost)[0].trigger();
       jest.advanceTimersByTime(2000);
     });
     expect(scrollHost.host.scrollTo).not.toHaveBeenCalled();
@@ -954,7 +1058,9 @@ describe("useMessageWindowScroll", () => {
     global.ResizeObserver = class ResizeObserver {
       constructor(callback) {
         this.callback = callback;
-        this.observe = jest.fn();
+        this.observe = jest.fn((target) => {
+          this.target = target;
+        });
         this.disconnect = jest.fn();
         resizeObservers.push(this);
       }
@@ -1015,7 +1121,7 @@ describe("useMessageWindowScroll", () => {
     scrollHost.host.scrollTo.mockClear();
     act(() => {
       targetNode.offsetTop = 1160;
-      resizeObservers[0].trigger();
+      landingObservers(resizeObservers, scrollHost)[0].trigger();
       jest.advanceTimersByTime(50);
     });
 

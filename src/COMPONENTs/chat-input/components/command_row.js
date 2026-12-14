@@ -76,7 +76,12 @@ const CommandRow = ({
         ...(entranceStyle || {}),
       }}
     >
-      {item.icon ? (
+      {typeof item.renderIcon === "function" ? (
+        /* A caller-drawn mark in the icon's box (a room member's avatar). */
+        <span style={{ flexShrink: 0, display: "inline-flex" }}>
+          {item.renderIcon(16)}
+        </span>
+      ) : item.icon ? (
         <span
           style={{
             flexShrink: 0,

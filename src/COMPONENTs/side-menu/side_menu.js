@@ -46,8 +46,11 @@ import { WorkspaceModal } from "../workspace/workspace_modal";
 import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
+import SideMenuTeamsPane from "./side_menu_teams_pane";
+import useAgentAccounts from "../rooms/use_agent_accounts";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
+import { requestAgentsHome } from "../../SERVICEs/agents_home";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
 import {
   AGENTS_SIDEBAR_DRAG_WIDTH,
@@ -58,6 +61,21 @@ import {
   writeSideMenuWidthVar,
 } from "../../SERVICEs/side_menu_width";
 import { createLiveResizeWidth } from "../../SERVICEs/live_resize_width";
+import { PUPU_OPEN_MODEL_PROVIDERS } from "../../SERVICEs/open_model_providers";
+import {
+  closeRoom,
+  createRoom,
+  deleteRoom,
+  openRoom,
+  refreshRooms,
+  renameRoom,
+  useRoomsState,
+} from "../../SERVICEs/rooms_store";
+import {
+  buildRoomContextMenuItems,
+  buildRoomExplorer,
+  roomNodeId,
+} from "./side_menu_rooms";
 
 /* eslint-disable import/first -- dynamic import() inside lazy() is not a static import */
 const MemoryInspectModal = lazy(() =>
@@ -245,6 +263,9 @@ const SideMenu = () => {
     if (resizeFrameRef.current) cancelAnimationFrame(resizeFrameRef.current);
   }, []);
   const inAgents = appMode === "agents";
+  /* Teams (#484): chat rooms and their agents, in a mode of their own like
+     the Agent Builder, never mixed into the chat list. */
+  const inTeams = appMode === "teams";
   const switchMode = useCallback(
     (mode) => {
       if (typeof setAppMode === "function") setAppMode(mode);
@@ -267,6 +288,17 @@ const SideMenu = () => {
   if (toolkitOpen) lazyMountedRef.current.toolkit = true;
   if (workspaceModalOpen) lazyMountedRef.current.workspace = true;
   if (modelProvidersOpen) lazyMountedRef.current.modelProviders = true;
+
+  /* Another surface (a room's members popover, #556) asks for the Model
+     Providers page at an entry: the agent's contact page. */
+  useEffect(() => {
+    const onOpen = (event) => {
+      setModelProvidersInitialEntry(event?.detail?.entryId || null);
+      setModelProvidersOpen(true);
+    };
+    window.addEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+    return () => window.removeEventListener(PUPU_OPEN_MODEL_PROVIDERS, onOpen);
+  }, []);
   const [relativeNow, setRelativeNow] = useState(() => Date.now());
   const [contextMenu, setContextMenu] = useState({
     visible: false,
@@ -288,8 +320,9 @@ const SideMenu = () => {
      place of the Agents crumb, each graph its icon and its name, and a click
      on a graph left behind goes back to it. */
   const agentsDrillTrail = useAgentsDrillTrail();
-  const activeQuery = inAgents ? agentsQuery : searchQuery;
-  const setActiveQuery = inAgents ? setAgentsQuery : setSearchQuery;
+  const [teamsQuery, setTeamsQuery] = useState("");
+  const activeQuery = inAgents ? agentsQuery : inTeams ? teamsQuery : searchQuery;
+  const setActiveQuery = inAgents ? setAgentsQuery : inTeams ? setTeamsQuery : setSearchQuery;
   const [memoryInspect, setMemoryInspect] = useState({
     open: false,
     sessionId: null,
@@ -299,6 +332,26 @@ const SideMenu = () => {
   if (memoryInspect.open) lazyMountedRef.current.memory = true;
 
   const { chatStore, setChatStore, selectedNodeId } = useChatTreeStore();
+  /* Chat rooms (#556): listed above the chats; while one is open the chat
+     list shows no selection. */
+  const roomsState = useRoomsState();
+  const activeRoomId = roomsState.activeRoomId;
+  const activeRoom = activeRoomId
+    ? roomsState.rooms.find((room) => room.room_id === activeRoomId) || null
+    : null;
+  /* Paired agents, listed in Teams; read only while Teams shows. */
+  const teamsAccounts = useAgentAccounts(inTeams && roomsState.available);
+  const teamsAgent = roomsState.activeAgentId
+    ? teamsAccounts.agents.find((agent) => agent.agent_id === roomsState.activeAgentId) || null
+    : null;
+  const [roomRenaming, setRoomRenaming] = useState({ nodeId: null, value: "" });
+  useEffect(() => {
+    refreshRooms();
+    /* Agents post while PuPu is open; the list's order and ages follow
+       without a push channel. */
+    const timer = window.setInterval(() => refreshRooms(), 10 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   const characterAvailabilityMap = useCharacterAvailability(
     chatStore?.chatsById,
   );
@@ -515,9 +568,100 @@ const SideMenu = () => {
     );
   }, [chatStore, selectedNodeId, relativeNow]);
 
+  const handleNewRoom = useCallback(async () => {
+    closeContextMenu();
+    try {
+      const created = await createRoom({ name: t("rooms.default_name") });
+      const roomId = created?.room?.room_id;
+      if (roomId) {
+        setRoomRenaming({ nodeId: roomNodeId(roomId), value: created.room.name });
+      }
+    } catch (error) {
+      console.error("[side-menu] could not create a chat room:", error);
+    }
+  }, [closeContextMenu, t]);
+
+  const handleStartRoomRename = useCallback(
+    (node) => {
+      closeContextMenu();
+      if (node?.id) setRoomRenaming({ nodeId: node.id, value: node.label || "" });
+    },
+    [closeContextMenu],
+  );
+
+  const roomExplorer = useMemo(
+    () =>
+      buildRoomExplorer({
+        rooms: roomsState.rooms,
+        memberPreviews: roomsState.memberPreviews,
+        query: teamsQuery,
+        relativeNow,
+        handlers: {
+          onSelect: openRoom,
+          onContextMenu: handleContextMenu,
+          onStartRename: handleStartRoomRename,
+        },
+      }),
+    [
+      roomsState.rooms,
+      roomsState.memberPreviews,
+      teamsQuery,
+      relativeNow,
+      handleContextMenu,
+      handleStartRoomRename,
+    ],
+  );
+
+  const roomExplorerData = useMemo(() => {
+    if (!roomRenaming.nodeId || !roomExplorer.data[roomRenaming.nodeId]) {
+      return roomExplorer.data;
+    }
+    const target = roomExplorer.data[roomRenaming.nodeId];
+    const finish = async (value) => {
+      setRoomRenaming({ nodeId: null, value: "" });
+      const name = String(value ?? "").trim();
+      if (name && name !== target.label) {
+        try {
+          await renameRoom(target.roomId, name);
+        } catch (error) {
+          console.error("[side-menu] could not rename the chat room:", error);
+        }
+      }
+    };
+    return {
+      ...roomExplorer.data,
+      [roomRenaming.nodeId]: {
+        ...target,
+        component: ({ node }) => (
+          <RenameRow
+            node={node}
+            initialValue={roomRenaming.value}
+            onConfirm={finish}
+            onCancel={() => setRoomRenaming({ nodeId: null, value: "" })}
+            isDark={isDark}
+          />
+        ),
+      },
+    };
+  }, [roomExplorer.data, roomRenaming, isDark]);
+
   const contextMenuItems = useMemo(
     () =>
-      buildSideMenuContextMenuItems({
+      contextMenu.node?.entity === "room"
+        ? buildRoomContextMenuItems({
+            node: contextMenu.node,
+            onOpen: (node) => {
+              closeContextMenu();
+              openRoom(node.roomId);
+            },
+            onRename: handleStartRoomRename,
+            onDelete: (node) => {
+              closeContextMenu();
+              setConfirmDelete({ open: true, node });
+            },
+            t,
+          })
+        : buildSideMenuContextMenuItems({
         node: contextMenu.node,
         clipboard,
         chatStore,
@@ -532,6 +676,8 @@ const SideMenu = () => {
       }),
     [
       contextMenu.node,
+      closeContextMenu,
+      handleStartRoomRename,
       clipboard,
       chatStore,
       handleStartRename,
@@ -660,11 +806,50 @@ const SideMenu = () => {
             inAgents
               ? [
                   { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                  ...(agentsDrillTrail
-                    ? drillTrailCrumbs(agentsDrillTrail)
-                    : [{ key: "agents", icon: "bot", label: t("side_menu.agents") }]),
+                  /* Three levels, like Teams: Home › Agent Builder › the open
+                     Agent or Workflow (and any graph drilled into after it). */
+                  {
+                    key: "agents",
+                    icon: "bot",
+                    label: t("side_menu.agents"),
+                    /* Back to the Agent Builder's home page (#484). */
+                    onClick: agentsDrillTrail ? requestAgentsHome : undefined,
+                  },
+                  ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
                 ]
-              : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
+              : inTeams
+                ? [
+                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                    /* Teams, then the open room by name, the way the Agent
+                       Builder names the agent it has open; Teams goes back
+                       to the room list's hint. */
+                    {
+                      key: "teams",
+                      icon: "chat_room",
+                      label: t("side_menu.teams"),
+                      onClick: activeRoom || teamsAgent ? closeRoom : undefined,
+                    },
+                    ...(activeRoom
+                      ? [
+                          {
+                            key: "room",
+                            icon: "chat_room",
+                            label: activeRoom.name || t("rooms.default_name"),
+                            showLabel: true,
+                          },
+                        ]
+                      : teamsAgent
+                        ? [
+                            {
+                              key: "agent",
+                              icon: "user",
+                              label: teamsAgent.display_name || "",
+                              showLabel: true,
+                            },
+                          ]
+                        : []),
+                  ]
+                : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
           }
         />
       </div>
@@ -738,23 +923,27 @@ const SideMenu = () => {
           data-testid="side-menu-panes"
           style={{
             display: "flex",
-            width: "200%",
+            width: "300%",
             height: "100%",
-            transform: inAgents ? "translateX(-50%)" : "translateX(0)",
+            transform: inAgents
+              ? "translateX(-33.3333%)"
+              : inTeams
+                ? "translateX(-66.6667%)"
+                : "translateX(0)",
             transition: "transform 0.32s cubic-bezier(0.32,1,0.32,1)",
           }}
         >
           <div
-            aria-hidden={inAgents ? true : undefined}
+            aria-hidden={inAgents || inTeams ? true : undefined}
             style={{
-              width: "50%",
+              width: "33.3333%",
               height: "100%",
               boxSizing: "border-box",
               padding: "0 12px",
               display: "flex",
               flexDirection: "column",
               gap: 0,
-              visibility: inAgents ? "hidden" : "visible",
+              visibility: inAgents || inTeams ? "hidden" : "visible",
               transition: "visibility 0.32s",
             }}
           >
@@ -812,6 +1001,13 @@ const SideMenu = () => {
               onClick={() => switchMode("agents")}
               isDark={isDark}
               testId="side-menu-agents-entry"
+            />
+            <SideMenuDrillButton
+              icon="chat_room"
+              label={t("side_menu.teams")}
+              onClick={() => switchMode("teams")}
+              isDark={isDark}
+              testId="side-menu-teams-entry"
             />
             {/* The section title with its action, like the Agents list's:
                 New chat lives here, not in the window's top bar. */}
@@ -897,7 +1093,7 @@ const SideMenu = () => {
           <div
             aria-hidden={inAgents ? undefined : true}
             style={{
-              width: "50%",
+              width: "33.3333%",
               height: "100%",
               boxSizing: "border-box",
               padding: "0 12px",
@@ -920,6 +1116,36 @@ const SideMenu = () => {
                 flexDirection: "column",
                 WebkitAppRegion: "no-drag",
               }}
+            />
+          </div>
+
+          <div
+            aria-hidden={inTeams ? undefined : true}
+            style={{
+              width: "33.3333%",
+              height: "100%",
+              boxSizing: "border-box",
+              padding: "0 12px",
+              display: "flex",
+              flexDirection: "column",
+              minHeight: 0,
+              visibility: inTeams ? "visible" : "hidden",
+              transition: "visibility 0.32s",
+            }}
+          >
+            <SideMenuTeamsPane
+              theme={theme}
+              isDark={isDark}
+              t={t}
+              query={teamsQuery}
+              roomsAvailable={roomsState.available}
+              roomData={roomExplorerData}
+              roomRoot={roomExplorer.root}
+              activeRoomNodeId={activeRoomId ? roomNodeId(activeRoomId) : null}
+              activeAgentId={roomsState.activeAgentId}
+              agents={teamsAccounts.agents}
+              contextMenuNodeId={contextMenu.visible ? contextMenu.node?.id : undefined}
+              onNewRoom={handleNewRoom}
             />
           </div>
         </div>
@@ -1055,7 +1281,17 @@ const SideMenu = () => {
       <ConfirmDeleteModal
         open={confirmDelete.open}
         onClose={() => setConfirmDelete({ open: false, node: null })}
-        onConfirm={() => handleDelete(confirmDelete.node)}
+        onConfirm={() => {
+          const node = confirmDelete.node;
+          if (node?.entity === "room") {
+            setConfirmDelete({ open: false, node: null });
+            deleteRoom(node.roomId).catch((error) =>
+              console.error("[side-menu] could not delete the chat room:", error),
+            );
+            return;
+          }
+          handleDelete(node);
+        }}
         label={confirmDelete.node?.label || ""}
         isDark={isDark}
       />
