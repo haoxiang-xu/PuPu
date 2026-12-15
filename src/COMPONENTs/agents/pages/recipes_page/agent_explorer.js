@@ -777,7 +777,7 @@ export default function AgentExplorer({
   );
 
   return (
-    <div data-testid="agent-explorer" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, padding: docked ? 0 : `${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px ${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px`, gap: docked ? 0 : 2 }}>
+    <div data-testid="agent-explorer" style={{ display: "flex", flexDirection: "column", ...(docked ? { flex: "1 0 auto" } : { flex: 1, minHeight: 0 }), padding: docked ? 0 : `${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px ${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px`, gap: docked ? 0 : 2 }}>
       {docked ? (
         <>
           {onBack && (
@@ -834,7 +834,9 @@ export default function AgentExplorer({
         <span data-testid="agent-explorer-empty" style={caption}>{t("agents.explorer.empty")}</span>
       )}
 
-      <div className="scrollable" data-testid="agent-explorer-list" aria-hidden={locked ? true : undefined} style={{ flex: 1, minHeight: 0, overflowY: "auto", opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }} onContextMenu={handleBackgroundContextMenu}>
+      {/* Docked, the side menu's pane is the one scroll: title and list
+          move together. Floating, the list scrolls under its header. */}
+      <div className={docked ? undefined : "scrollable"} data-testid="agent-explorer-list" aria-hidden={locked ? true : undefined} style={{ ...(docked ? { flex: "1 0 auto" } : { flex: 1, minHeight: 0, overflowY: "auto" }), opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }} onContextMenu={handleBackgroundContextMenu}>
         {filtered && filtered.root.length === 0 && <span style={caption}>{t("agents.explorer.no_results")}</span>}
         <Explorer
           data={filtered ? filtered.data : decorated}

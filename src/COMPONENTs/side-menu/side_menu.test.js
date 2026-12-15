@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 
 import SideMenu from "./side_menu";
@@ -292,6 +292,30 @@ describe("SideMenu", () => {
     expect(screen.getByTestId("side-menu-crumb-teams")).toBeInTheDocument();
   });
 
+  test.each([
+    ["chat", "side-menu-chats-title"],
+    ["agents", "side-menu-agents-slot"],
+    ["teams", "side-menu-teams-rooms-title"],
+  ])(
+    "in %s mode the whole pane is one scroll, with no clipped region inside it",
+    (appMode, insideTestId) => {
+      writeFeatureFlags({ enable_user_access_to_agents: true });
+      renderSideMenu({ appMode, setAppMode: jest.fn(), setAgentsSidebarSlot: jest.fn() });
+
+      const panes = screen.getByTestId("side-menu-panes");
+      const inside = screen.getByTestId(insideTestId);
+      const pane = [...panes.children].find((child) => child.contains(inside));
+      expect(pane.style.overflowY).toBe("auto");
+      expect(pane.className).toBe("scrollable");
+
+      /* Nothing between the pane and its rows scrolls or clips on its own. */
+      for (const el of pane.querySelectorAll("*")) {
+        expect([el.style.overflow, el.style.overflowY]).not.toContain("auto");
+        expect(el.className === "scrollable").toBe(false);
+      }
+    },
+  );
+
   test("in Teams the breadcrumb names the open room, and Teams goes back to the list", async () => {
     const room = { room_id: "room_a", name: "Release room", updated_at: 1 };
     window.roomAPI = {
@@ -310,6 +334,44 @@ describe("SideMenu", () => {
     expect(crumb).toHaveTextContent("Release room");
     fireEvent.click(screen.getByTestId("side-menu-crumb-teams"));
     expect(getRoomsState().activeRoomId).toBeNull();
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
+  });
+
+  test("in Teams the Rooms and Agents sections fold and unfold from their titles", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [{ room_id: "room_a", name: "Release room", updated_at: 1 }] }),
+      listMembers: async () => ({ members: [] }),
+      listAgents: async () => ({ agents: [{ agent_id: "ag_1", display_name: "Scout", rooms: [] }] }),
+    };
+    __resetRoomsStoreForTests();
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    await act(async () => {
+      await refreshRooms();
+    });
+    const pane = screen.getByTestId("side-menu-teams-pane");
+    /* The Explorer is stubbed: count the lists the pane draws. */
+    const lists = () => within(pane).queryAllByTestId("explorer").length;
+    await waitFor(() => expect(lists()).toBe(2));
+
+    const roomsToggle = screen.getByTestId("side-menu-teams-rooms-title-toggle");
+    const agentsToggle = screen.getByTestId("side-menu-teams-agents-title-toggle");
+    expect(roomsToggle).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(roomsToggle);
+    expect(roomsToggle).toHaveAttribute("aria-expanded", "false");
+    expect(lists()).toBe(1);
+    /* Rooms' + still works while its list is folded. */
+    expect(within(pane).getByRole("button", { name: "New chat room" })).toBeInTheDocument();
+
+    fireEvent.click(agentsToggle);
+    expect(agentsToggle).toHaveAttribute("aria-expanded", "false");
+    expect(lists()).toBe(0);
+    expect(screen.getByTestId("side-menu-teams-agents-title")).toBeInTheDocument();
+
+    fireEvent.click(roomsToggle);
+    fireEvent.click(agentsToggle);
+    expect(lists()).toBe(2);
     delete window.roomAPI;
     __resetRoomsStoreForTests();
   });

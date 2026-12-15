@@ -354,10 +354,10 @@ export default function RecipesPage({
               /* Portalled into the side menu: carry the workspace's text
                  colour instead of the page default. */
               color: "var(--pupu-text)",
-              height: "100%",
+              /* The side menu's pane scrolls; this grows with the list. */
+              flex: "1 0 auto",
               display: "flex",
               flexDirection: "column",
-              minHeight: 0,
             }}
           >
             {explorerElement}
