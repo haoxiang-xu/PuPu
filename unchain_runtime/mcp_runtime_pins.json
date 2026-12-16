@@ -26,6 +26,13 @@
           "expected_base_version": "10.7.2"
         },
         "packages": {
+          "semver": {
+            "version": "7.8.6",
+            "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
+            "sha256": "c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf",
+            "archive": "semver-7.8.6.tgz",
+            "expected_base_version": "7.8.5"
+          },
           "tar": {
             "version": "8.1.2",
             "url": "https://registry.npmjs.org/tar/-/tar-8.1.2.tgz",

@@ -6,6 +6,7 @@ const path = require("node:path");
 
 const NODE_SECURITY_POLICY = "pupu-node-restricted-crypto-v1";
 const SECURITY_PACKAGES = [
+  { key: "semver", name: "semver", base: "7.8.5" },
   { key: "tar", name: "tar", base: "7.5.22" },
   { key: "glob", name: "glob", base: "13.0.6" },
   { key: "minimatch", name: "minimatch", base: "10.2.5" },
