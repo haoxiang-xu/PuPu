@@ -81,7 +81,7 @@
   "provenance": {
     "goose_binary_sha256": "87dce2da28a0bfc5f3bba51c41469c57d2cecddc1f61da4b924ed7fceb281732",
     "host_binary_sha256": "e8b2076747c828cd0f01935d2f32f140555a74e1132042beab7430cefec12a97",
-    "note": "Snapshots and capabilities are byte-for-byte what the Host answered (re-serialized JSON). The bootstrap token is replaced by zeros; it was a one-time loopback token of a Host that has exited. OpenBox head is the merge of PR 16 (718021b7) on claude/openbox-c1-host-baseline; cargo reported the debug Host binary fresh for that checkout (no rebuild needed: the merged tree equals the reviewed tree). The Builder actual run passed 18/18, offline (loopback fixture provider), under supervise_batch.py with cleanup confirmed_empty.",
+    "note": "Snapshots and capabilities are byte-for-byte what the Host answered (re-serialized JSON), except two redactions. Local absolute paths of the recording machine (the run's workspace and profile directories under a temp folder) are replaced by the neutral prefix /tmp/goose-dev-fixture, so no account name ships. The bootstrap token is replaced by zeros; it was a one-time loopback token of a Host that has exited. OpenBox head is the merge of PR 16 (718021b7) on claude/openbox-c1-host-baseline; cargo reported the debug Host binary fresh for that checkout (no rebuild needed: the merged tree equals the reviewed tree). The Builder actual run passed 18/18, offline (loopback fixture provider), under supervise_batch.py with cleanup confirmed_empty.",
     "openbox_repo_head": "718021b71d67583974f7bf0e902035db08cfb4cb",
     "producer": "OpenBox Host --dev-goose (actual process) with official Goose v1.61.1, recorded by apps/openbox-host/tests/goose_dev_builder_actual.py",
     "repo_dirty": false,
@@ -107,7 +107,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
@@ -133,7 +133,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
@@ -159,7 +159,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
@@ -216,13 +216,13 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md"
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
         },
         "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
         "environment_id": "env.python.core",
@@ -284,13 +284,13 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md"
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
         },
         "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
         "environment_id": "env.python.core",
@@ -390,14 +390,14 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
           "content": "copied\n",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/copy.txt"
         },
         "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
         "environment_id": "env.python.core",
@@ -497,14 +497,14 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
           "content": "copied\n",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/copy.txt"
         },
         "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
         "environment_id": "env.python.core",
@@ -612,7 +612,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Read /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md and write the word copied into /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/copy.txt.\"}"
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
         },
         {
           "role": "assistant",
@@ -734,7 +734,7 @@
       "pending": {
         "arguments": {
           "content": "x",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/denied.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/denied.txt"
         },
         "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
         "environment_id": "env.python.core",
@@ -803,7 +803,7 @@
       "pending": {
         "arguments": {
           "content": "x",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/denied.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/denied.txt"
         },
         "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
         "environment_id": "env.python.core",
@@ -2548,7 +2548,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         }
       ],
       "output": null,
@@ -2574,7 +2574,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         }
       ],
       "output": null,
@@ -2600,7 +2600,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         }
       ],
       "output": null,
@@ -2657,13 +2657,13 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md"
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
         },
         "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
         "environment_id": "env.rust.core",
@@ -2725,13 +2725,13 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         }
       ],
       "output": null,
       "pending": {
         "arguments": {
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md"
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
         },
         "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
         "environment_id": "env.rust.core",
@@ -2801,7 +2801,7 @@
       "messages": [
         {
           "role": "user",
-          "text": "{\"text\":\"Hash /private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/README.md.\"}"
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
         },
         {
           "role": "assistant",
@@ -3424,7 +3424,7 @@
       "pending": {
         "arguments": {
           "content": "x",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/mid.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/mid.txt"
         },
         "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
         "environment_id": "env.python.core",
@@ -3493,7 +3493,7 @@
       "pending": {
         "arguments": {
           "content": "x",
-          "path": "/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/workspace/notes/mid.txt"
+          "path": "/tmp/goose-dev-fixture/workspace/notes/mid.txt"
         },
         "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
         "environment_id": "env.python.core",
@@ -3725,7 +3725,7 @@
       "projection_sha256": null,
       "refusal": {
         "code": "no_skills",
-        "detail": "{\"checked\":[\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/start/.agents/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/start/.goose/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/start/.claude/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/.agents/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/config/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/.claude/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/.config/agents/skills\"],\"non_empty\":[\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/start/.goose/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/.agents/skills\",\"/private/tmp/claude-501/-Users-red-Desktop-GITRepo/2d431e22-44f4-48c1-9a08-dca2f357eeaf/scratchpad/fx5-builder-out/profiles/midturn/goose/g1/home/.claude/skills\"]}"
+        "detail": "{\"checked\":[\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.goose/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.claude/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/config/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.claude/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.config/agents/skills\"],\"non_empty\":[\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.goose/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.claude/skills\"]}"
       },
       "request_id": "req-run-midturn-2",
       "run_id": "run-midturn-2",
