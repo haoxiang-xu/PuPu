@@ -1,0 +1,11 @@
+{
+  "asar_header_string_sha256": "45b46203a7df02bab28c76d1282c5c6616cdfe9fce6a6ddf9564e4b0aac0f56d",
+  "asar_sha256": "4709a48b84e93b60a28510b08e2f12bef1205b8a0bb59334c8fede7070de3dd1",
+  "executable_sha256": "ee0d4823da4e482e9eebf84c71831c94d3be0a2e5ebbe306cd191d9ca9f8d6b9",
+  "mcp_manifest_sha256": "4be5f2d927d508c107fc1966251dd82293780183ebe20121282b4fcdabc7937d",
+  "qa_manifest_sha256": "3f4037511c3319b018ec3f463d52acfa977f061e96cb65d425bb4b9f3e8da6bb",
+  "sidecar_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+  "snapshot_sha256": "ed60a543ed84b9623c154fd66c6a925e15c24f899132d9e9bf2e435fcf47e6cf",
+  "source": "f51d462aa2d4fb0065d0e7227708f1ff222c327f",
+  "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98"
+}

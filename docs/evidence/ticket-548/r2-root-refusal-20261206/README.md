@@ -1,0 +1,9 @@
+# #548 R2 headless Skill wrong-root addendum — draft
+
+This independent addendum records a bounded headless probe against the actual R2 `skills.js` Main module (byte-identical to the pinned R2 ASAR entry and source) and the fixed task-owned sidecar. It is separate from the unchanged 38-file R2 GUI evidence. The probe used a counting delegate sentinel; it did not instantiate a real OpenBox Host, invoke a model, or exercise GUI root selection.
+
+The positive control for root A reached the sidecar, prepared one selected synthetic Skill and called the sentinel once, with one durable `openbox.skill.prepared` event. Reusing that selection against root B, which had no such Skill, and reusing it after changing the Skill in root A each reached sidecar preparation, returned HTTP 409 `skill_stale`, surfaced Main `OPENBOX_SKILL_STALE`, did not add another delegate call, and preserved the recorded history. No conclusion is made about opaque in-memory leases or general Host/effect isolation. Consumer exit and listener closure were reported for this isolated case.
+
+The live probe checked the full expected runtime manifest before these cases, but the raw health object was not retained. The independent reviewer did not independently recover a live full manifest body. The retained record identifies the actual consumer PID, parent/start, normalized module origins and reported manifest digest; it must not be confused with a separate packaged full-manifest proof. This is not a GUI wrong-root PASS or a complete #548 failure-matrix qualification.
+
+`python3 verify.py` checks this fixed sanitized text, source fingerprints, typed rows and selected joins. It cannot reproduce the private original observations or execute a fresh probe, and its checksums are not signatures. Full raw configuration, local roots, credentials and executable files are excluded. Independent privacy and evidence review is required before publication.

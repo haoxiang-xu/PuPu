@@ -1,0 +1,29 @@
+{
+  "approval_sha256": "c96fb4c6968ea5ab916e89e756cd57545cfbe549d3a3bd7858de6b79d67ca1c1",
+  "effect_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "effects": 0,
+  "events": [
+    [
+      1,
+      "user.message",
+      "6109a530dc123b91b07c514887b1de8a8e5509c2b19415e9e03d1d1c3cba1139"
+    ],
+    [
+      2,
+      "openbox.skill.prepared",
+      "fad9b7d31d338bee59a4dad86152d5f5091d3ca39e03b490519dabe33c987785"
+    ],
+    [
+      3,
+      "host.started",
+      "53d1faaaf8aadeb7d73139252a4092b5ed6e820e76cc9453d7e57884ce61fb6c"
+    ],
+    [
+      4,
+      "tool.approval",
+      "e93e6474c6cae97183a25041e55fe56987b311b77072966dbfe902676ca3ab0d"
+    ]
+  ],
+  "wire_rows": 3,
+  "wire_sha256": "1bbbd16d3eb2dfa116686354d7c30955d8f5860e348c0271165633847b433d1b"
+}

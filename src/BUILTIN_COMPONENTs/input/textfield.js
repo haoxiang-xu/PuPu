@@ -1,7 +1,7 @@
 import ShadowSurface from "../material/shadow_surface";
 import { useSurfaceComposite } from "../material/surface_composite";
 import { SURFACE_DITHER_STYLE } from "../material/surface_dither";
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /* { Contexts } -------------------------------------------------------------------------------------------------------------- */
 import { ConfigContext } from "../../CONTAINERs/config/context";
@@ -210,8 +210,16 @@ const FloatingTextField = ({
   const measureFnRef = useRef(measure);
   measureFnRef.current = measure;
 
-  /* Re-measure when value or dimension constraints change */
-  useEffect(() => {
+  /* Re-measure when value or dimension constraints change, before paint, so
+     an emptied field never shows a frame at its old height. Emptying (a sent
+     draft) snaps the height instead of easing it: easing a single-line field
+     down leaves its text riding the shrinking box for a moment. */
+  const prevValueRef = useRef(currentValue);
+  const [snapHeight, setSnapHeight] = useState(false);
+  useLayoutEffect(() => {
+    const cleared = currentValue === "" && prevValueRef.current !== "";
+    prevValueRef.current = currentValue;
+    setSnapHeight(cleared);
     measure();
   }, [currentValue, measure]);
 
@@ -242,6 +250,15 @@ const FloatingTextField = ({
     contentSectionH > 0 ? contentRestTop - contentSectionH / 2 : padding;
 
   const overlayActive = typeof overlay_render === "function" && !composing;
+  /* The mirror follows the textarea's scroll after every render, not only
+     on scroll events: it remounts when an IME composition ends, and a
+     remounted mirror would otherwise sit at the top while the caret is at
+     the bottom of a long draft. */
+  useLayoutEffect(() => {
+    if (overlayRef.current && taRef.current) {
+      overlayRef.current.scrollTop = taRef.current.scrollTop;
+    }
+  });
 
   /* `padding` in `style` is meant for the textarea's inner padding (already applied
    * via the resolved `padding` token below). Strip it from the outer-wrapper spread
@@ -308,8 +325,9 @@ const FloatingTextField = ({
           border,
           borderRadius,
           boxShadow: hovered || focused ? shadowFocus : shadow,
-          transition:
-            "box-shadow 0.3s ease, border-radius 0.26s cubic-bezier(0.32, 0.72, 0, 1), height 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+          transition: snapHeight
+            ? "box-shadow 0.3s ease, border-radius 0.26s cubic-bezier(0.32, 0.72, 0, 1)"
+            : "box-shadow 0.3s ease, border-radius 0.26s cubic-bezier(0.32, 0.72, 0, 1), height 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
           height: contentHeight,
           overflow: "hidden",
         }}
@@ -444,6 +462,10 @@ const FloatingTextField = ({
             }}
           >
             {overlay_render(currentValue)}
+            {/* A textarea gives a draft ending in a newline its empty last
+                line; pre-wrap text does not, which left the mirror one line
+                short of the textarea's scroll range. */}
+            {"\n"}
           </div>
         )}
 
@@ -645,8 +667,13 @@ const TextField = ({
   const measureFnRef = useRef(measure);
   measureFnRef.current = measure;
 
-  /* Re-measure when value or dimension constraints change */
-  useEffect(() => {
+  /* Same as FloatingTextField: measure before paint, snap when emptied. */
+  const prevValueRef = useRef(currentValue);
+  const [snapHeight, setSnapHeight] = useState(false);
+  useLayoutEffect(() => {
+    const cleared = currentValue === "" && prevValueRef.current !== "";
+    prevValueRef.current = currentValue;
+    setSnapHeight(cleared);
     measure();
   }, [currentValue, measure]);
 
@@ -692,7 +719,9 @@ const TextField = ({
           border: showBg && restFill === undefined ? "1px solid transparent" : (restBorder ?? faintBorder),
           borderRadius,
           transition:
-            "border 0.2s ease, height 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+            snapHeight
+              ? "border 0.2s ease"
+              : "border 0.2s ease, height 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
           height: contentHeight,
           overflow: "hidden",
         }}

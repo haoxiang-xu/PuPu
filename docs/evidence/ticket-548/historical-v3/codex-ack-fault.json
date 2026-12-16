@@ -1,0 +1,91 @@
+{
+  "actual_acks_suppressed": 1,
+  "actual_manifest_sha256": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "actual_native_hashes": {
+    "codex_acp_main_js": "df41d2b8fc9d1247c035adcaf73d639c610b579ed84dbe5e6e98f51cc2940827",
+    "codex_cli": "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
+    "node": "ee6fb0e015284d83a91e8ec5213f43a157f8a392b58555301682892ba928c04a"
+  },
+  "approval_chain": {
+    "binding_sha256": "0e1555e25d54a4384c31a54dd37022e0c70bc1359c007c6a6e3f396305aa55b3",
+    "claim_sha256": "5d884f81c7395a39bc1a8dd6daa03419456feebfd4c81471b8d01e377ecd6b5c",
+    "executor_call_sha256": "0418acdb9141b90595dea63cb849388e92c59f87d9959ea1c1d68b801cb784e9",
+    "fixture_provider_call_sha256": "dedca55947e1022ab8ee945d1d1b7b6c17c295b3c8bbf25e80d2a0bb73515ac3",
+    "host_executor_update_accepted": true,
+    "interaction_sha256": "e1c1ee612a90dc1d02b97de0f5177d326afd591a6434e207c217ae18f6929a02",
+    "original_rid_poll_state": "approval",
+    "sidecar_initial_call_state": "running",
+    "sidecar_later_same_call_poll_state": "waiting"
+  },
+  "canonical_user_event_sha256": "2468e25828800962e61ac471313d62bdae734b0ad018bb4a382dd10eae15ccd8",
+  "disposable_root_deleted_after_evidence": true,
+  "driver_files_sha256": {
+    "generation.cjs": "2a4ca0f0b3c08f474c92eb6f4fc30fe4f2d97daf41a9afb4d434838b9b26d708",
+    "main-fault-adapter.cjs": "9eee234cb326dd9e4242e3e7da33c30edc4b0f044f6167021d11f6cf6ead2c42",
+    "network-policy.cjs": "31410a022f29d6e4707c87f9bbbd5a59a3d3afd4e3088681bcbcf24f4084a884",
+    "network-probe.cjs": "facda7f664d1687fe9b3a7dbad3323c1251055a7ef7c30d285d2f1a2bd916834",
+    "owned-observer.cjs": "239b7ca8a6b53b475735fc0bf2f07820861a5837afb2be7c140d4b310ecb75bc",
+    "run.cjs": "7c410c957f7706197f9e5c41405893b230f91377d91297f456db045a6c05fc07"
+  },
+  "fixture_ports_both_closed": true,
+  "foreign_chat_canonical_rows": 0,
+  "frozen_source_main_modules_sha256": {
+    "cancel_coordinator.js": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469",
+    "cold_history.js": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4",
+    "managed_offline.js": "0934d9887e49fd420084396290193e6dd1f79d80a9afe96fc46cf4eaf953f929",
+    "offline.js": "bbf7c95ad29974028f2ac50e86cd08e52002ffacb693b28b197d0b3c5815046d",
+    "run_ledger.js": "513172fbac3e2cf596c1c1c67767512a131a5157a43ad1a344ef1e87924cbb5a",
+    "tools.js": "41fe4ecc67d5e8b0efcb2511476c84608bdae132535c2e5a3fe680d5015bc00a"
+  },
+  "generations": [
+    {
+      "generation_pid": 81110,
+      "host_pid": 81661,
+      "sidecar_bootloader_pid": 81172,
+      "sidecar_consumer_pid": 81226
+    },
+    {
+      "generation_pid": 83851,
+      "host_pid": 84549,
+      "sidecar_bootloader_pid": 83862,
+      "sidecar_consumer_pid": 83984
+    }
+  ],
+  "host_sha256": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+  "host_stop_both_generations": {
+    "cleanup": "confirmed",
+    "effects": "unknown",
+    "status": "cancelled"
+  },
+  "main_ledger_sha256": "394c7ec4574ab8bfa167b446d7233e2719e5f08d7c37de57b6f68f7fb6ed200a",
+  "main_ledger_state": "stop_requested",
+  "main_stop_both_generations": {
+    "cleanup": "unconfirmed",
+    "effects": "unknown",
+    "status": "unknown"
+  },
+  "native_ledger_sha256": "445e53e3b975248f2a686922ee00411bb8748359ad1817f6905544c7ae0df0cf",
+  "native_ledger_state": "unknown",
+  "native_sid_sha256": "ef5367d82e64a51f3af9e5f55c9dc5a0e6f58edb08fdf08e7cd61e1b3607ba20",
+  "original_rid_sha256": "1614ea0d47b43ee5459cf5605476778bc5948bc0cb8f53e4e020580fa75d7e25",
+  "restart_recovery": {
+    "main_poll_state": "unknown",
+    "new_prepares_or_starts": 0,
+    "no_prior_approval_returned": true,
+    "replay_results": {
+      "changed": "OPENBOX_RUN_CONFLICT",
+      "foreign": "OPENBOX_RUN_CONFLICT",
+      "same": "OPENBOX_RUN_RECONCILE_REQUIRED"
+    }
+  },
+  "retained_wheel_sha256": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb",
+  "sidecar_sha256": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+  "status": "PASS_NARROW_HEADLESS_POST_PARSED_ACK_DROP_AND_TWO_GENERATION_FENCE",
+  "wire": {
+    "after_restart_rows": 0,
+    "after_stop_rows": 0,
+    "effect_file_exists": false,
+    "unique_correlated_shell_proposals": 1,
+    "unique_initial_model_requests": 1
+  }
+}

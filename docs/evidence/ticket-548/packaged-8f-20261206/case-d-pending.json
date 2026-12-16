@@ -1,0 +1,58 @@
+{
+  "actual_native_sha256": "8da7c738dad2d866a8700f1850f7ddffdc83832bc0936a390254fb94d299a862",
+  "canonical_prefix": [
+    {
+      "kind": "user.message",
+      "seq": 1,
+      "sha256": "0f862cce6648ba119d2d50547b4dd91aeac86f13e67f4e20a87ac709e0dc968c"
+    },
+    {
+      "kind": "host.started",
+      "seq": 2,
+      "sha256": "84757c01b512bd0588a95fe9cbe3e91c25824a13124bbf09f188b7001eb30793"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 3,
+      "sha256": "7e3a798564b78dce392343bfa92ba73b00525bccb3fccca349647b77c8e38912"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 4,
+      "sha256": "7bc650e664b399d40a441f5bda8dc088559ab8bc04328581ff0c5467a4737929"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 5,
+      "sha256": "3dbf45db5f18cba749cab203416deeb4d2ded1e1af38cd3a569e92d97acff4bd"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 6,
+      "sha256": "d37014748e601f9b35d4da44a346c106fdaa57ac520080d57628a749892c4233"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 7,
+      "sha256": "8b0a764443e27fa556c26fa51036e4791519054a8c95ea42f9192ed65a6c7b77"
+    },
+    {
+      "kind": "user.message",
+      "seq": 8,
+      "sha256": "7f0ceb7709bde9592268a30614417e43cadbb4c2517984f9debc143eae3162d8"
+    },
+    {
+      "kind": "host.started",
+      "seq": 9,
+      "sha256": "c3339ce99672dd2d97d3de640b38a01a80b6e2ff40e368ac92d63c2245e88eb8"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 10,
+      "sha256": "aef3a3f57312dfa56f799158156bb1349cef0cf7a7f2c610a2126ce0b4967e07"
+    }
+  ],
+  "consumer_pid": 23490,
+  "runtime_file_sha256": "6b8a878442eeac683eb0733cc11ee7119b693eb73c641f9c3d72f85e064c0c62",
+  "wire_prefix7_sha256": "df343a6f8e49640044cc5c9f96c9265af2206a25336dbda861fd5d8485b50dff"
+}

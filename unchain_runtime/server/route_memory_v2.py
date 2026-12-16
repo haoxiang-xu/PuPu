@@ -1225,13 +1225,16 @@ def context_v2_session_head() -> Response:
 @_endpoint
 def context_v2_delete_chat(owner_chat_id: str) -> Response:
     payload = _json_body()
+    result = _delete_chat_for_store_owner(
+        owner_chat_id=owner_chat_id,
+        operation_id=payload.get("operation_id", ""),
+    )
+    from openbox_media_lifecycle import delete_openbox_chat
+    delete_openbox_chat(owner_chat_id, payload.get("operation_id", ""))
     return jsonify(
         _chat_delete_receipt(
             owner_chat_id=owner_chat_id,
-            result=_delete_chat_for_store_owner(
-                owner_chat_id=owner_chat_id,
-                operation_id=payload.get("operation_id", ""),
-            ),
+            result=result,
         )
     )
 

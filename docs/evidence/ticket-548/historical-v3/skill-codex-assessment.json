@@ -1,0 +1,32 @@
+{
+  "both_actual_full_manifests_match_retained_wheel": true,
+  "denied_on_N": true,
+  "expected_asar_sha256": "e7a8055783f765bbe553e6332eb690cd52acf011d6cb628fc539436c86168690",
+  "first_N_model_seq": 6,
+  "new_generation": 2,
+  "new_run_id": "sha256:4508fa642d2b82ba0ece8ab65ba0c71af858e29b9e76888cbaec11b7db4f78ad",
+  "one_effect_sha256": "a9cb23c6e8d271e3adca6bad4cdacd85cd079af8d96628e0b684243a4e82a0d9",
+  "original_canonical_events_preserved": 8,
+  "original_cold_barrier_seq": 5,
+  "original_run_id": "sha256:f611259a243c8f4a5c08bcd1a3b976c4dfbeb89df25201cc7c414730016d9d67",
+  "retained_wheel_sha256": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb",
+  "same_native_sid": "sha256:bc56a8ff65dcf3ac7e4458cbebaec4789ca374661c10ca0b8319fcd98eb8e9f1",
+  "same_scope_digest": "sha256:16ee0e8a76e0ee26f4b38a0aac4a7154bcd2da4bca137933f5517c0dca492f99",
+  "sidecar_actual_manifest_sha256": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "skill_digest_and_wire_projection": {
+    "bundle_digest": "sha256:0c0c0ee1afc671f84fe4d757ffc525c27a06b9f85000eecff3f3a14d3c0df7d8",
+    "initial_seq": 1,
+    "projection_sha256": "8bf83f92d08bc44fe10ed5754e71d13a75586c62394a3ca5d57dcaca1534661e",
+    "resumed_seq": 6,
+    "skill_revision": "sha256:03078f3f8ec1937eb24a60f3369cb7016da9a42241765d53f8c7a8ed20b89e6f"
+  },
+  "skill_prepared_artifact_ids": [
+    "sha256:ea3ff6f55655499ee0c17f3ebb959bb62f0aaf19f0f10f408e4066af53c0877f",
+    "sha256:258fbcb1e44c830ec891e6900eeb6521dd3ff651a62f0af8d441ba4b44aefccc"
+  ],
+  "status": "PASS_CODEX_EXACT_V3_READ_ONLY_SKILL_SAME_ENGINE_GUI_COLD_RESUME_POSITIVE",
+  "tool_binding_ids": [
+    "sha256:d5dac760cd7231bce24c80e799576784cf5f15691ed68051aff61a6b8c116424",
+    "sha256:a65b304375401412c4381f6c1318407b82977b831d8f1639c16f936e29650b37"
+  ]
+}

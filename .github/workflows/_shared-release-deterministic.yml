@@ -95,6 +95,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Select Python for offline worker tests
+        shell: bash
+        run: |
+          python -c 'import os, pathlib, sys; p = pathlib.Path(sys.executable).resolve(strict=True); assert p.is_absolute() and p.is_file(); f = open(os.environ["GITHUB_ENV"], "a", encoding="utf-8"); f.write("PUPU_TEST_PYTHON=" + str(p) + "\n"); f.close()'
+
       - name: Install Node dependencies
         working-directory: pupu
         run: npm ci
@@ -222,6 +227,9 @@ jobs:
         timeout-minutes: 80
         continue-on-error: true
         working-directory: pupu/unchain_runtime/server
+        env:
+          UNCHAIN_ARTIFACT_PATH: ${{ steps.unchain_artifact.outputs.artifact_path }}
+          UNCHAIN_ARTIFACT_EVIDENCE_PATH: ${{ steps.unchain_artifact.outputs.evidence_path }}
         shell: bash
         run: |
           set -o pipefail

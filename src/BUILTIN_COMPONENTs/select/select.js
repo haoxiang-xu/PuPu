@@ -875,6 +875,7 @@ const FloatingSelect = ({
  */
 const Select = ({
   options = [],
+  aria_label,
   value,
   set_value = () => {},
   multi = false,
@@ -1112,6 +1113,7 @@ const Select = ({
     <div
       ref={triggerRef}
       role="combobox"
+      aria-label={aria_label}
       aria-controls={listboxIdRef.current}
       aria-expanded={mergedOpen}
       aria-disabled={disabled}

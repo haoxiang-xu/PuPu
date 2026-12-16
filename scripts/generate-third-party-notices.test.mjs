@@ -304,9 +304,18 @@ test("missing staged MCP runtime fails check mode and warns/skips otherwise", ()
 
 test("vendored clickclickclick adapter carries pinned MIT attribution", () => {
   const entries = notices.collectVendored();
-  assert.equal(entries.length, 1);
+  assert.equal(entries.length, 2);
   assert.match(entries[0].id, /e4ce8f958b4d7748a95af6d7201d1fa12ca5d2cb/);
   assert.equal(entries[0].license, "MIT");
   assert.match(entries[0].text, /Copyright \(c\) 2024 Checksum Labs, Inc/);
   assert.match(entries[0].text, /Permission is hereby granted/);
+});
+
+test("vendored Fluent emoji carry Microsoft's pinned MIT attribution", () => {
+  const entry = notices.collectVendored().find((e) => e.id.startsWith("microsoft/fluentui-emoji@"));
+  assert.ok(entry);
+  assert.match(entry.id, /^microsoft\/fluentui-emoji@[0-9a-f]{40}$/);
+  assert.equal(entry.license, "MIT");
+  assert.match(entry.text, /Copyright \(c\) Microsoft Corporation/);
+  assert.match(entry.text, /Permission is hereby granted/);
 });

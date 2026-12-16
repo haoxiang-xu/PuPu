@@ -8,6 +8,7 @@ import time
 _DURABLE_JOB_WORKER_FLAG = "--durable-job-worker"
 _VAULT_SINK_SUPERVISOR_FLAG = "--vault-sink-supervisor"
 _VAULT_SINK_WORKER_FLAG = "--vault-sink-worker"
+_OPENBOX_SKILL_SCRIPT_FLAG = "--openbox-skill-script-worker"
 _SESSION_GUARD_DIAGNOSTICS_ENV = "PUPU_SESSION_GUARD_DIAGNOSTICS"
 _SESSION_GUARD_DIAGNOSTIC_PREFIX = (
     "[session-guard] migration unavailable code="
@@ -179,6 +180,20 @@ def main(argv: list[str] | None = None) -> int:
         from unchain._crypto_runtime import main as crypto_proof_main
 
         return crypto_proof_main()
+    if args == ['--openbox-vault-shell-worker']:
+        if sys.platform == 'win32':
+            return 2
+        from vault_sink_worker import main as openbox_vault_shell_main
+        return int(openbox_vault_shell_main(openbox_owned_group=True))
+    if args == ['--openbox-vault-mcp-worker']:
+        from openbox_vault_mcp_worker import main as openbox_vault_mcp_main
+        return int(openbox_vault_mcp_main())
+    if args == ['--openbox-effect-worker']:
+        from openbox_effect_worker import main as effect_worker_main
+        return int(effect_worker_main())
+    if args == [_OPENBOX_SKILL_SCRIPT_FLAG]:
+        from openbox_skill_script_worker import main as skill_worker_main
+        return int(skill_worker_main())
     worker_exit_code = _dispatch_vault_sink_supervisor(args)
     if worker_exit_code is not None:
         return worker_exit_code
@@ -191,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from app import create_app
     from server_thread import ThreadedFlaskServer
+    from openbox_media_lifecycle import start_sweeper
+    start_sweeper()
 
     host = os.environ.get("UNCHAIN_HOST", "127.0.0.1")
     port = _read_port()

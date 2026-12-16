@@ -336,6 +336,23 @@ PYINSTALLER_ARGS=(
   --hidden-import durable_job_runtime
   --hidden-import vault_sink_job_supervisor
   --hidden-import vault_sink_worker
+  --hidden-import openbox_effect_bridge
+  --hidden-import openbox_effect_policy
+  --hidden-import openbox_effect_supervisor
+  --hidden-import openbox_effect_worker
+  --hidden-import openbox_installed_mcp
+  --hidden-import openbox_mcp_session
+  --hidden-import openbox_media_lifecycle
+  --hidden-import openbox_skill_resources
+  --hidden-import openbox_skill_script_supervisor
+  --hidden-import openbox_skill_script_worker
+  --hidden-import openbox_vault_mcp_worker
+  --hidden-import openbox_vault_projection
+  --hidden-import openbox_vault_runtime
+  --hidden-import route_openbox_attachments
+  --hidden-import route_openbox_features
+  --hidden-import route_openbox_history
+  --hidden-import route_openbox_tools
   --hidden-import openai
   --hidden-import anthropic
   # Outbound TLS trust (server/net_tls.py). The frozen binary inherits the

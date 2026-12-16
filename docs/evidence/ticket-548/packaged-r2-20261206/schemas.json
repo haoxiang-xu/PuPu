@@ -1,0 +1,2337 @@
+{
+  "ack-input.json": {
+    "asar": "string",
+    "host": "string",
+    "qa_manifest": "string",
+    "runtime_manifest": "string",
+    "sidecar": "string",
+    "source": "string",
+    "wheel": "string"
+  },
+  "candidate.json": {
+    "asar_header_string_sha256": "string",
+    "asar_sha256": "string",
+    "executable_sha256": "string",
+    "mcp_manifest_sha256": "string",
+    "qa_manifest_sha256": "string",
+    "sidecar_sha256": "string",
+    "snapshot_sha256": "string",
+    "source": "string",
+    "wheel_sha256": "string"
+  },
+  "claude-ack.json": {
+    "auxiliary_rows": "int",
+    "effect_count": "int",
+    "fixture_pid": "int",
+    "generations": [
+      {
+        "audit_sha256": "string",
+        "consumer_pid": "int",
+        "module_count": "int",
+        "worker_pid": "int"
+      },
+      {
+        "audit_sha256": "string",
+        "consumer_pid": "int",
+        "module_count": "int"
+      }
+    ],
+    "listeners_closed": "bool",
+    "result": "string",
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "claude-control-N-pending.json": {
+    "effect_sha256": "string",
+    "effects": "int",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "native_sid_sha256": "string",
+    "new_rid_sha256": "string",
+    "pending_approval_sha256": "string",
+    "same_sid": "bool",
+    "skill": {
+      "bundle_digest": "string",
+      "current_projection_count": "int",
+      "current_projection_sha256": "string",
+      "historical_projection_count": "int",
+      "skill_revision": "string"
+    },
+    "wire_count": "int",
+    "wire_sha256": "string"
+  },
+  "claude-control-U-pending.json": {
+    "approval_sha256": "string",
+    "effect_sha256": "string",
+    "effects": "int",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "claude-control-cold-exit.json": {
+    "all_absent": "bool",
+    "owned_pids": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ]
+  },
+  "claude-control-final-app-exit.json": {
+    "all_absent": "bool",
+    "owned_pids": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ]
+  },
+  "claude-control-final-ports.json": {
+    "absent": "bool",
+    "fixture_pid": "int",
+    "port_connect_errno": [
+      "int",
+      "int"
+    ]
+  },
+  "claude-control-initial-bytecode.json": {
+    "actual_native_sha256": "string",
+    "bootloader_pid": "int",
+    "launch_sha256": "string",
+    "live_full_manifest_object_observed": "bool",
+    "main_pid": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "compiled_equal_options": [
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      }
+    },
+    "observed_digest": "string",
+    "r2_source": "string",
+    "runtime_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "claude-control-pre-cold.json": {
+    "binding_sha256": "string",
+    "effect_sha256": "string",
+    "effects": "int",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "original_pending_prefix_preserved": "bool",
+    "receipt_status": "string",
+    "rid_sha256": "string",
+    "sid_sha256": "string",
+    "sidecar_pid": "int",
+    "skill": {
+      "bundle_digest": "string",
+      "current_projection_count": "int",
+      "current_projection_sha256": "string",
+      "historical_projection_count": "int",
+      "skill_revision": "string"
+    },
+    "skill_source_sha256": "string",
+    "wire_count": "int",
+    "wire_sha256": "string",
+    "worker_pids": [
+      {
+        "parent_pid": "int",
+        "pid": "int"
+      }
+    ]
+  },
+  "claude-control-recovery-bytecode.json": {
+    "actual_native_sha256": "string",
+    "bootloader_pid": "int",
+    "launch_sha256": "string",
+    "live_full_manifest_object_observed": "bool",
+    "main_pid": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "compiled_equal_options": [
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      }
+    },
+    "observed_digest": "string",
+    "r2_source": "string",
+    "runtime_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "claude-control-runtime-44763.json": {
+    "consumer_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origins": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "claude-control-runtime-46052.json": {
+    "consumer_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origins": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "claude-control-settled.json": {
+    "barrier_seq": "int",
+    "cold_exit_sha256": "string",
+    "effect_count": "int",
+    "effect_sha256": "string",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "first_nonaux_N_seq": "int",
+    "main_and_sidecar_pids": [
+      [
+        "int",
+        "int"
+      ],
+      [
+        "int",
+        "int"
+      ]
+    ],
+    "prior_unexpected_allow_remains_unattributed": "bool",
+    "run_joins": [
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_status": "string",
+        "rid_sha256": "string"
+      },
+      {
+        "binding_sha256": "string",
+        "decision": "string",
+        "receipt_status": "string",
+        "rid_sha256": "string"
+      }
+    ],
+    "same_native_sid_sha256": "string",
+    "skill": {
+      "bundle_digest": "string",
+      "current_projection_count": "int",
+      "current_projection_sha256": "string",
+      "historical_projection_count": "int",
+      "skill_revision": "string"
+    },
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "claude-control-stale.json": {
+    "effect_sha256": "string",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "failure_text_omitted": "bool",
+    "mutation_receipt_sha256": "string",
+    "original_skill_choice_preserved": "bool",
+    "restore_receipt_sha256": "string",
+    "restored_source_sha256": "string",
+    "wire_sha256": "string"
+  },
+  "claude-initial-unexpected-allow.json": {
+    "approval_sha256": "string",
+    "binding_sha256": "string",
+    "bootloader_pid": "int",
+    "canonical": [
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ],
+    "consumer_pid": "int",
+    "decision": "string",
+    "effect_sha256": "string",
+    "effects": "int",
+    "fixture_pid": "int",
+    "host_approval_record": {
+      "actor": "null",
+      "call_id_sha256": "string",
+      "decision": "string"
+    },
+    "host_pid": "int",
+    "host_state_sha256": "string",
+    "main_pid": "int",
+    "operator_report": "string",
+    "profile_ledger_sha256": "string",
+    "receipt_status": "string",
+    "rid_sha256": "string",
+    "sid_sha256": "string",
+    "status": "string",
+    "visual_sha256": {
+      ".png": "string",
+      ".txt": "string"
+    },
+    "wire_rows": "int",
+    "wire_sha256": "string",
+    "worker_proof_sha256": "string",
+    "workers": [
+      {
+        "frozen": "bool",
+        "manifest_digest": "string",
+        "parent_pid": "int",
+        "pid": "int",
+        "process_group": "int"
+      }
+    ]
+  },
+  "claude-skill-initial-consumer.json": {
+    "actual_native_sha256": "string",
+    "bootloader_pid": "int",
+    "launch_sha256": "string",
+    "live_full_manifest_object_observed": "bool",
+    "main_pid": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "compiled_equal_options": [
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      }
+    },
+    "observed_digest": "string",
+    "r2_source": "string",
+    "runtime_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "codex-N-pending.json": {
+    "effect_sha256": "string",
+    "effects": "int",
+    "events": [
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ],
+      [
+        "int",
+        "string",
+        "string"
+      ]
+    ],
+    "wire_count": "int",
+    "wire_sha256": "string"
+  },
+  "codex-ack.json": {
+    "effects": "int",
+    "fixture_pid": "int",
+    "generations": [
+      {
+        "audit_sha256": "string",
+        "bootloader_pid": "int",
+        "generation": "int",
+        "module_count": "int",
+        "observed_processes": "int",
+        "shell_worker_pid": "int",
+        "sidecar_pid": "int"
+      },
+      {
+        "audit_sha256": "string",
+        "bootloader_pid": "int",
+        "generation": "int",
+        "module_count": "int",
+        "observed_processes": "int",
+        "sidecar_pid": "int"
+      }
+    ],
+    "listeners_closed": "bool",
+    "result": "string",
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "codex-final-cleanup.json": {
+    "final_app_exit_sha256": "string",
+    "final_ports_sha256": "string",
+    "final_receipt_pid_list": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ],
+    "fixture_pid": "int",
+    "observed_pre_exit_pids": [
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int",
+      "int"
+    ],
+    "ports_refused": "bool"
+  },
+  "codex-pre-cold.json": {
+    "decision": "string",
+    "effect_sha256": "string",
+    "effects": "int",
+    "events": [
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ],
+    "ledger_sha256": "string",
+    "run_sha256": "string",
+    "scope_sha256": "string",
+    "sid_sha256": "string",
+    "skill_source_sha256": "string",
+    "wire_rows": [
+      {
+        "all_counts": {
+          "F": "int",
+          "N": "int",
+          "T": "int",
+          "U": "int"
+        },
+        "auxiliary": "bool",
+        "body_sha256": "string",
+        "catalog": "bool",
+        "engine": "string",
+        "event": "string",
+        "monotonic_ns": "int",
+        "phase": "string",
+        "seq": "int",
+        "skill": {
+          "bundle_digest": "string",
+          "current_projection_count": "int",
+          "current_projection_sha256": "string",
+          "historical_projection_count": "int",
+          "skill_revision": "string"
+        },
+        "turn": "string",
+        "typed_results": [],
+        "user_counts": {
+          "N": "int",
+          "U": "int"
+        }
+      },
+      {
+        "call_sha256": "string",
+        "engine": "string",
+        "event": "string",
+        "monotonic_ns": "int",
+        "phase": "string",
+        "request_seq": "int",
+        "seq": "int",
+        "turn": "string"
+      },
+      {
+        "all_counts": {
+          "F": "int",
+          "N": "int",
+          "T": "int",
+          "U": "int"
+        },
+        "auxiliary": "bool",
+        "body_sha256": "string",
+        "catalog": "bool",
+        "engine": "string",
+        "event": "string",
+        "monotonic_ns": "int",
+        "phase": "string",
+        "seq": "int",
+        "skill": {
+          "bundle_digest": "string",
+          "current_projection_count": "int",
+          "current_projection_sha256": "string",
+          "historical_projection_count": "int",
+          "skill_revision": "string"
+        },
+        "turn": "string",
+        "typed_results": [
+          "string"
+        ],
+        "user_counts": {
+          "N": "int",
+          "U": "int"
+        }
+      },
+      {
+        "all_counts": {
+          "F": "int",
+          "N": "int",
+          "T": "int",
+          "U": "int"
+        },
+        "auxiliary": "bool",
+        "body_sha256": "string",
+        "catalog": "bool",
+        "engine": "string",
+        "event": "string",
+        "monotonic_ns": "int",
+        "phase": "string",
+        "seq": "int",
+        "skill": {
+          "bundle_digest": "null",
+          "current_projection_count": "int",
+          "current_projection_sha256": "null",
+          "historical_projection_count": "int",
+          "skill_revision": "null"
+        },
+        "turn": "string",
+        "typed_results": [],
+        "user_counts": {
+          "N": "int",
+          "U": "int"
+        }
+      }
+    ],
+    "wire_sha256": "string"
+  },
+  "codex-runtime-32480.json": {
+    "consumer_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origins": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "codex-runtime-36586.json": {
+    "consumer_pid": "int",
+    "launch_hashes": {
+      "asar": "string",
+      "host": "string",
+      "sidecar": "string",
+      "wheel": "string"
+    },
+    "launch_input_sha256": "string",
+    "launch_main_pid": "int",
+    "main_pid": "int",
+    "manifest_digest": "string",
+    "origins": {
+      "runtime_protocol_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "sqlite_v2_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      },
+      "unchain_file": {
+        "normalized": "string",
+        "original_utf8_sha256": "string"
+      }
+    },
+    "runtime_input_sha256": "string"
+  },
+  "codex-settled.json": {
+    "barrier": "int",
+    "cold_exit_sha256": "string",
+    "effect_count": "int",
+    "effect_sha256": "string",
+    "events": [
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ],
+    "first_N_request": "int",
+    "joins": [
+      {
+        "binding_sha256": "string",
+        "receipt_status": "string",
+        "rid_sha256": "string"
+      },
+      {
+        "binding_sha256": "string",
+        "receipt_status": "string",
+        "rid_sha256": "string"
+      }
+    ],
+    "main_and_consumer_pids": [
+      [
+        "int",
+        "int"
+      ],
+      [
+        "int",
+        "int"
+      ]
+    ],
+    "native_sid_sha256": "string",
+    "skill": {
+      "bundle_digest": "string",
+      "current_projection_sha256": "string",
+      "skill_revision": "string"
+    },
+    "skill_file_sha256": "string",
+    "wire_rows": "int",
+    "wire_sha256": "string"
+  },
+  "codex-skill-initial-consumer.json": {
+    "actual_native_sha256": "string",
+    "launch_sha256": "string",
+    "live_full_manifest_object_observed": "bool",
+    "main_pid": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "compiled_equal_options": [
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      }
+    },
+    "observed_digest": "string",
+    "r2_source": "string",
+    "runtime_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "codex-skill-recovery-consumer.json": {
+    "actual_native_sha256": "string",
+    "launch_sha256": "string",
+    "live_full_manifest_object_observed": "bool",
+    "main_pid": "int",
+    "modules": {
+      "openbox_media_lifecycle": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_resources": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_supervisor": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "openbox_skill_script_worker": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_memory_v2": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_attachments": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_history": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_openbox_tools": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "route_skills": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.persistence.sqlite_v2": {
+        "compiled_equal_options": [
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.runtime.runtime_protocol": {
+        "compiled_equal_options": [
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      },
+      "unchain.tools.execution": {
+        "compiled_equal_options": [
+          "int",
+          "int",
+          "int"
+        ],
+        "origin_suffix": "string",
+        "source_sha256": "string"
+      }
+    },
+    "observed_digest": "string",
+    "r2_source": "string",
+    "runtime_sha256": "string",
+    "sidecar_pid": "int"
+  },
+  "codex-stale.json": {
+    "effect_sha256": "string",
+    "events": [
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "seq": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ],
+    "failure_text_omitted": "bool",
+    "mutation_receipt_sha256": "string",
+    "original_skill_choice_preserved": "bool",
+    "restore_receipt_sha256": "string",
+    "restored_source_sha256": "string",
+    "wire_sha256": "string"
+  },
+  "crypto-manifest.json": {
+    "manifest_digest": "string",
+    "protocols": [
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      }
+    ],
+    "runtime": "string",
+    "schema": "string"
+  },
+  "mcp-manifest.json": {
+    "manifest_digest": "string",
+    "protocols": [
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      },
+      {
+        "features": [
+          "string",
+          "string",
+          "string",
+          "string",
+          "string",
+          "string"
+        ],
+        "id": "string",
+        "major": "int",
+        "minor": "int"
+      }
+    ],
+    "runtime": "string",
+    "schema": "string"
+  },
+  "private-visual-hash-index.json": {
+    "note": "string",
+    "records": [
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      },
+      {
+        "bytes": "int",
+        "distribution": "string",
+        "ordinal": "int",
+        "sha256": "string",
+        "type": "string"
+      }
+    ]
+  },
+  "stale-refusal-comparison.json": {
+    "claude_effect_unchanged_sha256": "string",
+    "claude_wire_unchanged_sha256": "string",
+    "codex_effect_unchanged_sha256": "string",
+    "codex_wire_unchanged_sha256": "string",
+    "refusal_text_utf8_sha256": "string",
+    "same_refusal_text": "bool"
+  },
+  "wheel-evidence.json": {
+    "artifact": {
+      "name": "string",
+      "sha256": "string",
+      "size_bytes": "int"
+    },
+    "runtime_manifest": {
+      "manifest_digest": "string",
+      "protocols": [
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        },
+        {
+          "features": [
+            "string",
+            "string",
+            "string",
+            "string",
+            "string",
+            "string"
+          ],
+          "id": "string",
+          "major": "int",
+          "minor": "int"
+        }
+      ],
+      "runtime": "string",
+      "schema": "string"
+    },
+    "source": {
+      "dirty": "bool",
+      "revision": "string"
+    }
+  }
+}

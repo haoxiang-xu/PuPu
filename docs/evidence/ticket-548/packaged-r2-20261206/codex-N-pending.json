@@ -1,0 +1,68 @@
+{
+  "effect_sha256": "463b971e5961cbb2224c10708cc89b77702037479cbc177a4c23e1b11269aa5d",
+  "effects": 1,
+  "events": [
+    [
+      1,
+      "user.message",
+      "3832b98c8a6fe388958ef3b54d026a7cfcc1406e2b05063ce4b3f997dd8a2f12"
+    ],
+    [
+      2,
+      "openbox.skill.prepared",
+      "14832d795ed399b243cae772772fca941cd88fc9d4dda807fede45acb1084282"
+    ],
+    [
+      3,
+      "host.started",
+      "4a7b04ea89667992030228167d2ab0141aa894b370896db02d3a9bc5f3628146"
+    ],
+    [
+      4,
+      "tool.approval",
+      "e0b09cdf036ef12b9d1c1b8ce4af29fa847ed13ef681318a0c9e49ecb7d61438"
+    ],
+    [
+      5,
+      "tool.decision",
+      "0f3beea699f9a849b7fd81f77a5b7ab3b823ac3b84e24eaa63137e29e3bf108c"
+    ],
+    [
+      6,
+      "openbox.tool.call",
+      "f80be9f7574af3b462ba0e7c96c0573e7591af404002f90abf66456d13b42f8d"
+    ],
+    [
+      7,
+      "openbox.tool.result",
+      "0e869b52ec40ae172f32c6c5f7351aba0ea1b21613a1860ff4f6f8ee48009940"
+    ],
+    [
+      8,
+      "assistant.message",
+      "f23a41e1661d3e8622b2052e06cd3f582df914226e5c2347dcdce7e67c89109e"
+    ],
+    [
+      9,
+      "user.message",
+      "1bacc59b99896b7ca4e11d2d2a8744fa4b121d0b43ebda2ca0fb3c83894f47f5"
+    ],
+    [
+      10,
+      "openbox.skill.prepared",
+      "25035a69e8bf515be8569bdd885441c00b718fd91b3949123614d2bd32b5a248"
+    ],
+    [
+      11,
+      "host.started",
+      "4b54f378a287ffe35b836484feca00c2b842603870321cd592918a2f397733a8"
+    ],
+    [
+      12,
+      "tool.approval",
+      "1880bc865c86f1ccec55551e7e13932c24b3a72447e67f4f7cd4a4e1f112a885"
+    ]
+  ],
+  "wire_count": 7,
+  "wire_sha256": "be7ce349285fdbd0cd72c12851c3dea98c03d26c2524cfdb73078013566634c9"
+}

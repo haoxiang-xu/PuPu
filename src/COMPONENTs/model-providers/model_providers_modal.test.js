@@ -287,3 +287,26 @@ describe("ModelProvidersModal shell", () => {
     expect(readCustomProviders).not.toHaveBeenCalled();
   });
 });
+
+/* ── Paired agents live in Teams, not here (#484) ──────────────────────── */
+
+describe("Model Providers — no agents (#484)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  test("paired agents are not listed: their contact pages are in Teams", async () => {
+    const listAgents = jest.fn(async () => ({
+      agents: [{ agent_id: "agt_c", display_name: "Codex", connected: true, rooms: [] }],
+      twins: [],
+      skill_version: 4,
+    }));
+    window.roomAPI = { listRooms: async () => ({ rooms: [] }), listAgents };
+    renderModal();
+    await flushLazy();
+    expect(screen.queryByTestId("provider-rail-row-agent:agt_c")).toBeNull();
+    expect(screen.queryByText("model_providers.page.rail_agents")).toBeNull();
+    expect(screen.queryByTestId("agent-pane")).toBeNull();
+    expect(listAgents).not.toHaveBeenCalled();
+  });
+});

@@ -192,6 +192,12 @@ export default function AgentExplorer({
      parent's unsaved frame, so the list and its actions sit out (the search
      and the way back stay usable). */
   locked = false,
+  /* The Agent Builder home (#484) shows the same library: told what this
+     list read, and whether it can make new resources. */
+  onLibrary,
+  /* `{ kind, nonce }` from the home page's New Agent / New Workflow: a new
+     nonce starts the same naming row the list's own + does. */
+  createRequest = null,
 }) {
   const { t } = useTranslation();
   /* Docked, the side menu's own search field (which stays put while its
@@ -378,6 +384,19 @@ export default function AgentExplorer({
     [closeContextMenu, canCreate],
   );
   const handleNewWorkflow = useCallback((parentId) => handleNewAgent(parentId, "workflow"), [handleNewAgent]);
+
+  const onLibraryRef = useRef(onLibrary);
+  onLibraryRef.current = onLibrary;
+  useEffect(() => {
+    onLibraryRef.current?.({ status: library.status, items: library.items, canCreate });
+  }, [library.status, library.items, canCreate]);
+
+  const handledCreateRef = useRef(createRequest ? createRequest.nonce : null);
+  useEffect(() => {
+    if (!createRequest || createRequest.nonce === handledCreateRef.current) return;
+    handledCreateRef.current = createRequest.nonce;
+    if (!locked) handleNewAgent(null, createRequest.kind);
+  }, [createRequest, handleNewAgent, locked]);
 
   const handleConfirmNewAgent = useCallback(
     (raw) => {

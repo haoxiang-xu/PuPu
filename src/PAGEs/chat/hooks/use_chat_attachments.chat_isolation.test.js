@@ -95,6 +95,32 @@ describe("useChatAttachments async chat isolation", () => {
     window.screenshotAPI = originalScreenshotApi;
   });
 
+  test("screenshot capability follows CLI selection in the same chat", async () => {
+    window.screenshotAPI = { capture: jest.fn().mockResolvedValue({ ok: false, cancelled: true }) };
+    const setStreamError = jest.fn();
+    const setDraftAttachments = jest.fn();
+    const draftAttachments = [];
+    const { result, rerender } = renderHook(
+      ({ allowCliAttachments }) => useChatAttachments({
+        chatId: "chat-a", draftAttachments, setDraftAttachments,
+        attachmentsEnabled: true, attachmentsDisabledReason: "",
+        supportsImageAttachments: false, supportsPdfAttachments: true,
+        allowCliAttachments, setStreamError, maxAttachmentBytes: 10_000_000, maxAttachmentCount: 5,
+      }),
+      { initialProps: { allowCliAttachments: false } },
+    );
+    await act(async () => { await result.current.handleScreenshot(); });
+    expect(window.screenshotAPI.capture).not.toHaveBeenCalled();
+    expect(setStreamError).toHaveBeenCalledWith("Current model does not support image attachments.");
+    rerender({ allowCliAttachments: true });
+    await act(async () => { await result.current.handleScreenshot(); });
+    expect(window.screenshotAPI.capture).toHaveBeenCalledTimes(1);
+    rerender({ allowCliAttachments: false });
+    await act(async () => { await result.current.handleScreenshot(); });
+    expect(window.screenshotAPI.capture).toHaveBeenCalledTimes(1);
+    expect(setStreamError).toHaveBeenCalledTimes(2);
+  });
+
   test("finishing a file read after switching chats appends only to the source draft", async () => {
     const fileRead = createDeferred();
     readFileAsDataUrl.mockReturnValueOnce(fileRead.promise);

@@ -34,19 +34,24 @@ test("W0-03 GREEN: packaged sidecar smoke reuses the immutable build snapshot", 
 
 test("W1-03 GREEN: Vault prepares before CAS and decrypts only before lease execute", () => {
   const source = readRepoFile("electron/main/services/memory_vault/service.js");
-  const prepare = source.indexOf("lease = await provider.prepare({ sinkKind: row.sink_kind })");
+  const prepare = source.indexOf("const preparation = Promise.resolve(provider.prepare(");
+  const ready = source.indexOf("lease = await awaitOpenbox(preparation)", prepare);
   const claim = source.indexOf("const claimResult = db", prepare);
   const decrypt = source.indexOf("plaintext: decryptCiphertextForSink(handleRow.ciphertext)");
-  const execute = source.indexOf("const executorResult = await lease.execute({", decrypt);
+  const execute = source.indexOf("const executorResult = await awaitOpenbox(() => lease.execute({", decrypt);
 
   assert.ok(prepare >= 0, "must locate no-secret lease preparation");
+  assert.ok(ready > prepare, "must await preparation through the cancellation barrier");
+  assert.doesNotMatch(source.slice(prepare, ready), /plaintext|decryptCiphertextForSink|\bsecrets\b/);
   assert.ok(claim >= 0, "must locate the durable execution CAS");
   assert.ok(decrypt >= 0, "must locate Vault decryption");
   assert.ok(execute >= 0, "must locate the prepared lease invocation");
   assert.ok(
-    prepare < claim && claim < decrypt && decrypt < execute,
+    ready < claim && claim < decrypt && decrypt < execute,
     "required order is prepare -> CAS -> decrypt -> lease.execute",
   );
+  assert.match(source.slice(ready, claim), /openboxAbort\?\.signal\.aborted/);
+  assert.match(source.slice(claim, decrypt), /openboxAbort\.signal\.aborted/);
   assert.doesNotMatch(source, /const executorResult = await executor\(/);
 });
 

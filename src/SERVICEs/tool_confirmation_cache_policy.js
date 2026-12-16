@@ -13,6 +13,7 @@ export const isComputerToolConfirmation = (toolkitId, toolName) =>
     normalizeIdentityPart(toolName) === COMPUTER_TOOL_NAME);
 
 export const isToolConfirmationCacheable = (toolkitId, toolName) =>
+  normalizeIdentityPart(toolkitId) !== "openbox.offline" &&
   !isComputerToolConfirmation(toolkitId, toolName);
 
 export const shouldCacheToolConfirmationDecision = ({

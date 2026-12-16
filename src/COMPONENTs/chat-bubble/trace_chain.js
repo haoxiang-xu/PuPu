@@ -961,7 +961,9 @@ const TraceChain = ({
   const handleInteractSubmit = useCallback(
     (confirmationId, interactType, responseData) => {
       if (typeof onToolConfirmationDecision !== "function") return;
-      if (CONFIRMATION_DECISION_INTERACT_TYPES.has(interactType)) {
+      if (interactType === "openbox_question") {
+        onToolConfirmationDecision({ confirmationId, questionResponse: responseData });
+      } else if (CONFIRMATION_DECISION_INTERACT_TYPES.has(interactType)) {
         onToolConfirmationDecision({
           confirmationId,
           approved: responseData?.approved ?? false,

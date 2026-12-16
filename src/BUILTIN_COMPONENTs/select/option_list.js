@@ -167,6 +167,7 @@ export const OptionItem = ({
         </span>
         {hasDescription && (
           <span
+            title={option.descriptionTitle}
             style={{
               display: "block",
               fontFamily,

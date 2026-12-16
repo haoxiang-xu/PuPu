@@ -261,6 +261,37 @@ describe("ChatInterface stop flow", () => {
     });
   };
 
+  test('passes the actual fixture capability status to the existing model picker', async () => {
+    window.openboxOfflineAPI = {status:jest.fn(async()=>({enabled:true,engines:[{id:'codex',installed:true,version:'2.12.1'},{id:'claude',installed:true,version:'0.113.0'}],pupu_tools:true,pupu_tool_execution:2,fixture_engines:{schema:'openbox.fixture-engines.v1',ids:['codex','claude']},pupu_tools_multiturn:true,pupu_tools_cancel:1,skill_enabled:true})),history:jest.fn(async({chatId})=>({schema:'openbox.history.page.v1',chat_id:chatId,events:[]})),request:jest.fn()};
+    try { renderChat(); await waitFor(()=>expect(lastChatInputProps?.modelCatalog?.cliEngines?.map(x=>[x.id,x.fixture])).toEqual([['codex',true],['claude',true]])); }
+    finally {delete window.openboxOfflineAPI;}
+  });
+
+  test("new chat CLI model tags select and pin the authenticated native model", async () => {
+    window.openboxOfflineAPI = {
+      status: jest.fn(async () => ({ enabled: true, service: "official", engines: [{ id: "codex", installed: true }, { id: "claude", installed: true }] })),
+      inspect: jest.fn(async engine => engine === "codex"
+        ? { auth: "authenticated", metadata_status: "available", model_options: [{ id: "gpt/6:pro", name: "GPT 6" }] }
+        : { auth: "unauthenticated", metadata_status: "unavailable", model_options: [{ id: "should-not-show", name: "Hidden" }] }),
+      history: jest.fn(async ({ chatId }) => ({ schema: "openbox.history.page.v1", chat_id: chatId, events: [] })),
+      request: jest.fn(),
+    };
+    try {
+      renderChat();
+      const tag = await screen.findByText("Codex · GPT 6");
+      expect(screen.queryByText("Claude Code CLI · Hidden")).toBeNull();
+      fireEvent.click(tag);
+      await waitFor(() => expect(lastChatInputProps?.selectedModelId).toBe("openbox-model:codex:gpt%2F6%3Apro"));
+      const chip = tag.closest("button");
+      expect(chip).toHaveStyle({ fontWeight: "500" });
+      fireEvent.click(screen.getByLabelText("Pin model"));
+      expect(JSON.parse(window.localStorage.getItem("new_chat_model_chip_pins")).pinned).toEqual(["openbox-model:codex:gpt%2F6%3Apro"]);
+      expect(window.openboxOfflineAPI.request).not.toHaveBeenCalled();
+    } finally {
+      delete window.openboxOfflineAPI;
+    }
+  });
+
   const installTestCommandBridge = () => {
     const handlers = new Map();
     window.__pupuTestBridge = {

@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { readWorkspaces } from "../../settings/runtime";
+import { subscribeSettings } from "../../../SERVICEs/settings_repository";
 import { build_workspace_options } from "../utils/build_workspace_options";
 
 /**
@@ -11,7 +12,12 @@ const useChatInputWorkspaces = () => {
   const [workspaces, setWorkspaces] = useState([]);
 
   useEffect(() => {
-    setWorkspaces(readWorkspaces());
+    const refresh = () => setWorkspaces(readWorkspaces());
+    const unsubscribe = subscribeSettings(({ namespace }) => {
+      if (namespace === "runtime") refresh();
+    });
+    refresh();
+    return unsubscribe;
   }, []);
 
   const workspaceOptions = useMemo(

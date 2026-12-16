@@ -110,6 +110,36 @@ const CHANNELS = Object.freeze({
     QUERY: "run-bundle-storage:query",
     CLEAR: "run-bundle-storage:clear",
   }),
+  ROOM: Object.freeze({
+    // Multi-participant rooms (#556). A separate authority (rooms.db) from
+    // CHAT_STORAGE: the renderer acts only as the room owner, and every
+    // payload is a CLOSED "pupu.room.v1" envelope validated in Main. No
+    // channel ever returns a connector credential.
+    LIST_ROOMS: "room:list-rooms",
+    CREATE_ROOM: "room:create-room",
+    RENAME_ROOM: "room:rename-room",
+    DELETE_ROOM: "room:delete-room",
+    LIST_MEMBERS: "room:list-members",
+    ADD_MEMBER: "room:add-member",
+    UPDATE_MEMBER: "room:update-member",
+    REMOVE_MEMBER: "room:remove-member",
+    REVOKE_MEMBER_ACCESS: "room:revoke-member-access",
+    ISSUE_INVITE: "room:issue-invite",
+    LIST_INVITES: "room:list-invites",
+    REVOKE_INVITE: "room:revoke-invite",
+    POST_MESSAGE: "room:post-message",
+    READ_EVENTS: "room:read-events",
+    REACT: "room:react",
+    LIST_TYPING: "room:list-typing",
+    GET_BRIDGE_STATUS: "room:get-bridge-status",
+    SET_BRIDGE_ENABLED: "room:set-bridge-enabled",
+    // Agent accounts (#556): paired once, seated in any room.
+    LIST_AGENTS: "room:list-agents",
+    ADD_AGENT_TO_ROOM: "room:add-agent-to-room",
+    UPDATE_AGENT: "room:update-agent",
+    REVOKE_AGENT: "room:revoke-agent",
+    MERGE_AGENTS: "room:merge-agents",
+  }),
   MEMORY_VAULT: Object.freeze({
     // Memory V2 P0 vault control plane. Storage / opaque handle / descriptor /
     // grant ONLY. DEPOSIT is the single channel that may carry plaintext and

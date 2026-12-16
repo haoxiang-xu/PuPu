@@ -1,12 +1,13 @@
 import React from "react";
 import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import RecipesPage from "./recipes_page";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
 import { api } from "../../../SERVICEs/api";
 import { new_agent_document } from "./recipes_page/skeleton_graph_edits";
 import { RESOURCE_RESULT_KEYS } from "./recipes_page/skeleton_resource_capture";
 import { openAddNode } from "./recipes_page/skeleton_canvas_test_helpers";
+import { requestAgentsHome } from "../../../SERVICEs/agents_home";
 
 /* Docked: in the Agents workspace the agent list lives in the side menu's
  * Agents pane, not floating over the canvas. The real page and explorer,
@@ -79,6 +80,30 @@ test("a docked list renders into the side menu slot and nothing floats over the 
 
   fireEvent.click(await within(docked).findByText("Planner"));
   await screen.findByTestId("skeleton-node-start");
+  slot.remove();
+});
+
+test("docked, the builder lands on its home page; a card opens, and the Agent Builder crumb comes back home (#484)", async () => {
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  showDocked(slot);
+
+  const home = await screen.findByTestId("agent-builder-home");
+  const card = await within(home).findByTestId(`agent-builder-home-card-${ID}`);
+  expect(within(card).getByText("Planner")).toBeInTheDocument();
+  expect(screen.queryByTestId("skeleton-node-start")).toBeNull();
+
+  fireEvent.click(card);
+  await screen.findByTestId("skeleton-node-start");
+  expect(screen.queryByTestId("agent-builder-home")).toBeNull();
+
+  act(() => requestAgentsHome());
+  await screen.findByTestId("agent-builder-home");
+  expect(screen.queryByTestId("skeleton-node-start")).toBeNull();
+
+  /* The New Agent tile starts the same inline naming row as the list's menu. */
+  fireEvent.click(screen.getByTestId("agent-builder-home-new-agent"));
+  expect(within(slot).getByRole("textbox")).toBeInTheDocument();
   slot.remove();
 });
 

@@ -1,0 +1,299 @@
+{
+  "records": [
+    {
+      "input": "<ARCHIVE>/qa-harness/input-manifest.json",
+      "input_sha256": "195fbe15dbc90034bfab1b9899005445b1de78d510b0141e58cbd05b25c42783",
+      "output": "candidate.json",
+      "output_sha256": "eadc9f671abfa5001cbd2ad976543a2b50a29329afb0229bd29cfce948c5c211",
+      "transformation": "explicit artifact identity keys; application path omitted"
+    },
+    {
+      "input": "<ARCHIVE>/packaged-crypto-proof.json",
+      "input_sha256": "504e4e950bb9da4a0623a826cf240f15a6335e55de93ff47549344c1cc55e403",
+      "output": "crypto-proof-manifest.json",
+      "output_sha256": "a7451c9752375dbe7ba6b6d085adccb917b3b4aad3ffa323da20446babca4491",
+      "transformation": "extract complete separately executed packaged-proof runtime manifest object with identical values; reformat JSON and omit wrapper paths"
+    },
+    {
+      "input": "<ARCHIVE>/packaged-mcp-proof.json",
+      "input_sha256": "1d66899a10d3f4afaa7c7c322050927bdf2956408c7f17be60726770b854915d",
+      "output": "mcp-proof-manifest.json",
+      "output_sha256": "a7451c9752375dbe7ba6b6d085adccb917b3b4aad3ffa323da20446babca4491",
+      "transformation": "extract complete separately executed packaged-proof runtime manifest object with identical values; reformat JSON and omit wrapper paths"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-b-codex-cold-join.json",
+      "input_sha256": "be47fe35d4c9947469d45b4a7778098cfd5729e75d94e594cfa4d2cf1bb35b0f",
+      "output": "case-b.json",
+      "output_sha256": "bd0052b9f5d178cc6fe94fdeeb135a5ac7df26ebc826104c096cf413b3671ea7",
+      "transformation": "explicit synthetic identity, decision, receipt, canonical event and process projections; no config or payload"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-d-claude-cold-join.json",
+      "input_sha256": "831d750e3ee2a73d96e848b75b1dee70f08324f1be541dcf577a63a617e9360e",
+      "output": "case-d.json",
+      "output_sha256": "79bc9990c78e7b4d8cdfe607a6f284b0d125bf06149317bc2d5df0a2f50e1cfa",
+      "transformation": "explicit synthetic identity, decision, receipt, canonical event and process projections; no config or payload"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-c-claude-N-divergence.json",
+      "input_sha256": "fd915c0b2496cf5a866dd684e641b8d861688700ef628d9e77981fffdb347de1",
+      "output": "case-c-divergence.json",
+      "output_sha256": "d1de313d998e77242e4aa8f55cf2e4e2344d56528da90fe8751c03c71a0f2b8d",
+      "transformation": "closed divergent outcome and canonical hash observations; no actor assumed"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-d-claude-pending-settled-link.json",
+      "input_sha256": "cf3299bae03cc1f9279f3e52d0b348275a2b666b36cf49fb0154ced8aa0a38bd",
+      "output": "case-d-pending-settled.json",
+      "output_sha256": "586c65ae2a170c19393f11e679f73c01f4710290f32e56025fd6f190610cf797",
+      "transformation": "exact public-safe pending/settled receipt join"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-d-claude-pending-provenance.json",
+      "input_sha256": "eb49293bccd286e53863fac2b3a61f34e442083c20413096878ebb88b5760313",
+      "output": "case-d-pending.json",
+      "output_sha256": "dc72be7dc76b597ac600da92355e82dd9310e2be93885938f25aa16dc5f639e5",
+      "transformation": "pending live consumer, canonical and wire fingerprints only"
+    },
+    {
+      "input": "<ARCHIVE>/sol-tools-a-start-bytecode.json",
+      "input_sha256": "071e9a24a021d10cf2314655d2c75c7eab6f3b409909109b473dcbe06f75b873",
+      "output": "case-a-live-provenance.json",
+      "output_sha256": "ff261f847e4202eca9d7be5f36ff1dd9e91ce07434e141348aa33b6c295adfb5",
+      "transformation": "full relative virtual module map and input hashes; live getter reports digest/origins, not full manifest"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-c-claude-pre-cold.json",
+      "input_sha256": "a6a9e12fad0a4c2e42e861194c8772fcef8b2f6bfb910fe173fab465f92b73bc",
+      "output": "case-c-pre.json",
+      "output_sha256": "667a8b8bed61b672e2853e3a8a320506904cc14779e901504ac02a1bdce66aee",
+      "transformation": "allowlisted provenance, canonical rows and bytecode source mappings; normalize origins and omit raw paths"
+    },
+    {
+      "input": "<ARCHIVE>/sol-tools-a-ui-failure-state.json",
+      "input_sha256": "ea00b093175f971391a6cb71204d2bbb180b69a346958c282d4736e4b8f2ba72",
+      "output": "case-a-counts.json",
+      "output_sha256": "bdbcf991bc0510873d715d223179a489ce6c7b1e8a943fd908faa10bd6dd5f71",
+      "transformation": "counts only; exclude databases and text"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-b/logs/requests.jsonl",
+      "input_sha256": "7b80783f53bc1bd987c73be18bb03776535a35db55635bada4d6dad4088033a3",
+      "output": "case-b-wire.jsonl",
+      "output_sha256": "7b80783f53bc1bd987c73be18bb03776535a35db55635bada4d6dad4088033a3",
+      "transformation": "byte-identical synthetic fixture wire; closed schema and source joins verified"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-c/logs/requests.jsonl",
+      "input_sha256": "fd7196a0400cf73fc07d9b9ae25128e8127e5874cadbc3bab585e46513d72550",
+      "output": "case-c-wire.jsonl",
+      "output_sha256": "fd7196a0400cf73fc07d9b9ae25128e8127e5874cadbc3bab585e46513d72550",
+      "transformation": "byte-identical synthetic fixture wire; closed schema and source joins verified"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-d/logs/requests.jsonl",
+      "input_sha256": "433fbfbda3c590a65966dea44b42112fc4853870b5cdb696748b0c2f952972de",
+      "output": "case-d-wire.jsonl",
+      "output_sha256": "433fbfbda3c590a65966dea44b42112fc4853870b5cdb696748b0c2f952972de",
+      "transformation": "byte-identical synthetic fixture wire; closed schema and source joins verified"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-a-teardown.json",
+      "input_sha256": "25b73ba68d7c5f4a06580711d5fb5b7bc3c3c85f881f8fa8e4b98b99a0e32d18",
+      "output": "case-a-cleanup-1.json",
+      "output_sha256": "82b61861e5cedea1984143ca92f227fa0b20ac4228dee6164abc5243a0ac1f2c",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-b-final-app-exit.json",
+      "input_sha256": "28e9ed0f2e9fa83e1cda33a21dc696feb0de6ecb373123c3e475480c0713c626",
+      "output": "case-b-cleanup-1.json",
+      "output_sha256": "4c484fe8008e4a268d253939b086babc1cfa3ae8446ae7cc47c6d016f5f0c690",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-b-final-port-exit.json",
+      "input_sha256": "6c6be01bfdeb8921f3ad87fada6cd5dd017d89da3343f371581803f842743510",
+      "output": "case-b-cleanup-2.json",
+      "output_sha256": "00cfe4ae9192252d4cdd8ed48d4f0683e62f24a6a4306ee55f963fef3e32d05f",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-c-final-app-exit.json",
+      "input_sha256": "a10cb150a6032ffb12eaba2f98cbb1d1d4ca24301d6e7741b7f0828e2a009f8a",
+      "output": "case-c-cleanup-1.json",
+      "output_sha256": "5f676942c26b62fca2983f0be3fc2629149f6695dc3746fa2ce200190fc96614",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-c-final-teardown.json",
+      "input_sha256": "88a04be35402853702e492666a5a69566667674b16952a6abec8db45e604967e",
+      "output": "case-c-cleanup-2.json",
+      "output_sha256": "82b61861e5cedea1984143ca92f227fa0b20ac4228dee6164abc5243a0ac1f2c",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-d-final-app-exit.json",
+      "input_sha256": "f6ab0ded26326c382f125046ccfcbae7335b214b9cdfa07aaf868b20829d3d8e",
+      "output": "case-d-cleanup-1.json",
+      "output_sha256": "7bfcf49d70435c700df36704b7d2fdbcb9c09f399a277b30b00c60643de9a34b",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/qa-tools-d-final-ports.json",
+      "input_sha256": "82465bef3b0b8a5ca3950b1fea77a6dbbde7a356ad6728abdd25487c333aa90f",
+      "output": "case-d-cleanup-2.json",
+      "output_sha256": "af2cbd3c81986bb8dbf954b888b2acc46f7a4c643928a87b20fda54fd5852cd0",
+      "transformation": "boolean termination and loopback connect errno only; remove paths and port numbers"
+    },
+    {
+      "input": "<ARCHIVE>/runtime-inputs/unchain-artifact.json",
+      "input_sha256": "7b3be0a5497878853cb69732ac2caeded042f38c8db9e4f5acffd47c30048092",
+      "output": "wheel-evidence.json",
+      "output_sha256": "a3e137f8ba0716ea2fed0564367a1919702092b56af4639cad5d14bae0d16506",
+      "transformation": "exact wheel manifest and source revision; repository/ref omitted"
+    },
+    {
+      "input": "<ARCHIVE>/sol-qa-asar.json",
+      "input_sha256": "1b76b583202fda3eb4c0ab76b41324a7c8703e05675dfc3648d8e47076b6fdc4",
+      "output": "asar-verification.json",
+      "output_sha256": "6da756742ed0c82209455d18e762c8d79bd9450d95b4f994b010957fe14d6244",
+      "transformation": "header and source member hash mapping; generic files list omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-resource-freeze.json",
+      "input_sha256": "2f904c13b6628d53f03e525d495345dc09f229cbd3db1875c11d9017511d3f8b",
+      "output": "resource-freeze.json",
+      "output_sha256": "a37d11861d69122f5d9ceb98bb48527f76cae3b85826f01d78a507272d48a8d9",
+      "transformation": "relative managed resource names, hashes and modes; no contents"
+    },
+    {
+      "input": "<ARCHIVE>/packaged-crypto-proof.json",
+      "input_sha256": "504e4e950bb9da4a0623a826cf240f15a6335e55de93ff47549344c1cc55e403",
+      "output": "packaged-crypto-proof.json",
+      "output_sha256": "697c4cc08f8d07a62d010c916ac6f0cffaa0cdc0884b41d389da5ed754d2b33f",
+      "transformation": "explicit packaged proof facts; executable paths and runtime extraction paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/packaged-mcp-proof.json",
+      "input_sha256": "1d66899a10d3f4afaa7c7c322050927bdf2956408c7f17be60726770b854915d",
+      "output": "packaged-mcp-proof.json",
+      "output_sha256": "787dc23255e822cf451c75f11481d1ff420db2f10353a4cb4d9e4f150902f473",
+      "transformation": "explicit packaged proof facts; executable paths and runtime extraction paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/sol-case-tools-c-claude-recovery-identity.json",
+      "input_sha256": "7a22d5e657a6f118a771653dec65dd20555ef2ddec64745014abc0573374ad3a",
+      "output": "case-c-recovery.json",
+      "output_sha256": "2b0ad11a3fb0c4d1734d59307a8f4a264197ad926675bbcd6976e2e7a86a7da1",
+      "transformation": "recovery identity digest and safe origin suffixes only"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-a/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "72440afd5afcf61924b62fbbbd600cf107e135f7ed280f64358f97e1db0b2912",
+      "output": "case-a-runtime-88810.json",
+      "output_sha256": "e375952615c006ad339fcf9c82e4992aa5a577793a136920a4749872cece84b1",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-a/logs/<APP_RUN>/launch.json",
+      "input_sha256": "08871008016a77df16011db20b09aab327f28bbba456e554ddbed23690249a26",
+      "output": "case-a-runtime-88810.json",
+      "output_sha256": "e375952615c006ad339fcf9c82e4992aa5a577793a136920a4749872cece84b1",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-b/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "9f11308a3f341c92129da481805de44754785ee773a406c87f51f40abcccdb91",
+      "output": "case-b-runtime-3567.json",
+      "output_sha256": "89dcf9ff00109d6b9d19bfda52bcda15599ae0ea130c34d1551fcaeedc008a9b",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-b/logs/<APP_RUN>/launch.json",
+      "input_sha256": "bd7bcc62d92b5a95dd3002cc4e38236d055e5deab83520a46eec47434782e1df",
+      "output": "case-b-runtime-3567.json",
+      "output_sha256": "89dcf9ff00109d6b9d19bfda52bcda15599ae0ea130c34d1551fcaeedc008a9b",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-b/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "3a17b3fb6618dee1fa22e3f853e5861a2232efe3f5c608f9bfe8468b552c9e84",
+      "output": "case-b-runtime-5695.json",
+      "output_sha256": "35e24f983fbdcb8e25130e82664bb5c7939cc2cec08910391645c1bb70d91362",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-b/logs/<APP_RUN>/launch.json",
+      "input_sha256": "9fb975b7143ecaa6c4a7e789d3a3a7b4b37274a723a7a96e4725e7375e69b98a",
+      "output": "case-b-runtime-5695.json",
+      "output_sha256": "35e24f983fbdcb8e25130e82664bb5c7939cc2cec08910391645c1bb70d91362",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-c/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "f7aa5bdb24f8d979ca2b1ee72ad8e1f22fedc5790c10597b6c64523c13a72811",
+      "output": "case-c-runtime-6803.json",
+      "output_sha256": "fda3895858f55011a81cd6f97b107e9f423bccec90915641fdd4fdb7cb6201bd",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-c/logs/<APP_RUN>/launch.json",
+      "input_sha256": "39413bc5545c527010ae39ebcf8c0acd945916647bc0af03de2bd692ebe0ccc5",
+      "output": "case-c-runtime-6803.json",
+      "output_sha256": "fda3895858f55011a81cd6f97b107e9f423bccec90915641fdd4fdb7cb6201bd",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-c/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "f68b43a87d3a09bfdd6aedc86af08d9e7ae72ce2b2412694ed7ca286a9c23e3d",
+      "output": "case-c-runtime-6171.json",
+      "output_sha256": "5864615e4e8bde739f37e17d28919d8879c822dcbbaa0bc473273ed7468cf8fc",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-c/logs/<APP_RUN>/launch.json",
+      "input_sha256": "592d1b37234118cb7b80052d694b038792e8ccdbea1adc4097c1667f4c5aa75b",
+      "output": "case-c-runtime-6171.json",
+      "output_sha256": "5864615e4e8bde739f37e17d28919d8879c822dcbbaa0bc473273ed7468cf8fc",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-d/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "b90039a2c04030b74d8451f731bf653b0cafef9632e63b579420acf03f50fe47",
+      "output": "case-d-runtime-21215.json",
+      "output_sha256": "4c7844175173803ae4ad77682e56bf8e0b03a074dbec32b16a14f999aac7bc7f",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-d/logs/<APP_RUN>/launch.json",
+      "input_sha256": "925e096082c478def5bf64394a9117714afebdda4d5101e92ce70386f121539e",
+      "output": "case-d-runtime-21215.json",
+      "output_sha256": "4c7844175173803ae4ad77682e56bf8e0b03a074dbec32b16a14f999aac7bc7f",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-d/logs/<APP_RUN>/runtime.json",
+      "input_sha256": "6b8a878442eeac683eb0733cc11ee7119b693eb73c641f9c3d72f85e064c0c62",
+      "output": "case-d-runtime-23490.json",
+      "output_sha256": "f476fa65566ee8693a0bf8f7071deb3a8155f27e013180c9611181761de797b6",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/qa-runs/case-tools-d/logs/<APP_RUN>/launch.json",
+      "input_sha256": "972d7fa572abc0945b20c294a00edc0a25f669c54923f5243201f147bb059785",
+      "output": "case-d-runtime-23490.json",
+      "output_sha256": "f476fa65566ee8693a0bf8f7071deb3a8155f27e013180c9611181761de797b6",
+      "transformation": "select process/manifest/launcher hashes; runtime origins normalized; all argv, environment, scope, profiles and paths omitted"
+    },
+    {
+      "input": "<ARCHIVE>/sol-cli-rail.json",
+      "input_sha256": "52a7014ee404f5520542b0fa648ef4d8fa7b60185c1eb9cc092f8bfe3d42561d",
+      "output": "later-source-tests.json",
+      "output_sha256": "3219174297471e9f30111ef68fd5dca4a8f11b99470acba0563ad3c209382382",
+      "transformation": "Jest result totals only; test paths and environment omitted"
+    }
+  ],
+  "schema": "pupu548-20261206-projection-v1"
+}

@@ -36,6 +36,7 @@ export const RAIL_KIND = Object.freeze({
   OLLAMA: "ollama",
   CUSTOM: "custom",
   ADD_CUSTOM: "add_custom",
+  AGENT: "agent",
 });
 
 export const OLLAMA_RAIL_ID = "ollama";
@@ -150,6 +151,7 @@ export const buildProviderRailEntries = ({
 
   return entries;
 };
+
 
 /** True when at least one real provider is usable — the G3 welcome pane
  *  shows only while this is false. */

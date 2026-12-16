@@ -1,0 +1,101 @@
+{
+  "effect_sha256": "cc593f8c6dab1828d5d2ca67d2bface39dc588c86dffefb0cbac03960cdb3c05",
+  "events": [
+    [
+      1,
+      "user.message",
+      "6109a530dc123b91b07c514887b1de8a8e5509c2b19415e9e03d1d1c3cba1139"
+    ],
+    [
+      2,
+      "openbox.skill.prepared",
+      "fad9b7d31d338bee59a4dad86152d5f5091d3ca39e03b490519dabe33c987785"
+    ],
+    [
+      3,
+      "host.started",
+      "53d1faaaf8aadeb7d73139252a4092b5ed6e820e76cc9453d7e57884ce61fb6c"
+    ],
+    [
+      4,
+      "tool.approval",
+      "e93e6474c6cae97183a25041e55fe56987b311b77072966dbfe902676ca3ab0d"
+    ],
+    [
+      5,
+      "tool.decision",
+      "a505d3aa571aa77276f4f5d9b1a110deb905f602f2fda67f0351fed0c5dbc249"
+    ],
+    [
+      6,
+      "openbox.tool.call",
+      "b07dbbef01310494a49baa8284bf1ed744a8a81d59e9b2ce14c07aef5eeccd2b"
+    ],
+    [
+      7,
+      "openbox.tool.result",
+      "2801b77b659c234dd2fba98b673a5be850e14efb7ffba75f762ccc47a601c732"
+    ],
+    [
+      8,
+      "assistant.message",
+      "f8d4faa3beb0a223a1deef4d6eab348ec1c2f020f8400413788fdaabcaf4288c"
+    ],
+    [
+      9,
+      "user.message",
+      "a109ed71093f06fca2ce01c838c177ea3e34befc98e34b32715d21fe16b5a934"
+    ],
+    [
+      10,
+      "openbox.skill.prepared",
+      "f2d09925cef3d9f4961028bc141f590321a0f3592f8a3276951d910daf64be95"
+    ],
+    [
+      11,
+      "host.started",
+      "a17296faa65bdb2f1656e7d23404390bbfbd28885bb6799d375928522f697fc4"
+    ],
+    [
+      12,
+      "tool.approval",
+      "b6388244f1dabc4503bad62b386bb57b7dc4a4843eddba5e44ae9d72c88c7816"
+    ],
+    [
+      13,
+      "tool.decision",
+      "c705cf6ca89895705e65a2c10e46cb534ceef66a859fbbf69b74edb520a765d5"
+    ],
+    [
+      14,
+      "openbox.tool.call",
+      "48bea90fd923bd4bdef64994e1572e0b81e9deca15dba8ee4c52b39ae848d962"
+    ],
+    [
+      15,
+      "openbox.tool.result",
+      "5f32f12776e747a5952aee653dd1c09b34c6711173415d0b2b85b31750a82f43"
+    ],
+    [
+      16,
+      "assistant.message",
+      "72c08c8c23111198a2833f839c57a7792ff1dc6d8dc62c531415a950688006d3"
+    ],
+    [
+      17,
+      "user.message",
+      "ba95cf3f61507dee5c3f3421b717d49788066f3aa7ace7ebc6bc74d07aa3cc0b"
+    ],
+    [
+      18,
+      "openbox.run.failed",
+      "784538c9cf8125af8e5e30bd22090ce29859bf07ec32604601b090e91a5f319f"
+    ]
+  ],
+  "failure_text_omitted": true,
+  "mutation_receipt_sha256": "fb7e9e139241fe2933f96d4439325584f8089afa2c5bc659e11e2d60d097542b",
+  "original_skill_choice_preserved": true,
+  "restore_receipt_sha256": "fa3446f7bacbc9f97536103cf21965ca97419ea9b4312093b0c8d17c6ff5752f",
+  "restored_source_sha256": "ae72ad2aaf0ee90052c7542be6093dcb161d91bf4a8597a08999b7158cba3ffc",
+  "wire_sha256": "debde64cf487ee1caf2e6a6c32ba0b70e332ea2326c5ec6ef3f0874b71009eeb"
+}

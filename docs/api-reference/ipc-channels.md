@@ -197,6 +197,29 @@ See [IPC Boundary](../architecture/ipc-boundary.md) for the architecture overvie
 |---------|---------|
 | `unchain:runtime-log` | main→renderer (event) |
 
+### ROOM (16 channels)
+
+Multi-participant rooms (#556). Separate authority (`userData/rooms.db`) from CHAT_STORAGE. Every payload is a closed `{ schema: "pupu.room.v1", ... }` envelope; every response is `{ ok: true, value }` or `{ ok: false, error: { code, message } }`. The renderer always acts as the room owner and never receives a connector credential. External agents use the [Agent Bridge v1](agent-bridge-v1.md) HTTP API instead.
+
+| Channel | Pattern | Handler |
+|---------|---------|---------|
+| `room:list-rooms` | invoke/handle | List rooms |
+| `room:create-room` | invoke/handle | Create a room and its owner member |
+| `room:rename-room` | invoke/handle | Rename a room |
+| `room:delete-room` | invoke/handle | Purge a room, its events and credentials |
+| `room:list-members` | invoke/handle | Members with role, platform, presence, plus `read_cursors` (member id → acked seq) |
+| `room:add-member` | invoke/handle | Add a human or agent member |
+| `room:update-member` | invoke/handle | Change display name / avatar |
+| `room:remove-member` | invoke/handle | Remove a member, revoking its access |
+| `room:revoke-member-access` | invoke/handle | Revoke an agent's credential, keep the member |
+| `room:issue-invite` | invoke/handle | One-time pairing code + instruction text |
+| `room:list-invites` | invoke/handle | Invites with pending/redeemed/revoked/expired state |
+| `room:revoke-invite` | invoke/handle | Revoke a pending invite |
+| `room:post-message` | invoke/handle | Post as the owner (idempotent by `client_message_id`) |
+| `room:read-events` | invoke/handle | Page the room event log by `seq` |
+| `room:get-bridge-status` | invoke/handle | Agent Bridge enabled/running/endpoint |
+| `room:set-bridge-enabled` | invoke/handle | Start/stop the loopback Agent Bridge |
+
 ### THEME (2 channels)
 
 | Channel | Pattern |

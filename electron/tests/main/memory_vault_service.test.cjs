@@ -167,7 +167,7 @@ describeIfSqlite("memory vault service", () => {
     );
   });
 
-  test("init creates exactly the five vault tables and nothing else", () => {
+  test("init creates exactly the six vault tables and nothing else", () => {
     makeVault();
     const raw = openRawDb();
     try {
@@ -179,11 +179,19 @@ describeIfSqlite("memory vault service", () => {
         .map((row) => row.name);
       expect(tables).toEqual([
         "vault_grants",
+        "vault_openbox_policies",
         "vault_operation_receipts",
         "vault_secrets",
         "vault_use_intents",
         "vault_use_receipts",
       ]);
+      expect(raw.prepare("PRAGMA table_info(vault_openbox_policies)").all().map(
+        ({ name, type, pk }) => ({ name, type, pk }),
+      )).toEqual([{ name: "intent_id", type: "TEXT", pk: 1 }]);
+      expect(raw.prepare("PRAGMA foreign_key_list(vault_openbox_policies)").all().map(
+        ({ table, from, to, on_delete }) => ({ table, from, to, on_delete }),
+      )).toEqual([{ table: "vault_use_intents", from: "intent_id", to: "intent_id", on_delete: "CASCADE" }]);
+      expect(raw.prepare("SELECT COUNT(*) AS count FROM vault_openbox_policies").get().count).toBe(0);
     } finally {
       raw.close();
     }
@@ -1168,7 +1176,7 @@ describeIfSqlite("memory vault service", () => {
             )
             .get(),
         ).toBeDefined();
-        // Still exactly the three vault tables — no leftover scratch table.
+        // Still exactly the six vault tables — no leftover scratch table.
         expect(
           after
             .prepare(
@@ -1179,6 +1187,7 @@ describeIfSqlite("memory vault service", () => {
             .map((row) => row.name),
         ).toEqual([
           "vault_grants",
+          "vault_openbox_policies",
           "vault_operation_receipts",
           "vault_secrets",
           "vault_use_intents",

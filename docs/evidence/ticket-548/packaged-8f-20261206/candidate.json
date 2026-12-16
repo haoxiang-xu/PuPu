@@ -1,0 +1,12 @@
+{
+  "asar_sha256": "6149f0befbf3547101f9c144e78241e6475e703dd43009cbecc4b709b21b99f4",
+  "definitions_sha256": "3780fec1318310c25f773250b5e53dc8fcfe4cbf8d6fbea6a2479ddc7be80a6e",
+  "executable_sha256": "ee0d4823da4e482e9eebf84c71831c94d3be0a2e5ebbe306cd191d9ca9f8d6b9",
+  "mcp_manifest_sha256": "4be5f2d927d508c107fc1966251dd82293780183ebe20121282b4fcdabc7937d",
+  "qa_manifest_sha256": "3f4037511c3319b018ec3f463d52acfa977f061e96cb65d425bb4b9f3e8da6bb",
+  "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "schema": "pupu.548.qa-input.v1",
+  "sidecar_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+  "source_commit": "8f2a907c5922bfb0259c3796cbc2177600f4842b",
+  "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98"
+}

@@ -1,0 +1,218 @@
+{
+  "asar_sha256": "6149f0befbf3547101f9c144e78241e6475e703dd43009cbecc4b709b21b99f4",
+  "binding_sha256": "65c4eda12a97f33b79d0384de945023a294d3e16ef1bb7a86007a43e0eb7434a",
+  "canonical_prefix": [
+    {
+      "kind": "user.message",
+      "seq": 1,
+      "sha256": "b13aedf2c1a9817644e7abbb4be3ae6324f0ded52192327784bd656e1371365f"
+    },
+    {
+      "kind": "host.started",
+      "seq": 2,
+      "sha256": "5a03dcf90d06a9276928ee86433dd01711c7681c6f005d224250293251a019ec"
+    },
+    {
+      "kind": "tool.approval",
+      "seq": 3,
+      "sha256": "1341c8050860c9b3a222143f8075a8b4cbddba0eeba22ea8a48edb217907d77a"
+    },
+    {
+      "kind": "tool.decision",
+      "seq": 4,
+      "sha256": "53fda405b49476896c9cefbb9fa1f119d35721acc966756e4cef78d89c58c1a1"
+    },
+    {
+      "kind": "openbox.tool.call",
+      "seq": 5,
+      "sha256": "89ab3ef1baf7dc32a258ac2d7b0752d83b7853a070406d364f2d1efd8d3b29d5"
+    },
+    {
+      "kind": "openbox.tool.result",
+      "seq": 6,
+      "sha256": "3e89a294c02d1e33db765a6aa45de6c35d100a0c62361d307e69432e6d806a42"
+    },
+    {
+      "kind": "assistant.message",
+      "seq": 7,
+      "sha256": "1dd13aab9c85aae919dcc727a5705d8fc617c4ef676fc25ca5edd3364b17cd97"
+    }
+  ],
+  "consumer_pid": 6171,
+  "effect_sha256": "e6a59119562638ff59d004819a7ecc24644cfef6565274bbbf53a53e0a0aedae",
+  "effects": 1,
+  "first_wire_prefix_sha256": "6c2296586c9dff4b0b10920bf3db02caafea2df664bee6255d0f4d7061e03c3b",
+  "first_wire_rows": 4,
+  "fixture_pid": 6111,
+  "initial_proposal_sha256": "5ce1579b5ed0afebddd48dc30afa93a17760ccb3ddf9dbe23e02428b624cb742",
+  "main_pid": 6142,
+  "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "pre_ledger_sha256": "b9fe0b41099241610a291cedab6ef7c2d27ffa083cb865238b90c449666fab87",
+  "pyz_matches": {
+    "openbox_media_lifecycle": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/openbox_media_lifecycle.py",
+        "original_utf8_sha256": "7fbf17418359d70e4b20bf5f3bea28befed979d843341d581946085f54e37cc8"
+      },
+      "source_sha256": "72beb1fca96a5f852d526cc3828d7e8a473afcb907788380fadadc3f4f920ec1"
+    },
+    "openbox_skill_resources": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/openbox_skill_resources.py",
+        "original_utf8_sha256": "d7a5a206fe5e4e468041de37240e1eb2be4f1e33a842923c05a5bd55dec7a89f"
+      },
+      "source_sha256": "7f2a7691b1650358b158d0560602cdca39aa4e9ca5595e7f1ecef08793bfda01"
+    },
+    "openbox_skill_script_supervisor": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/openbox_skill_script_supervisor.py",
+        "original_utf8_sha256": "8fae5e7609ed9a7e9fb1e00a640bbf4c7465f056d068b73820cf4d8d6df578c2"
+      },
+      "source_sha256": "f3c7563cd4a803520923d3dbc998bda8b8ff113a8c0064dc0a5bb327f542a2a1"
+    },
+    "openbox_skill_script_worker": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/openbox_skill_script_worker.py",
+        "original_utf8_sha256": "e4c559a726f356e6ad683b6cd69d90ebe7654779d4416d1acf657503d0771e9f"
+      },
+      "source_sha256": "55cbe06b404a004e310ac9f95c90a05848c325d72dd02c778de5cfba927b7834"
+    },
+    "route_memory_v2": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/route_memory_v2.py",
+        "original_utf8_sha256": "872f7063ad513f87410f2594e07a5109cac6ba1e276807489a1651fa62d79236"
+      },
+      "source_sha256": "f4172b41920ecb05a0e94abc8aa191f422bbc616ee6b1ba566bf1317f420556a"
+    },
+    "route_openbox_attachments": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/route_openbox_attachments.py",
+        "original_utf8_sha256": "b984c8060705830a36594e927e0848fe1d222a5a5658f28a4a61a50292b61318"
+      },
+      "source_sha256": "71a7ed593ebbd65f688e393cb1926bba316794b578f0c6d7398a1aefad675dac"
+    },
+    "route_openbox_history": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/route_openbox_history.py",
+        "original_utf8_sha256": "93ca0e6ee0e7f8ea6544b2ea3c93f1c86e9c7662145b9d24eddd009b00e04b66"
+      },
+      "source_sha256": "d01ad4cfbb151d3bf4cabbd1ca1d6ea3aeee3fac5cfce218e2d7e796f23c96a1"
+    },
+    "route_openbox_tools": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/route_openbox_tools.py",
+        "original_utf8_sha256": "cf2854e434bca0cf730bd85493ab0fd0b2fbb0cc3b0f9d367748a5b4b4272242"
+      },
+      "source_sha256": "41b3492c2486f02c4b8603a93ed99708647593007758572867882428438f7483"
+    },
+    "route_skills": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/route_skills.py",
+        "original_utf8_sha256": "2b4393156b266c2aa0b5b80846bd630410d24ce5e4f578e535832b3aa7535489"
+      },
+      "source_sha256": "a04e6ec26067ffa6ff0a5263ee0ece6d0713647fa52bb596da0785f9c8c4192f"
+    },
+    "unchain": {
+      "optimize": [
+        0,
+        1,
+        2
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/__init__.py",
+        "original_utf8_sha256": "c2f0e287decd83856cba4e00e92506736825d5bf9b69d2685dd4304aea5ab088"
+      },
+      "source_sha256": "6486aa829e3ca59f575a40deb6934211ade73d6aed5a66e8760a515b5f8349ea"
+    },
+    "unchain.persistence.sqlite_v2": {
+      "optimize": [
+        0
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/persistence/sqlite_v2.py",
+        "original_utf8_sha256": "303f68f11e87b578ba2019b2c0aa1038a20bed958440b50c8b17bf58949d6d95"
+      },
+      "source_sha256": "916a678bed731175ab264fd65bb73403b3c0807656234cb7df54cc810d827900"
+    },
+    "unchain.runtime.runtime_protocol": {
+      "optimize": [
+        0,
+        1
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/runtime/runtime_protocol.py",
+        "original_utf8_sha256": "f3dd2cfc1a0580cf76ee3bb3e5dc415c74a281ef5a672d56241b1ff22c8a63ba"
+      },
+      "source_sha256": "2b5e933095f6244d68ed25b8a1bfa0ffe420185bf5d6a3b3f421c534d78b85e5"
+    },
+    "unchain.toolkits.builtin.core.coding_backend": {
+      "optimize": [
+        0
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/toolkits/builtin/core/coding_backend.py",
+        "original_utf8_sha256": "9bb83149d848a999722b11ba41462e49d9b0b95ce7918957c0d8776ad58b0822"
+      },
+      "source_sha256": "987860fd53e8ba27d70731abf19e81c1fa0725c85a28b5fc6466f4d2f0b83cc2"
+    },
+    "unchain.tools.execution": {
+      "optimize": [
+        0,
+        1,
+        2
+      ],
+      "origin": {
+        "normalized": "<EXTRACTION_ROOT>/unchain/tools/execution.py",
+        "original_utf8_sha256": "ce6b878743d6d88ac0779918f4520ab0d8c2ed2861470181015da70d1a08190d"
+      },
+      "source_sha256": "6775e1d20c45c567bd7ed385be6760f8c6ef5b23f95a44e31b44254a47e7057f"
+    }
+  },
+  "receipt_sha256": "48e39bc013218e7314535071a91404892fe586d3ec5792fb9244ff53185bc1fd",
+  "rid_sha256": "54a959a35ab3acf623a9315c64275f6f2ab7f0705c4d458c6a7c920320c9b83c",
+  "runtime_report_sha256": "f68b43a87d3a09bfdd6aedc86af08d9e7ae72ce2b2412694ed7ca286a9c23e3d",
+  "sid_sha256": "5602d107bd139ff7b5a47426bf79ae097b1eb69053641b9ec4c3158e4215c1cf",
+  "sidecar_sha256": "e97584ca04dcbcefb5dcf8b53f1eab3f6a9711c6f8789fa954880b18e4890671",
+  "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+  "worker_pids": {
+    "parent_pid": 6531,
+    "pid": 6534,
+    "process_group": 6531
+  }
+}

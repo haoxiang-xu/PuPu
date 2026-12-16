@@ -1,0 +1,67 @@
+{
+  "codex": {
+    "archives": [
+      {
+        "url": "https://registry.npmjs.org/@agentclientprotocol/codex-acp/-/codex-acp-2.12.1.tgz",
+        "sha256": "eb0823ed12856193624dd1aeaf293f4fe63d4d44ef82666a35a4567923986cce",
+        "format": "tar",
+        "files": [
+          {
+            "entry": "package/dist/index.js",
+            "path": "codex-acp-v2.12.1/dist/index.js",
+            "sha256": "df41d2b8fc9d1247c035adcaf73d639c610b579ed84dbe5e6e98f51cc2940827"
+          }
+        ]
+      },
+      {
+        "url": "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-aarch64-apple-darwin.tar.gz",
+        "sha256": "bd121f8abd6b28b3fc476da04a348e25a83e89eda19d39107f68f8e966053092",
+        "format": "tar",
+        "files": [
+          {
+            "entry": "codex-aarch64-apple-darwin",
+            "path": "codex-v0.172.0/codex-aarch64-apple-darwin",
+            "sha256": "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
+            "executable": true
+          }
+        ]
+      },
+      {
+        "url": "https://github.com/openai/codex/releases/download/rust-v0.172.0/codex-code-mode-host-aarch64-apple-darwin.tar.gz",
+        "sha256": "eab24f88e6e20c881d8c11b7f70ee220fd19a94c586ec6bcead12a20e02cb6e4",
+        "format": "tar",
+        "files": [
+          {
+            "entry": "codex-code-mode-host-aarch64-apple-darwin",
+            "path": "codex-v0.172.0/codex-code-mode-host",
+            "sha256": "0694f0e5c606a0015786cb94fb527b9526b4d892574cf5ba0e6bc7618cbc0d9d",
+            "executable": true
+          }
+        ]
+      }
+    ]
+  },
+  "claude": {
+    "archives": [
+      {
+        "url": "https://github.com/agentclientprotocol/claude-agent-acp/releases/download/v0.113.0/claude-agent-acp-darwin-arm64.zip",
+        "sha256": "68064a101b35cb4b671861270909435c083fdcd35701043394d6e376b192b482",
+        "format": "zip",
+        "files": [
+          {
+            "entry": "claude-agent-acp",
+            "path": "claude-v0.113.0/claude-agent-acp",
+            "sha256": "bf613014aa60443a256a2d8168544c02694f1015e09bbbd9c928955b331f63d9",
+            "executable": true
+          },
+          {
+            "entry": "claude",
+            "path": "claude-v0.113.0/claude",
+            "sha256": "4874591dc39bff1188921b82cbeb8a44e3a33b0f92c888b3d43639b9344101f7",
+            "executable": true
+          }
+        ]
+      }
+    ]
+  }
+}

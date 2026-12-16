@@ -1,0 +1,91 @@
+{
+  "actual_acks_suppressed": 1,
+  "actual_manifest_sha256": "sha256:8bb1c7d474eed7bd82f906ac6cd88a6b7e073a23f46319cf500ebbd6b50ff17b",
+  "actual_native_hashes": {
+    "claude_agent_acp": "bf613014aa60443a256a2d8168544c02694f1015e09bbbd9c928955b331f63d9",
+    "claude_cli": "4874591dc39bff1188921b82cbeb8a44e3a33b0f92c888b3d43639b9344101f7"
+  },
+  "approval_chain": {
+    "binding_sha256": "af5173cca61c70fb8e9f0595d3f0e9fe88356ae2cd0e1bcdcc9642de36d6e791",
+    "claim_sha256": "25d02e88cecd5e8713512b98965043b0df9c50ae35c79d42027df62ae6ad8e54",
+    "executor_call_sha256": "7f4d6965c54d37072303b14e3fb639331a5423bdc3e386310ab3b3bd01d7650f",
+    "fixture_provider_call_sha256": "af23e43cfdc779a0117c85a4663ea4263ea7eddd1bf8b8adf5b7c8a48acef0d4",
+    "host_executor_update_accepted": true,
+    "interaction_sha256": "2a674be4a71aa1ae007f4f52f99f616e6d7c5a77c3abd5d25d689c040d579dfc",
+    "original_rid_poll_state": "approval",
+    "sidecar_initial_call_state": "running",
+    "sidecar_later_same_call_poll_state": "waiting"
+  },
+  "canonical_user_event_sha256": "adf5e1205271849f9d9d55d13a35245d00988d8d74aa94f2457cbe191c405ed0",
+  "disposable_root_deleted_after_evidence": true,
+  "driver_files_sha256": {
+    "generation.cjs": "2a4ca0f0b3c08f474c92eb6f4fc30fe4f2d97daf41a9afb4d434838b9b26d708",
+    "main-fault-adapter.cjs": "9eee234cb326dd9e4242e3e7da33c30edc4b0f044f6167021d11f6cf6ead2c42",
+    "network-policy.cjs": "31410a022f29d6e4707c87f9bbbd5a59a3d3afd4e3088681bcbcf24f4084a884",
+    "network-probe.cjs": "facda7f664d1687fe9b3a7dbad3323c1251055a7ef7c30d285d2f1a2bd916834",
+    "owned-observer.cjs": "239b7ca8a6b53b475735fc0bf2f07820861a5837afb2be7c140d4b310ecb75bc",
+    "run.cjs": "7c410c957f7706197f9e5c41405893b230f91377d91297f456db045a6c05fc07"
+  },
+  "fixture_ports_both_closed": true,
+  "foreign_chat_canonical_rows": 0,
+  "frozen_source_main_modules_sha256": {
+    "cancel_coordinator.js": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469",
+    "cold_history.js": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4",
+    "managed_offline.js": "0934d9887e49fd420084396290193e6dd1f79d80a9afe96fc46cf4eaf953f929",
+    "offline.js": "bbf7c95ad29974028f2ac50e86cd08e52002ffacb693b28b197d0b3c5815046d",
+    "run_ledger.js": "513172fbac3e2cf596c1c1c67767512a131a5157a43ad1a344ef1e87924cbb5a",
+    "tools.js": "41fe4ecc67d5e8b0efcb2511476c84608bdae132535c2e5a3fe680d5015bc00a"
+  },
+  "generations": [
+    {
+      "generation_pid": 3620,
+      "host_pid": 4167,
+      "sidecar_bootloader_pid": 3631,
+      "sidecar_consumer_pid": 3649
+    },
+    {
+      "generation_pid": 4930,
+      "host_pid": 4992,
+      "sidecar_bootloader_pid": 4941,
+      "sidecar_consumer_pid": 4959
+    }
+  ],
+  "host_sha256": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+  "host_stop_both_generations": {
+    "cleanup": "confirmed",
+    "effects": "unknown",
+    "status": "cancelled"
+  },
+  "main_ledger_sha256": "710feed6f5c29ef0bebc8ba1afaa6e8d434d93f3be4c131520871b5b8ef01eda",
+  "main_ledger_state": "stop_requested",
+  "main_stop_both_generations": {
+    "cleanup": "unconfirmed",
+    "effects": "unknown",
+    "status": "unknown"
+  },
+  "native_ledger_sha256": "05ae24fb0075d943502aa14394d1912a927bd59cd8ff8bfc27b721289663bf16",
+  "native_ledger_state": "unknown",
+  "native_sid_sha256": "c9949a6ec3ab479b8f630b6f6dfdbabf33deaef267fb3ee2f929d7f7cc4ca612",
+  "original_rid_sha256": "a58f40bba1f5b7f21d47473eeed003931a02700d54a30cf2e65bd8fe5f0bc365",
+  "restart_recovery": {
+    "main_poll_state": "unknown",
+    "new_prepares_or_starts": 0,
+    "no_prior_approval_returned": true,
+    "replay_results": {
+      "changed": "OPENBOX_RUN_CONFLICT",
+      "foreign": "OPENBOX_RUN_CONFLICT",
+      "same": "OPENBOX_RUN_RECONCILE_REQUIRED"
+    }
+  },
+  "retained_wheel_sha256": "de5e53ed041c093b13952441a8e9f4962b9eea923d9ca86e63fac30e96fdcabb",
+  "sidecar_sha256": "86364a42d86b4dc96fcf5b4323f2646c05051cda3ffb0a04c4d2fa90012f4394",
+  "status": "PASS_NARROW_HEADLESS_POST_PARSED_ACK_DROP_AND_TWO_GENERATION_FENCE",
+  "wire": {
+    "after_restart_rows": 0,
+    "after_stop_rows": 0,
+    "effect_file_exists": false,
+    "title_auxiliary_requests_before_stop": 1,
+    "unique_correlated_shell_proposals": 1,
+    "unique_initial_model_requests": 1
+  }
+}
