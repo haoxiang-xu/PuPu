@@ -1,0 +1,3797 @@
+{
+  "bootstrap": {
+    "endpoint": "http://127.0.0.1:56293",
+    "generation": 1,
+    "host_pid": 44741,
+    "previous_children": [],
+    "recovered_unknown": [],
+    "refusals": [],
+    "schema": "openbox.goose_dev.bootstrap.v1",
+    "token": "00000000000000000000000000000000",
+    "workers": [
+      {
+        "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+        "environment_id": "env.python.core",
+        "pid": 44761
+      },
+      {
+        "env_rev": "sha256:6934fe295246475119e1c9b9c4a080f3e46bb8a2bc4b470aae9656a0aab3b9fc",
+        "environment_id": "env.rust.core",
+        "pid": 44762
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "contract": "goose-dev-v1",
+      "dev_profile_id": "dev-profile-s2",
+      "environments": [
+        {
+          "environment_id": "env.python.core",
+          "revision": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732"
+        },
+        {
+          "environment_id": "env.rust.core",
+          "revision": "sha256:6934fe295246475119e1c9b9c4a080f3e46bb8a2bc4b470aae9656a0aab3b9fc"
+        }
+      ],
+      "goose": {
+        "binary_sha256": "87dce2da28a0bfc5f3bba51c41469c57d2cecddc1f61da4b924ed7fceb281732",
+        "commit": "66a0e6ce7c1cbe7da735779adcbf2035144f2906",
+        "verified": true,
+        "version": "1.61.1"
+      },
+      "host": {
+        "binary_sha256": "e8b2076747c828cd0f01935d2f32f140555a74e1132042beab7430cefec12a97",
+        "commit": "unknown",
+        "version": "0.0.1"
+      },
+      "matrix": {
+        "builder_single_agent": true,
+        "chat": true
+      },
+      "real_provider": false,
+      "refusal_codes": [
+        "dev_profile_required",
+        "goose_unavailable",
+        "goose_digest_mismatch",
+        "environment_changed",
+        "provider_not_allowlisted",
+        "goose_command_prefix",
+        "developer_absent",
+        "extensions_equal_gateway",
+        "tools_all_gateway",
+        "config_matches_generated",
+        "mode_is_approve",
+        "provider_allowlisted",
+        "no_system_config",
+        "no_custom_providers",
+        "no_plugins",
+        "no_skills",
+        "no_slash_commands",
+        "budget_effective",
+        "permission_store_empty",
+        "real_provider_not_authorized",
+        "run_busy",
+        "template_syntax_unsupported"
+      ],
+      "schema": "openbox.goose_dev.capabilities.v1"
+    }
+  ],
+  "provenance": {
+    "goose_binary_sha256": "87dce2da28a0bfc5f3bba51c41469c57d2cecddc1f61da4b924ed7fceb281732",
+    "host_binary_sha256": "e8b2076747c828cd0f01935d2f32f140555a74e1132042beab7430cefec12a97",
+    "note": "Snapshots and capabilities are byte-for-byte what the Host answered (re-serialized JSON), except two redactions. Local absolute paths of the recording machine (the run's workspace and profile directories under a temp folder) are replaced by the neutral prefix /tmp/goose-dev-fixture, so no account name ships. The bootstrap token is replaced by zeros; it was a one-time loopback token of a Host that has exited. OpenBox head is the merge of PR 16 (718021b7) on claude/openbox-c1-host-baseline; cargo reported the debug Host binary fresh for that checkout (no rebuild needed: the merged tree equals the reviewed tree). The Builder actual run passed 18/18, offline (loopback fixture provider), under supervise_batch.py with cleanup confirmed_empty.",
+    "openbox_repo_head": "718021b71d67583974f7bf0e902035db08cfb4cb",
+    "producer": "OpenBox Host --dev-goose (actual process) with official Goose v1.61.1, recorded by apps/openbox-host/tests/goose_dev_builder_actual.py",
+    "repo_dirty": false,
+    "supplement": {
+      "runs_appended": 2,
+      "why": "The Builder cases cannot produce outcome_unknown or a Goose process_state of unknown. These snapshots come from the S2 actual run (no-reply case) recorded for PR 16.",
+      "producer": "apps/openbox-host/tests/goose_dev_goose_actual.py (S2, 30/30)",
+      "openbox_repo_head": "7d2a84b4e4d5e720eb18a350296e31f643cf90f3",
+      "host_binary_sha256": "e8b2076747c828cd0f01935d2f32f140555a74e1132042beab7430cefec12a97",
+      "note": "Same Host binary as the main samples (7d2a84b..718021b7 changed only docs); evidence committed in OpenBox docs/evidence/goose-522-s4/head-7d2a84b/s2.json. Selected: every S2 snapshot whose status is outcome_unknown or whose goose.process_state is unknown, unchanged."
+    }
+  },
+  "runs": [
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679621.960",
+          "approval": {
+            "approval_id": "a15131e20994bbf5693b2feafcf0632f",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679681.967",
+            "requested_at": "1796679621.967"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "read"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
+        },
+        "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679681.967",
+        "interaction_id": "a15131e20994bbf5693b2feafcf0632f",
+        "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+        "kind": "tool_approval",
+        "tool": "read"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679621.960",
+          "approval": {
+            "approval_id": "a15131e20994bbf5693b2feafcf0632f",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679681.967",
+            "requested_at": "1796679621.967"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "read"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
+        },
+        "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679681.967",
+        "interaction_id": "a15131e20994bbf5693b2feafcf0632f",
+        "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+        "kind": "tool_approval",
+        "tool": "read"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679621.960",
+          "approval": {
+            "approval_id": "a15131e20994bbf5693b2feafcf0632f",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": "1796679622.008",
+            "decision": "approved",
+            "expires_at": "1796679681.967",
+            "requested_at": "1796679621.967"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679622.012",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679622.023",
+            "result_sha256": "e8b0c19a827e37bac1d124c352234f31f6fbe7fd1c501caeaabfc2d0e43ee96b",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "read"
+        },
+        {
+          "admitted_at": "1796679622.035",
+          "approval": {
+            "approval_id": "046363ffe0097047797e576ec6f0ea40",
+            "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679682.039",
+            "requested_at": "1796679622.039"
+          },
+          "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_1_0",
+          "invocation_id": "2fd6e8a0165de79d03da79139d0ad328",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "copied\n",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/copy.txt"
+        },
+        "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679682.039",
+        "interaction_id": "046363ffe0097047797e576ec6f0ea40",
+        "invocation_id": "2fd6e8a0165de79d03da79139d0ad328",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679621.960",
+          "approval": {
+            "approval_id": "a15131e20994bbf5693b2feafcf0632f",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": "1796679622.008",
+            "decision": "approved",
+            "expires_at": "1796679681.967",
+            "requested_at": "1796679621.967"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679622.012",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679622.023",
+            "result_sha256": "e8b0c19a827e37bac1d124c352234f31f6fbe7fd1c501caeaabfc2d0e43ee96b",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "read"
+        },
+        {
+          "admitted_at": "1796679622.035",
+          "approval": {
+            "approval_id": "046363ffe0097047797e576ec6f0ea40",
+            "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679682.039",
+            "requested_at": "1796679622.039"
+          },
+          "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_1_0",
+          "invocation_id": "2fd6e8a0165de79d03da79139d0ad328",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "copied\n",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/copy.txt"
+        },
+        "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679682.039",
+        "interaction_id": "046363ffe0097047797e576ec6f0ea40",
+        "invocation_id": "2fd6e8a0165de79d03da79139d0ad328",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "dd304d8f1255162de5dc0575d635ca93",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679621.960",
+          "approval": {
+            "approval_id": "a15131e20994bbf5693b2feafcf0632f",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": "1796679622.008",
+            "decision": "approved",
+            "expires_at": "1796679681.967",
+            "requested_at": "1796679621.967"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679622.012",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "53983fe7f81bdb4ee5d8808996b6d46a",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679622.023",
+            "result_sha256": "e8b0c19a827e37bac1d124c352234f31f6fbe7fd1c501caeaabfc2d0e43ee96b",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "read"
+        },
+        {
+          "admitted_at": "1796679622.035",
+          "approval": {
+            "approval_id": "046363ffe0097047797e576ec6f0ea40",
+            "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+            "decided_at": "1796679622.120",
+            "decision": "approved",
+            "expires_at": "1796679682.039",
+            "requested_at": "1796679622.039"
+          },
+          "arguments_sha256": "915d113d1fa2128481ee9f6bc262e6316b415267ded17c3ba00dfc68a291d289",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-1/dd304d8f1255162de5dc0575d635ca93",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679622.124",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_1_0",
+          "invocation_id": "2fd6e8a0165de79d03da79139d0ad328",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679622.136",
+            "result_sha256": "0b398f897a872f4c1a2bf8a5f4827325672bd850289ca1a498ddd30e4357c45c",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Read /tmp/goose-dev-fixture/workspace/README.md and write the word copied into /tmp/goose-dev-fixture/workspace/notes/copy.txt.\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "Done: notes/copy.txt is written."
+        }
+      ],
+      "output": {
+        "message": "Done: notes/copy.txt is written."
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-1",
+      "run_id": "brun-builder-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "bde0f0e97aadeeb6000290593b55ef08",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"write a file I will deny\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-2",
+      "run_id": "brun-builder-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "bde0f0e97aadeeb6000290593b55ef08",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"write a file I will deny\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-2",
+      "run_id": "brun-builder-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "bde0f0e97aadeeb6000290593b55ef08",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_3"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679622.252",
+          "approval": {
+            "approval_id": "9769c174ef63ca109673655f597bdd8c",
+            "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679682.257",
+            "requested_at": "1796679622.257"
+          },
+          "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-2/bde0f0e97aadeeb6000290593b55ef08",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_3_0",
+          "invocation_id": "084152472479d5553dd50f019448c885",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"write a file I will deny\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "x",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/denied.txt"
+        },
+        "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679682.257",
+        "interaction_id": "9769c174ef63ca109673655f597bdd8c",
+        "invocation_id": "084152472479d5553dd50f019448c885",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-2",
+      "run_id": "brun-builder-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "bde0f0e97aadeeb6000290593b55ef08",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_3"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679622.252",
+          "approval": {
+            "approval_id": "9769c174ef63ca109673655f597bdd8c",
+            "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679682.257",
+            "requested_at": "1796679622.257"
+          },
+          "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-2/bde0f0e97aadeeb6000290593b55ef08",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_3_0",
+          "invocation_id": "084152472479d5553dd50f019448c885",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"write a file I will deny\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "x",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/denied.txt"
+        },
+        "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679682.257",
+        "interaction_id": "9769c174ef63ca109673655f597bdd8c",
+        "invocation_id": "084152472479d5553dd50f019448c885",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-2",
+      "run_id": "brun-builder-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "bde0f0e97aadeeb6000290593b55ef08",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_3"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679622.252",
+          "approval": {
+            "approval_id": "9769c174ef63ca109673655f597bdd8c",
+            "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+            "decided_at": "1796679622.354",
+            "decision": "denied",
+            "expires_at": "1796679682.257",
+            "requested_at": "1796679622.257"
+          },
+          "arguments_sha256": "da9b7391826f05b97c7265d41646f2bba90603096c5b5b98b1ee649ffcc51cb9",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder/brun-builder-2/bde0f0e97aadeeb6000290593b55ef08",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_3_0",
+          "invocation_id": "084152472479d5553dd50f019448c885",
+          "late": false,
+          "outcome": {
+            "error": {
+              "code": "denied",
+              "message": "denied by the user"
+            },
+            "recorded_at": "1796679622.359",
+            "result_sha256": null,
+            "status": "denied"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"write a file I will deny\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "The write was denied, so nothing was written."
+        }
+      ],
+      "output": {
+        "message": "The write was denied, so nothing was written."
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-2",
+      "run_id": "brun-builder-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "84ad89ced1a765db3d4b114ff1e4726c",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_3"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"try to write\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "8844fb36d2280b17d8d861d18254f452f137776b637ab41321e9addc274f747d",
+      "refusal": null,
+      "request_id": "req-brun-builder-3",
+      "run_id": "brun-builder-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "84ad89ced1a765db3d4b114ff1e4726c",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_3"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"try to write\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "8844fb36d2280b17d8d861d18254f452f137776b637ab41321e9addc274f747d",
+      "refusal": null,
+      "request_id": "req-brun-builder-3",
+      "run_id": "brun-builder-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "84ad89ced1a765db3d4b114ff1e4726c",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_4"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"try to write\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "fixture: tool write not offered exactly once; offered ['load_skill', 'openbox__read']"
+        }
+      ],
+      "output": {
+        "message": "fixture: tool write not offered exactly once; offered ['load_skill', 'openbox__read']"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "8844fb36d2280b17d8d861d18254f452f137776b637ab41321e9addc274f747d",
+      "refusal": null,
+      "request_id": "req-brun-builder-3",
+      "run_id": "brun-builder-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "a27131b70a5eb8eddb0558eb04c2326b",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_4"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"A {{#}} {{ 7*7 }} {% raw %} B\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-4",
+      "run_id": "brun-builder-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "a27131b70a5eb8eddb0558eb04c2326b",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_4"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"A {{#}} {{ 7*7 }} {% raw %} B\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-4",
+      "run_id": "brun-builder-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "a27131b70a5eb8eddb0558eb04c2326b",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_5"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"A {{#}} {{ 7*7 }} {% raw %} B\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "write is not available"
+        }
+      ],
+      "output": {
+        "message": "write is not available"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-4",
+      "run_id": "brun-builder-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "802832d22d85bbfa1f34b2f6d92dd8e3",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_5"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "A {{#}} {{ 7*7 }} {% raw %} B"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-5",
+      "run_id": "run-builder-5",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "802832d22d85bbfa1f34b2f6d92dd8e3",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_5"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "A {{#}} {{ 7*7 }} {% raw %} B"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-5",
+      "run_id": "run-builder-5",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "802832d22d85bbfa1f34b2f6d92dd8e3",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_6"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "A {{#}} {{ 7*7 }} {% raw %} B"
+        },
+        {
+          "role": "assistant",
+          "text": "ok"
+        }
+      ],
+      "output": {
+        "message": "ok"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-5",
+      "run_id": "run-builder-5",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "cb9115c3b9b1b817aeda0fdf6e9b3808",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_6"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hello after builder runs"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-6",
+      "run_id": "run-builder-6",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "cb9115c3b9b1b817aeda0fdf6e9b3808",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hello after builder runs"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-6",
+      "run_id": "run-builder-6",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "running"
+    },
+    {
+      "attempt_id": "cb9115c3b9b1b817aeda0fdf6e9b3808",
+      "goose": {
+        "pid": 44806,
+        "process_group": 44806,
+        "process_state": "running",
+        "session_id": "20261207_6"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hello after builder runs"
+        },
+        {
+          "role": "assistant",
+          "text": "ok"
+        }
+      ],
+      "output": {
+        "message": "ok"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-6",
+      "run_id": "run-builder-6",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "620fe30650a5e95d52b9ea9af62eb71d",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "tool_unavailable",
+        "detail": "mcp.workspace.filesystem/write"
+      },
+      "request_id": "req-brun-builder-refusals-1",
+      "run_id": "brun-builder-refusals-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "620fe30650a5e95d52b9ea9af62eb71d",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "tool_unavailable",
+        "detail": "mcp.workspace.filesystem/write"
+      },
+      "request_id": "req-brun-builder-refusals-1",
+      "run_id": "brun-builder-refusals-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "c6cb9719a331c9c5493c6fc7b1287204",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "kernel_not_upgraded",
+        "detail": "Agent node has no configured kernel"
+      },
+      "request_id": "req-brun-builder-refusals-2",
+      "run_id": "brun-builder-refusals-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "c6cb9719a331c9c5493c6fc7b1287204",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "kernel_not_upgraded",
+        "detail": "Agent node has no configured kernel"
+      },
+      "request_id": "req-brun-builder-refusals-2",
+      "run_id": "brun-builder-refusals-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "c2d33c82d066af48a4d21ab339c96f94",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "tool_unavailable",
+        "detail": "core/shell, core/lsp"
+      },
+      "request_id": "req-brun-builder-refusals-3",
+      "run_id": "brun-builder-refusals-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "c2d33c82d066af48a4d21ab339c96f94",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "tool_unavailable",
+        "detail": "core/shell, core/lsp"
+      },
+      "request_id": "req-brun-builder-refusals-3",
+      "run_id": "brun-builder-refusals-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "901c20e252d6c73adc69d64fda2e45db",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "context_required",
+        "detail": "a required context input has no Goose equivalent"
+      },
+      "request_id": "req-brun-builder-refusals-4",
+      "run_id": "brun-builder-refusals-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "901c20e252d6c73adc69d64fda2e45db",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "context_required",
+        "detail": "a required context input has no Goose equivalent"
+      },
+      "request_id": "req-brun-builder-refusals-4",
+      "run_id": "brun-builder-refusals-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "54c690e18f9385be0021b309e501ccfd",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "subagent_pool_unsupported",
+        "detail": "pool"
+      },
+      "request_id": "req-brun-builder-refusals-5",
+      "run_id": "brun-builder-refusals-5",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "54c690e18f9385be0021b309e501ccfd",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "subagent_pool_unsupported",
+        "detail": "pool"
+      },
+      "request_id": "req-brun-builder-refusals-5",
+      "run_id": "brun-builder-refusals-5",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "6a1317eafed31c58d9eec9db0cf3d6c8",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "hooks_pool_unsupported",
+        "detail": "hooks"
+      },
+      "request_id": "req-brun-builder-refusals-6",
+      "run_id": "brun-builder-refusals-6",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "6a1317eafed31c58d9eec9db0cf3d6c8",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "hooks_pool_unsupported",
+        "detail": "hooks"
+      },
+      "request_id": "req-brun-builder-refusals-6",
+      "run_id": "brun-builder-refusals-6",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "42a4342ddb2fd1f73854bfe878a865f9",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "code"
+      },
+      "request_id": "req-brun-builder-refusals-7",
+      "run_id": "brun-builder-refusals-7",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "42a4342ddb2fd1f73854bfe878a865f9",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "code"
+      },
+      "request_id": "req-brun-builder-refusals-7",
+      "run_id": "brun-builder-refusals-7",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "430458a4312cb82b198e0a73a3976e89",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "multiple_agent_nodes",
+        "detail": "2 Agent nodes"
+      },
+      "request_id": "req-brun-builder-refusals-8",
+      "run_id": "brun-builder-refusals-8",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "430458a4312cb82b198e0a73a3976e89",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "multiple_agent_nodes",
+        "detail": "2 Agent nodes"
+      },
+      "request_id": "req-brun-builder-refusals-8",
+      "run_id": "brun-builder-refusals-8",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "a35b1de3a500965bad8e5854767bd8ea",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "attachments_unsupported",
+        "detail": "images"
+      },
+      "request_id": "req-brun-builder-refusals-9",
+      "run_id": "brun-builder-refusals-9",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "a35b1de3a500965bad8e5854767bd8ea",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "attachments_unsupported",
+        "detail": "images"
+      },
+      "request_id": "req-brun-builder-refusals-9",
+      "run_id": "brun-builder-refusals-9",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "710c83e373be49857d979b1637659357",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_stale",
+        "detail": "engine binding was written for another draft"
+      },
+      "request_id": "req-brun-builder-refusals-10",
+      "run_id": "brun-builder-refusals-10",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "710c83e373be49857d979b1637659357",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_stale",
+        "detail": "engine binding was written for another draft"
+      },
+      "request_id": "req-brun-builder-refusals-10",
+      "run_id": "brun-builder-refusals-10",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "fab9bba9d202f1094b6ebd12baa31ede",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_missing",
+        "detail": "engine binding is not a Goose binding for this resource"
+      },
+      "request_id": "req-brun-builder-refusals-11",
+      "run_id": "brun-builder-refusals-11",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "fab9bba9d202f1094b6ebd12baa31ede",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_missing",
+        "detail": "engine binding is not a Goose binding for this resource"
+      },
+      "request_id": "req-brun-builder-refusals-11",
+      "run_id": "brun-builder-refusals-11",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "ee55d348b1903f81bba5ca47ed8b4a8f",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "goose_digest_mismatch",
+        "detail": "engine binding names another Goose artifact"
+      },
+      "request_id": "req-brun-builder-refusals-12",
+      "run_id": "brun-builder-refusals-12",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "ee55d348b1903f81bba5ca47ed8b4a8f",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "goose_digest_mismatch",
+        "detail": "engine binding names another Goose artifact"
+      },
+      "request_id": "req-brun-builder-refusals-12",
+      "run_id": "brun-builder-refusals-12",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "082dd61d72b92593bc57a8b060d077c1",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_stale",
+        "detail": "document digest differs from definition_digest"
+      },
+      "request_id": "req-brun-builder-refusals-13",
+      "run_id": "brun-builder-refusals-13",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "082dd61d72b92593bc57a8b060d077c1",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "engine_binding_stale",
+        "detail": "document digest differs from definition_digest"
+      },
+      "request_id": "req-brun-builder-refusals-13",
+      "run_id": "brun-builder-refusals-13",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "620fe30650a5e95d52b9ea9af62eb71d",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "tool_unavailable",
+        "detail": "mcp.workspace.filesystem/write"
+      },
+      "request_id": "req-brun-builder-refusals-1",
+      "run_id": "brun-builder-refusals-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-refusals",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "86ed0e2f4ef19cf6756ffc53c40e908d",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "start Goose with the Host's chat budget"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-budget-1",
+      "run_id": "run-builder-budget-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "86ed0e2f4ef19cf6756ffc53c40e908d",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "start Goose with the Host's chat budget"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-budget-1",
+      "run_id": "run-builder-budget-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "86ed0e2f4ef19cf6756ffc53c40e908d",
+      "goose": {
+        "pid": 44903,
+        "process_group": 44903,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "start Goose with the Host's chat budget"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-budget-1",
+      "run_id": "run-builder-budget-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "running"
+    },
+    {
+      "attempt_id": "86ed0e2f4ef19cf6756ffc53c40e908d",
+      "goose": {
+        "pid": 44903,
+        "process_group": 44903,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "start Goose with the Host's chat budget"
+        },
+        {
+          "role": "assistant",
+          "text": "chat first"
+        }
+      ],
+      "output": {
+        "message": "chat first"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-budget-1",
+      "run_id": "run-builder-budget-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "861eaa8cff19d77b0cf775b5e25f9486",
+      "goose": {
+        "pid": 44903,
+        "process_group": 44903,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-budget-2",
+      "run_id": "brun-builder-budget-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "861eaa8cff19d77b0cf775b5e25f9486",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-budget-2",
+      "run_id": "brun-builder-budget-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "861eaa8cff19d77b0cf775b5e25f9486",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-budget-2",
+      "run_id": "brun-builder-budget-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "861eaa8cff19d77b0cf775b5e25f9486",
+      "goose": {
+        "pid": 44923,
+        "process_group": 44923,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-budget-2",
+      "run_id": "brun-builder-budget-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "running"
+    },
+    {
+      "attempt_id": "861eaa8cff19d77b0cf775b5e25f9486",
+      "goose": {
+        "pid": 44923,
+        "process_group": 44923,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "builder after chat"
+        }
+      ],
+      "output": {
+        "message": "builder after chat"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-budget-2",
+      "run_id": "brun-builder-budget-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "86ed0e2f4ef19cf6756ffc53c40e908d",
+      "goose": {
+        "pid": 44903,
+        "process_group": 44903,
+        "process_state": "exited",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "start Goose with the Host's chat budget"
+        },
+        {
+          "role": "assistant",
+          "text": "chat first"
+        }
+      ],
+      "output": {
+        "message": "chat first"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-budget-1",
+      "run_id": "run-builder-budget-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-budget",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "f1b024485fb60e0a258efaeefd834072",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-then-chat-1",
+      "run_id": "brun-builder-then-chat-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "f1b024485fb60e0a258efaeefd834072",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-then-chat-1",
+      "run_id": "brun-builder-then-chat-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "f1b024485fb60e0a258efaeefd834072",
+      "goose": {
+        "pid": 44965,
+        "process_group": 44965,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-then-chat-1",
+      "run_id": "brun-builder-then-chat-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "running"
+    },
+    {
+      "attempt_id": "f1b024485fb60e0a258efaeefd834072",
+      "goose": {
+        "pid": 44965,
+        "process_group": 44965,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer with one word.\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "builder done"
+        }
+      ],
+      "output": {
+        "message": "builder done"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-builder-then-chat-1",
+      "run_id": "brun-builder-then-chat-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "e43e7e76be4e7c166d5419278568bf96",
+      "goose": {
+        "pid": 44965,
+        "process_group": 44965,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "chat after a Builder run"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-then-chat-2",
+      "run_id": "run-builder-then-chat-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "e43e7e76be4e7c166d5419278568bf96",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "chat after a Builder run"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-then-chat-2",
+      "run_id": "run-builder-then-chat-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "e43e7e76be4e7c166d5419278568bf96",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "chat after a Builder run"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-then-chat-2",
+      "run_id": "run-builder-then-chat-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "e43e7e76be4e7c166d5419278568bf96",
+      "goose": {
+        "pid": 44989,
+        "process_group": 44989,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "chat after a Builder run"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-then-chat-2",
+      "run_id": "run-builder-then-chat-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "running"
+    },
+    {
+      "attempt_id": "e43e7e76be4e7c166d5419278568bf96",
+      "goose": {
+        "pid": 44989,
+        "process_group": 44989,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "chat after a Builder run"
+        },
+        {
+          "role": "assistant",
+          "text": "chat after builder"
+        }
+      ],
+      "output": {
+        "message": "chat after builder"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-builder-then-chat-2",
+      "run_id": "run-builder-then-chat-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-then-chat",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": 45019,
+        "process_group": 45019,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "running"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": 45019,
+        "process_group": 45019,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679676.876",
+          "approval": {
+            "approval_id": "5a66eab5304146a8bd50ece5ea1483f4",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679736.882",
+            "requested_at": "1796679676.882"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder-rust/brun-builder-rust-1/02037751f1dbf7b440c041fe5863a440",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:6934fe295246475119e1c9b9c4a080f3e46bb8a2bc4b470aae9656a0aab3b9fc",
+          "environment_id": "env.rust.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "9044e00e92834cb62b14ec6495d7ebac",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "file_sha256"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
+        },
+        "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+        "environment_id": "env.rust.core",
+        "expires_at": "1796679736.882",
+        "interaction_id": "5a66eab5304146a8bd50ece5ea1483f4",
+        "invocation_id": "9044e00e92834cb62b14ec6495d7ebac",
+        "kind": "tool_approval",
+        "tool": "file_sha256"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": 45019,
+        "process_group": 45019,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679676.876",
+          "approval": {
+            "approval_id": "5a66eab5304146a8bd50ece5ea1483f4",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679736.882",
+            "requested_at": "1796679676.882"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder-rust/brun-builder-rust-1/02037751f1dbf7b440c041fe5863a440",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:6934fe295246475119e1c9b9c4a080f3e46bb8a2bc4b470aae9656a0aab3b9fc",
+          "environment_id": "env.rust.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "9044e00e92834cb62b14ec6495d7ebac",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "file_sha256"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "path": "/tmp/goose-dev-fixture/workspace/README.md"
+        },
+        "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+        "environment_id": "env.rust.core",
+        "expires_at": "1796679736.882",
+        "interaction_id": "5a66eab5304146a8bd50ece5ea1483f4",
+        "invocation_id": "9044e00e92834cb62b14ec6495d7ebac",
+        "kind": "tool_approval",
+        "tool": "file_sha256"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "02037751f1dbf7b440c041fe5863a440",
+      "goose": {
+        "pid": 45019,
+        "process_group": 45019,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679676.876",
+          "approval": {
+            "approval_id": "5a66eab5304146a8bd50ece5ea1483f4",
+            "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+            "decided_at": "1796679676.956",
+            "decision": "approved",
+            "expires_at": "1796679736.882",
+            "requested_at": "1796679676.882"
+          },
+          "arguments_sha256": "8a32f98fb321d40bbbaf133830fc6c1f7a8b9d5bbc8b6e910b463f15740466af",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-builder-rust/brun-builder-rust-1/02037751f1dbf7b440c041fe5863a440",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679676.960",
+            "sent": true
+          },
+          "env_rev": "sha256:6934fe295246475119e1c9b9c4a080f3e46bb8a2bc4b470aae9656a0aab3b9fc",
+          "environment_id": "env.rust.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "9044e00e92834cb62b14ec6495d7ebac",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679676.970",
+            "result_sha256": "bfa1a8f6d14aad61d6b8d05a04d9838e930ba3bcbadad072c56bf16985a6e232",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "file_sha256"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Hash /tmp/goose-dev-fixture/workspace/README.md.\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "hashed"
+        }
+      ],
+      "output": {
+        "message": "hashed"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "3544e76c17c5cfb1a673ba5d0760f67c8540d1c06dcc91ed01bfbdbf3d0baca8",
+      "refusal": null,
+      "request_id": "req-brun-builder-rust-1",
+      "run_id": "brun-builder-rust-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-builder-rust",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "13c16dd541c194fe500f20cc66ebdace",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "End outputs [\"answer\"]: this dev slice returns only the output `message` mapped from the Agent's final message"
+      },
+      "request_id": "req-brun-end-mapping-1",
+      "run_id": "brun-end-mapping-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "13c16dd541c194fe500f20cc66ebdace",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "End outputs [\"answer\"]: this dev slice returns only the output `message` mapped from the Agent's final message"
+      },
+      "request_id": "req-brun-end-mapping-1",
+      "run_id": "brun-end-mapping-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "429297eeb2ea509d3dea55e36846b271",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "End outputs [\"answer\", \"task\"]: this dev slice returns only the output `message` mapped from the Agent's final message"
+      },
+      "request_id": "req-brun-end-mapping-2",
+      "run_id": "brun-end-mapping-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "429297eeb2ea509d3dea55e36846b271",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "End outputs [\"answer\", \"task\"]: this dev slice returns only the output `message` mapped from the Agent's final message"
+      },
+      "request_id": "req-brun-end-mapping-2",
+      "run_id": "brun-end-mapping-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "6d2a08f86e1725531143067fe95fe1c5",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "Agent output sha256 maps {\"kind\":\"result\",\"path\":[\"sha256\"]}; only the result message is supported"
+      },
+      "request_id": "req-brun-end-mapping-3",
+      "run_id": "brun-end-mapping-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "6d2a08f86e1725531143067fe95fe1c5",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "unsupported_node",
+        "detail": "Agent output sha256 maps {\"kind\":\"result\",\"path\":[\"sha256\"]}; only the result message is supported"
+      },
+      "request_id": "req-brun-end-mapping-3",
+      "run_id": "brun-end-mapping-3",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "59b48204944db4715a22a23b50c41ee9",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer briefly.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-end-mapping-4",
+      "run_id": "brun-end-mapping-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "59b48204944db4715a22a23b50c41ee9",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer briefly.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-end-mapping-4",
+      "run_id": "brun-end-mapping-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "59b48204944db4715a22a23b50c41ee9",
+      "goose": {
+        "pid": 45075,
+        "process_group": 45075,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer briefly.\"}"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-end-mapping-4",
+      "run_id": "brun-end-mapping-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "running"
+    },
+    {
+      "attempt_id": "59b48204944db4715a22a23b50c41ee9",
+      "goose": {
+        "pid": 45075,
+        "process_group": 45075,
+        "process_state": "running",
+        "session_id": "20261207_2"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "{\"text\":\"Answer briefly.\"}"
+        },
+        {
+          "role": "assistant",
+          "text": "default mapping"
+        }
+      ],
+      "output": {
+        "message": "default mapping"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": "f4583a6b829ba645b0d706e3fb83de68cf54b83927a2ab71fbd1350bf7f60d7d",
+      "refusal": null,
+      "request_id": "req-brun-end-mapping-4",
+      "run_id": "brun-end-mapping-4",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-end-mapping",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "b4bbf0756a81b270b3d7c6f937721de2",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-base-path-absolute_loopback-1",
+      "run_id": "run-base-path-absolute_loopback-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-absolute_loopback",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "b4bbf0756a81b270b3d7c6f937721de2",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "real_provider_not_authorized",
+        "detail": "offline mode accepts only a loopback provider host"
+      },
+      "request_id": "req-run-base-path-absolute_loopback-1",
+      "run_id": "run-base-path-absolute_loopback-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-absolute_loopback",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "64b826c4b3afdee59f60f635bf4b500f",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-base-path-absolute_remote-1",
+      "run_id": "run-base-path-absolute_remote-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-absolute_remote",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "64b826c4b3afdee59f60f635bf4b500f",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "real_provider_not_authorized",
+        "detail": "offline mode accepts only a loopback provider host"
+      },
+      "request_id": "req-run-base-path-absolute_remote-1",
+      "run_id": "run-base-path-absolute_remote-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-absolute_remote",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "5b4e6cc255b18eb34f69057d759c93ea",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-base-path-parent-1",
+      "run_id": "run-base-path-parent-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-parent",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "5b4e6cc255b18eb34f69057d759c93ea",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "hi"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "real_provider_not_authorized",
+        "detail": "offline mode accepts only a loopback provider host"
+      },
+      "request_id": "req-run-base-path-parent-1",
+      "run_id": "run-base-path-parent-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-base-path-parent",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "running"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679736.178",
+          "approval": {
+            "approval_id": "457f4b02afef3bad322eebb9efd43a87",
+            "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679796.184",
+            "requested_at": "1796679736.184"
+          },
+          "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-midturn/run-midturn-1/c7db849bdf32878909d8f6053bd6321b",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "x",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/mid.txt"
+        },
+        "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679796.184",
+        "interaction_id": "457f4b02afef3bad322eebb9efd43a87",
+        "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679736.178",
+          "approval": {
+            "approval_id": "457f4b02afef3bad322eebb9efd43a87",
+            "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+            "decided_at": null,
+            "decision": "pending",
+            "expires_at": "1796679796.184",
+            "requested_at": "1796679736.184"
+          },
+          "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-midturn/run-midturn-1/c7db849bdf32878909d8f6053bd6321b",
+            "kind": "goose_gateway"
+          },
+          "dispatch": null,
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+          "late": false,
+          "outcome": null,
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": {
+        "arguments": {
+          "content": "x",
+          "path": "/tmp/goose-dev-fixture/workspace/notes/mid.txt"
+        },
+        "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+        "environment_id": "env.python.core",
+        "expires_at": "1796679796.184",
+        "interaction_id": "457f4b02afef3bad322eebb9efd43a87",
+        "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+        "kind": "tool_approval",
+        "tool": "write"
+      },
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "waiting"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679736.178",
+          "approval": {
+            "approval_id": "457f4b02afef3bad322eebb9efd43a87",
+            "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+            "decided_at": "1796679736.236",
+            "decision": "approved",
+            "expires_at": "1796679796.184",
+            "requested_at": "1796679736.184"
+          },
+          "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-midturn/run-midturn-1/c7db849bdf32878909d8f6053bd6321b",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679736.241",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679736.252",
+            "result_sha256": "dadc59c739b25c1717e94380a1f51791b46baa18516b0a06c8be8715b40c4673",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "running"
+    },
+    {
+      "attempt_id": "c7db849bdf32878909d8f6053bd6321b",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [
+        {
+          "admitted_at": "1796679736.178",
+          "approval": {
+            "approval_id": "457f4b02afef3bad322eebb9efd43a87",
+            "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+            "decided_at": "1796679736.236",
+            "decision": "approved",
+            "expires_at": "1796679796.184",
+            "requested_at": "1796679736.184"
+          },
+          "arguments_sha256": "68d0e592a98b933d0df9ec995d2cec0afdf560aeec4353f790ed36338f08affe",
+          "binding_generation": 1,
+          "binding_id": "dev-profile-s2-binding",
+          "binding_rev": "dev-profile-s2-g1",
+          "caller": {
+            "id": "sess-midturn/run-midturn-1/c7db849bdf32878909d8f6053bd6321b",
+            "kind": "goose_gateway"
+          },
+          "dispatch": {
+            "intent_written_at": "1796679736.241",
+            "sent": true
+          },
+          "env_rev": "sha256:a1068c9472dcdcd956e23c4692dcd316be72a5e9b4ac6e323c54126a27502732",
+          "environment_id": "env.python.core",
+          "goose_call_id": "call_fixture_0_0",
+          "invocation_id": "c8f1c00ac7e7bf2c77a0ad10f6610d30",
+          "late": false,
+          "outcome": {
+            "error": null,
+            "recorded_at": "1796679736.252",
+            "result_sha256": "dadc59c739b25c1717e94380a1f51791b46baa18516b0a06c8be8715b40c4673",
+            "status": "completed"
+          },
+          "policy": "needs_approval",
+          "policy_rev": "policy-s2",
+          "schema": "openbox.invocation.v1",
+          "tool": "write"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "write while I plant"
+        },
+        {
+          "role": "assistant",
+          "text": "after"
+        }
+      ],
+      "output": {
+        "message": "after"
+      },
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-1",
+      "run_id": "run-midturn-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "completed"
+    },
+    {
+      "attempt_id": "ade7f36c3eec0c69b4e5e8048f066d26",
+      "goose": {
+        "pid": 45214,
+        "process_group": 45214,
+        "process_state": "running",
+        "session_id": "20261207_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "next prompt"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-2",
+      "run_id": "run-midturn-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "starting"
+    },
+    {
+      "attempt_id": "ade7f36c3eec0c69b4e5e8048f066d26",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "next prompt"
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-midturn-2",
+      "run_id": "run-midturn-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "running"
+    },
+    {
+      "attempt_id": "ade7f36c3eec0c69b4e5e8048f066d26",
+      "goose": {
+        "pid": null,
+        "process_group": null,
+        "process_state": "not_started",
+        "session_id": null
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "next prompt"
+        },
+        {
+          "role": "assistant",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": {
+        "code": "no_skills",
+        "detail": "{\"checked\":[\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.goose/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.claude/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/config/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.claude/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.config/agents/skills\"],\"non_empty\":[\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/start/.goose/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.agents/skills\",\"/tmp/goose-dev-fixture/profiles/midturn/goose/g1/home/.claude/skills\"]}"
+      },
+      "request_id": "req-run-midturn-2",
+      "run_id": "run-midturn-2",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-midturn",
+      "status": "refused"
+    },
+    {
+      "attempt_id": "9ec19c07d20db7a0491a53d0b1c45ce0",
+      "goose": {
+        "pid": 64112,
+        "process_group": 64112,
+        "process_state": "unknown",
+        "session_id": "20261206_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "this turn never gets an answer"
+        },
+        {
+          "role": "assistant",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-no-reply-1",
+      "run_id": "run-no-reply-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-no-reply",
+      "status": "running"
+    },
+    {
+      "attempt_id": "9ec19c07d20db7a0491a53d0b1c45ce0",
+      "goose": {
+        "pid": 64112,
+        "process_group": 64112,
+        "process_state": "exited",
+        "session_id": "20261206_1"
+      },
+      "invocations": [],
+      "messages": [
+        {
+          "role": "user",
+          "text": "this turn never gets an answer"
+        },
+        {
+          "role": "assistant",
+          "text": ""
+        }
+      ],
+      "output": null,
+      "pending": null,
+      "profile_id": "dev-profile-s2",
+      "projection_sha256": null,
+      "refusal": null,
+      "request_id": "req-run-no-reply-1",
+      "run_id": "run-no-reply-1",
+      "schema": "openbox.goose_dev.run.v1",
+      "session_id": "sess-no-reply",
+      "status": "outcome_unknown"
+    }
+  ]
+}

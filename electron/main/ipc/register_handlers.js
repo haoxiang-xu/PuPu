@@ -16,6 +16,10 @@ const {
   registerMemoryVaultHandlers,
   MEMORY_VAULT_INVOKE_CHANNELS,
 } = require("../services/memory_vault/register_handlers");
+const {
+  registerGooseDevHandlers,
+  GOOSE_DEV_INVOKE_CHANNELS,
+} = require("../services/goose_dev/register_handlers");
 
 // Context / Memory V2 (P0) — invoke/handle ONLY, in its own namespace. Kept
 // off the unchain bridge on purpose: this is a small, explicitly enumerated
@@ -134,6 +138,7 @@ const IPC_HANDLE_CHANNELS = Object.freeze([
   ...CHAT_STORAGE_INVOKE_CHANNELS,
   ...SETTINGS_STORAGE_INVOKE_CHANNELS,
   ...MEMORY_VAULT_INVOKE_CHANNELS,
+  ...GOOSE_DEV_INVOKE_CHANNELS,
 ]);
 
 const IPC_ON_CHANNELS = Object.freeze([
@@ -178,11 +183,21 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
     settingsStorageService,
     memoryVaultService,
     bootReadinessService,
+    gooseDevService,
   } = services;
 
   registerChatStorageHandlers({ ipcMain, chatStorageService });
   registerSettingsStorageHandlers({ ipcMain, settingsStorageService });
   registerMemoryVaultHandlers({ ipcMain, memoryVaultService });
+  // Goose dev mode (PuPu#522 S4): handlers always exist; the service refuses
+  // every command while the dev switch is off.
+  if (gooseDevService) {
+    registerGooseDevHandlers({
+      ipcMain,
+      gooseDevService,
+      readRuntimeToolCatalog: () => unchainService.getMisoToolModalCatalogPayload(),
+    });
+  }
 
   ipcMain.on(CHANNELS.THEME.SET_BACKGROUND_COLOR, (_event, color) => {
     windowService.handleThemeSetBackgroundColor(color);
