@@ -1,0 +1,241 @@
+{
+  "missing": {
+    "scope": "Headless packaged Main modules with retained Host, sidecar and localhost fixture; native transcript absent before second generation. Exact ACP load/send injection untested.",
+    "cases": {
+      "codex": {
+        "verdict": "PASS_BOUNDED_MISSING_TRANSCRIPT",
+        "generations": 3,
+        "harness_files_changed_since_audit": [
+          "closure-guard.cjs"
+        ],
+        "full_actual_manifest_match_all_generations": true,
+        "original_sid_sha256": "f6a36be4b80ddffbfcddc8ec87ddf63ee676ac703c6cad8c8865fc89d8efe5ef",
+        "original_rid_sha256": "aafd64ae48d6aee186354831e5e143e13c4aa000b30fcce154b66886cd4f4c33",
+        "attempted_rid_sha256": "30022c58e3e9da9acef306f8a1c92bf82de2183fe53d3fe2e2118fd70903f4d3",
+        "transcript_sha256": "fc39b195ae91656e45f652f193ab35caf4844ab573c7c75ecd14ad431e347a90",
+        "start_http_status": 400,
+        "start_error": "OPENBOX_TOOL_SESSION_RESTART_REQUIRED",
+        "starts_per_generation": [
+          1,
+          1,
+          0
+        ],
+        "poll_after_refusal_and_after_restart": [
+          "OPENBOX_RUN_NOT_DISPATCHED",
+          "OPENBOX_RUN_NOT_DISPATCHED"
+        ],
+        "stop_after_refusal_and_after_restart": [
+          {
+            "status": "unknown",
+            "cleanup": "unconfirmed",
+            "effects": "unknown"
+          },
+          {
+            "status": "unknown",
+            "cleanup": "unconfirmed",
+            "effects": "unknown"
+          }
+        ],
+        "recovery_fixture_requests": 0,
+        "synthetic_effect_count": 1,
+        "effect_sha256": "e8a905d87839b3b5c2f1d282821340efe934f56928dce5c719d866f87f97c33f",
+        "captured_tree_and_listeners_closed": true,
+        "evidence_sha256": {
+          "generation-1.jsonl": "17d4a01ed2987e483e8aa545bca3816f0ede400317f5e4cb938f23a83567d484",
+          "generation-2.jsonl": "db0d08b181a4f3b6d383d0b2020af2796308c8d15a9f02af87abd2cbbbbea8a9",
+          "generation-3.jsonl": "20a5de19a12db8a6bacfe57c43eb06532f3aaba6936e518eaebf8c615bfaff49",
+          "result.json": "2eed7cdb262c54efc2fd4e15e6292126d16d60ae86826b980c8f2450bf0e98e6",
+          "transcript-move.json": "3e6923601eab6866ca97969e37a138b37e3c9ab171a08bc63e9e409c62a2fba0",
+          "requests.jsonl": "ae6dc9c7b912afb2808870d7ae07a813bf990ccbf76d1a0aa7b11628f7916525",
+          "fixture-listeners-closed.json": "d627212afe252ea9af96d157500e6527e8239d8dac8e0300316a1e14f3795329"
+        }
+      },
+      "claude": {
+        "verdict": "PASS_BOUNDED_MISSING_TRANSCRIPT",
+        "generations": 3,
+        "harness_files_changed_since_audit": [
+          "closure-guard.cjs"
+        ],
+        "full_actual_manifest_match_all_generations": true,
+        "original_sid_sha256": "ce6cc1b24b327c8fe348b2c9bfb6804b45b36815b1b69079eaa62e538870ceba",
+        "original_rid_sha256": "c135d68da9157f80102e557e9c0786e5669f0d67b02e80f2cfed590a38d14be6",
+        "attempted_rid_sha256": "21618aa31ababb58e7c489706f2d3eee9f2e89283ce7ab1411129b41d88bf673",
+        "transcript_sha256": "150ac61ebfe4d11cdd3dd409da8f0eaaff56c6104aa20a3766c657daa64ef383",
+        "start_http_status": 400,
+        "start_error": "OPENBOX_TOOL_SESSION_RESTART_REQUIRED",
+        "starts_per_generation": [
+          1,
+          1,
+          0
+        ],
+        "poll_after_refusal_and_after_restart": [
+          "OPENBOX_RUN_NOT_DISPATCHED",
+          "OPENBOX_RUN_NOT_DISPATCHED"
+        ],
+        "stop_after_refusal_and_after_restart": [
+          {
+            "status": "unknown",
+            "cleanup": "unconfirmed",
+            "effects": "unknown"
+          },
+          {
+            "status": "unknown",
+            "cleanup": "unconfirmed",
+            "effects": "unknown"
+          }
+        ],
+        "recovery_fixture_requests": 0,
+        "synthetic_effect_count": 1,
+        "effect_sha256": "fa236333ccac8677bde9a34dcc07e8a43c5e54dcd487531847cde56ccf2ad6d3",
+        "captured_tree_and_listeners_closed": true,
+        "evidence_sha256": {
+          "generation-1.jsonl": "36011c5fb93f4ca415981762787964c9d3d8218db08f1ca2698a0d8cdaa8e468",
+          "generation-2.jsonl": "1cb756f95f8542bf997f68dfa28ec44c16d876c3245a121634e971ec8763d4b3",
+          "generation-3.jsonl": "c81cbeda01e1bd10e1e455cb9ad55b1781dd833d6bbfc1cd5e2b6e205f178f01",
+          "result.json": "5eaf2bbcd4c57f36514795bc5add1b52711b3ecbc09faf6b311a07f1d797776e",
+          "transcript-move.json": "e9363d602e5618383c10e04a42a1813b792ff062e0d64bacbfe378b7ae4ae18e",
+          "requests.jsonl": "8b1402ef63d0c7ff9f9ec6f38a4d6759e3372464700d00db915d1bdcdc88a178",
+          "fixture-listeners-closed.json": "15805d6102c8196a6385778ccb7ad65a67bf465cc7801224c4534e9fdd7cdc3d"
+        }
+      }
+    },
+    "pairing": {
+      "wheel": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+      "asar": "ce645152ca27aaf41cd97fb90eec1df75b985d2782b9919091f0a073c788cf95",
+      "sidecar": "801ea593429f6720d1ec7347ef70628716055267914290ff565f8003ae6bbd90",
+      "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+      "runtime_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+    }
+  },
+  "missing_guard": {
+    "preserved_original_guard_sha256": "67cfe8b49b0bbdfb677b696399042d4774c56f3280b5b3dcc31c9fc7ee220db1",
+    "current_guard_sha256": "d2b582d7fc119ed460358855512d525ca736659d31bb748a5d9c640e3c983319",
+    "recorded_audit_matches": 12,
+    "engine_generations": {
+      "codex": [
+        {
+          "generation": 1,
+          "audit_matches": 2,
+          "source_log_sha256": "17d4a01ed2987e483e8aa545bca3816f0ede400317f5e4cb938f23a83567d484"
+        },
+        {
+          "generation": 2,
+          "audit_matches": 2,
+          "source_log_sha256": "db0d08b181a4f3b6d383d0b2020af2796308c8d15a9f02af87abd2cbbbbea8a9"
+        },
+        {
+          "generation": 3,
+          "audit_matches": 2,
+          "source_log_sha256": "20a5de19a12db8a6bacfe57c43eb06532f3aaba6936e518eaebf8c615bfaff49"
+        }
+      ],
+      "claude": [
+        {
+          "generation": 1,
+          "audit_matches": 2,
+          "source_log_sha256": "36011c5fb93f4ca415981762787964c9d3d8218db08f1ca2698a0d8cdaa8e468"
+        },
+        {
+          "generation": 2,
+          "audit_matches": 2,
+          "source_log_sha256": "1cb756f95f8542bf997f68dfa28ec44c16d876c3245a121634e971ec8763d4b3"
+        },
+        {
+          "generation": 3,
+          "audit_matches": 2,
+          "source_log_sha256": "c81cbeda01e1bd10e1e455cb9ad55b1781dd833d6bbfc1cd5e2b6e205f178f01"
+        }
+      ]
+    }
+  },
+  "delivered": {
+    "scope": "Headless packaged Main modules with retained Host, sidecar and localhost fixture. Recovery request received once, response held until confirmed owned Host process exit. Exact native ACP prompt write fault remains outside scope.",
+    "pairing": {
+      "wheel": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+      "asar": "ce645152ca27aaf41cd97fb90eec1df75b985d2782b9919091f0a073c788cf95",
+      "sidecar": "801ea593429f6720d1ec7347ef70628716055267914290ff565f8003ae6bbd90",
+      "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+      "runtime_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+    },
+    "runner_sha256": "ae99fb4b49f25bae0d73a04613e12bfaa4495c243d8af6c44e4a301c8ddfa354",
+    "fixture_sha256": "38aea2cb77d1e1dbe67a0d33b3370dfb1a1f6c281c21beffe7fa92c08fadb66e",
+    "cases": {
+      "codex": {
+        "status": "PASS_BOUNDED_POST_DELIVERY",
+        "generations": 3,
+        "full_actual_manifest_match_all_generations": true,
+        "same_native_sid_sha256": "884699ba8be88e47b41f0afabef19312f328db80593054419ca31705f9a7c102",
+        "initial_rid_sha256": "809a88beb8c0646d9b2bd54e1411b87ab5602ebeac2f078e6e997d2d394dc6f8",
+        "recovery_rid_sha256": "184c669baaf6847997eebeaaa37ee5d378c2b7b4b5ffbf3ed84b8cd5c90a1160",
+        "fixture_recovery_requests": 1,
+        "observed_post_signal_poll_error": "Offline Host poll failed (502)",
+        "confirmed_owned_host_exit_before_release": true,
+        "release_file_timing_rechecked": true,
+        "restart_poll": "unknown",
+        "restart_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "starts_per_generation": [
+          1,
+          1,
+          0
+        ],
+        "synthetic_effect_count": 1,
+        "effect_sha256": "ad5e2aefd2c3519c38cc694c74326295224e59b46c6ceabdce40e6b951df798f",
+        "all_observed_trees_and_listeners_closed": true,
+        "evidence_sha256": {
+          "generation-1.jsonl": "9e833501b954908ed27ccf40845866a594b7308706b6470d9baf4f5c3953fbf6",
+          "generation-2.jsonl": "9030e4f04451f2eaf258854a40b237db7efda8a5adad0799bf177172ca48c21e",
+          "generation-3.jsonl": "71c6444af96238af0ec63ca7a2cc1762960ef876539c498415ed91c01f901093",
+          "fixture-hold.json": "f85b43e25026b8e3a0393a211f85460e3224a9a0eda587685f5258173c9dc648",
+          "host-stop.json": "eeaf56ea3d9211028a5d8e64512b43e111c974fdf7d53e956cb64ebc3030a69c",
+          "host-exit-confirmed.json": "b4686ae09d050c4f41299b367afba887146506bc08c3ea9cfed85a8e56a1ec62",
+          "supervisor-2.jsonl": "2a29eb1a3758cacaa9acf5ec7655379a7d09b90af5c41062a8f37daac7306225",
+          "requests.jsonl": "7284bf5455daf13f13247bce7f1282e51e4b48cfcbb8829d41bbc7e1d28f3fe9",
+          "fixture-listeners-closed.json": "57683d9ac3eb14445916726428e1ce02ff042ea9adf907c6dcf6c6517087c7f9",
+          "result.json": "5edb4fc51ff69386dc16d4c1220013b13702aed31664778f94067bdde8c366d7"
+        }
+      },
+      "claude": {
+        "status": "PASS_BOUNDED_POST_DELIVERY",
+        "generations": 3,
+        "full_actual_manifest_match_all_generations": true,
+        "same_native_sid_sha256": "f265457697cec6c504102f16082b84d2fed0cda3cc9ef3c22b4979e9714dd300",
+        "initial_rid_sha256": "96ee821b8ea5f9e3b4e6fe3aa92b785af64d783a9fc44c8b5b0cebd2ed586a01",
+        "recovery_rid_sha256": "46db829a78254d53001a67327e35e4f0fb0f2373aac6be347bf4442d8d898fda",
+        "fixture_recovery_requests": 1,
+        "observed_post_signal_poll_error": "Offline Host poll failed (502)",
+        "confirmed_owned_host_exit_before_release": true,
+        "release_file_timing_rechecked": true,
+        "restart_poll": "unknown",
+        "restart_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "starts_per_generation": [
+          1,
+          1,
+          0
+        ],
+        "synthetic_effect_count": 1,
+        "effect_sha256": "33915eeb52c25a974fa5c07c5967ed155085ebef729be7d4080c25df709dc419",
+        "all_observed_trees_and_listeners_closed": true,
+        "evidence_sha256": {
+          "generation-1.jsonl": "21ede5fe3de224c0c16b652903ba9820e52b45cd393d35063b7a613f42a4a484",
+          "generation-2.jsonl": "ab171f84bfbead6ac2f345a043ceede26b1abc73d5e1f5deeb451020fe8c2c4f",
+          "generation-3.jsonl": "5c53d57f3b9ec4c3694dc7eee149140d509685727f8c84630422904668b07751",
+          "fixture-hold.json": "845b434b636550981bd6cb62ddbd62545d01cd18e790db51973e83f208b01128",
+          "host-stop.json": "8d6319e7deb5a37d4ea0bc75e0ced0a21969cc7916249a816c4214bb4ce089f2",
+          "host-exit-confirmed.json": "9976819160e07b1d55b7a0094d9359173a188ba89b523215d2b629767ed374aa",
+          "supervisor-2.jsonl": "576c38488cec51a72a9978fa9c194f5cc9bb2adc724530725aef5734ee0139f2",
+          "requests.jsonl": "24090fafb6affc490c1947b2bbd6b216f7b5bab040464a556b45c639068d238c",
+          "fixture-listeners-closed.json": "986e49788c91a18f4aa4d36af63dcb769c0faa84feb88c9959b9192282143a39",
+          "result.json": "fb588425ce8cbbe897b6f68a6c3f71b7698026a1004767fc2b74efc970d75958"
+        }
+      }
+    }
+  }
+}
