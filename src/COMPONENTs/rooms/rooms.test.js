@@ -1663,3 +1663,95 @@ describe("agents you already paired join a room without an invite (#556 BC-009)"
     expect(window.roomAPI.revokeMemberAccess).not.toHaveBeenCalled();
   });
 });
+
+describe("a room scrolls with the chat's scrollbar (#484)", () => {
+  afterEach(() => {
+    delete window.roomAPI;
+  });
+
+  const longRoom = (count) => {
+    const host = { member_id: "mem_o", kind: "human", role: "owner", display_name: "Me", status: "active" };
+    const agent = { member_id: "mem_c", kind: "agent", role: "member", display_name: "Codex", platform: "codex", status: "active", presence: "online", last_seen_at: 1 };
+    const log = [{ schema: "pupu.room.v1", room_id: "room_1", seq: 1, event_id: "e1", type: "room.created", payload: { name: "R" }, sender_member_id: "mem_o", created_at: 1 }];
+    for (let seq = 2; seq <= count + 1; seq += 1) {
+      log.push({
+        schema: "pupu.room.v1",
+        room_id: "room_1",
+        seq,
+        event_id: `e${seq}`,
+        type: "message.posted",
+        payload: { kind: "message", text: `message ${seq}`, mentions: [] },
+        sender_member_id: seq % 2 ? "mem_o" : "mem_c",
+        created_at: seq * 60000,
+      });
+    }
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [host, agent], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      listTyping: jest.fn(async () => ({ typing: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+    };
+  };
+
+  test("the transcript hides its native bar and the minimap drives it, a tick per message", async () => {
+    longRoom(5);
+    const { default: RoomView } = await import("./room_view");
+    const { container } = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByText("message 6");
+    const transcript = screen.getByTestId("room-transcript");
+    expect(transcript.classList.contains("chat-scroll-host")).toBe(true);
+    expect(transcript.classList.contains("scrollable")).toBe(false);
+    const track = container.querySelector("[data-mm-track]");
+    expect(track).not.toBeNull();
+    expect(track.getAttribute("role")).toBe("scrollbar");
+    expect(track.getAttribute("aria-controls")).toBe(transcript.id);
+    // The "room created" line is not a message: five ticks, not six.
+    expect(container.querySelectorAll("[data-mm-tick]").length).toBe(5);
+  });
+
+  test("hovering a tick names the sender, as text", async () => {
+    longRoom(4);
+    const { default: RoomView } = await import("./room_view");
+    const { container } = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByText("message 5");
+    const track = container.querySelector("[data-mm-track]");
+    // jsdom has no PointerEvent (fireEvent would drop clientY) and no
+    // layout: as the minimap's own tests do, a MouseEvent stands in, and
+    // y -15 is the first tick's slot.
+    const Native = window.PointerEvent;
+    window.PointerEvent = class extends MouseEvent {
+      constructor(type, init = {}) {
+        super(type, init);
+        this.pointerId = init.pointerId ?? 1;
+      }
+    };
+    try {
+      fireEvent.pointerMove(track, { clientY: -15 });
+    } finally {
+      window.PointerEvent = Native;
+    }
+    const author = container.querySelector("[data-mm-snap-author]");
+    expect(author.textContent).toBe("Codex");
+    expect(author.children.length).toBe(0);
+  });
+
+  test("a jump to a row the window does not hold mounts it", async () => {
+    longRoom(300);
+    const { default: RoomView } = await import("./room_view");
+    const { container } = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+    await screen.findByText("message 301");
+    expect(screen.queryByText("message 2")).toBeNull();
+    const track = container.querySelector("[data-mm-track]");
+    await act(async () => {
+      fireEvent.keyDown(track, { key: "Home" });
+    });
+    expect(await screen.findByText("message 2")).not.toBeNull();
+    // The window moved to the oldest rows and let the latest go.
+    expect(screen.queryByText("message 301")).toBeNull();
+  });
+});

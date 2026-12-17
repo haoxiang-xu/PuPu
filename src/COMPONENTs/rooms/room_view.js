@@ -1,4 +1,4 @@
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
@@ -32,6 +32,8 @@ import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
+import MessageMinimap, { MINIMAP_STACK_WIDTH } from "../chat-messages/components/message_minimap";
+import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
@@ -44,6 +46,16 @@ import MessageBlocks from "../message-blocks/message_blocks";
    changing, marked edited. */
 
 const COLUMN_WIDTH = 720;
+const SIDE_PADDING = 24;
+/* The chat's scrollbar runs down the right edge (#484): wide views keep the
+   column centred clear of it; a narrow one moves the column's right edge
+   off it, as a chat does. */
+const RIGHT_PADDING = `max(${SIDE_PADDING}px, calc(${MINIMAP_STACK_WIDTH + 8}px - max(0px, (100% - ${COLUMN_WIDTH + 2 * SIDE_PADDING}px) / 2)))`;
+/* How close to the end still counts as the bottom. */
+const BOTTOM_SLACK = 40;
+/* Frames a jump keeps re-landing on its row while rows around it settle
+   their heights (rows off screen skip layout and carry an estimate). */
+const LANDING_SETTLE_FRAMES = 30;
 const REACT_ERROR_MS = 4000;
 const REACT_ERRORS = {
   too_many_reactions: "rooms.reactions.too_many",
@@ -244,6 +256,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
       <div
         ref={bubbleRef}
         data-send-morph-target="true"
+        data-mm-flash-side="right"
         style={{
           padding: "9px 15px",
           borderRadius: DETAIL_RADIUS,
@@ -302,7 +315,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
       </div>
-      <div style={{ minWidth: 0, position: "relative" }}>
+      <div data-mm-flash-side="gutter" style={{ minWidth: 0, position: "relative" }}>
         {!item.grouped && (
           <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3, flexWrap: "wrap" }}>
             <span style={{ fontSize: 13, fontWeight: 500, color: c.text }}>{item.senderName}</span>
@@ -685,6 +698,7 @@ const RoomView = ({ room, active }) => {
   const [membersMounted, setMembersMounted] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
   const scrollRef = useRef(null);
+  const scrollHostId = useId();
   const columnRef = useRef(null);
   const stickRef = useRef(true);
   /* stickRef as state, for the send morph, which only plays when the reader
@@ -732,6 +746,182 @@ const RoomView = ({ room, active }) => {
     [items, roomWindow.start, roomWindow.end],
   );
 
+  /* The chat's scrollbar (#484): the same minimap rail, a tick per message
+     (system lines have none), with its jumps, scrub and pills. It reads the
+     rows by their index among the messages; these are the room's answers
+     to what it asks of a chat's scroll hook. */
+  const railMessages = useMemo(
+    () =>
+      items
+        .filter((item) => item.type === "message")
+        .map((item) => ({
+          id: item.key,
+          role: item.isOwner ? "user" : "assistant",
+          content: item.text,
+          author: item.senderName,
+        })),
+    [items],
+  );
+  const railIndexByKey = useMemo(
+    () => new Map(railMessages.map((m, index) => [m.id, index])),
+    [railMessages],
+  );
+  const railStart = useMemo(() => {
+    for (const item of shownItems) {
+      const index = railIndexByKey.get(item.key);
+      if (index !== undefined) return index;
+    }
+    return 0;
+  }, [shownItems, railIndexByKey]);
+  const messageNodeRefs = useRef(new Map());
+  useLayoutEffect(() => {
+    const map = messageNodeRefs.current;
+    map.clear();
+    const el = scrollRef.current;
+    if (!el) return;
+    el.querySelectorAll("[data-message-id]").forEach((node) => {
+      const index = railIndexByKey.get(node.getAttribute("data-message-id"));
+      if (index !== undefined) map.set(index, node);
+    });
+  }, [shownItems, railIndexByKey]);
+
+  /* The jump callbacks are handed to the minimap once; what they read
+     lives in refs. */
+  const railRef = useRef(railMessages);
+  railRef.current = railMessages;
+  const railIndexRef = useRef(railIndexByKey);
+  railIndexRef.current = railIndexByKey;
+  const windowRef = useRef(roomWindow);
+  windowRef.current = roomWindow;
+  const composerHeightRef = useRef(composerHeight);
+  composerHeightRef.current = composerHeight;
+
+  const landingTop = useCallback((node, align) => {
+    const el = scrollRef.current;
+    return computeLandingTop({
+      offsetTop: node.offsetTop,
+      align,
+      viewportHeight: el ? el.clientHeight : 0,
+      bottomInset: composerHeightRef.current,
+    });
+  }, []);
+  const rowNode = useCallback(
+    (key) => messageNodeRefs.current.get(railIndexRef.current.get(key)) || null,
+    [],
+  );
+
+  /* A jump lands, then keeps landing for a few frames: rows near it that
+     had not been drawn yet take their real heights and would push it off. */
+  const settleRef = useRef(null);
+  const cancelSettle = useCallback(() => {
+    const job = settleRef.current;
+    settleRef.current = null;
+    if (job?.raf != null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(job.raf);
+  }, []);
+  const startSettle = useCallback(
+    (key, align) => {
+      cancelSettle();
+      if (typeof requestAnimationFrame !== "function") return;
+      const job = { frames: 0, stable: 0, raf: null };
+      const tick = () => {
+        const el = scrollRef.current;
+        const node = rowNode(key);
+        if (settleRef.current !== job || !el || !node) {
+          if (settleRef.current === job) settleRef.current = null;
+          return;
+        }
+        const top = Math.min(landingTop(node, align), Math.max(0, el.scrollHeight - el.clientHeight));
+        if (Math.abs(top - el.scrollTop) > 1) {
+          el.scrollTop = top;
+          job.stable = 0;
+        } else {
+          job.stable += 1;
+        }
+        job.frames += 1;
+        if (job.stable >= 3 || job.frames >= LANDING_SETTLE_FRAMES) {
+          settleRef.current = null;
+          return;
+        }
+        job.raf = requestAnimationFrame(tick);
+      };
+      settleRef.current = job;
+      job.raf = requestAnimationFrame(tick);
+    },
+    [cancelSettle, landingTop, rowNode],
+  );
+  useEffect(() => cancelSettle, [cancelSettle]);
+
+  const land = useCallback(
+    (key, node, { behavior = "auto", align = "top", settle = true } = {}) => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
+      /* The first message's top is the room's top: the lines above it
+         (the room being opened) come into view with it. */
+      const roomTop = align === "top" && key === railRef.current[0]?.id && windowRef.current.start === 0;
+      const top = roomTop ? 0 : Math.min(landingTop(node, align), maxTop);
+      /* A jump leaves the bottom unless it lands there; said now, so a
+         resize before the scroll event does not pull the view back down. */
+      stickRef.current = windowRef.current.follows && top >= maxTop - BOTTOM_SLACK;
+      setAtBottom(stickRef.current);
+      if (typeof el.scrollTo === "function") el.scrollTo({ top, behavior });
+      else el.scrollTop = top;
+      if (settle && behavior !== "smooth" && !roomTop) startSettle(key, align);
+    },
+    [landingTop, startSettle],
+  );
+
+  /* A jump to a row the window does not hold moves the window first and
+     lands once the row is drawn (below, after the bottom-follow). */
+  const pendingLandingRef = useRef(null);
+  const scrollToMessageIndex = useCallback(
+    (index, behavior = "auto", { align = "top", settle = true } = {}) => {
+      const el = scrollRef.current;
+      const list = railRef.current;
+      if (!el || !list.length) return false;
+      const clamped = Math.max(0, Math.min(index, list.length - 1));
+      const key = list[clamped].id;
+      cancelSettle();
+      pendingLandingRef.current = null;
+      const node = messageNodeRefs.current.get(clamped);
+      /* A mounted row can still be out of reach: the window stops short of
+         the rows under it, so the view cannot scroll far enough. */
+      const reachable =
+        node &&
+        (windowRef.current.follows ||
+          landingTop(node, align) <= el.scrollHeight - el.clientHeight);
+      if (reachable) {
+        land(key, node, { behavior, align, settle });
+        return true;
+      }
+      pendingLandingRef.current = { key, align, settle };
+      if (windowRef.current.jumpTo(key)) return false;
+      pendingLandingRef.current = null;
+      if (node) land(key, node, { behavior, align, settle });
+      return Boolean(node);
+    },
+    [cancelSettle, land, landingTop],
+  );
+  const scrollViewportByPage = useCallback((direction) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    cancelSettle();
+    const page = Math.max(80, (el.clientHeight - composerHeightRef.current) * 0.85);
+    const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
+    const top = Math.max(0, Math.min(maxTop, el.scrollTop + Math.sign(direction) * page));
+    if (typeof el.scrollTo === "function") el.scrollTo({ top, behavior: "smooth" });
+    else el.scrollTop = top;
+  }, [cancelSettle]);
+  const backToBottom = useCallback(() => {
+    cancelSettle();
+    pendingLandingRef.current = null;
+    stickRef.current = true;
+    setAtBottom(true);
+    windowRef.current.toLatest();
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [cancelSettle]);
+
   /* Follow new messages while the reader is at the bottom; leave them be
      when they have scrolled up to read. */
   useLayoutEffect(() => {
@@ -753,6 +943,16 @@ const RoomView = ({ room, active }) => {
     ro.observe(column);
     return () => ro.disconnect();
   }, [room?.room_id]);
+  /* A jump that moved the window lands here, after the bottom-follow
+     above, once its row is drawn. */
+  useLayoutEffect(() => {
+    const pending = pendingLandingRef.current;
+    if (!pending) return;
+    const node = rowNode(pending.key);
+    if (!node) return;
+    pendingLandingRef.current = null;
+    land(pending.key, node, { behavior: "auto", align: pending.align, settle: pending.settle });
+  }, [roomWindow.start, roomWindow.end, rowNode, land]);
 
   /* #561's send morph, as a chat plays it: the composer's box becomes the
      owner's new bubble while the transcript glides up. Called after the
@@ -779,9 +979,11 @@ const RoomView = ({ room, active }) => {
   useEffect(() => {
     stickRef.current = true;
     setAtBottom(true);
+    pendingLandingRef.current = null;
+    cancelSettle();
     setMembersOpen(false);
     setMembersMounted(false);
-  }, [room?.room_id]);
+  }, [room?.room_id, cancelSettle]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
      open keeps it running; there is no switch for it. */
@@ -918,19 +1120,25 @@ const RoomView = ({ room, active }) => {
           scrollbar must not paint over the composer or the members button. */}
       <div style={{ position: "absolute", inset: 0, isolation: "isolate" }}>
         <div
+          id={scrollHostId}
           ref={scrollRef}
           onScroll={onScroll}
-          className="scrollable"
+          /* The chat's host class: no native bar, the minimap is the bar. */
+          className="chat-scroll-host"
           data-testid="room-transcript"
-          data-sb-edge-top="44"
-          data-sb-edge-bottom={String(composerHeight + 8)}
+          /* The reader taking the wheel ends a jump's landing. */
+          onWheel={cancelSettle}
+          onTouchMove={cancelSettle}
+          onPointerDown={cancelSettle}
           style={{
             height: "100%",
             overflowY: "auto",
             boxSizing: "border-box",
+            /* The minimap measures rows from here (offsetTop). */
+            position: "relative",
             /* Room under the last message for its reactions and their
                add action, clear of the composer. */
-            padding: `48px 24px ${composerHeight + 48}px`,
+            padding: `48px ${RIGHT_PADDING} ${composerHeight + 48}px ${SIDE_PADDING}px`,
           }}
         >
           <div
@@ -977,6 +1185,18 @@ const RoomView = ({ room, active }) => {
             <TypingIndicator memberIds={feed.typing} ownerId={ownerId} membersById={membersById} />
           </div>
         </div>
+        <MessageMinimap
+          scrollHostId={scrollHostId}
+          messagesRef={scrollRef}
+          messageNodeRefs={messageNodeRefs}
+          messages={railMessages}
+          safeVisibleStart={railStart}
+          scrollToMessageIndex={scrollToMessageIndex}
+          scrollViewportByPage={scrollViewportByPage}
+          onBackToBottom={backToBottom}
+          bottomViewportInset={composerHeight}
+          isDark={c.isDark}
+        />
       </div>
 
       {/* The chat's floating composer: the transcript scrolls under it and
