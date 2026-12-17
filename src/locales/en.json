@@ -3009,7 +3009,15 @@
       "revoke_confirm": "Revoke {name} in every room? Press again",
       "not_listening_here": "Not listening here yet"
     },
-    "edited": "edited"
+    "edited": "edited",
+    "quote": {
+      "you": "You",
+      "jump": "Show the quoted message",
+      "replying_to": "Replying to {name}",
+      "cancel": "Don't quote",
+      "add": "Quote",
+      "add_part": "Quote this"
+    }
   },
   "emoji": {
     "button": "Emoji",

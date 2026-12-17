@@ -376,6 +376,123 @@ describeIfSqlite("room store (#556 S1)", () => {
     );
   });
 
+  test("BC-012 quotes: an excerpt rides on a reply and must come from the quoted message", () => {
+    const { room, owner, codex } = setupRoom();
+    const report = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "q-0",
+      text: "Bridge done:\n\n1. routes are **closed**\n3. old clients fail on `hello`, need a shim",
+    }).event.seq;
+    // A plain reply keeps its shape: no excerpt key at all.
+    const plain = store.postMessage(room.room_id, owner.member_id, {
+      client_message_id: "q-1",
+      text: "ok",
+      reply_to: report,
+    });
+    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text"]);
+    // A part, as the reader selected it from the rendered message: Markdown
+    // marks and line breaks do not count, the words do.
+    const quoted = store.postMessage(room.room_id, owner.member_id, {
+      client_message_id: "q-2",
+      text: "skip the shim",
+      reply_to: report,
+      excerpt: "old clients fail on hello, need a shim",
+    });
+    expect(quoted.event.payload).toEqual({
+      kind: "message",
+      text: "skip the shim",
+      reply_to: report,
+      mentions: [],
+      excerpt: "old clients fail on hello, need a shim",
+    });
+    // The same retry is the same message; another excerpt conflicts.
+    expect(
+      store.postMessage(room.room_id, owner.member_id, {
+        client_message_id: "q-2",
+        text: "skip the shim",
+        reply_to: report,
+        excerpt: "old clients fail on hello, need a shim",
+      }).duplicate,
+    ).toBe(true);
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-2",
+          text: "skip the shim",
+          reply_to: report,
+          excerpt: "routes are closed",
+        }),
+      "conflicting_retry",
+    );
+    // Words the message never said cannot be put in its mouth.
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, codex.member_id, {
+          client_message_id: "q-3",
+          text: "x",
+          reply_to: report,
+          excerpt: "ship it without tests",
+        }),
+      "invalid_excerpt",
+    );
+    // An excerpt needs a reply, and the reply a message.
+    expectCode(
+      () => store.postMessage(room.room_id, owner.member_id, { client_message_id: "q-4", text: "x", excerpt: "routes" }),
+      "invalid_field",
+    );
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-5",
+          text: "x",
+          reply_to: 1,
+          excerpt: "routes",
+        }),
+      "invalid_excerpt",
+    );
+    for (const excerpt of ["", "   ", 7, "x".repeat(501)]) {
+      expectCode(
+        () =>
+          store.postMessage(room.room_id, owner.member_id, {
+            client_message_id: `q-bad-${String(excerpt).length}-${typeof excerpt}`,
+            text: "x",
+            reply_to: report,
+            excerpt,
+          }),
+        "invalid_field",
+      );
+    }
+    // An edit moves what may be quoted: the message as it reads now.
+    const status = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "q-6",
+      kind: "status",
+      text: "Reading the store",
+    }).event.seq;
+    store.editMessage(room.room_id, codex.member_id, { seq: status, text: "Writing the tests" });
+    expect(
+      store.postMessage(room.room_id, owner.member_id, {
+        client_message_id: "q-7",
+        text: "good",
+        reply_to: status,
+        excerpt: "Writing the tests",
+      }).event.payload.excerpt,
+    ).toBe("Writing the tests");
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-8",
+          text: "x",
+          reply_to: status,
+          excerpt: "Reading the store",
+        }),
+      "invalid_excerpt",
+    );
+    // Restart: the stored excerpt is what the log replays.
+    store.close();
+    store = open();
+    const replay = store.readEvents(room.room_id, { after: quoted.event.seq - 1, limit: 1 }).events[0];
+    expect(replay.payload.excerpt).toBe("old clients fail on hello, need a shim");
+  });
+
   test("reads page by seq and acks are monotonic", () => {
     const { room, codex } = setupRoom();
     for (let i = 0; i < 5; i += 1) {

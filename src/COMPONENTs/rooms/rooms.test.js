@@ -27,6 +27,7 @@ import RoomMembersPopover from "./room_members_popover";
 import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomMarkdown, RoomRichText, agentReach, isListening, memberAvatar } from "./room_atoms";
 import { lineFace } from "./room_line_face";
 import { keepEqual, keepEqualList, reactionsFromEvents, useRoomFeed } from "./use_room_feed";
+import { excerptOf, quoteKey, quotePreview } from "./room_quote";
 
 const t = (key, vars = {}) =>
   Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;
@@ -170,6 +171,140 @@ describe("room transcript", () => {
     render(<RoomRichText text="@all hi @Codex" mentionNames={["Codex"]} />);
     expect(screen.getByText("@all").style.background).not.toBe("");
     expect(screen.getByText("@Codex").style.background).not.toBe("");
+  });
+});
+
+describe("room quotes (#484 BC-012)", () => {
+  const agentB = { ...codex, member_id: "mem_b", display_name: "Builder" };
+  const quoteOf = (items, seq) => {
+    const { quoteSeq, quoteName, quoteText, quoteShown, excerpt } = items.find((i) => i.seq === seq);
+    return { quoteSeq, quoteName, quoteText, quoteShown, excerpt };
+  };
+  const msg = (seq, sender, text, extra = {}) =>
+    ev(seq, "message.posted", { kind: "message", text, mentions: [], reply_to: null, ...extra }, sender);
+
+  test("an agent's answer to the message just above it draws no card; one past a newer message does", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, codex, agentB],
+      events: [
+        msg(1, "mem_o", "Fix the bar"),
+        msg(2, "mem_c", "On it", { reply_to: 1 }),
+        msg(3, "mem_b", "Me too", { reply_to: 1 }),
+        msg(4, "mem_o", "And the list"),
+        msg(5, "mem_c", "Bar done", { reply_to: 1 }),
+        msg(6, "mem_c", "List done", { reply_to: 4 }),
+      ],
+    });
+    // Right under it, or under another answer to it: obvious, no card.
+    expect(quoteOf(items, 2).quoteShown).toBe(false);
+    expect(quoteOf(items, 3).quoteShown).toBe(false);
+    // Its sender wrote again since: the reader needs to be told which.
+    expect(quoteOf(items, 5)).toEqual({
+      quoteSeq: 1,
+      quoteName: "rooms.quote.you",
+      quoteText: "Fix the bar",
+      quoteShown: true,
+      excerpt: null,
+    });
+    expect(quoteOf(items, 6).quoteShown).toBe(false);
+    // Plain messages carry no quote.
+    expect(quoteOf(items, 4).quoteSeq).toBeNull();
+  });
+
+  test("a reply far below what it answers shows it", () => {
+    const filler = [2, 3, 4, 5].map((seq) => msg(seq, seq % 2 ? "mem_b" : "mem_c", `note ${seq}`));
+    const items = buildTranscript({
+      t,
+      members: [owner, codex, agentB],
+      events: [msg(1, "mem_o", "Ship it?"), ...filler, msg(6, "mem_c", "Yes", { reply_to: 1 })],
+    });
+    expect(quoteOf(items, 6).quoteShown).toBe(true);
+  });
+
+  test("the owner's replies and any quote of a part always show, with the part and the latest text", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, codex],
+      events: [
+        msg(1, "mem_c", "Plan: read, fix, test"),
+        ev(2, "message.edited", { target_seq: 1, text: "Plan: read, fix, test, ship" }, "mem_c"),
+        msg(3, "mem_o", "ok", { reply_to: 1 }),
+        msg(4, "mem_c", "about that", { reply_to: 3, excerpt: "  ok " }),
+      ],
+    });
+    expect(quoteOf(items, 3)).toMatchObject({ quoteShown: true, quoteName: "Codex", quoteText: "Plan: read, fix, test, ship" });
+    expect(quoteOf(items, 4)).toMatchObject({ quoteShown: true, quoteText: "ok", excerpt: "ok" });
+  });
+
+  test("a reply to a system line, or to a seq not in the log, draws nothing", () => {
+    const items = buildTranscript({
+      t,
+      members: [owner, codex],
+      events: [ev(1, "room.created", { name: "R" }), msg(2, "mem_c", "hi", { reply_to: 1 }), msg(3, "mem_c", "x", { reply_to: 99 })],
+    });
+    expect(quoteOf(items, 2).quoteSeq).toBeNull();
+    expect(quoteOf(items, 3).quoteSeq).toBeNull();
+  });
+
+  test("a part is offered only when Main's rule would take it", () => {
+    const report = "Review:\n\n1. routes are **closed**\n2. old clients fail on `hello`\n\nSee [the doc](https://x.test/a)";
+    // As selected from the rendered message: marks, markers, breaks gone.
+    expect(excerptOf("routes are closed\nold clients fail on hello", report)).toBe("routes are closed\nold clients fail on hello");
+    expect(excerptOf("See the doc", report)).toBe("See the doc");
+    expect(excerptOf("ship without tests", report)).toBeNull();
+    expect(excerptOf("   ", report)).toBeNull();
+    // Long selections are cut to what Main takes.
+    expect([...excerptOf("a".repeat(900), "a".repeat(900))]).toHaveLength(500);
+    expect(quoteKey("1. **a** b")).toBe("ab");
+    expect(quotePreview("**bold** and `code`\n\n```js\nx\n```")).toBe("bold and code ⋯");
+  });
+
+  test("quoting from a message: the composer shows it, Escape drops it, a send carries reply_to", async () => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+    const log = [ev(1, "room.created", { name: "R" }), msg(2, "mem_c", "Tests pass")];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+    };
+    try {
+      const { default: RoomView } = await import("./room_view");
+      const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+      const row = await screen.findByTestId("room-message");
+      fireEvent.mouseEnter(row);
+      fireEvent.click(within(row).getByTestId("room-quote-add"));
+      const strip = screen.getByTestId("room-composer-quote");
+      expect(strip.textContent).toContain("Replying to Codex");
+      expect(strip.textContent).toContain("Tests pass");
+      const textarea = view.container.querySelector('[data-testid="room-composer"] textarea');
+      fireEvent.keyDown(textarea, { key: "Escape", code: "Escape" });
+      expect(screen.queryByTestId("room-composer-quote")).toBeNull();
+
+      fireEvent.mouseEnter(row);
+      fireEvent.click(within(row).getByTestId("room-quote-add"));
+      fireEvent.change(textarea, { target: { value: "merge it" } });
+      await act(async () => {
+        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+      });
+      expect(window.roomAPI.postMessage).toHaveBeenCalledWith(
+        "room_1",
+        expect.objectContaining({ text: "merge it", reply_to: 2 }),
+      );
+      expect(window.roomAPI.postMessage.mock.calls[0][1]).not.toHaveProperty("excerpt");
+      // The quote left with the draft; the pending bubble already shows it.
+      expect(screen.queryByTestId("room-composer-quote")).toBeNull();
+      const mine = screen.getByTestId("room-message-owner");
+      expect(within(mine).getByTestId("room-quote").textContent).toContain("Tests pass");
+    } finally {
+      delete window.roomAPI;
+    }
   });
 });
 
@@ -941,10 +1076,12 @@ describe("room reactions and typing", () => {
     expect(row.style.flexDirection).toBe("row-reverse");
     const order = [...row.children].map((el) =>
       el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") ||
-      (el.getAttribute("data-testid") === "room-reaction-add" ? "add" : el.querySelector('[data-testid="room-reaction-add"]') ? "add" : "?"),
+      (el.getAttribute("data-testid") === "room-reaction-add" ? "add" : el.querySelector('[data-testid="room-reaction-add"]') ? "add" : null) ||
+      (el.getAttribute("data-testid") === "room-quote-add" ? "quote" : "?"),
     );
-    // DOM order; row-reverse draws it right to left.
-    expect(order).toEqual(["👀", "👍", "add"]);
+    // DOM order; row-reverse draws it right to left. The quote action
+    // (#484) comes before the add action, so it sits nearer the chips.
+    expect(order).toEqual(["👀", "👍", "quote", "add"]);
     // An agent's row runs left to right, the add action last.
     const theirs = screen.getAllByTestId("room-message")[0].querySelector('[data-testid="room-reactions"]');
     expect(theirs.style.flexDirection).toBe("row");
@@ -979,7 +1116,9 @@ describe("room reactions and typing", () => {
     const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
     const meta = ownerAdd.parentElement;
     expect(meta.getAttribute("data-testid")).toBe("room-owner-meta");
-    expect(ownerAdd.previousSibling.textContent).toMatch(/\d/);
+    // Time, then quote, then react (#484 quotes).
+    expect(ownerAdd.previousSibling.getAttribute("data-testid")).toBe("room-quote-add");
+    expect(ownerAdd.previousSibling.previousSibling.textContent).toMatch(/\d/);
     expect(ownerAdd.nextSibling).toBeNull();
     // Your own time shows only on hover, and keeps its space; no read list.
     expect(meta.textContent).not.toMatch(/read|offline/i);

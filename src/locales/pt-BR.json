@@ -3009,7 +3009,15 @@
       "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
       "not_listening_here": "Ainda não ouve aqui"
     },
-    "edited": "editado"
+    "edited": "editado",
+    "quote": {
+      "you": "Você",
+      "jump": "Ver a mensagem citada",
+      "replying_to": "Respondendo a {name}",
+      "cancel": "Não citar",
+      "add": "Citar",
+      "add_part": "Citar isto"
+    }
   },
   "emoji": {
     "button": "Emoji",

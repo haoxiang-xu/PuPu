@@ -3009,7 +3009,15 @@
       "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
       "not_listening_here": "Pas encore à l'écoute ici"
     },
-    "edited": "modifié"
+    "edited": "modifié",
+    "quote": {
+      "you": "Vous",
+      "jump": "Voir le message cité",
+      "replying_to": "En réponse à {name}",
+      "cancel": "Ne pas citer",
+      "add": "Citer",
+      "add_part": "Citer ce passage"
+    }
   },
   "emoji": {
     "button": "Emoji",

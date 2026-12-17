@@ -59,7 +59,13 @@ const pendingEvents = (pending, events, members) => {
       sender_member_id: owner.member_id,
       client_message_id: p.clientMessageId,
       created_at: p.createdAt,
-      payload: { kind: "message", text: p.text, mentions: p.mentions || [] },
+      payload: {
+        kind: "message",
+        text: p.text,
+        mentions: p.mentions || [],
+        reply_to: Number.isInteger(p.replyTo) ? p.replyTo : null,
+        ...(p.excerpt ? { excerpt: p.excerpt } : {}),
+      },
     }))
     .filter((e) => !logged.has(messageKey(e)));
 };
@@ -127,6 +133,15 @@ export const buildTranscript = ({
         mentions: Array.isArray(p.mentions) ? p.mentions : [],
         mentionNames: (Array.isArray(p.mentions) ? p.mentions : []).map(nameOf),
         replyTo: Number.isInteger(p.reply_to) ? p.reply_to : null,
+        /* The part of the replied-to message the sender picked, if any. */
+        excerpt: typeof p.excerpt === "string" && p.excerpt.trim() ? p.excerpt.trim() : null,
+        /* What the row shows of the message it answers, filled in below
+           once every edit has landed. Flat, so an unchanged row keeps its
+           object between rebuilds. */
+        quoteSeq: null,
+        quoteName: null,
+        quoteText: null,
+        quoteShown: false,
         /* Live blocks (progress, checklist) under the text, as sent. */
         blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
         edited: false,
@@ -165,7 +180,43 @@ export const buildTranscript = ({
     });
     previous = null;
   }
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (item.type !== "message" || item.replyTo == null) continue;
+    const at = indexBySeq.get(item.replyTo);
+    const target = at === undefined ? null : items[at];
+    if (!target || target.type !== "message" || at >= index) continue;
+    items[index] = {
+      ...item,
+      quoteSeq: target.seq,
+      quoteName: target.isOwner ? t("rooms.quote.you") : target.senderName,
+      quoteText: item.excerpt || target.text,
+      quoteShown: quoteIsShown(items, at, index),
+    };
+  }
   return items;
+};
+
+/* Rows between an answer and what it answers before the link is drawn. */
+export const QUOTE_NEAR_ROWS = 3;
+
+/* Whether a reply shows what it answers. Agents answer with reply_to as a
+   matter of protocol, so most of their messages reply to something; one
+   that answers the latest message of its sender, a few rows up, needs no
+   card: the reader sees what it answers. The owner's own replies, and
+   any reply that picked a part of the message, always show it. */
+export const quoteIsShown = (items, at, index) => {
+  const item = items[index];
+  const target = items[at];
+  if (item.isOwner || item.excerpt) return true;
+  let rows = 0;
+  for (let i = at + 1; i < index; i += 1) {
+    const row = items[i];
+    if (row.type !== "message") continue;
+    if (row.senderId === target.senderId) return true;
+    rows += 1;
+  }
+  return rows > QUOTE_NEAR_ROWS;
 };
 
 /* Mentions in a draft: each active member other than the owner whose

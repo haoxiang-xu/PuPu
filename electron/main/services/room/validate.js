@@ -23,6 +23,7 @@ const LIMITS = Object.freeze({
   EDITS_PER_MESSAGE: 500,
   ROOMS_OPENED_PER_DAY: 3,
   ROOM_INVITEES: 4,
+  EXCERPT_CHARS: 500,
 });
 
 // Realm-independent: an IPC-deserialized object may come from another
@@ -73,6 +74,20 @@ const text = (value, name, { maxBytes, maxChars, allowEmpty = false } = {}) => {
   }
   return value;
 };
+
+/* What a quoted part is checked against (#484 BC-012): the words of a
+   message as a reader sees them rendered, so a part selected on screen
+   matches the Markdown it came from. Link targets, Markdown marks, list
+   markers and all whitespace drop out; letters, digits and punctuation
+   stay. The room view checks a selection with the same rule before it
+   offers to quote it (src/COMPONENTs/rooms/room_quote.js quoteKey). */
+const quoteKey = (value) =>
+  String(value || "")
+    .normalize("NFC")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, "")
+    .replace(/[*_`~#>|]/g, "")
+    .replace(/\s+/g, "");
 
 const displayName = (value, name = "display_name") =>
   text(value, name, { maxChars: LIMITS.NAME_CHARS }).trim();
@@ -186,4 +201,5 @@ module.exports = {
   clientMessageId,
   oneOf,
   utf8Bytes,
+  quoteKey,
 };

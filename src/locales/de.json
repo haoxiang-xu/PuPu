@@ -3009,7 +3009,15 @@
       "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken",
       "not_listening_here": "Hört hier noch nicht zu"
     },
-    "edited": "bearbeitet"
+    "edited": "bearbeitet",
+    "quote": {
+      "you": "Du",
+      "jump": "Zur zitierten Nachricht",
+      "replying_to": "Antwort an {name}",
+      "cancel": "Nicht zitieren",
+      "add": "Zitieren",
+      "add_part": "Das zitieren"
+    }
   },
   "emoji": {
     "button": "Emoji",

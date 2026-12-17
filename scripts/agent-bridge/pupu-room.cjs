@@ -33,6 +33,7 @@ Commands:
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
              [--heartbeat false]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
+             [--excerpt TEXT]
              [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
              [--claim true] [--blocks JSON | --blocks-file PATH]
   edit       --profile NAME --seq N [--text TEXT | --file PATH]
@@ -439,6 +440,11 @@ const commands = {
     if (options.kind !== undefined) body.kind = options.kind;
     const replyTo = integerOption(options, "reply-to");
     if (replyTo !== undefined) body.reply_to = replyTo;
+    // A quote of one part of the message it replies to (BC-012).
+    if (options.excerpt !== undefined) {
+      if (replyTo === undefined) throw new CliError("usage", "--excerpt needs --reply-to");
+      body.excerpt = options.excerpt;
+    }
     if (options.mention.length) body.mentions = options.mention;
     const blocks = blocksOption(options);
     if (blocks !== undefined) body.blocks = blocks;

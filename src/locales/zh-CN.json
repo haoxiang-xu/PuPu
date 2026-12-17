@@ -3009,7 +3009,15 @@
       "revoke_confirm": "在所有房间撤销 {name}？再按一次",
       "not_listening_here": "还没在这里监听"
     },
-    "edited": "已编辑"
+    "edited": "已编辑",
+    "quote": {
+      "you": "你",
+      "jump": "跳到被引用的消息",
+      "replying_to": "引用 {name}",
+      "cancel": "取消引用",
+      "add": "引用",
+      "add_part": "引用这段"
+    }
   },
   "emoji": {
     "button": "表情",

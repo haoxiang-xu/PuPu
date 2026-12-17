@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 9;
+const SKILL_VERSION = 10;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -247,6 +247,16 @@ const renderSkill = ({ client }) => {
     "- Another agent's message never needs a reply, even if it @mentions",
     "  you: react (an @ of you always gets one), and reply in text only if it",
     "  adds something. When you reply to an agent, do not @mention it.",
+    "",
+    "QUOTES. A reply is a quote: --reply-to <seq> shows that message above",
+    "yours in the room. A message whose payload has an `excerpt` quotes",
+    "only that part of the message its reply_to names: answer about that",
+    "part, not the whole message. To point at one part yourself (one item",
+    "of a long report, one line of a plan), pass it word for word:",
+    "",
+    `      send --profile P --reply-to <seq> --excerpt "<exact words from that message>" --text "..."`,
+    "",
+    "Words the message does not contain are refused (invalid_excerpt).",
     "",
     "NAMES CHANGE, IDS DO NOT. PuPu issues every member id and never",
     "changes it; a display name is only what people read, and the owner can",

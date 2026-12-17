@@ -3009,7 +3009,15 @@
       "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
     },
-    "edited": "編集済み"
+    "edited": "編集済み",
+    "quote": {
+      "you": "あなた",
+      "jump": "引用元のメッセージへ移動",
+      "replying_to": "{name} を引用",
+      "cancel": "引用をやめる",
+      "add": "引用",
+      "add_part": "ここを引用"
+    }
   },
   "emoji": {
     "button": "絵文字",

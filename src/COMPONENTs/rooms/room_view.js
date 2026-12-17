@@ -37,6 +37,7 @@ import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
+import { ComposerQuote, QuoteButton, RoomQuote, SelectionQuotePill, excerptOf } from "./room_quote";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -120,12 +121,24 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
   if (!canReact) return { rowProps, chips: null, loose: null, active: hover };
-  const addButton = (
+  /* Quote, then react, after the chips; under your own bubble the chips'
+     row is mirrored, so the two follow it. */
+  const quote = reacting.onQuote ? (
+    <QuoteButton key="quote" visible={hover || pickerOpen} onQuote={() => reacting.onQuote(item)} />
+  ) : null;
+  const react = (
     <ReactionAddButton
+      key="react"
       visible={hover}
       open={pickerOpen}
       onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
     />
+  );
+  const addButton = (
+    <>
+      {quote}
+      {react}
+    </>
   );
   const hasChips = Boolean(reactions?.length);
   return {
@@ -239,6 +252,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
     <div
       data-testid="room-message-owner"
       data-message-id={item.key}
+      data-seq={item.seq ?? undefined}
       data-pending={item.pending ? "true" : undefined}
       {...slot.rowProps}
       /* The whole line is the hover area; the bubble keeps its own width,
@@ -265,6 +279,15 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
           minWidth: 0,
         }}
       >
+        {item.quoteShown && (
+          <RoomQuote
+            inBubble
+            name={item.quoteName}
+            text={item.quoteText}
+            excerpt={Boolean(item.excerpt)}
+            onJump={() => reacting?.onJump?.(item.quoteSeq)}
+          />
+        )}
         <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       </div>
@@ -310,7 +333,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   return (
-    <div data-testid="room-message" data-message-id={item.key} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
+    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
       <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
@@ -324,6 +347,14 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
             <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
           </div>
         )}
+        {item.quoteShown && (
+          <RoomQuote
+            name={item.quoteName}
+            text={item.quoteText}
+            excerpt={Boolean(item.excerpt)}
+            onJump={() => reacting?.onJump?.(item.quoteSeq)}
+          />
+        )}
         {item.kind === "status" ? (
           <StatusText item={item} />
         ) : (
@@ -336,7 +367,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
           /* A line of its own under the text, like the one under your own
              bubble: hovering it shows the add action, and its space stays,
              so hovering moves nothing. */
-          <div data-testid="room-member-actions" style={{ display: "flex", alignItems: "center", minHeight: 22, marginTop: 2 }}>
+          <div data-testid="room-member-actions" style={{ display: "flex", alignItems: "center", gap: 4, minHeight: 22, marginTop: 2 }}>
             {slot.loose}
           </div>
         )}
@@ -349,7 +380,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
 /* The room's composer is the chat's own ChatInput, with no attach panel and
    no "/" commands: a room takes text only. "@" opens the same palette "/"
    opens in a chat, listing the members other than the owner. */
-const RoomComposer = ({ members, onSend, disabled }) => {
+const RoomComposer = ({ members, onSend, disabled, quote = null, onQuoteChange }) => {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
@@ -411,18 +442,31 @@ const RoomComposer = ({ members, onSend, disabled }) => {
     if (!pendingIdRef.current) pendingIdRef.current = newClientMessageId();
     const clientMessageId = pendingIdRef.current;
     const draft = valueRef.current;
+    // The quote goes with the draft: it leaves the composer with it and
+    // comes back with it if the send fails.
+    const sentQuote = quote;
     setSending(true);
     setError("");
+    if (sentQuote) onQuoteChange?.(null);
     // The message shows in the transcript at once (a pending row), so the
     // composer empties in the same frame, as a chat's does.
     setValue("");
     try {
-      await onSend({ text, mentions: mentionsInText(text, members, allTokens), clientMessageId });
+      await onSend({
+        text,
+        mentions: mentionsInText(text, members, allTokens),
+        clientMessageId,
+        replyTo: sentQuote?.seq ?? null,
+        excerpt: sentQuote?.excerpt || null,
+      });
       if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
     } catch (err) {
       // The row is withdrawn; the draft comes back unless a new one was
       // started meanwhile. Its id stays, so sending it again lands once.
-      if (!valueRef.current) setValue(draft);
+      if (!valueRef.current) {
+        setValue(draft);
+        if (sentQuote) onQuoteChange?.(sentQuote);
+      }
       setError(err?.message || t("rooms.composer.send_failed"));
     } finally {
       setSending(false);
@@ -430,7 +474,25 @@ const RoomComposer = ({ members, onSend, disabled }) => {
   };
 
   return (
-    <div data-testid="room-composer" style={{ position: "relative" }}>
+    <div
+      data-testid="room-composer"
+      style={{ position: "relative" }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape" && quote && !e.defaultPrevented) onQuoteChange?.(null);
+      }}
+    >
+      {quote && (
+        /* Over the capsule, as wide as its text: what the next message
+           answers. */
+        <div style={{ maxWidth: 780, margin: "0 auto", padding: "0 48px 6px", boxSizing: "border-box" }}>
+          <ComposerQuote
+            name={quote.name}
+            text={quote.excerpt || quote.text}
+            excerpt={Boolean(quote.excerpt)}
+            onCancel={() => onQuoteChange?.(null)}
+          />
+        </div>
+      )}
       <ChatInput
         value={value}
         onChange={onChange}
@@ -1013,6 +1075,8 @@ const RoomView = ({ room, active }) => {
     roomWindow.settle();
     // The picker is pinned to where its bubble was; scrolling leaves it.
     setPicker((prev) => (prev?.open ? { ...prev, open: false } : prev));
+    // So is the quote pill over a selection.
+    setSelection(null);
   }, [roomWindow]);
 
   const openMembers = (intent = null) => {
@@ -1068,9 +1132,86 @@ const RoomView = ({ room, active }) => {
       ),
     [],
   );
+  /* Quoting: the message the next send answers, and the selection pill. */
+  const [quote, setQuote] = useState(null);
+  const [selection, setSelection] = useState(null);
+  useEffect(() => {
+    setQuote(null);
+    setSelection(null);
+  }, [room?.room_id]);
+  const onQuote = useCallback((item, excerpt = null) => {
+    setQuote({
+      seq: item.seq,
+      name: item.isOwner ? t("rooms.quote.you") : item.senderName,
+      text: item.text,
+      excerpt,
+    });
+    setSelection(null);
+    // The composer's text field takes the focus, ready for the answer.
+    requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
+  }, [t]);
+  /* Pressing a quote takes the reader to the message it quotes, through
+     the scrollbar's own jump (an old message is brought into the window
+     first), and the message flashes once where it lands. */
+  const reducedMotion = useReducedMotion();
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const flashRef = useRef(null);
+  useEffect(() => () => cancelAnimationFrame(flashRef.current), []);
+  const onJump = useCallback((seq) => {
+    const target = itemsRef.current.find((i) => i.seq === seq);
+    const index = target ? railIndexRef.current.get(target.key) : undefined;
+    if (index === undefined) return;
+    stickRef.current = false;
+    setAtBottom(false);
+    scrollToMessageIndex(index, reducedMotion ? "auto" : "smooth", { align: "center" });
+    if (reducedMotion) return;
+    cancelAnimationFrame(flashRef.current);
+    let frames = 0;
+    const flash = () => {
+      const node = rowNode(target.key);
+      if (node) {
+        node.animate?.(
+          /* The bubble's radius tier, so the wash is not a hard box. */
+          [
+            { backgroundColor: c.mention, borderRadius: `${DETAIL_RADIUS}px` },
+            { backgroundColor: "transparent", borderRadius: `${DETAIL_RADIUS}px` },
+          ],
+          { duration: 1400, easing: "ease-out" },
+        );
+      } else if ((frames += 1) < 60) {
+        flashRef.current = requestAnimationFrame(flash);
+      }
+    };
+    flashRef.current = requestAnimationFrame(flash);
+  }, [scrollToMessageIndex, rowNode, reducedMotion, c.mention]);
+  /* A selection inside one message offers to quote just that part. */
+  useEffect(() => {
+    const onUp = () => {
+      const sel = window.getSelection?.();
+      const text = sel && !sel.isCollapsed ? sel.toString().trim() : "";
+      const node = text ? sel.anchorNode?.parentElement?.closest?.("[data-seq]") : null;
+      const focusNode = text ? sel.focusNode?.parentElement?.closest?.("[data-seq]") : null;
+      if (!node || node !== focusNode || !scrollRef.current?.contains(node)) {
+        setSelection(null);
+        return;
+      }
+      const seq = Number(node.getAttribute("data-seq"));
+      // Only words of that message: a selection inside its quote card, or
+      // one the rule Main checks with would refuse, offers nothing.
+      const excerpt = excerptOf(text, itemsRef.current.find((i) => i.seq === seq)?.text);
+      if (!excerpt) {
+        setSelection(null);
+        return;
+      }
+      setSelection({ seq, text: excerpt, rect: sel.getRangeAt(0).getBoundingClientRect() });
+    };
+    document.addEventListener("mouseup", onUp);
+    return () => document.removeEventListener("mouseup", onUp);
+  }, []);
   const reacting = useMemo(
-    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker } : null),
-    [ownerId, membersById, onReact, onOpenPicker],
+    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump } : null),
+    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump],
   );
   const pickerSeq = picker?.open ? picker.seq : null;
   const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
@@ -1231,10 +1372,25 @@ const RoomView = ({ room, active }) => {
               {reactError}
             </div>
           )}
-          <RoomComposer members={feed.members} onSend={onSend} disabled={!feed.loaded} />
+          <RoomComposer
+            members={feed.members}
+            onSend={onSend}
+            disabled={!feed.loaded}
+            quote={quote}
+            onQuoteChange={setQuote}
+          />
         </div>
       </div>
 
+      {selection && (
+        <SelectionQuotePill
+          rect={selection.rect}
+          onQuote={() => {
+            const item = items.find((i) => i.seq === selection.seq);
+            if (item) onQuote(item, selection.text);
+          }}
+        />
+      )}
       {picker && (
         <EmojiPickerPanel
           open={picker.open}

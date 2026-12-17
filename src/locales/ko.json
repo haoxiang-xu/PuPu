@@ -3009,7 +3009,15 @@
       "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
     },
-    "edited": "수정됨"
+    "edited": "수정됨",
+    "quote": {
+      "you": "나",
+      "jump": "인용한 메시지로 이동",
+      "replying_to": "{name} 인용",
+      "cancel": "인용 취소",
+      "add": "인용",
+      "add_part": "이 부분 인용"
+    }
   },
   "emoji": {
     "button": "이모지",

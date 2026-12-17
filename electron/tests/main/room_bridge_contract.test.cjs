@@ -171,12 +171,13 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "edits",
       "blocks",
       "open_rooms",
+      "quotes",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(hello.unsupported).not.toContain("edit");
     expect(Object.keys(hello.limits).sort()).toEqual(
       [
-        "blocks", "body_bytes", "checklist_items", "edits_per_message",
+        "blocks", "body_bytes", "checklist_items", "edits_per_message", "excerpt_chars",
         "long_poll_seconds", "mentions", "page_events", "room_invitees",
         "rooms_opened_per_day", "text_bytes",
       ].sort(),
@@ -354,6 +355,35 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     const afterAck = await cli("read", "--profile", "codex");
     expect(afterAck.events.every((e) => e.seq > first.event.seq)).toBe(true);
     expect((await cli("whoami", "--profile", "codex")).cursor).toBe(first.event.seq);
+  });
+
+  test("BC-012: a quote of a part travels CLI → Bridge → log → another agent's read", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const report = await cli(
+      "send", "--profile", "codex", "--text", "Review:\n\n1. routes are **closed**\n2. old clients fail on `hello`",
+    );
+    const quoted = await cli(
+      "send", "--profile", "claude", "--reply-to", String(report.event.seq),
+      "--excerpt", "old clients fail on hello", "--text", "I can take that one",
+    );
+    expect(quoted.event.payload).toEqual({
+      kind: "message",
+      text: "I can take that one",
+      reply_to: report.event.seq,
+      mentions: [],
+      excerpt: "old clients fail on hello",
+    });
+    const read = await cli("read", "--profile", "codex", "--after", String(report.event.seq));
+    expect(read.events.find((e) => e.seq === quoted.event.seq).payload.excerpt).toBe("old clients fail on hello");
+    // Words the report never said are refused at the Bridge, before the log.
+    const madeUp = await cliError(
+      "send", "--profile", "claude", "--reply-to", String(report.event.seq),
+      "--excerpt", "ship it without tests", "--text", "x",
+    );
+    expect(madeUp.code).toBe("invalid_excerpt");
+    const orphan = await cliError("send", "--profile", "claude", "--excerpt", "routes", "--text", "x");
+    expect(orphan.code).toBe("usage");
   });
 
   test("send and react ack in the same command; a failed ack does not undo the send", async () => {

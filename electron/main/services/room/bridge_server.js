@@ -44,6 +44,7 @@ const CAPABILITIES = Object.freeze([
   "edits",
   "blocks",
   "open_rooms",
+  "quotes",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "delete"]);
 /* Events an agent never reads (BC-010): an edit updates a message in place
@@ -82,6 +83,7 @@ const createAgentBridgeServer = ({
     edits_per_message: v.LIMITS.EDITS_PER_MESSAGE,
     rooms_opened_per_day: v.LIMITS.ROOMS_OPENED_PER_DAY,
     room_invitees: v.LIMITS.ROOM_INVITEES,
+    excerpt_chars: v.LIMITS.EXCERPT_CHARS,
   });
 
   const endpoint = () => (port ? `http://${host}:${port}${BASE_PATH}` : null);

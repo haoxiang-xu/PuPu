@@ -1482,13 +1482,32 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
 
   /* ---------- messages ---------- */
 
+  /* A message's text as it reads now: its latest edit, or as posted.
+     Null when seq names no message in the room. */
+  const currentMessageText = (roomId, seq) => {
+    const row = db
+      .prepare("SELECT type, payload FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(roomId, seq);
+    if (!row || row.type !== "message.posted") return null;
+    const edit = db
+      .prepare(
+        `SELECT payload FROM room_events
+          WHERE room_id = ? AND type = 'message.edited'
+            AND json_extract(payload, '$.target_seq') = ?
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(roomId, seq);
+    const state = JSON.parse((edit || row).payload);
+    return typeof state.text === "string" ? state.text : "";
+  };
+
   const postMessage = (roomId, senderMemberId, input) => {
     const room = requireRoom(roomId);
     const sender = requireActiveMember(room.room_id, senderMemberId);
     v.closedObject(
       input,
       "message",
-      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks"],
+      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks", "excerpt"],
       ["client_message_id", "text"],
     );
     const clientMessageId = v.clientMessageId(input.client_message_id);
@@ -1509,7 +1528,17 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       }
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
+    /* A quote of one part of the replied-to message (#484 BC-012). It
+       needs the reply it belongs to; that it really is from that message is
+       checked against the log below. */
+    let excerpt = null;
+    if (input.excerpt !== undefined) {
+      excerpt = v.text(input.excerpt, "excerpt", { maxChars: v.LIMITS.EXCERPT_CHARS }).trim();
+      if (replyTo === null) throw invalid("invalid_field", "excerpt needs reply_to");
+    }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
+    // Only when sent, so a plain reply keeps its shape and its digest.
+    if (excerpt !== null) payload.excerpt = excerpt;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     const digest = sha256(canonicalJson(payload));
@@ -1535,6 +1564,12 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       const current = roomRow(room.room_id);
       if (replyTo !== null && replyTo > current.last_seq) {
         throw invalid("invalid_field", "reply_to refers to an unknown event");
+      }
+      if (excerpt !== null) {
+        const said = currentMessageText(room.room_id, replyTo);
+        if (said === null || !v.quoteKey(said).includes(v.quoteKey(excerpt))) {
+          throw invalid("invalid_excerpt", "excerpt must be words of the message reply_to names, as it reads now");
+        }
       }
       for (const memberId of mentions) {
         const target = memberRow(room.room_id, memberId);
