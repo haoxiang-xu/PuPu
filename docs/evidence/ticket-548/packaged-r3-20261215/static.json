@@ -1,0 +1,421 @@
+{
+  "commit": "f7841ff4176cd8f9f30ee553c104c4ce4bea43e1",
+  "exe": "ee0d4823da4e482e9eebf84c71831c94d3be0a2e5ebbe306cd191d9ca9f8d6b9",
+  "asar": "ce645152ca27aaf41cd97fb90eec1df75b985d2782b9919091f0a073c788cf95",
+  "asar_header": "a40cb4d5607e5990e20e3773414491aeb1c2792c26ced68b312a86dd7adece68",
+  "sidecar": "801ea593429f6720d1ec7347ef70628716055267914290ff565f8003ae6bbd90",
+  "wheel": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+  "host": "cca5b24469c8f3c0b832383d6de8055722bb145cc2b0bd89983908ac49e5a408",
+  "embedded_features": {
+    "enable_computer_use": false,
+    "enable_custom_model_providers": false,
+    "enable_user_access_to_characters": false,
+    "_pupu_memory_v2_release": {
+      "schema": "pupu.memory-v2-release.v1",
+      "sidecar_environment": {
+        "PUPU_FEATURE_MEMORY_V2": "all",
+        "PUPU_MEMORY_V2_MODE": "all",
+        "PUPU_MEMORY_V2_CANARY_PERCENT": "100",
+        "PUPU_MEMORY_V2_READ_ONLY_DEGRADED": "0",
+        "PUPU_CONTEXT_V2_STORE_OWNER": "unchain"
+      },
+      "rollout_fingerprint": "061791396c7aef8fa79e268bd1ede2313daf50bbfb81704bcd4b9316a3e44be2",
+      "snapshot_fingerprint": "304f5f79a5fa268d9a3e9ff1933e86c9b9d2aedbba7b2204d3479715654f7447"
+    }
+  },
+  "renderer_entries": {
+    "build/static/css/main.30f0cc02.css": "c8347b6d51239ecccee811f6faefdc3200894af3d59a634ac48bba160f04e59c",
+    "build/static/js/main.413178c2.js": "003960c9819cd95f39fb362493b4a536a7fb3af7a8e3fa71bc8c7a2939e2b7ba"
+  },
+  "renderer_source_maps": {
+    "BUILTIN_COMPONENTs/electron/title_bar.js": {
+      "source": "b9ee078f646e7639d2ef012af349ee9c4230abbe5842f2a32a73eacf8ff10a8a",
+      "map": "01dbe4e7e00989a0993f9cfd9f8a31c60399bfdcf3827a3feea03eb59353519e"
+    },
+    "COMPONENTs/side-menu/side_menu.js": {
+      "source": "49172838f4657c9ba6ef4ae350d50fe32b70daf788860fa66c9c8f65f85eba07",
+      "map": "01dbe4e7e00989a0993f9cfd9f8a31c60399bfdcf3827a3feea03eb59353519e"
+    },
+    "PAGEs/chat/hooks/use_openbox_offline.js": {
+      "source": "4a69406bfffed5370064bc85b2917a7b4fef722144ba234ba376a05c8489deba",
+      "map": "01dbe4e7e00989a0993f9cfd9f8a31c60399bfdcf3827a3feea03eb59353519e"
+    },
+    "PAGEs/chat/chat.js": {
+      "source": "b4d71060c5c6468d2e4f34d753dc95559a2406d00abd1cc926543f6854c82a67",
+      "map": "01dbe4e7e00989a0993f9cfd9f8a31c60399bfdcf3827a3feea03eb59353519e"
+    },
+    "PAGEs/chat/hooks/use_chat_attachments.js": {
+      "source": "676920e81055f8cf41f02c54985d78d9c9e8b47ed254088761cea823a3767f8e",
+      "map": "01dbe4e7e00989a0993f9cfd9f8a31c60399bfdcf3827a3feea03eb59353519e"
+    }
+  },
+  "qa_manifest": "3f4037511c3319b018ec3f463d52acfa977f061e96cb65d425bb4b9f3e8da6bb",
+  "qa_asset_count": 15,
+  "definitions": "3780fec1318310c25f773250b5e53dc8fcfe4cbf8d6fbea6a2479ddc7be80a6e",
+  "expected_runtime_manifest": {
+    "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "protocols": [
+      {
+        "features": [
+          "artifact_handoff",
+          "canonical_journal",
+          "chat_deletion_sqlite_scope_closure",
+          "context_compiler",
+          "context_content_paging_v1",
+          "context_content_paging_v2",
+          "context_content_read_recovery_v1",
+          "context_contribution_manifest_v1",
+          "durable_interaction_settlement_fence_v1",
+          "generation_rebase_live_interaction_cycles",
+          "graph_failure_terminals_v1",
+          "historical_evidence_guidance_v1",
+          "interaction_resolution_compat",
+          "long_term_promotion",
+          "memory_curator",
+          "memory_toolkit",
+          "memory_workspace",
+          "provider_context_limit_recovery_v1",
+          "small_tool_output_inline_v1",
+          "subagent_handoff_contract_v1",
+          "tool_output_management_v1"
+        ],
+        "id": "context_memory",
+        "major": 1,
+        "minor": 0
+      },
+      {
+        "features": [
+          "cancel_pending",
+          "expected_interaction_id_cas",
+          "fresh_run_lineage",
+          "graph_interaction_lineage_preflight_v1",
+          "host_controlled_resume",
+          "interaction_resolution_atomic_acceptance_v1"
+        ],
+        "id": "durable_interaction",
+        "major": 1,
+        "minor": 0
+      },
+      {
+        "features": [
+          "atomic_receipt_cas",
+          "auxiliary_calls",
+          "enforce_mode",
+          "graph_runs",
+          "memory_off",
+          "ollama_reasoning_preview_v1",
+          "provider_response_outcomes_v1",
+          "provider_uncertainty_diagnostics_v1",
+          "subagent_runs"
+        ],
+        "id": "provider_turn_ownership",
+        "major": 1,
+        "minor": 0
+      },
+      {
+        "features": [
+          "canonical_metrics",
+          "completion_diagnostics_ref",
+          "context_composition_ref_v1",
+          "continuation_claim",
+          "immutable_pricing_snapshot",
+          "provider_call_set_union",
+          "provider_call_usage_v1",
+          "run_bundle_v1",
+          "run_bundle_v2"
+        ],
+        "id": "run_bundle",
+        "major": 1,
+        "minor": 0
+      },
+      {
+        "features": [
+          "code_python_v1",
+          "document_layout_v1",
+          "document_presentation_v1",
+          "draft_diagnostics_v1",
+          "durable_exclusive_dag_v2",
+          "end_only_root_completion_v1",
+          "explicit_bindings_v1",
+          "hook_embedded_workflow_v1",
+          "hook_enable_v1",
+          "hook_phase_receipts_v1",
+          "hook_tool_set_v1",
+          "kernel_profile_auth_v1",
+          "kernel_profiles_v1",
+          "legacy_conversion_v1",
+          "node_display_label_v1",
+          "non_llm_workflow_v1",
+          "pinned_workflow_calls_v1",
+          "production_host_bindings_v1",
+          "skill_read_v1",
+          "structured_output_v1",
+          "subagent_graphs_v1",
+          "subagent_native_observation_v1",
+          "subagent_tool_settlement_projection_v1",
+          "tool_call_v1",
+          "workflow_parameters_v1"
+        ],
+        "id": "skeleton_execution",
+        "major": 1,
+        "minor": 11
+      },
+      {
+        "features": [
+          "active_skills_snapshot_v1",
+          "catalog_v1",
+          "skill_md_registry_v1",
+          "skill_tool_v1",
+          "toolkit_embedded_skills_v1",
+          "user_invocation_v1"
+        ],
+        "id": "skills",
+        "major": 1,
+        "minor": 0
+      }
+    ],
+    "runtime": "unchain",
+    "schema": "unchain.runtime_protocol_manifest.v1"
+  },
+  "main_members_matched": {
+    "electron/main/index.js": "cddfe431941b25d83d7178ecc2f4255b2dfbe20dadd522fcf69033e1915fbe84",
+    "electron/main/ipc/register_handlers.js": "9fe6e9e4803aa11e430b6da77326cb6f74e218fafdb13b59cbd6af2ca2bd3c70",
+    "electron/main/services/boot_readiness/service.js": "23e89f71cb2e7681e76f05e314da2d265524633d6a61d5770ea9245e25280e5c",
+    "electron/main/services/chat_storage/db.js": "6f33e8f96d26db1d07072eabbf22657cb1421701c511f593f32586d24235fa67",
+    "electron/main/services/chat_storage/deletion_outbox.js": "311b8a5efabad8de87af49398b932f68d82481ea745606c512e88ae7635c353c",
+    "electron/main/services/chat_storage/register_handlers.js": "f5366463e67f0bb6413372771e9adfa33d444efc7f933efef0ad80a8dc64f2e2",
+    "electron/main/services/chat_storage/service.js": "89730cd70ff49d9e6b461fb3c6fe0c742f55461b5f5a94fb528e11e8dea74a59",
+    "electron/main/services/memory_vault/openbox_vault_mcp_lease.js": "fcc48ca09c8540a6f86cc998269aba8f97d6028ec62410d8fc653a9e06ca66a1",
+    "electron/main/services/memory_vault/register_handlers.js": "c97d1cd8918f26598b2ff7fa57bc155219143c9018b0b0f83ce0211945c9bc11",
+    "electron/main/services/memory_vault/secret_variants.js": "0b7142e9a8ebd5f1f1fe83239dbad0aed5b1b5280bb1f8538653c02a15995b4a",
+    "electron/main/services/memory_vault/service.js": "5ba5e48d2162bc6e3b0027f87767329d4a04c56e190d0f796a501c0ab8da1fe9",
+    "electron/main/services/memory_vault/sink_broker.js": "9bf3424bb4fb5fb288b88074671b2b4b0270b9805a262682df2b421383aa3292",
+    "electron/main/services/memory_vault/vault_sink_executor.js": "98000f68c57364bcee25836b35c504197c2650e338b616c50c77605487cce3c0",
+    "electron/main/services/ollama/service.js": "14081aefe3e9b4b62d62631e1c2edf22fc0479b7f22f3fefe593e4eaa813b4a1",
+    "electron/main/services/openbox/bounded_json.js": "fa7df35e7f424f1c2f755bcd673e75327517e00fc486601129834778d09a6465",
+    "electron/main/services/openbox/cancel_coordinator.js": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469",
+    "electron/main/services/openbox/cold_history.js": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4",
+    "electron/main/services/openbox/managed_bundle.js": "e5e7056b83d3c1642e034e1b70e7a7db35a84089ef0d854691076cf2e0626a44",
+    "electron/main/services/openbox/managed_bundle_manifest.json": "3780fec1318310c25f773250b5e53dc8fcfe4cbf8d6fbea6a2479ddc7be80a6e",
+    "electron/main/services/openbox/managed_offline.js": "0934d9887e49fd420084396290193e6dd1f79d80a9afe96fc46cf4eaf953f929",
+    "electron/main/services/openbox/media.js": "17d309309b6b2338ef9717b4a31b82106729f2be1ea2737ad9149ac78938e952",
+    "electron/main/services/openbox/official_terminal.js": "9ebb9c84edd62c2bca91725aee3496b80cdeeb9f066cf1c6c7d9c796eb2a167f",
+    "electron/main/services/openbox/offline.js": "68cc3bf175141f3bf4337f7aa971e0750c9c26bfce2a438da448c489bc73b247",
+    "electron/main/services/openbox/pdf.js": "fb433d6ddb832342176a7e00091a2ac8580a3368fdd7eb611368049c2aa4af65",
+    "electron/main/services/openbox/run_ledger.js": "5e50b2ac7243909a2f49fb12b46e7390061f97069b850d0d8ea48aaffa91760d",
+    "electron/main/services/openbox/runtime_evidence.js": "a3b37850fa0498421ad21bbb1975fb1aae8cdc17f36d6d9b29a90279556701ea",
+    "electron/main/services/openbox/skills.js": "c8800a93d00b2b4346e33d4ea6000abd024ad8f0b2ca83173fb412709730ef34",
+    "electron/main/services/openbox/tools.js": "41fe4ecc67d5e8b0efcb2511476c84608bdae132535c2e5a3fe680d5015bc00a",
+    "electron/main/services/openbox/vault_projection.js": "84c0a36be4c8cf20dec7b9482ae803551c269947d112f000ae060f5ad3f988ef",
+    "electron/main/services/run_bundle_storage/register_handlers.js": "95631b85828f419e795308ed83610592222d01f0704466caafb692dc093d1f68",
+    "electron/main/services/run_bundle_storage/service.js": "0bb65150e9c4e8ea959ec5ea21f0dda85f08b284b6db24909aca4d7605fac3fb",
+    "electron/main/services/runtime/service.js": "e554a5a553eb87d12dda541cd52d117b43b03a4ba11b85c4a529e4e2b819bf07",
+    "electron/main/services/runtime/skill_repo_download.js": "51d060c1b07c27520bae1b5308cf7e2ff4fedffda727b81d8ea9f00e34d846a7",
+    "electron/main/services/screenshot/service.js": "fd45f098ba4932fc391f727483916987d57fc102c087ca9353c915518703a746",
+    "electron/main/services/settings_storage/db.js": "18c9240ec51351768db1a24bbc88400a296366e41f2f83b80f7b97d40eff3286",
+    "electron/main/services/settings_storage/quit_coordinator.js": "d6870e95a676a24dc8ab247f4ebec58b34ac91916559137b3b4c4b84e821d01a",
+    "electron/main/services/settings_storage/register_handlers.js": "03d603a86ade7e905fd95f19b1a49373ca5344e1048b3d2c9da49d265ba491d1",
+    "electron/main/services/settings_storage/service.js": "22b4ee67889c7ea952313bbb4e250dc9cf11312a49d70b8448c84ea0a8c07c7d",
+    "electron/main/services/test-api/bridge.js": "7b100472decba242b5e8f94d1cf0e544c47efdb76353a040286914cf7c167a62",
+    "electron/main/services/test-api/builtin_commands.js": "0eda22de3b6f6bcddd7f9a9ca6f68184fa639f5cb81ffedebd82d25dfdfa20f4",
+    "electron/main/services/test-api/commands.js": "683a05307bff7dc93667b087cb6ef9eb04fc11cc1e1473a11e222a9632422360",
+    "electron/main/services/test-api/index.js": "bb87b3d08021c1c79eb12340f9208f58ac09b15ec462f39c94e1d46b7b770247",
+    "electron/main/services/test-api/logs.js": "390881328962da6f8bcb899d5ceaa3c16f01842d3b7706607b929e8aeeeddb4d",
+    "electron/main/services/test-api/server.js": "7f54e9645bbc89b3d57f9461e8bc3bd9d2cc2235b82275271a9371a2a8ba0b38",
+    "electron/main/services/unchain/builder_tests.js": "db4a57a31c0f5e5f47ad141020648590e5c398c133e7120656d2d7f38b42bdff",
+    "electron/main/services/unchain/managed_code_transport.js": "00f8441e0dce29500c56902c15c458a59f66899e586f935f982b7fbccdc1a354",
+    "electron/main/services/unchain/managed_transfer_transport.js": "622cc1a99fe1b3f868f86ebd592dc40c9fa21158ba97d3460783c294040eb23a",
+    "electron/main/services/unchain/memory_v2_rollout.js": "47e862ec55f2ee34c78f542da3e88305cf2d0112bc276b90fb6e1eedc31b263c",
+    "electron/main/services/unchain/service.js": "e335aaa8b2c81ce25dec035c60c31a0da4a7cf98aef9695ad39ae086fef1de78",
+    "electron/main/services/unchain/session_guard_migration.js": "62cfea96d33dfc3e014922ad5b77e6c3eb8b8e2c097d9ea97de65861c96cbaeb",
+    "electron/main/services/unchain/skeleton_credentials.js": "9f4389a41979de85c45afe87e7c502c8cf6e74b3376af65b42d22428ef40898e",
+    "electron/main/services/unchain/skeleton_kernel_catalog.js": "cba7b7891b8adce849b3cc0afb53b0558ad9f2d2f40dd202cf9d8944fe77e129",
+    "electron/main/services/unchain/skeleton_resource_response.js": "19d9408844867c83d710c80d8b715b92f9c940ef3213ec1d6a51fe433342d99a",
+    "electron/main/services/unchain/skeleton_run_observation.js": "f7cf1037338a71f4aa8f0b58613947f843fbaad86cb167057135c219f6e53c9d",
+    "electron/main/services/unchain/windows_vault_capability.js": "8f4cfe914170df67f49412c0b53cc5f0e2b723491d7fea80caabc3d8d12e9a62",
+    "electron/main/services/unchain/windows_vault_provenance.js": "d71f46bbf4100c4deff1170e505ee7159407284c9f66e08d2b133b32bc46fd69",
+    "electron/main/services/unchain/windows_vault_supervisor_probe.js": "0c59d8c248e1c74760eab732084c4a7aabc0bf1ebb54b4d5743f993503e18fe5",
+    "electron/main/services/update/service.js": "9639aa628d121e653b452c61aa09a85a38d489506e667526a6d11f25e61627e7",
+    "electron/main/window/main_window.js": "ceb61bac87a752833826188550d067226fb8f707355ad557fae243973015cefb",
+    "electron/preload/bridges/app_info_bridge.js": "982d94af1d9fcf653f2337db9ee73f83ad58ed50495c63616b2a2d217dcce99f",
+    "electron/preload/bridges/app_update_bridge.js": "0a1f86a14428da8fb408d3389453075b3584a83c8edf7a3302fdbf253f7202b0",
+    "electron/preload/bridges/boot_readiness_bridge.js": "e343aac235e1079d9647c45da81e518af476235931036c56e1424fd8e41d3244",
+    "electron/preload/bridges/chat_storage_bridge.js": "0a2d5995ca8830466a3676b6f3170813522e0b28ac372c2a93ca3372094aa24c",
+    "electron/preload/bridges/context_v2_bridge.js": "e95138e9e8eabc982179f4709cf8099ced7b7013d84278b0e0e6b97b9ba3cbaa",
+    "electron/preload/bridges/memory_vault_bridge.js": "2519845c7cf3ce945462da3b358e9578a74e130072cd60cc8489b22ccb5b5d1b",
+    "electron/preload/bridges/ollama_bridge.js": "f090070ca6a388af22a86365adc5a6e761811515f243f355352e10c9d146276c",
+    "electron/preload/bridges/ollama_library_bridge.js": "2386d8b5cd372d9f4a9ecf68910dbfc3b6003b8b715ee821deaa214637b7f6bc",
+    "electron/preload/bridges/run_bundle_storage_bridge.js": "cb38b4107a25985ae6f25e13155e5a499c401075e14b9dee33781a97002f452b",
+    "electron/preload/bridges/screenshot_bridge.js": "19f78bdbe760ed7c86368b18fbb53e9d9ffa2973fc7052afd94ab77f1e75a28f",
+    "electron/preload/bridges/settings_storage_bridge.js": "dece756bc8d0778ee1c6a4e656406096416a1f70137bd43cf420a55dc22bed2a",
+    "electron/preload/bridges/theme_bridge.js": "0d7502a30f1881d89d8630718fd3dc7db9ae83e9908c345f3c0f5ed280c4c7e1",
+    "electron/preload/bridges/unchain_bridge.js": "96abf1929ab4af7395d4af6777dff1ce570a63ae25379dbf0a2350c6b08d61c0",
+    "electron/preload/bridges/window_state_bridge.js": "88d5d1688af431252ff1fe46c2af5e0198c893aff6a277ef0d27eda5f07b86ec",
+    "electron/preload/channels.js": "47a6ab8e0562e80d28465fc4f2b67c922b0e9e6aa7cc5af64569870dc6469376",
+    "electron/preload/index.js": "3ead47e0f9c58cf5a0ab742f954080b95265cf2fb4d5ff71b242751625d75415",
+    "electron/preload/stream/unchain_stream_client.js": "5e75d6d457ea0fa68be9e7a8d4cf493b077847c88bc010d38bb936603fb206c6",
+    "electron/preload/test_bridge_preload.js": "606083c6003af730abdd8894a31803ad316d41a4cc664c2489147e900c6b3307",
+    "electron/shared/channels.js": "c7c9eb744b8db8d15e1b92a046c64d30eda590543ce36bcf8fcc6e25f3fb12d1",
+    "electron/shared/legacy_chat_catalog.js": "e823ca2e1cd89ae9201efc31e84514cd2b163ee8e6c3503cb995bd0fdf01081c",
+    "electron/shared/port_utils.js": "7ff48a08b4a57859a600c8f82ccc1df4d4f33e1ed0dbe00993c47a3c810e16b8",
+    "electron/shared/run_bundle_v1.js": "699eb44b54e17182f5d38922d81d39243f75546777de11952a2e69730e1d1e20",
+    "electron/shared/run_bundle_v2.js": "eab98aaf5cb78273184383764a512615676f4237295dd44f4d3696bccc3168fc",
+    "electron/shared/skeleton_resource_transport.js": "a7a3c3a111fd4512fff9dedc4a4770b7541969e85602c8eb351cc81c823776bf",
+    "electron/tests/fixtures/managed_code_credentials.json": "7fd8dadbc6545a6825508981c7e06f328db8d643c87cae1074e8a81a94c6b6f2",
+    "electron/tests/fixtures/managed_code_producer.json": "a2e0f85a7f0b66a4a24204ca0da88db2c101c0a78a661951a1b8d79fd3d961ae",
+    "electron/tests/fixtures/managed_transfer_producer.json": "a558b99a94cd53258bcfbb5534b02c4d3c1a202ed543a0345cee7e979b45183b",
+    "electron/tests/fixtures/run_bundle_v1_fixture.cjs": "e1f45ecdb1f9f04daf2e54c41ccf745512fbce499fdf248502132b7288bb444d"
+  },
+  "source_electron_files_omitted": [],
+  "sidecar_modules": [
+    {
+      "module": "unchain_adapter",
+      "filename": "unchain_adapter.py",
+      "source_sha256": "5651102031bee92bfcf7f64df60977d00b4c40f59abfa93781cc70c19ba252b1",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "route_openbox_history",
+      "filename": "route_openbox_history.py",
+      "source_sha256": "10467b664a7103755db20715dbe3f79894f963909093c840a5975683c526d888",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "route_skills",
+      "filename": "route_skills.py",
+      "source_sha256": "ff33e00a7c433a8279c07f222e9b75b1aaade14a7d4777c36ccb0cd2c1b9f307",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "route_openbox_tools",
+      "filename": "route_openbox_tools.py",
+      "source_sha256": "41b3492c2486f02c4b8603a93ed99708647593007758572867882428438f7483",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "route_openbox_features",
+      "filename": "route_openbox_features.py",
+      "source_sha256": "f773fb27074f018f93a81f0278a96747a4fad19f6cb58a8cf617f138d9876947",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "openbox_skill_resources",
+      "filename": "openbox_skill_resources.py",
+      "source_sha256": "7f2a7691b1650358b158d0560602cdca39aa4e9ca5595e7f1ecef08793bfda01",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "route_mcp",
+      "filename": "route_mcp.py",
+      "source_sha256": "f94eeea9221f6e15cf766cdda962cdbbb59761fd05492afaf6c9e938db745cca",
+      "optimization_matches": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "module": "route_chat",
+      "filename": "route_chat.py",
+      "source_sha256": "be2c0fcfae253e8e49bf40380105a295ee12ad9a0b9b7dac429461d07d62a361",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "openbox_effect_worker",
+      "filename": "openbox_effect_worker.py",
+      "source_sha256": "ab14b217ca4568eefb7a7f9f71a6e929212d4623db3dfb3c3be7c1005d40e970",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "openbox_skill_script_worker",
+      "filename": "openbox_skill_script_worker.py",
+      "source_sha256": "55cbe06b404a004e310ac9f95c90a05848c325d72dd02c778de5cfba927b7834",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    }
+  ],
+  "wheel_modules": [
+    {
+      "module": "unchain",
+      "filename": "unchain/__init__.py",
+      "source_sha256": "6486aa829e3ca59f575a40deb6934211ade73d6aed5a66e8760a515b5f8349ea",
+      "optimization_matches": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "module": "unchain._crypto_runtime",
+      "filename": "unchain/_crypto_runtime.py",
+      "source_sha256": "b6d53ee6819b872de5f06a9a1490f7f36e295120a5a06f2350c1623438a8dfc9",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "unchain.persistence.sqlite_v2",
+      "filename": "unchain/persistence/sqlite_v2.py",
+      "source_sha256": "916a678bed731175ab264fd65bb73403b3c0807656234cb7df54cc810d827900",
+      "optimization_matches": [
+        0
+      ]
+    },
+    {
+      "module": "unchain.runtime.runtime_protocol",
+      "filename": "unchain/runtime/runtime_protocol.py",
+      "source_sha256": "2b5e933095f6244d68ed25b8a1bfa0ffe420185bf5d6a3b3f421c534d78b85e5",
+      "optimization_matches": [
+        0,
+        1
+      ]
+    },
+    {
+      "module": "unchain.toolkits.builtin.core.coding_backend",
+      "filename": "unchain/toolkits/builtin/core/coding_backend.py",
+      "source_sha256": "987860fd53e8ba27d70731abf19e81c1fa0725c85a28b5fc6466f4d2f0b83cc2",
+      "optimization_matches": [
+        0
+      ]
+    },
+    {
+      "module": "unchain.tools.execution",
+      "filename": "unchain/tools/execution.py",
+      "source_sha256": "6775e1d20c45c567bd7ed385be6760f8c6ef5b23f95a44e31b44254a47e7057f",
+      "optimization_matches": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "files": 7313,
+  "internal_symlinks": 27
+}

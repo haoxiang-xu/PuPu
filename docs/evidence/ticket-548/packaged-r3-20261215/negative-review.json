@@ -1,0 +1,96 @@
+{
+  "codex": {
+    "approval_sha256": [
+      "b926ec214069954d9aedcca9640939ae3ead965d95a2972dc30028eb30d57389",
+      "3e5366cf544711aa5bddc62bf9351f9e4ae957d1e2324ce4736e4df115a88178"
+    ],
+    "binding_sha256": [
+      "ceea9632db8302f1c571acd5cdeea1d408bd67b85653fa7ed078af3e5c9288d6",
+      "4fbe74a489d538a33839f60e0c3152356a594e8505a516f335d41f4817456db7"
+    ],
+    "effect_count": 1,
+    "effect_sha256": "ee69ecd89a02a1498a1e217909d01d85286cea6a0aa4ed724c5000c1a44ec68a",
+    "input_hashes": {
+      "result.json": "f85121d699bd318056b38225899e4a7e99cfd741f1e50e24e56f5af77cd01213",
+      "effect-observation.json": "4f3016d4d1df105f54f377f4080901b35d94a16c19d6b97e632868c464b6f5a7",
+      "fixture-listeners-closed.json": "9f5e0213e9229a46420321ecd60b65577863f6c46a3614c5e6ec59728f76503c",
+      "fixture-listeners-open.json": "38f55a509449805e5d3167341da23af662406a315d4af0372690285adda9de9e",
+      "generation-1.jsonl": "9d1ffe7c89b60da08f0951f53ac3f86f97a21fd27d9e6e160d26ebeade438959",
+      "generation-2.jsonl": "e18c0e7c701ecf312c0aa946c8f7e2a1922035d3eafcf0f91a5fdc550e9ade1c",
+      "requests.jsonl": "ecbf5d4240a0f18b0d7a272e4c20e186d3b4ab16de3a8a1ea98010743917b662",
+      "supervisor-1.jsonl": "1002e46b0daf19ea277f3d37fe7d8c0e8d43be81cd95b04c8d161b64e66d7880",
+      "supervisor-2.jsonl": "9290faf8a70aac129191b76ad275d9bf90ace2335b6255301e6129600be1674e"
+    },
+    "manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "native_sid_sha256": "6ce4c3f2ccc69768e423292f79bae0baa1dcd0c8e42eaa40e7799cd179012556",
+    "rid_sha256": [
+      "e3dd6e7f364f923c7364e5fcabdcd9b56a83fe22ed18a66913b2ede25a68b000",
+      "3e64677fb2a2520ba3a6c91a96b68a0501b4da3c57839ee2ab454c1423a51c79"
+    ],
+    "wire_event_count": 9
+  },
+  "claude": {
+    "approval_sha256": [
+      "4a78bc4adcaa0f05b94fa642641b048eadc7c1759c7bde6fac33111fafee2803",
+      "5e9942ca1a07e952419a7eee68f09dd4202a576667bd9a326c19e35b1f81e0b1"
+    ],
+    "binding_sha256": [
+      "7f225b5c1e340d1b05edf9b87fc03099626881412cfd0841d79925104c596f5a",
+      "0c10076c5fcd2502fd63921d9974ce38e6ea079ccd2e49065160ebf86fd578ea"
+    ],
+    "effect_count": 1,
+    "effect_sha256": "aa683a6b4690f3554d0a31379cc53b04c710c2706bbce8f324f569335e78b10d",
+    "input_hashes": {
+      "result.json": "193839940c0f58780d197a224938a8c089158b46ad153c09bda4ce7ab8c5ad97",
+      "effect-observation.json": "11298341a0c98a31a58044153c8f67272466f290e708ef28cb6cdaec839829e4",
+      "fixture-listeners-closed.json": "9ceb95c050930b2f5b2750e7050bae7cde553dc1d8553881116bbbdfa81d26a3",
+      "fixture-listeners-open.json": "d7d0418232b33efc2eb1a5c3fbf087e62ff016f12972f110d27500578f74571d",
+      "generation-1.jsonl": "d83b912147b21818b4413426259dbd98ecfd5265caedbe625577f1840b6f3979",
+      "generation-2.jsonl": "bc41ff5febb7266ee8d074bf49171885cecb6be45df646e89cdfdd70bb16d8f9",
+      "requests.jsonl": "0df05211d4391b2ae4712f3f580af8422e7b356fab7bfd7eafae55a48dcfb655",
+      "supervisor-1.jsonl": "06b3a4b06057a1b3afe813d09ee28f8f31a4fc617651950fdace910a2201e64f",
+      "supervisor-2.jsonl": "9f54c86d3c63df710b0b4712efba357a4a280a5b489c92d6d4fe43bae37bacc8"
+    },
+    "manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "native_sid_sha256": "7181c5b90d89a3bb557b42dcccb3f5641b5dea280957d49b5783b681422c28eb",
+    "rid_sha256": [
+      "3d0532e91c75fe4aefb26acc0c503d12b17ce6c7cd2497a81c4f189362717cd9",
+      "d54c7923651039a23b3d8cf859d9a9af3981c5cc2036b203af4e074775a1d1af"
+    ],
+    "wire_event_count": 8
+  },
+  "wrong_root": {
+    "rows": [
+      {
+        "label": "wrong-root-B",
+        "error": "OPENBOX_SKILL_STALE",
+        "sidecar_prepare_reached": true,
+        "http_status": 409,
+        "sidecar_code": "skill_stale",
+        "delegate_delta": 0,
+        "history_unchanged": true
+      },
+      {
+        "label": "stale-choice-A",
+        "error": "OPENBOX_SKILL_STALE",
+        "sidecar_prepare_reached": true,
+        "http_status": 409,
+        "sidecar_code": "skill_stale",
+        "delegate_delta": 0,
+        "history_unchanged": true
+      }
+    ],
+    "actual_manifest_body_retained": false,
+    "actual_manifest_checked_by_harness": true,
+    "result_sha256": "9befaf238fd81ce43d6f51f423cabf2a14a536179351e9f5fec59bf556968d6a",
+    "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+  },
+  "codex_timeout": {
+    "active": 0,
+    "effects": 1,
+    "no_manual_decision_reported": true,
+    "result_sha256": "6170b3e76878369642cbf37c96691632d754e457338a5ed13d7432285b3c0aec",
+    "state": "unknown",
+    "wait_s": 300.079483
+  }
+}
