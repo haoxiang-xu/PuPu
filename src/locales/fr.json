@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "Choisissez un salon",
     "empty_hint": "Choisissez un salon à gauche, ou créez-en un avec le + à côté de Salons."
+  },
+  "voice_input": {
+    "start": "Saisie vocale",
+    "stop": "Arrêter et transcrire",
+    "downloading": "Téléchargement du modèle vocal… {percent} %",
+    "transcribing": "Transcription…",
+    "error_microphone": "PuPu ne peut pas utiliser le micro. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Micro.",
+    "error_download": "Impossible de télécharger le modèle vocal. Vérifiez la connexion et réessayez.",
+    "error_generic": "La saisie vocale a échoué."
   }
 }

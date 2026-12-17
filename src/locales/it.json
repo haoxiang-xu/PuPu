@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "Scegli una stanza",
     "empty_hint": "Scegli una stanza a sinistra o creane una nuova con il + accanto a Stanze."
+  },
+  "voice_input": {
+    "start": "Input vocale",
+    "stop": "Interrompi e trascrivi",
+    "downloading": "Download del modello vocale… {percent}%",
+    "transcribing": "Trascrizione…",
+    "error_microphone": "PuPu non può usare il microfono. Consentilo in Impostazioni di Sistema › Privacy e sicurezza › Microfono.",
+    "error_download": "Impossibile scaricare il modello vocale. Controlla la connessione e riprova.",
+    "error_generic": "Input vocale non riuscito."
   }
 }

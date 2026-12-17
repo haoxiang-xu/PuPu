@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "ルームを選択",
     "empty_hint": "左からルームを選ぶか、「ルーム」の横の + で新しく作成します。"
+  },
+  "voice_input": {
+    "start": "音声入力",
+    "stop": "停止して文字起こし",
+    "downloading": "音声モデルをダウンロード中… {percent}%",
+    "transcribing": "文字起こし中…",
+    "error_microphone": "PuPu がマイクを使用できません。「システム設定 › プライバシーとセキュリティ › マイク」で許可してください。",
+    "error_download": "音声モデルをダウンロードできませんでした。接続を確認して再試行してください。",
+    "error_generic": "音声入力に失敗しました。"
   }
 }

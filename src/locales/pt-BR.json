@@ -3050,5 +3050,14 @@
   "teams": {
     "empty_title": "Escolha uma sala",
     "empty_hint": "Escolha uma sala à esquerda ou crie uma nova com o + ao lado de Salas."
+  },
+  "voice_input": {
+    "start": "Entrada por voz",
+    "stop": "Parar e transcrever",
+    "downloading": "Baixando o modelo de voz… {percent}%",
+    "transcribing": "Transcrevendo…",
+    "error_microphone": "O PuPu não consegue usar o microfone. Permita em Ajustes do Sistema › Privacidade e Segurança › Microfone.",
+    "error_download": "Não foi possível baixar o modelo de voz. Verifique a conexão e tente novamente.",
+    "error_generic": "A entrada por voz falhou."
   }
 }

@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "Raum auswählen",
     "empty_hint": "Wähle links einen Raum oder lege mit + neben „Räume“ einen neuen an."
+  },
+  "voice_input": {
+    "start": "Spracheingabe",
+    "stop": "Stoppen und transkribieren",
+    "downloading": "Sprachmodell wird geladen… {percent} %",
+    "transcribing": "Wird transkribiert…",
+    "error_microphone": "PuPu kann das Mikrofon nicht verwenden. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon.",
+    "error_download": "Das Sprachmodell konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
+    "error_generic": "Spracheingabe fehlgeschlagen."
   }
 }

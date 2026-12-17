@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "選一個房間",
     "empty_hint": "在左邊選一個房間，或點「房間」旁邊的 + 新建。"
+  },
+  "voice_input": {
+    "start": "語音輸入",
+    "stop": "停止並轉寫",
+    "downloading": "正在下載語音模型… {percent}%",
+    "transcribing": "正在轉寫…",
+    "error_microphone": "PuPu 無法使用麥克風。請在「系統設定 › 隱私權與安全性 › 麥克風」中允許。",
+    "error_download": "語音模型下載失敗，請檢查網路後重試。",
+    "error_generic": "語音輸入失敗。"
   }
 }

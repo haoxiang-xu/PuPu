@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "选一个房间",
     "empty_hint": "在左边选一个房间，或者点「房间」旁边的 + 新建。"
+  },
+  "voice_input": {
+    "start": "语音输入",
+    "stop": "停止并转写",
+    "downloading": "正在下载语音模型… {percent}%",
+    "transcribing": "正在转写…",
+    "error_microphone": "PuPu 无法使用麦克风。请在「系统设置 › 隐私与安全性 › 麦克风」中允许。",
+    "error_download": "语音模型下载失败，请检查网络后重试。",
+    "error_generic": "语音输入失败。"
   }
 }

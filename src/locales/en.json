@@ -3059,5 +3059,14 @@
   "teams": {
     "empty_title": "Pick a room",
     "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
+  },
+  "voice_input": {
+    "start": "Voice input",
+    "stop": "Stop and transcribe",
+    "downloading": "Downloading voice model… {percent}%",
+    "transcribing": "Transcribing…",
+    "error_microphone": "PuPu can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
+    "error_download": "Couldn't download the voice model. Check your connection and try again.",
+    "error_generic": "Voice input failed."
   }
 }
