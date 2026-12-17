@@ -1061,6 +1061,110 @@ describe("room reactions and typing", () => {
     expect(onToggle).toHaveBeenLastCalledWith("👀", true);
   });
 
+  test("a chip's hint lists who reacted: avatar, name and their reactions, the chip's emoji first", () => {
+    const { reactionPeople } = require("./room_reactions");
+    const reactions = [
+      { emoji: "👀", memberIds: ["mem_c", "mem_l"] },
+      { emoji: "👍", memberIds: ["mem_l", "mem_o"] },
+    ];
+    // Pure order: those who chose the emoji first, the rest dimmed.
+    expect(
+      reactionPeople({ reactions, emoji: "👍", ownerId: "mem_o", membersById, you: "You" }).map((p) => [
+        p.id, p.name, p.emojis.join(""), p.dim,
+      ]),
+    ).toEqual([
+      ["mem_l", "Claude builder", "👀👍", false],
+      ["mem_o", "You", "👍", false],
+      ["mem_c", "Codex", "👀", true],
+    ]);
+
+    jest.useFakeTimers();
+    try {
+      render(<ReactionChips reactions={reactions} ownerId="mem_o" membersById={membersById} onToggle={() => {}} />);
+      const chip = screen.getAllByTestId("room-reaction").find((c) => c.getAttribute("data-emoji") === "👀");
+      // The app's tooltip, not the system's.
+      expect(chip.getAttribute("title")).toBeNull();
+      expect(screen.queryByTestId("room-people-hint")).toBeNull();
+      fireEvent.mouseEnter(chip.parentElement);
+      act(() => { jest.advanceTimersByTime(200); });
+      const rows = screen.getAllByTestId("room-people-hint-row");
+      expect(rows.map((r) => [r.getAttribute("data-member-id"), r.getAttribute("data-dim")])).toEqual([
+        ["mem_c", null],
+        ["mem_l", null],
+        ["mem_o", "true"],
+      ]);
+      expect(rows[0].textContent).toContain("Codex");
+      expect(rows[2].textContent).toContain("You");
+      // Each row: the avatar, then the name, then that person's reactions.
+      expect(rows[1].querySelectorAll("[data-fluent-emoji]")).toHaveLength(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("a long reaction list stops at ten rows and counts the rest", () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...codex, member_id: `mem_${i}`, display_name: `Agent ${i}` }));
+    const byId = Object.fromEntries(many.map((m) => [m.member_id, m]));
+    jest.useFakeTimers();
+    try {
+      render(
+        <ReactionChips
+          reactions={[{ emoji: "👀", memberIds: many.map((m) => m.member_id) }]}
+          ownerId="mem_o"
+          membersById={byId}
+          onToggle={() => {}}
+        />,
+      );
+      fireEvent.mouseEnter(screen.getByTestId("room-reaction").parentElement);
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(screen.getAllByTestId("room-people-hint-row")).toHaveLength(10);
+      expect(screen.getByTestId("room-people-hint-more").textContent).toBe("+3 more");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test("hover actions name themselves in the app's tooltip, only while they are shown", () => {
+    const { QuoteButton } = require("./room_quote");
+    const { ThreadReplyButton } = require("./room_thread_panel");
+    const { ReactionAddButton } = require("./room_reactions");
+    jest.useFakeTimers();
+    try {
+      const cases = [
+        [(v) => <QuoteButton visible={v} onQuote={() => {}} />, "room-quote-add", "Quote"],
+        [(v) => <ReactionAddButton visible={v} open={false} onOpen={() => {}} />, "room-reaction-add", "Add a reaction"],
+        [(v) => <ThreadReplyButton visible={v} onOpen={() => {}} />, "room-thread-open", "Reply in thread"],
+      ];
+      for (const [make, id, label] of cases) {
+        const { rerender, unmount } = render(make(false));
+        const button = screen.getByTestId(id);
+        expect(button.getAttribute("title")).toBeNull();
+        expect(button.getAttribute("aria-label")).toBe(label);
+        // Hidden: the hint lets the pointer through and says nothing.
+        expect(button.parentElement.style.pointerEvents).toBe("none");
+        fireEvent.mouseEnter(button.parentElement);
+        act(() => { jest.advanceTimersByTime(200); });
+        expect(document.querySelector('[role="tooltip"]')).toBeNull();
+        fireEvent.mouseLeave(button.parentElement);
+        rerender(make(true));
+        fireEvent.mouseEnter(button.parentElement);
+        act(() => { jest.advanceTimersByTime(200); });
+        // jsdom measures nothing, so the bubble stays "not ready"; it is there.
+        expect(document.querySelector('[role="tooltip"]').textContent).toBe(label);
+        fireEvent.mouseLeave(button.parentElement);
+        act(() => { jest.advanceTimersByTime(200); });
+        unmount();
+      }
+      // The add action says nothing while its picker is open.
+      render(<ReactionAddButton visible open onOpen={() => {}} />);
+      fireEvent.mouseEnter(screen.getByTestId("room-reaction-add").parentElement);
+      act(() => { jest.advanceTimersByTime(200); });
+      expect(document.querySelector('[role="tooltip"]')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   test("typing: avatar, dots and '… is typing'; several overlap; the owner never shows; it rises in and fades out", () => {
     jest.useFakeTimers();
     const { rerender } = render(<TypingIndicator memberIds={["mem_o"]} ownerId="mem_o" membersById={membersById} />);
@@ -1145,7 +1249,8 @@ describe("room reactions and typing", () => {
     // The add action is under the message: after the chips, on their row.
     const add = screen.getByTestId("room-reaction-add");
     expect(add.style.opacity).toBe("0");
-    expect(add.parentElement.getAttribute("data-testid")).toBe("room-reactions");
+    // In its hint's wrapper (#484 tooltips), on the chips' row.
+    expect(add.parentElement.parentElement.getAttribute("data-testid")).toBe("room-reactions");
     fireEvent.mouseEnter(row);
     expect(add.style.opacity).toBe("1");
     fireEvent.click(add);
@@ -1183,9 +1288,10 @@ describe("room reactions and typing", () => {
     expect(row.style.flexDirection).toBe("row-reverse");
     const order = [...row.children].map((el) =>
       el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") ||
-      (el.getAttribute("data-testid") === "room-reaction-add" ? "add" : el.querySelector('[data-testid="room-reaction-add"]') ? "add" : null) ||
-      (el.getAttribute("data-testid") === "room-quote-add" ? "quote" : null) ||
-      (el.getAttribute("data-testid") === "room-thread-open" ? "thread" : "?"),
+      // Each action sits in its hint's wrapper (#484 tooltips).
+      (el.querySelector('[data-testid="room-reaction-add"]') ? "add" : null) ||
+      (el.querySelector('[data-testid="room-quote-add"]') ? "quote" : null) ||
+      (el.querySelector('[data-testid="room-thread-open"]') ? "thread" : "?"),
     );
     // DOM order; row-reverse draws it right to left. The quote action
     // (#484) comes before the add action, so it sits nearer the chips;
@@ -1209,7 +1315,8 @@ describe("room reactions and typing", () => {
     await screen.findByText("Mine");
     const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
     const add = member.querySelector('[data-testid="room-reaction-add"]');
-    const holder = add.parentElement;
+    // The action's hint wraps it (#484 tooltips); the line holds the hint.
+    const holder = add.parentElement.parentElement;
     // A line of its own under the text, inside the hover area.
     expect(holder.getAttribute("data-testid")).toBe("room-member-actions");
     expect(holder.style.position).toBe("");
@@ -1223,14 +1330,15 @@ describe("room reactions and typing", () => {
     // The owner's sits in the line under the bubble, at its right end.
     const mine = screen.getByTestId("room-message-owner");
     const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
-    const meta = ownerAdd.parentElement;
+    const addHint = ownerAdd.parentElement;
+    const meta = addHint.parentElement;
     expect(meta.getAttribute("data-testid")).toBe("room-owner-meta");
     // Time, then quote, then react (#484 quotes).
-    expect(ownerAdd.previousSibling.getAttribute("data-testid")).toBe("room-quote-add");
-    expect(ownerAdd.previousSibling.previousSibling.textContent).toMatch(/\d/);
+    expect(addHint.previousSibling.querySelector('[data-testid="room-quote-add"]')).not.toBeNull();
+    expect(addHint.previousSibling.previousSibling.textContent).toMatch(/\d/);
     // Then the thread action (#484), last.
-    expect(ownerAdd.nextSibling.getAttribute("data-testid")).toBe("room-thread-open");
-    expect(ownerAdd.nextSibling.nextSibling).toBeNull();
+    expect(addHint.nextSibling.querySelector('[data-testid="room-thread-open"]')).not.toBeNull();
+    expect(addHint.nextSibling.nextSibling).toBeNull();
     // Your own time shows only on hover, and keeps its space; no read list.
     expect(meta.textContent).not.toMatch(/read|offline/i);
     expect(meta.style.opacity).toBe("0");

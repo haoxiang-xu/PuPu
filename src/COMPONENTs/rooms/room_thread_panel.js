@@ -5,6 +5,7 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { RoomAvatar, useRoomPalette } from "./room_atoms";
+import { RoomHint } from "./room_hints";
 
 /* Threads in a chat room (#484). A thread is a side conversation under one
    message: its replies carry thread_root (the root's seq) and take no row in
@@ -31,11 +32,11 @@ export const ThreadReplyButton = ({ visible, onOpen }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   return (
+    <RoomHint label={t("rooms.thread.reply")} hidden={!visible}>
     <button
       type="button"
       data-testid="room-thread-open"
       aria-label={t("rooms.thread.reply")}
-      title={t("rooms.thread.reply")}
       onClick={onOpen}
       tabIndex={visible ? 0 : -1}
       style={{
@@ -59,6 +60,7 @@ export const ThreadReplyButton = ({ visible, onOpen }) => {
     >
       <Icon src="chat" style={{ width: 14, height: 14 }} color={c.muted} />
     </button>
+    </RoomHint>
   );
 };
 
@@ -196,11 +198,11 @@ export const RoomThreadPanel = ({ roomName, items, docked, renderItem, composer,
           {roomName}
         </span>
         <span style={{ flex: 1 }} />
+        <RoomHint label={t("rooms.thread.close")} position="bottom">
         <button
           type="button"
           data-testid="room-thread-close"
           aria-label={t("rooms.thread.close")}
-          title={t("rooms.thread.close")}
           onClick={onClose}
           style={{
             width: 28,
@@ -216,6 +218,7 @@ export const RoomThreadPanel = ({ roomName, items, docked, renderItem, composer,
         >
           <Icon src="close" style={{ width: 16, height: 16 }} color={c.muted} />
         </button>
+        </RoomHint>
       </div>
       <div
         ref={scrollRef}

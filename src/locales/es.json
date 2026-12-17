@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "Añadir una reacción",
+      "more": "+{count} más",
       "you": "Tú",
       "too_many": "Puedes poner como máximo 12 reacciones por mensaje.",
       "invalid": "Eso no se puede usar como reacción.",

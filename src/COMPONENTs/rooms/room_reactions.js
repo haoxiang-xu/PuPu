@@ -1,26 +1,49 @@
 import { useEffect, useRef, useState } from "react";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
-import Tooltip from "../../BUILTIN_COMPONENTs/tooltip/tooltip";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
+import { PeopleHint, RoomHint } from "./room_hints";
 
 /* Reactions and typing in a chat room (#556). Agents react often (👀 on a
    message they saw, 👍/👎 for yes or no), so the chip row stays one line of
    small chips: the emoji, drawn as Fluent like the messages, and a count.
-   Who reacted is in the chip's hint. Radii are the shared tiers: chips are
+   Who reacted is in the chip's hint: everyone who reacted to the message,
+   each with their avatar and their reactions, those who chose the chip's
+   emoji first and the others dimmed. Radii are the shared tiers: chips are
    tags (CONTROL_RADIUS), the typing bubble is a message bubble. */
 
-const HINT_TRIGGER = ["hover", "focus"];
+const reactorName = (id, { ownerId, membersById, you }) =>
+  id === ownerId ? you : membersById[id]?.display_name || "?";
 
 /* "You", then the others by name, in the order they reacted. */
 export const reactorNames = ({ memberIds, ownerId, membersById, you }) =>
-  memberIds.map((id) =>
-    id === ownerId ? you : membersById[id]?.display_name || "?",
-  );
+  memberIds.map((id) => reactorName(id, { ownerId, membersById, you }));
+
+/* Everyone who reacted to a message, one entry each with their emojis in
+   the chips' order. Those who chose `emoji` come first, in the order they
+   chose it; the rest follow, dimmed. */
+export const reactionPeople = ({ reactions, emoji, ownerId, membersById, you }) => {
+  const byId = new Map();
+  for (const r of reactions) {
+    for (const id of r.memberIds) {
+      if (!byId.has(id)) byId.set(id, []);
+      byId.get(id).push(r.emoji);
+    }
+  }
+  const first = reactions.find((r) => r.emoji === emoji)?.memberIds || [];
+  const order = [...first, ...[...byId.keys()].filter((id) => !first.includes(id))];
+  return order.map((id) => ({
+    id,
+    member: membersById[id] || { member_id: id, display_name: "?" },
+    name: reactorName(id, { ownerId, membersById, you }),
+    emojis: byId.get(id) || [],
+    dim: !first.includes(id),
+  }));
+};
 
 export const ReactionChips = ({
   reactions,
@@ -56,16 +79,25 @@ export const ReactionChips = ({
           membersById,
           you: t("rooms.reactions.you"),
         });
+        const people = reactionPeople({
+          reactions,
+          emoji,
+          ownerId,
+          membersById,
+          you: t("rooms.reactions.you"),
+        }).map((p) => ({
+          ...p,
+          trailing: p.emojis.map((e) => (
+            <span key={e} style={{ display: "inline-flex" }}>
+              {renderFluentEmoji(e, "rx-hint")}
+            </span>
+          )),
+        }));
         return (
-          <Tooltip
+          <PeopleHint
             key={emoji}
-            label={names.join(", ")}
-            position="top"
-            trigger={HINT_TRIGGER}
-            close_delay={0}
-            focus_visible_only
-            style={{ whiteSpace: "nowrap" }}
-            wrapper_style={{ display: "inline-flex" }}
+            people={people}
+            moreLabel={(count) => t("rooms.reactions.more", { count })}
           >
             <button
               type="button"
@@ -97,7 +129,7 @@ export const ReactionChips = ({
               </span>
               <span aria-hidden="true">{memberIds.length}</span>
             </button>
-          </Tooltip>
+          </PeopleHint>
         );
       })}
       {trailing}
@@ -113,12 +145,13 @@ export const ReactionAddButton = ({ visible, open, onOpen }) => {
   const { t } = useTranslation();
   const shown = visible || open;
   return (
+    /* No hint while its picker is open: the picker answers it. */
+    <RoomHint label={t("rooms.reactions.add")} hidden={!shown || open}>
     <button
       type="button"
       data-testid="room-reaction-add"
       data-emoji-toggle="true"
       aria-label={t("rooms.reactions.add")}
-      title={t("rooms.reactions.add")}
       aria-expanded={open}
       onClick={(e) => onOpen?.(e.currentTarget.getBoundingClientRect())}
       tabIndex={shown ? 0 : -1}
@@ -147,6 +180,7 @@ export const ReactionAddButton = ({ visible, open, onOpen }) => {
         color={open ? c.text : c.muted}
       />
     </button>
+    </RoomHint>
   );
 };
 

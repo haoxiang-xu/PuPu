@@ -3,6 +3,7 @@ import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, useRoomPalette } from "./room_atoms";
+import { RoomHint } from "./room_hints";
 
 /* Quoting in a room (#484): a reply that shows what it answers. It is the
    room's reply_to drawn, not a field of its own: an agent already answers
@@ -126,11 +127,11 @@ export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
           {excerpt ? `“${quotePreview(text)}”` : quotePreview(text)}
         </span>
       </span>
+      <RoomHint label={t("rooms.quote.cancel")}>
       <button
         type="button"
         data-testid="room-composer-quote-cancel"
         aria-label={t("rooms.quote.cancel")}
-        title={t("rooms.quote.cancel")}
         onClick={onCancel}
         style={{
           width: 22,
@@ -148,6 +149,7 @@ export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
       >
         <Icon src="close" style={{ width: 13, height: 13 }} color={c.muted} />
       </button>
+      </RoomHint>
     </div>
   );
 };
@@ -158,11 +160,11 @@ export const QuoteButton = ({ visible, onQuote }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   return (
+    <RoomHint label={t("rooms.quote.add")} hidden={!visible}>
     <button
       type="button"
       data-testid="room-quote-add"
       aria-label={t("rooms.quote.add")}
-      title={t("rooms.quote.add")}
       onClick={onQuote}
       tabIndex={visible ? 0 : -1}
       style={{
@@ -185,6 +187,7 @@ export const QuoteButton = ({ visible, onQuote }) => {
     >
       <Icon src="corner_down_left" style={{ width: 14, height: 14 }} color={c.muted} />
     </button>
+    </RoomHint>
   );
 };
 
