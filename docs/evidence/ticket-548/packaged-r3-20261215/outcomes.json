@@ -1,0 +1,123 @@
+{
+  "source": "PuPu #563 merge",
+  "app_tree_sha256": "9ed5734dff1945ff899e2f4760df5dcbc957f82e8a090a6e5d39c6804b66c0b9",
+  "inventory_records": 7340,
+  "production_cold_enabled": false,
+  "runtime_manifest_full_body_in_headless_runs": true,
+  "engines": {
+    "codex": {
+      "start_response_loss": {
+        "host_response_headers": 200,
+        "main_start_error": "fetch failed",
+        "starts_per_generation": [
+          1,
+          0
+        ],
+        "pending_after_loss": "approval",
+        "first_host_stop": {
+          "status": "cancelled",
+          "cleanup": "confirmed",
+          "effect_present": false
+        },
+        "first_main_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "restart_poll": "unknown",
+        "restart_main_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "replay_errors": {
+          "same": "OPENBOX_RUN_RECONCILE_REQUIRED",
+          "changed": "OPENBOX_RUN_CONFLICT",
+          "foreign": "OPENBOX_RUN_CONFLICT"
+        },
+        "wire_rows": [
+          2,
+          2
+        ],
+        "observed_synthetic_writes": 0
+      },
+      "stale_approval": {
+        "old_allow_http": 400,
+        "error": "stale interaction",
+        "pending_after_old_allow": {
+          "old_sha256": "b926ec214069954d9aedcca9640939ae3ead965d95a2972dc30028eb30d57389",
+          "new_sha256": "3e5366cf544711aa5bddc62bf9351f9e4ae957d1e2324ce4736e4df115a88178",
+          "still_pending": true,
+          "state": "approval",
+          "effect_unchanged": true
+        },
+        "after_current_deny": {
+          "new_sha256": "3e5366cf544711aa5bddc62bf9351f9e4ae957d1e2324ce4736e4df115a88178",
+          "state": "completed",
+          "effect_unchanged": true
+        }
+      }
+    },
+    "claude": {
+      "start_response_loss": {
+        "host_response_headers": 200,
+        "main_start_error": "fetch failed",
+        "starts_per_generation": [
+          1,
+          0
+        ],
+        "pending_after_loss": "approval",
+        "first_host_stop": {
+          "status": "cancelled",
+          "cleanup": "confirmed",
+          "effect_present": false
+        },
+        "first_main_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "restart_poll": "unknown",
+        "restart_main_stop": {
+          "status": "unknown",
+          "cleanup": "unconfirmed",
+          "effects": "unknown"
+        },
+        "replay_errors": {
+          "same": "OPENBOX_RUN_RECONCILE_REQUIRED",
+          "changed": "OPENBOX_RUN_CONFLICT",
+          "foreign": "OPENBOX_RUN_CONFLICT"
+        },
+        "wire_rows": [
+          3,
+          3
+        ],
+        "observed_synthetic_writes": 0
+      },
+      "stale_approval": {
+        "old_allow_http": 400,
+        "error": "stale interaction",
+        "pending_after_old_allow": {
+          "old_sha256": "4a78bc4adcaa0f05b94fa642641b048eadc7c1759c7bde6fac33111fafee2803",
+          "new_sha256": "5e9942ca1a07e952419a7eee68f09dd4202a576667bd9a326c19e35b1f81e0b1",
+          "still_pending": true,
+          "state": "approval",
+          "effect_unchanged": true
+        },
+        "after_current_deny": {
+          "new_sha256": "5e9942ca1a07e952419a7eee68f09dd4202a576667bd9a326c19e35b1f81e0b1",
+          "state": "completed",
+          "effect_unchanged": true
+        }
+      }
+    }
+  },
+  "not_run": [
+    "interruption inside the native ACP session/load frame",
+    "interruption inside the native ACP session/prompt write",
+    "authenticated recovery",
+    "cross-engine continuation",
+    "C3",
+    "final installer"
+  ]
+}
