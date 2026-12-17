@@ -3017,6 +3017,15 @@
       "cancel": "Ne pas citer",
       "add": "Citer",
       "add_part": "Citer ce passage"
+    },
+    "thread": {
+      "title": "Fil",
+      "reply": "Répondre dans le fil",
+      "count": "{count} réponses",
+      "last": "Dernière réponse {time}",
+      "empty": "Pas encore de réponse",
+      "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
+      "close": "Fermer le fil"
     }
   },
   "emoji": {

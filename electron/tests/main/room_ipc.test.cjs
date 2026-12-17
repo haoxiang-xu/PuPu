@@ -261,7 +261,7 @@ describeIfSqlite("room IPC against the real service", () => {
       expect(skillText).toContain(rule);
     }
     expect(skillText).toContain(WAKE_RULES);
-    expect(WAKE_RULES).toContain("@ed (or @all)? React to that message first");
+    expect(WAKE_RULES).toContain("or the owner quoted your message (payload.quoted_member_id is you)? React to that message first");
     expect(skillText.startsWith("---\nname: pupu-room\n")).toBe(true);
     expect(skillText).not.toMatch(/pupu-agt-|mem_[0-9a-f]{8}/);
     expect(text).not.toMatch(/pupu-agt-/);

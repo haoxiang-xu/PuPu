@@ -3017,6 +3017,15 @@
       "cancel": "取消引用",
       "add": "引用",
       "add_part": "引用這段"
+    },
+    "thread": {
+      "title": "話題",
+      "reply": "在話題中回覆",
+      "count": "{count} 則回覆",
+      "last": "最後回覆 {time}",
+      "empty": "還沒有回覆",
+      "placeholder": "在話題中回覆… 輸入 @ 提及成員",
+      "close": "關閉話題"
     }
   },
   "emoji": {

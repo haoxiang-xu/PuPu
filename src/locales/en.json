@@ -3017,6 +3017,15 @@
       "cancel": "Don't quote",
       "add": "Quote",
       "add_part": "Quote this"
+    },
+    "thread": {
+      "title": "Thread",
+      "reply": "Reply in thread",
+      "count": "{count} replies",
+      "last": "Last reply {time}",
+      "empty": "No replies yet",
+      "placeholder": "Reply in thread… type @ to mention",
+      "close": "Close thread"
     }
   },
   "emoji": {

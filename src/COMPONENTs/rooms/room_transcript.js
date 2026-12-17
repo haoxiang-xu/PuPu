@@ -65,6 +65,7 @@ const pendingEvents = (pending, events, members) => {
         mentions: p.mentions || [],
         reply_to: Number.isInteger(p.replyTo) ? p.replyTo : null,
         ...(p.excerpt ? { excerpt: p.excerpt } : {}),
+        ...(Number.isInteger(p.threadRoot) ? { thread_root: p.threadRoot } : {}),
       },
     }))
     .filter((e) => !logged.has(messageKey(e)));
@@ -112,6 +113,25 @@ export const buildTranscript = ({
     }
     if (event.type === "message.posted") {
       const senderId = event.sender_member_id;
+      /* A reply in a thread (thread_root) takes no row of the room's own:
+         its root counts it, and the thread panel draws it. A root the log
+         does not hold leaves it in the room, so nothing is lost. */
+      const rootAt = Number.isInteger(p.thread_root) ? indexBySeq.get(p.thread_root) : undefined;
+      if (rootAt !== undefined) {
+        const root = items[rootAt];
+        const prior = root.thread || { count: 0, lastAt: null, participantIds: [] };
+        items[rootAt] = {
+          ...root,
+          thread: {
+            count: prior.count + 1,
+            lastAt: event.created_at,
+            participantIds: prior.participantIds.includes(senderId)
+              ? prior.participantIds
+              : [...prior.participantIds, senderId],
+          },
+        };
+        continue;
+      }
       const grouped =
         previous &&
         previous.type === "message" &&
@@ -146,6 +166,8 @@ export const buildTranscript = ({
         blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
         edited: false,
         editedAt: null,
+        /* Replies in this message's thread: { count, lastAt, participantIds }. */
+        thread: null,
         /* The reader is the owner: an @ of them needs no "@Name" in front. */
         quietNames: ownerId ? [nameOf(ownerId)] : [],
         createdAt: event.created_at,
@@ -217,6 +239,33 @@ export const quoteIsShown = (items, at, index) => {
     rows += 1;
   }
   return rows > QUOTE_NEAR_ROWS;
+};
+
+/* One thread as the thread panel draws it: its root, then the replies
+   under it, built by the same rules as the room (edits, grouping, the
+   owner's pending sends), so a row in a thread looks like a row in the
+   room. */
+export const buildThread = ({ rootSeq, events = [], pending = [], members = [], t = (k) => k }) => {
+  if (!Number.isInteger(rootSeq)) return [];
+  const inThread = new Set([rootSeq]);
+  const picked = [];
+  for (const event of events) {
+    const p = event?.payload || {};
+    const isRoot = event?.seq === rootSeq && !Number.isInteger(p.thread_root);
+    if (event?.type === "message.posted" && (isRoot || p.thread_root === rootSeq)) {
+      inThread.add(event.seq);
+      const { thread_root: _root, ...rest } = p;
+      picked.push({ ...event, payload: rest });
+    } else if (event?.type === "message.edited" && inThread.has(p.target_seq)) {
+      picked.push(event);
+    }
+  }
+  if (!picked.length || picked[0].seq !== rootSeq) return [];
+  const threadPending = pending
+    .filter((p) => p.threadRoot === rootSeq)
+    .map(({ threadRoot: _root, ...rest }) => rest);
+  const items = buildTranscript({ events: picked, pending: threadPending, members, t });
+  return items.map((item, i) => (i === 0 ? { ...item, grouped: false, isRoot: true } : item));
 };
 
 /* Mentions in a draft: each active member other than the owner whose

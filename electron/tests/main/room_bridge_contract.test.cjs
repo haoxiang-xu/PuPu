@@ -172,6 +172,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "blocks",
       "open_rooms",
       "quotes",
+      "threads",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(hello.unsupported).not.toContain("edit");
@@ -179,7 +180,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       [
         "blocks", "body_bytes", "checklist_items", "edits_per_message", "excerpt_chars",
         "long_poll_seconds", "mentions", "page_events", "room_invitees",
-        "rooms_opened_per_day", "text_bytes",
+        "rooms_opened_per_day", "text_bytes", "thread_messages",
       ].sort(),
     );
   });
@@ -670,6 +671,55 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     await cli("read", "--profile", "codex", "--after", String(other - 1));
     expect(listTyping()).toEqual([]);
   });
+  test("BC-013 threads and quote wakes travel owner → log → real client and back (#484)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const listTyping = () => ops.listTyping({ schema: SCHEMA, room_id: room.room_id }).typing;
+    const ownerPost = (message) =>
+      ops.postMessage({ schema: SCHEMA, room_id: room.room_id, message }).event;
+    const report = await cli("send", "--profile", "codex", "--text", "two findings");
+    const root = report.event.seq;
+
+    // The owner quotes the agent's report in a thread: the agent's read
+    // carries both marks, and it is shown writing as for an @.
+    const asked = ownerPost({ client_message_id: "th-1", text: "which line?", reply_to: root, thread_root: root });
+    expect(asked.payload).toEqual({
+      kind: "message",
+      text: "which line?",
+      reply_to: root,
+      mentions: [],
+      thread_root: root,
+      quoted_member_id: codex.member_id,
+    });
+    const page = await cli("read", "--profile", "codex", "--after", String(asked.seq - 1));
+    expect(page.events[0].payload.quoted_member_id).toBe(codex.member_id);
+    expect(listTyping()).toEqual([codex.member_id]);
+
+    // A reply-to answer from the real client lands in the thread by itself.
+    const answer = await cli("send", "--profile", "codex", "--reply-to", String(asked.seq), "--text", "line 142");
+    expect(answer.event.payload.thread_root).toBe(root);
+    expect(answer.event.payload.quoted_member_id).toBeUndefined();
+    expect(listTyping()).toEqual([]);
+
+    // An agent answering an agent marks nobody: no wake loop.
+    const echo = await cli("send", "--profile", "claude", "--reply-to", String(answer.event.seq), "--text", "+1");
+    expect(echo.event.payload.quoted_member_id).toBeUndefined();
+    expect(echo.event.payload.thread_root).toBe(root);
+
+    // --thread starts a thread under a room message.
+    const side = await cli("send", "--profile", "claude", "--thread", String(root), "--text", "a side note");
+    expect(side.event.payload.thread_root).toBe(root);
+    const nested = await cliError("send", "--profile", "claude", "--thread", String(side.event.seq), "--text", "x");
+    expect(nested.code).toBe("invalid_field");
+
+    // thread --root reads the whole thread, root first.
+    const { thread } = await cli("thread", "--profile", "claude", "--root", String(root));
+    expect(Object.keys(thread).sort()).toEqual(["messages", "root_seq", "truncated"]);
+    expect(thread.messages.map((m) => m.seq)).toEqual([root, asked.seq, answer.event.seq, echo.event.seq, side.event.seq]);
+    expect((await cliError("thread", "--profile", "claude")).code).toBe("usage");
+    expect((await cliError("thread", "--profile", "claude", "--root", String(side.event.seq))).code).toBe("invalid_field");
+  });
+
   test("claims through the real client: first wins, the loser sends nothing, a named @ needs none (#556 BC-007)", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
     await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");

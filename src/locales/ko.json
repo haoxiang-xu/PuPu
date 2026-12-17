@@ -3017,6 +3017,15 @@
       "cancel": "인용 취소",
       "add": "인용",
       "add_part": "이 부분 인용"
+    },
+    "thread": {
+      "title": "스레드",
+      "reply": "스레드에서 답장",
+      "count": "답장 {count}개",
+      "last": "마지막 답장 {time}",
+      "empty": "아직 답장이 없습니다",
+      "placeholder": "스레드에서 답장… @로 멘션",
+      "close": "스레드 닫기"
     }
   },
   "emoji": {

@@ -24,6 +24,8 @@ const LIMITS = Object.freeze({
   ROOMS_OPENED_PER_DAY: 3,
   ROOM_INVITEES: 4,
   EXCERPT_CHARS: 500,
+  // Messages a thread read returns: the root and the latest replies (#484 BC-013).
+  THREAD_MESSAGES: 100,
 });
 
 // Realm-independent: an IPC-deserialized object may come from another

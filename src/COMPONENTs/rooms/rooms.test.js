@@ -17,6 +17,7 @@ import {
   answeredMentionsFromEvents,
   onboardingChecks,
   protocolOf,
+  buildThread,
   buildTranscript,
   claimsFromEvents,
   isClaimableItem,
@@ -302,6 +303,112 @@ describe("room quotes (#484 BC-012)", () => {
       expect(screen.queryByTestId("room-composer-quote")).toBeNull();
       const mine = screen.getByTestId("room-message-owner");
       expect(within(mine).getByTestId("room-quote").textContent).toContain("Tests pass");
+    } finally {
+      delete window.roomAPI;
+    }
+  });
+});
+
+describe("room threads (#484 BC-013)", () => {
+  const msg = (seq, sender, text, extra = {}) =>
+    ev(seq, "message.posted", { kind: "message", text, mentions: [], reply_to: null, ...extra }, sender);
+  const log = [
+    ev(1, "room.created", { name: "R" }),
+    msg(2, "mem_c", "Review done"),
+    msg(3, "mem_o", "which line?", { thread_root: 2 }),
+    msg(4, "mem_c", "line 142", { thread_root: 2, reply_to: 3 }),
+    ev(5, "message.edited", { target_seq: 4, text: "line 142, pane.js" }, "mem_c"),
+    msg(6, "mem_o", "merge it"),
+    msg(7, "mem_c", "a reply to a root the log lacks", { thread_root: 99 }),
+  ];
+
+  test("a reply in a thread takes no row in the room; its root counts it", () => {
+    const items = buildTranscript({ t, members: [owner, codex], events: log });
+    expect(items.filter((i) => i.type === "message").map((i) => i.seq)).toEqual([2, 6, 7]);
+    const root = items.find((i) => i.seq === 2);
+    expect(root.thread).toEqual({ count: 2, lastAt: 4000, participantIds: ["mem_o", "mem_c"] });
+    expect(items.find((i) => i.seq === 6).thread).toBeNull();
+    // The message after a thread still groups against the room's own rows.
+    expect(items.find((i) => i.seq === 6).grouped).toBe(false);
+  });
+
+  test("the panel's thread: root, then its replies, edits applied, pending sends last", () => {
+    const pending = [
+      { clientMessageId: "p1", text: "thanks", mentions: [], createdAt: 9000, threadRoot: 2 },
+      { clientMessageId: "p2", text: "elsewhere", mentions: [], createdAt: 9000 },
+    ];
+    const thread = buildThread({ rootSeq: 2, t, members: [owner, codex], events: log, pending });
+    expect(thread.map((i) => i.text)).toEqual(["Review done", "which line?", "line 142, pane.js", "thanks"]);
+    expect(thread[0].isRoot).toBe(true);
+    expect(thread[0].thread).toBeNull();
+    expect(thread[2].edited).toBe(true);
+    expect(thread[3].pending).toBe(true);
+    // The pending send counts at its root in the room too, and not twice.
+    const items = buildTranscript({ t, members: [owner, codex], events: log, pending });
+    expect(items.find((i) => i.seq === 2).thread.count).toBe(3);
+    expect(items.some((i) => i.text === "thanks")).toBe(false);
+    expect(items.some((i) => i.text === "elsewhere")).toBe(true);
+    // No thread for a reply, an unknown seq or nothing.
+    expect(buildThread({ rootSeq: 3, t, members: [owner, codex], events: log })).toEqual([]);
+    expect(buildThread({ rootSeq: 50, t, members: [owner, codex], events: log })).toEqual([]);
+    expect(buildThread({ rootSeq: null, t, members: [owner, codex], events: log })).toEqual([]);
+  });
+
+  test("the summary opens the panel; a send there carries thread_root; a quote there wakes its agent", async () => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+    };
+    try {
+      const { default: RoomView } = await import("./room_view");
+      render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+      const summary = await screen.findByTestId("room-thread-summary");
+      expect(summary.textContent).toContain("2 replies");
+      expect(screen.queryByText("which line?")).toBeNull();
+      fireEvent.click(summary);
+      const panel = screen.getByTestId("room-thread-panel");
+      expect(panel.getAttribute("data-root-seq")).toBe("2");
+      expect(within(panel).getByText("which line?")).toBeTruthy();
+      expect(within(panel).queryByTestId("room-thread-open")).toBeNull();
+
+      const textarea = panel.querySelector('[data-testid="room-composer"] textarea');
+      fireEvent.change(textarea, { target: { value: "ok" } });
+      await act(async () => {
+        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+      });
+      expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+        "room_1",
+        expect.objectContaining({ text: "ok", thread_root: 2 }),
+      );
+      expect(window.roomAPI.postMessage.mock.calls[0][1]).not.toHaveProperty("reply_to");
+
+      // Quoting the agent's reply in the panel answers it there.
+      const reply = within(panel).getAllByTestId("room-message").find((r) => r.textContent.includes("line 142"));
+      fireEvent.mouseEnter(reply);
+      fireEvent.click(within(reply).getByTestId("room-quote-add"));
+      expect(within(panel).getByTestId("room-composer-quote").textContent).toContain("line 142");
+      fireEvent.change(textarea, { target: { value: "why?" } });
+      await act(async () => {
+        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+      });
+      expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+        "room_1",
+        expect.objectContaining({ text: "why?", thread_root: 2, reply_to: 4 }),
+      );
+      // The room's own composer has no quote.
+      const roomComposer = screen.getByTestId("room-view").querySelectorAll('[data-testid="room-composer"]')[0];
+      expect(within(roomComposer).queryByTestId("room-composer-quote")).toBeNull();
+
+      fireEvent.click(within(panel).getByTestId("room-thread-close"));
+      expect(screen.queryByTestId("room-thread-panel")).toBeNull();
     } finally {
       delete window.roomAPI;
     }
@@ -1077,11 +1184,13 @@ describe("room reactions and typing", () => {
     const order = [...row.children].map((el) =>
       el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") ||
       (el.getAttribute("data-testid") === "room-reaction-add" ? "add" : el.querySelector('[data-testid="room-reaction-add"]') ? "add" : null) ||
-      (el.getAttribute("data-testid") === "room-quote-add" ? "quote" : "?"),
+      (el.getAttribute("data-testid") === "room-quote-add" ? "quote" : null) ||
+      (el.getAttribute("data-testid") === "room-thread-open" ? "thread" : "?"),
     );
     // DOM order; row-reverse draws it right to left. The quote action
-    // (#484) comes before the add action, so it sits nearer the chips.
-    expect(order).toEqual(["👀", "👍", "quote", "add"]);
+    // (#484) comes before the add action, so it sits nearer the chips;
+    // the thread action (#484) is the outermost.
+    expect(order).toEqual(["👀", "👍", "quote", "add", "thread"]);
     // An agent's row runs left to right, the add action last.
     const theirs = screen.getAllByTestId("room-message")[0].querySelector('[data-testid="room-reactions"]');
     expect(theirs.style.flexDirection).toBe("row");
@@ -1119,7 +1228,9 @@ describe("room reactions and typing", () => {
     // Time, then quote, then react (#484 quotes).
     expect(ownerAdd.previousSibling.getAttribute("data-testid")).toBe("room-quote-add");
     expect(ownerAdd.previousSibling.previousSibling.textContent).toMatch(/\d/);
-    expect(ownerAdd.nextSibling).toBeNull();
+    // Then the thread action (#484), last.
+    expect(ownerAdd.nextSibling.getAttribute("data-testid")).toBe("room-thread-open");
+    expect(ownerAdd.nextSibling.nextSibling).toBeNull();
     // Your own time shows only on hover, and keeps its space; no read list.
     expect(meta.textContent).not.toMatch(/read|offline/i);
     expect(meta.style.opacity).toBe("0");

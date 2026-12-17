@@ -3017,6 +3017,15 @@
       "cancel": "取消引用",
       "add": "引用",
       "add_part": "引用这段"
+    },
+    "thread": {
+      "title": "话题",
+      "reply": "在话题中回复",
+      "count": "{count} 条回复",
+      "last": "最后回复 {time}",
+      "empty": "还没有回复",
+      "placeholder": "在话题中回复… 输入 @ 提及成员",
+      "close": "关闭话题"
     }
   },
   "emoji": {

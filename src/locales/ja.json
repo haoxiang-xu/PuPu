@@ -3017,6 +3017,15 @@
       "cancel": "引用をやめる",
       "add": "引用",
       "add_part": "ここを引用"
+    },
+    "thread": {
+      "title": "スレッド",
+      "reply": "スレッドで返信",
+      "count": "{count} 件の返信",
+      "last": "最終返信 {time}",
+      "empty": "まだ返信はありません",
+      "placeholder": "スレッドで返信… @ でメンション",
+      "close": "スレッドを閉じる"
     }
   },
   "emoji": {

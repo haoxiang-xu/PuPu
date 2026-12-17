@@ -382,13 +382,14 @@ describeIfSqlite("room store (#556 S1)", () => {
       client_message_id: "q-0",
       text: "Bridge done:\n\n1. routes are **closed**\n3. old clients fail on `hello`, need a shim",
     }).event.seq;
-    // A plain reply keeps its shape: no excerpt key at all.
+    // A plain reply keeps its shape: no excerpt key at all. The owner
+    // answering an agent marks whom it asks (#484), so that agent wakes.
     const plain = store.postMessage(room.room_id, owner.member_id, {
       client_message_id: "q-1",
       text: "ok",
       reply_to: report,
     });
-    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text"]);
+    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "quoted_member_id", "reply_to", "text"]);
     // A part, as the reader selected it from the rendered message: Markdown
     // marks and line breaks do not count, the words do.
     const quoted = store.postMessage(room.room_id, owner.member_id, {
@@ -403,6 +404,7 @@ describeIfSqlite("room store (#556 S1)", () => {
       reply_to: report,
       mentions: [],
       excerpt: "old clients fail on hello, need a shim",
+      quoted_member_id: codex.member_id,
     });
     // The same retry is the same message; another excerpt conflicts.
     expect(
@@ -491,6 +493,85 @@ describeIfSqlite("room store (#556 S1)", () => {
     store = open();
     const replay = store.readEvents(room.room_id, { after: quoted.event.seq - 1, limit: 1 }).events[0];
     expect(replay.payload.excerpt).toBe("old clients fail on hello, need a shim");
+  });
+
+  test("BC-013 threads: thread_root places a reply under a room message, and a reply in a thread stays in it", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const root = post(codex, { client_message_id: "t-0", text: "Review done, two findings" }).seq;
+    // A plain message keeps its shape: no thread_root key at all.
+    const plain = post(owner, { client_message_id: "t-1", text: "thanks" });
+    expect(Object.keys(plain.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text"]);
+    // The owner opens a thread under the agent's report.
+    const first = post(owner, { client_message_id: "t-2", text: "which line?", thread_root: root });
+    expect(first.payload).toEqual({ kind: "message", text: "which line?", reply_to: null, mentions: [], thread_root: root });
+    // An agent that only knows reply_to (any skill version) answers in the thread.
+    const answer = post(codex, { client_message_id: "t-3", text: "line 142", reply_to: first.seq });
+    expect(answer.payload.thread_root).toBe(root);
+    // Saying so is the same message: a retry with or without it is a duplicate.
+    expect(
+      store.postMessage(room.room_id, codex.member_id, {
+        client_message_id: "t-3",
+        text: "line 142",
+        reply_to: first.seq,
+        thread_root: root,
+      }).duplicate,
+    ).toBe(true);
+    // A reply to a room message stays in the room.
+    const inRoom = post(claude, { client_message_id: "t-4", text: "agreed", reply_to: root });
+    expect(inRoom.payload.thread_root).toBeUndefined();
+    // Negative cells: no thread of a thread, no unknown root, no root that
+    // is not a message, no reply_to from another place.
+    expectCode(() => post(owner, { client_message_id: "t-5", text: "x", thread_root: first.seq }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-6", text: "x", thread_root: 999 }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-7", text: "x", thread_root: 1 }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-8", text: "x", thread_root: 0 }), "invalid_field");
+    expectCode(
+      () => post(owner, { client_message_id: "t-9", text: "x", thread_root: root, reply_to: plain.seq }),
+      "invalid_field",
+    );
+    expectCode(
+      () => post(owner, { client_message_id: "t-10", text: "x", thread_root: inRoom.seq, reply_to: first.seq }),
+      "invalid_field",
+    );
+    // The thread as an agent reads it: root first, latest edit applied.
+    store.editMessage(room.room_id, codex.member_id, { seq: answer.seq, text: "line 142 of side_menu_teams_pane.js" });
+    const thread = store.readThread(room.room_id, root);
+    expect(thread.root_seq).toBe(root);
+    expect(thread.messages.map((m) => m.seq)).toEqual([root, first.seq, answer.seq]);
+    expect(thread.messages[2].payload.text).toBe("line 142 of side_menu_teams_pane.js");
+    expect(thread.messages[2].payload.edited).toBe(true);
+    expect(thread.truncated).toBe(false);
+    expectCode(() => store.readThread(room.room_id, first.seq), "invalid_field");
+    expectCode(() => store.readThread(room.room_id, 1), "invalid_field");
+    // Replayed from disk the thread is the same: it lives in the log.
+    const reopened = open();
+    try {
+      expect(reopened.readThread(room.room_id, root).messages.map((m) => m.seq)).toEqual([root, first.seq, answer.seq]);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  test("#484 a person quoting an agent marks it; agents quoting each other mark nobody", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const fromCodex = post(codex, { client_message_id: "w-0", text: "done" }).seq;
+    const fromOwner = post(owner, { client_message_id: "w-1", text: "go" }).seq;
+    expect(post(owner, { client_message_id: "w-2", text: "why?", reply_to: fromCodex }).payload.quoted_member_id).toBe(codex.member_id);
+    // An agent answering an agent, or the owner: no mark, so no loop of wakes.
+    expect(post(claude, { client_message_id: "w-3", text: "+1", reply_to: fromCodex }).payload.quoted_member_id).toBeUndefined();
+    expect(post(codex, { client_message_id: "w-4", text: "on it", reply_to: fromOwner }).payload.quoted_member_id).toBeUndefined();
+    // The owner answering themselves marks nobody.
+    expect(post(owner, { client_message_id: "w-5", text: "also", reply_to: fromOwner }).payload.quoted_member_id).toBeUndefined();
+    // A removed agent is not marked.
+    store.removeMember(room.room_id, codex.member_id);
+    expect(post(owner, { client_message_id: "w-6", text: "?", reply_to: fromCodex }).payload.quoted_member_id).toBeUndefined();
+    // The mark is Main's, never a sender's.
+    expectCode(
+      () => post(owner, { client_message_id: "w-7", text: "x", quoted_member_id: claude.member_id }),
+      "unknown_field",
+    );
   });
 
   test("reads page by seq and acks are monotonic", () => {

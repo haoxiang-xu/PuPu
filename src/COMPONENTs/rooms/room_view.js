@@ -24,7 +24,13 @@ import {
   platformLabel,
   useRoomPalette,
 } from "./room_atoms";
-import { buildTranscript, mentionsInText } from "./room_transcript";
+import { buildThread, buildTranscript, mentionsInText } from "./room_transcript";
+import RoomThreadPanel, {
+  THREAD_PANEL_DOCK_MIN,
+  THREAD_PANEL_WIDTH,
+  ThreadReplyButton,
+  ThreadSummary,
+} from "./room_thread_panel";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
@@ -126,6 +132,11 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
   const quote = reacting.onQuote ? (
     <QuoteButton key="quote" visible={hover || pickerOpen} onQuote={() => reacting.onQuote(item)} />
   ) : null;
+  /* A thread opens from any message in the room; inside a thread there is
+     no thread of a thread. */
+  const thread = reacting.onOpenThread && item.type === "message" ? (
+    <ThreadReplyButton key="thread" visible={hover || pickerOpen} onOpen={() => reacting.onOpenThread(item.seq)} />
+  ) : null;
   const react = (
     <ReactionAddButton
       key="react"
@@ -138,6 +149,7 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
     <>
       {quote}
       {react}
+      {thread}
     </>
   );
   const hasChips = Boolean(reactions?.length);
@@ -222,7 +234,7 @@ const EditedMark = ({ at }) => {
   );
 };
 
-const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen }) => {
+const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, threadOpen = false }) => {
   const c = useRoomPalette();
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
@@ -292,6 +304,15 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
       </div>
       </div>
       {slot.chips}
+      {item.thread && reacting?.onOpenThread && (
+        <ThreadSummary
+          thread={item.thread}
+          membersById={membersById}
+          align="end"
+          open={threadOpen}
+          onOpen={() => reacting.onOpenThread(item.seq)}
+        />
+      )}
       <div
         ref={footerRef}
         style={{
@@ -328,7 +349,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen 
   );
 });
 
-const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
+const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen = false }) => {
   const c = useRoomPalette();
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
@@ -363,6 +384,16 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
         {item.blocks && <MessageBlocks blocks={item.blocks} style={{ marginTop: 6 }} />}
         {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
+        {item.thread && reacting?.onOpenThread && (
+          <div style={{ display: "flex" }}>
+            <ThreadSummary
+              thread={item.thread}
+              membersById={reacting.membersById}
+              open={threadOpen}
+              onOpen={() => reacting.onOpenThread(item.seq)}
+            />
+          </div>
+        )}
         {slot.loose && (
           /* A line of its own under the text, like the one under your own
              bubble: hovering it shows the add action, and its space stays,
@@ -380,7 +411,15 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen }) => {
 /* The room's composer is the chat's own ChatInput, with no attach panel and
    no "/" commands: a room takes text only. "@" opens the same palette "/"
    opens in a chat, listing the members other than the owner. */
-const RoomComposer = ({ members, onSend, disabled, quote = null, onQuoteChange }) => {
+const RoomComposer = ({
+  members,
+  onSend,
+  disabled,
+  quote = null,
+  onQuoteChange,
+  placeholder = null,
+  threadRoot = null,
+}) => {
   const { t } = useTranslation();
   const [value, setValue] = useState("");
   const [sending, setSending] = useState(false);
@@ -458,6 +497,7 @@ const RoomComposer = ({ members, onSend, disabled, quote = null, onQuoteChange }
         clientMessageId,
         replyTo: sentQuote?.seq ?? null,
         excerpt: sentQuote?.excerpt || null,
+        ...(Number.isInteger(threadRoot) ? { threadRoot } : {}),
       });
       if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
     } catch (err) {
@@ -498,7 +538,7 @@ const RoomComposer = ({ members, onSend, disabled, quote = null, onQuoteChange }
         onChange={onChange}
         onSend={send}
         sendDisabled={disabled || sending || !value.trim()}
-        placeholder={t("rooms.composer.placeholder")}
+        placeholder={placeholder || t("rooms.composer.placeholder")}
         disclaimer={error || undefined}
         showAttachments={false}
         showCommands={false}
@@ -759,6 +799,19 @@ const RoomView = ({ room, active }) => {
   // Kept mounted through the popover's closing animation.
   const [membersMounted, setMembersMounted] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
+  /* The open thread: its root's seq, or null. */
+  const [threadSeq, setThreadSeq] = useState(null);
+  const viewRef = useRef(null);
+  const [viewWidth, setViewWidth] = useState(1200);
+  useEffect(() => {
+    const el = viewRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) setViewWidth(entry.contentRect.width);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [room?.room_id]);
   const scrollRef = useRef(null);
   const scrollHostId = useId();
   const columnRef = useRef(null);
@@ -1045,6 +1098,7 @@ const RoomView = ({ room, active }) => {
     cancelSettle();
     setMembersOpen(false);
     setMembersMounted(false);
+    setThreadSeq(null);
   }, [room?.room_id, cancelSettle]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
@@ -1209,20 +1263,75 @@ const RoomView = ({ room, active }) => {
     document.addEventListener("mouseup", onUp);
     return () => document.removeEventListener("mouseup", onUp);
   }, []);
+  const onOpenThread = useCallback((seq) => setThreadSeq(seq), []);
+  const closeThread = useCallback(() => setThreadSeq(null), []);
   const reacting = useMemo(
-    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump } : null),
-    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump],
+    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread } : null),
+    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread],
   );
+  /* The thread panel has a quote of its own: quoting an agent there
+     answers it in the thread and wakes it (#484). A quote card there jumps
+     within the panel. */
+  const [threadQuote, setThreadQuote] = useState(null);
+  const threadComposerRef = useRef(null);
+  useEffect(() => setThreadQuote(null), [threadSeq, room?.room_id]);
+  const onThreadQuote = useCallback((item) => {
+    setThreadQuote({
+      seq: item.seq,
+      name: item.isOwner ? t("rooms.quote.you") : item.senderName,
+      text: item.text,
+      excerpt: null,
+    });
+    requestAnimationFrame(() => threadComposerRef.current?.querySelector("textarea")?.focus());
+  }, [t]);
+  const onThreadJump = useCallback(
+    (seq) => {
+      const node = threadComposerRef.current
+        ?.closest?.("[data-testid=room-thread-panel]")
+        ?.querySelector?.(`[data-seq="${seq}"]`);
+      node?.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+    },
+    [reducedMotion],
+  );
+  /* Rows in the thread panel react the same way but open no thread. */
+  const threadReacting = useMemo(
+    () => (reacting ? { ...reacting, onOpenThread: null, onQuote: onThreadQuote, onJump: onThreadJump } : null),
+    [reacting, onThreadQuote, onThreadJump],
+  );
+  const threadItems = useMemo(
+    () =>
+      threadSeq == null
+        ? []
+        : buildThread({ rootSeq: threadSeq, events: feed.events, pending: feed.pending, members: rowMembers, t }),
+    [threadSeq, feed.events, feed.pending, rowMembers, t],
+  );
+  const threadShown = threadItems.length > 0;
+  const threadDocked = viewWidth >= THREAD_PANEL_DOCK_MIN;
+  const rightInset = threadShown && threadDocked ? THREAD_PANEL_WIDTH : 0;
   const pickerSeq = picker?.open ? picker.seq : null;
   const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
   const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);
 
   if (!room) return null;
 
+  const renderRow = (item, rowReacting) => {
+    if (item.type === "system") return <SystemLine key={item.key} item={item} />;
+    const shared = {
+      item,
+      reacting: rowReacting,
+      reactions: item.seq != null ? reactionsBySeq[item.seq] : undefined,
+      pickerOpen: item.seq != null && pickerSeq === item.seq,
+      threadOpen: item.seq != null && item.seq === threadSeq,
+    };
+    if (item.isOwner) return <OwnerMessage key={item.key} {...shared} membersById={membersById} />;
+    return <MemberMessage key={item.key} {...shared} />;
+  };
+
   const agentsLabel = t("rooms.header.summary", { members: activeMembers.length, online: agentsOnline });
 
   return (
     <div
+      ref={viewRef}
       data-testid="room-view"
       data-room-id={room.room_id}
       style={{
@@ -1259,7 +1368,7 @@ const RoomView = ({ room, active }) => {
 
       {/* Own stacking context, as the chat's list has: the overlay
           scrollbar must not paint over the composer or the members button. */}
-      <div style={{ position: "absolute", inset: 0, isolation: "isolate" }}>
+      <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, right: rightInset, isolation: "isolate" }}>
         <div
           id={scrollHostId}
           ref={scrollRef}
@@ -1299,30 +1408,7 @@ const RoomView = ({ room, active }) => {
             ) : (
               <div style={{ marginTop: "auto" }} />
             )}
-            {shownItems.map((item) => {
-              if (item.type === "system") return <SystemLine key={item.key} item={item} />;
-              if (item.isOwner) {
-                return (
-                  <OwnerMessage
-                    key={item.key}
-                    item={item}
-                    membersById={membersById}
-                    reacting={reacting}
-                    reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
-                    pickerOpen={item.seq != null && pickerSeq === item.seq}
-                  />
-                );
-              }
-              return (
-                <MemberMessage
-                  key={item.key}
-                  item={item}
-                  reacting={reacting}
-                  reactions={item.seq != null ? reactionsBySeq[item.seq] : undefined}
-                  pickerOpen={item.seq != null && pickerSeq === item.seq}
-                />
-              );
-            })}
+            {shownItems.map((item) => renderRow(item, reacting))}
             <TypingIndicator memberIds={feed.typing} ownerId={ownerId} membersById={membersById} />
           </div>
         </div>
@@ -1344,7 +1430,7 @@ const RoomView = ({ room, active }) => {
           fades out across its band. */}
       <div
         ref={composerRef}
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+        style={{ position: "absolute", left: 0, right: rightInset, bottom: 0, zIndex: Z.CONTENT_RAISED }}
       >
         <div
           aria-hidden
@@ -1391,6 +1477,32 @@ const RoomView = ({ room, active }) => {
           }}
         />
       )}
+
+      {threadShown && (
+        <div style={{ position: "absolute", inset: 0, left: "auto", width: threadDocked ? THREAD_PANEL_WIDTH : "100%", zIndex: Z.CONTENT_RAISED }}>
+          <RoomThreadPanel
+            roomName={room.name}
+            items={threadItems}
+            docked={threadDocked}
+            renderItem={(item) => renderRow(item, threadReacting)}
+            onClose={closeThread}
+            composer={
+              <div ref={threadComposerRef}>
+                <RoomComposer
+                  members={feed.members}
+                  onSend={(draft) => feed.send(draft)}
+                  disabled={!feed.loaded}
+                  quote={threadQuote}
+                  onQuoteChange={setThreadQuote}
+                  placeholder={t("rooms.thread.placeholder")}
+                  threadRoot={threadSeq}
+                />
+              </div>
+            }
+          />
+        </div>
+      )}
+
       {picker && (
         <EmojiPickerPanel
           open={picker.open}
