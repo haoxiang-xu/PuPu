@@ -394,9 +394,9 @@ export const EmojiPickerToggle = memo(({ open, onToggle, label, color, style }) 
         alignItems: "center",
         justifyContent: "center",
         cursor: "pointer",
+        // Full strength like the mic and clear buttons beside it; hover and
+        // open show through the highlight behind the icon.
         color,
-        opacity: lit ? 1 : 0.55,
-        transition: "opacity 0.15s ease",
         ...style,
       }}
     >
