@@ -39,6 +39,7 @@ const VoiceWave = ({ levels, color }) => (
           height: 2 + Math.round(level * BAR_MAX),
           borderRadius: BAR_WIDTH,
           background: color,
+          opacity: 0.4, // one light grey for every bar; only height moves
           transition: "height 60ms linear",
         }}
       />
@@ -103,7 +104,7 @@ const VoiceInputButton = ({
   const red = isDark ? "rgba(255,120,120,0.95)" : "rgba(210,48,48,0.95)";
   return (
     <div style={{ display: "flex", alignItems: "center" }}>
-      {recording && <VoiceWave levels={voice.levels} color={red} />}
+      {recording && <VoiceWave levels={voice.levels} color={color} />}
       <Button
         prefix_icon={recording ? "stop_mini_filled" : "mic"}
         onClick={voice.toggle}
