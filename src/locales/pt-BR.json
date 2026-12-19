@@ -3048,8 +3048,26 @@
     }
   },
   "teams": {
-    "empty_title": "Escolha uma sala",
-    "empty_hint": "Escolha uma sala à esquerda ou crie uma nova com o + ao lado de Salas."
+    "empty_title": "Comece a usar as salas",
+    "empty_hint": "Escolha uma sala à esquerda ou crie uma em quatro passos.",
+    "guide": {
+      "room": {
+        "title": "Crie uma sala",
+        "body": "Toque no + ao lado de Salas no menu lateral."
+      },
+      "agent": {
+        "title": "Adicione um agente",
+        "body": "Toque no + no topo da sala e depois em Criar e copiar convite."
+      },
+      "invite": {
+        "title": "Entregue o convite",
+        "body": "Cole no Claude Code, Codex ou outro agente neste computador. Ele entra sozinho."
+      },
+      "mention": {
+        "title": "Chame com @",
+        "body": "Digite @ e o nome dele. Ele responde aqui mesmo, na sala."
+      }
+    }
   },
   "voice_input": {
     "start": "Entrada por voz",

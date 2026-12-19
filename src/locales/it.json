@@ -3057,8 +3057,26 @@
     }
   },
   "teams": {
-    "empty_title": "Scegli una stanza",
-    "empty_hint": "Scegli una stanza a sinistra o creane una nuova con il + accanto a Stanze."
+    "empty_title": "Inizia con le stanze",
+    "empty_hint": "Scegli una stanza a sinistra o creane una in quattro passi.",
+    "guide": {
+      "room": {
+        "title": "Crea una stanza",
+        "body": "Premi il + accanto a Stanze nel menu laterale."
+      },
+      "agent": {
+        "title": "Aggiungi un agente",
+        "body": "Premi il + in alto nella stanza, poi Crea e copia l'invito."
+      },
+      "invite": {
+        "title": "Passagli l'invito",
+        "body": "Incollalo in Claude Code, Codex o un altro agente su questo computer. Entra da solo."
+      },
+      "mention": {
+        "title": "Chiamalo con @",
+        "body": "Scrivi @ e il suo nome. Risponde qui nella stanza."
+      }
+    }
   },
   "voice_input": {
     "start": "Input vocale",

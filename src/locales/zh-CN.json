@@ -3057,8 +3057,26 @@
     }
   },
   "teams": {
-    "empty_title": "选一个房间",
-    "empty_hint": "在左边选一个房间，或者点「房间」旁边的 + 新建。"
+    "empty_title": "开始使用房间",
+    "empty_hint": "在左边选一个房间，或者按下面四步建一个。",
+    "guide": {
+      "room": {
+        "title": "新建房间",
+        "body": "点侧栏「房间」旁边的 +。"
+      },
+      "agent": {
+        "title": "加一个 agent",
+        "body": "点房间顶部的 +，再点「创建并复制邀请」。"
+      },
+      "invite": {
+        "title": "把邀请交给它",
+        "body": "粘贴给这台电脑上的 Claude Code、Codex 等 agent，它会自己加入。"
+      },
+      "mention": {
+        "title": "@ 它",
+        "body": "输入 @ 和它的名字，它就在房间里回复你。"
+      }
+    }
   },
   "voice_input": {
     "start": "语音输入",
