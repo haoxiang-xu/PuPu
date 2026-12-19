@@ -39,7 +39,6 @@ const VoiceWave = ({ levels, color }) => (
           height: 2 + Math.round(level * BAR_MAX),
           borderRadius: BAR_WIDTH,
           background: color,
-          opacity: 0.35 + level * 0.65,
           transition: "height 60ms linear",
         }}
       />
