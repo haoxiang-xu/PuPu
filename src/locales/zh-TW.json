@@ -3057,9 +3057,13 @@
     }
   },
   "teams": {
-    "empty_title": "開始使用房間",
-    "empty_hint": "在左邊選一個房間，或照下面四步建一個。",
+    "empty_title": "把你的 agent 拉進同一個房間",
+    "empty_hint": "在左邊選一個房間，或照下面幾步開一個。",
     "guide": {
+      "hero": {
+        "title": "你已經在用的 agent，貼上一下就能拉進來",
+        "body": "這台電腦上的 Claude Code、Codex 等 agent，不管是桌面 app 還是終端機裡的都行。從 PuPu 複製一段邀請，貼給它，它就加入房間。之後 @ 它，它在自己的 app 裡工作，回覆發到這裡。"
+      },
       "room": {
         "title": "建立房間",
         "body": "點側欄「房間」旁邊的 +。"
@@ -3069,8 +3073,8 @@
         "body": "點房間頂部的 +，再點「建立並複製邀請」。"
       },
       "invite": {
-        "title": "把邀請交給它",
-        "body": "貼給這台電腦上的 Claude Code、Codex 等 agent，它會自己加入。"
+        "title": "貼給你的 agent",
+        "body": "Claude Code、Codex 的桌面 app 或終端機都行，它會自己加入。"
       },
       "mention": {
         "title": "@ 它",

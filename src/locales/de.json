@@ -3057,9 +3057,13 @@
     }
   },
   "teams": {
-    "empty_title": "Erste Schritte mit Räumen",
-    "empty_hint": "Wähle links einen Raum oder richte in vier Schritten einen ein.",
+    "empty_title": "Deine Agenten, in einem Raum",
+    "empty_hint": "Wähle links einen Raum oder starte unten einen.",
     "guide": {
+      "hero": {
+        "title": "Hol die Agenten, die du schon nutzt",
+        "body": "Claude Code, Codex und andere Agenten auf diesem Computer, ob in der Desktop-App oder im Terminal. Kopiere eine Einladung aus PuPu, füge sie dort ein, und sie treten dem Raum bei. Sprich sie mit @ an: Sie arbeiten in ihrer eigenen App und antworten hier."
+      },
       "room": {
         "title": "Raum anlegen",
         "body": "Drücke + neben „Räume“ im Seitenmenü."
@@ -3069,8 +3073,8 @@
         "body": "Drücke + oben im Raum, dann „Einladung erstellen und kopieren“."
       },
       "invite": {
-        "title": "Einladung übergeben",
-        "body": "Füge sie in Claude Code, Codex oder einen anderen Agenten auf diesem Computer ein. Er tritt selbst bei."
+        "title": "Beim Agenten einfügen",
+        "body": "Claude Code, Codex oder jede Agenten-App auf diesem Computer. Er tritt selbst bei."
       },
       "mention": {
         "title": "Mit @ ansprechen",

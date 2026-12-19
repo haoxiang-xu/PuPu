@@ -3057,9 +3057,13 @@
     }
   },
   "teams": {
-    "empty_title": "Get started with rooms",
-    "empty_hint": "Pick a room on the left, or set one up in four steps.",
+    "empty_title": "Your agents, in one room",
+    "empty_hint": "Pick a room on the left, or start one below.",
     "guide": {
+      "hero": {
+        "title": "Bring in the agents you already use",
+        "body": "Claude Code, Codex and other agents on this computer, in their desktop app or in the terminal. Copy an invite from PuPu, paste it to them, and they join the room. @ them and they work in their own app and answer here."
+      },
       "room": {
         "title": "Make a room",
         "body": "Press + next to Rooms in the side menu."
@@ -3069,8 +3073,8 @@
         "body": "Press + at the top of the room, then Create and copy invite."
       },
       "invite": {
-        "title": "Hand it the invite",
-        "body": "Paste it into Claude Code, Codex or another agent on this computer. It joins on its own."
+        "title": "Paste it to your agent",
+        "body": "Claude Code, Codex or any agent app on this computer. It joins on its own."
       },
       "mention": {
         "title": "@ it",

@@ -3057,9 +3057,13 @@
     }
   },
   "teams": {
-    "empty_title": "Bien démarrer avec les salons",
-    "empty_hint": "Choisissez un salon à gauche, ou créez-en un en quatre étapes.",
+    "empty_title": "Vos agents, dans un même salon",
+    "empty_hint": "Choisissez un salon à gauche, ou créez-en un ci-dessous.",
     "guide": {
+      "hero": {
+        "title": "Faites venir les agents que vous utilisez déjà",
+        "body": "Claude Code, Codex et d'autres agents sur cet ordinateur, dans leur app de bureau ou dans le terminal. Copiez une invitation depuis PuPu, collez-la-leur, et ils rejoignent le salon. Mentionnez-les avec @ : ils travaillent dans leur propre app et répondent ici."
+      },
       "room": {
         "title": "Créez un salon",
         "body": "Appuyez sur le + à côté de Salons dans le menu latéral."
@@ -3069,8 +3073,8 @@
         "body": "Appuyez sur le + en haut du salon, puis sur Créer et copier l'invitation."
       },
       "invite": {
-        "title": "Donnez-lui l'invitation",
-        "body": "Collez-la dans Claude Code, Codex ou un autre agent sur cet ordinateur. Il rejoint tout seul."
+        "title": "Collez-la à votre agent",
+        "body": "Claude Code, Codex ou toute app d'agent sur cet ordinateur. Il rejoint tout seul."
       },
       "mention": {
         "title": "Mentionnez-le avec @",

@@ -4,14 +4,19 @@ import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_mo
 import { CONTROL_RADIUS, REGION_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { useRoomPalette } from "./room_atoms";
 
-/* Teams with no room open (#484): a short picture guide, four steps from
-   nothing to an agent answering in a room. Each step is a line drawing in
+/* Teams with no room open (#484): a short picture guide. It leads with what
+   rooms are for, bringing in the agents people already use (Claude Code,
+   Codex, in their desktop app or terminal) with one pasted invite, then
+   four steps from nothing to an agent answering in a room. Each step is a line drawing in
    the text's own ink, with the one control it is about marked in the
    room's accent. The lines draw themselves in once, step after step; with
    reduced motion they are simply there. Corners come from the shared tiers
    only: a step is a region, its number a tag. */
 
 export const TEAMS_GUIDE_STEPS = ["room", "agent", "invite", "mention"];
+/* The step that is the point of rooms: handing an agent you already use
+   the invite. */
+const KEY_STEP = "invite";
 
 /* Shapes as path data, so every line can draw itself in the same way. */
 const circle = (cx, cy, r) =>
@@ -121,23 +126,61 @@ const DRAWINGS = {
 
 /* Below this width the steps go two by two. */
 const GUIDE_FOUR_UP = 756;
-const STEP_GAP = 160;
-const LINE_GAP = 70;
+/* The headline picture, 300 × 130: one invite, pasted into the agent apps
+   people already use, both arriving in the same room. App names are text,
+   kept off the wobble so they stay crisp. */
+const arrowHead = (x, y, ax, ay, bx, by) => `M${x + ax} ${y + ay}L${x} ${y}L${x + bx} ${y + by}`;
+const HERO = (paper) => ({
+  marks: ["M12 40L44 40L52 48L52 92L12 92Z"],
+  lines: [
+    { d: "M12 40L44 40L52 48L52 92L12 92Z", accent: true },
+    { d: "M44 40V48H52", accent: true },
+    { d: "M19 56H42M19 64H38M19 72H44M19 80H34", accent: true, width: 1.4 },
+    { d: `M57 66Q72 66 84 44${arrowHead(84, 44, -5.5, 0.5, 0.5, 5)}`, accent: true, width: 1.5 },
+    { d: `M57 66Q72 66 84 92${arrowHead(84, 92, -5.5, -0.5, 0.5, -5)}`, accent: true, width: 1.5 },
+    { d: box(90, 12, 192, 62, 7), fill: paper },
+    { d: `M90 25H192${circle(97, 18.5, 1.1)}${circle(102.5, 18.5, 1.1)}` },
+    { d: `${box(98, 33, 112, 47, 4)}${circle(102.5, 39, 0.8)}${circle(107.5, 39, 0.8)}M102 43Q105 45 108 43` },
+    { d: "M118 37H178M118 45H160M98 54H150" },
+    { d: box(90, 72, 192, 122, 7), fill: paper },
+    { d: `M90 85H192${circle(97, 78.5, 1.1)}${circle(102.5, 78.5, 1.1)}` },
+    { d: "M98 94L103 98L98 102M106 102H113" },
+    { d: "M120 98H178M98 112H158" },
+    { d: `M197 40Q212 42 222 58${arrowHead(222, 58, -5, -1.5, 0.5, -5.5)}`, width: 1.5 },
+    { d: `M197 96Q212 94 222 78${arrowHead(222, 78, -5, 1.5, 0.5, 5.5)}`, width: 1.5 },
+    { d: box(228, 18, 292, 114, 9), fill: paper },
+    { d: "M228 32H292M236 25H256" },
+    { d: `${circle(239, 49, 4.5)}M256 49H284`, accent: true },
+    { d: `${box(234.5, 60, 243.5, 69, 3)}M249 64.5H278` },
+    { d: `${box(234.5, 76, 243.5, 85, 3)}M249 80.5H284` },
+    { d: "M249 98H272", faint: true },
+  ],
+  labels: [
+    { x: 109, y: 21.2, text: "Claude Code", size: 7.5 },
+    { x: 109, y: 81.2, text: "Codex", size: 7.5 },
+    { x: 248, y: 51.6, text: "@", size: 7.5, accent: true },
+  ],
+});
 
-const Drawing = ({ step, index, shown, motion, paper }) => {
+const STEP_GAP = 200;
+const LINE_GAP = 70;
+/* The headline picture draws first; the steps follow it. */
+const STEPS_START = 900;
+
+const Drawing = ({ art, viewBox, seed, start, shown, motion, paper, weight = 1 }) => {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
-  const { marks, lines, at } = DRAWINGS[step](paper);
-  const start = index * STEP_GAP * 2;
+  const { marks, lines, at, labels = [] } = art(paper);
+  const done = start + lines.length * LINE_GAP;
   return (
     <svg
       data-testid="teams-guide-drawing"
-      viewBox="0 0 160 100"
+      viewBox={viewBox}
       aria-hidden="true"
       style={{ display: "block", width: "100%", height: "auto", overflow: "visible" }}
     >
       {/* A slight wobble, so the lines read as drawn by hand. */}
       <filter id={`${id}-hand`} x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed={index + 3} />
+        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed={seed} />
         <feDisplacementMap in="SourceGraphic" scale="1.8" />
       </filter>
       <g filter={`url(#${id}-hand)`}>
@@ -150,7 +193,7 @@ const Drawing = ({ step, index, shown, motion, paper }) => {
               d={line.d}
               accent={line.accent}
               fill={line.fill}
-              width={line.width}
+              width={(line.width || 1.6) * weight}
               shown={shown}
               motion={motion}
               delay={start + i * LINE_GAP}
@@ -166,7 +209,7 @@ const Drawing = ({ step, index, shown, motion, paper }) => {
             fill="var(--guide-accent)"
             style={
               motion
-                ? { opacity: shown ? 1 : 0, transition: `opacity 300ms ease ${start + lines.length * LINE_GAP}ms` }
+                ? { opacity: shown ? 1 : 0, transition: `opacity 300ms ease ${done}ms` }
                 : undefined
             }
           >
@@ -174,6 +217,19 @@ const Drawing = ({ step, index, shown, motion, paper }) => {
           </text>
         )}
       </g>
+      {labels.map((label) => (
+        <text
+          key={label.text}
+          x={label.x}
+          y={label.y}
+          fontSize={label.size}
+          fontWeight="500"
+          fill={label.accent ? "var(--guide-accent)" : "currentColor"}
+          style={motion ? { opacity: shown ? 1 : 0, transition: `opacity 300ms ease ${done}ms` } : undefined}
+        >
+          {label.text}
+        </text>
+      ))}
     </svg>
   );
 };
@@ -197,6 +253,9 @@ export default function TeamsGuide() {
     };
   }, [motion]);
 
+  /* The step the guide is about, and the headline, wear the accent edge. */
+  const keyBorder = c.isDark ? "rgba(122,162,255,0.32)" : "rgba(59,99,216,0.26)";
+
   return (
     <div
       data-testid="teams-guide"
@@ -211,8 +270,45 @@ export default function TeamsGuide() {
         "--guide-mark": c.mention,
       }}
     >
-      <div style={{ fontSize: 16, marginBottom: 6 }}>{t("teams.empty_title")}</div>
-      <div style={{ fontSize: 12.5, color: c.muted, marginBottom: 24 }}>{t("teams.empty_hint")}</div>
+      <div style={{ fontSize: 18, fontWeight: 500, marginBottom: 6 }}>{t("teams.empty_title")}</div>
+      <div style={{ fontSize: 12.5, color: c.muted, marginBottom: 22 }}>{t("teams.empty_hint")}</div>
+      {/* What rooms are for: the agents people already use, pulled in with
+          one pasted invite. */}
+      <div
+        data-testid="teams-guide-hero"
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          gap: "16px 28px",
+          padding: "22px 26px",
+          marginBottom: 12,
+          borderRadius: REGION_RADIUS,
+          background: c.region,
+          border: `1px solid ${keyBorder}`,
+          textAlign: "left",
+        }}
+      >
+        <div style={{ flex: "1 1 220px", minWidth: 0 }}>
+          <div style={{ fontSize: 17, fontWeight: 500, lineHeight: 1.35, marginBottom: 8 }}>
+            {t("teams.guide.hero.title")}
+          </div>
+          <div style={{ fontSize: 12.5, lineHeight: 1.6, color: c.muted }}>{t("teams.guide.hero.body")}</div>
+        </div>
+        <div style={{ flex: "1.5 1 300px", minWidth: 0, maxWidth: 460, margin: "0 auto", color: c.text, opacity: 0.85 }}>
+          <Drawing
+            art={HERO}
+            viewBox="0 0 300 130"
+            seed={2}
+            start={0}
+            shown={shown}
+            motion={motion}
+            paper={c.card}
+            /* Drawn larger than a step, so thinner lines keep the same pen. */
+            weight={0.8}
+          />
+        </div>
+      </div>
       <ol
         style={{
           listStyle: "none",
@@ -237,11 +333,19 @@ export default function TeamsGuide() {
               padding: "14px 14px 16px",
               borderRadius: REGION_RADIUS,
               background: c.region,
-              border: `1px solid ${c.border}`,
+              border: `1px solid ${step === KEY_STEP ? keyBorder : c.border}`,
             }}
           >
-            <div style={{ color: c.text, opacity: 0.78, padding: "4px 6px 14px" }}>
-              <Drawing step={step} index={i} shown={shown} motion={motion} paper={c.card} />
+            <div style={{ width: "100%", maxWidth: 220, margin: "0 auto", color: c.text, opacity: 0.78, padding: "4px 6px 14px", boxSizing: "border-box" }}>
+              <Drawing
+                art={DRAWINGS[step]}
+                viewBox="0 0 160 100"
+                seed={i + 3}
+                start={STEPS_START + i * STEP_GAP}
+                shown={shown}
+                motion={motion}
+                paper={c.card}
+              />
             </div>
             <div data-testid="teams-guide-words">
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
