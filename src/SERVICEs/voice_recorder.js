@@ -1,29 +1,45 @@
 /* Microphone capture for voice input: mono Float32 PCM at 16 kHz, the rate
    SenseVoice expects. The AudioContext is created at 16 kHz so Chromium does
    the resampling. ScriptProcessorNode is deprecated but needs no separately
-   served worklet file, and a 4096-sample block (256 ms) is plenty for
-   dictation. */
+   served worklet file. Blocks are 1024 samples (64 ms): small enough for a
+   live waveform and for finding the pauses that end a sentence. */
 
 export const VOICE_SAMPLE_RATE = 16000;
+const BLOCK = 1024;
 
 export const isVoiceInputAvailable = () =>
   typeof window !== "undefined" &&
   Boolean(window.voiceAPI) &&
   Boolean(navigator?.mediaDevices?.getUserMedia);
 
-const concat = (chunks, length) => {
-  const out = new Float32Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return out;
+/* A growing PCM buffer that can hand out any range without copying the
+   whole recording each time. */
+export const createPcmBuffer = (capacity) => {
+  const data = new Float32Array(capacity);
+  let length = 0;
+  return {
+    append: (block) => {
+      const room = capacity - length;
+      const take = Math.min(room, block.length);
+      data.set(take === block.length ? block : block.subarray(0, take), length);
+      length += take;
+      return take;
+    },
+    read: (from = 0, to = length) => data.slice(Math.max(0, from), Math.min(to, length)),
+    get length() {
+      return length;
+    },
+    get full() {
+      return length >= capacity;
+    },
+  };
 };
 
+/* onBlock(rms, endSample) runs once per 64 ms block with the block's RMS
+   (0..1) and the sample count recorded so far. */
 export const startVoiceRecording = async ({
   maxSeconds = 120,
-  onLevel = () => {},
+  onBlock = () => {},
   onLimit = () => {},
 } = {}) => {
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -37,25 +53,20 @@ export const startVoiceRecording = async ({
   const AudioContextImpl = window.AudioContext || window.webkitAudioContext;
   const context = new AudioContextImpl({ sampleRate: VOICE_SAMPLE_RATE });
   const source = context.createMediaStreamSource(stream);
-  const processor = context.createScriptProcessor(4096, 1, 1);
+  const processor = context.createScriptProcessor(BLOCK, 1, 1);
   const mute = context.createGain();
   mute.gain.value = 0;
-  const chunks = [];
-  const maxSamples = maxSeconds * VOICE_SAMPLE_RATE;
-  let length = 0;
+  const buffer = createPcmBuffer(maxSeconds * VOICE_SAMPLE_RATE);
   let stopped = false;
 
   processor.onaudioprocess = (event) => {
-    if (stopped) return;
+    if (stopped || buffer.full) return;
     const input = event.inputBuffer.getChannelData(0);
-    const room = maxSamples - length;
-    const block = input.length > room ? input.slice(0, room) : new Float32Array(input);
-    chunks.push(block);
-    length += block.length;
+    const taken = buffer.append(input);
     let sum = 0;
-    for (let i = 0; i < block.length; i += 1) sum += block[i] * block[i];
-    onLevel(Math.min(1, Math.sqrt(sum / Math.max(1, block.length)) * 4));
-    if (length >= maxSamples) onLimit();
+    for (let i = 0; i < taken; i += 1) sum += input[i] * input[i];
+    onBlock(Math.sqrt(sum / Math.max(1, taken)), buffer.length);
+    if (buffer.full) onLimit();
   };
   source.connect(processor);
   // The processor only runs while connected to the destination; the zero
@@ -82,9 +93,13 @@ export const startVoiceRecording = async ({
   };
 
   return {
+    read: (from, to) => buffer.read(from, to),
+    get length() {
+      return buffer.length;
+    },
     stop: async () => {
       await release();
-      return concat(chunks, length);
+      return buffer.length;
     },
     cancel: release,
   };

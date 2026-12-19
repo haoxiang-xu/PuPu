@@ -13,11 +13,54 @@ const ERROR_KEYS = {
 
 /* Same hit box and radius tier as the Clear / Send buttons beside it. */
 const BOX = 30;
+const BAR_WIDTH = 2;
+const BAR_GAP = 2;
+const BAR_MAX = 16;
 
-const VoiceInputButton = ({ color, isDark, onText, voiceAPI, startRecording }) => {
+/* Live input level, newest sample on the right. It moves as soon as the
+   microphone delivers audio, so the user can see recording has started. */
+const VoiceWave = ({ levels, color }) => (
+  <div
+    data-testid="voice-input-wave"
+    aria-hidden="true"
+    style={{
+      height: BOX,
+      display: "flex",
+      alignItems: "center",
+      gap: BAR_GAP,
+      paddingRight: 4,
+    }}
+  >
+    {levels.map((level, index) => (
+      <span
+        key={index}
+        style={{
+          width: BAR_WIDTH,
+          height: 2 + Math.round(level * BAR_MAX),
+          borderRadius: BAR_WIDTH,
+          background: color,
+          opacity: 0.35 + level * 0.65,
+          transition: "height 60ms linear",
+        }}
+      />
+    ))}
+  </div>
+);
+
+const VoiceInputButton = ({
+  color,
+  isDark,
+  onStart,
+  onUpdate,
+  onFinal,
+  voiceAPI,
+  startRecording,
+}) => {
   const { t } = useTranslation();
   const voice = useVoiceInput({
-    onText,
+    onStart,
+    onUpdate,
+    onFinal,
     voiceAPI,
     startRecording,
     onError: (code, error) => {
@@ -60,27 +103,27 @@ const VoiceInputButton = ({ color, isDark, onText, voiceAPI, startRecording }) =
   const label = recording ? t("voice_input.stop") : t("voice_input.start");
   const red = isDark ? "rgba(255,120,120,0.95)" : "rgba(210,48,48,0.95)";
   return (
-    <Button
-      prefix_icon={recording ? "stop_mini_filled" : "mic"}
-      onClick={voice.toggle}
-      title={label}
-      ariaLabel={label}
-      dom_props={{ "data-testid": "voice-input-button", "aria-pressed": recording }}
-      style={{
-        root: {
-          color: recording ? red : color,
-          background: recording
-            ? `rgba(229,72,77,${(0.12 + voice.level * 0.35).toFixed(3)})`
-            : undefined,
-          padding: 6,
-          fontSize: 18,
-          borderRadius: 22,
-          iconOnlyPaddingVertical: 4,
-          iconOnlyPaddingHorizontal: 4,
-          transition: "background 120ms linear",
-        },
-      }}
-    />
+    <div style={{ display: "flex", alignItems: "center" }}>
+      {recording && <VoiceWave levels={voice.levels} color={red} />}
+      <Button
+        prefix_icon={recording ? "stop_mini_filled" : "mic"}
+        onClick={voice.toggle}
+        title={label}
+        ariaLabel={label}
+        dom_props={{ "data-testid": "voice-input-button", "aria-pressed": recording }}
+        style={{
+          root: {
+            color: recording ? red : color,
+            background: recording ? "rgba(229,72,77,0.14)" : undefined,
+            padding: 6,
+            fontSize: 18,
+            borderRadius: 22,
+            iconOnlyPaddingVertical: 4,
+            iconOnlyPaddingHorizontal: 4,
+          },
+        }}
+      />
+    </div>
   );
 };
 

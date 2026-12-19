@@ -1,5 +1,5 @@
 import ShadowSurface from "../../BUILTIN_COMPONENTs/material/shadow_surface";
-import { memo, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { memo, useContext, useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { FloatingTextField } from "../../BUILTIN_COMPONENTs/input/textfield";
 import AttachPanel from "./components/attach_panel";
@@ -621,34 +621,87 @@ const ChatInput = ({
     }
   };
 
-  /* Dictated text lands at the caret (or the end), with a space only where
-     two Latin words would otherwise run together. */
+  /* Dictated text is written live into the composer while the user speaks:
+     it fills the span between what was before and after the caret when
+     recording started, and later results may rewrite that span. A space is
+     added only where two Latin words would otherwise run together. If the
+     composer changes under dictation (typed, sent, cleared), that text is
+     kept and only words that arrive afterwards are appended to it. */
   const valueRef = useRef(value);
   valueRef.current = value;
-  const handleVoiceText = useCallback(
-    (text) => {
-      if (!onChange || !text) return;
+  const voiceLiveRef = useRef(null);
+  /* The composer value at the moment the user last typed, clicked or moved
+     the caret in the textarea. */
+  const userCaretRef = useRef(null);
+  const noteUserCaret = (event) => {
+    if (event.target === inputRef.current) userCaretRef.current = event.target.value;
+  };
+  const voiceHandlers = useMemo(() => {
+    if (!onChange) return undefined;
+    const write = (text) => {
+      const live = voiceLiveRef.current;
+      if (!live) return null;
       const current = valueRef.current || "";
-      const field = inputRef.current;
-      const focused = field && typeof document !== "undefined" && document.activeElement === field;
-      const at =
-        focused && Number.isInteger(field.selectionStart)
-          ? field.selectionStart
-          : current.length;
-      const before = current.slice(0, at);
-      const after = current.slice(at);
-      const gap = /[A-Za-z0-9.,!?]$/.test(before) && /^[A-Za-z0-9]/.test(text) ? " " : "";
-      onChange(`${before}${gap}${text}${after}`);
-      requestAnimationFrame(() => {
-        const node = inputRef.current;
-        if (!node?.focus) return;
-        node.focus();
-        const caret = before.length + gap.length + text.length;
-        node.setSelectionRange?.(caret, caret);
-      });
-    },
-    [onChange],
-  );
+      if (current !== live.written) {
+        live.before = current;
+        live.after = "";
+        live.skip = live.text;
+      }
+      live.text = text;
+      let shared = 0;
+      while (
+        shared < text.length &&
+        shared < live.skip.length &&
+        text[shared] === live.skip[shared]
+      ) {
+        shared += 1;
+      }
+      const tail = live.skip ? text.slice(shared).trimStart() : text;
+      const gap =
+        /[A-Za-z0-9.,!?]$/.test(live.before) && /^[A-Za-z0-9]/.test(tail) ? " " : "";
+      const next = `${live.before}${gap}${tail}${live.after}`;
+      live.written = next;
+      valueRef.current = next;
+      if (next !== current) onChange(next);
+      return live.before.length + gap.length + tail.length;
+    };
+    return {
+      onStart: () => {
+        const current = valueRef.current || "";
+        // The caret counts only if the user placed it in the text as it is
+        // now; a restored draft or a value set by the app gets dictation at
+        // the end. The textarea keeps its caret after the mic takes focus.
+        const caret = inputRef.current?.selectionStart;
+        const at =
+          userCaretRef.current === current &&
+          Number.isInteger(caret) &&
+          caret <= current.length
+            ? caret
+            : current.length;
+        voiceLiveRef.current = {
+          before: current.slice(0, at),
+          after: current.slice(at),
+          written: current,
+          text: "",
+          skip: "",
+        };
+      },
+      onUpdate: (text) => {
+        write(text || "");
+      },
+      onFinal: (text) => {
+        const caret = write(text || "");
+        voiceLiveRef.current = null;
+        if (caret === null) return;
+        requestAnimationFrame(() => {
+          const node = inputRef.current;
+          if (!node?.focus) return;
+          node.focus();
+          node.setSelectionRange?.(caret, caret);
+        });
+      },
+    };
+  }, [onChange]);
 
   const actionButtons = (
     <InputActionButtons
@@ -660,12 +713,14 @@ const ChatInput = ({
       onClear={handleClear}
       onSend={sendWithMorphOrigin}
       onStop={onStop}
-      onVoiceText={onChange ? handleVoiceText : undefined}
+      voiceHandlers={voiceHandlers}
     />
   );
 
   return (
     <div
+      onKeyUpCapture={noteUserCaret}
+      onMouseUpCapture={noteUserCaret}
       style={{
         flexShrink: 0,
         padding: compact ? 0 : "0px 20px 16px",
