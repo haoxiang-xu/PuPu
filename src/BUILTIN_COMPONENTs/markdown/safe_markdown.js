@@ -22,7 +22,7 @@ const TABLE_CONTAINERS = new Set(["table", "thead", "tbody", "tr", "colgroup"]);
 // DOMPurify's default URI policy, plus `file:` and Windows drive paths
 // (C:\...), so local file links reach elementProps instead of being stripped.
 const ALLOWED_URI =
-  /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file):|[a-z]:[\\/]|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i;
+  /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file):|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 const FILE_URL = /^\s*file:/i;
 const WINDOWS_DRIVE = /^[a-z]:[\\/]/i;
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;

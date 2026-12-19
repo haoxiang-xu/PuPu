@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { LocalFileLink, MarkdownLocalAwareLink, isOpenableLocalTarget } from "./local_file_link";
 import { toast } from "../../SERVICEs/toast";
 
@@ -12,7 +12,8 @@ describe("LocalFileLink", () => {
     jest.clearAllMocks();
   });
 
-  const flush = () => act(async () => {});
+  /* The click handler awaits the bridge; it sets no React state. */
+  const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   test("a click asks the main process to open the file, without navigating", async () => {
     const openLocalFile = jest.fn(async () => ({ ok: true, action: "opened", error: "" }));
@@ -21,6 +22,8 @@ describe("LocalFileLink", () => {
 
     const link = screen.getByText("报告");
     expect(link).not.toHaveAttribute("href");
+    expect(link).toHaveAttribute("tabindex", "0");
+    expect(link).toHaveAttribute("role", "link");
     expect(link).toHaveAttribute("title", "/Users/red/My Docs/report.pdf");
     const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     fireEvent(link, event);

@@ -77,7 +77,12 @@ export const LocalFileLink = ({ target, className, children, inertColor }) => {
       </span>
     );
   }
+  /* An <a> so the Markdown link style applies, and on purpose without an
+     href: an href would let the window navigate to the file. It is still
+     reachable by keyboard (tabIndex 0, Enter opens), which is what the lint
+     rule below guards. */
   return (
+    // eslint-disable-next-line jsx-a11y/anchor-is-valid
     <a
       data-local-file-link="open"
       role="link"
