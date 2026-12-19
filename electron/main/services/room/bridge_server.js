@@ -44,6 +44,8 @@ const CAPABILITIES = Object.freeze([
   "edits",
   "blocks",
   "open_rooms",
+  "quotes",
+  "threads",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "delete"]);
 /* Events an agent never reads (BC-010): an edit updates a message in place
@@ -82,6 +84,8 @@ const createAgentBridgeServer = ({
     edits_per_message: v.LIMITS.EDITS_PER_MESSAGE,
     rooms_opened_per_day: v.LIMITS.ROOMS_OPENED_PER_DAY,
     room_invitees: v.LIMITS.ROOM_INVITEES,
+    excerpt_chars: v.LIMITS.EXCERPT_CHARS,
+    thread_messages: v.LIMITS.THREAD_MESSAGES,
   });
 
   const endpoint = () => (port ? `http://${host}:${port}${BASE_PATH}` : null);
@@ -238,12 +242,15 @@ const createAgentBridgeServer = ({
       }
       const mentions = event.payload?.mentions;
       // Only an owner's @ of this agent obliges a reply; an @all is settled
-      // by a claim (which shows the claimant writing instead).
+      // by a claim (which shows the claimant writing instead). A person
+      // quoting this agent's message (#484) asks it as an @ does.
+      const quoted = event.payload?.quoted_member_id === actor.member_id;
       if (
         event.created_at >= fresh &&
-        Array.isArray(mentions) &&
-        mentions.includes(actor.member_id) &&
-        store.mentionObliges(roomId, event)
+        (quoted ||
+          (Array.isArray(mentions) &&
+            mentions.includes(actor.member_id) &&
+            store.mentionObliges(roomId, event)))
       ) {
         mentionSeq = event.seq;
       }
@@ -526,7 +533,7 @@ const createAgentBridgeServer = ({
       return result;
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding|threads)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     actor = store.actorForRoom(actor, roomId);
@@ -583,6 +590,15 @@ const createAgentBridgeServer = ({
       delete page.releaseAt;
       noteDelivered(actor, roomId, page.events);
       return page;
+    }
+
+    /* A thread, for the context of a message woken in it (#484 BC-013):
+       read only, no sign of life, moves no cursor. */
+    if (method === "GET" && resource === "threads") {
+      requireOperation(actor, "read");
+      const query = parseQuery(url, ["root"]);
+      if (query.root === undefined) throw invalid("missing_field", "root is required");
+      return { thread: store.readThread(roomId, query.root) };
     }
 
     if (method === "POST" && resource === "messages") {

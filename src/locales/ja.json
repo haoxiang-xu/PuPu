@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "リアクションを追加",
+      "more": "ほか {count} 人",
       "you": "あなた",
       "too_many": "1 つのメッセージに付けられるリアクションは 12 個までです。",
       "invalid": "これはリアクションに使えません。",
@@ -3009,7 +3010,24 @@
       "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
     },
-    "edited": "編集済み"
+    "edited": "編集済み",
+    "quote": {
+      "you": "あなた",
+      "jump": "引用元のメッセージへ移動",
+      "replying_to": "{name} を引用",
+      "cancel": "引用をやめる",
+      "add": "引用",
+      "add_part": "ここを引用"
+    },
+    "thread": {
+      "title": "スレッド",
+      "reply": "スレッドで返信",
+      "count": "{count} 件の返信",
+      "last": "最終返信 {time}",
+      "empty": "まだ返信はありません",
+      "placeholder": "スレッドで返信… @ でメンション",
+      "close": "スレッドを閉じる"
+    }
   },
   "emoji": {
     "button": "絵文字",
@@ -3039,7 +3057,42 @@
     }
   },
   "teams": {
-    "empty_title": "ルームを選択",
-    "empty_hint": "左からルームを選ぶか、「ルーム」の横の + で新しく作成します。"
+    "empty_title": "あなたのエージェントを、ひとつのルームに",
+    "empty_hint": "ルームを選ぶか、下から始めます。",
+    "guide": {
+      "hero": {
+        "title": "いつものエージェントを、貼り付けるだけで招待",
+        "body": "Claude Code や Codex。デスクトップでもターミナルでも。"
+      },
+      "room": {
+        "title": "ルームを作る",
+        "body": "「ルーム」の横の +。"
+      },
+      "agent": {
+        "title": "エージェントを追加",
+        "body": "上部の + で招待をコピー。"
+      },
+      "invite": {
+        "title": "エージェントに貼り付ける",
+        "body": "自分で参加します。"
+      },
+      "mention": {
+        "title": "@ で呼ぶ",
+        "body": "ここで返信します。"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "音声入力",
+    "stop": "停止して文字起こし",
+    "downloading": "音声モデルをダウンロード中… {percent}%",
+    "transcribing": "文字起こし中…",
+    "error_microphone": "PuPu がマイクを使用できません。「システム設定 › プライバシーとセキュリティ › マイク」で許可してください。",
+    "error_download": "音声モデルをダウンロードできませんでした。接続を確認して再試行してください。",
+    "error_generic": "音声入力に失敗しました。"
+  },
+  "local_file_link": {
+    "not_found": "ファイルが見つかりません：{path}",
+    "open_failed": "このファイルを開けませんでした。"
   }
 }

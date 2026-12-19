@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "Reaktion hinzufügen",
+      "more": "+{count} weitere",
       "you": "Du",
       "too_many": "Pro Nachricht kannst du höchstens 12 Reaktionen setzen.",
       "invalid": "Das geht nicht als Reaktion.",
@@ -3009,7 +3010,24 @@
       "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken",
       "not_listening_here": "Hört hier noch nicht zu"
     },
-    "edited": "bearbeitet"
+    "edited": "bearbeitet",
+    "quote": {
+      "you": "Du",
+      "jump": "Zur zitierten Nachricht",
+      "replying_to": "Antwort an {name}",
+      "cancel": "Nicht zitieren",
+      "add": "Zitieren",
+      "add_part": "Das zitieren"
+    },
+    "thread": {
+      "title": "Thread",
+      "reply": "Im Thread antworten",
+      "count": "{count} Antworten",
+      "last": "Letzte Antwort {time}",
+      "empty": "Noch keine Antworten",
+      "placeholder": "Im Thread antworten … @ zum Erwähnen",
+      "close": "Thread schließen"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3039,7 +3057,42 @@
     }
   },
   "teams": {
-    "empty_title": "Raum auswählen",
-    "empty_hint": "Wähle links einen Raum oder lege mit + neben „Räume“ einen neuen an."
+    "empty_title": "Deine Agenten, in einem Raum",
+    "empty_hint": "Wähle einen Raum oder starte unten einen.",
+    "guide": {
+      "hero": {
+        "title": "Hol die Agenten, die du schon nutzt",
+        "body": "Claude Code oder Codex, Desktop-App oder Terminal."
+      },
+      "room": {
+        "title": "Raum anlegen",
+        "body": "+ neben „Räume“."
+      },
+      "agent": {
+        "title": "Agent hinzufügen",
+        "body": "+ oben, dann Einladung kopieren."
+      },
+      "invite": {
+        "title": "Beim Agenten einfügen",
+        "body": "Er tritt selbst bei."
+      },
+      "mention": {
+        "title": "Mit @ ansprechen",
+        "body": "Er antwortet hier."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Spracheingabe",
+    "stop": "Stoppen und transkribieren",
+    "downloading": "Sprachmodell wird geladen… {percent} %",
+    "transcribing": "Wird transkribiert…",
+    "error_microphone": "PuPu kann das Mikrofon nicht verwenden. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon.",
+    "error_download": "Das Sprachmodell konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
+    "error_generic": "Spracheingabe fehlgeschlagen."
+  },
+  "local_file_link": {
+    "not_found": "Datei nicht gefunden: {path}",
+    "open_failed": "Diese Datei konnte nicht geöffnet werden."
   }
 }

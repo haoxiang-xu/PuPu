@@ -1482,13 +1482,32 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
 
   /* ---------- messages ---------- */
 
+  /* A message's text as it reads now: its latest edit, or as posted.
+     Null when seq names no message in the room. */
+  const currentMessageText = (roomId, seq) => {
+    const row = db
+      .prepare("SELECT type, payload FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(roomId, seq);
+    if (!row || row.type !== "message.posted") return null;
+    const edit = db
+      .prepare(
+        `SELECT payload FROM room_events
+          WHERE room_id = ? AND type = 'message.edited'
+            AND json_extract(payload, '$.target_seq') = ?
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(roomId, seq);
+    const state = JSON.parse((edit || row).payload);
+    return typeof state.text === "string" ? state.text : "";
+  };
+
   const postMessage = (roomId, senderMemberId, input) => {
     const room = requireRoom(roomId);
     const sender = requireActiveMember(room.room_id, senderMemberId);
     v.closedObject(
       input,
       "message",
-      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks"],
+      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks", "excerpt", "thread_root"],
       ["client_message_id", "text"],
     );
     const clientMessageId = v.clientMessageId(input.client_message_id);
@@ -1509,7 +1528,53 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       }
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
+    /* A quote of one part of the replied-to message (#484 BC-012). It
+       needs the reply it belongs to; that it really is from that message is
+       checked against the log below. */
+    let excerpt = null;
+    if (input.excerpt !== undefined) {
+      excerpt = v.text(input.excerpt, "excerpt", { maxChars: v.LIMITS.EXCERPT_CHARS }).trim();
+      if (replyTo === null) throw invalid("invalid_field", "excerpt needs reply_to");
+    }
+    /* Threads (#484 BC-013). thread_root names the message a reply lives
+       under; it takes no place in the room's own timeline. A reply to a
+       message that is in a thread is in that thread too, so an agent that
+       only answers with reply_to (any skill version) answers in the
+       thread it was asked in. One level only: a root is a room message. */
+    const eventAt = (seq) =>
+      db.prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?").get(room.room_id, seq);
+    const messagePayload = (row) => (row && row.type === "message.posted" ? JSON.parse(row.payload) : null);
+    const replyRow = replyTo === null ? null : eventAt(replyTo);
+    const replyPayload = messagePayload(replyRow);
+    const inherited = Number.isInteger(replyPayload?.thread_root) ? replyPayload.thread_root : null;
+    let threadRoot = inherited;
+    if (input.thread_root !== undefined && input.thread_root !== null) {
+      const asked = v.integer(input.thread_root, "thread_root", { min: 1 });
+      const rootPayload = messagePayload(eventAt(asked));
+      if (!rootPayload) throw invalid("invalid_field", "thread_root must name a message of this room");
+      if (Number.isInteger(rootPayload.thread_root)) {
+        throw invalid("invalid_field", "thread_root must name a room message, not one in a thread");
+      }
+      if (replyTo !== null && replyTo !== asked && inherited !== asked) {
+        throw invalid("invalid_field", "reply_to must be the thread's root or a message in that thread");
+      }
+      threadRoot = asked;
+    }
+    /* Quoting an agent wakes it at once, as an @ does (#484): the person
+       answering it is marked on the message. Only a person's quote counts,
+       so agents answering each other never wake one another in a loop
+       (an agent that wants another to act still @s it). */
+    let quotedMemberId = null;
+    if (replyRow && replyPayload && sender.kind !== "agent" && replyRow.sender_member_id !== sender.member_id) {
+      const target = memberRow(room.room_id, replyRow.sender_member_id);
+      if (target && target.kind === "agent" && target.status === "active") quotedMemberId = target.member_id;
+    }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
+    // Only when sent, so a plain reply keeps its shape and its digest.
+    if (excerpt !== null) payload.excerpt = excerpt;
+    // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
+    if (threadRoot !== null) payload.thread_root = threadRoot;
+    if (quotedMemberId !== null) payload.quoted_member_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     const digest = sha256(canonicalJson(payload));
@@ -1535,6 +1600,12 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       const current = roomRow(room.room_id);
       if (replyTo !== null && replyTo > current.last_seq) {
         throw invalid("invalid_field", "reply_to refers to an unknown event");
+      }
+      if (excerpt !== null) {
+        const said = currentMessageText(room.room_id, replyTo);
+        if (said === null || !v.quoteKey(said).includes(v.quoteKey(excerpt))) {
+          throw invalid("invalid_excerpt", "excerpt must be words of the message reply_to names, as it reads now");
+        }
       }
       for (const memberId of mentions) {
         const target = memberRow(room.room_id, memberId);
@@ -1645,6 +1716,45 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       result = { target_seq: targetSeq, seq, changed: true, text: state.text, blocks: state.blocks };
     });
     return result;
+  };
+
+  /* One thread as an agent woken in it reads it for context (#484
+     BC-013): the root and its replies, each as it reads now (the latest
+     edit applied), oldest first, at most THREAD_MESSAGES of the latest. */
+  const readThread = (roomId, rootSeq) => {
+    const room = requireRoom(roomId);
+    v.integer(rootSeq, "root", { min: 1 });
+    const root = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ? AND type = 'message.posted'")
+      .get(room.room_id, rootSeq);
+    if (!root || Number.isInteger(JSON.parse(root.payload).thread_root)) {
+      throw invalid("invalid_field", "root must name a room message");
+    }
+    const replies = db
+      .prepare(
+        `SELECT * FROM (SELECT * FROM room_events
+            WHERE room_id = ? AND type = 'message.posted'
+              AND json_extract(payload, '$.thread_root') = ?
+            ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC`,
+      )
+      .all(room.room_id, rootSeq, v.LIMITS.THREAD_MESSAGES);
+    const asNow = (row) => {
+      const event = eventProjection(row);
+      const edit = db
+        .prepare(
+          `SELECT payload FROM room_events WHERE room_id = ? AND type = 'message.edited'
+              AND json_extract(payload, '$.target_seq') = ? ORDER BY seq DESC LIMIT 1`,
+        )
+        .get(room.room_id, row.seq);
+      if (!edit) return event;
+      const state = JSON.parse(edit.payload);
+      const payload = { ...event.payload, edited: true };
+      if (typeof state.text === "string") payload.text = state.text;
+      if (Array.isArray(state.blocks) && state.blocks.length) payload.blocks = state.blocks;
+      else delete payload.blocks;
+      return { ...event, payload };
+    };
+    return { root_seq: rootSeq, messages: [root, ...replies].map(asNow), truncated: replies.length === v.LIMITS.THREAD_MESSAGES };
   };
 
   const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
@@ -2124,6 +2234,7 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     react,
     claim,
     mentionObliges,
+    readThread,
     reportOnboarding,
     noteListening,
     listOnboarding,

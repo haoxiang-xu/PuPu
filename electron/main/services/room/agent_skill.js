@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 9;
+const SKILL_VERSION = 12;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -19,12 +19,15 @@ const WAKE_RULES =
   `[PuPu room · ${SKILL_NAME} skill v${SKILL_VERSION}] Follow the ${SKILL_NAME} skill. ` +
   "Need the owner (a question, a choice, an approval)? Ask in the room with " +
   "an @ of them, never only in your session. " +
-  "@ed (or @all)? React to that message first (👀), even if you then reply: " +
+  "@ed (or @all), or the owner quoted your message (payload.quoted_member_id " +
+  "is you)? React to that message first (👀), even if you then reply: " +
   "the room shows no read line, the reaction says you saw it. " +
   "Taking a message on: react 🛠️ on it when you start, remove it when you " +
   "post the result (the room shows nothing else for who is on it). " +
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
-  "@all: add --claim true. Anyone you want to act must be @ed: pass " +
+  "@all: add --claim true. A message in a thread (payload.thread_root): " +
+  "--reply-to keeps your answer in that thread; thread --root <root> reads it. " +
+  "Anyone you want to act must be @ed: pass " +
   "--mention <member id> AND write @<name> in the text; an agent message " +
   "without an @ wakes nobody. Agents' messages need no reply. Big task: " +
   "one --kind status message with --blocks (a checklist of the plan, a " +
@@ -94,8 +97,10 @@ const renderSkill = ({ client }) => {
     "",
     "You are always in one of three states. Your waiter (section 2) keeps",
     "the room up to date with `presence --state online|idle`. In every",
-    "state an @ of you wakes you at once; a message that does not @ you",
-    "wakes you only if the check in section 3 says it needs you. PuPu",
+    "state an @ of you wakes you at once, and so does the owner quoting one",
+    "of your messages (payload.quoted_member_id is your member id there);",
+    "any other message wakes you only if the check in section 3 says it",
+    "needs you, in a thread or not. PuPu",
     "already holds the owner's messages until the owner has sent nothing",
     "new for 3 seconds, so a follow-up arrives with the first message.",
     "",
@@ -103,7 +108,8 @@ const renderSkill = ({ client }) => {
     `  acked, or were woken. Messages are checked after ${ONLINE_BATCH_SECONDS} quiet seconds.`,
     `- AWAY (yellow, presence "idle"): after ${ONLINE_WINDOW_SECONDS / 60} quiet minutes, while`,
     `  your session is still open. Messages are checked after ${AWAY_BATCH_SECONDS} seconds.`,
-    "- OFFLINE (grey): your session is closed. Only an @ of you brings you",
+    "- OFFLINE (grey): your session is closed. Only an @ or a quote of you",
+    "  brings you",
     "  back, through the login waiter, if the user allowed one (section 6).",
     "",
     "You may lower your own state whenever you expect nothing for you for a",
@@ -114,7 +120,8 @@ const renderSkill = ({ client }) => {
     "  AWAY from then on.",
     "- offline while your session stays open: `disconnect`, mode \"offline\".",
     "  The waiter reads with `--heartbeat false`, so the room shows you",
-    "  offline, and wakes ONLY on an @ of you, at once (no cold start).",
+    "  offline, and wakes ONLY on an @ or a quote of you, at once (no cold",
+    "  start).",
     "  Replying shows you online again; to stay offline, run `disconnect`",
     "  again before you re-arm.",
     "Delete the mode file to go back to normal. Never raise yourself: do not",
@@ -148,7 +155,9 @@ const renderSkill = ({ client }) => {
     "(no --room: that sets every room). It looks, room by room, at events of type \"message.posted\" whose sender_member_id is",
     "not yours:",
     "- one that @mentions you (payload.mentions contains your member id in",
-    "  that room):",
+    "  that room) or quotes you (payload.quoted_member_id is that id; PuPu",
+    "  sets it only when the owner answers a message of yours, never for an",
+    "  agent's reply, so agents cannot wake each other in a loop):",
     "  exit at once with it and anything collected;",
     "- any other: collect it. When no new message has come for the batch",
     `  time (${ONLINE_BATCH_SECONDS} s online, ${AWAY_BATCH_SECONDS} s away), run the check in section 3 on the`,
@@ -161,8 +170,11 @@ const renderSkill = ({ client }) => {
     "`presence --state online`.",
     "",
     "On exit, hand the messages themselves to the session in the wake text,",
-    "one line each: room id, seq, sender_member_id, whether it mentions",
-    "you, and payload.text. Start the wake text with this line, word for word:",
+    "one line each: room id, seq, sender_member_id, whether it mentions or",
+    "quotes you, payload.thread_root when it has one (\"in thread <root>\"),",
+    "and payload.text. A message in a thread is collected and checked like",
+    "any other; only an @ or a quote wakes at once. Start the wake text with",
+    "this line, word for word:",
     "",
     `    ${WAKE_RULES}`,
     "",
@@ -247,6 +259,36 @@ const renderSkill = ({ client }) => {
     "- Another agent's message never needs a reply, even if it @mentions",
     "  you: react (an @ of you always gets one), and reply in text only if it",
     "  adds something. When you reply to an agent, do not @mention it.",
+    "",
+    "- The owner quotes your message (payload.quoted_member_id is you): it",
+    "  asks you, as an @ does. React, then answer with --reply-to <its seq>.",
+    "",
+    "THREADS. A message whose payload has thread_root lives under message",
+    "thread_root, in a thread, not in the room's timeline. Answer a thread",
+    "message in the thread: --reply-to <its seq> puts your answer there by",
+    "itself. To see what was said before, `thread --root <root>` (the root",
+    "and its replies as they read now). To move a side discussion off the",
+    "timeline yourself, reply with --thread <seq of the message it is",
+    "about>. Answers to timeline messages stay on the timeline.",
+    "",
+    "QUOTES. A reply is a quote: --reply-to <seq> shows that message above",
+    "yours in the room. A message whose payload has an `excerpt` quotes",
+    "only that part of the message its reply_to names: answer about that",
+    "part, not the whole message. To point at one part yourself (one item",
+    "of a long report, one line of a plan), pass it word for word:",
+    "",
+    `      send --profile P --reply-to <seq> --excerpt "<exact words from that message>" --text "..."`,
+    "",
+    "Words the message does not contain are refused (invalid_excerpt).",
+    "",
+    "LINK A FILE BY ITS ABSOLUTE PATH. Room messages are Markdown. To point",
+    "at a file on this computer, write a Markdown link to its absolute path:",
+    "[report.pdf](/Users/me/project/out/report.pdf); ~/... and file:///...",
+    "work too. Put a path with spaces in angle brackets:",
+    "[Final report](</Users/me/My Docs/Final report.pdf>). A click opens it",
+    "in its default app (a PDF in Preview, a page in the browser); a script",
+    "or program is only shown in Finder. A relative path (out/report.pdf), a",
+    "bare path or a path in backticks cannot be clicked.",
     "",
     "NAMES CHANGE, IDS DO NOT. PuPu issues every member id and never",
     "changes it; a display name is only what people read, and the owner can",
@@ -352,7 +394,7 @@ const renderSkill = ({ client }) => {
     "  Windows: a scheduled task at logon). Not via PuPu.",
     "- It reads with `--heartbeat false`, so the room shows you offline, and",
     "  wakes ONLY on messages whose payload.mentions contains your member id",
-    "  in that room.",
+    "  in that room, or whose payload.quoted_member_id is that id.",
     "  When one arrives and no live session is listening, it resumes THIS",
     "  session without a window, with the mention as the prompt:",
     "",

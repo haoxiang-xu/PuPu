@@ -659,6 +659,10 @@ export const useMessageWindowScroll = ({
       }, behavior);
       lastScrollTopRef.current = 0;
       updateIsAtBottom(el);
+      // Same as a jump up: a smooth scroll still reads "at the bottom" here.
+      if (el.scrollHeight - el.clientHeight > 1) {
+        anchoredRef.current = false;
+      }
     },
     [updateIsAtBottom, writeProgrammaticScroll],
   );
@@ -848,6 +852,10 @@ export const useMessageWindowScroll = ({
       }, behavior);
       lastScrollTopRef.current = el.scrollTop;
       updateIsAtBottom(el);
+      // A smooth jump has not moved yet, so the measure above still reads
+      // "at the bottom". The reader asked to go up: late content growth must
+      // not pull them back down.
+      anchoredRef.current = false;
       return true;
     },
     [getSortedRenderedEntries, updateIsAtBottom, writeProgrammaticScroll],
@@ -1479,14 +1487,48 @@ export const useMessageWindowScroll = ({
      a room or the Agents page. Without it the stale "not at bottom" skips
      the next send's morph and the follow. */
   const scrollToBottomRef = useRef(scrollToBottom);
+  const isStreamingRef = useRef(is_streaming);
   useLayoutEffect(() => {
     scrollToBottomRef.current = scrollToBottom;
-  }, [scrollToBottom]);
+    isStreamingRef.current = is_streaming;
+  }, [scrollToBottom, is_streaming]);
   useEffect(() => {
     const el = messagesRef.current;
     if (!el || typeof ResizeObserver === "undefined") {
       return undefined;
     }
+    /* Content that grows after the bottom was pinned keeps the reader at
+       the bottom. A reopened chat pins at once, then its last messages
+       finish late: heavy Markdown upgrades on idle, trace chains mount on
+       idle, code highlights and images load. The view stayed put while the
+       bottom moved away, so the chat opened halfway up. Streaming has its
+       own follow; a reader who scrolled up is left where they are. */
+    const content = el.firstElementChild;
+    const contentObserver = content
+      ? new ResizeObserver(() => {
+          if (
+            isStreamingRef.current ||
+            !anchoredRef.current ||
+            !streamingFollowEnabledRef.current ||
+            userScrollIntentRef.current ||
+            pendingLandingActionRef.current ||
+            pendingJumpActionRef.current ||
+            windowShiftAnchorRef.current ||
+            prependCompensationRef.current ||
+            el.clientHeight <= 0
+          ) {
+            return;
+          }
+          if (el.scrollHeight - el.scrollTop - el.clientHeight <= 1) {
+            return;
+          }
+          // A smooth scroll to the bottom in flight is retargeted, not cut.
+          scrollToBottomRef.current(
+            smoothScrollActiveRef.current ? "smooth" : "auto",
+          );
+        })
+      : null;
+    if (contentObserver) contentObserver.observe(content);
     const observer = new ResizeObserver(() => {
       const width = el.clientWidth;
       const height = el.clientHeight;
@@ -1508,7 +1550,10 @@ export const useMessageWindowScroll = ({
       scrollToBottomRef.current("auto");
     });
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (contentObserver) contentObserver.disconnect();
+    };
   }, []);
 
   return {

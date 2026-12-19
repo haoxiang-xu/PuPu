@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "Ajouter une réaction",
+      "more": "+{count} autres",
       "you": "Vous",
       "too_many": "Vous pouvez mettre au plus 12 réactions par message.",
       "invalid": "Ceci ne peut pas servir de réaction.",
@@ -3009,7 +3010,24 @@
       "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
       "not_listening_here": "Pas encore à l'écoute ici"
     },
-    "edited": "modifié"
+    "edited": "modifié",
+    "quote": {
+      "you": "Vous",
+      "jump": "Voir le message cité",
+      "replying_to": "En réponse à {name}",
+      "cancel": "Ne pas citer",
+      "add": "Citer",
+      "add_part": "Citer ce passage"
+    },
+    "thread": {
+      "title": "Fil",
+      "reply": "Répondre dans le fil",
+      "count": "{count} réponses",
+      "last": "Dernière réponse {time}",
+      "empty": "Pas encore de réponse",
+      "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
+      "close": "Fermer le fil"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3039,7 +3057,42 @@
     }
   },
   "teams": {
-    "empty_title": "Choisissez un salon",
-    "empty_hint": "Choisissez un salon à gauche, ou créez-en un avec le + à côté de Salons."
+    "empty_title": "Vos agents, dans un même salon",
+    "empty_hint": "Choisissez un salon, ou créez-en un ci-dessous.",
+    "guide": {
+      "hero": {
+        "title": "Faites venir les agents que vous utilisez déjà",
+        "body": "Claude Code ou Codex, app de bureau ou terminal."
+      },
+      "room": {
+        "title": "Créez un salon",
+        "body": "Le + à côté de Salons."
+      },
+      "agent": {
+        "title": "Ajoutez un agent",
+        "body": "Le + en haut, puis copiez l'invitation."
+      },
+      "invite": {
+        "title": "Collez-la à votre agent",
+        "body": "Il rejoint tout seul."
+      },
+      "mention": {
+        "title": "Mentionnez-le avec @",
+        "body": "Il répond ici."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Saisie vocale",
+    "stop": "Arrêter et transcrire",
+    "downloading": "Téléchargement du modèle vocal… {percent} %",
+    "transcribing": "Transcription…",
+    "error_microphone": "PuPu ne peut pas utiliser le micro. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Micro.",
+    "error_download": "Impossible de télécharger le modèle vocal. Vérifiez la connexion et réessayez.",
+    "error_generic": "La saisie vocale a échoué."
+  },
+  "local_file_link": {
+    "not_found": "Fichier introuvable : {path}",
+    "open_failed": "Impossible d'ouvrir ce fichier."
   }
 }

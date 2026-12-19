@@ -1,0 +1,232 @@
+import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { PILL, useRoomPalette } from "./room_atoms";
+import { RoomHint } from "./room_hints";
+
+/* Quoting in a room (#484): a reply that shows what it answers. It is the
+   room's reply_to drawn, not a field of its own: an agent already answers
+   with reply_to, so its answers and the owner's quotes are one link, read
+   the same way by both. A quote may carry the part of the message its
+   sender picked (excerpt). Radii are the shared tiers: the card is a tag
+   (CONTROL_RADIUS), its bar a pill. */
+
+/* The longest part a quote may carry, as Main takes it (BC-012). */
+export const EXCERPT_CHARS = 500;
+
+/* Whether a part comes from a message, by the rule Main checks a quote
+   with (electron/main/services/room/validate.js quoteKey): the words as
+   rendered, so whitespace, Markdown marks, list markers and link targets
+   drop out. A selection that fails it is not offered as a quote. */
+export const quoteKey = (value) =>
+  String(value || "")
+    .normalize("NFC")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, "")
+    .replace(/[*_`~#>|]/g, "")
+    .replace(/\s+/g, "");
+
+export const excerptOf = (selected, messageText) => {
+  const part = [...String(selected || "").trim()].slice(0, EXCERPT_CHARS).join("").trim();
+  const key = quoteKey(part);
+  return key && quoteKey(messageText).includes(key) ? part : null;
+};
+
+/* Markdown marks read as noise in a two-line preview. */
+export const quotePreview = (text) =>
+  String(text || "")
+    .replace(/```[\s\S]*?```/g, " ⋯ ")
+    .replace(/[*_`#>~]|\[(.*?)\]\(.*?\)/g, (m, label) => label ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+const Bar = ({ color }) => (
+  <span
+    aria-hidden="true"
+    style={{ width: 2, alignSelf: "stretch", flexShrink: 0, borderRadius: PILL, background: color }}
+  />
+);
+
+/* The card at the head of a reply. Inside the owner's bubble it sits on
+   the card colour; under an agent's name, on the bubble colour. Pressing
+   it takes the reader to the message it quotes. */
+export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, onJump }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <button
+      type="button"
+      data-testid="room-quote"
+      onClick={onJump}
+      title={t("rooms.quote.jump")}
+      style={{
+        display: "flex",
+        gap: 8,
+        width: "100%",
+        boxSizing: "border-box",
+        padding: "5px 10px 5px 7px",
+        margin: inBubble ? "1px 0 6px" : "0 0 5px",
+        border: "none",
+        borderRadius: CONTROL_RADIUS,
+        background: inBubble ? c.card : c.bubble,
+        color: c.text,
+        fontFamily: c.font,
+        textAlign: "left",
+        cursor: "pointer",
+      }}
+    >
+      <Bar color={excerpt ? c.accent : c.muted} />
+      <span style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 1 }}>
+        <span style={{ fontSize: 12, fontWeight: 500, lineHeight: "17px" }}>{name}</span>
+        <span
+          style={{
+            fontSize: 12,
+            lineHeight: "17px",
+            color: c.muted,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+            fontStyle: excerpt ? "italic" : "normal",
+          }}
+        >
+          {excerpt ? `“${quotePreview(text)}”` : quotePreview(text)}
+        </span>
+      </span>
+    </button>
+  );
+};
+
+/* What the next message will quote, docked on the composer's top edge;
+   × or Esc lets it go. */
+export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <div
+      data-testid="room-composer-quote"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "6px 8px 6px 10px",
+        borderRadius: CONTROL_RADIUS,
+        background: c.bubble,
+        fontFamily: c.font,
+        fontSize: 12,
+        lineHeight: "17px",
+      }}
+    >
+      <Icon src="corner_down_left" style={{ width: 14, height: 14, flexShrink: 0 }} color={c.muted} />
+      <Bar color={excerpt ? c.accent : c.muted} />
+      <span style={{ minWidth: 0, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: c.muted }}>
+        <span style={{ color: c.text, fontWeight: 500 }}>{t("rooms.quote.replying_to", { name })}</span>
+        {"  "}
+        <span style={{ fontStyle: excerpt ? "italic" : "normal" }}>
+          {excerpt ? `“${quotePreview(text)}”` : quotePreview(text)}
+        </span>
+      </span>
+      <RoomHint label={t("rooms.quote.cancel")}>
+      <button
+        type="button"
+        data-testid="room-composer-quote-cancel"
+        aria-label={t("rooms.quote.cancel")}
+        onClick={onCancel}
+        style={{
+          width: 22,
+          height: 22,
+          flexShrink: 0,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          border: "none",
+          borderRadius: CONTROL_RADIUS,
+          background: "transparent",
+          cursor: "pointer",
+          padding: 0,
+        }}
+      >
+        <Icon src="close" style={{ width: 13, height: 13 }} color={c.muted} />
+      </button>
+      </RoomHint>
+    </div>
+  );
+};
+
+/* The hover action that quotes a message: a chip the size of the
+   reaction action, before it. */
+export const QuoteButton = ({ visible, onQuote }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  return (
+    <RoomHint label={t("rooms.quote.add")} hidden={!visible}>
+    <button
+      type="button"
+      data-testid="room-quote-add"
+      aria-label={t("rooms.quote.add")}
+      onClick={onQuote}
+      tabIndex={visible ? 0 : -1}
+      style={{
+        height: 22,
+        flexShrink: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        boxSizing: "border-box",
+        padding: "0 7px",
+        borderRadius: CONTROL_RADIUS,
+        border: `1px solid ${c.border}`,
+        background: c.card,
+        cursor: "pointer",
+        opacity: visible ? 1 : 0,
+        transform: visible ? "none" : "translateY(-2px)",
+        pointerEvents: visible ? "auto" : "none",
+        transition: "opacity 120ms ease, transform 120ms ease",
+      }}
+    >
+      <Icon src="corner_down_left" style={{ width: 14, height: 14 }} color={c.muted} />
+    </button>
+    </RoomHint>
+  );
+};
+
+/* A floating "Quote" pill over a selection inside one message: quoting a
+   part of it rather than the whole. */
+export const SelectionQuotePill = ({ rect, onQuote }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  if (!rect) return null;
+  return (
+    <button
+      type="button"
+      data-testid="room-quote-selection"
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onQuote}
+      style={{
+        position: "fixed",
+        zIndex: Z.POPOVER,
+        left: rect.left + rect.width / 2,
+        top: rect.top - 34,
+        transform: "translateX(-50%)",
+        height: 26,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        padding: "0 10px",
+        borderRadius: CONTROL_RADIUS,
+        border: `1px solid ${c.border}`,
+        background: c.card,
+        boxShadow: c.shadow,
+        color: c.text,
+        fontFamily: c.font,
+        fontSize: 12,
+        cursor: "pointer",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Icon src="corner_down_left" style={{ width: 13, height: 13 }} color={c.text} />
+      {t("rooms.quote.add_part")}
+    </button>
+  );
+};

@@ -1,6 +1,7 @@
 const {
   createSkillRepoDownloader,
 } = require("./skill_repo_download");
+const { createLocalFileOpener } = require("./local_file_open");
 
 const createRuntimeService = ({
   app,
@@ -137,6 +138,8 @@ const createRuntimeService = ({
       reason: validation.reason || "",
     };
   };
+
+  const { openLocalFile } = createLocalFileOpener({ app, shell, fs, path });
 
   const openRuntimeFolder = async ({ path: folderPath = "" } = {}) => {
     const validation = validateWorkspaceRootPath(folderPath, {
@@ -667,6 +670,7 @@ const createRuntimeService = ({
     pickWorkspaceRoot,
     validateWorkspaceRoot,
     openRuntimeFolder,
+    openLocalFile,
     setChromeTerminalOpen,
     syncBuildFeatureFlagsSnapshot,
     getRuntimeDirSize,

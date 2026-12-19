@@ -121,10 +121,29 @@ const ensureStyle = () => {
     // assistant(默认,线在左):只标消息开头一小段;user(right,气泡小):整高
     ".pupu-mm-flash::before{content:'';position:absolute;left:4px;top:4px;width:3px;height:20px;border-radius:100px;background:var(--pupu-mm-flash);animation:pupuMmFlashBar 1.8s cubic-bezier(0.22,1,0.36,1) 1;pointer-events:none;}" +
     '.pupu-mm-flash[data-mm-flash-side="right"]::before{left:auto;right:-12px;top:8%;height:84%;}' +
+    // gutter:线落在头像与正文之间的空隙(聊天室的成员消息)
+    '.pupu-mm-flash[data-mm-flash-side="gutter"]::before{left:-7px;top:2px;}' +
     "@keyframes pupuMmFlashBar{0%{transform:scaleY(0);opacity:0;}12%{transform:scaleY(1);opacity:1;}70%{transform:scaleY(1);opacity:1;}100%{transform:scaleY(1);opacity:0;}}" +
     "@media (prefers-reduced-motion: reduce){[data-mm-tick].pupu-mm-live::after,[data-mm-tick].pupu-mm-pop{animation:none !important;}.pupu-mm-flash::before{animation:none !important;content:none;}[data-mm-pill] svg,[data-mm-lbl]{transition:none !important;}}";
   document.head.appendChild(el);
   styleInjected = true;
+};
+
+// 落点回声的取消:作废进行中的重试/淡出,摘掉标线
+const cancelFlashWork = (work) => {
+  work.generation += 1;
+  if (work.raf != null && typeof window.cancelAnimationFrame === "function") {
+    window.cancelAnimationFrame(work.raf);
+  }
+  if (work.timeout != null) {
+    window.clearTimeout(work.timeout);
+  }
+  if (work.target) {
+    work.target.classList.remove("pupu-mm-flash");
+  }
+  work.raf = null;
+  work.timeout = null;
+  work.target = null;
 };
 
 // 导航 pill(E5 · 注解标签):右齐平贴轨(与刻度共享右缘)、无底座细线图标,
@@ -578,7 +597,7 @@ const MessageMinimap = ({
       snap.innerHTML =
         `<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px;">` +
         `<span style="flex-shrink:0;width:6px;height:6px;border-radius:100px;background:${roleDot};"></span>` +
-        `<span style="font-size:12.5px;line-height:16px;font-weight:600;color:${C.snapFg};">${m.role === "user" ? "User" : "Assistant"}</span>` +
+        `<span data-mm-snap-author style="font-size:12.5px;line-height:16px;font-weight:600;color:${C.snapFg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></span>` +
         `<span style="font-size:10.5px;letter-spacing:.05em;color:${C.snapHint};">#${idx + 1}</span>` +
         `<span style="margin-left:auto;display:flex;gap:4px;">${badges}</span></div>` +
         `<div data-mm-snap-snippet style="font-size:12px;line-height:1.55;color:${C.snapBody};display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;"></div>` +
@@ -586,6 +605,14 @@ const MessageMinimap = ({
           ? `<div data-mm-snap-code style="margin-top:6px;background:${C.snapCodeBg};border:1px solid ${C.snapLine};border-radius:8px;padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;line-height:1.5;color:${C.snapMuted};white-space:pre;overflow:hidden;max-height:48px;"></div>`
           : "");
       // 正文/代码用 textContent 注入,杜绝消息内容进入 innerHTML(XSS 面)
+      /* A host with named senders (a chat room) passes `author`; a chat
+         says User / Assistant. Text, never markup: names are user data. */
+      snap.querySelector("[data-mm-snap-author]").textContent =
+        typeof m.author === "string" && m.author
+          ? m.author
+          : m.role === "user"
+          ? "User"
+          : "Assistant";
       snap.querySelector("[data-mm-snap-snippet]").textContent = snippet;
       if (codePeek) snap.querySelector("[data-mm-snap-code]").textContent = codePeek;
       const stageH = stackRef.current ? stackRef.current.clientHeight : 0;
@@ -602,25 +629,7 @@ const MessageMinimap = ({
       snap.style.transform = "translateX(6px)";
     };
 
-    const cancelFlash = () => {
-      const work = flashTimersRef.current;
-      work.generation += 1;
-      if (
-        work.raf != null &&
-        typeof window.cancelAnimationFrame === "function"
-      ) {
-        window.cancelAnimationFrame(work.raf);
-      }
-      if (work.timeout != null) {
-        window.clearTimeout(work.timeout);
-      }
-      if (work.target) {
-        work.target.classList.remove("pupu-mm-flash");
-      }
-      work.raf = null;
-      work.timeout = null;
-      work.target = null;
-    };
+    const cancelFlash = () => cancelFlashWork(flashTimersRef.current);
 
     // 落点回声:节点可能因扩窗尚未挂载,rAF 重试至多 ~1.5s
     const flashMessage = (idx) => {
@@ -638,7 +647,12 @@ const MessageMinimap = ({
           // 不越出 wrapper 以免触发聊天区横向溢出)
           const role = (latestRef.current.messages[idx] || {}).role;
           let target = node;
-          if (role === "user") {
+          /* A row may name its own target and side (a room's rows have an
+             avatar where the default line would land). */
+          const named = node.querySelector("[data-mm-flash-side]");
+          if (named) {
+            target = named;
+          } else if (role === "user") {
             const bubble = node.querySelector('div[style*="border-radius"]');
             if (bubble) target = bubble;
             target.setAttribute("data-mm-flash-side", "right");
@@ -877,13 +891,18 @@ const MessageMinimap = ({
       if (paintResizeObserver) paintResizeObserver.disconnect();
       if (streamTimer != null) clearInterval(streamTimer);
       stopCrawl();
-      cancelFlash();
+      // 落点回声不在此取消:远跳扩窗会改 safeVisibleStart → 本 effect 重初始化,
+      // 此时目标节点正等着挂载,取消就等于远跳永不闪。卸载时才取消(见下方)。
       paintApiRef.current = null;
     };
     // messages/widths 走 latestRef(顶部小 effect 同步并触发 paint),此处依赖保持最小:
-    // 只有形态级变化(主题/流式态/池容量/挂载目标)才重初始化
+    // 只有形态级变化(主题/流式态/池容量/挂载目标)才重初始化。
+    // hasMessages:空 → 有消息时轨道才挂载,须在此刻接上监听(此前要等池容量
+    // 恰好变化才接上;容量不变时轨道不响应 hover/点击)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [C, isStreaming, poolSize, bottomViewportInset, messagesRef, messageNodeRefs, scrollToMessageIndex, safeVisibleStart, REDUCED]);
+  }, [C, isStreaming, poolSize, bottomViewportInset, messagesRef, messageNodeRefs, scrollToMessageIndex, safeVisibleStart, REDUCED, hasMessages]);
+
+  useEffect(() => () => cancelFlashWork(flashTimersRef.current), []);
 
   // 新消息弹入:池尾刻度补 pop 动画(消息数增长的下降沿由 useMemo/latestRef 触发重绘)
   const prevCountRef = useRef(messages.length);

@@ -170,6 +170,8 @@ const createMisoBridge = (ipcRenderer, streamClient) => ({
     ipcRenderer.invoke(CHANNELS.UNCHAIN.VALIDATE_WORKSPACE_ROOT, { path }),
   openRuntimeFolder: (path = "") =>
     ipcRenderer.invoke(CHANNELS.UNCHAIN.OPEN_RUNTIME_FOLDER, { path }),
+  openLocalFile: (path = "") =>
+    ipcRenderer.invoke(CHANNELS.UNCHAIN.OPEN_LOCAL_FILE, { path }),
   getRuntimeDirSize: (dirPath = "") =>
     ipcRenderer.invoke(CHANNELS.UNCHAIN.GET_RUNTIME_DIR_SIZE, { dirPath }),
   deleteRuntimeEntry: (dirPath, entryName) =>

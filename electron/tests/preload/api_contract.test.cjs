@@ -50,6 +50,7 @@ describe("preload API contract", () => {
         "screenshotAPI",
         "settingsStorageAPI",
         "themeAPI",
+        "voiceAPI",
         "windowStateAPI",
       ].sort(),
     );
@@ -61,6 +62,12 @@ describe("preload API contract", () => {
     expect(exposed.osInfo).toEqual({
       platform: process.platform,
     });
+  });
+
+  test("voice API exposes only local transcription operations", () => {
+    expect(Object.keys(exposed.voiceAPI).sort()).toEqual(
+      ["getStatus", "installModel", "onInstallProgress", "requestMicrophone", "transcribe"].sort(),
+    );
   });
 
   test("room API exposes owner operations and no credential surface (#556)", () => {
@@ -567,6 +574,7 @@ describe("preload API contract", () => {
       "pickWorkspaceRoot",
       "validateWorkspaceRoot",
       "openRuntimeFolder",
+      "openLocalFile",
       "getRuntimeDirSize",
       "deleteRuntimeEntry",
       "clearRuntimeDir",
@@ -587,6 +595,15 @@ describe("preload API contract", () => {
       expect(typeof unchain[method]).toBe("function");
     });
     expect(unchain.startStreamV3).toBeUndefined();
+  });
+
+  test("openLocalFile sends exactly { path } on its own channel", () => {
+    exposed.unchainAPI.openLocalFile("/Users/red/report.pdf");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+      CHANNELS.UNCHAIN.OPEN_LOCAL_FILE,
+      { path: "/Users/red/report.pdf" },
+    );
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1])).toEqual(["path"]);
   });
 
   test("chat storage API keeps required method surface", async () => {

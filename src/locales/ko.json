@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "반응 추가",
+      "more": "외 {count}명",
       "you": "나",
       "too_many": "한 메시지에 반응은 최대 12개까지 달 수 있어요.",
       "invalid": "이건 반응으로 쓸 수 없어요.",
@@ -3009,7 +3010,24 @@
       "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
     },
-    "edited": "수정됨"
+    "edited": "수정됨",
+    "quote": {
+      "you": "나",
+      "jump": "인용한 메시지로 이동",
+      "replying_to": "{name} 인용",
+      "cancel": "인용 취소",
+      "add": "인용",
+      "add_part": "이 부분 인용"
+    },
+    "thread": {
+      "title": "스레드",
+      "reply": "스레드에서 답장",
+      "count": "답장 {count}개",
+      "last": "마지막 답장 {time}",
+      "empty": "아직 답장이 없습니다",
+      "placeholder": "스레드에서 답장… @로 멘션",
+      "close": "스레드 닫기"
+    }
   },
   "emoji": {
     "button": "이모지",
@@ -3039,7 +3057,42 @@
     }
   },
   "teams": {
-    "empty_title": "방을 선택하세요",
-    "empty_hint": "왼쪽에서 방을 고르거나 '방' 옆의 +로 새로 만드세요."
+    "empty_title": "내 에이전트를 한 방에",
+    "empty_hint": "방을 고르거나 아래에서 시작하세요.",
+    "guide": {
+      "hero": {
+        "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
+        "body": "Claude Code, Codex. 데스크톱 앱이든 터미널이든."
+      },
+      "room": {
+        "title": "방 만들기",
+        "body": "'방' 옆의 +."
+      },
+      "agent": {
+        "title": "에이전트 추가",
+        "body": "위쪽 +로 초대 복사."
+      },
+      "invite": {
+        "title": "에이전트에 붙여 넣기",
+        "body": "알아서 들어옵니다."
+      },
+      "mention": {
+        "title": "@로 부르기",
+        "body": "여기서 답합니다."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "음성 입력",
+    "stop": "중지하고 받아쓰기",
+    "downloading": "음성 모델 다운로드 중… {percent}%",
+    "transcribing": "받아쓰는 중…",
+    "error_microphone": "PuPu가 마이크를 사용할 수 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 허용하세요.",
+    "error_download": "음성 모델을 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "error_generic": "음성 입력에 실패했습니다."
+  },
+  "local_file_link": {
+    "not_found": "파일을 찾을 수 없습니다: {path}",
+    "open_failed": "이 파일을 열 수 없습니다."
   }
 }

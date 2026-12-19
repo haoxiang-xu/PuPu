@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { ConfigContext, LocaleContext, NavigationContext } from "../../CONTAINERs/config/context";
 import RoomWorkspaceHost, { ChatSurface } from "./room_workspace_host";
 import { buildAgentExplorer } from "../side-menu/side_menu_teams_pane";
@@ -23,10 +23,49 @@ describe("Teams mode", () => {
 
   test("with no room open, Teams shows its hint and chat mode shows nothing", () => {
     const { unmount } = renderHost("teams");
-    expect(screen.getByTestId("teams-empty-state")).toHaveTextContent("Pick a room");
+    const empty = screen.getByTestId("teams-empty-state");
+    expect(empty).toHaveTextContent("Your agents, in one room");
+    expect(empty).toHaveTextContent("Pick a room, or start one below.");
+    /* The headline is the point of rooms: agents people already use, pulled
+       in with a pasted invite. */
+    expect(screen.getByTestId("teams-guide-hero")).toHaveTextContent("Bring in the agents you already use");
+    expect(screen.getByTestId("teams-guide-hero")).toHaveTextContent("Claude Code or Codex");
+    /* The picture guide: four numbered steps, in the order they are done. */
+    const steps = screen.getAllByTestId("teams-guide-step");
+    expect(steps.map((s) => s.getAttribute("data-step"))).toEqual(["room", "agent", "invite", "mention"]);
+    /* The drawings are hidden from assistive tech; the words carry each step. */
+    for (const drawing of screen.getAllByTestId("teams-guide-drawing")) {
+      expect(drawing.getAttribute("aria-hidden")).toBe("true");
+    }
+    const words = screen.getAllByTestId("teams-guide-words").map((w) => w.textContent);
+    expect(words).toEqual([
+      "1Make a room+ next to Rooms.",
+      "2Add an agent+ at the top, then copy the invite.",
+      "3Paste it to your agentIt joins on its own.",
+      "4@ itIt answers here.",
+    ]);
     unmount();
     renderHost("chat");
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
+  });
+
+  test("the guide's lines end as plain closed strokes: no dash is left once drawn", () => {
+    jest.useFakeTimers();
+    try {
+      renderHost("teams");
+      const dashed = () =>
+        screen.getAllByTestId("teams-guide-drawing").flatMap((svg) =>
+          // eslint-disable-next-line testing-library/no-node-access
+          Array.from(svg.querySelectorAll("path")).filter((path) => path.style.strokeDasharray),
+        );
+      expect(dashed().length).toBeGreaterThan(0);
+      act(() => {
+        jest.advanceTimersByTime(10000);
+      });
+      expect(dashed()).toEqual([]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   test("the chat surface hides in Teams and in the Agent Builder, and shows in chat", () => {
@@ -80,7 +119,11 @@ describe("Teams agent contact page (#484)", () => {
     renderHost("teams");
     act(() => openAgent("agt_c"));
     expect(await screen.findByTestId("agent-pane")).toHaveAttribute("data-agent-id", "agt_c");
-    expect(screen.getByTestId("teams-agent-page")).toHaveTextContent("Codex");
+    const page = screen.getByTestId("teams-agent-page");
+    expect(page).toHaveTextContent("Codex");
+    /* The app's overlay scrollbar, its track below the title bar. */
+    expect(page).toHaveClass("scrollable");
+    expect(page).toHaveAttribute("data-sb-edge-top", "50");
   });
 
   test("an agent that is gone closes its page", async () => {

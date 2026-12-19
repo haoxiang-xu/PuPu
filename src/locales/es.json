@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "Añadir una reacción",
+      "more": "+{count} más",
       "you": "Tú",
       "too_many": "Puedes poner como máximo 12 reacciones por mensaje.",
       "invalid": "Eso no se puede usar como reacción.",
@@ -3009,7 +3010,24 @@
       "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
       "not_listening_here": "Aún no escucha aquí"
     },
-    "edited": "editado"
+    "edited": "editado",
+    "quote": {
+      "you": "Tú",
+      "jump": "Ver el mensaje citado",
+      "replying_to": "Respondiendo a {name}",
+      "cancel": "No citar",
+      "add": "Citar",
+      "add_part": "Citar esto"
+    },
+    "thread": {
+      "title": "Hilo",
+      "reply": "Responder en el hilo",
+      "count": "{count} respuestas",
+      "last": "Última respuesta {time}",
+      "empty": "Aún no hay respuestas",
+      "placeholder": "Responder en el hilo… escribe @ para mencionar",
+      "close": "Cerrar hilo"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3039,7 +3057,42 @@
     }
   },
   "teams": {
-    "empty_title": "Elige una sala",
-    "empty_hint": "Elige una sala a la izquierda o crea una nueva con el + junto a Salas."
+    "empty_title": "Tus agentes, en una sala",
+    "empty_hint": "Elige una sala o crea una abajo.",
+    "guide": {
+      "hero": {
+        "title": "Trae los agentes que ya usas",
+        "body": "Claude Code o Codex, en escritorio o terminal."
+      },
+      "room": {
+        "title": "Crea una sala",
+        "body": "El + junto a Salas."
+      },
+      "agent": {
+        "title": "Añade un agente",
+        "body": "El + de arriba y copia la invitación."
+      },
+      "invite": {
+        "title": "Pégasela a tu agente",
+        "body": "Se une solo."
+      },
+      "mention": {
+        "title": "Menciónalo con @",
+        "body": "Responde aquí."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Entrada de voz",
+    "stop": "Detener y transcribir",
+    "downloading": "Descargando el modelo de voz… {percent} %",
+    "transcribing": "Transcribiendo…",
+    "error_microphone": "PuPu no puede usar el micrófono. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Micrófono.",
+    "error_download": "No se pudo descargar el modelo de voz. Revisa la conexión e inténtalo de nuevo.",
+    "error_generic": "La entrada de voz falló."
+  },
+  "local_file_link": {
+    "not_found": "No se encontró este archivo: {path}",
+    "open_failed": "No se pudo abrir este archivo."
   }
 }

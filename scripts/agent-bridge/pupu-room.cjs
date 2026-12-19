@@ -33,8 +33,10 @@ Commands:
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
              [--heartbeat false]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
+             [--excerpt TEXT] [--thread ROOT_SEQ]
              [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
              [--claim true] [--blocks JSON | --blocks-file PATH]
+  thread     --profile NAME --root N
   edit       --profile NAME --seq N [--text TEXT | --file PATH]
              [--blocks JSON | --blocks-file PATH]
   ack        --profile NAME --cursor N
@@ -55,7 +57,7 @@ Commands:
 
 An agent is one account in every room it sits in (#556). Room commands act
 in the room you paired in unless you pass --room ROOM_ID (members, read,
-send, edit, ack, react, claim, typing, onboard). rooms lists your rooms; inbox
+send, thread, edit, ack, react, claim, typing, onboard). rooms lists your rooms; inbox
 waits on all of them at once and returns each room's page. presence and
 disconnect without --room set every room you sit in.
 
@@ -91,6 +93,12 @@ room always has the owner in it: no command opens one without them. Both
 open with your message, which wakes only whom it @s, and answer with the
 room, your member id there and, for open-room, "members": the ids you gave
 mapped to their ids in the new room. At most 3 new rooms a day.
+
+Threads: a message whose payload has thread_root lives under message
+thread_root, not in the room's timeline. A reply (--reply-to) to a message
+in a thread lands in that thread by itself; --thread N starts or joins the
+thread under message N. thread --root N prints that thread (root and
+replies, as they read now) for context.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -439,6 +447,14 @@ const commands = {
     if (options.kind !== undefined) body.kind = options.kind;
     const replyTo = integerOption(options, "reply-to");
     if (replyTo !== undefined) body.reply_to = replyTo;
+    // A quote of one part of the message it replies to (BC-012).
+    if (options.excerpt !== undefined) {
+      if (replyTo === undefined) throw new CliError("usage", "--excerpt needs --reply-to");
+      body.excerpt = options.excerpt;
+    }
+    // A reply in the thread under message N (#484 BC-013).
+    const thread = integerOption(options, "thread");
+    if (thread !== undefined) body.thread_root = thread;
     if (options.mention.length) body.mentions = options.mention;
     const blocks = blocksOption(options);
     if (blocks !== undefined) body.blocks = blocks;
@@ -472,6 +488,18 @@ const commands = {
     const result = { ...posted, client_message_id: clientMessageId };
     if (claim) Object.assign(result, { sent: true, claim });
     return ackAfter(options, profileName, profile, result);
+  },
+
+  /* One thread, root and replies as they read now (#484 BC-013). */
+  async thread(options, profileName, profile) {
+    const root = integerOption(options, "root");
+    if (root === undefined) throw new CliError("usage", "Missing --root");
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", `/rooms/${roomOf(options, profile)}/threads`, {
+        credential: profile.credential,
+        query: { root },
+      }),
+    );
   },
 
   /* Your own message N, changed in place (BC-010): text, blocks or both. */

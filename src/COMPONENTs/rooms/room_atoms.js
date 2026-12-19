@@ -2,6 +2,7 @@ import { useContext, useMemo } from "react";
 import Markdown from "../../BUILTIN_COMPONENTs/markdown/markdown";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
+import { LocalFileLink } from "../local-file-link/local_file_link";
 import {
   CONTROL_RADIUS,
   fill,
@@ -321,13 +322,22 @@ const MARKDOWN_ESCAPE = /[\\`*_{}[\]()#+\-.!|<>~]/g;
 const BLOCK_START = /^\s*(?:#{1,6}\s|>|[-*+]\s|\d+[.)]\s|\||```|~~~)/;
 
 /* A link in a room message never navigates the app window: web and mail
-   links open outside (the window's open handler sends http(s) to the
-   browser); anything else, such as a local file path an agent cites, stays
-   text with its target as the tooltip. A same-origin path would otherwise
-   load the app itself at that path and break its relative assets. */
+   links open outside (the window's open handler sends http(s) and mailto to
+   the browser and the mail app); a local file an agent cites opens in the
+   system's default app through LocalFileLink, which keeps a relative path as
+   text with its target as the tooltip. Anything else stays text too. A
+   same-origin path would otherwise load the app itself at that path and
+   break its relative assets. */
 const EXTERNAL_LINK = /^(?:https?:|mailto:)/i;
-const RoomLink = ({ href, children, className, title }) => {
+const RoomLink = ({ href, children, className, title, "data-local-href": localHref }) => {
   const c = useRoomPalette();
+  if (localHref) {
+    return (
+      <LocalFileLink target={localHref} className={className} inertColor={c.accent}>
+        {children}
+      </LocalFileLink>
+    );
+  }
   if (typeof href === "string" && EXTERNAL_LINK.test(href.trim())) {
     return (
       <a href={href} className={className} title={title || href} target="_blank" rel="noopener noreferrer">

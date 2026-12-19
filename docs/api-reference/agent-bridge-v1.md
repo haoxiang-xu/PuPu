@@ -61,7 +61,7 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | GET | `/me` | none | `{ room, member, operations, cursor }` |
 | GET | `/rooms/{room_id}/members` | none | `{ members }` |
 | GET | `/rooms/{room_id}/events` | `?after=&limit=&wait=` | `{ events, next_after, latest_seq, has_more }` |
-| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions? }` | `{ event, duplicate }` |
+| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions?, blocks?, excerpt? }` | `{ event, duplicate }` |
 | POST | `/rooms/{room_id}/ack` | `{ cursor }` | `{ cursor }` |
 | POST | `/rooms/{room_id}/reactions` | `{ seq, emoji, on? }` (needs `post`) | `{ reaction: { target_seq, emoji, on, changed } }` |
 | POST | `/rooms/{room_id}/typing` | `{ on }` (needs `presence`) | `{ typing, expires_in_ms }` |
@@ -77,7 +77,13 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
 - Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`.
-- `message.posted` payload: `{ kind, text, reply_to, mentions }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids.
+- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
+
+### Quotes (BC-012, capability `quotes`)
+
+- A reply is a quote: `reply_to` names the message it answers, and the owner's window shows that message above the reply. There is no other quote field.
+- `excerpt` (optional, 1 to `limits.excerpt_chars` characters, trimmed) quotes one part of that message. It needs `reply_to` (`invalid_field`) and must be words of the message `reply_to` names, as it reads now (after its latest edit). The check ignores whitespace, Markdown marks, list markers and link targets, so a part selected from the rendered message matches its Markdown. Anything else fails with `400 invalid_excerpt`, so a member cannot quote words the message never said.
+- A message carrying `excerpt` is about that part of the replied-to message: answer about that part. `excerpt` is part of the content for idempotent retries.
 - `reaction.changed` payload: `{ target_seq, emoji, on }`, sent by the reacting member.
 
 ### Reactions and typing (BC-005, BC-006)

@@ -281,6 +281,7 @@ const CHANNELS = Object.freeze({
     PICK_WORKSPACE_ROOT: "unchain:pick-workspace-root",
     VALIDATE_WORKSPACE_ROOT: "unchain:validate-workspace-root",
     OPEN_RUNTIME_FOLDER: "unchain:open-runtime-folder",
+    OPEN_LOCAL_FILE: "unchain:open-local-file",
     GET_RUNTIME_DIR_SIZE: "unchain:get-runtime-dir-size",
     DELETE_RUNTIME_ENTRY: "unchain:delete-runtime-entry",
     CLEAR_RUNTIME_DIR: "unchain:clear-runtime-dir",
@@ -334,6 +335,17 @@ const CHANNELS = Object.freeze({
     LISTENER_EVENT: "window-state-event-listener",
     /* #256 dev only: renderer → main, the platform the UI presents as */
     SET_PRESENTATION: "window-state-set-presentation",
+  }),
+  VOICE: Object.freeze({
+    // Local voice input. The renderer records 16 kHz mono PCM and Main hands
+    // it to a utilityProcess running SenseVoice (sherpa-onnx). Every payload
+    // is a CLOSED "pupu.voice.v1" envelope validated in Main; audio never
+    // leaves the machine on this path.
+    GET_STATUS: "voice:get-status",
+    INSTALL_MODEL: "voice:install-model",
+    REQUEST_MICROPHONE: "voice:request-microphone",
+    TRANSCRIBE: "voice:transcribe",
+    INSTALL_PROGRESS: "voice:install-progress",
   }),
   SCREENSHOT: Object.freeze({
     CAPTURE: "screenshot:capture",

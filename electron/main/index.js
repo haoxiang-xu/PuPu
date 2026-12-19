@@ -7,6 +7,9 @@ const {
   webContents,
   nativeTheme,
   powerMonitor,
+  net: electronNet,
+  systemPreferences,
+  utilityProcess,
 } = require("electron");
 const path = require("path");
 const fs = require("fs");
@@ -38,6 +41,9 @@ const {
 const { createMemoryVaultService } = require("./services/memory_vault/service");
 const { createRoomService } = require("./services/room/service");
 const { registerRoomHandlers } = require("./services/room/register_handlers");
+const { createVoiceService } = require("./services/voice/service");
+const { CHANNELS } = require("../shared/channels");
+const { registerVoiceHandlers } = require("./services/voice/register_handlers");
 const {
   createVaultSinkExecutors,
 } = require("./services/memory_vault/vault_sink_executor");
@@ -327,6 +333,34 @@ if (!gotSingleInstanceLock) {
     },
   });
 
+  // Local voice input: SenseVoice in a utilityProcess, model downloaded on
+  // first use. Only the main window's top frame may call it.
+  const voiceService = createVoiceService({
+    app,
+    utilityProcess,
+    // Chromium's network stack, so the system proxy applies to the download.
+    fetchImpl: (url) => electronNet.fetch(url),
+    systemPreferences,
+    emitInstallProgress: (progress) => {
+      const window = windowService.getMainWindow();
+      if (window && !window.isDestroyed()) {
+        window.webContents.send(CHANNELS.VOICE.INSTALL_PROGRESS, progress);
+      }
+    },
+  });
+  registerVoiceHandlers({
+    ipcMain,
+    voiceService,
+    isTrustedSender: (event) => {
+      const window = windowService.getMainWindow();
+      return Boolean(
+        window &&
+          event.sender === window.webContents &&
+          event.senderFrame === window.webContents.mainFrame,
+      );
+    },
+  });
+
   // Owned by the startup assembly below so `will-quit` can drain it even if
   // configureSinkExecutors never ran (created-then-failed is still a registry
   // that may hold live worker process groups).
@@ -347,6 +381,7 @@ if (!gotSingleInstanceLock) {
     chatStorageService.stopDeletionOutboxRunner();
     ollamaService.stopOllama();
     unchainService.stopMiso();
+    voiceService.stop();
   };
 
   const stopActiveExecutionsForLifecycle = (reason) => {

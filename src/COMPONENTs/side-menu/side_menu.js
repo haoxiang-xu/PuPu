@@ -43,7 +43,9 @@ import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallbac
 import { SettingsModal } from "../settings/settings_modal";
 import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
-import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle";
+import PanelResizeHandle, {
+  RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
+} from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
@@ -238,6 +240,30 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
       ) : null}
     </div>
   );
+};
+
+/* Each pane is one long strip that scrolls as a whole: its nav rows,
+   section titles and lists move together, and nothing in it holds a height
+   of its own with the rest clipped. The column fills at least the pane, so
+   the last list can grow into the space under it. */
+const PANE_STYLE = {
+  width: "33.3333%",
+  height: "100%",
+  flexShrink: 0,
+  boxSizing: "border-box",
+  padding: "0 12px",
+  overflowX: "hidden",
+  overflowY: "auto",
+  transition: "visibility 0.32s",
+};
+/* The side menu's resize handle owns its right-hand 12px strip, so a
+   pane's overlay thumb runs in the column just left of it (over the rows'
+   right edge, clear of their text), never on top of the handle's pill. */
+const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
+const PANE_COLUMN_STYLE = {
+  display: "flex",
+  flexDirection: "column",
+  minHeight: "100%",
 };
 
 const SideMenu = () => {
@@ -935,18 +961,15 @@ const SideMenu = () => {
         >
           <div
             aria-hidden={inAgents || inTeams ? true : undefined}
+            data-testid="side-menu-chat-pane"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 0,
+              ...PANE_STYLE,
               visibility: inAgents || inTeams ? "hidden" : "visible",
-              transition: "visibility 0.32s",
             }}
           >
+            <div style={PANE_COLUMN_STYLE}>
             <Button
               prefix_icon="pentagon"
               label={t("side_menu.models")}
@@ -1045,13 +1068,13 @@ const SideMenu = () => {
                 onClick={handleNewMenu}
               />
             </div>
+            {/* No scroll of its own: the pane scrolls, buttons and list
+                together. It grows into the space left under a short list,
+                so a right-click or a drop there still lands on it. */}
             <div
-              className="scrollable"
+              data-testid="side-menu-chat-list"
               style={{
-                flex: 1,
-                minHeight: 0,
-                overflow: "auto",
-                borderRadius: 6,
+                flex: "1 0 auto",
                 WebkitAppRegion: "no-drag",
               }}
               onContextMenu={handleBackgroundContextMenu}
@@ -1088,20 +1111,17 @@ const SideMenu = () => {
                 />
               )}
             </div>
+            </div>
           </div>
 
           <div
             aria-hidden={inAgents ? undefined : true}
+            data-testid="side-menu-agents-pane"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              minHeight: 0,
+              ...PANE_STYLE,
               visibility: inAgents ? "visible" : "hidden",
-              transition: "visibility 0.32s",
             }}
           >
             {/* The agent list renders here (search, "‹ Chats", actions,
@@ -1109,28 +1129,18 @@ const SideMenu = () => {
             <div
               ref={setAgentsSidebarSlot}
               data-testid="side-menu-agents-slot"
-              style={{
-                flex: 1,
-                minHeight: 0,
-                display: "flex",
-                flexDirection: "column",
-                WebkitAppRegion: "no-drag",
-              }}
+              style={{ ...PANE_COLUMN_STYLE, WebkitAppRegion: "no-drag" }}
             />
           </div>
 
           <div
             aria-hidden={inTeams ? undefined : true}
+            data-testid="side-menu-teams-scroll"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              minHeight: 0,
+              ...PANE_STYLE,
               visibility: inTeams ? "visible" : "hidden",
-              transition: "visibility 0.32s",
             }}
           >
             <SideMenuTeamsPane

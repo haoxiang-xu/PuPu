@@ -194,10 +194,32 @@ export const useRoomWindow = ({ items, scrollRef, stickRef, resetKey }) => {
     setWin((prev) => (rangeRef.current.follows ? prev : latestWindow()));
   }, []);
 
+  /* The scrollbar's jump to a row that may not be mounted (#484): a window
+     around it, a batch of rows above it. Nothing stays where it was, so no
+     anchor; the caller lands on the row once it is drawn. Returns whether
+     the window changes. */
+  const jumpTo = useCallback((key) => {
+    const list = itemsRef.current;
+    const index = list.findIndex((item) => item.key === key);
+    if (index < 0) return false;
+    const { start, end } = rangeRef.current;
+    const nextStart = Math.max(0, Math.min(index - ROOM_WINDOW_BATCH, list.length - ROOM_WINDOW_INITIAL));
+    const nextEnd = Math.min(list.length, Math.max(index + 1, nextStart + ROOM_WINDOW_INITIAL));
+    if (nextStart === start && nextEnd === end) return false;
+    anchorRef.current = null;
+    pendingRef.current = true;
+    winRef.current = {
+      startKey: keyAt(list, nextStart),
+      endKey: nextEnd === list.length ? null : keyAt(list, nextEnd - 1),
+    };
+    setWin(winRef.current);
+    return true;
+  }, []);
+
   useEffect(() => {
     anchorRef.current = null;
     setWin(latestWindow());
   }, [resetKey]);
 
-  return { start: range.start, end: range.end, follows: range.follows, update, settle, toLatest };
+  return { start: range.start, end: range.end, follows: range.follows, update, settle, toLatest, jumpTo };
 };

@@ -2945,6 +2945,7 @@
     },
     "reactions": {
       "add": "Adicionar uma reação",
+      "more": "+{count} outros",
       "you": "Você",
       "too_many": "Você pode colocar no máximo 12 reações por mensagem.",
       "invalid": "Isso não pode ser usado como reação.",
@@ -3009,7 +3010,15 @@
       "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
       "not_listening_here": "Ainda não ouve aqui"
     },
-    "edited": "editado"
+    "edited": "editado",
+    "quote": {
+      "you": "Você",
+      "jump": "Ver a mensagem citada",
+      "replying_to": "Respondendo a {name}",
+      "cancel": "Não citar",
+      "add": "Citar",
+      "add_part": "Citar isto"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3039,7 +3048,42 @@
     }
   },
   "teams": {
-    "empty_title": "Escolha uma sala",
-    "empty_hint": "Escolha uma sala à esquerda ou crie uma nova com o + ao lado de Salas."
+    "empty_title": "Seus agentes, em uma sala",
+    "empty_hint": "Escolha uma sala ou crie uma abaixo.",
+    "guide": {
+      "hero": {
+        "title": "Traga os agentes que você já usa",
+        "body": "Claude Code ou Codex, no desktop ou no terminal."
+      },
+      "room": {
+        "title": "Crie uma sala",
+        "body": "O + ao lado de Salas."
+      },
+      "agent": {
+        "title": "Adicione um agente",
+        "body": "O + no topo, depois copie o convite."
+      },
+      "invite": {
+        "title": "Cole para o seu agente",
+        "body": "Ele entra sozinho."
+      },
+      "mention": {
+        "title": "Chame com @",
+        "body": "Ele responde aqui."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Entrada por voz",
+    "stop": "Parar e transcrever",
+    "downloading": "Baixando o modelo de voz… {percent}%",
+    "transcribing": "Transcrevendo…",
+    "error_microphone": "O PuPu não consegue usar o microfone. Permita em Ajustes do Sistema › Privacidade e Segurança › Microfone.",
+    "error_download": "Não foi possível baixar o modelo de voz. Verifique a conexão e tente novamente.",
+    "error_generic": "A entrada por voz falhou."
+  },
+  "local_file_link": {
+    "not_found": "Arquivo não encontrado: {path}",
+    "open_failed": "Não foi possível abrir este arquivo."
   }
 }
