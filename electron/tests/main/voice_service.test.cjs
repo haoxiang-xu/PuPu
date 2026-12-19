@@ -145,13 +145,13 @@ describe("voice service", () => {
   const app = { getPath: () => "/tmp" };
 
   test("transcribe runs in one lazily forked worker and post-processes the text", async () => {
-    const utilityProcess = fakeUtility((m) => ({ id: m.id, ok: true, text: "帮我 MERGE 一下 PR", decode_ms: 5 }));
+    const utilityProcess = fakeUtility((m) => ({ id: m.id, ok: true, text: "<|zh|>帮我 merge 一下 PR。", decode_ms: 5 }));
     const service = createVoiceService({ app, utilityProcess, modelStore: installedStore() });
     expect(utilityProcess.fork).not.toHaveBeenCalled();
     const samples = new Float32Array(16000);
     const first = await service.ops.transcribe({ samples });
     const second = await service.ops.transcribe({ samples });
-    expect(first).toEqual({ text: "帮我 merge 一下 PR", duration_ms: 1000, decode_ms: 5 });
+    expect(first).toEqual({ text: "帮我 merge 一下 PR。", duration_ms: 1000, decode_ms: 5 });
     expect(second.text).toBe(first.text);
     expect(utilityProcess.fork).toHaveBeenCalledTimes(1);
     const sent = utilityProcess.children[0].postMessage.mock.calls[0][0];
@@ -206,9 +206,9 @@ describe("voice service", () => {
 
 describe("transcript post-processing", () => {
   test.each([
-    ["帮我把这个 PRO REQUEST 先 MARGE 到 DEV 上", "帮我把这个 PRO request 先 marge 到 DEV 上"],
     ["<|zh|><|NEUTRAL|>你好  世界", "你好 世界"],
-    ["MEETING AND API", "meeting AND API"],
+    // Punctuation and case come from the model and are kept.
+    ["明天的meeting改到下午3点，记得带上LDMP和 budget的 slides。", "明天的meeting改到下午3点，记得带上LDMP和 budget的 slides。"],
     ["", ""],
   ])("%s", (raw, expected) => {
     expect(postprocessTranscript(raw)).toBe(expected);
