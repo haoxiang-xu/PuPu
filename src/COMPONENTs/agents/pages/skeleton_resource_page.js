@@ -25,6 +25,7 @@ import {
 } from "./recipes_page/canvas_chrome";
 import { RunTrigger } from "./recipes_page/skeleton_run_menu";
 import BuilderTestPanel from './recipes_page/test_run/builder_test_panel';
+import GooseDevRunPanel from './recipes_page/goose_dev/goose_dev_run_panel';
 import useSkeletonResource from "./recipes_page/use_skeleton_resource";
 import SkeletonCanvas from "./recipes_page/skeleton_canvas";
 import { apply_graph_command } from "./recipes_page/skeleton_graph_commands";
@@ -1097,6 +1098,10 @@ export default function SkeletonResourcePage({
             onRunStates={setRunStates}
             scopeNote={steps.length > 0 ? t("agents.test_run.embedded_note", { name: resource_label }) : null}
  />
+          {/* PuPu#522 S4: draws nothing unless Main reports Goose dev mode on. */}
+          {showRun && steps.length === 0 && (
+            <GooseDevRunPanel session={session} onSave={handleSave} isDark={isDark} />
+          )}
         </FloatingDetailShell>
         </div>
       )}

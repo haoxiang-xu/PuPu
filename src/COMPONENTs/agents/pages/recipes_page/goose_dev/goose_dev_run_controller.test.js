@@ -1,0 +1,215 @@
+import React from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { RETRY_LIMIT, createGooseDevRunController } from "./goose_dev_run_controller";
+import GooseDevRunPanel from "./goose_dev_run_panel";
+
+/* PuPu#522 S4, Code Owner review of 31ce7890 (S4-CO-01, 03, 04, 05): the run
+ * controller outside the panel. Timers are a manual queue so every ordering is
+ * explicit. */
+
+const manualTimers = () => {
+  const due = new Map();
+  let next = 1;
+  return {
+    timers: {
+      set: (fn, delay) => { const id = next++; due.set(id, { fn, delay }); return id; },
+      clear: (id) => due.delete(id),
+    },
+    pending: () => [...due.values()],
+    // Run every timer that is due now (each one schedules at most one more).
+    fire: async () => {
+      const now = [...due.entries()];
+      due.clear();
+      for (const [, t] of now) t.fn();
+      await flush();
+    },
+  };
+};
+const flush = () => act(async () => { for (let i = 0; i < 5; i += 1) await Promise.resolve(); });
+const deferred = () => {
+  let resolve;
+  let reject;
+  const promise = new Promise((a, b) => { resolve = a; reject = b; });
+  return { promise, resolve, reject };
+};
+const snap = (runId, status, extra = {}) => ({ run_id: runId, status, refusal: null, pending: null, output: null, invocations: [], ...extra });
+const session = { document: { id: "goose-dev-copy", kind: "agent" }, edit_token: "tok-1", dirty: false };
+const err = (code, runId) => Object.assign(new Error(code), { code, ...(runId ? { runId } : {}) });
+
+test("S4-CO-01: a start whose reply was lost is read by its original ID; Run stays off and nothing is started again", async () => {
+  const t = manualTimers();
+  const api = {
+    start: jest.fn(async () => { throw err("goose_dev_start_unconfirmed", "run-a"); }),
+    poll: jest.fn(async (id) => snap(id, "waiting", { pending: { interaction_id: "i-1", tool: "file_sha256", environment_id: "env", arguments: {} } })),
+    respond: jest.fn(), cancel: jest.fn(async (id) => snap(id, "cancelled")),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  expect(c.getState().runId).toBe("run-a");
+  expect(c.live()).toBe(true);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "again" }));
+  expect(api.start).toHaveBeenCalledTimes(1);
+  await t.fire();
+  expect(api.poll).toHaveBeenCalledWith("run-a");
+  expect(c.getState().run.pending.interaction_id).toBe("i-1");
+  await act(() => c.stop());
+  expect(api.cancel).toHaveBeenCalledWith("run-a");
+  expect(c.live()).toBe(false);
+});
+
+test("S4-CO-01: the Host not knowing the start yet keeps the original ID and Run off; the run found later is shown", async () => {
+  const t = manualTimers();
+  const api = {
+    start: jest.fn(async () => { throw err("goose_dev_start_unconfirmed", "run-a"); }),
+    poll: jest.fn()
+      .mockRejectedValueOnce(err("goose_dev_start_unconfirmed", "run-a"))
+      .mockResolvedValue(snap("run-a", "running")),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  await t.fire(); // not known yet
+  expect(c.getState()).toMatchObject({ runId: "run-a", run: null });
+  expect(c.live()).toBe(true);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "again" }));
+  expect(api.start).toHaveBeenCalledTimes(1);
+  await t.fire(); // registered now
+  expect(c.getState().run).toMatchObject({ run_id: "run-a", status: "running" });
+});
+
+test("S4-CO-04: a failed read is retried (read-only), and waiting, completion and a lost Host stay observable", async () => {
+  const t = manualTimers();
+  const replies = [
+    () => { throw err("goose_dev_unconfirmed"); },
+    async (id) => snap(id, "waiting", { pending: { interaction_id: "i-1", tool: "t", environment_id: "e", arguments: {} } }),
+    () => { throw err("goose_dev_unconfirmed"); },
+    async (id) => snap(id, "completed", { output: { message: "done" } }),
+  ];
+  const api = {
+    start: jest.fn(async () => snap("run-a", "running")),
+    poll: jest.fn(async (id) => replies.shift()(id)),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  await t.fire(); // fails
+  expect(c.getState().error.code).toBe("goose_dev_unconfirmed");
+  expect(t.pending()).toHaveLength(1); // retry scheduled
+  await t.fire(); // waiting
+  expect(c.getState()).toMatchObject({ error: null, run: { status: "waiting" } });
+  await t.fire(); // fails again
+  await t.fire(); // completed
+  expect(c.getState().run).toMatchObject({ status: "completed", output: { message: "done" } });
+  expect(t.pending()).toEqual([]);
+  expect(api.start).toHaveBeenCalledTimes(1);
+});
+
+test("S4-CO-04: after the retry limit reading stops; Refresh reads once more and resumes, Host-lost Unknown included", async () => {
+  const t = manualTimers();
+  let fail = true;
+  const api = {
+    start: jest.fn(async () => snap("run-a", "running")),
+    poll: jest.fn(async (id) => {
+      if (fail) throw err("goose_dev_unconfirmed");
+      return snap(id, "outcome_unknown", { host_lost: { code: "goose_dev_host_lost", message: "The OpenBox Host exited", detail: "log" } });
+    }),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  for (let i = 0; i < RETRY_LIMIT; i += 1) await t.fire();
+  expect(c.getState().stalled).toBe(true);
+  expect(t.pending()).toEqual([]);
+  expect(api.poll).toHaveBeenCalledTimes(RETRY_LIMIT);
+  fail = false;
+  await act(() => c.refresh());
+  expect(c.getState()).toMatchObject({ stalled: false, run: { status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost" } } });
+  expect(api.start).toHaveBeenCalledTimes(1);
+});
+
+test("S4-CO-05: a late read of run A cannot replace run B or take over its polling", async () => {
+  const t = manualTimers();
+  const lateA = deferred();
+  const api = {
+    start: jest.fn()
+      .mockResolvedValueOnce(snap("run-a", "running"))
+      .mockResolvedValueOnce(snap("run-b", "running")),
+    poll: jest.fn((id) => (id === "run-a" ? lateA.promise : Promise.resolve(snap(id, "running")))),
+    respond: jest.fn(),
+    cancel: jest.fn(async (id) => snap(id, "cancelled")),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "a" }));
+  await t.fire(); // poll A is now in flight
+  await act(() => c.stop()); // A ends
+  expect(c.getState().run).toMatchObject({ run_id: "run-a", status: "cancelled" });
+  await act(() => c.start({ session, onSave: jest.fn(), text: "b" }));
+  expect(c.getState().runId).toBe("run-b");
+  const bTimers = t.pending().length;
+  lateA.resolve(snap("run-a", "running"));
+  await flush();
+  expect(c.getState().run).toMatchObject({ run_id: "run-b", status: "running" });
+  expect(t.pending()).toHaveLength(bTimers); // B's poll is still the only one
+  await t.fire();
+  expect(api.poll).toHaveBeenLastCalledWith("run-b");
+  await act(() => c.stop());
+  expect(api.cancel).toHaveBeenLastCalledWith("run-b");
+});
+
+test("S4-CO-03: hiding and reopening the panel keeps the run, its approval, Stop and the Unknown gate", async () => {
+  const t = manualTimers();
+  const pending = { interaction_id: "i-1", invocation_id: "v-1", tool: "file_sha256", environment_id: "env.rust.core", arguments: { path: "a" } };
+  const reads = [snap("run-a", "waiting", { pending }), snap("run-a", "outcome_unknown")];
+  const api = {
+    start: jest.fn(async () => snap("run-a", "running")),
+    poll: jest.fn(async () => reads.shift()),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const controller = createGooseDevRunController(api, t.timers);
+  const doc = {
+    schema_version: 1, kind: "agent", id: "goose-dev-copy", name: "copy",
+    nodes: [{ id: "end", type: "end", config: { execution: { inputs: [{ name: "message", missing: "error", value: { kind: "ref", node_id: "agent", path: ["message"] } }],
+      outputs: [{ name: "message", source: { kind: "input", path: ["message"] } }] } } }],
+    edges: [],
+  };
+  const deps = { status: jest.fn(async () => ({ enabled: true })), controller };
+  const view = () => <GooseDevRunPanel session={{ document: doc, edit_token: "tok-1", dirty: false }} onSave={jest.fn()} isDark={false} deps={deps} />;
+
+  const first = render(view());
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  first.unmount(); // Run closed while running
+  await t.fire(); // the controller keeps reading: now waiting for approval
+  render(view());
+  expect(await screen.findByTestId("goose-dev-approval")).toBeTruthy();
+  expect(screen.getByTestId("goose-dev-stop")).toBeTruthy();
+  await t.fire(); // outcome_unknown
+  expect(screen.getByTestId("goose-dev-unknown")).toBeTruthy();
+  fireEvent.click(screen.getByTestId("goose-dev-unknown-ack"));
+  expect(controller.getState().unknownAcknowledged).toBe("run-a");
+  // The confirmation survives closing the panel too.
+  const again = render(view());
+  await flush();
+  expect(again.queryAllByTestId("goose-dev-unknown")).toEqual([]);
+  expect(api.respond).not.toHaveBeenCalled();
+  expect(api.cancel).not.toHaveBeenCalled();
+});
+
+test("within one run, an older read that answers late does not overwrite a newer snapshot", async () => {
+  const t = manualTimers();
+  const slow = deferred();
+  const api = {
+    start: jest.fn(async () => snap("run-a", "running")),
+    poll: jest.fn().mockImplementationOnce(() => slow.promise).mockResolvedValue(snap("run-a", "completed", { output: { message: "done" } })),
+    respond: jest.fn(), cancel: jest.fn(),
+  };
+  const c = createGooseDevRunController(api, t.timers);
+  await act(() => c.start({ session, onSave: jest.fn(), text: "x" }));
+  await t.fire(); // read 1 in flight
+  await act(() => c.refresh()); // read 2 answers first: completed
+  expect(c.getState().run.status).toBe("completed");
+  slow.resolve(snap("run-a", "running"));
+  await flush();
+  expect(c.getState().run.status).toBe("completed");
+  expect(t.pending()).toEqual([]);
+});
