@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu kann das Mikrofon nicht verwenden. Erlaube es unter Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon.",
     "error_download": "Das Sprachmodell konnte nicht geladen werden. Prüfe die Verbindung und versuche es erneut.",
     "error_generic": "Spracheingabe fehlgeschlagen."
+  },
+  "local_file_link": {
+    "not_found": "Datei nicht gefunden: {path}",
+    "open_failed": "Diese Datei konnte nicht geöffnet werden."
   }
 }

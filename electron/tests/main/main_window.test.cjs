@@ -217,6 +217,39 @@ describe("main window service", () => {
     expect(shell.openExternal).toHaveBeenCalledWith("http://localhost:2907/");
   });
 
+  test("web and mail links leave the app; local files never load in the window", () => {
+    process.env.ELECTRON_START_URL = "http://localhost:3912/#";
+
+    const windowInstance = createMockWindowInstance();
+    const shell = { openExternal: jest.fn() };
+    const service = createMainWindowService({
+      app: { getAppPath: () => "/app", isPackaged: false },
+      BrowserWindow: jest.fn(() => windowInstance),
+      shell,
+      fs: { existsSync: jest.fn(() => false) },
+      path,
+      nativeTheme: {},
+    });
+    service.createMainWindow();
+
+    const openHandler = windowInstance.webContents.setWindowOpenHandler.mock.calls[0][0];
+    expect(openHandler({ url: "mailto:team@example.com" })).toEqual({ action: "deny" });
+    expect(openHandler({ url: "https://example.com/a" })).toEqual({ action: "deny" });
+    expect(openHandler({ url: "file:///Users/red/run.command" })).toEqual({ action: "deny" });
+    expect(shell.openExternal.mock.calls).toEqual([
+      ["mailto:team@example.com"],
+      ["https://example.com/a"],
+    ]);
+
+    const willNavigate = windowInstance.webContents.on.mock.calls.find(
+      ([eventName]) => eventName === "will-navigate",
+    )[1];
+    const fileEvent = { preventDefault: jest.fn() };
+    willNavigate(fileEvent, "file:///Users/red/report.pdf");
+    expect(fileEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(shell.openExternal).toHaveBeenCalledTimes(2);
+  });
+
   test("compares development navigation by parsed origin, not string prefix", () => {
     const common = {
       isPackaged: false,

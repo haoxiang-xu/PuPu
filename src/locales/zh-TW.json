@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu 無法使用麥克風。請在「系統設定 › 隱私權與安全性 › 麥克風」中允許。",
     "error_download": "語音模型下載失敗，請檢查網路後重試。",
     "error_generic": "語音輸入失敗。"
+  },
+  "local_file_link": {
+    "not_found": "找不到這個檔案：{path}",
+    "open_failed": "無法開啟這個檔案。"
   }
 }

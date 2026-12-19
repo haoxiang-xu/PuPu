@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu가 마이크를 사용할 수 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 허용하세요.",
     "error_download": "음성 모델을 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
     "error_generic": "음성 입력에 실패했습니다."
+  },
+  "local_file_link": {
+    "not_found": "파일을 찾을 수 없습니다: {path}",
+    "open_failed": "이 파일을 열 수 없습니다."
   }
 }

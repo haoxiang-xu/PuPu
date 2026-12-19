@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu 无法使用麦克风。请在「系统设置 › 隐私与安全性 › 麦克风」中允许。",
     "error_download": "语音模型下载失败，请检查网络后重试。",
     "error_generic": "语音输入失败。"
+  },
+  "local_file_link": {
+    "not_found": "找不到这个文件：{path}",
+    "open_failed": "无法打开这个文件。"
   }
 }

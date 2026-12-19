@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
     "error_download": "Couldn't download the voice model. Check your connection and try again.",
     "error_generic": "Voice input failed."
+  },
+  "local_file_link": {
+    "not_found": "Couldn't find this file: {path}",
+    "open_failed": "Couldn't open this file."
   }
 }

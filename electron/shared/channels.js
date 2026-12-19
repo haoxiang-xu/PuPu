@@ -281,6 +281,7 @@ const CHANNELS = Object.freeze({
     PICK_WORKSPACE_ROOT: "unchain:pick-workspace-root",
     VALIDATE_WORKSPACE_ROOT: "unchain:validate-workspace-root",
     OPEN_RUNTIME_FOLDER: "unchain:open-runtime-folder",
+    OPEN_LOCAL_FILE: "unchain:open-local-file",
     GET_RUNTIME_DIR_SIZE: "unchain:get-runtime-dir-size",
     DELETE_RUNTIME_ENTRY: "unchain:delete-runtime-entry",
     CLEAR_RUNTIME_DIR: "unchain:clear-runtime-dir",

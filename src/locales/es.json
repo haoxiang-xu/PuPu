@@ -3090,5 +3090,9 @@
     "error_microphone": "PuPu no puede usar el micrófono. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Micrófono.",
     "error_download": "No se pudo descargar el modelo de voz. Revisa la conexión e inténtalo de nuevo.",
     "error_generic": "La entrada de voz falló."
+  },
+  "local_file_link": {
+    "not_found": "No se encontró este archivo: {path}",
+    "open_failed": "No se pudo abrir este archivo."
   }
 }
