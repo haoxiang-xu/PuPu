@@ -598,6 +598,7 @@ describe("preload API contract", () => {
       "validateWorkspaceRoot",
       "openRuntimeFolder",
       "openLocalFile",
+      "showLocalFileInFolder",
       "getRuntimeDirSize",
       "deleteRuntimeEntry",
       "clearRuntimeDir",
@@ -624,6 +625,15 @@ describe("preload API contract", () => {
     exposed.unchainAPI.openLocalFile("/Users/red/report.pdf");
     expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
       CHANNELS.UNCHAIN.OPEN_LOCAL_FILE,
+      { path: "/Users/red/report.pdf" },
+    );
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1])).toEqual(["path"]);
+  });
+
+  test("showLocalFileInFolder sends exactly { path } on its own channel", () => {
+    exposed.unchainAPI.showLocalFileInFolder("/Users/red/report.pdf");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+      CHANNELS.UNCHAIN.SHOW_LOCAL_FILE_IN_FOLDER,
       { path: "/Users/red/report.pdf" },
     );
     expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1])).toEqual(["path"]);

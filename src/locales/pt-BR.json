@@ -3092,6 +3092,14 @@
   },
   "local_file_link": {
     "not_found": "Arquivo não encontrado: {path}",
-    "open_failed": "Não foi possível abrir este arquivo."
+    "open_failed": "Não foi possível abrir este arquivo.",
+    "copy_failed": "Não foi possível copiar o caminho.",
+    "menu": {
+      "open": "Abrir",
+      "reveal_finder": "Mostrar no Finder",
+      "reveal_explorer": "Mostrar no Explorador",
+      "reveal_folder": "Mostrar na pasta",
+      "copy_path": "Copiar caminho"
+    }
   }
 }

@@ -169,6 +169,7 @@ everything else is `invoke/handle` so persistence is acknowledged.
 |---------|---------|
 | `unchain:open-runtime-folder` | invoke/handle |
 | `unchain:open-local-file` | invoke/handle |
+| `unchain:show-local-file-in-folder` | invoke/handle |
 | `unchain:get-runtime-dir-size` | invoke/handle |
 | `unchain:delete-runtime-entry` | invoke/handle |
 | `unchain:clear-runtime-dir` | invoke/handle |

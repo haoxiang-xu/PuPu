@@ -3101,6 +3101,14 @@
   },
   "local_file_link": {
     "not_found": "Файл не найден: {path}",
-    "open_failed": "Не удалось открыть этот файл."
+    "open_failed": "Не удалось открыть этот файл.",
+    "copy_failed": "Не удалось скопировать путь.",
+    "menu": {
+      "open": "Открыть",
+      "reveal_finder": "Показать в Finder",
+      "reveal_explorer": "Показать в Проводнике",
+      "reveal_folder": "Показать в папке",
+      "copy_path": "Скопировать путь"
+    }
   }
 }

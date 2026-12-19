@@ -96,6 +96,7 @@ const IPC_HANDLE_CHANNELS = Object.freeze([
   CHANNELS.UNCHAIN.VALIDATE_WORKSPACE_ROOT,
   CHANNELS.UNCHAIN.OPEN_RUNTIME_FOLDER,
   CHANNELS.UNCHAIN.OPEN_LOCAL_FILE,
+  CHANNELS.UNCHAIN.SHOW_LOCAL_FILE_IN_FOLDER,
   CHANNELS.UNCHAIN.GET_RUNTIME_DIR_SIZE,
   CHANNELS.UNCHAIN.DELETE_RUNTIME_ENTRY,
   CHANNELS.UNCHAIN.CLEAR_RUNTIME_DIR,
@@ -489,6 +490,10 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
   ipcMain.handle(
     CHANNELS.UNCHAIN.OPEN_LOCAL_FILE,
     async (_event, payload = {}) => runtimeService.openLocalFile(payload),
+  );
+  ipcMain.handle(
+    CHANNELS.UNCHAIN.SHOW_LOCAL_FILE_IN_FOLDER,
+    async (_event, payload = {}) => runtimeService.showLocalFileInFolder(payload),
   );
   ipcMain.handle(CHANNELS.UNCHAIN.GET_RUNTIME_DIR_SIZE, (_event, payload = {}) =>
     runtimeService.getRuntimeDirSize(payload),

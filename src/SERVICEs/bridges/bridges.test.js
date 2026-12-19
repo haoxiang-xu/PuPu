@@ -77,6 +77,21 @@ describe("bridge wrappers", () => {
     });
   });
 
+  test("runtimeBridge.showLocalFileInFolder passes the path and normalizes the reply", async () => {
+    const showLocalFileInFolder = jest.fn(async () => ({ ok: true, action: "revealed" }));
+    window.unchainAPI = { showLocalFileInFolder };
+    await expect(runtimeBridge.showLocalFileInFolder("/tmp/a.pdf")).resolves.toEqual({
+      ok: true,
+      action: "revealed",
+      error: "",
+    });
+    expect(showLocalFileInFolder).toHaveBeenCalledWith("/tmp/a.pdf");
+    window.unchainAPI = {};
+    await expect(runtimeBridge.showLocalFileInFolder("/tmp/a.pdf")).rejects.toMatchObject({
+      code: "bridge_unavailable",
+    });
+  });
+
   test("runtimeBridge throws bridge_unavailable when method is missing", async () => {
     window.unchainAPI = {};
 

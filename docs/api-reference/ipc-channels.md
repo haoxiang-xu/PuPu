@@ -128,6 +128,7 @@ See [IPC Boundary](../architecture/ipc-boundary.md) for the architecture overvie
 |---------|---------|
 | `unchain:open-runtime-folder` | invoke/handle |
 | `unchain:open-local-file` | invoke/handle |
+| `unchain:show-local-file-in-folder` | invoke/handle |
 | `unchain:get-runtime-dir-size` | invoke/handle |
 | `unchain:delete-runtime-entry` | invoke/handle |
 | `unchain:clear-runtime-dir` | invoke/handle |

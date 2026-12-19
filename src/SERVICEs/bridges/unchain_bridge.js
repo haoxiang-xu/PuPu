@@ -46,6 +46,8 @@ export const runtimeBridge = {
     hasBridgeMethod("unchainAPI", "openRuntimeFolder"),
   isOpenLocalFileAvailable: () =>
     hasBridgeMethod("unchainAPI", "openLocalFile"),
+  isShowLocalFileInFolderAvailable: () =>
+    hasBridgeMethod("unchainAPI", "showLocalFileInFolder"),
   isRuntimeStorageAvailable: () =>
     hasBridgeMethod("unchainAPI", "getRuntimeDirSize"),
   isMemorySizeAvailable: () => hasBridgeMethod("unchainAPI", "getMemorySize"),
@@ -346,6 +348,31 @@ export const runtimeBridge = {
       timeoutMessage: "Open local file request timed out",
       failureCode: "unchain_open_local_file_failed",
       failureMessage: "Failed to open local file",
+    });
+
+    return {
+      ok: Boolean(response?.ok),
+      action: toTrimmedString(response?.action),
+      error: toTrimmedString(response?.error),
+    };
+  },
+
+  /* Shows a file a message links to in Finder / Explorer without opening
+     it. Same reply shape as openLocalFile; action is "revealed". */
+  showLocalFileInFolder: async (path = "") => {
+    if (!runtimeBridge.isShowLocalFileInFolderAvailable()) {
+      throw new FrontendApiError(
+        "bridge_unavailable",
+        "unchainAPI.showLocalFileInFolder is unavailable",
+      );
+    }
+
+    const response = await invokeUnchain("showLocalFileInFolder", [path], {
+      timeoutMs: 10000,
+      timeoutCode: "unchain_reveal_local_file_timeout",
+      timeoutMessage: "Reveal local file request timed out",
+      failureCode: "unchain_reveal_local_file_failed",
+      failureMessage: "Failed to reveal local file",
     });
 
     return {

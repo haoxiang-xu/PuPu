@@ -136,6 +136,7 @@ is selected in `use_chat_stream.js`. Stream-path selection priority is
 |--------|---------|
 | `openRuntimeFolder(path)` | `Promise<void>` — opens in file manager |
 | `openLocalFile(path)` | `Promise<{ok, action, error}>` — opens an allowlisted document or media file in its default app, otherwise reveals it in the file manager |
+| `showLocalFileInFolder(path)` | `Promise<{ok, action, error}>` — shows the file in Finder / Explorer without opening it |
 | `getRuntimeDirSize(dirPath)` | `Promise<{ size }>` |
 | `deleteRuntimeEntry(dirPath, entryName)` | `Promise<void>` |
 | `clearRuntimeDir(dirPath)` | `Promise<void>` |

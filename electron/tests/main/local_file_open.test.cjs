@@ -16,6 +16,7 @@ describe("open local file from a message link", () => {
   let root;
   let shell;
   let openLocalFile;
+  let showLocalFileInFolder;
 
   const file = (relative, content = "x") => {
     const full = path.join(root, relative);
@@ -35,7 +36,7 @@ describe("open local file from a message link", () => {
       openPath: jest.fn(async () => ""),
       showItemInFolder: jest.fn(),
     };
-    ({ openLocalFile } = createLocalFileOpener({
+    ({ openLocalFile, showLocalFileInFolder } = createLocalFileOpener({
       app: { getPath: jest.fn(() => root) },
       shell,
       fs,
@@ -130,6 +131,32 @@ describe("open local file from a message link", () => {
       action: "",
       error: "open_failed",
     });
+  });
+
+  test("show in Finder reveals any type and never opens it", async () => {
+    const pdf = file("report.pdf");
+    const script = file("run.command");
+    const folder = path.join(root, "output");
+    fs.mkdirSync(folder);
+    for (const target of [pdf, script, folder, pathToFileURL(pdf).href, "~/report.pdf"]) {
+      expect(expectClosed(await showLocalFileInFolder({ path: target }))).toEqual({
+        ok: true,
+        action: "revealed",
+        error: "",
+      });
+    }
+    expect(shell.showItemInFolder.mock.calls.map(([p]) => p)).toEqual([pdf, script, folder, pdf, pdf]);
+    expect(shell.openPath).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["missing file", path.join(os.tmpdir(), "pupu-missing-9f3.pdf"), "not_found"],
+    ["network share URL", "file://server/share/report.pdf", "not_found"],
+    ["relative path", "report.pdf", "not_found"],
+    ["empty", " ", "invalid_path"],
+  ])("show in Finder refuses a %s", async (_label, target, error) => {
+    expect(expectClosed(await showLocalFileInFolder({ path: target }))).toEqual({ ok: false, action: "", error });
+    expect(shell.showItemInFolder).not.toHaveBeenCalled();
   });
 
   test("the allowlist holds no executable or script type", () => {

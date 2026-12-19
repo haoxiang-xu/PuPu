@@ -138,7 +138,23 @@ const createLocalFileOpener = ({ app, shell, fs, path }) => {
     return { ok: true, action: "opened", error: "" };
   };
 
-  return { openLocalFile };
+  /* "Show in Finder" from a file link's menu: the same resolution as
+   * openLocalFile, then only reveal. Revealing runs nothing, so it needs no
+   * allowlist; network locations are still refused. */
+  const showLocalFileInFolder = async (payload = {}) => {
+    const rawPath =
+      payload && typeof payload.path === "string" ? payload.path.trim() : "";
+    if (!rawPath || rawPath.length > MAX_PATH_LENGTH) {
+      return { ok: false, action: "", error: "invalid_path" };
+    }
+    const resolved = resolveExisting(rawPath);
+    if (!resolved) {
+      return { ok: false, action: "", error: "not_found" };
+    }
+    return reveal(resolved.realPath);
+  };
+
+  return { openLocalFile, showLocalFileInFolder };
 };
 
 module.exports = {

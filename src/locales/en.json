@@ -3101,6 +3101,14 @@
   },
   "local_file_link": {
     "not_found": "Couldn't find this file: {path}",
-    "open_failed": "Couldn't open this file."
+    "open_failed": "Couldn't open this file.",
+    "copy_failed": "Couldn't copy the path.",
+    "menu": {
+      "open": "Open",
+      "reveal_finder": "Show in Finder",
+      "reveal_explorer": "Show in Explorer",
+      "reveal_folder": "Show in folder",
+      "copy_path": "Copy path"
+    }
   }
 }

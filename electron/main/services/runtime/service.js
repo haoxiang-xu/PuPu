@@ -139,7 +139,12 @@ const createRuntimeService = ({
     };
   };
 
-  const { openLocalFile } = createLocalFileOpener({ app, shell, fs, path });
+  const { openLocalFile, showLocalFileInFolder } = createLocalFileOpener({
+    app,
+    shell,
+    fs,
+    path,
+  });
 
   const openRuntimeFolder = async ({ path: folderPath = "" } = {}) => {
     const validation = validateWorkspaceRootPath(folderPath, {
@@ -671,6 +676,7 @@ const createRuntimeService = ({
     validateWorkspaceRoot,
     openRuntimeFolder,
     openLocalFile,
+    showLocalFileInFolder,
     setChromeTerminalOpen,
     syncBuildFeatureFlagsSnapshot,
     getRuntimeDirSize,

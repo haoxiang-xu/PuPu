@@ -58,6 +58,48 @@ describe("LocalFileLink", () => {
     ]);
   });
 
+  test("right-click offers open, show in Finder and copy path", async () => {
+    const openLocalFile = jest.fn(async () => ({ ok: true, action: "opened", error: "" }));
+    const showLocalFileInFolder = jest.fn(async () => ({ ok: true, action: "revealed", error: "" }));
+    window.unchainAPI = { openLocalFile, showLocalFileInFolder };
+    const writeText = jest.fn(async () => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const onParentClick = jest.fn();
+    const onParentMenu = jest.fn();
+    render(
+      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+      <div onClick={onParentClick} onContextMenu={onParentMenu}>
+        <LocalFileLink target="/Users/red/My%20Docs/report.pdf">报告</LocalFileLink>
+      </div>,
+    );
+
+    const menuFor = () => {
+      fireEvent.contextMenu(screen.getByText("报告"), { clientX: 40, clientY: 50 });
+      return screen.getAllByText(/^(Open|Show in .+|Copy path)$/).map((el) => el.textContent);
+    };
+    expect(menuFor()).toEqual(["Open", "Show in folder", "Copy path"]);
+    expect(onParentMenu).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText("Show in folder"));
+    await flush();
+    expect(showLocalFileInFolder).toHaveBeenCalledWith("/Users/red/My%20Docs/report.pdf");
+    expect(openLocalFile).not.toHaveBeenCalled();
+    expect(onParentClick).not.toHaveBeenCalled();
+    expect(screen.queryByText("Show in folder")).toBeNull();
+
+    menuFor();
+    fireEvent.click(screen.getByText("Copy path"));
+    await flush();
+    expect(writeText).toHaveBeenCalledWith("/Users/red/My Docs/report.pdf");
+
+    menuFor();
+    fireEvent.click(screen.getByText("Open"));
+    await flush();
+    expect(openLocalFile).toHaveBeenCalledTimes(1);
+    expect(onParentClick).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
   test("a relative path stays text with its target as the tooltip", () => {
     const openLocalFile = jest.fn();
     window.unchainAPI = { openLocalFile };

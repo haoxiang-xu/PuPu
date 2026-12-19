@@ -3101,6 +3101,14 @@
   },
   "local_file_link": {
     "not_found": "Fichier introuvable : {path}",
-    "open_failed": "Impossible d'ouvrir ce fichier."
+    "open_failed": "Impossible d'ouvrir ce fichier.",
+    "copy_failed": "Impossible de copier le chemin.",
+    "menu": {
+      "open": "Ouvrir",
+      "reveal_finder": "Afficher dans le Finder",
+      "reveal_explorer": "Afficher dans l'Explorateur",
+      "reveal_folder": "Afficher dans le dossier",
+      "copy_path": "Copier le chemin"
+    }
   }
 }

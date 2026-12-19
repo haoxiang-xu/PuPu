@@ -3101,6 +3101,14 @@
   },
   "local_file_link": {
     "not_found": "ファイルが見つかりません：{path}",
-    "open_failed": "このファイルを開けませんでした。"
+    "open_failed": "このファイルを開けませんでした。",
+    "copy_failed": "パスをコピーできませんでした。",
+    "menu": {
+      "open": "開く",
+      "reveal_finder": "Finder で表示",
+      "reveal_explorer": "エクスプローラーで表示",
+      "reveal_folder": "フォルダで表示",
+      "copy_path": "パスをコピー"
+    }
   }
 }

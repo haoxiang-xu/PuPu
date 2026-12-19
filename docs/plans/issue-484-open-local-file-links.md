@@ -24,6 +24,12 @@ either showed a dead link (packaged) or navigated the app window to the path
   open handler used to forward http(s) only, so a mailto link with
   `target=_blank` did nothing.
 
+## Context menu (follow-up)
+
+Right-click on a file link or a Teams file card offers Open (same as a
+click), Show in Finder / Explorer (reveal only, any type, never opens it) and
+Copy path. The menu keyboard-opens with the menu key or Shift+F10.
+
 ## Boundary contracts
 
 ### BC-001 renderer → main `unchain:open-local-file`
@@ -53,6 +59,14 @@ either showed a dead link (packaged) or navigated the app window to the path
   their `href` as before. Admission: CLOSED (the existing safeUrl rules for
   `href` are unchanged).
 
+### BC-003 renderer → main `unchain:show-local-file-in-folder`
+
+Same producer side (`showLocalFileInFolder(path)`), consumer
+`runtimeService.showLocalFileInFolder`. Request CLOSED `{ path }`; reply CLOSED
+`{ ok, action: "revealed" | "", error }`. Resolution is the one BC-001 uses
+(network locations refused, relative refused); it never calls
+`shell.openPath`, so it needs no allowlist.
+
 ### SEQ
 
 NOT_APPLICABLE: opening a file is a stateless, user-initiated action. It
@@ -75,6 +89,9 @@ outcome.
 | AC-009 | Local targets never become an `href`; web/mail/fragment unchanged | `src/BUILTIN_COMPONENTs/markdown/markdown.security.test.js` |
 | AC-010 | Click opens through the bridge; not-found and failure toast; relative stays text | `src/COMPONENTs/local-file-link/local_file_link.test.js` |
 | AC-011 | Teams: web link outside, absolute file openable, relative and fragment inert | `src/COMPONENTs/rooms/rooms.test.js` |
+| AC-013 | Reveal shows any type and never opens; refuses missing, network, relative, empty | `local_file_open.test.cjs` "show in Finder" |
+| AC-014 | Right-click menu: reveal calls only reveal, copy writes the decoded path, menu clicks reach neither the link nor the message | `local_file_link.test.js` "right-click offers" |
+| AC-015 | Preload sends exactly `{ path }` for reveal | `api_contract.test.cjs` |
 | AC-012 | mailto and https go to `openExternal`; `file:` never loads in the window | `electron/tests/main/main_window.test.cjs` |
 
 Not yet run: a click in the real packaged app on macOS and Windows.

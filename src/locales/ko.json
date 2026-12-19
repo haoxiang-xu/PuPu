@@ -3101,6 +3101,14 @@
   },
   "local_file_link": {
     "not_found": "파일을 찾을 수 없습니다: {path}",
-    "open_failed": "이 파일을 열 수 없습니다."
+    "open_failed": "이 파일을 열 수 없습니다.",
+    "copy_failed": "경로를 복사할 수 없습니다.",
+    "menu": {
+      "open": "열기",
+      "reveal_finder": "Finder에서 보기",
+      "reveal_explorer": "탐색기에서 보기",
+      "reveal_folder": "폴더에서 보기",
+      "copy_path": "경로 복사"
+    }
   }
 }
