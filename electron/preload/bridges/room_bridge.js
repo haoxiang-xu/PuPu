@@ -50,6 +50,12 @@ const createRoomBridge = (ipcRenderer) => {
     revokeInvite: (room_id, invite_id) =>
       call(R.REVOKE_INVITE, { room_id, invite_id }),
     postMessage: (room_id, message) => call(R.POST_MESSAGE, { room_id, message }),
+    uploadFile: (room_id, { name, mime, bytes } = {}) =>
+      call(R.UPLOAD_FILE, {
+        room_id,
+        file: { name, bytes, ...(mime ? { mime } : {}) },
+      }),
+    discardFile: (room_id, file_id) => call(R.DISCARD_FILE, { room_id, file_id }),
     readEvents: (room_id, { after, limit } = {}) =>
       call(R.READ_EVENTS, {
         room_id,

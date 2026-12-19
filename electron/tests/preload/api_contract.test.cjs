@@ -81,6 +81,7 @@ describe("preload API contract", () => {
         "revokeAgent",
         "updateAgent",
         "deleteRoom",
+        "discardFile",
         "getBridgeStatus",
         "issueInvite",
         "listInvites",
@@ -96,8 +97,30 @@ describe("preload API contract", () => {
         "revokeMemberAccess",
         "setBridgeEnabled",
         "updateMember",
+        "uploadFile",
       ].sort(),
     );
+  });
+
+  test("room file upload sends exactly the closed envelope (#588 BC-014)", async () => {
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: { file: {} } });
+    const bytes = new Uint8Array([1, 2, 3]);
+    await exposed.roomAPI.uploadFile("room_x", { name: "a.txt", mime: "text/plain", bytes });
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("room:upload-file", {
+      schema: "pupu.room.v1",
+      room_id: "room_x",
+      file: { name: "a.txt", mime: "text/plain", bytes },
+    });
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: { file: {} } });
+    await exposed.roomAPI.uploadFile("room_x", { name: "b", mime: "", bytes });
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1].file).sort()).toEqual(["bytes", "name"]);
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: {} });
+    await exposed.roomAPI.discardFile("room_x", "file_y");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("room:discard-file", {
+      schema: "pupu.room.v1",
+      room_id: "room_x",
+      file_id: "file_y",
+    });
   });
 
   test("offline bridge exposes only the fixed channels and signatures", () => {

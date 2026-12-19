@@ -128,6 +128,9 @@ const CHANNELS = Object.freeze({
     LIST_INVITES: "room:list-invites",
     REVOKE_INVITE: "room:revoke-invite",
     POST_MESSAGE: "room:post-message",
+    // Files in a message (#588): uploaded first, then named by the message.
+    UPLOAD_FILE: "room:upload-file",
+    DISCARD_FILE: "room:discard-file",
     READ_EVENTS: "room:read-events",
     REACT: "room:react",
     LIST_TYPING: "room:list-typing",

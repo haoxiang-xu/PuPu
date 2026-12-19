@@ -269,6 +269,10 @@ export const roomsClient = {
   listInvites: (roomId) => requireApi().listInvites(roomId),
   revokeInvite: (roomId, inviteId) => requireApi().revokeInvite(roomId, inviteId),
   postMessage: (roomId, message) => requireApi().postMessage(roomId, message),
+  /* Files for the next message (#588): uploaded on pick, named by the
+     message's attachments when it is sent. */
+  uploadFile: (roomId, file) => requireApi().uploadFile(roomId, file),
+  discardFile: (roomId, fileId) => requireApi().discardFile(roomId, fileId),
   readEvents: (roomId, options) => requireApi().readEvents(roomId, options),
   react: (roomId, reaction) => requireApi().react(roomId, reaction),
   listTyping: (roomId) => requireApi().listTyping(roomId),

@@ -44,6 +44,7 @@ import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
 import { ComposerQuote, QuoteButton, RoomQuote, SelectionQuotePill, excerptOf } from "./room_quote";
+import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -277,6 +278,8 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         ...ROW_VISIBILITY,
       }}
     >
+      {/* A message of files only (#588) has no bubble, just its files. */}
+      {(item.text || item.quoteShown || !item.attachments) && (
       <div style={{ position: "relative", maxWidth: "78%" }}>
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
@@ -303,6 +306,14 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       </div>
+      )}
+      {item.attachments && (
+        <RoomFiles
+          files={item.attachments}
+          align="end"
+          style={{ maxWidth: "78%", marginTop: item.text || item.quoteShown ? 6 : 0 }}
+        />
+      )}
       {slot.chips}
       {item.thread && reacting?.onOpenThread && (
         <ThreadSummary
@@ -381,6 +392,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
         ) : (
           <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
         )}
+        {item.attachments && <RoomFiles files={item.attachments} style={{ marginTop: item.text ? 6 : 0 }} />}
         {item.blocks && <MessageBlocks blocks={item.blocks} style={{ marginTop: 6 }} />}
         {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
@@ -409,9 +421,12 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
 });
 
 /* The room's composer is the chat's own ChatInput, with no attach panel and
-   no "/" commands: a room takes text only. "@" opens the same palette "/"
-   opens in a chat, listing the members other than the owner. */
+   no "/" commands. "@" opens the same palette "/" opens in a chat, listing
+   the members other than the owner. Files (#588) come from the paperclip or
+   a drop; each uploads to Main as soon as it is picked, so sending only
+   names them. A message may be files alone. */
 const RoomComposer = ({
+  roomId,
   members,
   onSend,
   disabled,
@@ -427,6 +442,107 @@ const RoomComposer = ({
   const pendingIdRef = useRef(null);
   const valueRef = useRef(value);
   valueRef.current = value;
+  /* { localId, name, size, mime, state: "uploading" | "ready", file_id, path } */
+  const [files, setFiles] = useState([]);
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  const fileInputRef = useRef(null);
+  const localSeqRef = useRef(0);
+  const roomIdRef = useRef(roomId);
+  roomIdRef.current = roomId;
+
+  /* Another room, or the composer goes: files uploaded for this draft and
+     never sent are taken back (Main also drops them after a day). */
+  useEffect(() => {
+    setFiles([]);
+    return () => {
+      for (const f of filesRef.current) {
+        if (f.file_id) roomsClient.discardFile(roomId, f.file_id).catch(() => {});
+      }
+    };
+  }, [roomId]);
+
+  const addFiles = useCallback(
+    (picked) => {
+      const room = roomIdRef.current;
+      const list = Array.from(picked || []);
+      if (!room || !list.length) return;
+      const accepted = [];
+      let problem = "";
+      for (const blob of list) {
+        if (filesRef.current.length + accepted.length >= MAX_FILES) {
+          problem = t("rooms.files.too_many");
+          break;
+        }
+        if (blob.size > MAX_FILE_BYTES) {
+          problem = t("rooms.files.too_large", { name: blob.name });
+          continue;
+        }
+        localSeqRef.current += 1;
+        accepted.push({
+          localId: `file-${localSeqRef.current}`,
+          name: blob.name,
+          size: blob.size,
+          mime: /^[\w.+-]+\/[\w.+-]+$/.test(blob.type || "") ? blob.type : "",
+          state: "uploading",
+          blob,
+        });
+      }
+      setError(problem);
+      if (!accepted.length) return;
+      pendingIdRef.current = null;
+      setFiles((prev) => [...prev, ...accepted.map(({ blob, ...entry }) => entry)]);
+      for (const entry of accepted) {
+        (async () => {
+          let uploaded = null;
+          try {
+            const bytes = new Uint8Array(await entry.blob.arrayBuffer());
+            ({ file: uploaded } = await roomsClient.uploadFile(room, {
+              name: entry.name,
+              mime: entry.mime,
+              bytes,
+            }));
+          } catch (_error) {
+            setFiles((prev) => prev.filter((f) => f.localId !== entry.localId));
+            setError(t("rooms.files.upload_failed", { name: entry.name }));
+            return;
+          }
+          // Taken out (or another room opened) while it uploaded.
+          const stillHere =
+            roomIdRef.current === room && filesRef.current.some((f) => f.localId === entry.localId);
+          if (!stillHere) {
+            roomsClient.discardFile(room, uploaded.file_id).catch(() => {});
+            return;
+          }
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.localId === entry.localId
+                ? {
+                    ...f,
+                    state: "ready",
+                    file_id: uploaded.file_id,
+                    name: uploaded.name,
+                    size: uploaded.size,
+                    mime: uploaded.mime,
+                    path: uploaded.path,
+                  }
+                : f,
+            ),
+          );
+        })();
+      }
+    },
+    [t],
+  );
+
+  const removeFile = useCallback((localId) => {
+    const entry = filesRef.current.find((f) => f.localId === localId);
+    if (!entry) return;
+    pendingIdRef.current = null;
+    setError("");
+    setFiles((prev) => prev.filter((f) => f.localId !== localId));
+    if (entry.file_id) roomsClient.discardFile(roomIdRef.current, entry.file_id).catch(() => {});
+  }, []);
 
   // "@all" always works; the menu offers it in the user's language too.
   const allWord = t("rooms.mention.all");
@@ -471,7 +587,12 @@ const RoomComposer = ({
 
   const send = async () => {
     const text = valueRef.current.trim();
-    if (!text || sending || disabled) return;
+    const draftFiles = filesRef.current;
+    if ((!text && !draftFiles.length) || sending || disabled) return;
+    if (draftFiles.some((f) => f.state !== "ready")) {
+      setError(t("rooms.files.wait"));
+      return;
+    }
     if (new TextEncoder().encode(text).length > TEXT_LIMIT_BYTES) {
       setError(t("rooms.composer.too_long"));
       return;
@@ -490,6 +611,7 @@ const RoomComposer = ({
     // The message shows in the transcript at once (a pending row), so the
     // composer empties in the same frame, as a chat's does.
     setValue("");
+    setFiles([]);
     try {
       await onSend({
         text,
@@ -498,13 +620,25 @@ const RoomComposer = ({
         replyTo: sentQuote?.seq ?? null,
         excerpt: sentQuote?.excerpt || null,
         ...(Number.isInteger(threadRoot) ? { threadRoot } : {}),
+        ...(draftFiles.length
+          ? {
+              attachments: draftFiles.map(({ file_id, name, size, mime, path }) => ({
+                file_id,
+                name,
+                size,
+                mime,
+                path,
+              })),
+            }
+          : {}),
       });
       if (pendingIdRef.current === clientMessageId) pendingIdRef.current = null;
     } catch (err) {
       // The row is withdrawn; the draft comes back unless a new one was
       // started meanwhile. Its id stays, so sending it again lands once.
-      if (!valueRef.current) {
+      if (!valueRef.current && !filesRef.current.length) {
         setValue(draft);
+        setFiles(draftFiles);
         if (sentQuote) onQuoteChange?.(sentQuote);
       }
       setError(err?.message || t("rooms.composer.send_failed"));
@@ -533,11 +667,38 @@ const RoomComposer = ({
           />
         </div>
       )}
+      {files.length > 0 && (
+        /* The files that go with the next message, where the quote sits. */
+        <div style={{ maxWidth: 780, margin: "0 auto", padding: "0 48px 6px", boxSizing: "border-box" }}>
+          <ComposerFiles files={files} onRemove={removeFile} />
+        </div>
+      )}
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        hidden
+        data-testid="room-file-input"
+        onChange={(e) => {
+          addFiles(e.target.files);
+          // The same file can be picked again after it was taken out.
+          e.target.value = "";
+        }}
+      />
       <ChatInput
         value={value}
         onChange={onChange}
         onSend={send}
-        sendDisabled={disabled || sending || !value.trim()}
+        sendDisabled={
+          disabled ||
+          sending ||
+          (!value.trim() && !files.length) ||
+          files.some((f) => f.state !== "ready")
+        }
+        attachments={files}
+        onDropFiles={disabled ? null : addFiles}
+        onAttachClick={disabled ? null : () => fileInputRef.current?.click()}
+        attachLabel={t("rooms.files.attach")}
         placeholder={placeholder || t("rooms.composer.placeholder")}
         disclaimer={error || undefined}
         showAttachments={false}
@@ -1459,6 +1620,7 @@ const RoomView = ({ room, active }) => {
             </div>
           )}
           <RoomComposer
+            roomId={room?.room_id}
             members={feed.members}
             onSend={onSend}
             disabled={!feed.loaded}
@@ -1489,6 +1651,7 @@ const RoomView = ({ room, active }) => {
             composer={
               <div ref={threadComposerRef}>
                 <RoomComposer
+                  roomId={room?.room_id}
                   members={feed.members}
                   onSend={(draft) => feed.send(draft)}
                   disabled={!feed.loaded}

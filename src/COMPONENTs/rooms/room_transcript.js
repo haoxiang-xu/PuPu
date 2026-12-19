@@ -66,6 +66,7 @@ const pendingEvents = (pending, events, members) => {
         reply_to: Number.isInteger(p.replyTo) ? p.replyTo : null,
         ...(p.excerpt ? { excerpt: p.excerpt } : {}),
         ...(Number.isInteger(p.threadRoot) ? { thread_root: p.threadRoot } : {}),
+        ...(Array.isArray(p.attachments) && p.attachments.length ? { attachments: p.attachments } : {}),
       },
     }))
     .filter((e) => !logged.has(messageKey(e)));
@@ -164,6 +165,8 @@ export const buildTranscript = ({
         quoteShown: false,
         /* Live blocks (progress, checklist) under the text, as sent. */
         blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+        /* Files sent with the message (#588): name, size, mime, path. */
+        attachments: Array.isArray(p.attachments) && p.attachments.length ? p.attachments : null,
         edited: false,
         editedAt: null,
         /* Replies in this message's thread: { count, lastAt, participantIds }. */

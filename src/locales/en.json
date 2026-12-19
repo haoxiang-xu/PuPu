@@ -2881,6 +2881,15 @@
       "too_long": "This message is too long (32 KB max).",
       "send_failed": "Could not send the message."
     },
+    "files": {
+      "attach": "Attach files",
+      "remove": "Remove {name}",
+      "uploading": "Uploading…",
+      "too_large": "{name} is larger than 25 MB.",
+      "too_many": "A message can carry at most 10 files.",
+      "upload_failed": "Could not upload {name}.",
+      "wait": "Wait for the files to finish uploading."
+    },
     "empty": {
       "title": "No one else is here yet",
       "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."

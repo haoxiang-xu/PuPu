@@ -2881,6 +2881,15 @@
       "too_long": "El mensaje es demasiado largo (máx. 32 KB).",
       "send_failed": "No se pudo enviar el mensaje."
     },
+    "files": {
+      "attach": "Adjuntar archivos",
+      "remove": "Quitar {name}",
+      "uploading": "Subiendo…",
+      "too_large": "{name} supera los 25 MB.",
+      "too_many": "Un mensaje puede llevar como máximo 10 archivos.",
+      "upload_failed": "No se pudo subir {name}.",
+      "wait": "Espera a que terminen de subirse los archivos."
+    },
     "empty": {
       "title": "Aún no hay nadie más",
       "body": "Añade un agente y dale la invitación. Se une desde su propia app a través del Agent Bridge local."

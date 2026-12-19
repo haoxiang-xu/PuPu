@@ -15,6 +15,8 @@
 // that redeemed the invite.
 
 const crypto = require("crypto");
+const nodeFs = require("fs");
+const nodePath = require("path");
 const { createChatDb } = require("../chat_storage/db");
 const {
   RoomError,
@@ -203,6 +205,23 @@ CREATE TABLE IF NOT EXISTS agents (
   updated_at   INTEGER NOT NULL
 );
 
+-- Files sent in messages (#588, BC-014). The bytes live on disk under
+-- <files dir>/<room_id>/<file_id>/<name>; this row says whose they are and
+-- whether a message carries them yet (posted_seq). A file is uploaded before
+-- its message is sent, and travels in at most one message.
+CREATE TABLE IF NOT EXISTS room_files (
+  file_id            TEXT PRIMARY KEY,
+  room_id            TEXT NOT NULL,
+  uploader_member_id TEXT NOT NULL,
+  name               TEXT NOT NULL,
+  size               INTEGER NOT NULL,
+  mime               TEXT NOT NULL,
+  sha256             TEXT NOT NULL,
+  posted_seq         INTEGER,
+  created_at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_room_files_room ON room_files(room_id);
+
 CREATE TABLE IF NOT EXISTS cursors (
   room_id    TEXT NOT NULL,
   member_id  TEXT NOT NULL,
@@ -238,10 +257,22 @@ const parseOperations = (raw) => {
   return Array.isArray(parsed) ? parsed : [];
 };
 
-const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
+/* A file uploaded but never sent is removed after this long (#588). */
+const STAGED_FILE_TTL_MS = 24 * 60 * 60 * 1000;
+
+const createRoomStore = ({
+  dbPath,
+  sqlite,
+  now = () => Date.now(),
+  filesDir = null,
+  fs = nodeFs,
+} = {}) => {
   if (!dbPath || !sqlite) {
     throw new Error("createRoomStore: missing dependencies");
   }
+  /* Where the files sent in rooms live (#588): next to rooms.db unless the
+     caller says otherwise. */
+  const filesRoot = filesDir || nodePath.join(nodePath.dirname(dbPath), "room-files");
 
   const db = createChatDb({ dbPath, sqlite });
   db.exec(SCHEMA_SQL);
@@ -354,17 +385,57 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         }
       : null;
 
-  const eventProjection = (row) => ({
-    schema: ROOM_EVENT_SCHEMA,
-    room_id: row.room_id,
-    seq: row.seq,
-    event_id: row.event_id,
-    type: row.type,
-    sender_member_id: row.sender_member_id ?? null,
-    client_message_id: row.client_message_id ?? null,
-    payload: JSON.parse(row.payload),
-    created_at: row.created_at,
+  /* ---------- files (#588, BC-014) ---------- */
+
+  // Ids are checked against their patterns before they reach a path.
+  const roomFilesDir = (roomId) => nodePath.join(filesRoot, v.id(roomId, "room"));
+  const fileDir = (roomId, fileId) => nodePath.join(roomFilesDir(roomId), v.id(fileId, "file"));
+  const filePathOf = (roomId, fileId, name) => nodePath.join(fileDir(roomId, fileId), name);
+  const removeDir = (dir) => {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch (_error) {
+      // A file left on disk is garbage, not a failure of what was asked.
+    }
+  };
+  const fileRow = (roomId, fileId) =>
+    db.prepare("SELECT * FROM room_files WHERE room_id = ? AND file_id = ?").get(roomId, fileId);
+  const fileProjection = (row) => ({
+    file_id: row.file_id,
+    name: row.name,
+    size: row.size,
+    mime: row.mime,
+    path: filePathOf(row.room_id, row.file_id, row.name),
   });
+
+  /* A message's files, as a reader gets them: what was sent, plus where the
+     file is on this computer. The path is not in the log (it would tie the
+     log to one folder); it is added on every read. */
+  const withFilePaths = (roomId, payload) =>
+    Array.isArray(payload.attachments)
+      ? {
+          ...payload,
+          attachments: payload.attachments.map((a) => ({
+            ...a,
+            path: filePathOf(roomId, a.file_id, a.name),
+          })),
+        }
+      : payload;
+
+  const eventProjection = (row) => {
+    const payload = JSON.parse(row.payload);
+    return {
+      schema: ROOM_EVENT_SCHEMA,
+      room_id: row.room_id,
+      seq: row.seq,
+      event_id: row.event_id,
+      type: row.type,
+      sender_member_id: row.sender_member_id ?? null,
+      client_message_id: row.client_message_id ?? null,
+      payload: row.type === "message.posted" ? withFilePaths(row.room_id, payload) : payload,
+      created_at: row.created_at,
+    };
+  };
 
   const inviteProjection = (row, at = now()) => {
     let state = "pending";
@@ -550,11 +621,14 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         "reactions",
         "claims",
         "onboarding",
+        "room_files",
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
       }
       db.prepare("DELETE FROM rooms WHERE room_id = ?").run(room.room_id);
     });
+    // The room's files go with it (#588), after the rows that name them.
+    removeDir(roomFilesDir(room.room_id));
     // Wake long-pollers so they observe the room is gone instead of hanging.
     notify(room.room_id, 0);
     return { room_id: room.room_id, deleted: true };
@@ -1507,13 +1581,37 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     v.closedObject(
       input,
       "message",
-      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks", "excerpt", "thread_root"],
+      [
+        "client_message_id",
+        "kind",
+        "text",
+        "reply_to",
+        "mentions",
+        "blocks",
+        "excerpt",
+        "thread_root",
+        "attachments",
+      ],
       ["client_message_id", "text"],
     );
     const clientMessageId = v.clientMessageId(input.client_message_id);
     const kind =
       input.kind === undefined ? "message" : v.oneOf(input.kind, "kind", MESSAGE_KINDS);
-    const body = v.text(input.text, "text", { maxBytes: v.LIMITS.TEXT_BYTES });
+    /* Files (#588, BC-014): ones this sender uploaded to this room. A
+       message with files may have no words. */
+    const attachmentIds =
+      input.attachments === undefined ? [] : v.attachmentIds(input.attachments);
+    const body = v.text(input.text, "text", {
+      maxBytes: v.LIMITS.TEXT_BYTES,
+      allowEmpty: attachmentIds.length > 0,
+    });
+    const attachments = attachmentIds.map((fileId) => {
+      const row = fileRow(room.room_id, fileId);
+      if (!row || row.uploader_member_id !== sender.member_id) {
+        throw invalid("invalid_attachment", "attachments must name files you uploaded to this room");
+      }
+      return { file_id: row.file_id, name: row.name, size: row.size, mime: row.mime };
+    });
     const replyTo =
       input.reply_to === undefined || input.reply_to === null
         ? null
@@ -1577,6 +1675,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     if (quotedMemberId !== null) payload.quoted_member_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
+    // Files only when sent, so a plain message keeps its shape and digest.
+    if (attachments.length) payload.attachments = attachments;
     const digest = sha256(canonicalJson(payload));
 
     const existing = db
@@ -1616,6 +1716,12 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           throw invalid("invalid_mention", "A member cannot mention itself");
         }
       }
+      for (const fileId of attachmentIds) {
+        const row = fileRow(room.room_id, fileId);
+        if (!row || row.posted_seq !== null) {
+          throw invalid("invalid_attachment", "A file can be sent in one message only");
+        }
+      }
       seq = appendEvent(room.room_id, {
         type: "message.posted",
         sender: sender.member_id,
@@ -1623,6 +1729,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         clientMessageId,
         digest,
       });
+      for (const fileId of attachmentIds) {
+        db.prepare("UPDATE room_files SET posted_seq = ? WHERE room_id = ? AND file_id = ?").run(
+          seq,
+          room.room_id,
+          fileId,
+        );
+      }
       // A reply to a message this member claimed moves the claim on: a start
       // report (kind status) means work began, anything else finishes it.
       if (replyTo !== null) {
@@ -1721,6 +1834,63 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
   /* One thread as an agent woken in it reads it for context (#484
      BC-013): the root and its replies, each as it reads now (the latest
      edit applied), oldest first, at most THREAD_MESSAGES of the latest. */
+  /* Uploading a file for the next message (#588, BC-014). The bytes are
+     written first, under a fresh folder of their own, then the row; a
+     failure leaves neither. Nothing is logged: the file is news only once a
+     message carries it. */
+  const uploadFile = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "file", ["name", "mime", "bytes"], ["name", "bytes"]);
+    const name = v.fileName(input.name);
+    const mime = v.mimeType(input.mime);
+    const bytes = v.fileBytes(input.bytes);
+    const fileId = newId("file");
+    const dir = fileDir(room.room_id, fileId);
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(nodePath.join(dir, name), bytes, { flag: "wx", mode: 0o600 });
+      db.prepare(
+        `INSERT INTO room_files(file_id, room_id, uploader_member_id, name, size, mime, sha256,
+           posted_seq, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      ).run(fileId, room.room_id, member.member_id, name, bytes.length, mime, sha256(bytes), now());
+    } catch (error) {
+      removeDir(dir);
+      if (error instanceof RoomError) throw error;
+      throw new RoomError("file_write_failed", "The file could not be saved", 500);
+    }
+    return fileProjection(fileRow(room.room_id, fileId));
+  };
+
+  /* Taking back a file before it is sent: only its uploader, only unsent. */
+  const discardFile = (roomId, memberId, fileId) => {
+    const room = requireRoom(roomId);
+    requireActiveMember(room.room_id, memberId);
+    const row = fileRow(room.room_id, v.id(fileId, "file"));
+    if (!row || row.uploader_member_id !== memberId) {
+      throw notFound("file_not_found", "No such file in this room");
+    }
+    if (row.posted_seq !== null) {
+      throw conflict("file_sent", "A file already sent stays with its message");
+    }
+    db.prepare("DELETE FROM room_files WHERE file_id = ?").run(row.file_id);
+    removeDir(fileDir(room.room_id, row.file_id));
+    return { file_id: row.file_id, discarded: true };
+  };
+
+  /* Files uploaded and never sent, older than the TTL, go (at start). */
+  const pruneStagedFiles = ({ olderThanMs = STAGED_FILE_TTL_MS } = {}) => {
+    const rows = db
+      .prepare("SELECT * FROM room_files WHERE posted_seq IS NULL AND created_at < ?")
+      .all(now() - olderThanMs);
+    for (const row of rows) {
+      db.prepare("DELETE FROM room_files WHERE file_id = ?").run(row.file_id);
+      removeDir(fileDir(row.room_id, row.file_id));
+    }
+    return rows.length;
+  };
+
   const readThread = (roomId, rootSeq) => {
     const room = requireRoom(roomId);
     v.integer(rootSeq, "root", { min: 1 });
@@ -2227,6 +2397,9 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     mergeAgents,
     postMessage,
     editMessage,
+    uploadFile,
+    discardFile,
+    pruneStagedFiles,
     readEvents,
     getCursor,
     ack,
@@ -2262,4 +2435,5 @@ module.exports = {
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,
+  STAGED_FILE_TTL_MS,
 };

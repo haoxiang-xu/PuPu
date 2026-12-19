@@ -2881,6 +2881,15 @@
       "too_long": "消息太长（最多 32 KB）。",
       "send_failed": "消息发送失败。"
     },
+    "files": {
+      "attach": "添加文件",
+      "remove": "移除 {name}",
+      "uploading": "上传中…",
+      "too_large": "{name} 超过 25 MB。",
+      "too_many": "一条消息最多带 10 个文件。",
+      "upload_failed": "{name} 上传失败。",
+      "wait": "等文件上传完再发送。"
+    },
     "empty": {
       "title": "这里还没有其他人",
       "body": "先添加一个 agent，再把邀请交给它。它会在自己的应用里通过本机 Agent Bridge 加入。"

@@ -26,6 +26,12 @@ const LIMITS = Object.freeze({
   EXCERPT_CHARS: 500,
   // Messages a thread read returns: the root and the latest replies (#484 BC-013).
   THREAD_MESSAGES: 100,
+  /* Files in a message (#588): how many, how big each, and how long a name
+     may be on disk (bytes, below every common file system's 255). */
+  ATTACHMENTS: 10,
+  FILE_BYTES: 25 * 1024 * 1024,
+  FILE_NAME_BYTES: 200,
+  MIME_CHARS: 127,
 });
 
 // Realm-independent: an IPC-deserialized object may come from another
@@ -106,6 +112,7 @@ const ID_PATTERNS = Object.freeze({
   member: /^mem_[0-9a-f]{24}$/,
   invite: /^inv_[0-9a-f]{24}$/,
   agent: /^agt_[0-9a-f]{24}$/,
+  file: /^file_[0-9a-f]{24}$/,
 });
 
 const id = (value, kind, name = `${kind}_id`) => {
@@ -189,6 +196,76 @@ const messageBlocks = (value) => {
   return value.map((block, i) => messageBlock(block, `blocks[${i}]`));
 };
 
+/* Files in a message (#588, BC-014). A file is stored under its own folder
+   by the name it was picked with, so an agent that reads it by path sees the
+   real name and extension. The name is made safe to be one path segment on
+   macOS, Windows and Linux: no folders, no control or reserved characters,
+   no "." or "..", no device names, and short enough for any file system.
+   A name is cleaned rather than refused: the person picked a real file. */
+const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
+
+const fileName = (value) => {
+  if (typeof value !== "string") throw invalid("invalid_field", "file.name must be a string");
+  let name = value
+    .normalize("NFC")
+    .split(/[\\/]/)
+    .pop()
+    .replace(/[\u0000-\u001f\u007f]/g, "")
+    .replace(/[<>:"|?*]/g, "_")
+    .trim()
+    // Windows drops trailing dots and spaces, so two names could meet.
+    .replace(/[. ]+$/, "");
+  if (!name || /^\.+$/.test(name)) name = "file";
+  if (WINDOWS_DEVICE.test(name)) name = `_${name}`;
+  if (utf8Bytes(name) > LIMITS.FILE_NAME_BYTES) {
+    const dot = name.lastIndexOf(".");
+    const ext = dot > 0 && name.length - dot <= 16 ? name.slice(dot) : "";
+    const chars = [...name.slice(0, name.length - ext.length)];
+    while (chars.length && utf8Bytes(chars.join("") + ext) > LIMITS.FILE_NAME_BYTES) chars.pop();
+    name = `${chars.join("").trimEnd() || "file"}${ext}`;
+  }
+  return name;
+};
+
+const MIME_PATTERN = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/i;
+const mimeType = (value) => {
+  if (value === undefined || value === "") return "application/octet-stream";
+  if (typeof value !== "string" || value.length > LIMITS.MIME_CHARS || !MIME_PATTERN.test(value)) {
+    throw invalid("invalid_field", "file.mime must be a media type such as text/plain");
+  }
+  return value.toLowerCase();
+};
+
+/* The bytes as Electron IPC delivers them: a Uint8Array (or any typed view)
+   or an ArrayBuffer, possibly from another realm. */
+const fileBytes = (value) => {
+  let buffer = null;
+  if (ArrayBuffer.isView(value)) {
+    buffer = Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  } else if (Object.prototype.toString.call(value) === "[object ArrayBuffer]") {
+    buffer = Buffer.from(value);
+  }
+  if (!buffer) throw invalid("invalid_field", "file.bytes must be the file's bytes");
+  if (buffer.length > LIMITS.FILE_BYTES) {
+    throw invalid("file_too_large", `A file can be at most ${LIMITS.FILE_BYTES / (1024 * 1024)} MB`);
+  }
+  return buffer;
+};
+
+const attachmentIds = (value) => {
+  if (!Array.isArray(value) || value.length < 1 || value.length > LIMITS.ATTACHMENTS) {
+    throw invalid(
+      "invalid_field",
+      `attachments must be an array of 1-${LIMITS.ATTACHMENTS} file ids`,
+    );
+  }
+  const ids = value.map((fileId) => id(fileId, "file", "attachments[]"));
+  if (new Set(ids).size !== ids.length) {
+    throw invalid("invalid_field", "attachments must not name a file twice");
+  }
+  return ids;
+};
+
 module.exports = {
   BLOCK_TYPES,
   CHECK_STATES,
@@ -204,4 +281,8 @@ module.exports = {
   oneOf,
   utf8Bytes,
   quoteKey,
+  fileName,
+  mimeType,
+  fileBytes,
+  attachmentIds,
 };

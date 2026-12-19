@@ -79,6 +79,12 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
         sqlite,
         now,
       });
+      // Files uploaded and never sent (#588) do not pile up.
+      try {
+        store.pruneStagedFiles();
+      } catch (error) {
+        console.warn("[room] staged file cleanup failed:", error?.code || error?.message);
+      }
       if (store.getMeta("bridge_enabled") === "1") {
         await startBridge();
       }
@@ -360,6 +366,21 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
       const room = s.getRoom(p.room_id);
       // The renderer always posts as the owner; it cannot choose a sender.
       return s.postMessage(room.room_id, room.owner_member_id, p.message);
+    },
+    /* A file for the owner's next message (#588, BC-014): uploaded first,
+       then named in postMessage's attachments. Always as the owner. */
+    uploadFile: (payload) => {
+      const p = envelope(payload, ["room_id", "file"], ["room_id", "file"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return { file: s.uploadFile(room.room_id, room.owner_member_id, p.file) };
+    },
+    // Taking a file back out of the draft before it is sent.
+    discardFile: (payload) => {
+      const p = envelope(payload, ["room_id", "file_id"], ["room_id", "file_id"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return s.discardFile(room.room_id, room.owner_member_id, p.file_id);
     },
     // The owner's emoji on a message. Like postMessage, always as the owner.
     react: (payload) => {

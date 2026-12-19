@@ -17,6 +17,8 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.LIST_INVITES]: "listInvites",
   [CHANNELS.ROOM.REVOKE_INVITE]: "revokeInvite",
   [CHANNELS.ROOM.POST_MESSAGE]: "postMessage",
+  [CHANNELS.ROOM.UPLOAD_FILE]: "uploadFile",
+  [CHANNELS.ROOM.DISCARD_FILE]: "discardFile",
   [CHANNELS.ROOM.READ_EVENTS]: "readEvents",
   [CHANNELS.ROOM.REACT]: "react",
   [CHANNELS.ROOM.LIST_TYPING]: "listTyping",

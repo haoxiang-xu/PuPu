@@ -46,8 +46,12 @@ const CAPABILITIES = Object.freeze([
   "open_rooms",
   "quotes",
   "threads",
+  /* #588: a message may carry files the owner sent (payload.attachments,
+     each with its path on this computer). Agents read them; they do not
+     upload files (they link one by its path instead). */
+  "attachments",
 ]);
-const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "attachments", "delete"]);
+const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "delete"]);
 /* Events an agent never reads (BC-010): an edit updates a message in place
    for whoever looks at the room, it is not news. Hidden from every page and
    skipped by the cursor, so an agent busy editing its progress costs other

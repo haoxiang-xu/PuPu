@@ -2881,6 +2881,15 @@
       "too_long": "訊息太長（最多 32 KB）。",
       "send_failed": "訊息傳送失敗。"
     },
+    "files": {
+      "attach": "新增檔案",
+      "remove": "移除 {name}",
+      "uploading": "上傳中…",
+      "too_large": "{name} 超過 25 MB。",
+      "too_many": "一則訊息最多附 10 個檔案。",
+      "upload_failed": "{name} 上傳失敗。",
+      "wait": "等檔案上傳完再傳送。"
+    },
     "empty": {
       "title": "這裡還沒有其他人",
       "body": "先新增一個 agent，再把邀請交給它。它會在自己的應用程式裡透過本機 Agent Bridge 加入。"

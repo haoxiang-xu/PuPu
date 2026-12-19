@@ -3,6 +3,7 @@ import { memo, useContext, useEffect, useRef, useState, useCallback, useMemo } f
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { FloatingTextField } from "../../BUILTIN_COMPONENTs/input/textfield";
 import AttachPanel from "./components/attach_panel";
+import AttachFileToggle from "./components/attach_file_toggle";
 import TurnMutationQuarantine from "../chat-messages/components/turn_mutation_quarantine";
 import CommandPalettePanel from "./components/command_palette_panel";
 import InputActionButtons from "./components/input_action_buttons";
@@ -94,6 +95,10 @@ const ChatInput = ({
   attachmentsEnabled = true,
   attachmentsDisabledReason = "",
   onDropFiles = null,
+  /* A single-line composer with no attach panel (a Teams room, #588) can
+     still take files: a paperclip beside the emoji button. */
+  onAttachClick = null,
+  attachLabel = "",
   showToolSelector = true,
   /* Memory V2 P0 secret gate: the tool selector is locked while the user is
      deciding about a detected credential, so the run's tool set cannot change
@@ -917,6 +922,14 @@ const ChatInput = ({
                    6px padding gives the field the button's true size back.
                    The emoji button keeps its distance from the send pair. */
                 <div style={{ display: "flex", alignItems: "center" }}>
+                  {onAttachClick && (
+                    <AttachFileToggle
+                      onClick={onAttachClick}
+                      label={attachLabel}
+                      color={color}
+                      style={{ marginRight: 4 }}
+                    />
+                  )}
                   <EmojiPickerToggle
                     open={emojiOpen}
                     onToggle={toggleEmoji}
