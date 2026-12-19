@@ -98,6 +98,7 @@ export const useVoiceInput = ({
     go("transcribing");
     s.done = true;
     const end = await s.recording.stop();
+    if (s.cancelled) return;
     const last = s.segments[s.segments.length - 1];
     last.to = end;
     // Silence after the last sentence: nothing to recognise, and decoding
@@ -111,6 +112,7 @@ export const useVoiceInput = ({
     }
     let failure = null;
     for (const seg of s.segments) {
+      if (s.cancelled) return;
       if (seg.final) continue;
       if (seg.to - seg.from < VOICE_SAMPLE_RATE / 10) {
         seg.final = true;
@@ -125,6 +127,7 @@ export const useVoiceInput = ({
       }
       seg.final = true;
     }
+    if (s.cancelled) return;
     reset();
     go("idle");
     callbacks.current.onFinal?.(display(s));
@@ -198,6 +201,10 @@ export const useVoiceInput = ({
         },
         onLimit: () => finish(),
       });
+      if (s.cancelled) {
+        s.recording.cancel();
+        return;
+      }
       s.started = true;
       callbacks.current.onStart?.();
       go("recording");
@@ -207,6 +214,19 @@ export const useVoiceInput = ({
       fail(code, error);
     }
   }, [voiceAPI, startRecording, finish, fail, pump]);
+
+  /* Drops the recording without handing any text over, e.g. when the
+     message is sent while the mic is still on: what the composer showed went
+     out with it. */
+  const cancel = useCallback(() => {
+    const s = session.current;
+    if (!s) return;
+    s.cancelled = true;
+    s.done = true;
+    s.recording?.cancel();
+    reset();
+    go("idle");
+  }, []);
 
   const toggle = useCallback(() => {
     if (!voiceAPI) return;
@@ -234,6 +254,7 @@ export const useVoiceInput = ({
     progress,
     levels,
     toggle,
+    cancel,
   };
 };
 

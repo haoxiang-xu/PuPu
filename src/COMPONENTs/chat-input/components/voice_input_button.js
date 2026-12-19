@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
 import ArcSpinner from "../../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
@@ -53,6 +54,8 @@ const VoiceInputButton = ({
   onStart,
   onUpdate,
   onFinal,
+  /* Optional ref the composer can call to drop a running recording. */
+  controlRef,
   voiceAPI,
   startRecording,
 }) => {
@@ -68,6 +71,15 @@ const VoiceInputButton = ({
       toast.error(t(ERROR_KEYS[code] || "voice_input.error_generic"));
     },
   });
+
+  const { cancel } = voice;
+  useEffect(() => {
+    if (!controlRef) return undefined;
+    controlRef.current = cancel;
+    return () => {
+      if (controlRef.current === cancel) controlRef.current = null;
+    };
+  }, [controlRef, cancel]);
 
   if (!voice.available) return null;
 

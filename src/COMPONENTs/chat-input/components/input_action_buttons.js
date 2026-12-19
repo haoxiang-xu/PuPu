@@ -10,7 +10,8 @@ const InputActionButtons = ({
   onClear,
   onSend,
   onStop,
-  /* Optional { onStart, onUpdate, onFinal } for live local voice input.
+  /* Optional { onStart, onUpdate, onFinal, controlRef } for live local
+     voice input; controlRef.current() stops a running recording.
      The mic button renders only when this is given and the host offers
      voiceAPI. */
   voiceHandlers,
@@ -74,6 +75,7 @@ const InputActionButtons = ({
           onStart={voiceHandlers.onStart}
           onUpdate={voiceHandlers.onUpdate}
           onFinal={voiceHandlers.onFinal}
+          controlRef={voiceHandlers.controlRef}
         />
       )}
       {hasText && (
