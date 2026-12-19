@@ -307,6 +307,8 @@ describe("SideMenu", () => {
       const pane = [...panes.children].find((child) => child.contains(inside));
       expect(pane.style.overflowY).toBe("auto");
       expect(pane.className).toBe("scrollable");
+      /* Its thumb runs left of the resize handle's 12px strip, not on it. */
+      expect(Number(pane.getAttribute("data-sb-wall"))).toBeGreaterThanOrEqual(12);
 
       /* Nothing between the pane and its rows scrolls or clips on its own. */
       for (const el of pane.querySelectorAll("*")) {

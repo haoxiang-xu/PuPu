@@ -80,7 +80,11 @@ describe("Teams agent contact page (#484)", () => {
     renderHost("teams");
     act(() => openAgent("agt_c"));
     expect(await screen.findByTestId("agent-pane")).toHaveAttribute("data-agent-id", "agt_c");
-    expect(screen.getByTestId("teams-agent-page")).toHaveTextContent("Codex");
+    const page = screen.getByTestId("teams-agent-page");
+    expect(page).toHaveTextContent("Codex");
+    /* The app's overlay scrollbar, its track below the title bar. */
+    expect(page).toHaveClass("scrollable");
+    expect(page).toHaveAttribute("data-sb-edge-top", "50");
   });
 
   test("an agent that is gone closes its page", async () => {

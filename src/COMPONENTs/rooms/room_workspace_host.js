@@ -36,7 +36,7 @@ export default function RoomWorkspaceHost() {
 
 /* Teams' own surface: the part of the window right of the side menu, the
    way the room view places itself. */
-function TeamsSurface({ testId, style, children }) {
+function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
   const {
     onFragment,
     sideMenuWidth = SIDE_MENU_WIDTH.DEFAULT,
@@ -45,6 +45,8 @@ function TeamsSurface({ testId, style, children }) {
   return (
     <div
       data-testid={testId}
+      className={className}
+      data-sb-edge-top={scrollbarTop}
       style={{
         position: "absolute",
         top: 0,
@@ -73,6 +75,10 @@ function TeamsAgentPage({ agentId }) {
   return (
     <TeamsSurface
       testId="teams-agent-page"
+      /* The app's own overlay scrollbar, not the system one; its track
+         starts below the title bar, as the content does. */
+      className="scrollable"
+      scrollbarTop={TOP_BAR_HEIGHT}
       style={{ overflow: "auto", paddingTop: TOP_BAR_HEIGHT }}
     >
       {agent && (

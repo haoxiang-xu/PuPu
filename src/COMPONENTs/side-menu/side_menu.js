@@ -43,7 +43,9 @@ import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallbac
 import { SettingsModal } from "../settings/settings_modal";
 import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
-import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle";
+import PanelResizeHandle, {
+  RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
+} from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
@@ -254,6 +256,10 @@ const PANE_STYLE = {
   overflowY: "auto",
   transition: "visibility 0.32s",
 };
+/* The side menu's resize handle owns its right-hand 12px strip, so a
+   pane's overlay thumb runs in the column just left of it (over the rows'
+   right edge, clear of their text), never on top of the handle's pill. */
+const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
 const PANE_COLUMN_STYLE = {
   display: "flex",
   flexDirection: "column",
@@ -957,6 +963,7 @@ const SideMenu = () => {
             aria-hidden={inAgents || inTeams ? true : undefined}
             data-testid="side-menu-chat-pane"
             className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
               visibility: inAgents || inTeams ? "hidden" : "visible",
@@ -1111,6 +1118,7 @@ const SideMenu = () => {
             aria-hidden={inAgents ? undefined : true}
             data-testid="side-menu-agents-pane"
             className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
               visibility: inAgents ? "visible" : "hidden",
@@ -1129,6 +1137,7 @@ const SideMenu = () => {
             aria-hidden={inTeams ? undefined : true}
             data-testid="side-menu-teams-scroll"
             className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
               visibility: inTeams ? "visible" : "hidden",
