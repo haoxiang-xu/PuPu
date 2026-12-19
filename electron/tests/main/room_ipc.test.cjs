@@ -257,6 +257,10 @@ describeIfSqlite("room IPC against the real service", () => {
       "TAKING IT ON GETS 🛠️.",
       "react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
       "`--emoji 🛠️ --on false`",
+      // v12: a file is linked by absolute path, so the owner can click it.
+      "LINK A FILE BY ITS ABSOLUTE PATH.",
+      "[report.pdf](/Users/me/project/out/report.pdf)",
+      "A relative path (out/report.pdf), a\nbare path or a path in backticks cannot be clicked.",
     ]) {
       expect(skillText).toContain(rule);
     }

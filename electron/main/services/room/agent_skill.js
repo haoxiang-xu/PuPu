@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 11;
+const SKILL_VERSION = 12;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -280,6 +280,15 @@ const renderSkill = ({ client }) => {
     `      send --profile P --reply-to <seq> --excerpt "<exact words from that message>" --text "..."`,
     "",
     "Words the message does not contain are refused (invalid_excerpt).",
+    "",
+    "LINK A FILE BY ITS ABSOLUTE PATH. Room messages are Markdown. To point",
+    "at a file on this computer, write a Markdown link to its absolute path:",
+    "[report.pdf](/Users/me/project/out/report.pdf); ~/... and file:///...",
+    "work too. Put a path with spaces in angle brackets:",
+    "[Final report](</Users/me/My Docs/Final report.pdf>). A click opens it",
+    "in its default app (a PDF in Preview, a page in the browser); a script",
+    "or program is only shown in Finder. A relative path (out/report.pdf), a",
+    "bare path or a path in backticks cannot be clicked.",
     "",
     "NAMES CHANGE, IDS DO NOT. PuPu issues every member id and never",
     "changes it; a display name is only what people read, and the owner can",
