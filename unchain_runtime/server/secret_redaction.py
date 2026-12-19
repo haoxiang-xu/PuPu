@@ -127,6 +127,45 @@ class Redactor:
             (len(value) for value in self._byte_variants),
             default=0,
         )
+        self._folded_prefixes: frozenset[str] | None = None
+        self._max_variant_chars = max(
+            (len(value) for value in self._text_variants),
+            default=0,
+        )
+
+    @property
+    def empty(self) -> bool:
+        return not self._text_variants
+
+    def partial_suffix_length(self, value: str) -> int:
+        """Length of the longest tail of ``value`` that could begin a secret.
+
+        A streamed producer that redacts chunk by chunk must hold this tail back
+        until more text arrives: emitting it would let a value split across two
+        chunks pass every per-chunk check. Comparison is case-insensitive so the
+        case-insensitive percent and hex patterns are covered conservatively.
+        Complete matches are not counted; ``redact_text`` removes those first.
+        """
+        if not self._text_variants or not value:
+            return 0
+        if self._folded_prefixes is None:
+            self._folded_prefixes = frozenset(
+                variant[:length].lower()
+                for variant in self._text_variants
+                for length in range(1, len(variant))
+            )
+        if self._max_variant_chars < 2:
+            return 0
+        tail = value[-(self._max_variant_chars - 1):]
+        # Lower-casing ASCII never changes length, so one pass serves every
+        # candidate length; other text is folded per candidate to keep the
+        # returned count in characters of ``value``.
+        folded = tail.lower() if tail.isascii() else None
+        for length in range(len(tail), 0, -1):
+            candidate = folded[-length:] if folded is not None else tail[-length:].lower()
+            if candidate in self._folded_prefixes:
+                return length
+        return 0
 
     def redact_text(self, value: str) -> str:
         redacted = value

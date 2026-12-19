@@ -156,6 +156,34 @@ Otherwise it falls back to V2.
 
 See [Runtime Events V3](runtime-events-v3.md) for the service-layer state model.
 
+### Secret redaction at the sidecar egress (#250)
+
+Every chat SSE frame leaves the sidecar through `route_chat._sse_event`, which
+runs the process-local secret scrub registry (`secret_scrub_registry.py`) over
+the serialized frame. That covers everything downstream that consumes those
+bytes: Electron's relay, Electron's V4 replay buffer, the renderer and the
+persisted chat. Logic lives in `unchain_runtime/server/chat_stream_redaction.py`:
+
+- **Exact values only on frame content.** Every registered value, in every
+  encoding `secret_redaction.Redactor` knows, becomes `[REDACTED]`. The
+  envelope does not change: keys, frame count, `seq` and order stay the same.
+  An empty registry produces byte-identical output.
+- **Split deltas.** `StreamDeltaHoldback` keeps back the tail of a streamed
+  `step.delta` (V4) or `token_delta` (V2) that could still begin a registered
+  value. That tail is released with the next delta of the same stream, and is
+  flushed before any other frame, `done`, a failure or a cancellation. Deltas
+  of one stream always concatenate to the redacted source text.
+- **Error terminals.** `_normalize_stream_error` also scrubs credential
+  *shapes*: `Bearer …`, `api_key=…` and URL query credentials such as `?key=`.
+  That shape scrubbing is never applied to ordinary frame content.
+- **Registration timing.** V2 and V4 register the credentials a request carries
+  in `options` before the first frame, so a resume after a cold sidecar restart
+  is covered from the start. `GET /chat/interactions/pending` is redacted the
+  same way.
+
+Residual: the registry is memory-only. A pending-interaction lookup made after
+a sidecar restart, before any new run, has nothing registered yet.
+
 ---
 
 ## SSE Stream Protocol (V3)

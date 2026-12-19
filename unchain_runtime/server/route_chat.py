@@ -9,6 +9,15 @@ from typing import Any, Dict, Iterable, List
 from flask import Response, jsonify, request, stream_with_context
 
 from chat_latency_diagnostics import ChatLatencyTrace
+from chat_stream_redaction import (
+    StreamDeltaHoldback,
+    redact_registered_value,
+    redact_serialized_frame,
+    redact_stream_error_message,
+    register_request_secret_values,
+    v2_delta_key,
+    v4_delta_key,
+)
 from context_composition_bundle_projection import (
     project_context_composition_availability,
 )
@@ -71,10 +80,13 @@ def _runtime_protocol_write_error(root):
 
 
 def _sse_event(event_name: str, payload: Dict) -> str:
-    return (
-        f"event: {event_name}\n"
-        f"data: {json.dumps(payload, ensure_ascii=False, default=str)}\n\n"
+    # Single egress for every chat SSE frame: registered secrets never reach
+    # Electron's relay, its replay buffer or the persisted transcript (#250).
+    data = redact_serialized_frame(
+        json.dumps(payload, ensure_ascii=False, default=str),
+        payload,
     )
+    return f"event: {event_name}\ndata: {data}\n\n"
 
 
 def project_tool_call_display_metadata(
@@ -289,7 +301,7 @@ def _normalize_stream_error(stream_error: Exception) -> tuple[str, str]:
                 "This model does not support the selected reasoning effort. "
                 "Choose Default or a supported effort level, then resend."
             )
-    return code, message
+    return code, redact_stream_error_message(message)
 
 
 def _execution_attempt_cancelled(session_id: str, attempt_id: str) -> bool:
@@ -728,13 +740,13 @@ def chat_pending_interaction() -> Response:
             400,
         )
     try:
-        return jsonify(root.get_pending_interaction(session_id))
+        return jsonify(redact_registered_value(root.get_pending_interaction(session_id)))
     except root.DurableInteractionHostError as exc:
         return _durable_host_error_response(exc)
     except Exception as exc:
         return root._json_error(
             "durable_interaction_lookup_failed",
-            str(exc),
+            redact_stream_error_message(str(exc)),
             500,
         )
 
@@ -871,6 +883,7 @@ def chat_stream_v2() -> Response:
 
     history = _sanitize_history(payload.get("history"))
     options = payload.get("options", {}) if isinstance(payload.get("options"), dict) else {}
+    register_request_secret_values(options)
     trace_level = _sanitize_trace_level(
         payload.get("trace_level")
         or options.get("trace_level")
@@ -879,6 +892,7 @@ def chat_stream_v2() -> Response:
 
     def stream_events() -> Iterable[str]:
         seq = 0
+        delta_holdback = StreamDeltaHoldback(v2_delta_key)
         started_at = int(time.time() * 1000)
         last_iteration = 0
         final_bundle: Dict[str, object] | None = None
@@ -976,8 +990,7 @@ def chat_stream_v2() -> Response:
                     event_ts_ms = int(time.time() * 1000)
 
                 seq += 1
-                yield _sse_event(
-                    "frame",
+                for frame in delta_holdback.push(
                     _build_trace_frame(
                         seq=seq,
                         event_type=event_type,
@@ -985,9 +998,12 @@ def chat_stream_v2() -> Response:
                         run_id=normalized_run_id,
                         iteration=normalized_iteration,
                         timestamp_ms=event_ts_ms,
-                    ),
-                )
+                    )
+                ):
+                    yield _sse_event("frame", frame)
 
+            for frame in delta_holdback.flush():
+                yield _sse_event("frame", frame)
             seq += 1
             finished_at = int(time.time() * 1000)
             done_payload: Dict[str, object] = {"finished_at": finished_at}
@@ -1012,6 +1028,8 @@ def chat_stream_v2() -> Response:
             return
         except Exception as stream_error:
             cancel_pending_confirmations()
+            for frame in delta_holdback.flush():
+                yield _sse_event("frame", frame)
             code, normalized_message = _normalize_stream_error(stream_error)
             seq += 1
             error_ts = int(time.time() * 1000)
@@ -1268,6 +1286,7 @@ def chat_stream_v4() -> Response:
     runtime_protocol_error = _runtime_protocol_write_error(root)
     if runtime_protocol_error is not None:
         return runtime_protocol_error
+    register_request_secret_values(options)
     trace_level = _sanitize_trace_level(
         payload.get("trace_level")
         or options.get("trace_level")
@@ -1275,6 +1294,7 @@ def chat_stream_v4() -> Response:
     )
 
     def stream_events() -> Iterable[str]:
+        delta_holdback = StreamDeltaHoldback(v4_delta_key)
         latency = ChatLatencyTrace(
             session_id=thread_id,
             attempt_id=attempt_id,
@@ -1406,8 +1426,11 @@ def chat_stream_v4() -> Response:
                         )
                         if projected_payload is not None:
                             runtime_payload = projected_payload
-                    yield _sse_event("runtime_event", runtime_payload)
+                    for frame in delta_holdback.push(runtime_payload):
+                        yield _sse_event("runtime_event", frame)
 
+            for frame in delta_holdback.flush():
+                yield _sse_event("runtime_event", frame)
             cancelled = _execution_attempt_cancelled(thread_id, attempt_id)
             done_payload: Dict[str, object] = {
                 "finished_at": int(time.time() * 1000),
@@ -1437,6 +1460,8 @@ def chat_stream_v4() -> Response:
             return
         except Exception as stream_error:
             cancel_pending_confirmations()
+            for frame in delta_holdback.flush():
+                yield _sse_event("runtime_event", frame)
             if _is_execution_cancelled_error(
                 stream_error
             ) or _execution_attempt_cancelled(thread_id, attempt_id):
