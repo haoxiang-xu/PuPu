@@ -246,15 +246,13 @@ const createAgentBridgeServer = ({
       }
       const mentions = event.payload?.mentions;
       // Only an owner's @ of this agent obliges a reply; an @all is settled
-      // by a claim (which shows the claimant writing instead). A person
-      // quoting this agent's message (#484) asks it as an @ does.
-      const quoted = event.payload?.quoted_member_id === actor.member_id;
+      // by a claim (which shows the claimant writing instead). A quote of
+      // this agent's message wakes nobody (#484), so it shows no writing.
       if (
         event.created_at >= fresh &&
-        (quoted ||
-          (Array.isArray(mentions) &&
-            mentions.includes(actor.member_id) &&
-            store.mentionObliges(roomId, event)))
+        Array.isArray(mentions) &&
+        mentions.includes(actor.member_id) &&
+        store.mentionObliges(roomId, event)
       ) {
         mentionSeq = event.seq;
       }

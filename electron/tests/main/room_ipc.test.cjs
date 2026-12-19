@@ -265,7 +265,12 @@ describeIfSqlite("room IPC against the real service", () => {
       expect(skillText).toContain(rule);
     }
     expect(skillText).toContain(WAKE_RULES);
-    expect(WAKE_RULES).toContain("or the owner quoted your message (payload.quoted_member_id is you)? React to that message first");
+    // v14 (#484): a quote of your message wakes nobody; only an @ does.
+    expect(WAKE_RULES).toContain("@ed (or @all)? React to that message first");
+    expect(WAKE_RULES).toContain("The owner quoting your message (payload.quoted_author_id is you) wakes nobody");
+    expect(skillText).toContain("- any other, a quote of you included: collect it. A quote is never a\n  wake by itself.");
+    expect(skillText).toContain("Then a message is NO when it quotes another member");
+    expect(skillText).not.toContain("quoted_member_id");
     expect(skillText.startsWith("---\nname: pupu-room\n")).toBe(true);
     expect(skillText).not.toMatch(/pupu-agt-|mem_[0-9a-f]{8}/);
     expect(text).not.toMatch(/pupu-agt-/);

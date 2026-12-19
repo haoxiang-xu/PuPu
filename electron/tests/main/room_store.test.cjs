@@ -383,13 +383,13 @@ describeIfSqlite("room store (#556 S1)", () => {
       text: "Bridge done:\n\n1. routes are **closed**\n3. old clients fail on `hello`, need a shim",
     }).event.seq;
     // A plain reply keeps its shape: no excerpt key at all. The owner
-    // answering an agent marks whom it asks (#484), so that agent wakes.
+    // answering an agent marks whom it quotes (#484); the mark wakes nobody.
     const plain = store.postMessage(room.room_id, owner.member_id, {
       client_message_id: "q-1",
       text: "ok",
       reply_to: report,
     });
-    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "quoted_member_id", "reply_to", "text"]);
+    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "quoted_author_id", "reply_to", "text"]);
     // A part, as the reader selected it from the rendered message: Markdown
     // marks and line breaks do not count, the words do.
     const quoted = store.postMessage(room.room_id, owner.member_id, {
@@ -404,7 +404,7 @@ describeIfSqlite("room store (#556 S1)", () => {
       reply_to: report,
       mentions: [],
       excerpt: "old clients fail on hello, need a shim",
-      quoted_member_id: codex.member_id,
+      quoted_author_id: codex.member_id,
     });
     // The same retry is the same message; another excerpt conflicts.
     expect(
@@ -553,23 +553,29 @@ describeIfSqlite("room store (#556 S1)", () => {
     }
   });
 
-  test("#484 a person quoting an agent marks it; agents quoting each other mark nobody", () => {
+  test("#484 a person quoting an agent marks it as quoted_author_id; agents quoting each other mark nobody", () => {
     const { room, owner, codex, claude } = setupRoom();
     const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
     const fromCodex = post(codex, { client_message_id: "w-0", text: "done" }).seq;
     const fromOwner = post(owner, { client_message_id: "w-1", text: "go" }).seq;
-    expect(post(owner, { client_message_id: "w-2", text: "why?", reply_to: fromCodex }).payload.quoted_member_id).toBe(codex.member_id);
+    expect(post(owner, { client_message_id: "w-2", text: "why?", reply_to: fromCodex }).payload.quoted_author_id).toBe(codex.member_id);
     // An agent answering an agent, or the owner: no mark, so no loop of wakes.
-    expect(post(claude, { client_message_id: "w-3", text: "+1", reply_to: fromCodex }).payload.quoted_member_id).toBeUndefined();
-    expect(post(codex, { client_message_id: "w-4", text: "on it", reply_to: fromOwner }).payload.quoted_member_id).toBeUndefined();
+    expect(post(claude, { client_message_id: "w-3", text: "+1", reply_to: fromCodex }).payload.quoted_author_id).toBeUndefined();
+    expect(post(codex, { client_message_id: "w-4", text: "on it", reply_to: fromOwner }).payload.quoted_author_id).toBeUndefined();
     // The owner answering themselves marks nobody.
-    expect(post(owner, { client_message_id: "w-5", text: "also", reply_to: fromOwner }).payload.quoted_member_id).toBeUndefined();
+    expect(post(owner, { client_message_id: "w-5", text: "also", reply_to: fromOwner }).payload.quoted_author_id).toBeUndefined();
     // A removed agent is not marked.
     store.removeMember(room.room_id, codex.member_id);
-    expect(post(owner, { client_message_id: "w-6", text: "?", reply_to: fromCodex }).payload.quoted_member_id).toBeUndefined();
+    expect(post(owner, { client_message_id: "w-6", text: "?", reply_to: fromCodex }).payload.quoted_author_id).toBeUndefined();
     // The mark is Main's, never a sender's.
     expectCode(
-      () => post(owner, { client_message_id: "w-7", text: "x", quoted_member_id: claude.member_id }),
+      () => post(owner, { client_message_id: "w-7", text: "x", quoted_author_id: claude.member_id }),
+      "unknown_field",
+    );
+    // The field skill v11 to v13 woke on is never written again, so their
+    // waiters no longer wake on a quote either.
+    expectCode(
+      () => post(owner, { client_message_id: "w-8", text: "x", quoted_member_id: claude.member_id }),
       "unknown_field",
     );
   });

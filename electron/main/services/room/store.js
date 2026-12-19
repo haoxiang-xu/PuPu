@@ -1658,10 +1658,14 @@ const createRoomStore = ({
       }
       threadRoot = asked;
     }
-    /* Quoting an agent wakes it at once, as an @ does (#484): the person
-       answering it is marked on the message. Only a person's quote counts,
-       so agents answering each other never wake one another in a loop
-       (an agent that wants another to act still @s it). */
+    /* A person quoting an agent marks that agent on the message (#484). The
+       mark wakes nobody: the message reaches the agent like any other, and
+       the agent's own check counts it as addressed to it, unless an @ or a
+       name says otherwise. Only an @ wakes at once. The field is named
+       quoted_author_id, not the quoted_member_id that skill v11 to v13
+       woke on, so their waiters stop waking on quotes as well. Only a
+       person's quote is marked, so agents answering each other never pass
+       one another work (an agent that wants another to act still @s it). */
     let quotedMemberId = null;
     if (replyRow && replyPayload && sender.kind !== "agent" && replyRow.sender_member_id !== sender.member_id) {
       const target = memberRow(room.room_id, replyRow.sender_member_id);
@@ -1672,7 +1676,7 @@ const createRoomStore = ({
     if (excerpt !== null) payload.excerpt = excerpt;
     // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
     if (threadRoot !== null) payload.thread_root = threadRoot;
-    if (quotedMemberId !== null) payload.quoted_member_id = quotedMemberId;
+    if (quotedMemberId !== null) payload.quoted_author_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     // Files only when sent, so a plain message keeps its shape and digest.

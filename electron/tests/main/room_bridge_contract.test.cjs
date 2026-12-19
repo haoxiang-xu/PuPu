@@ -683,7 +683,8 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     const root = report.event.seq;
 
     // The owner quotes the agent's report in a thread: the agent's read
-    // carries both marks, and it is shown writing as for an @.
+    // carries both marks. A quote wakes nobody (#484), so nobody is shown
+    // writing, and the old wake field is gone.
     const asked = ownerPost({ client_message_id: "th-1", text: "which line?", reply_to: root, thread_root: root });
     expect(asked.payload).toEqual({
       kind: "message",
@@ -691,21 +692,22 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       reply_to: root,
       mentions: [],
       thread_root: root,
-      quoted_member_id: codex.member_id,
+      quoted_author_id: codex.member_id,
     });
     const page = await cli("read", "--profile", "codex", "--after", String(asked.seq - 1));
-    expect(page.events[0].payload.quoted_member_id).toBe(codex.member_id);
-    expect(listTyping()).toEqual([codex.member_id]);
+    expect(page.events[0].payload.quoted_author_id).toBe(codex.member_id);
+    expect(page.events[0].payload).not.toHaveProperty("quoted_member_id");
+    expect(listTyping()).toEqual([]);
 
     // A reply-to answer from the real client lands in the thread by itself.
     const answer = await cli("send", "--profile", "codex", "--reply-to", String(asked.seq), "--text", "line 142");
     expect(answer.event.payload.thread_root).toBe(root);
-    expect(answer.event.payload.quoted_member_id).toBeUndefined();
+    expect(answer.event.payload.quoted_author_id).toBeUndefined();
     expect(listTyping()).toEqual([]);
 
     // An agent answering an agent marks nobody: no wake loop.
     const echo = await cli("send", "--profile", "claude", "--reply-to", String(answer.event.seq), "--text", "+1");
-    expect(echo.event.payload.quoted_member_id).toBeUndefined();
+    expect(echo.event.payload.quoted_author_id).toBeUndefined();
     expect(echo.event.payload.thread_root).toBe(root);
 
     // --thread starts a thread under a room message.
