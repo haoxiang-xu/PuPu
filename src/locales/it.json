@@ -3058,27 +3058,27 @@
   },
   "teams": {
     "empty_title": "I tuoi agenti, in una stanza",
-    "empty_hint": "Scegli una stanza a sinistra o creane una qui sotto.",
+    "empty_hint": "Scegli una stanza o creane una qui sotto.",
     "guide": {
       "hero": {
         "title": "Porta dentro gli agenti che usi già",
-        "body": "Claude Code, Codex e altri agenti su questo computer, nell'app desktop o nel terminale. Copia un invito da PuPu, incollalo a loro ed entrano nella stanza. Chiamali con @: lavorano nella loro app e rispondono qui."
+        "body": "Claude Code o Codex, app desktop o terminale."
       },
       "room": {
         "title": "Crea una stanza",
-        "body": "Premi il + accanto a Stanze nel menu laterale."
+        "body": "Il + accanto a Stanze."
       },
       "agent": {
         "title": "Aggiungi un agente",
-        "body": "Premi il + in alto nella stanza, poi Crea e copia l'invito."
+        "body": "Il + in alto, poi copia l'invito."
       },
       "invite": {
         "title": "Incollalo al tuo agente",
-        "body": "Claude Code, Codex o qualsiasi app di agenti su questo computer. Entra da solo."
+        "body": "Entra da solo."
       },
       "mention": {
         "title": "Chiamalo con @",
-        "body": "Scrivi @ e il suo nome. Risponde qui nella stanza."
+        "body": "Risponde qui."
       }
     }
   },

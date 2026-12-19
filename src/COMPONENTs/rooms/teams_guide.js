@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { CONTROL_RADIUS, REGION_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
@@ -9,8 +9,8 @@ import { useRoomPalette } from "./room_atoms";
    Codex, in their desktop app or terminal) with one pasted invite, then
    four steps from nothing to an agent answering in a room. Each step is a line drawing in
    the text's own ink, with the one control it is about marked in the
-   room's accent. The lines draw themselves in once, step after step; with
-   reduced motion they are simply there. Corners come from the shared tiers
+   room's accent. The lines draw themselves in once, step after step, then
+   stay as plain closed strokes; with reduced motion they are simply there. Corners come from the shared tiers
    only: a step is a region, its number a tag. */
 
 export const TEAMS_GUIDE_STEPS = ["room", "agent", "invite", "mention"];
@@ -127,8 +127,7 @@ const DRAWINGS = {
 /* Below this width the steps go two by two. */
 const GUIDE_FOUR_UP = 756;
 /* The headline picture, 300 × 130: one invite, pasted into the agent apps
-   people already use, both arriving in the same room. App names are text,
-   kept off the wobble so they stay crisp. */
+   people already use, both arriving in the same room. */
 const arrowHead = (x, y, ax, ay, bx, by) => `M${x + ax} ${y + ay}L${x} ${y}L${x + bx} ${y + by}`;
 const HERO = (paper) => ({
   marks: ["M12 40L44 40L52 48L52 92L12 92Z"],
@@ -166,9 +165,10 @@ const STEP_GAP = 200;
 const LINE_GAP = 70;
 /* The headline picture draws first; the steps follow it. */
 const STEPS_START = 900;
+/* When the last step's last line has finished drawing. */
+const DRAW_DONE = STEPS_START + 3 * STEP_GAP + 12 * LINE_GAP + 900;
 
-const Drawing = ({ art, viewBox, seed, start, shown, motion, paper, weight = 1 }) => {
-  const id = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+const Drawing = ({ art, viewBox, start, shown, motion, paper, weight = 1 }) => {
   const { marks, lines, at, labels = [] } = art(paper);
   const done = start + lines.length * LINE_GAP;
   return (
@@ -178,12 +178,7 @@ const Drawing = ({ art, viewBox, seed, start, shown, motion, paper, weight = 1 }
       aria-hidden="true"
       style={{ display: "block", width: "100%", height: "auto", overflow: "visible" }}
     >
-      {/* A slight wobble, so the lines read as drawn by hand. */}
-      <filter id={`${id}-hand`} x="-5%" y="-5%" width="110%" height="110%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="1" seed={seed} />
-        <feDisplacementMap in="SourceGraphic" scale="1.8" />
-      </filter>
-      <g filter={`url(#${id}-hand)`}>
+      <g>
         {marks.map((d, i) => (
           <Mark key={`m${i}`} d={d} shown={shown} motion={motion} delay={start} />
         ))}
@@ -238,20 +233,26 @@ export default function TeamsGuide() {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const reduced = useReducedMotion();
-  const motion = !reduced;
-  const [shown, setShown] = useState(!motion);
+  const motionOn = !reduced;
+  const [shown, setShown] = useState(!motionOn);
+  /* Once every line is in, the dash that drew it is dropped, so a finished
+     line is one plain, closed stroke with no seam where the dash met. */
+  const [settled, setSettled] = useState(!motionOn);
+  const motion = motionOn && !settled;
   /* Draw in on the frame after the first paint, so the start state shows. */
   useEffect(() => {
-    if (!motion) return undefined;
+    if (!motionOn) return undefined;
     let raf2 = 0;
     const raf1 = requestAnimationFrame(() => {
       raf2 = requestAnimationFrame(() => setShown(true));
     });
+    const timer = setTimeout(() => setSettled(true), DRAW_DONE);
     return () => {
+      clearTimeout(timer);
       cancelAnimationFrame(raf1);
       cancelAnimationFrame(raf2);
     };
-  }, [motion]);
+  }, [motionOn]);
 
   /* The step the guide is about, and the headline, wear the accent edge. */
   const keyBorder = c.isDark ? "rgba(122,162,255,0.32)" : "rgba(59,99,216,0.26)";
@@ -299,7 +300,6 @@ export default function TeamsGuide() {
           <Drawing
             art={HERO}
             viewBox="0 0 300 130"
-            seed={2}
             start={0}
             shown={shown}
             motion={motion}
@@ -340,7 +340,6 @@ export default function TeamsGuide() {
               <Drawing
                 art={DRAWINGS[step]}
                 viewBox="0 0 160 100"
-                seed={i + 3}
                 start={STEPS_START + i * STEP_GAP}
                 shown={shown}
                 motion={motion}

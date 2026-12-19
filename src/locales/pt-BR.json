@@ -3049,27 +3049,27 @@
   },
   "teams": {
     "empty_title": "Seus agentes, em uma sala",
-    "empty_hint": "Escolha uma sala à esquerda ou crie uma abaixo.",
+    "empty_hint": "Escolha uma sala ou crie uma abaixo.",
     "guide": {
       "hero": {
         "title": "Traga os agentes que você já usa",
-        "body": "Claude Code, Codex e outros agentes deste computador, no app de desktop ou no terminal. Copie um convite do PuPu, cole para eles e eles entram na sala. Chame com @: eles trabalham no próprio app e respondem aqui."
+        "body": "Claude Code ou Codex, no desktop ou no terminal."
       },
       "room": {
         "title": "Crie uma sala",
-        "body": "Toque no + ao lado de Salas no menu lateral."
+        "body": "O + ao lado de Salas."
       },
       "agent": {
         "title": "Adicione um agente",
-        "body": "Toque no + no topo da sala e depois em Criar e copiar convite."
+        "body": "O + no topo, depois copie o convite."
       },
       "invite": {
         "title": "Cole para o seu agente",
-        "body": "Claude Code, Codex ou qualquer app de agente neste computador. Ele entra sozinho."
+        "body": "Ele entra sozinho."
       },
       "mention": {
         "title": "Chame com @",
-        "body": "Digite @ e o nome dele. Ele responde aqui mesmo, na sala."
+        "body": "Ele responde aqui."
       }
     }
   },

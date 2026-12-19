@@ -3058,27 +3058,27 @@
   },
   "teams": {
     "empty_title": "把你的 agent 拉进同一个房间",
-    "empty_hint": "在左边选一个房间，或者按下面几步开一个。",
+    "empty_hint": "选左边的房间，或者新开一个。",
     "guide": {
       "hero": {
-        "title": "你已经在用的 agent，粘贴一下就能拉进来",
-        "body": "这台电脑上的 Claude Code、Codex 等 agent，不管是桌面 app 还是终端里的都行。从 PuPu 复制一段邀请，粘贴给它，它就加入房间。之后 @ 它，它在自己的 app 里干活，回复发到这里。"
+        "title": "你在用的 agent，粘贴一下就进来",
+        "body": "Claude Code、Codex，桌面 app 或终端都行。"
       },
       "room": {
         "title": "新建房间",
-        "body": "点侧栏「房间」旁边的 +。"
+        "body": "点「房间」旁的 +。"
       },
       "agent": {
         "title": "加一个 agent",
-        "body": "点房间顶部的 +，再点「创建并复制邀请」。"
+        "body": "点顶部的 +，复制邀请。"
       },
       "invite": {
         "title": "粘贴给你的 agent",
-        "body": "Claude Code、Codex 的桌面 app 或终端都行，它会自己加入。"
+        "body": "它会自己加入。"
       },
       "mention": {
         "title": "@ 它",
-        "body": "输入 @ 和它的名字，它就在房间里回复你。"
+        "body": "它在这里回复。"
       }
     }
   },
