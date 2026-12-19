@@ -3057,8 +3057,26 @@
     }
   },
   "teams": {
-    "empty_title": "Choisissez un salon",
-    "empty_hint": "Choisissez un salon à gauche, ou créez-en un avec le + à côté de Salons."
+    "empty_title": "Bien démarrer avec les salons",
+    "empty_hint": "Choisissez un salon à gauche, ou créez-en un en quatre étapes.",
+    "guide": {
+      "room": {
+        "title": "Créez un salon",
+        "body": "Appuyez sur le + à côté de Salons dans le menu latéral."
+      },
+      "agent": {
+        "title": "Ajoutez un agent",
+        "body": "Appuyez sur le + en haut du salon, puis sur Créer et copier l'invitation."
+      },
+      "invite": {
+        "title": "Donnez-lui l'invitation",
+        "body": "Collez-la dans Claude Code, Codex ou un autre agent sur cet ordinateur. Il rejoint tout seul."
+      },
+      "mention": {
+        "title": "Mentionnez-le avec @",
+        "body": "Tapez @ et son nom. Il répond ici, dans le salon."
+      }
+    }
   },
   "voice_input": {
     "start": "Saisie vocale",

@@ -23,7 +23,23 @@ describe("Teams mode", () => {
 
   test("with no room open, Teams shows its hint and chat mode shows nothing", () => {
     const { unmount } = renderHost("teams");
-    expect(screen.getByTestId("teams-empty-state")).toHaveTextContent("Pick a room");
+    const empty = screen.getByTestId("teams-empty-state");
+    expect(empty).toHaveTextContent("Get started with rooms");
+    expect(empty).toHaveTextContent("Pick a room on the left");
+    /* The picture guide: four numbered steps, in the order they are done. */
+    const steps = screen.getAllByTestId("teams-guide-step");
+    expect(steps.map((s) => s.getAttribute("data-step"))).toEqual(["room", "agent", "invite", "mention"]);
+    /* The drawings are hidden from assistive tech; the words carry each step. */
+    for (const drawing of screen.getAllByTestId("teams-guide-drawing")) {
+      expect(drawing.getAttribute("aria-hidden")).toBe("true");
+    }
+    const words = screen.getAllByTestId("teams-guide-words").map((w) => w.textContent);
+    expect(words).toEqual([
+      "1Make a roomPress + next to Rooms in the side menu.",
+      "2Add an agentPress + at the top of the room, then Create and copy invite.",
+      "3Hand it the invitePaste it into Claude Code, Codex or another agent on this computer. It joins on its own.",
+      "4@ itType @ and its name. It answers right here in the room.",
+    ]);
     unmount();
     renderHost("chat");
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();

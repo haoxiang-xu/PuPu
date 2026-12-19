@@ -3057,8 +3057,26 @@
     }
   },
   "teams": {
-    "empty_title": "Raum auswählen",
-    "empty_hint": "Wähle links einen Raum oder lege mit + neben „Räume“ einen neuen an."
+    "empty_title": "Erste Schritte mit Räumen",
+    "empty_hint": "Wähle links einen Raum oder richte in vier Schritten einen ein.",
+    "guide": {
+      "room": {
+        "title": "Raum anlegen",
+        "body": "Drücke + neben „Räume“ im Seitenmenü."
+      },
+      "agent": {
+        "title": "Agent hinzufügen",
+        "body": "Drücke + oben im Raum, dann „Einladung erstellen und kopieren“."
+      },
+      "invite": {
+        "title": "Einladung übergeben",
+        "body": "Füge sie in Claude Code, Codex oder einen anderen Agenten auf diesem Computer ein. Er tritt selbst bei."
+      },
+      "mention": {
+        "title": "Mit @ ansprechen",
+        "body": "Tippe @ und seinen Namen. Er antwortet direkt im Raum."
+      }
+    }
   },
   "voice_input": {
     "start": "Spracheingabe",

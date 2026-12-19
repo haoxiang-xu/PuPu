@@ -3057,8 +3057,26 @@
     }
   },
   "teams": {
-    "empty_title": "Pick a room",
-    "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
+    "empty_title": "Get started with rooms",
+    "empty_hint": "Pick a room on the left, or set one up in four steps.",
+    "guide": {
+      "room": {
+        "title": "Make a room",
+        "body": "Press + next to Rooms in the side menu."
+      },
+      "agent": {
+        "title": "Add an agent",
+        "body": "Press + at the top of the room, then Create and copy invite."
+      },
+      "invite": {
+        "title": "Hand it the invite",
+        "body": "Paste it into Claude Code, Codex or another agent on this computer. It joins on its own."
+      },
+      "mention": {
+        "title": "@ it",
+        "body": "Type @ and its name. It answers right here in the room."
+      }
+    }
   },
   "voice_input": {
     "start": "Voice input",
