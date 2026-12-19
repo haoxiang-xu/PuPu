@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { buildTranscript } from "./room_transcript";
 import { MAX_FILE_BYTES, formatBytes } from "./room_files";
 
-/* Files in a room message (#588, BC-014): the composer uploads on pick,
+/* Files in a room message (#588, BC-014): files come only by a drop on the
+   composer (no attach button); the composer uploads on drop,
    a send names the uploaded files, every message shows its files and a
    click opens one through the local file opener. */
 
@@ -101,13 +102,13 @@ describe("room composer files (#588)", () => {
     const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
     await waitFor(() => expect(window.roomAPI.listMembers).toHaveBeenCalled());
     const composer = view.container.querySelector('[data-testid="room-composer"]');
-    const input = within(composer).getByTestId("room-file-input");
+    const textarea = composer.querySelector("textarea");
     const pick = async (...files) => {
       await act(async () => {
-        fireEvent.change(input, { target: { files } });
+        fireEvent.drop(textarea, { dataTransfer: { files, types: ["Files"] } });
       });
     };
-    return { view, composer, input, pick };
+    return { view, composer, pick };
   };
 
   afterEach(() => {
@@ -115,15 +116,13 @@ describe("room composer files (#588)", () => {
     delete window.unchainAPI;
   });
 
-  test("the paperclip opens the file picker", async () => {
-    const { composer, input } = await mount();
-    const click = jest.spyOn(input, "click").mockImplementation(() => {});
-    fireEvent.click(within(composer).getByTestId("attach-file-toggle"));
-    expect(click).toHaveBeenCalled();
-    expect(within(composer).getByTestId("attach-file-toggle").getAttribute("aria-label")).toBe("Attach files");
+  test("files come by drag and drop only: no attach button, no file picker", async () => {
+    const { composer } = await mount();
+    expect(within(composer).queryByTestId("attach-file-toggle")).toBeNull();
+    expect(composer.querySelector('input[type="file"]')).toBeNull();
   });
 
-  test("a picked file uploads at once; a send of files alone names them", async () => {
+  test("a dropped file uploads at once; a send of files alone names them", async () => {
     const { composer, pick } = await mount();
     await pick(new File(["abc"], "notes.txt", { type: "text/plain" }));
     await waitFor(() => expect(window.roomAPI.uploadFile).toHaveBeenCalledTimes(1));

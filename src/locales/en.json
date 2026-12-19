@@ -2882,7 +2882,6 @@
       "send_failed": "Could not send the message."
     },
     "files": {
-      "attach": "Attach files",
       "remove": "Remove {name}",
       "uploading": "Uploading…",
       "too_large": "{name} is larger than 25 MB.",

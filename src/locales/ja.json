@@ -2882,7 +2882,6 @@
       "send_failed": "メッセージを送信できませんでした。"
     },
     "files": {
-      "attach": "ファイルを添付",
       "remove": "{name} を外す",
       "uploading": "アップロード中…",
       "too_large": "{name} は 25 MB を超えています。",

@@ -422,9 +422,9 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
 
 /* The room's composer is the chat's own ChatInput, with no attach panel and
    no "/" commands. "@" opens the same palette "/" opens in a chat, listing
-   the members other than the owner. Files (#588) come from the paperclip or
-   a drop; each uploads to Main as soon as it is picked, so sending only
-   names them. A message may be files alone. */
+   the members other than the owner. Files (#588) come only by dropping
+   them on the composer (no attach button); each uploads to Main as soon as
+   it is dropped, so sending only names them. A message may be files alone. */
 const RoomComposer = ({
   roomId,
   members,
@@ -446,7 +446,6 @@ const RoomComposer = ({
   const [files, setFiles] = useState([]);
   const filesRef = useRef(files);
   filesRef.current = files;
-  const fileInputRef = useRef(null);
   const localSeqRef = useRef(0);
   const roomIdRef = useRef(roomId);
   roomIdRef.current = roomId;
@@ -673,18 +672,6 @@ const RoomComposer = ({
           <ComposerFiles files={files} onRemove={removeFile} />
         </div>
       )}
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        hidden
-        data-testid="room-file-input"
-        onChange={(e) => {
-          addFiles(e.target.files);
-          // The same file can be picked again after it was taken out.
-          e.target.value = "";
-        }}
-      />
       <ChatInput
         value={value}
         onChange={onChange}
@@ -697,8 +684,6 @@ const RoomComposer = ({
         }
         attachments={files}
         onDropFiles={disabled ? null : addFiles}
-        onAttachClick={disabled ? null : () => fileInputRef.current?.click()}
-        attachLabel={t("rooms.files.attach")}
         placeholder={placeholder || t("rooms.composer.placeholder")}
         disclaimer={error || undefined}
         showAttachments={false}

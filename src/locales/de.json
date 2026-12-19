@@ -2882,7 +2882,6 @@
       "send_failed": "Die Nachricht konnte nicht gesendet werden."
     },
     "files": {
-      "attach": "Dateien anhängen",
       "remove": "{name} entfernen",
       "uploading": "Wird hochgeladen…",
       "too_large": "{name} ist größer als 25 MB.",

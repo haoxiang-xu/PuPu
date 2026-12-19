@@ -1,13 +1,14 @@
 # Upload files in Teams rooms (#588)
 
-A Teams room's composer used to take text only. The owner can now attach
-files (paperclip or drag and drop) and send them with a message, or alone.
+A Teams room's composer used to take text only. The owner can now drop
+files on it and send them with a message, or alone. Drag and drop is the
+only way in: there is no attach button or file picker.
 Agents in the room read the files by their path on this computer.
 
 ## Behavior
 
-- The paperclip beside the emoji button opens the file picker; files can
-  also be dropped on the composer. Each picked file uploads to Main at once
+- Files are dropped on the composer (the chat's "Drop files to attach"
+  overlay shows while dragging). Each dropped file uploads to Main at once
   and shows as a chip over the composer (spinner while it uploads, × to take
   it back). Sending only names the uploaded files.
 - At most 10 files per message, 25 MB each. A bigger file, or one past the
@@ -101,7 +102,7 @@ version unchanged) and `<userData>/room-files/`.
 | AC-007 | SEQ-014 cold restart, 24 h cleanup, room deletion | same, SEQ-014 |
 | AC-008 | Real Bridge + CLI: `hello` lists `attachments`; agent reads the path and the bytes; agent cannot attach | same, BC-014 |
 | AC-009 | Preload sends exactly the closed envelopes | `electron/tests/preload/api_contract.test.cjs` |
-| AC-010 | Composer: paperclip opens picker; upload on pick; files-only send; × discards; size and count limits; send waits for uploads | `src/COMPONENTs/rooms/room_files.test.js` |
+| AC-010 | Composer: no attach button or picker; upload on drop; files-only send; × discards; size and count limits; send waits for uploads | `src/COMPONENTs/rooms/room_files.test.js` |
 | AC-011 | A file card opens through the local file opener | same |
 
 Red before green: with the Main changes stashed, the 8 tests in

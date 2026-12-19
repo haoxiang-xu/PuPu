@@ -2882,7 +2882,6 @@
       "send_failed": "메시지를 보내지 못했습니다."
     },
     "files": {
-      "attach": "파일 첨부",
       "remove": "{name} 빼기",
       "uploading": "업로드 중…",
       "too_large": "{name}이(가) 25 MB를 넘습니다.",

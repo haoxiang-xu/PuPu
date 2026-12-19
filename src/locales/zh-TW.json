@@ -2882,7 +2882,6 @@
       "send_failed": "訊息傳送失敗。"
     },
     "files": {
-      "attach": "新增檔案",
       "remove": "移除 {name}",
       "uploading": "上傳中…",
       "too_large": "{name} 超過 25 MB。",
