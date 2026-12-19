@@ -174,8 +174,13 @@ const ChatInput = ({
      hidden for a moment so the two texts never overlap. */
   const [placeholderHushed, setPlaceholderHushed] = useState(false);
   const hushTimerRef = useRef(null);
+  /* Stops a running voice recording; set by the mic button. */
+  const voiceControlRef = useRef(null);
   const sendWithMorphOrigin = useCallback(() => {
     if (!onSend) return;
+    // Sending while the mic is on ends the recording: the dictated text
+    // already in the composer goes out with this message.
+    voiceControlRef.current?.();
     const origin = captureSendOrigin({
       textarea: inputRef.current,
       text: value,
@@ -666,6 +671,7 @@ const ChatInput = ({
       return live.before.length + gap.length + tail.length;
     };
     return {
+      controlRef: voiceControlRef,
       onStart: () => {
         const current = valueRef.current || "";
         // The caret counts only if the user placed it in the text as it is

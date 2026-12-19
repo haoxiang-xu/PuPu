@@ -31,11 +31,20 @@ const push = (rms, blocks) =>
     }
   });
 
-const Controlled = ({ initialValue }) => {
+const Controlled = ({ initialValue, onSend = () => {} }) => {
   const [value, setValue] = useState(initialValue);
   return (
     <LocaleContext.Provider value={{ locale: "en", setLocale: () => {} }}>
-      <ChatInput value={value} onChange={setValue} onSend={() => {}} onStop={() => {}} showAttachments={false} />
+      <ChatInput
+        value={value}
+        onChange={setValue}
+        onSend={() => {
+          onSend(value);
+          setValue("");
+        }}
+        onStop={() => {}}
+        showAttachments={false}
+      />
     </LocaleContext.Provider>
   );
 };
@@ -105,6 +114,25 @@ describe("ChatInput live voice input", () => {
     fireEvent.click(screen.getByTestId("voice-input-button"));
     await waitFor(() => expect(screen.queryByTestId("voice-input-wave")).toBeNull());
     expect(textarea.value).toBe("Hi 帮我 merge");
+  });
+
+  test("sending while recording ends the recording and brings the mic back", async () => {
+    const onSend = jest.fn();
+    const { container } = render(<Controlled initialValue="" onSend={onSend} />);
+    const field = container.querySelector("textarea");
+    fireEvent.click(screen.getByTestId("voice-input-button"));
+    await waitFor(() => expect(screen.getByTestId("voice-input-wave")).toBeInTheDocument());
+    await push(0.1, 8);
+    await waitFor(() => expect(field.value).toBe("帮我"));
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(onSend).toHaveBeenCalledWith("帮我");
+    await waitFor(() => expect(screen.queryByTestId("voice-input-wave")).toBeNull());
+    expect(screen.getByTestId("voice-input-button")).toHaveAttribute("aria-pressed", "false");
+    // Audio still arriving from the closed recording writes nothing.
+    now += 500;
+    await push(0.1, 8);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(field.value).toBe("");
   });
 
   test("text typed during dictation is kept; later words follow it", async () => {
