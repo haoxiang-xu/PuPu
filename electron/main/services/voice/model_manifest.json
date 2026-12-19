@@ -6,16 +6,16 @@
       "label": "SenseVoice Small (int8)",
       "license": "FunASR Model Open Source License",
       "archive": {
-        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
-        "sha256": "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
-        "bytes": 165783878,
-        "root": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09"
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+        "sha256": "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e",
+        "bytes": 163002883,
+        "root": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
       },
       "files": [
         {
           "path": "model.int8.onnx",
-          "sha256": "12ca1a2ae7ecf3e0019ef2822307ee0b5cadc9196569e379b4c4026f8205276d",
-          "bytes": 237115547
+          "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+          "bytes": 239233841
         },
         {
           "path": "tokens.txt",
