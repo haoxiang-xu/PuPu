@@ -591,7 +591,12 @@
     "teams_no_rooms": "還沒有房間，點 + 新建一個。",
     "no_rooms_found": "找不到房間",
     "teams_no_agents": "還沒有智能體，可以在房間的成員裡邀請。",
-    "no_agents_found": "找不到智能體"
+    "no_agents_found": "找不到智能體",
+    "messages": "訊息",
+    "searching_messages": "正在搜尋訊息…",
+    "no_messages_found": "找不到訊息",
+    "message_search_failed": "無法搜尋訊息",
+    "messages_truncated": "僅顯示最新的 50 筆結果"
   },
   "context_menu": {
     "new_chat": "新增聊天",

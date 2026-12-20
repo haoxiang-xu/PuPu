@@ -591,7 +591,12 @@
     "teams_no_rooms": "ルームはまだありません。+ で作成できます。",
     "no_rooms_found": "ルームが見つかりません",
     "teams_no_agents": "エージェントはまだいません。ルームのメンバーから招待できます。",
-    "no_agents_found": "エージェントが見つかりません"
+    "no_agents_found": "エージェントが見つかりません",
+    "messages": "メッセージ",
+    "searching_messages": "メッセージを検索中…",
+    "no_messages_found": "メッセージが見つかりません",
+    "message_search_failed": "メッセージを検索できませんでした",
+    "messages_truncated": "新しい順に 50 件まで表示しています"
   },
   "context_menu": {
     "new_chat": "新規チャット",

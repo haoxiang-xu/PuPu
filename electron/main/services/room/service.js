@@ -401,6 +401,14 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
         limit: p.limit ?? v.LIMITS.PAGE_EVENTS,
       });
     },
+    /* #592: { query, limit? } -> { hits, truncated }, read-only. */
+    searchMessages: (payload) => {
+      const p = envelope(payload, ["query", "limit"], ["query"]);
+      return requireStore().searchMessages({
+        query: p.query,
+        ...(p.limit === undefined ? {} : { limit: p.limit }),
+      });
+    },
     getBridgeStatus: (payload) => {
       envelope(payload, []);
       return bridgeStatus();

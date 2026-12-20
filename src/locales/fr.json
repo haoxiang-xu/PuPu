@@ -591,7 +591,12 @@
     "teams_no_rooms": "Aucun salon pour l'instant. Utilisez + pour en créer un.",
     "no_rooms_found": "Aucun salon trouvé",
     "teams_no_agents": "Aucun agent pour l'instant. Invitez-en un depuis les membres d'un salon.",
-    "no_agents_found": "Aucun agent trouvé"
+    "no_agents_found": "Aucun agent trouvé",
+    "messages": "Messages",
+    "searching_messages": "Recherche des messages…",
+    "no_messages_found": "Aucun message trouvé",
+    "message_search_failed": "Impossible de rechercher les messages",
+    "messages_truncated": "Affichage des 50 résultats les plus récents"
   },
   "context_menu": {
     "new_chat": "Nouveau chat",

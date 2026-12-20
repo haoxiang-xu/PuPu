@@ -28,6 +28,12 @@ const {
   gone,
 } = require("./errors");
 const v = require("./validate");
+const {
+  normalizeSearchRequest,
+  matchesAllTerms,
+  likeContains,
+  buildExcerpt,
+} = require("../message_search/message_search");
 
 const SCHEMA_VERSION = 1;
 const ROOM_EVENT_SCHEMA = "pupu.room.v1";
@@ -1931,6 +1937,62 @@ const createRoomStore = ({
     return { root_seq: rootSeq, messages: [root, ...replies].map(asNow), truncated: replies.length === v.LIMITS.THREAD_MESSAGES };
   };
 
+  /* Message search (#592): room messages, as they read now (after their
+     latest edit), whose text holds every term; newest first, across every
+     room. Owner-only (renderer IPC); agents have no path to it.
+     Returns { hits, truncated }. */
+  const searchMessages = (request) => {
+    const { terms, limit } = normalizeSearchRequest(request);
+    if (!terms.length) return { hits: [], truncated: false };
+    const editedText = new Map();
+    for (const row of db
+      .prepare("SELECT room_id, payload FROM room_events WHERE type = 'message.edited' ORDER BY room_id, seq ASC")
+      .all()) {
+      const edit = JSON.parse(row.payload);
+      if (Number.isInteger(edit.target_seq) && typeof edit.text === "string") {
+        editedText.set(`${row.room_id}:${edit.target_seq}`, edit.text);
+      }
+    }
+    const select =
+      `SELECT e.room_id, e.seq, e.payload, e.created_at, e.sender_member_id,
+              mem.display_name AS sender_name
+         FROM room_events e
+         JOIN rooms r ON r.room_id = e.room_id
+         LEFT JOIN members mem ON mem.member_id = e.sender_member_id
+        WHERE e.type = 'message.posted'`;
+    const like = terms.map(() => "json_extract(e.payload, '$.text') LIKE ? ESCAPE '\\'");
+    const rows = db
+      .prepare(`${select} AND ${like.join(" AND ")} ORDER BY e.created_at DESC, e.seq DESC LIMIT ?`)
+      .all(...terms.map(likeContains), limit + 1 + editedText.size);
+    /* An edit can make a message match that did not before. */
+    const seen = new Set(rows.map((row) => `${row.room_id}:${row.seq}`));
+    const byKey = db.prepare(`${select} AND e.room_id = ? AND e.seq = ?`);
+    for (const key of editedText.keys()) {
+      if (seen.has(key)) continue;
+      const cut = key.lastIndexOf(":");
+      const row = byKey.get(key.slice(0, cut), Number(key.slice(cut + 1)));
+      if (row) rows.push(row);
+    }
+    const hits = [];
+    for (const row of rows) {
+      const payload = JSON.parse(row.payload);
+      const key = `${row.room_id}:${row.seq}`;
+      const text = editedText.has(key) ? editedText.get(key) : payload.text;
+      if (!matchesAllTerms(text, terms)) continue;
+      hits.push({
+        room_id: row.room_id,
+        seq: row.seq,
+        thread_root: Number.isInteger(payload.thread_root) ? payload.thread_root : null,
+        sender_member_id: row.sender_member_id ?? null,
+        sender_name: typeof row.sender_name === "string" ? row.sender_name : null,
+        excerpt: buildExcerpt(text, terms),
+        created_at: row.created_at,
+      });
+    }
+    hits.sort((a, b) => b.created_at - a.created_at || b.seq - a.seq);
+    return { hits: hits.slice(0, limit), truncated: hits.length > limit };
+  };
+
   const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
     requireRoom(roomId);
     v.integer(after, "after", { min: 0 });
@@ -2405,6 +2467,7 @@ const createRoomStore = ({
     discardFile,
     pruneStagedFiles,
     readEvents,
+    searchMessages,
     getCursor,
     ack,
     touchPresence,

@@ -495,6 +495,70 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(replay.payload.excerpt).toBe("old clients fail on hello, need a shim");
   });
 
+  test("#592 searchMessages: current text, all terms, thread replies, newest first, across rooms", () => {
+    const { room, owner, codex } = setupRoom();
+    const other = store.createRoom({ name: "Other", ownerDisplayName: "Haoxiang" });
+    const post = (roomId, memberId, body) => {
+      clock += 1000;
+      return store.postMessage(roomId, memberId, body).event;
+    };
+    const a = post(room.room_id, owner.member_id, { client_message_id: "s-1", text: "Ship the Qdrant migration" });
+    const b = post(room.room_id, codex.member_id, { client_message_id: "s-2", text: "draft: nothing yet" });
+    const reply = post(room.room_id, codex.member_id, {
+      client_message_id: "s-3",
+      text: "qdrant index rebuilt",
+      thread_root: a.seq,
+    });
+    const c = post(other.room.room_id, other.owner.member_id, { client_message_id: "s-4", text: "QDRANT 100% done" });
+    // An edit replaces what is searched: b now matches, a no longer does.
+    store.editMessage(room.room_id, codex.member_id, { seq: b.seq, text: "qdrant migration shipped" });
+    clock += 1000;
+
+    const found = store.searchMessages({ query: "qdrant" });
+    expect(found.truncated).toBe(false);
+    expect(found.hits.map((h) => [h.room_id, h.seq])).toEqual([
+      [other.room.room_id, c.seq],
+      [room.room_id, reply.seq],
+      [room.room_id, b.seq],
+      [room.room_id, a.seq],
+    ]);
+    for (const hit of found.hits) {
+      expect(Object.keys(hit).sort()).toEqual([
+        "created_at",
+        "excerpt",
+        "room_id",
+        "sender_member_id",
+        "sender_name",
+        "seq",
+        "thread_root",
+      ]);
+    }
+    expect(found.hits[1]).toMatchObject({
+      thread_root: a.seq,
+      sender_member_id: codex.member_id,
+      sender_name: "Codex reviewer",
+      excerpt: "qdrant index rebuilt",
+    });
+    expect(found.hits[3].thread_root).toBeNull();
+
+    expect(store.searchMessages({ query: "qdrant migration" }).hits.map((h) => h.seq)).toEqual([b.seq, a.seq]);
+    store.editMessage(room.room_id, codex.member_id, { seq: b.seq, text: "never mind" });
+    expect(store.searchMessages({ query: "qdrant migration" }).hits.map((h) => h.seq)).toEqual([a.seq]);
+    expect(store.searchMessages({ query: "draft" }).hits).toEqual([]);
+    expect(store.searchMessages({ query: "100%" }).hits.map((h) => h.seq)).toEqual([c.seq]);
+    expect(store.searchMessages({ query: "0%d" }).hits).toEqual([]);
+    expect(store.searchMessages({ query: "qdrant", limit: 1 })).toMatchObject({ truncated: true });
+    expect(store.searchMessages({ query: "qdrant", limit: 1 }).hits).toHaveLength(1);
+    expectCode(() => store.searchMessages({ query: "qdrant", room_id: room.room_id }), "invalid_search_request");
+
+    store.deleteRoom(other.room.room_id);
+    expect(store.searchMessages({ query: "100%" }).hits).toEqual([]);
+    // SEQ-592-02: a cold restart reads the same answer from rooms.db.
+    store.close();
+    store = open();
+    expect(store.searchMessages({ query: "qdrant" }).hits.map((h) => h.seq)).toEqual([reply.seq, a.seq]);
+  });
+
   test("BC-013 threads: thread_root places a reply under a room message, and a reply in a thread stays in it", () => {
     const { room, owner, codex, claude } = setupRoom();
     const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;

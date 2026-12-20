@@ -591,7 +591,12 @@
     "teams_no_rooms": "Ancora nessuna stanza. Usa + per crearne una.",
     "no_rooms_found": "Nessuna stanza trovata",
     "teams_no_agents": "Ancora nessun agente. Invitane uno dai membri di una stanza.",
-    "no_agents_found": "Nessun agente trovato"
+    "no_agents_found": "Nessun agente trovato",
+    "messages": "Messaggi",
+    "searching_messages": "Ricerca dei messaggi…",
+    "no_messages_found": "Nessun messaggio trovato",
+    "message_search_failed": "Impossibile cercare i messaggi",
+    "messages_truncated": "Vengono mostrati i 50 risultati più recenti"
   },
   "context_menu": {
     "new_chat": "Nuova chat",

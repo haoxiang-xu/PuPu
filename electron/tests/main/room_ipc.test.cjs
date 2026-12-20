@@ -123,6 +123,28 @@ describeIfSqlite("room IPC against the real service", () => {
     throw new Error("expected rejection");
   };
 
+  test("#592 searchMessages over IPC: closed envelope, exact hit shape", async () => {
+    const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
+    await api.postMessage(room.room_id, { client_message_id: "q-1", text: "find the needle here" });
+    const result = await api.searchMessages("NEEDLE");
+    expect(Object.keys(result).sort()).toEqual(["hits", "truncated"]);
+    expect(result.hits).toHaveLength(1);
+    expect(result.hits[0]).toEqual({
+      room_id: room.room_id,
+      seq: result.hits[0].seq,
+      thread_root: null,
+      sender_member_id: room.owner_member_id,
+      sender_name: "Haoxiang",
+      excerpt: "find the needle here",
+      created_at: result.hits[0].created_at,
+    });
+    expect(await rejectCode(api.searchMessages(5))).toBe("invalid_search_request");
+    expect(await rejectCode(api.searchMessages("x", { limit: 500 }))).toBe("invalid_search_request");
+    const handler = service.ops.searchMessages;
+    expect(() => handler({ schema: "pupu.room.v1", query: "x", room_id: room.room_id })).toThrow();
+    expect(() => handler({ schema: "pupu.room.v0", query: "x" })).toThrow();
+  });
+
   test("renderer posts only as the owner and errors keep their stable code", async () => {
     const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
     const { member } = await api.addMember(room.room_id, {

@@ -34,6 +34,7 @@ import RoomThreadPanel, {
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
+import { clearMessageFocus, useMessageFocusRequest } from "../../SERVICEs/message_focus";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
@@ -932,6 +933,10 @@ const useStableBySeq = (record) => {
   }, [record]);
 };
 
+/* How long an opened room settles at its bottom before a search result's
+   jump (#592). */
+const ROOM_FOCUS_SETTLE_MS = 200;
+
 const RoomView = ({ room, active }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -1411,6 +1416,65 @@ const RoomView = ({ room, active }) => {
   }, []);
   const onOpenThread = useCallback((seq) => setThreadSeq(seq), []);
   const closeThread = useCallback(() => setThreadSeq(null), []);
+  /* #592: a search result opened this room at one message. Once the feed
+     holds it, the room jumps there the way a quote does (a reply in a
+     thread: its thread opens and the room jumps to the thread's root). The
+     room first settles at its bottom, so the jump waits a moment. */
+  const focusRequest = useMessageFocusRequest();
+  const focusHandledRef = useRef(0);
+  const focusTimerRef = useRef(0);
+  const onJumpRef = useRef(onJump);
+  onJumpRef.current = onJump;
+  const focusFrameRef = useRef(0);
+  const focusLookRef = useRef(null);
+  focusLookRef.current = { wash: c.mention, reducedMotion };
+  useEffect(
+    () => () => {
+      clearTimeout(focusTimerRef.current);
+      cancelAnimationFrame(focusFrameRef.current);
+    },
+    [],
+  );
+  /* A reply lands in its thread panel once the panel has drawn it. */
+  const landInThread = useCallback((seq) => {
+    let frames = 0;
+    const look = () => {
+      const node = document.querySelector(`[data-testid=room-thread-panel] [data-seq="${seq}"]`);
+      if (!node) {
+        if ((frames += 1) < 90) focusFrameRef.current = requestAnimationFrame(look);
+        return;
+      }
+      const { wash, reducedMotion: still } = focusLookRef.current;
+      node.scrollIntoView?.({ block: "center", behavior: "auto" });
+      if (still) return;
+      node.animate?.(
+        [
+          { backgroundColor: wash, borderRadius: `${DETAIL_RADIUS}px` },
+          { backgroundColor: "transparent", borderRadius: `${DETAIL_RADIUS}px` },
+        ],
+        { duration: 1400, easing: "ease-out" },
+      );
+    };
+    cancelAnimationFrame(focusFrameRef.current);
+    focusFrameRef.current = requestAnimationFrame(look);
+  }, []);
+  useEffect(() => {
+    const request = focusRequest;
+    if (!active || request?.scope !== "room" || request.roomId !== room?.room_id) return;
+    if (request.nonce === focusHandledRef.current) return;
+    const target = Number.isInteger(request.threadRoot) ? request.threadRoot : request.seq;
+    if (!items.some((item) => item.seq === target)) return; // feed not there yet
+    focusHandledRef.current = request.nonce;
+    clearTimeout(focusTimerRef.current);
+    focusTimerRef.current = setTimeout(() => {
+      clearMessageFocus(request.nonce);
+      onJumpRef.current(target);
+      if (Number.isInteger(request.threadRoot)) {
+        setThreadSeq(request.threadRoot);
+        if (request.seq !== request.threadRoot) landInThread(request.seq);
+      }
+    }, ROOM_FOCUS_SETTLE_MS);
+  }, [focusRequest, active, room?.room_id, items, landInThread]);
   const reacting = useMemo(
     () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread } : null),
     [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread],

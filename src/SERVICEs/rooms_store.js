@@ -274,6 +274,8 @@ export const roomsClient = {
   uploadFile: (roomId, file) => requireApi().uploadFile(roomId, file),
   discardFile: (roomId, fileId) => requireApi().discardFile(roomId, fileId),
   readEvents: (roomId, options) => requireApi().readEvents(roomId, options),
+  /* #592: messages across every room, for the side menu's search. */
+  searchMessages: (query, options) => requireApi().searchMessages(query, options),
   react: (roomId, reaction) => requireApi().react(roomId, reaction),
   listTyping: (roomId) => requireApi().listTyping(roomId),
   getBridgeStatus: () => requireApi().getBridgeStatus(),

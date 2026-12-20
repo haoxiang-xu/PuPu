@@ -9,6 +9,7 @@ const CHAT_STORAGE_SYNC_CHANNELS = Object.freeze([
 
 const CHAT_STORAGE_INVOKE_CHANNELS = Object.freeze([
   CHANNELS.CHAT_STORAGE.APPLY_OPS,
+  CHANNELS.CHAT_STORAGE.SEARCH_MESSAGES,
 ]);
 
 const CHAT_STORAGE_ON_CHANNELS = Object.freeze([]);
@@ -65,6 +66,15 @@ const registerChatStorageHandlers = ({ ipcMain, chatStorageService }) => {
   ipcMain.handle(CHANNELS.CHAT_STORAGE.APPLY_OPS, (_event, ops) =>
     applyOpsWithAck(ops),
   );
+
+  ipcMain.handle(CHANNELS.CHAT_STORAGE.SEARCH_MESSAGES, (_event, request) => {
+    try {
+      return ok(chatStorageService.searchMessages(request));
+    } catch (error) {
+      console.warn("[chat-storage] search-messages failed:", error?.code || error);
+      return failed(error);
+    }
+  });
 
   ipcMain.on(CHANNELS.CHAT_STORAGE.APPLY_OPS_SYNC, (event, ops) => {
     event.returnValue = applyOpsWithAck(ops);

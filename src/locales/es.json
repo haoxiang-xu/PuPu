@@ -591,7 +591,12 @@
     "teams_no_rooms": "Aún no hay salas. Usa + para crear una.",
     "no_rooms_found": "No se encontraron salas",
     "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala.",
-    "no_agents_found": "No se encontraron agentes"
+    "no_agents_found": "No se encontraron agentes",
+    "messages": "Mensajes",
+    "searching_messages": "Buscando mensajes…",
+    "no_messages_found": "No se encontraron mensajes",
+    "message_search_failed": "No se pudieron buscar los mensajes",
+    "messages_truncated": "Se muestran las 50 coincidencias más recientes"
   },
   "context_menu": {
     "new_chat": "Nuevo chat",

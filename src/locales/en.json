@@ -591,7 +591,12 @@
     "teams_no_rooms": "No rooms yet. Use + to make one.",
     "no_rooms_found": "No rooms found",
     "teams_no_agents": "No agents yet. Invite one from a room's members.",
-    "no_agents_found": "No agents found"
+    "no_agents_found": "No agents found",
+    "messages": "Messages",
+    "searching_messages": "Searching messages…",
+    "no_messages_found": "No messages found",
+    "message_search_failed": "Couldn't search messages",
+    "messages_truncated": "Showing the 50 newest matches"
   },
   "context_menu": {
     "new_chat": "New Chat",

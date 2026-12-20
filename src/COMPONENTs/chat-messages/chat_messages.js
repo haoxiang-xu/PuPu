@@ -1,4 +1,4 @@
-import { memo, useContext, useId, useMemo, useRef } from "react";
+import { memo, useContext, useEffect, useId, useMemo, useRef } from "react";
 import ChatBubble from "../chat-bubble/chat_bubble";
 import CharacterChatBubble from "../chat-bubble/character_chat_bubble";
 import { ConfigContext } from "../../CONTAINERs/config/context";
@@ -6,10 +6,22 @@ import MessageMinimap, { MINIMAP_STACK_WIDTH } from "./components/message_minima
 import { useMessageWindowScroll } from "./hooks/use_message_window_scroll";
 import { StreamingMessageStoreContext } from "../chat-bubble/components/streaming_message_store_context";
 import { useSendMorph } from "./send_morph/use_send_morph";
+import {
+  clearMessageFocus,
+  flashMessageNode,
+  useMessageFocusRequest,
+} from "../../SERVICEs/message_focus";
+import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 
 const EMPTY_CONFIRMATION_STATE = Object.freeze({});
 
 const MESSAGE_COLUMN_WIDTH = 680;
+/* A chat opened from a search result first settles where it opens (its
+   last messages, then the idle expansion of the window); the landing waits
+   that long so it is not undone. */
+const FOCUS_SETTLE_MS = 320;
+const FOCUS_FLASH_FRAMES = 90;
 /* 20px, or what keeps the column off the minimap when the host is too
    narrow for the centred column to clear it (percent: the host's width). */
 const COLUMN_RIGHT_PADDING = `max(20px, calc(${MINIMAP_STACK_WIDTH + 8}px - max(0px, (100% - ${MESSAGE_COLUMN_WIDTH}px) / 2)))`;
@@ -78,6 +90,64 @@ const ChatMessages = ({
     bottom_viewport_inset: safeBottomViewportInset,
     max_mounted_count: maxMountedCount,
   });
+
+  /* #592: a search result opened this chat at one message. Once that
+     message is in the list, bring it to the middle of the view and flash it
+     once. */
+  const focusRequest = useMessageFocusRequest();
+  const reducedMotion = useReducedMotion();
+  const chatOpenedAtRef = useRef({ chatId, at: Date.now() });
+  if (chatOpenedAtRef.current.chatId !== chatId) {
+    chatOpenedAtRef.current = { chatId, at: Date.now() };
+  }
+  /* The landing runs on timers of its own: a list that changes meanwhile
+     (the chat loading, a stream) must not cancel it. */
+  const focusLatestRef = useRef(null);
+  focusLatestRef.current = { messages, scrollToMessageIndex, isDark, reducedMotion };
+  const focusHandledRef = useRef(0);
+  const focusTimersRef = useRef({ timer: 0, frame: 0 });
+  useEffect(() => {
+    const timers = focusTimersRef.current;
+    return () => {
+      clearTimeout(timers.timer);
+      cancelAnimationFrame(timers.frame);
+    };
+  }, []);
+  useEffect(() => {
+    const request = focusRequest;
+    if (request?.scope !== "chat" || request.chatId !== chatId) return;
+    if (request.nonce === focusHandledRef.current) return;
+    const findIndex = (list) => list.findIndex((message) => message?.id === request.messageId);
+    if (findIndex(messages) < 0) return; // not loaded yet: wait for the list
+    focusHandledRef.current = request.nonce;
+    const timers = focusTimersRef.current;
+    clearTimeout(timers.timer);
+    cancelAnimationFrame(timers.frame);
+    const wait = Math.max(0, FOCUS_SETTLE_MS - (Date.now() - chatOpenedAtRef.current.at));
+    timers.timer = setTimeout(() => {
+      clearMessageFocus(request.nonce);
+      const latest = focusLatestRef.current;
+      const index = findIndex(latest.messages);
+      if (index < 0) return;
+      latest.scrollToMessageIndex(index, "auto", { align: "center" });
+      if (latest.reducedMotion) return;
+      let frames = 0;
+      const flash = () => {
+        const host = messagesRef.current;
+        const node = host
+          ? Array.from(host.querySelectorAll("[data-message-id]")).find(
+              (el) => el.getAttribute("data-message-id") === request.messageId,
+            )
+          : null;
+        if (node) {
+          flashMessageNode(node, { isDark: latest.isDark, radius: DETAIL_RADIUS });
+        } else if ((frames += 1) < FOCUS_FLASH_FRAMES) {
+          timers.frame = requestAnimationFrame(flash);
+        }
+      };
+      timers.frame = requestAnimationFrame(flash);
+    }, wait);
+  }, [focusRequest, chatId, messages, messagesRef]);
 
   /* #561: the composer → bubble send morph glides this column with a
      transform; it never touches the scroll state above. */
