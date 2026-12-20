@@ -19,6 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const { checkBootstrap } = require("./validate");
 const { hostConfigFor } = require("./config");
+const { ensurePrivateDir, openPrivateLog, writePrivateFile } = require("./private_files");
 
 const BOOT_TIMEOUT_MS = 60000;
 const STOP_GRACE_MS = 20000;
@@ -47,9 +48,11 @@ const lastStartError = (logFile, readFile) => {
 const createHostProcess = (config, deps = {}) => {
   const spawn = deps.spawn || childProcess.spawn;
   const readFile = deps.readFile || fs.readFileSync;
-  const writeFile = deps.writeFile || fs.writeFileSync;
-  const mkdir = deps.mkdir || ((dir) => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }));
-  const openLog = deps.openLog || ((file) => fs.openSync(file, "a", 0o600));
+  // The profile root, host-config.json (it carries the provider key) and the
+  // log are made private every time, not only when created.
+  const writeFile = deps.writeFile || ((file, data) => writePrivateFile(file, data));
+  const mkdir = deps.mkdir || ((dir) => ensurePrivateDir(dir));
+  const openLog = deps.openLog || ((file) => openPrivateLog(file));
   let state = { phase: "stopped", child: null, boot: null, starting: null };
   let instance = 0;
   const exitListeners = new Set();
@@ -74,11 +77,18 @@ const createHostProcess = (config, deps = {}) => {
         return;
       }
       const root = config.profile_root;
-      mkdir(root);
       const cfgPath = path.join(root, "host-config.json");
-      writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
       const logFile = path.join(root, "host.stderr.log");
-      const log = openLog(logFile);
+      let log;
+      try {
+        mkdir(root);
+        writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
+        log = openLog(logFile);
+      } catch (error) {
+        reject(error && error.code === "goose_dev_profile_unsafe" ? error
+          : refusal("goose_dev_profile_unsafe", "The Goose dev profile could not be prepared privately"));
+        return;
+      }
       // Minimal environment: the Host sets up Goose's and the workers' own.
       const child = spawn(config.host_binary, ["--dev-goose", cfgPath], {
         stdio: ["ignore", "pipe", log],

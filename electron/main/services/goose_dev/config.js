@@ -14,6 +14,7 @@
 // experiment is offline (D3 is not authorized).
 
 const fs = require("fs");
+const { privateConfigProblem } = require("./private_files");
 const os = require("os");
 const path = require("path");
 
@@ -101,11 +102,14 @@ const checkDevConfig = (value) => {
  * Read the dev switch. Never throws; any problem leaves dev mode off with a
  * reason that names no secret.
  */
-const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readFile = fs.readFileSync } = {}) => {
+const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readFile = fs.readFileSync, lstatFile = fs.lstatSync } = {}) => {
   if (env[ENV_SWITCH] !== "1") return { enabled: false, reason: "switch_off" };
   const file = defaultConfigPath(homeDir);
   let parsed;
   try {
+    // It holds the provider key: a regular file of this user, 0600 or tighter.
+    const problem = privateConfigProblem(lstatFile(file));
+    if (problem) return { enabled: false, reason: problem };
     parsed = JSON.parse(readFile(file, "utf8"));
   } catch (error) {
     return { enabled: false, reason: error && error.code === "ENOENT" ? "config_missing" : "config_unreadable" };

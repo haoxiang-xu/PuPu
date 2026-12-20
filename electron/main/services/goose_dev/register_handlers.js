@@ -13,41 +13,56 @@ const GOOSE_DEV_INVOKE_CHANNELS = Object.freeze([
   CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG,
 ]);
 
-const envelope = async (operation, fn) => {
+const invalidSender = () => Object.assign(new Error("Goose dev requests come only from PuPu's main window"), {
+  code: "goose_dev_invalid_sender",
+});
+
+const envelope = async (operation, fn, redact = (v) => v) => {
   try {
-    return { ok: true, value: await fn() };
+    return { ok: true, value: redact(await fn()) };
   } catch (error) {
     const code = error && typeof error.code === "string" && /^[a-z0-9_]{1,80}$/.test(error.code) ? error.code : "goose_dev_failed";
     if (code !== "goose_dev_disabled") console.warn(`[goose-dev] ${operation} failed:`, code);
     return {
       ok: false,
       code,
-      message: error && typeof error.message === "string" ? error.message.slice(0, 300) : "Goose dev request failed",
+      message: error && typeof error.message === "string" ? redact(error.message).slice(0, 300) : "Goose dev request failed",
       // A start whose outcome is unknown names the run to read (Main owns it).
       ...(error && typeof error.run_id === "string" && /^run-[a-f0-9]{24}$/.test(error.run_id) ? { run_id: error.run_id } : {}),
     };
   }
 };
 
-const registerGooseDevHandlers = ({ ipcMain, gooseDevService, readRuntimeToolCatalog }) => {
-  if (!ipcMain || !gooseDevService) throw new Error("registerGooseDevHandlers: missing dependencies");
-  ipcMain.handle(CHANNELS.GOOSE_DEV.STATUS, () => envelope("status", () => gooseDevService.status()));
-  ipcMain.handle(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, (_event, command) =>
-    envelope("start", () => gooseDevService.startBuilderRun(command)));
-  ipcMain.handle(CHANNELS.GOOSE_DEV.POLL, (_event, command) => envelope("poll", () => gooseDevService.poll(command)));
-  ipcMain.handle(CHANNELS.GOOSE_DEV.RESPOND, (_event, command) =>
-    envelope("respond", () => gooseDevService.respond(command)));
-  ipcMain.handle(CHANNELS.GOOSE_DEV.CANCEL, (_event, command) => envelope("cancel", () => gooseDevService.cancel(command)));
+/**
+ * isTrustedSender(event): true only for PuPu's main window and its main
+ * frame (the same rule as the openbox-offline channels). Every handler
+ * checks it before the service is touched; without it nothing is served.
+ */
+const registerGooseDevHandlers = ({ ipcMain, gooseDevService, readRuntimeToolCatalog, isTrustedSender }) => {
+  if (!ipcMain || !gooseDevService || typeof isTrustedSender !== "function") {
+    throw new Error("registerGooseDevHandlers: missing dependencies");
+  }
+  const redact = typeof gooseDevService.redact === "function" ? gooseDevService.redact : (v) => v;
+  const handle = (channel, operation, fn) =>
+    ipcMain.handle(channel, (event, command) =>
+      envelope(operation, () => {
+        if (!isTrustedSender(event)) throw invalidSender();
+        return fn(command);
+      }, redact));
+  handle(CHANNELS.GOOSE_DEV.STATUS, "status", () => gooseDevService.status());
+  handle(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, "start", (command) => gooseDevService.startBuilderRun(command));
+  handle(CHANNELS.GOOSE_DEV.POLL, "poll", (command) => gooseDevService.poll(command));
+  handle(CHANNELS.GOOSE_DEV.RESPOND, "respond", (command) => gooseDevService.respond(command));
+  handle(CHANNELS.GOOSE_DEV.CANCEL, "cancel", (command) => gooseDevService.cancel(command));
   // The Builder's tool library while dev mode is on: the runtime's tool
   // catalog (the one the Builder reads) with OpenBox's dev toolkit, the
   // reserved ID `openbox.dev` taken from nothing else. Refused
   // (goose_dev_disabled) while off, and the Builder then reads the runtime
   // catalog itself, unchanged.
-  ipcMain.handle(CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG, () =>
-    envelope("builder_toolkit_catalog", async () => {
-      gooseDevService.requireEnabled();
-      return gooseDevService.builderToolkitCatalog(await readRuntimeToolCatalog());
-    }));
+  handle(CHANNELS.GOOSE_DEV.BUILDER_TOOLKIT_CATALOG, "builder_toolkit_catalog", async () => {
+    gooseDevService.requireEnabled();
+    return gooseDevService.builderToolkitCatalog(await readRuntimeToolCatalog());
+  });
 };
 
 module.exports = { GOOSE_DEV_INVOKE_CHANNELS, registerGooseDevHandlers };

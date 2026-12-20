@@ -9,6 +9,7 @@
 // artifact (`goose_digest_mismatch`). The Skeleton store itself is not changed.
 
 const fs = require("fs");
+const { ensurePrivateDir } = require("./private_files");
 const path = require("path");
 
 const SCHEMA = "pupu.goose_dev.engine_binding.v1";
@@ -38,7 +39,7 @@ const createBindingStore = (root, { gooseBinarySha256 }, deps = {}) => {
   const readFile = deps.readFile || fs.readFileSync;
   const writeFile = deps.writeFile || fs.writeFileSync;
   const rename = deps.rename || fs.renameSync;
-  const mkdir = deps.mkdir || ((dir) => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }));
+  const mkdir = deps.mkdir || ((dir) => { ensurePrivateDir(root); ensurePrivateDir(dir); });
   const dir = path.join(root, "engine_bindings");
   const fileFor = (resourceId) => {
     if (!ID.test(resourceId)) throw Object.assign(new Error("invalid resource id"), { code: "goose_dev_invalid_request" });

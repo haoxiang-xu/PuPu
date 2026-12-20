@@ -196,6 +196,12 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
       ipcMain,
       gooseDevService,
       readRuntimeToolCatalog: () => unchainService.getMisoToolModalCatalogPayload(),
+      // Only PuPu's main window, main frame (as the openbox-offline channels).
+      isTrustedSender: (event) => {
+        const window = windowService.getMainWindow();
+        return Boolean(window && event && event.sender === window.webContents &&
+          event.senderFrame === window.webContents.mainFrame);
+      },
     });
   }
 

@@ -15,11 +15,13 @@
 // The Host's dev-API token and endpoint never leave Main.
 
 const crypto = require("crypto");
+const os = require("os");
 const path = require("path");
 const { DEV_PROFILE_ID, readDevSwitch } = require("./config");
 const { createHostProcess } = require("./host_process");
 const { createBindingStore } = require("./bindings");
 const { checkCapabilities, checkRun } = require("./validate");
+const { createRedactor } = require("./redact");
 
 const TERMINAL = new Set(["completed", "failed", "cancelled", "refused", "outcome_unknown"]);
 
@@ -27,6 +29,17 @@ const ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/;
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_INPUT_BYTES = 65536;
 const EXIT_NOTICE_WAIT_MS = 2000;
+
+// Start refusals the Host gives before it admits anything (OpenBox
+// devapi.rs `start`): 401 from the authorization guard (no body) and 422
+// `invalid_request` from the body checks, both ahead of the run table.
+// Only these release the run ID. Every other answer (409 run_exists, 404,
+// any 5xx, an unknown code) may come after admission, so the run stays
+// owned under its original ID and is read back, never started again.
+const preAdmissionRefusal = (error) =>
+  error.hostRefused === true &&
+  ((error.httpStatus === 401 && error.code === "goose_dev_host_http_401") ||
+    (error.httpStatus === 422 && error.code === "goose_dev_host_invalid_request"));
 
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const closed = (v, keys) =>
@@ -55,7 +68,9 @@ const createGooseDevService = (deps = {}) => {
       : `The OpenBox Host exited (${info.signal ? `signal ${info.signal}` : `code ${info.code}`})`;
     return {
       code: "goose_dev_host_lost",
-      message: `${how} while this run was in progress. Goose was stopped with it, so the result is unknown: ` +
+      // Nobody saw Goose exit: its process state is recorded as unknown, and
+      // the text says no more than that.
+      message: `${how} while this run was in progress. PuPu could not confirm whether Goose stopped, so the result is unknown: ` +
         "the run may or may not have finished, and a tool may or may not have taken effect. " +
         "Check the dev workspace before running again.",
       detail: info.reason ? `${info.reason} (log: ${info.log})` : `log: ${info.log}`,
@@ -154,7 +169,10 @@ const createGooseDevService = (deps = {}) => {
         /* no or non-JSON body: fall back to the status */
       }
       const code = refused || `http_${response.status}`;
-      throw Object.assign(refuse(`goose_dev_host_${code}`, `Goose dev Host refused the request (${code})`), { hostRefused: true });
+      throw Object.assign(refuse(`goose_dev_host_${code}`, `Goose dev Host refused the request (${code})`), {
+        hostRefused: true,
+        httpStatus: response.status,
+      });
     }
     let value;
     try {
@@ -273,12 +291,13 @@ const createGooseDevService = (deps = {}) => {
         return r;
       });
     } catch (error) {
-      if (error.hostRefused) {
-        runs.delete(runId); // the Host answered and refused: nothing was started
+      if (preAdmissionRefusal(error)) {
+        runs.delete(runId); // refused before admission: nothing was started
         throw error;
       }
-      // No reply, a cut-off reply or an invalid one: the Host may have
-      // accepted the run. Keep it owned and hand back its ID to read.
+      // No reply, a cut-off or invalid reply, or a refusal that may come
+      // after admission: the Host may have accepted the run. Keep it owned
+      // and hand back its ID to read.
       throw Object.assign(refuse("goose_dev_start_unconfirmed",
         "The Host may have started this run; read it before starting another"), { run_id: runId });
     }
@@ -432,9 +451,19 @@ const createGooseDevService = (deps = {}) => {
   /** App quit (will-quit does not await): SIGTERM the Host now. */
   const shutdownNow = () => (host ? host.signalStop() : "not_running");
 
+  // Every value and message bound for the renderer goes through this.
+  const redactor = createRedactor({
+    homeDir: deps.homeDir === undefined ? os.homedir() : deps.homeDir,
+    secrets: () => {
+      const provider = devSwitch.config && devSwitch.config.provider;
+      return [provider && provider.api_key, host && host.token()];
+    },
+  });
+
   return {
     enabled,
     requireEnabled,
+    redact: redactor.deep,
     builderToolkitCatalog,
     status,
     startBuilderRun,
