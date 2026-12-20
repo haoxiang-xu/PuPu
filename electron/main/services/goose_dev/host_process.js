@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const { checkBootstrap } = require("./validate");
 const { hostConfigFor } = require("./config");
-const { ensurePrivateDir, openPrivateLog, writePrivateFile } = require("./private_files");
+const { checkPrivateFile, ensurePrivateDir, openPrivateLog, readPrivateFile, writePrivateFile } = require("./private_files");
 
 const BOOT_TIMEOUT_MS = 60000;
 const STOP_GRACE_MS = 20000;
@@ -51,6 +51,14 @@ const createHostProcess = (config, deps = {}) => {
   // The profile root, host-config.json (it carries the provider key) and the
   // log are made private every time, not only when created.
   const writeFile = deps.writeFile || ((file, data) => writePrivateFile(file, data));
+  // Right before the Host is given the config path: still the file written.
+  const checkHandoff = deps.checkHandoff || ((file, identity) => checkPrivateFile(file, identity));
+  // The log tail is read the same guarded way (never through a link or a FIFO).
+  const readLog = deps.readLog || ((file) => {
+    const read = readPrivateFile(file);
+    if (read.problem) throw new Error(read.problem);
+    return read.text;
+  });
   const mkdir = deps.mkdir || ((dir) => ensurePrivateDir(dir));
   const openLog = deps.openLog || ((file) => openPrivateLog(file));
   let state = { phase: "stopped", child: null, boot: null, starting: null };
@@ -82,9 +90,13 @@ const createHostProcess = (config, deps = {}) => {
       let log;
       try {
         mkdir(root);
-        writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
+        const written = writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
         log = openLog(logFile);
+        checkHandoff(cfgPath, written);
       } catch (error) {
+        if (log !== undefined) {
+          try { (deps.closeLog || fs.closeSync)(log); } catch { /* already closed */ }
+        }
         reject(error && error.code === "goose_dev_profile_unsafe" ? error
           : refusal("goose_dev_profile_unsafe", "The Goose dev profile could not be prepared privately"));
         return;
@@ -132,7 +144,7 @@ const createHostProcess = (config, deps = {}) => {
       });
       child.on("error", () => done(refusal("goose_dev_host_unavailable", "OpenBox Host could not be started")));
       child.on("exit", (code, signal) => {
-        const reason = lastStartError(logFile, readFile);
+        const reason = lastStartError(logFile, readLog);
         done(refusal("goose_dev_host_unavailable",
           reason ? `OpenBox Host stopped during start: ${reason} (log: ${logFile})` : `OpenBox Host exited during start (log: ${logFile})`));
         const stopping = state.child === child && state.phase === "stopping";

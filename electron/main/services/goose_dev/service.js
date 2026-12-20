@@ -38,16 +38,13 @@ const EXIT_NOTICE_WAIT_MS = 2000;
 // answer (another status, a 401 with a body, a 422 with more fields or
 // another code, 409 run_exists, 404, a 5xx) may come after admission, so the
 // run stays owned under its original ID and is read back, never resent.
+const INVALID_REQUEST_BODY = '{"refused":"invalid_request"}';
 const preAdmissionRefusal = (error) => {
   if (error.hostRefused !== true || typeof error.rawBody !== "string") return false;
   if (error.httpStatus === 401) return error.rawBody === "";
-  if (error.httpStatus !== 422) return false;
-  try {
-    const body = JSON.parse(error.rawBody);
-    return isRecord(body) && Object.keys(body).length === 1 && body.refused === "invalid_request";
-  } catch {
-    return false;
-  }
+  // The exact bytes axum's Json writes for bad(422, "invalid_request"); no
+  // parsing, so duplicate keys, whitespace or extra fields never match.
+  return error.httpStatus === 422 && error.rawBody === INVALID_REQUEST_BODY;
 };
 
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -288,12 +285,14 @@ const createGooseDevService = (deps = {}) => {
     const instance = h.instance();
     // Owned before dispatch: if the reply is lost, this run can still be read
     // and stopped by its original ID, and no replacement start is sent.
-    const own = { run_id: runId, resource_id: resource.id, request_id: command.request_id, attempt_id: undefined, instance, last: null, lost: null };
+    // The run is pinned to the Host instance and dev session it was sent to:
+    // every reply for it, early or late, is checked against those.
+    const own = { run_id: runId, resource_id: resource.id, request_id: command.request_id, attempt_id: undefined, instance, session_id: sessionId, last: null, lost: null };
     runs.set(runId, own);
     const sent = (async () => post("start", {
       schema: "openbox.goose_dev.start.v1",
       profile_id: DEV_PROFILE_ID,
-      session_id: sessionId,
+      session_id: own.session_id,
       run_id: runId,
       request_id: command.request_id,
       workspace_root: devSwitch.config.workspace_root,
@@ -308,13 +307,9 @@ const createGooseDevService = (deps = {}) => {
     }, h))();
     let run;
     try {
-      run = await viaHost(own, h, async () => {
-        const reply = await sent;
-        const r = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: command.request_id });
-        own.attempt_id = r.attempt_id;
-        own.last = r;
-        return r;
-      });
+      // The start reply goes through the same arbitration as every later
+      // reply: it never overrides a state Main already holds for this run.
+      run = await viaHost(own, h, async () => settle(own, runId, await sent));
     } catch (error) {
       if (preAdmissionRefusal(error)) {
         runs.delete(runId); // refused before admission: nothing was started
@@ -351,13 +346,21 @@ const createGooseDevService = (deps = {}) => {
     return host;
   };
 
+  /**
+   * The one place a Host reply for a run is accepted (start, poll, answer,
+   * Stop). It is checked against the session and Host the run was pinned to
+   * (not the current ones, which may belong to a newer Host). A reply never
+   * moves a run back: once its Host is known lost, or the run is terminal,
+   * a reply that arrives later is not applied, and a run past "starting"
+   * does not return to it.
+   */
   const settle = (own, runId, reply) => {
-    const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: own.request_id, attempt_id: own.attempt_id });
-    // A late reply never moves a run back: once its Host is known lost, or
-    // the run reached a terminal state, a reply that arrives after (a slow
-    // poll or Stop sent earlier) is not applied.
     if (own.lost) return lostRun(own);
-    if (ended(own) && !TERMINAL.has(run.status)) return own.last;
+    const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: own.session_id, run_id: runId, request_id: own.request_id, attempt_id: own.attempt_id });
+    if (own.last !== null) {
+      if (ended(own)) return own.last;
+      if (run.status === "starting" && own.last.status !== "starting") return own.last;
+    }
     own.attempt_id = run.attempt_id;
     own.last = run;
     return run;
@@ -422,7 +425,7 @@ const createGooseDevService = (deps = {}) => {
     const h = runHost(own);
     if (!h) return afterHost(own);
     return viaHost(own, h, async (live) =>
-      settle(own, command.run_id, await post("poll", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, live)));
+      settle(own, command.run_id, await post("poll", { profile_id: DEV_PROFILE_ID, session_id: own.session_id, run_id: command.run_id }, live)));
   };
 
   const respond = async (command) => {
@@ -449,7 +452,7 @@ const createGooseDevService = (deps = {}) => {
     return viaHost(own, h, async (live) => settle(own, command.run_id, await post("respond", {
       schema: "openbox.goose_dev.respond.v1",
       profile_id: DEV_PROFILE_ID,
-      session_id: sessionId,
+      session_id: own.session_id,
       run_id: command.run_id,
       attempt_id: own.attempt_id,
       interaction_id: command.interaction_id,
@@ -473,7 +476,7 @@ const createGooseDevService = (deps = {}) => {
     const h = runHost(own);
     if (!h) return afterHost(own); // nothing left to stop: that Host and its Goose are gone
     return viaHost(own, h, async (live) =>
-      settle(own, command.run_id, await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: command.run_id }, live)));
+      settle(own, command.run_id, await post("cancel", { profile_id: DEV_PROFILE_ID, session_id: own.session_id, run_id: command.run_id }, live)));
   };
 
   /** Orderly Host stop (awaitable). A no-op when dev mode is off or never used. */

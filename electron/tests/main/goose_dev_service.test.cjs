@@ -469,7 +469,9 @@ describe("goose dev service when the Host exits during a run", () => {
     for (const [status, raw] of [[500, ""], [502, "bad gateway"], [409, JSON.stringify({ refused: "run_exists" })],
       [404, JSON.stringify({ refused: "unknown_run" })], [422, JSON.stringify({ refused: "run_busy" })], [401, JSON.stringify({ refused: "x" })],
       [401, "{}"], [401, " "], [422, JSON.stringify({ refused: "invalid_request", detail: "x" })], [422, ""], [422, "invalid_request"],
-      [400, JSON.stringify({ refused: "invalid_request" })]]) {
+      [400, JSON.stringify({ refused: "invalid_request" })],
+      [422, '{"refused":"run_busy","refused":"invalid_request"}'], [422, '{ "refused": "invalid_request" }'],
+      [422, '{"refused":"invalid_request"}\n']]) {
       let first = null;
       const { service, requests } = lifecycle({
         capabilities: () => samples.capabilities[0],
@@ -501,6 +503,49 @@ describe("goose dev service when the Host exits during a run", () => {
       expect(next.run_id).not.toBe(first);
       expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
     }
+  });
+
+  test("S4-CO-03: a late reply for a run of a replaced Host is checked against that run's own session, not the new one", async () => {
+    let releaseSlowPoll = null;
+    let slow = false;
+    const sessions = [];
+    const { service, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => { sessions.push(body.session_id); return asRun(running, body); },
+      poll: (body) => (slow ? new Promise((resolve) => { releaseSlowPoll = () => resolve(asRun(running, body)); }) : asRun(running, body)),
+      cancel: (body) => asRun({ ...running, status: "cancelled" }, body),
+    }, resource);
+    const first = await service.startBuilderRun(startCmd);
+    slow = true;
+    const late = service.poll({ run_id: first.run_id });
+    await new Promise((r) => setTimeout(r, 10));
+    slow = false;
+    await expect(service.cancel({ run_id: first.run_id })).resolves.toMatchObject({ status: "cancelled" });
+    exit(); // the first Host goes away; the next run starts a new Host and session
+    const second = await service.startBuilderRun({ ...startCmd, request_id: "req-2" });
+    expect(sessions[1]).not.toBe(sessions[0]);
+    expect(second.session_id).toBe(sessions[1]);
+    releaseSlowPoll(); // the first Host's late reply, in the first session
+    await expect(late).resolves.toMatchObject({ run_id: first.run_id, session_id: sessions[0], status: "cancelled" });
+    await expect(service.poll({ run_id: first.run_id })).resolves.toMatchObject({ status: "cancelled" });
+  });
+
+  test("S4-CO-03: a start reply arriving after its run ID was read as terminal does not overwrite it", async () => {
+    let releaseStart = null;
+    let startedId = null;
+    const done = samples.runs.find((r) => r.status === "completed");
+    const { service } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      // The start reply (non-terminal) for the same attempt, answered late.
+      start: (body) => { startedId = body.run_id; return new Promise((resolve) => { releaseStart = () => resolve(asRun({ ...running, attempt_id: done.attempt_id }, body)); }); },
+      poll: (body) => asRun(done, body),
+    }, resource);
+    const starting = service.startBuilderRun(startCmd);
+    while (!startedId) await new Promise((r) => setTimeout(r, 5));
+    await expect(service.poll({ run_id: startedId })).resolves.toMatchObject({ status: "completed" });
+    releaseStart();
+    await expect(starting).resolves.toMatchObject({ run_id: startedId, status: "completed" });
+    await expect(service.poll({ run_id: startedId })).resolves.toMatchObject({ status: "completed" });
   });
 
   test("S4-CO-03: a late non-terminal reply never overwrites a terminal state or a lost Host", async () => {
@@ -731,6 +776,7 @@ describe("goose dev Host start failure", () => {
     const host = createHostProcess(config, {
       spawn: () => child,
       readFile: (f) => (f === config.host_binary ? binary : log),
+      readLog: () => log,
       writeFile: () => {},
       mkdir: () => {},
       openLog: () => 99,
@@ -763,6 +809,7 @@ describe("goose dev Host process exit", () => {
         return child;
       },
       readFile: (f) => (f === config.host_binary ? binary : "Error: boom\n"),
+      readLog: () => "Error: boom\n",
       writeFile: () => {},
       mkdir: () => {},
       openLog: () => 99,
@@ -921,17 +968,78 @@ describe("goose dev error messages over IPC (S4-SEC-03)", () => {
   });
 });
 
-describe("goose dev redaction keeps identifiers (S4-SEC-03)", () => {
-  test("run, attempt and interaction IDs and digests cross unchanged, so a redacted poll can still be answered", () => {
+describe("goose dev redaction by protocol path (S4-SEC-03)", () => {
+  test("only the checked run identifiers cross unchanged; nested free fields, approval arguments included, are redacted", () => {
     const { createRedactor } = require("../../main/services/goose_dev/redact");
     const waiting = clone(samples.runs.find((r) => r.status === "waiting" && r.pending));
-    const r = createRedactor({ homeDir: "/h", secrets: () => [waiting.run_id, waiting.pending.interaction_id] });
+    const key = "sk-marker-key-1234";
+    waiting.pending.arguments = { path: "/h/secret/file", nested: { run_id: key, interaction_id: "/h/x", deep: [key] } };
+    waiting.messages = [{ role: "assistant", text: `using ${key} in /h/work` }];
+    const r = createRedactor({ homeDir: "/h", secrets: () => [key, waiting.run_id, waiting.pending.interaction_id] });
     const out = r.deep(waiting);
     expect(out.run_id).toBe(waiting.run_id);
     expect(out.attempt_id).toBe(waiting.attempt_id);
+    expect(out.session_id).toBe(waiting.session_id);
     expect(out.pending.interaction_id).toBe(waiting.pending.interaction_id);
     expect(out.pending.arguments_sha256).toBe(waiting.pending.arguments_sha256);
+    // Keys that only look like identifiers, inside free data, are text.
+    expect(out.pending.arguments).toEqual({ path: "~/secret/file", nested: { run_id: "[redacted]", interaction_id: "~/x", deep: ["[redacted]"] } });
+    expect(out.messages[0].text).toBe("using [redacted] in ~/work");
     expect(() => checkRun(out)).not.toThrow();
+  });
+});
+
+describe("goose dev Poll → Respond / Stop round trip over IPC (S4-SEC-03)", () => {
+  test("the renderer answers and stops with the redacted values it was given; the Host gets the right identifiers", async () => {
+    const homeDir = "/Users/marker-home";
+    const key = "sk-provider-marker-999";
+    const config = { ...devConfig(), provider: { ...devConfig().provider, api_key: key } };
+    const waiting = clone(samples.runs.find((r) => r.status === "waiting" && r.pending));
+    waiting.pending.arguments = { path: `${homeDir}/notes.txt`, token: key };
+    const sent = [];
+    const handlers = new Map();
+    const as = (template, body) => ({ ...clone(template), profile_id: body.profile_id, session_id: body.session_id, run_id: body.run_id, request_id: body.request_id || "r1" });
+    const service = createGooseDevService({
+      homeDir,
+      readSwitch: () => ({ enabled: true, config }),
+      createHost: () => ({
+        start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), instance: () => 1,
+        boot: () => ({ recovered_unknown: [] }), onExit: () => {}, signalStop: () => "signalled", stop: async () => "exited",
+      }),
+      createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
+      readSkeletonResource: async () => ({ id: "a1", kind: "agent", edit_token: "e", draft_digest: "b".repeat(64), document: {} }),
+      fetchImpl: async (url, init) => {
+        const route = url.split("/").pop();
+        const body = JSON.parse(init.body);
+        sent.push({ route, body });
+        const reply = route === "capabilities" ? samples.capabilities[0]
+          : route === "cancel" ? as({ ...samples.runs.find((r) => r.status === "running"), status: "cancelled", attempt_id: waiting.attempt_id }, body)
+            : as(waiting, body);
+        return withJson({ ok: true, status: 200, text: async () => JSON.stringify(reply) });
+      },
+    });
+    registerGooseDevHandlers({
+      ipcMain: { handle: (channel, fn) => handlers.set(channel, fn) },
+      gooseDevService: service,
+      readRuntimeToolCatalog: async () => ({ toolkits: [] }),
+      isTrustedSender: () => true,
+    });
+    const call = (channel, command) => handlers.get(channel)({}, command);
+    const started = await call(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, { resource_id: "a1", expected_edit_token: "e", request_id: "r1", inputs: {} });
+    expect(started.ok).toBe(true);
+    const polled = await call(CHANNELS.GOOSE_DEV.POLL, { run_id: started.value.run_id });
+    expect(polled.value.pending.arguments).toEqual({ path: "~/notes.txt", token: "[redacted]" });
+    expect(JSON.stringify(polled)).not.toContain(key);
+    expect(JSON.stringify(polled)).not.toContain(homeDir);
+    const answered = await call(CHANNELS.GOOSE_DEV.RESPOND, { run_id: polled.value.run_id, interaction_id: polled.value.pending.interaction_id, decision: "approve" });
+    expect(answered.ok).toBe(true);
+    const respond = sent.find((r) => r.route === "respond").body;
+    expect(respond.interaction_id).toBe(waiting.pending.interaction_id);
+    expect(respond.arguments_sha256).toBe(waiting.pending.arguments_sha256);
+    expect(respond.run_id).toBe(started.value.run_id);
+    const stopped = await call(CHANNELS.GOOSE_DEV.CANCEL, { run_id: polled.value.run_id });
+    expect(stopped).toMatchObject({ ok: true, value: { status: "cancelled", run_id: started.value.run_id } });
+    expect(sent.find((r) => r.route === "cancel").body.run_id).toBe(started.value.run_id);
   });
 });
 
@@ -940,6 +1048,47 @@ describe("goose dev private profile files (S4-SEC-02)", () => {
   const os = require("os");
   const { ensurePrivateDir, openPrivateLog, writePrivateFile } = require("../../main/services/goose_dev/private_files");
   const mode = (p) => fs.statSync(p).mode & 0o777;
+
+  test("the config handed to the Host must still be the file written: a swap before the hand-off refuses the start", async () => {
+    if (process.platform === "win32") return;
+    const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+    const crypto = require("crypto");
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-handoff-")));
+    try {
+      const binary = Buffer.from("host");
+      const config = { ...devConfig(), profile_root: path.join(base, "profile"), host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+      let spawned = 0;
+      const host = createHostProcess(config, {
+        spawn: () => { spawned += 1; throw new Error("must not spawn"); },
+        readFile: () => binary,
+        writeFile: (file, data) => {
+          const identity = writePrivateFile(file, data);
+          fs.renameSync(file, `${file}.moved`); // swapped after the write ...
+          fs.writeFileSync(file, "{}", { mode: 0o600 }); // ... for another file
+          return identity;
+        },
+      });
+      await expect(host.start()).rejects.toMatchObject({ code: "goose_dev_profile_unsafe" });
+      expect(spawned).toBe(0);
+      // A folder above the profile that becomes changeable by others before
+      // the hand-off also refuses it, even though the file is unchanged.
+      const config2 = { ...config, profile_root: path.join(base, "outer", "profile") };
+      const host2 = createHostProcess(config2, {
+        spawn: () => { spawned += 1; throw new Error("must not spawn"); },
+        readFile: () => binary,
+        writeFile: (file, data) => {
+          const identity = writePrivateFile(file, data);
+          fs.chmodSync(path.join(base, "outer"), 0o777);
+          return identity;
+        },
+      });
+      await expect(host2.start()).rejects.toMatchObject({ code: "goose_dev_profile_unsafe" });
+      expect(spawned).toBe(0);
+      fs.chmodSync(path.join(base, "outer"), 0o700);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
 
   test("paths that already exist with wider modes are made private; a symlinked folder is refused", () => {
     if (process.platform === "win32") return;
@@ -993,6 +1142,25 @@ describe("goose dev private profile files (S4-SEC-02)", () => {
       fs.symlinkSync(elsewhere, path.join(root, "engine_bindings"));
       expect(() => store(root, { gooseBinarySha256: SHA }).read("agent-1")).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
       expect(fs.readdirSync(base).filter((n) => n.endsWith(".tmp"))).toEqual([]);
+      // Non-regular files never block Main: a FIFO as log or as dev.json is refused at once.
+      const { execFileSync } = require("child_process");
+      const fifo = path.join(dir, "fifo.log");
+      execFileSync("mkfifo", [fifo]);
+      expect(() => openPrivateLog(fifo)).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      const { readPrivateFile } = require("../../main/services/goose_dev/private_files");
+      expect(readPrivateFile(fifo)).toEqual({ problem: "config_not_a_file" });
+      // A folder on the path that other users can change, or a user's link
+      // swapped in for a parent folder, is refused.
+      const open = path.join(base, "open");
+      fs.mkdirSync(path.join(open, "profile"), { recursive: true });
+      fs.chmodSync(open, 0o777);
+      expect(() => ensurePrivateDir(path.join(open, "profile"))).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      expect(() => writePrivateFile(path.join(open, "profile", "c.json"), "k")).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      fs.chmodSync(open, 0o700);
+      const parent = path.join(base, "parent");
+      fs.mkdirSync(path.join(base, "real-parent", "profile"), { recursive: true });
+      fs.symlinkSync(path.join(base, "real-parent"), parent);
+      expect(() => ensurePrivateDir(path.join(parent, "profile"))).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
     } finally {
       fs.rmSync(base, { recursive: true, force: true });
     }
