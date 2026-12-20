@@ -70,7 +70,7 @@ function WorkflowToolRow({ entry, index, identity, canEdit, canRemove, onSet, on
     </div>
     <div aria-hidden={!expanded} inert={!expanded} data-testid={`native-workflow-tool-body-${index}`}
       style={{ display: "grid", gridTemplateRows: expanded ? "1fr" : "0fr", opacity: expanded ? 1 : 0,
-        visibility: expanded ? "visible" : "hidden", minWidth: 0,
+        visibility: expanded ? undefined : "hidden", minWidth: 0,
         transition: reducedMotion ? "none"
           : `grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease, visibility 0s ${expanded ? "0s" : "200ms"}` }}>
     <div style={{ minHeight: 0, overflow: "hidden" }}>

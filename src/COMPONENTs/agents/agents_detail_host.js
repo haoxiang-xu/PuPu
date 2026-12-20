@@ -30,7 +30,7 @@ export default function AgentsDetailHost() {
         overflow: "hidden",
         zIndex: Z.APP_CHROME_TOP,
         pointerEvents: "none",
-        visibility: active ? "visible" : "hidden",
+        visibility: active ? undefined : "hidden",
       }}
     />
   );
