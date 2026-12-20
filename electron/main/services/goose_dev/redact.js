@@ -10,6 +10,7 @@
 // log on disk, which only the user reads.
 
 const MIN_SECRET = 8;
+const IDENTITY = /(^|_)id$|_sha256$|digest$|^schema$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 
@@ -25,12 +26,14 @@ const createRedactor = ({ homeDir = "", secrets = () => [] } = {}) => {
     }
     return out;
   };
-  const deep = (value) => {
-    if (typeof value === "string") return text(value);
-    if (Array.isArray(value)) return value.map(deep);
+  // Identifiers and digests are passed back to Main (poll, answer, Stop),
+  // so they cross unchanged; they are formats Main checks, never free text.
+  const deep = (value, key = "") => {
+    if (typeof value === "string") return IDENTITY.test(key) ? value : text(value);
+    if (Array.isArray(value)) return value.map((v) => deep(v, key));
     if (value !== null && typeof value === "object") {
       const out = {};
-      for (const [k, v] of Object.entries(value)) out[k] = deep(v);
+      for (const [k, v] of Object.entries(value)) out[k] = deep(v, k);
       return out;
     }
     return value;

@@ -31,15 +31,24 @@ const MAX_INPUT_BYTES = 65536;
 const EXIT_NOTICE_WAIT_MS = 2000;
 
 // Start refusals the Host gives before it admits anything (OpenBox
-// devapi.rs `start`): 401 from the authorization guard (no body) and 422
-// `invalid_request` from the body checks, both ahead of the run table.
-// Only these release the run ID. Every other answer (409 run_exists, 404,
-// any 5xx, an unknown code) may come after admission, so the run stays
-// owned under its original ID and is read back, never started again.
-const preAdmissionRefusal = (error) =>
-  error.hostRefused === true &&
-  ((error.httpStatus === 401 && error.code === "goose_dev_host_http_401") ||
-    (error.httpStatus === 422 && error.code === "goose_dev_host_invalid_request"));
+// devapi.rs `start`, `guard!` and `bad`): exactly a 401 with an empty body
+// from the authorization guard, and exactly a 422 whose body is the single
+// field {"refused":"invalid_request"} from the body checks, both ahead of the
+// run table. Only these two exact responses release the run ID. Any other
+// answer (another status, a 401 with a body, a 422 with more fields or
+// another code, 409 run_exists, 404, a 5xx) may come after admission, so the
+// run stays owned under its original ID and is read back, never resent.
+const preAdmissionRefusal = (error) => {
+  if (error.hostRefused !== true || typeof error.rawBody !== "string") return false;
+  if (error.httpStatus === 401) return error.rawBody === "";
+  if (error.httpStatus !== 422) return false;
+  try {
+    const body = JSON.parse(error.rawBody);
+    return isRecord(body) && Object.keys(body).length === 1 && body.refused === "invalid_request";
+  } catch {
+    return false;
+  }
+};
 
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 const closed = (v, keys) =>
@@ -61,6 +70,16 @@ const createGooseDevService = (deps = {}) => {
   let host = null;
   let sessionId = null;
   let sessionInstance = 0; // the Host instance sessionId belongs to
+  const usedTokens = new Set(); // every dev-API token Main used, for redaction
+  // Every value and message bound for the renderer goes through this.
+  const redactor = createRedactor({
+    homeDir: deps.homeDir === undefined ? os.homedir() : deps.homeDir,
+    secrets: () => {
+      const provider = devSwitch.config && devSwitch.config.provider;
+      return [provider && provider.api_key, host && host.token(), ...usedTokens];
+    },
+  });
+
 
   const hostLost = (info) => {
     const how = info.stopping
@@ -73,7 +92,8 @@ const createGooseDevService = (deps = {}) => {
       message: `${how} while this run was in progress. PuPu could not confirm whether Goose stopped, so the result is unknown: ` +
         "the run may or may not have finished, and a tool may or may not have taken effect. " +
         "Check the dev workspace before running again.",
-      detail: info.reason ? `${info.reason} (log: ${info.log})` : `log: ${info.log}`,
+      // Redacted when it is recorded, while Main still knows every token.
+      detail: redactor.text(info.reason ? `${info.reason} (log: ${info.log})` : `log: ${info.log}`),
     };
   };
 
@@ -122,6 +142,10 @@ const createGooseDevService = (deps = {}) => {
       });
     }
     await host.start();
+    // The production Host clears its token before it reports an exit, so
+    // every token Main has used is remembered for redaction.
+    const token = host.token();
+    if (typeof token === "string" && token) usedTokens.add(token);
     // One dev session per Host instance (the Host serves one session).
     if (sessionInstance !== host.instance()) {
       sessionId = randomId("pupu-dev");
@@ -172,6 +196,7 @@ const createGooseDevService = (deps = {}) => {
       throw Object.assign(refuse(`goose_dev_host_${code}`, `Goose dev Host refused the request (${code})`), {
         hostRefused: true,
         httpStatus: response.status,
+        rawBody: typeof text === "string" ? text : null,
       });
     }
     let value;
@@ -328,6 +353,11 @@ const createGooseDevService = (deps = {}) => {
 
   const settle = (own, runId, reply) => {
     const run = checkRun(reply, { profile_id: DEV_PROFILE_ID, session_id: sessionId, run_id: runId, request_id: own.request_id, attempt_id: own.attempt_id });
+    // A late reply never moves a run back: once its Host is known lost, or
+    // the run reached a terminal state, a reply that arrives after (a slow
+    // poll or Stop sent earlier) is not applied.
+    if (own.lost) return lostRun(own);
+    if (ended(own) && !TERMINAL.has(run.status)) return own.last;
     own.attempt_id = run.attempt_id;
     own.last = run;
     return run;
@@ -450,15 +480,6 @@ const createGooseDevService = (deps = {}) => {
   const shutdown = async () => (host ? host.stop() : "not_running");
   /** App quit (will-quit does not await): SIGTERM the Host now. */
   const shutdownNow = () => (host ? host.signalStop() : "not_running");
-
-  // Every value and message bound for the renderer goes through this.
-  const redactor = createRedactor({
-    homeDir: deps.homeDir === undefined ? os.homedir() : deps.homeDir,
-    secrets: () => {
-      const provider = devSwitch.config && devSwitch.config.provider;
-      return [provider && provider.api_key, host && host.token()];
-    },
-  });
 
   return {
     enabled,

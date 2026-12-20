@@ -77,37 +77,49 @@ describe("goose dev validators accept the actual Host's replies", () => {
 });
 
 describe("goose dev switch", () => {
-  const files = (map) => (file) => {
-    if (!(file in map)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
-    return map[file];
-  };
   const home = "/home/dev";
   const file = path.join(home, ".pupu", "goose-dev", "dev.json");
 
-  const privateFile = { isFile: () => true, uid: typeof process.getuid === "function" ? process.getuid() : 0, mode: 0o100600 };
-  const lstats = (map) => (f) => {
+  const configs = (map) => (f) => {
     if (!(f in map)) throw Object.assign(new Error("missing"), { code: "ENOENT" });
-    return map[f];
+    return { text: map[f] };
   };
   test("off unless PUPU_GOOSE_DEV=1 and a valid dev.json both exist", () => {
     const ok = JSON.stringify(devConfig());
-    const st = lstats({ [file]: privateFile });
-    expect(readDevSwitch({ env: {}, homeDir: home, readFile: files({ [file]: ok }) })).toEqual({ enabled: false, reason: "switch_off" });
-    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({}), lstatFile: lstats({}) }).enabled).toBe(false);
-    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({ [file]: "{" }), lstatFile: st }).enabled).toBe(false);
-    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({ [file]: ok }), lstatFile: st }).enabled).toBe(true);
+    expect(readDevSwitch({ env: {}, homeDir: home, readConfig: configs({ [file]: ok }) })).toEqual({ enabled: false, reason: "switch_off" });
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readConfig: configs({}) }).enabled).toBe(false);
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readConfig: configs({ [file]: "{" }) }).enabled).toBe(false);
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readConfig: configs({ [file]: ok }) }).enabled).toBe(true);
   });
 
-  test("S4-SEC-02: dev.json holds the provider key, so dev mode stays off unless it is a private regular file of this user", () => {
+  test("S4-SEC-02: dev.json holds the provider key, so it is read only from a private regular file of this user (real files)", () => {
     if (process.platform === "win32") return;
-    const ok = JSON.stringify(devConfig());
-    const read = (stat) => readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: home, readFile: files({ [file]: ok }), lstatFile: lstats({ [file]: stat }) });
-    expect(read(privateFile).enabled).toBe(true);
-    expect(read({ ...privateFile, mode: 0o100400 }).enabled).toBe(true);
-    expect(read({ ...privateFile, mode: 0o100644 })).toEqual({ enabled: false, reason: "config_permissions_too_open" });
-    expect(read({ ...privateFile, mode: 0o100620 })).toEqual({ enabled: false, reason: "config_permissions_too_open" });
-    expect(read({ ...privateFile, uid: privateFile.uid + 1 })).toEqual({ enabled: false, reason: "config_not_owned" });
-    expect(read({ ...privateFile, isFile: () => false })).toEqual({ enabled: false, reason: "config_not_a_file" });
+    const fs = require("fs");
+    const os = require("os");
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-cfg-"));
+    try {
+      const cfgDir = path.join(base, ".pupu", "goose-dev");
+      fs.mkdirSync(cfgDir, { recursive: true });
+      const cfg = path.join(cfgDir, "dev.json");
+      const read = () => readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: base });
+      fs.writeFileSync(cfg, JSON.stringify(devConfig()));
+      fs.chmodSync(cfg, 0o600);
+      expect(read().enabled).toBe(true);
+      fs.chmodSync(cfg, 0o644);
+      expect(read()).toEqual({ enabled: false, reason: "config_permissions_too_open" });
+      fs.chmodSync(cfg, 0o620);
+      expect(read()).toEqual({ enabled: false, reason: "config_permissions_too_open" });
+      fs.chmodSync(cfg, 0o600);
+      fs.linkSync(cfg, path.join(base, "second-name"));
+      expect(read()).toEqual({ enabled: false, reason: "config_not_a_file" });
+      fs.unlinkSync(path.join(base, "second-name"));
+      const real = path.join(base, "elsewhere.json");
+      fs.renameSync(cfg, real);
+      fs.symlinkSync(real, cfg);
+      expect(read()).toEqual({ enabled: false, reason: "config_is_a_link" });
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
   });
 
   test("the dev config admits only a loopback fixture provider and non-overlapping roots", () => {
@@ -257,7 +269,7 @@ describe("goose dev service when the Host exits during a run", () => {
     const host = {
       start: async () => { if (!running) { running = true; instance += 1; starts.push(instance); } return {}; },
       endpoint: () => (running ? "http://127.0.0.1:5555" : null),
-      token: () => "t".repeat(32),
+      token: () => (running ? "t".repeat(32) : null), // cleared before the exit notice, as in production
       instance: () => (running ? instance : 0),
       boot: () => (running ? { recovered_unknown: recovered } : null),
       onExit: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
@@ -279,7 +291,7 @@ describe("goose dev service when the Host exits during a run", () => {
         const route = url.split("/").pop();
         const body = JSON.parse(init.body);
         requests.push({ route, body });
-        const reply = replies[route](body); // a throw here is a failed connection
+        const reply = await replies[route](body); // a throw here is a failed connection; a promise is a slow answer
         if (reply && reply.__httpStatus) return withJson({ ok: false, status: reply.__httpStatus, text: async () => (reply.raw !== undefined ? reply.raw : JSON.stringify(reply.body)) });
         if (reply && reply.__bodyFails) return withJson({ ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } });
         if (reply && reply.__raw !== undefined) return withJson({ ok: true, status: 200, text: async () => reply.__raw });
@@ -455,7 +467,9 @@ describe("goose dev service when the Host exits during a run", () => {
 
   test("S4-CO-03: only a refusal known to precede admission releases the start; any other HTTP answer keeps the original run ID", async () => {
     for (const [status, raw] of [[500, ""], [502, "bad gateway"], [409, JSON.stringify({ refused: "run_exists" })],
-      [404, JSON.stringify({ refused: "unknown_run" })], [422, JSON.stringify({ refused: "run_busy" })], [401, JSON.stringify({ refused: "x" })]]) {
+      [404, JSON.stringify({ refused: "unknown_run" })], [422, JSON.stringify({ refused: "run_busy" })], [401, JSON.stringify({ refused: "x" })],
+      [401, "{}"], [401, " "], [422, JSON.stringify({ refused: "invalid_request", detail: "x" })], [422, ""], [422, "invalid_request"],
+      [400, JSON.stringify({ refused: "invalid_request" })]]) {
       let first = null;
       const { service, requests } = lifecycle({
         capabilities: () => samples.capabilities[0],
@@ -487,6 +501,40 @@ describe("goose dev service when the Host exits during a run", () => {
       expect(next.run_id).not.toBe(first);
       expect(requests.filter((r) => r.route === "start")).toHaveLength(2);
     }
+  });
+
+  test("S4-CO-03: a late non-terminal reply never overwrites a terminal state or a lost Host", async () => {
+    let releaseSlowPoll = null;
+    let slow = false;
+    const { service, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: (body) => (slow ? new Promise((resolve) => { releaseSlowPoll = () => resolve(asRun(running, body)); }) : asRun(running, body)),
+      cancel: (body) => asRun({ ...running, status: "cancelled" }, body),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    slow = true;
+    const late = service.poll({ run_id: run.run_id }); // sent before Stop, answered after it
+    await new Promise((r) => setTimeout(r, 10));
+    slow = false;
+    await expect(service.cancel({ run_id: run.run_id })).resolves.toMatchObject({ status: "cancelled" });
+    releaseSlowPoll();
+    await expect(late).resolves.toMatchObject({ status: "cancelled" });
+    await expect(service.poll({ run_id: run.run_id })).resolves.toMatchObject({ status: "cancelled" });
+
+    // The same with a Host that is lost while the slow reply is on its way.
+    const second = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: (body) => new Promise((resolve) => { releaseSlowPoll = () => resolve(asRun(running, body)); }),
+    }, resource);
+    const run2 = await second.service.startBuilderRun(startCmd);
+    const late2 = second.service.poll({ run_id: run2.run_id });
+    await new Promise((r) => setTimeout(r, 10));
+    second.exit();
+    releaseSlowPoll();
+    await expect(late2).resolves.toMatchObject({ status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost" } });
+    void exit;
   });
 
   test("S4-CO-01: a lost start reply whose Host then dies is outcome_unknown by its original ID", async () => {
@@ -653,8 +701,7 @@ describe("goose dev engine binding records", () => {
     const fsMap = new Map();
     const store = createBindingStore("/p", { gooseBinarySha256: SHA }, {
       readFile: (f) => { if (!fsMap.has(f)) throw new Error("missing"); return fsMap.get(f); },
-      writeFile: (f, data) => fsMap.set(f, data),
-      rename: (a, b) => { fsMap.set(b, fsMap.get(a)); fsMap.delete(a); },
+      writeAtomic: (f, data) => fsMap.set(f, data),
       mkdir: () => {},
     });
     const doc = { nodes: [{ type: "agent", config: { kernel: { profile: { provider: "openai" } } } }] };
@@ -812,7 +859,7 @@ describe("goose dev renderer-facing diagnostics (S4-SEC-03)", () => {
       createHost: () => ({
         start: async () => { if (!running) { running = true; instance += 1; } return {}; },
         endpoint: () => "http://127.0.0.1:5555",
-        token: () => token,
+        token: () => (running ? token : null), // production clears it before onExit
         instance: () => (running ? instance : 0),
         boot: () => ({ recovered_unknown: [] }),
         onExit: (fn) => listeners.add(fn),
@@ -874,6 +921,20 @@ describe("goose dev error messages over IPC (S4-SEC-03)", () => {
   });
 });
 
+describe("goose dev redaction keeps identifiers (S4-SEC-03)", () => {
+  test("run, attempt and interaction IDs and digests cross unchanged, so a redacted poll can still be answered", () => {
+    const { createRedactor } = require("../../main/services/goose_dev/redact");
+    const waiting = clone(samples.runs.find((r) => r.status === "waiting" && r.pending));
+    const r = createRedactor({ homeDir: "/h", secrets: () => [waiting.run_id, waiting.pending.interaction_id] });
+    const out = r.deep(waiting);
+    expect(out.run_id).toBe(waiting.run_id);
+    expect(out.attempt_id).toBe(waiting.attempt_id);
+    expect(out.pending.interaction_id).toBe(waiting.pending.interaction_id);
+    expect(out.pending.arguments_sha256).toBe(waiting.pending.arguments_sha256);
+    expect(() => checkRun(out)).not.toThrow();
+  });
+});
+
 describe("goose dev private profile files (S4-SEC-02)", () => {
   const fs = require("fs");
   const os = require("os");
@@ -903,8 +964,87 @@ describe("goose dev private profile files (S4-SEC-02)", () => {
       const link = path.join(base, "linked");
       fs.symlinkSync(dir, link);
       expect(() => ensurePrivateDir(link)).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      // A log that is a link to another file is refused, and the target keeps its mode.
+      const target = path.join(base, "victim.txt");
+      fs.writeFileSync(target, "x");
+      fs.chmodSync(target, 0o644);
+      const linkedLog = path.join(dir, "linked.log");
+      fs.symlinkSync(target, linkedLog);
+      expect(() => openPrivateLog(linkedLog)).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      expect(mode(target)).toBe(0o644);
+      // A hard-linked log is not a private file either.
+      const hard = path.join(dir, "hard.log");
+      fs.linkSync(target, hard);
+      expect(() => openPrivateLog(hard)).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      expect(mode(target)).toBe(0o644);
+      // Writing over a symlinked config replaces the link; the target is untouched.
+      const linkedCfg = path.join(dir, "linked-config.json");
+      fs.symlinkSync(target, linkedCfg);
+      writePrivateFile(linkedCfg, "secret");
+      expect(fs.lstatSync(linkedCfg).isSymbolicLink()).toBe(false);
+      expect(mode(linkedCfg)).toBe(0o600);
+      expect(fs.readFileSync(target, "utf8")).toBe("x");
+      // A binding store whose folder is a link to elsewhere is refused before any read.
+      const { createBindingStore: store } = require("../../main/services/goose_dev/bindings");
+      const elsewhere = path.join(base, "elsewhere");
+      fs.mkdirSync(elsewhere);
+      const root = path.join(base, "root2");
+      fs.mkdirSync(root, { mode: 0o700 });
+      fs.symlinkSync(elsewhere, path.join(root, "engine_bindings"));
+      expect(() => store(root, { gooseBinarySha256: SHA }).read("agent-1")).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      expect(fs.readdirSync(base).filter((n) => n.endsWith(".tmp"))).toEqual([]);
     } finally {
       fs.rmSync(base, { recursive: true, force: true });
     }
+  });
+});
+
+describe("goose dev IPC as wired by the production registerIpcHandlers (S4-SEC-01)", () => {
+  test("only PuPu's main window main frame reaches the service; another window, a subframe or no window is refused", async () => {
+    const { registerIpcHandlers } = require("../../main/ipc/register_handlers");
+    const handlers = new Map();
+    const calls = [];
+    const mainWindow = { webContents: { mainFrame: { name: "main" } } };
+    let current = mainWindow;
+    registerIpcHandlers({
+      ipcMain: { handle: (channel, fn) => handlers.set(channel, fn), on: () => {} },
+      app: { getVersion: () => "0.0.0" },
+      services: {
+        windowService: { getMainWindow: () => current },
+        updateService: {},
+        ollamaService: {},
+        unchainService: { getMisoToolModalCatalogPayload: async () => ({ toolkits: [] }) },
+        runtimeService: {},
+        screenshotService: {},
+        chatStorageService: {},
+        settingsStorageService: {},
+        memoryVaultService: {},
+        bootReadinessService: { getReadiness: () => ({}), subscribe: () => () => {} },
+        gooseDevService: {
+          redact: (v) => v,
+          status: async () => { calls.push("status"); return { enabled: false, reason: "switch_off" }; },
+          poll: async () => { calls.push("poll"); return {}; },
+        },
+      },
+    });
+    const status = handlers.get(CHANNELS.GOOSE_DEV.STATUS);
+    const poll = handlers.get(CHANNELS.GOOSE_DEV.POLL);
+    const other = { webContents: { mainFrame: {} } };
+    for (const event of [
+      { sender: other.webContents, senderFrame: other.webContents.mainFrame },
+      { sender: mainWindow.webContents, senderFrame: { name: "iframe" } },
+      {},
+    ]) {
+      await expect(status(event)).resolves.toMatchObject({ ok: false, code: "goose_dev_invalid_sender" });
+      await expect(poll(event, { run_id: "x" })).resolves.toMatchObject({ ok: false, code: "goose_dev_invalid_sender" });
+    }
+    current = null; // no main window: nothing is trusted
+    await expect(status({ sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame }))
+      .resolves.toMatchObject({ ok: false, code: "goose_dev_invalid_sender" });
+    expect(calls).toEqual([]);
+    current = mainWindow;
+    await expect(status({ sender: mainWindow.webContents, senderFrame: mainWindow.webContents.mainFrame }))
+      .resolves.toEqual({ ok: true, value: { enabled: false, reason: "switch_off" } });
+    expect(calls).toEqual(["status"]);
   });
 });

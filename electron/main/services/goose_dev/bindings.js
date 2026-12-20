@@ -8,8 +8,7 @@
 // record names another draft digest (`engine_binding_stale`) or another Goose
 // artifact (`goose_digest_mismatch`). The Skeleton store itself is not changed.
 
-const fs = require("fs");
-const { ensurePrivateDir } = require("./private_files");
+const { ensurePrivateDir, readPrivateFile, writePrivateFile } = require("./private_files");
 const path = require("path");
 
 const SCHEMA = "pupu.goose_dev.engine_binding.v1";
@@ -36,9 +35,14 @@ const agentProvider = (document) => {
 };
 
 const createBindingStore = (root, { gooseBinarySha256 }, deps = {}) => {
-  const readFile = deps.readFile || fs.readFileSync;
-  const writeFile = deps.writeFile || fs.writeFileSync;
-  const rename = deps.rename || fs.renameSync;
+  // Read and written only inside a folder first verified private, through
+  // descriptors checked as they are used (private_files.js).
+  const readFile = deps.readFile || ((file) => {
+    const read = readPrivateFile(file);
+    if (read.problem) throw Object.assign(new Error(read.problem), { code: "goose_dev_profile_unsafe" });
+    return read.text;
+  });
+  const writeAtomic = deps.writeAtomic || ((file, data) => writePrivateFile(file, data));
   const mkdir = deps.mkdir || ((dir) => { ensurePrivateDir(root); ensurePrivateDir(dir); });
   const dir = path.join(root, "engine_bindings");
   const fileFor = (resourceId) => {
@@ -47,8 +51,10 @@ const createBindingStore = (root, { gooseBinarySha256 }, deps = {}) => {
   };
 
   const read = (resourceId) => {
+    const file = fileFor(resourceId);
+    mkdir(dir);
     try {
-      const value = JSON.parse(readFile(fileFor(resourceId), "utf8"));
+      const value = JSON.parse(readFile(file, "utf8"));
       return checkBinding(value) ? value : null;
     } catch {
       return null;
@@ -72,11 +78,7 @@ const createBindingStore = (root, { gooseBinarySha256 }, deps = {}) => {
     };
     const current = read(resourceId);
     if (current && JSON.stringify(current) === JSON.stringify(wanted)) return { record: current, written: false };
-    mkdir(dir);
-    const file = fileFor(resourceId);
-    const tmp = `${file}.tmp`;
-    writeFile(tmp, JSON.stringify(wanted, null, 2), { mode: 0o600 });
-    rename(tmp, file);
+    writeAtomic(fileFor(resourceId), JSON.stringify(wanted, null, 2));
     return { record: wanted, written: true };
   };
 

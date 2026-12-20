@@ -13,8 +13,7 @@
 // loopback fixture provider. It carries no real provider credential: the dev
 // experiment is offline (D3 is not authorized).
 
-const fs = require("fs");
-const { privateConfigProblem } = require("./private_files");
+const { readPrivateFile } = require("./private_files");
 const os = require("os");
 const path = require("path");
 
@@ -102,15 +101,16 @@ const checkDevConfig = (value) => {
  * Read the dev switch. Never throws; any problem leaves dev mode off with a
  * reason that names no secret.
  */
-const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readFile = fs.readFileSync, lstatFile = fs.lstatSync } = {}) => {
+const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readConfig = (file) => readPrivateFile(file) } = {}) => {
   if (env[ENV_SWITCH] !== "1") return { enabled: false, reason: "switch_off" };
   const file = defaultConfigPath(homeDir);
   let parsed;
   try {
-    // It holds the provider key: a regular file of this user, 0600 or tighter.
-    const problem = privateConfigProblem(lstatFile(file));
-    if (problem) return { enabled: false, reason: problem };
-    parsed = JSON.parse(readFile(file, "utf8"));
+    // It holds the provider key: read only from a regular file of this
+    // user, 0600 or tighter, checked on the descriptor it is read from.
+    const read = readConfig(file);
+    if (read.problem) return { enabled: false, reason: read.problem };
+    parsed = JSON.parse(read.text);
   } catch (error) {
     return { enabled: false, reason: error && error.code === "ENOENT" ? "config_missing" : "config_unreadable" };
   }
