@@ -67,37 +67,56 @@ export const MessageActionButton = ({
 
 /* `side` says where the card floats: "end" at the top right of the row (a
    member's message, whose right side is open), "start" just left of your
-   own bubble, level with its top (the left of it is open). Either way it
-   stays inside the row, so the row's paint containment does not clip it. */
+   own bubble, level with its top (the left of it is open).
+
+   The card rides a rail as tall as the message, and sticks to the top of
+   the view along it: on a long message read from its middle the card is
+   still in sight, and it leaves with the message's end. It sticks at the
+   scroller's top padding (`top: 0` counts from there): in the room that
+   padding already clears the app's top bar the transcript scrolls under,
+   and the thread panel's list starts below its own header. The rail stays
+   inside the row, so the row's paint containment does not clip it, and it
+   lets the pointer through to the message. */
 export const MessageActionMenu = ({ shown, side = "end", children }) => {
   const c = useRoomPalette();
   const reducedMotion = useReducedMotion();
-  const place = side === "start" ? { top: 0, right: "calc(100% + 8px)" } : { top: 0, right: 0 };
+  const rail = side === "start" ? { right: "calc(100% + 8px)" } : { right: 0 };
   return (
     <div
-      data-testid="room-message-actions"
-      data-side={side}
+      data-testid="room-message-actions-rail"
       style={{
         position: "absolute",
-        ...place,
+        top: 0,
+        bottom: 0,
+        ...rail,
         zIndex: Z.CONTENT_RAISED,
-        display: "flex",
-        alignItems: "center",
-        gap: 2,
-        padding: MENU_PADDING,
-        boxSizing: "border-box",
-        borderRadius: CHROME_CARD_RADIUS,
-        border: `1px solid ${c.border}`,
-        background: c.card,
-        boxShadow: c.isDark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 16px rgba(0,0,0,0.08)",
-        whiteSpace: "nowrap",
-        opacity: shown ? 1 : 0,
-        transform: shown ? "none" : "translateY(2px)",
-        pointerEvents: shown ? "auto" : "none",
-        transition: reducedMotion ? "none" : "opacity 120ms ease, transform 120ms ease",
+        pointerEvents: "none",
       }}
     >
-      {children}
+      <div
+        data-testid="room-message-actions"
+        data-side={side}
+        style={{
+          position: "sticky",
+          top: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 2,
+          padding: MENU_PADDING,
+          boxSizing: "border-box",
+          borderRadius: CHROME_CARD_RADIUS,
+          border: `1px solid ${c.border}`,
+          background: c.card,
+          boxShadow: c.isDark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 16px rgba(0,0,0,0.08)",
+          whiteSpace: "nowrap",
+          opacity: shown ? 1 : 0,
+          transform: shown ? "none" : "translateY(2px)",
+          pointerEvents: shown ? "auto" : "none",
+          transition: reducedMotion ? "none" : "opacity 120ms ease, transform 120ms ease",
+        }}
+      >
+        {children}
+      </div>
     </div>
   );
 };

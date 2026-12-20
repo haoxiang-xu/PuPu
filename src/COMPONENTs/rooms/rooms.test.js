@@ -1311,13 +1311,21 @@ describe("room reactions and typing", () => {
     await screen.findByText("Mine");
     const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
     const card = member.querySelector('[data-testid="room-message-actions"]');
-    // Out of the flow: at the top right of the row, which is its anchor.
-    expect(card.style.position).toBe("absolute");
-    expect(card.getAttribute("data-side")).toBe("end");
-    expect(card.style.top).toBe("0px");
-    expect(card.style.right).toBe("0px");
-    expect(card.parentElement).toBe(member);
+    // Out of the flow: a rail as tall as the row at its right edge, and the
+    // card sticks along it below the top bar, so a long message read from
+    // its middle still shows its actions (at the scroller's top padding).
+    const rail = card.parentElement;
+    expect(rail.getAttribute("data-testid")).toBe("room-message-actions-rail");
+    expect(rail.style.position).toBe("absolute");
+    expect(rail.style.top).toBe("0px");
+    expect(rail.style.bottom).toBe("0px");
+    expect(rail.style.right).toBe("0px");
+    expect(rail.style.pointerEvents).toBe("none");
+    expect(rail.parentElement).toBe(member);
     expect(member.style.position).toBe("relative");
+    expect(card.getAttribute("data-side")).toBe("end");
+    expect(card.style.position).toBe("sticky");
+    expect(card.style.top).toBe("0px");
     // The old line of its own under the text is gone.
     expect(member.querySelector('[data-testid="room-member-actions"]')).toBeNull();
     // Quote, react, thread, in that order, and bigger than a chip.
@@ -1339,8 +1347,8 @@ describe("room reactions and typing", () => {
     const mine = screen.getByTestId("room-message-owner");
     const ownerCard = mine.querySelector('[data-testid="room-message-actions"]');
     expect(ownerCard.getAttribute("data-side")).toBe("start");
-    expect(ownerCard.style.right).toBe("calc(100% + 8px)");
-    expect(ownerCard.parentElement.querySelector('[data-send-morph-target="true"]')).not.toBeNull();
+    expect(ownerCard.parentElement.style.right).toBe("calc(100% + 8px)");
+    expect(ownerCard.parentElement.parentElement.querySelector('[data-send-morph-target="true"]')).not.toBeNull();
     // The line under the bubble holds only the time now; no read list.
     const meta = mine.querySelector('[data-testid="room-owner-meta"]');
     expect(meta.querySelector("button")).toBeNull();
