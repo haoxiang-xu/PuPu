@@ -38,13 +38,13 @@ const EXIT_NOTICE_WAIT_MS = 2000;
 // answer (another status, a 401 with a body, a 422 with more fields or
 // another code, 409 run_exists, 404, a 5xx) may come after admission, so the
 // run stays owned under its original ID and is read back, never resent.
-const INVALID_REQUEST_BODY = '{"refused":"invalid_request"}';
+const INVALID_REQUEST_BODY = Buffer.from('{"refused":"invalid_request"}', "utf8");
 const preAdmissionRefusal = (error) => {
-  if (error.hostRefused !== true || typeof error.rawBody !== "string") return false;
-  if (error.httpStatus === 401) return error.rawBody === "";
+  if (error.hostRefused !== true || !Buffer.isBuffer(error.rawBody)) return false;
+  if (error.httpStatus === 401) return error.rawBody.length === 0;
   // The exact bytes axum's Json writes for bad(422, "invalid_request"); no
   // parsing, so duplicate keys, whitespace or extra fields never match.
-  return error.httpStatus === 422 && error.rawBody === INVALID_REQUEST_BODY;
+  return error.httpStatus === 422 && error.rawBody.equals(INVALID_REQUEST_BODY);
 };
 
 const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -107,7 +107,14 @@ const createGooseDevService = (deps = {}) => {
     hostLost({ stopping: false, code: null, signal: null, reason: "", log: path.join(devSwitch.config.profile_root, "host.stderr.log") });
 
   // Goose went down with the Host: its process state is unknown, not running.
-  const lostRun = (own) => (own.last === null ? {
+  // Run snapshots Main checked (or built from checked ones); only these get
+  // their protocol identifiers kept by the redactor.
+  const checkedRuns = new WeakSet();
+  const vouch = (run) => {
+    if (run && typeof run === "object") checkedRuns.add(run);
+    return run;
+  };
+  const lostRun = (own) => vouch(own.last === null ? {
     // A start whose reply never came: only Main's own identity is known.
     run_id: own.run_id, request_id: own.request_id, status: "outcome_unknown", refusal: null, pending: null,
     invocations: [], messages: [], output: null, goose: null, host_lost: own.lost,
@@ -161,6 +168,7 @@ const createGooseDevService = (deps = {}) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     let response;
+    let bytes;
     let text;
     // The deadline covers the whole exchange, body included. A connection
     // that fails or is cut off at any point (before or after the headers) is
@@ -172,7 +180,10 @@ const createGooseDevService = (deps = {}) => {
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      text = await response.text();
+      // Read as bytes: the refusal shapes are matched on the exact bytes
+      // (text() would drop a UTF-8 BOM). The text is decoded from them.
+      bytes = Buffer.from(await response.arrayBuffer());
+      text = bytes.toString("utf8");
     } catch {
       throw refuse("goose_dev_unconfirmed", "The Goose dev Host did not answer; read the run before trying again");
     } finally {
@@ -193,7 +204,7 @@ const createGooseDevService = (deps = {}) => {
       throw Object.assign(refuse(`goose_dev_host_${code}`, `Goose dev Host refused the request (${code})`), {
         hostRefused: true,
         httpStatus: response.status,
-        rawBody: typeof text === "string" ? text : null,
+        rawBody: bytes,
       });
     }
     let value;
@@ -325,7 +336,7 @@ const createGooseDevService = (deps = {}) => {
     // The Host may have exited between its reply and now.
     if (h.instance() !== instance) markLost(instance, lostFor(instance));
     const recovered = recoveredUnknown();
-    return own.lost ? lostRun(own) : recovered.length ? { ...run, host_recovered_unknown: recovered } : run;
+    return own.lost ? lostRun(own) : recovered.length ? vouch({ ...run, host_recovered_unknown: recovered }) : run;
   };
 
   const owned = (runId) => {
@@ -362,7 +373,7 @@ const createGooseDevService = (deps = {}) => {
       if (run.status === "starting" && own.last.status !== "starting") return own.last;
     }
     own.attempt_id = run.attempt_id;
-    own.last = run;
+    own.last = vouch(run);
     return run;
   };
 
@@ -398,6 +409,12 @@ const createGooseDevService = (deps = {}) => {
     try {
       return await send(h);
     } catch (error) {
+      // Any failure (a late 404 included) for a run whose Host Main already
+      // heard exit is that run lost: answer it now by its original ID.
+      if (own.lost || exits.has(own.instance)) {
+        runHost(own);
+        return afterHost(own);
+      }
       if (error.code !== "goose_dev_unconfirmed") throw error;
       const deadline = Date.now() + EXIT_NOTICE_WAIT_MS;
       // Wait for the notice itself (it carries the Host's reason), not only
@@ -487,7 +504,7 @@ const createGooseDevService = (deps = {}) => {
   return {
     enabled,
     requireEnabled,
-    redact: redactor.deep,
+    redact: (value) => redactor.deep(value, (v) => checkedRuns.has(v)),
     builderToolkitCatalog,
     status,
     startBuilderRun,

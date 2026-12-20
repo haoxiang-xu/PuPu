@@ -10,9 +10,8 @@
 // log on disk, which only the user reads.
 
 const MIN_SECRET = 8;
-const RUN_SCHEMA = "openbox.goose_dev.run.v1";
 const RUN_KEEP = ["schema", "profile_id", "session_id", "run_id", "request_id", "attempt_id", "status", "projection_sha256"];
-const PENDING_KEEP = ["kind", "interaction_id", "invocation_id", "arguments_sha256", "expires_at"];
+const PENDING_KEEP = ["kind", "interaction_id", "invocation_id", "arguments_sha256"];
 const INVOCATION_KEEP = ["schema", "invocation_id", "arguments_sha256", "policy", "late"];
 const APPROVAL_KEEP = ["approval_id", "arguments_sha256", "decision"];
 // eslint-disable-next-line no-control-regex
@@ -37,7 +36,8 @@ const createRedactor = ({ homeDir = "", secrets = () => [] } = {}) => {
     if (Array.isArray(value)) return value.map(all);
     if (value !== null && typeof value === "object") {
       const out = {};
-      for (const [k, v] of Object.entries(value)) out[k] = all(v);
+      // Keys of free objects (approval arguments, capabilities) are data too.
+      for (const [k, v] of Object.entries(value)) out[text(k)] = all(v);
       return out;
     }
     return value;
@@ -45,9 +45,12 @@ const createRedactor = ({ homeDir = "", secrets = () => [] } = {}) => {
   // A run snapshot (already checked by validate.checkRun) keeps exactly the
   // protocol fields the renderer passes back to Main or branches on, at
   // their checked paths; nothing else is exempt.
-  const deep = (value) => {
+  // `isCheckedRun(value)` says the value is a run snapshot Main itself
+  // validated (validate.checkRun) or built from one; a value merely
+  // claiming the run schema is treated as free data.
+  const deep = (value, isCheckedRun = () => false) => {
     const out = all(value);
-    if (value !== null && typeof value === "object" && !Array.isArray(value) && value.schema === RUN_SCHEMA) {
+    if (value !== null && typeof value === "object" && !Array.isArray(value) && isCheckedRun(value)) {
       for (const key of RUN_KEEP) if (Object.prototype.hasOwnProperty.call(value, key)) out[key] = value[key];
       if (value.pending && typeof value.pending === "object") {
         for (const key of PENDING_KEEP) out.pending[key] = value.pending[key];

@@ -16,7 +16,8 @@ const { CHANNELS } = require("../../shared/channels");
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 // Fake fetch responses: text() is the body; json() reads the same body.
-const withJson = (r) => ({ ...r, json: async () => JSON.parse(await r.text()) });
+// Main reads the body as bytes (arrayBuffer), like a real fetch Response.
+const withJson = (r) => ({ ...r, json: async () => JSON.parse(await r.text()), arrayBuffer: async () => Buffer.from(await r.text(), "utf8") });
 const SHA = "a".repeat(64);
 const devConfig = () => ({
   schema: "pupu.goose_dev.dev_config.v1",
@@ -292,6 +293,7 @@ describe("goose dev service when the Host exits during a run", () => {
         const body = JSON.parse(init.body);
         requests.push({ route, body });
         const reply = await replies[route](body); // a throw here is a failed connection; a promise is a slow answer
+        if (reply && reply.__response) return reply.__response; // a real fetch Response
         if (reply && reply.__httpStatus) return withJson({ ok: false, status: reply.__httpStatus, text: async () => (reply.raw !== undefined ? reply.raw : JSON.stringify(reply.body)) });
         if (reply && reply.__bodyFails) return withJson({ ok: true, status: 200, text: async () => { await reply.__bodyFails(); throw new Error("socket hang up"); } });
         if (reply && reply.__raw !== undefined) return withJson({ ok: true, status: 200, text: async () => reply.__raw });
@@ -546,6 +548,85 @@ describe("goose dev service when the Host exits during a run", () => {
     releaseStart();
     await expect(starting).resolves.toMatchObject({ run_id: startedId, status: "completed" });
     await expect(service.poll({ run_id: startedId })).resolves.toMatchObject({ status: "completed" });
+  });
+
+  test("S4-CO-03: refusal shapes are matched on the bytes a real HTTP response carries (a UTF-8 BOM is not the exact body)", () => {
+    // Jest's node environment has no fetch/Response, so this runs in a plain
+    // Node child: the service's default fetch against a loopback server that
+    // writes the exact bytes of each case.
+    const { execFileSync } = require("child_process");
+    const script = `
+      const http = require("http");
+      const { createGooseDevService } = require(${JSON.stringify(require.resolve("../../main/services/goose_dev/service"))});
+      const samples = require(${JSON.stringify(require.resolve("../fixtures/goose_dev/host_samples.json"))});
+      const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+      const exact = Buffer.from('{"refused":"invalid_request"}');
+      const cases = [[422, Buffer.concat([BOM, exact]), false], [401, BOM, false], [422, Buffer.concat([exact, Buffer.from([0])]), false],
+        [422, Buffer.from('{"refused":"invalid_request"}\\n'), false], [422, exact, true], [401, Buffer.alloc(0), true]];
+      const running = samples.runs.find((r) => r.status === "running");
+      (async () => {
+        const out = [];
+        for (const [status, bytes, releases] of cases) {
+          let first = null;
+          const server = http.createServer((req, res) => {
+            let body = ""; req.on("data", (c) => { body += c; });
+            req.on("end", () => {
+              const b = JSON.parse(body);
+              if (req.url.endsWith("/capabilities")) { res.end(JSON.stringify(samples.capabilities[0])); return; }
+              if (!first) { first = b.run_id; res.writeHead(status); res.end(bytes); return; }
+              res.end(JSON.stringify({ ...running, profile_id: b.profile_id, session_id: b.session_id, run_id: b.run_id, request_id: b.request_id }));
+            });
+          });
+          await new Promise((r) => server.listen(0, "127.0.0.1", r));
+          const port = server.address().port;
+          const service = createGooseDevService({
+            homeDir: "/nonexistent-home",
+            readSwitch: () => ({ enabled: true, config: { profile_root: "/p", workspace_root: "/w", provider: { api_key: "k".repeat(16) } } }),
+            createHost: () => ({ start: async () => ({}), endpoint: () => "http://127.0.0.1:" + port, token: () => "t".repeat(32), instance: () => 1,
+              boot: () => ({ recovered_unknown: [] }), onExit: () => {}, signalStop: () => "s", stop: async () => "exited" }),
+            createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
+            readSkeletonResource: async () => ({ id: "a1", kind: "agent", edit_token: "e", draft_digest: "b".repeat(64), document: {} }),
+          });
+          const cmd = { resource_id: "a1", expected_edit_token: "e", request_id: "r1", inputs: {} };
+          const error = await service.startBuilderRun(cmd).catch((e) => e);
+          const again = await service.startBuilderRun({ ...cmd, request_id: "r2" }).catch((e) => e);
+          out.push({ status, releases, code: error.code, kept: error.run_id === first, againCode: again.code || again.status });
+          server.close();
+        }
+        process.stdout.write(JSON.stringify(out));
+      })().catch((e) => { process.stderr.write(String(e && e.stack)); process.exit(1); });
+    `;
+    const results = JSON.parse(execFileSync(process.execPath, ["-e", script], { encoding: "utf8", timeout: 60000 }));
+    // Only the exact bytes release the run ID (a fresh start then runs);
+    // every other body keeps it, so the next start is refused.
+    expect(results.map((r) => [r.status, r.releases, r.kept, r.againCode])).toEqual([
+      [422, false, true, "goose_dev_start_unconfirmed"],
+      [401, false, true, "goose_dev_start_unconfirmed"],
+      [422, false, true, "goose_dev_start_unconfirmed"],
+      [422, false, true, "goose_dev_start_unconfirmed"],
+      [422, true, false, "running"],
+      [401, true, false, "running"],
+    ]);
+    expect(results.filter((r) => !r.releases).every((r) => r.code === "goose_dev_start_unconfirmed")).toBe(true);
+    expect(results.filter((r) => r.releases).some((r) => r.code === "goose_dev_start_unconfirmed")).toBe(false);
+  });
+
+  test("S4-CO-03: a complete late 404 from a Host Main already heard exit is the run lost, answered by the same Poll", async () => {
+    let releaseSlowPoll = null;
+    let slow = false;
+    const { service, exit } = lifecycle({
+      capabilities: () => samples.capabilities[0],
+      start: (body) => asRun(running, body),
+      poll: () => new Promise((resolve) => { releaseSlowPoll = () => resolve({ __httpStatus: 404, raw: JSON.stringify({ refused: "unknown_run" }) }); }),
+    }, resource);
+    const run = await service.startBuilderRun(startCmd);
+    slow = true;
+    const late = service.poll({ run_id: run.run_id });
+    await new Promise((r) => setTimeout(r, 10));
+    exit();
+    releaseSlowPoll();
+    await expect(late).resolves.toMatchObject({ run_id: run.run_id, status: "outcome_unknown", host_lost: { code: "goose_dev_host_lost" } });
+    void slow;
   });
 
   test("S4-CO-03: a late non-terminal reply never overwrites a terminal state or a lost Host", async () => {
@@ -976,16 +1057,41 @@ describe("goose dev redaction by protocol path (S4-SEC-03)", () => {
     waiting.pending.arguments = { path: "/h/secret/file", nested: { run_id: key, interaction_id: "/h/x", deep: [key] } };
     waiting.messages = [{ role: "assistant", text: `using ${key} in /h/work` }];
     const r = createRedactor({ homeDir: "/h", secrets: () => [key, waiting.run_id, waiting.pending.interaction_id] });
-    const out = r.deep(waiting);
+    waiting.pending.arguments["/h/secret-key-name"] = "v";
+    waiting.pending.arguments[key] = "v2";
+    waiting.pending.expires_at = "/h/expiry";
+    const out = r.deep(waiting, () => true);
     expect(out.run_id).toBe(waiting.run_id);
     expect(out.attempt_id).toBe(waiting.attempt_id);
     expect(out.session_id).toBe(waiting.session_id);
     expect(out.pending.interaction_id).toBe(waiting.pending.interaction_id);
     expect(out.pending.arguments_sha256).toBe(waiting.pending.arguments_sha256);
     // Keys that only look like identifiers, inside free data, are text.
-    expect(out.pending.arguments).toEqual({ path: "~/secret/file", nested: { run_id: "[redacted]", interaction_id: "~/x", deep: ["[redacted]"] } });
-    expect(out.messages[0].text).toBe("using [redacted] in ~/work");
+    // Keys of free objects are redacted too; expires_at is display text.
+    expect(out.pending.arguments).toEqual({ path: "~/secret/file", nested: { run_id: "[redacted]", interaction_id: "~/x", deep: ["[redacted]"] },
+      "~/secret-key-name": "v", "[redacted]": "v2" });
+    expect(out.pending.expires_at).toBe("~/expiry");
     expect(() => checkRun(out)).not.toThrow();
+    expect(out.messages[0].text).toBe("using [redacted] in ~/work");
+    // The same value not vouched for as a checked run is plain data:
+    // claiming the run schema keeps nothing.
+    const free = r.deep(waiting);
+    expect(free.schema).toBe(waiting.schema);
+    expect(free.run_id).toBe("[redacted]");
+    expect(free.pending.interaction_id).toBe("[redacted]");
+  });
+
+  test("through the service: only runs Main checked keep identifiers; a non-run response claiming the run schema does not", () => {
+    const key = "sk-marker-key-5678";
+    const service = createGooseDevService({
+      homeDir: "/h",
+      readSwitch: () => ({ enabled: true, config: { ...devConfig(), provider: { ...devConfig().provider, api_key: key } } }),
+      createHost: () => { throw new Error("no Host expected"); },
+      fetchImpl: () => { throw new Error("no request expected"); },
+      readSkeletonResource: () => { throw new Error("no store read expected"); },
+    });
+    const forged = { schema: "openbox.goose_dev.run.v1", run_id: key, pending: { interaction_id: `/h/${key}` } };
+    expect(service.redact(forged)).toEqual({ schema: "openbox.goose_dev.run.v1", run_id: "[redacted]", pending: { interaction_id: "~/[redacted]" } });
   });
 });
 
@@ -1003,7 +1109,9 @@ describe("goose dev Poll → Respond / Stop round trip over IPC (S4-SEC-03)", ()
       homeDir,
       readSwitch: () => ({ enabled: true, config }),
       createHost: () => ({
-        start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), instance: () => 1,
+        start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", // A secret that happens to equal a protocol identifier: only the
+        // checked-run path keeps it, so the answer still reaches the Host.
+        token: () => waiting.pending.interaction_id, instance: () => 1,
         boot: () => ({ recovered_unknown: [] }), onExit: () => {}, signalStop: () => "signalled", stop: async () => "exited",
       }),
       createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
