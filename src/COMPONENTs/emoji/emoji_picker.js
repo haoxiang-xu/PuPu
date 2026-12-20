@@ -8,20 +8,29 @@ import { SURFACE_DITHER_STYLE } from "../../BUILTIN_COMPONENTs/material/surface_
 import ScaleHighlight from "../../BUILTIN_COMPONENTs/class/scale_highlight";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
-import { FLUENT_EMOJI, FLUENT_EMOJI_GROUPS, fluentEmojiSrc } from "./fluent_emoji";
+import { FLUENT_EMOJI, FLUENT_EMOJI_GROUPS, fluentEmojiByKey, fluentEmojiSrc } from "./fluent_emoji";
+import {
+  getEmojiPrefs,
+  recordRecentEmoji,
+  toggleFavoriteEmoji,
+  useEmojiPrefs,
+} from "../../SERVICEs/emoji_prefs";
 
 /* The Fluent emoji picker (#556), laid out like the model palette in the
    attach panel: a rail of category icons on the left, the chosen category's
    emoji on the right, the search in the palette's bottom header. A pick
    inserts and keeps the panel open for the next one. Geometry and corners
-   are the palette's own (panel 22, rail item 12, rail 40 wide, 322 high). */
+   are the palette's own (panel 22, rail item 12, rail 40 wide, 322 high).
+   The rail's first entry (#598) is Favorites and Recent: the emoji you
+   starred, then the ones you picked lately. */
 
 const PANEL_RADIUS = 22;
 const ITEM_RADIUS = 12;
 const PANEL_HEIGHT = 322;
 const RAIL_WIDTH = 40;
-/* Nine categories fit the rail without scrolling: 9 x 30 inside 322. */
-const RAIL_ITEM_HEIGHT = 30;
+/* Favorites/Recent and the nine categories fit the rail without scrolling:
+   10 x 27 is the 270 the nine categories took at 30. */
+const RAIL_ITEM_HEIGHT = 27;
 const COLUMNS = 8;
 const CELL = 34;
 const EMOJI_SIZE = 24;
@@ -30,6 +39,27 @@ const PANEL_WIDTH = 8 + RAIL_WIDTH + 7 + COLUMNS * CELL + 8;
 
 const GROUP_KEYS = ["smileys", "people", "animals", "food", "travel", "activities", "objects", "symbols", "flags"];
 const GROUP_ICONS = ["emotion", "hand", "bear_smile", "restaurant", "plane", "basketball", "lightbulb", "heart_3", "flag"];
+/* The rail entry before the categories: Favorites, then Recent. */
+export const FREQUENT = -1;
+/* Recent shows two rows; what is already a favorite is not repeated. */
+const RECENT_SHOWN = 2 * COLUMNS;
+
+/* The Favorites/Recent page: favorites in the order they were starred, then
+   the recent picks that are not favorites. Keys the emoji set no longer has
+   are skipped. */
+export const frequentSections = ({ favorites, recent }) => {
+  const fav = favorites.map(fluentEmojiByKey).filter(Boolean);
+  const favKeys = new Set(fav.map((e) => e.key));
+  const rec = recent
+    .filter((k) => !favKeys.has(k))
+    .map(fluentEmojiByKey)
+    .filter(Boolean)
+    .slice(0, RECENT_SHOWN);
+  return [
+    { id: "favorites", items: fav },
+    { id: "recent", items: rec },
+  ].filter((section) => section.items.length > 0);
+};
 
 const EmojiImage = ({ emojiKey, size }) => (
   <img
@@ -95,15 +125,17 @@ const RailItem = ({ icon, label, active, dimmed, accent, color, highlight, onPic
   );
 };
 
-const EmojiCell = ({ emoji, highlight, onPick, onHover }) => {
+/* One emoji: click picks it, right-click stars or unstars it. Hovering shows
+   the star in the cell's corner (filled in the theme colour when starred),
+   which does the same without picking. */
+const STAR_SIZE = 15;
+const EmojiCell = ({ emoji, favorite, highlight, starColor, starSurface, labels, onPick, onToggleFavorite, onHover }) => {
   const [hovered, setHovered] = useState(false);
+  const [starFocused, setStarFocused] = useState(false);
+  const starShown = hovered || starFocused;
   return (
-    <button
-      type="button"
-      data-testid="emoji-cell"
-      aria-label={emoji.name}
-      title={emoji.name}
-      onMouseDown={(e) => e.preventDefault()}
+    <div
+      data-testid="emoji-cell-wrap"
       onMouseEnter={() => {
         setHovered(true);
         onHover(emoji);
@@ -112,33 +144,86 @@ const EmojiCell = ({ emoji, highlight, onPick, onHover }) => {
         setHovered(false);
         onHover(null);
       }}
-      onClick={() => onPick(emoji.glyph)}
-      style={{
-        position: "relative",
-        width: CELL,
-        height: CELL,
-        padding: 0,
-        border: "none",
-        background: "transparent",
-        borderRadius: ITEM_RADIUS,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        cursor: "pointer",
-      }}
+      style={{ position: "relative", width: CELL, height: CELL }}
     >
-      <ScaleHighlight visible={hovered} color={highlight} borderRadius={ITEM_RADIUS} />
-      <span
+      <button
+        type="button"
+        data-testid="emoji-cell"
+        data-emoji-key={emoji.key}
+        data-favorite={favorite ? "true" : "false"}
+        aria-label={emoji.name}
+        title={emoji.name}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onPick(emoji)}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          onToggleFavorite(emoji);
+        }}
         style={{
           position: "relative",
-          zIndex: 1,
-          transform: hovered ? "scale(1.12)" : "none",
-          transition: "transform 0.15s ease",
+          width: CELL,
+          height: CELL,
+          padding: 0,
+          border: "none",
+          background: "transparent",
+          borderRadius: ITEM_RADIUS,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
         }}
       >
-        <EmojiImage emojiKey={emoji.key} size={EMOJI_SIZE} />
-      </span>
-    </button>
+        <ScaleHighlight visible={hovered} color={highlight} borderRadius={ITEM_RADIUS} />
+        <span
+          style={{
+            position: "relative",
+            zIndex: 1,
+            transform: hovered ? "scale(1.12)" : "none",
+            transition: "transform 0.15s ease",
+          }}
+        >
+          <EmojiImage emojiKey={emoji.key} size={EMOJI_SIZE} />
+        </span>
+      </button>
+      <button
+        type="button"
+        data-testid="emoji-favorite"
+        aria-label={favorite ? labels.remove : labels.add}
+        aria-pressed={favorite}
+        title={favorite ? labels.remove : labels.add}
+        tabIndex={-1}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => onToggleFavorite(emoji)}
+        onFocus={() => setStarFocused(true)}
+        onBlur={() => setStarFocused(false)}
+        style={{
+          position: "absolute",
+          top: 1,
+          right: 1,
+          zIndex: 2,
+          width: STAR_SIZE,
+          height: STAR_SIZE,
+          padding: 0,
+          border: "none",
+          borderRadius: "50%",
+          backgroundColor: starSurface,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          cursor: "pointer",
+          opacity: starShown ? 1 : 0,
+          transform: starShown ? "none" : "scale(0.6)",
+          pointerEvents: starShown ? "auto" : "none",
+          transition: "opacity 0.12s ease, transform 0.12s ease",
+        }}
+      >
+        <Icon
+          src={favorite ? "star_fill" : "star_line"}
+          color={favorite ? starColor.on : starColor.off}
+          style={{ width: 10, height: 10 }}
+        />
+      </button>
+    </div>
   );
 };
 
@@ -187,7 +272,20 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = nul
   const isDark = onThemeMode === "dark_mode";
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState(0);
+  const prefs = useEmojiPrefs();
+  /* Recent is read once per opening: a pick reorders it in storage, but the
+     open grid stays put so the next click lands where the pointer aims. */
+  const [recentShown] = useState(() => getEmojiPrefs().recent);
+  const frequent = useMemo(
+    () => frequentSections({ favorites: prefs.favorites, recent: recentShown }),
+    [prefs.favorites, recentShown],
+  );
+  /* Opens on Favorites/Recent once there is something in it. */
+  const [group, setGroup] = useState(() => {
+    const { favorites, recent } = getEmojiPrefs();
+    return frequentSections({ favorites, recent }).length ? FREQUENT : 0;
+  });
+  const favoriteKeys = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
   const [hovered, setHovered] = useState(null);
   const panelRef = useRef(null);
   const gridRef = useRef(null);
@@ -217,10 +315,21 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = nul
 
   const q = query.trim().toLowerCase();
   const searching = q.length > 0;
+  const showFrequent = !searching && group === FREQUENT;
   const listed = useMemo(
-    () => (searching ? FLUENT_EMOJI.filter((e) => e.search.includes(q)) : FLUENT_EMOJI.filter((e) => e.group === group)),
+    () =>
+      searching
+        ? FLUENT_EMOJI.filter((e) => e.search.includes(q))
+        : group === FREQUENT
+          ? []
+          : FLUENT_EMOJI.filter((e) => e.group === group),
     [searching, q, group],
   );
+  const pick = (emoji) => {
+    recordRecentEmoji(emoji.key);
+    onPick(emoji.glyph);
+  };
+  const toggleFavorite = (emoji) => toggleFavoriteEmoji(emoji.key);
 
   useEffect(() => {
     if (gridRef.current) gridRef.current.scrollTop = 0;
@@ -230,7 +339,33 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = nul
   const muted = isDark ? "rgba(var(--pupu-text-rgb),0.45)" : "rgba(var(--pupu-text-rgb),0.45)";
   const highlight = isDark ? "rgba(var(--pupu-text-rgb),0.10)" : "rgba(var(--pupu-text-rgb),0.06)";
   const accent = themeHighlightColor(theme);
-  const title = searching ? t("emoji.results", { count: listed.length }) : t(`emoji.group.${GROUP_KEYS[group]}`);
+  const title = searching
+    ? t("emoji.results", { count: listed.length })
+    : group === FREQUENT
+      ? null
+      : t(`emoji.group.${GROUP_KEYS[group]}`);
+  const starColor = { on: accent, off: muted };
+  const starSurface = isDark ? "rgba(var(--pupu-surface-rgb),0.92)" : "rgba(var(--pupu-surface-rgb),0.96)";
+  const favoriteLabels = { add: t("emoji.favorite_add"), remove: t("emoji.favorite_remove") };
+  const sectionTitleStyle = { fontSize: 11, color: muted, padding: "4px 6px 6px", userSelect: "none" };
+  const renderGrid = (items) => (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${COLUMNS}, ${CELL}px)` }}>
+      {items.map((e) => (
+        <EmojiCell
+          key={e.key}
+          emoji={e}
+          favorite={favoriteKeys.has(e.key)}
+          highlight={highlight}
+          starColor={starColor}
+          starSurface={starSurface}
+          labels={favoriteLabels}
+          onPick={pick}
+          onToggleFavorite={toggleFavorite}
+          onHover={setHovered}
+        />
+      ))}
+    </div>
+  );
 
   const placed = anchor ? anchoredPanelPlacement(anchor.rect, anchor.align) : null;
   const panel = (
@@ -290,6 +425,20 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = nul
             borderRight: "1px solid rgba(var(--pupu-text-rgb),0.06)",
           }}
         >
+          <RailItem
+            key="frequent"
+            icon="time"
+            label={t("emoji.group.frequent")}
+            active={showFrequent}
+            dimmed={searching}
+            accent={accent}
+            color={baseColor}
+            highlight={highlight}
+            onPick={() => {
+              setQuery("");
+              setGroup(FREQUENT);
+            }}
+          />
           {FLUENT_EMOJI_GROUPS.map((_, gi) => (
             <RailItem
               key={GROUP_KEYS[gi]}
@@ -314,15 +463,31 @@ const EmojiPickerPanel = ({ open = true, onPick, onClose, onExited, anchor = nul
           data-sb-edge={12}
           style={{ position: "relative", flex: 1, minWidth: 0, overflowX: "hidden", overflowY: "auto", overscrollBehavior: "contain" }}
         >
-          <div style={{ fontSize: 11, color: muted, padding: "4px 6px 6px", userSelect: "none" }}>{title}</div>
-          {listed.length ? (
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${COLUMNS}, ${CELL}px)` }}>
-              {listed.map((e) => (
-                <EmojiCell key={e.key} emoji={e} highlight={highlight} onPick={onPick} onHover={setHovered} />
-              ))}
-            </div>
+          {showFrequent ? (
+            frequent.length ? (
+              frequent.map((section) => (
+                <div key={section.id} data-testid={`emoji-section-${section.id}`}>
+                  <div style={sectionTitleStyle}>{t(`emoji.section.${section.id}`)}</div>
+                  {renderGrid(section.items)}
+                </div>
+              ))
+            ) : (
+              <>
+                <div style={sectionTitleStyle}>{t("emoji.group.frequent")}</div>
+                <div data-testid="emoji-frequent-empty" style={{ padding: "4px 6px", color: muted, fontSize: 11, lineHeight: 1.5 }}>
+                  {t("emoji.frequent_empty")}
+                </div>
+              </>
+            )
           ) : (
-            <div style={{ padding: "10px 6px", color: muted, fontSize: 11 }}>{t("emoji.no_results")}</div>
+            <>
+              <div style={sectionTitleStyle}>{title}</div>
+              {listed.length ? (
+                renderGrid(listed)
+              ) : (
+                <div style={{ padding: "10px 6px", color: muted, fontSize: 11 }}>{t("emoji.no_results")}</div>
+              )}
+            </>
           )}
         </div>
       </div>

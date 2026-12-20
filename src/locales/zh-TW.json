@@ -3053,6 +3053,7 @@
     "results": "找到 {count} 個",
     "no_results": "找不到表情符號",
     "group": {
+      "frequent": "收藏與最近",
       "smileys": "笑臉與情感",
       "people": "人物與身體",
       "animals": "動物與自然",
@@ -3062,7 +3063,14 @@
       "objects": "物品",
       "symbols": "符號",
       "flags": "旗幟"
-    }
+    },
+    "section": {
+      "favorites": "收藏",
+      "recent": "最近使用"
+    },
+    "favorite_add": "加入收藏",
+    "favorite_remove": "取消收藏",
+    "frequent_empty": "選過的表情會出現在這裡。在表情上按右鍵或點它角上的星號，就能收藏。"
   },
   "message_blocks": {
     "state": {

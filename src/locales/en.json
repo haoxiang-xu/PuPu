@@ -3053,6 +3053,7 @@
     "results": "{count} found",
     "no_results": "No emoji found",
     "group": {
+      "frequent": "Favorites & recent",
       "smileys": "Smileys & emotion",
       "people": "People & body",
       "animals": "Animals & nature",
@@ -3062,7 +3063,14 @@
       "objects": "Objects",
       "symbols": "Symbols",
       "flags": "Flags"
-    }
+    },
+    "section": {
+      "favorites": "Favorites",
+      "recent": "Recent"
+    },
+    "favorite_add": "Add to favorites",
+    "favorite_remove": "Remove from favorites",
+    "frequent_empty": "Emoji you pick show up here. Right-click one, or use its star, to keep it as a favorite."
   },
   "message_blocks": {
     "state": {

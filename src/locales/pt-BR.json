@@ -3044,6 +3044,7 @@
     "results": "{count} encontrados",
     "no_results": "Nenhum emoji encontrado",
     "group": {
+      "frequent": "Favoritos e recentes",
       "smileys": "Carinhas e emoções",
       "people": "Pessoas e corpo",
       "animals": "Animais e natureza",
@@ -3053,7 +3054,14 @@
       "objects": "Objetos",
       "symbols": "Símbolos",
       "flags": "Bandeiras"
-    }
+    },
+    "section": {
+      "favorites": "Favoritos",
+      "recent": "Recentes"
+    },
+    "favorite_add": "Adicionar aos favoritos",
+    "favorite_remove": "Remover dos favoritos",
+    "frequent_empty": "Os emojis que você escolher aparecem aqui. Clique com o botão direito ou use a estrela para favoritar."
   },
   "message_blocks": {
     "state": {

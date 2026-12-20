@@ -4,6 +4,7 @@ import fs from "fs";
 import path from "path";
 import { LocaleContext } from "../../CONTAINERs/config/context";
 import ChatInput from "../chat-input/chat_input";
+import { __resetEmojiPrefsCacheForTests, getEmojiPrefs } from "../../SERVICEs/emoji_prefs";
 import {
   FLUENT_EMOJI,
   FLUENT_EMOJI_GROUPS,
@@ -69,6 +70,11 @@ const Room = ({ onValue }) => {
 };
 
 describe("composer emoji picker", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    __resetEmojiPrefsCacheForTests();
+  });
+
   test("inserts at the caret and stays open for the next pick", () => {
     const seen = [];
     render(<Room onValue={(v) => seen.push(v)} />);
@@ -120,5 +126,81 @@ describe("composer emoji picker", () => {
       </LocaleContext.Provider>,
     );
     expect(screen.queryByTestId("emoji-toggle")).toBeNull();
+  });
+});
+
+describe("emoji picker Favorites and Recent (#598)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    __resetEmojiPrefsCacheForTests();
+  });
+
+  const keysIn = (id) =>
+    Array.from(screen.getByTestId(`emoji-section-${id}`).querySelectorAll('[data-testid="emoji-cell"]')).map((b) =>
+      b.getAttribute("data-emoji-key"),
+    );
+
+  test("empty at first: opens on smileys; the Favorites & recent entry explains itself", () => {
+    render(<Room />);
+    fireEvent.click(screen.getByTestId("emoji-toggle"));
+    expect(screen.getByRole("button", { name: "Smileys & emotion" }).getAttribute("aria-pressed")).toBe("true");
+    const rail = screen.getByTestId("emoji-rail");
+    expect(rail.firstChild.getAttribute("aria-label")).toBe("Favorites & recent");
+    fireEvent.click(rail.firstChild);
+    expect(screen.getByTestId("emoji-frequent-empty")).toBeTruthy();
+  });
+
+  test("a pick is recorded; the open grid keeps its order; the next opening starts on Recent", async () => {
+    render(<Room />);
+    fireEvent.click(screen.getByTestId("emoji-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "grinning face" }));
+    fireEvent.change(screen.getByPlaceholderText("Search emoji"), { target: { value: "pizza" } });
+    fireEvent.click(screen.getByRole("button", { name: "pizza" }));
+    expect(getEmojiPrefs().recent).toEqual(["1f355", "1f600"]);
+
+    /* still open: the rail entry shows this opening's Recent, read when it opened */
+    fireEvent.click(screen.getByTestId("emoji-rail").firstChild);
+    expect(screen.getByTestId("emoji-frequent-empty")).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("emoji-picker")).toBeNull());
+    fireEvent.click(screen.getByTestId("emoji-toggle"));
+    expect(screen.getByTestId("emoji-rail").firstChild.getAttribute("aria-pressed")).toBe("true");
+    expect(keysIn("recent")).toEqual(["1f355", "1f600"]);
+    expect(screen.queryByTestId("emoji-section-favorites")).toBeNull();
+
+    /* picking from Recent does not move the cells under the pointer */
+    fireEvent.click(screen.getByRole("button", { name: "grinning face" }));
+    expect(getEmojiPrefs().recent).toEqual(["1f600", "1f355"]);
+    expect(keysIn("recent")).toEqual(["1f355", "1f600"]);
+  });
+
+  test("the star and right-click favorite an emoji without picking it; Favorites lead, not repeated in Recent", () => {
+    window.localStorage.setItem("emoji_prefs", JSON.stringify({ version: 1, recent: ["1f603", "1f600"], favorites: [] }));
+    const seen = [];
+    render(<Room onValue={(v) => seen.push(v)} />);
+    fireEvent.click(screen.getByTestId("emoji-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "Smileys & emotion" }));
+
+    const wrap = screen.getByRole("button", { name: "grinning face" }).parentElement;
+    fireEvent.mouseEnter(wrap);
+    const star = wrap.querySelector('[data-testid="emoji-favorite"]');
+    expect(star.getAttribute("aria-label")).toBe("Add to favorites");
+    expect(star.style.opacity).toBe("1");
+    fireEvent.click(star);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "red heart" }));
+    expect(getEmojiPrefs().favorites).toEqual(["1f600", "2764"]);
+    expect(star.getAttribute("aria-label")).toBe("Remove from favorites");
+    expect(seen).toEqual([]);
+    expect(getEmojiPrefs().recent).toEqual(["1f603", "1f600"]);
+
+    fireEvent.click(screen.getByTestId("emoji-rail").firstChild);
+    expect(keysIn("favorites")).toEqual(["1f600", "2764"]);
+    expect(keysIn("recent")).toEqual(["1f603"]);
+
+    /* unstar from the Favorites section */
+    fireEvent.contextMenu(screen.getByTestId("emoji-section-favorites").querySelector('[data-emoji-key="2764"]'));
+    expect(getEmojiPrefs().favorites).toEqual(["1f600"]);
+    expect(keysIn("favorites")).toEqual(["1f600"]);
   });
 });
