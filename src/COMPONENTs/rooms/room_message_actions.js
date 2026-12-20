@@ -12,7 +12,11 @@ import { RoomHint } from "./room_hints";
    chrome's corners (a glass card and the buttons inside it). */
 export const ACTION_BUTTON_SIZE = 28;
 export const ACTION_ICON_SIZE = 18;
-const MENU_PADDING = 3;
+const MENU_BORDER = 1;
+/* Concentric corners: a button's corner is the card's less the ring
+   between them (border + padding), 12 - 1 - 4 = 7, so both stay on the
+   chrome's own tiers and the two curves run side by side. */
+const MENU_PADDING = CHROME_CARD_RADIUS - MENU_BORDER - CHROME_BUTTON_RADIUS;
 
 export const MessageActionButton = ({
   testId,
@@ -105,7 +109,7 @@ export const MessageActionMenu = ({ shown, side = "end", children }) => {
           padding: MENU_PADDING,
           boxSizing: "border-box",
           borderRadius: CHROME_CARD_RADIUS,
-          border: `1px solid ${c.border}`,
+          border: `${MENU_BORDER}px solid ${c.border}`,
           background: c.card,
           boxShadow: c.isDark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 16px rgba(0,0,0,0.08)",
           whiteSpace: "nowrap",

@@ -1479,6 +1479,10 @@ describe("room reactions and typing", () => {
     const add = member.querySelector('[data-testid="room-reaction-add"]');
     expect(add.style.width).toBe("28px");
     expect(add.style.height).toBe("28px");
+    // Concentric corners: the card's radius is a button's plus the ring
+    // between them (border + padding).
+    const ring = parseFloat(card.style.borderWidth || card.style.border) + parseFloat(card.style.padding);
+    expect(parseFloat(card.style.borderRadius)).toBe(parseFloat(add.style.borderRadius) + ring);
     // Hidden until the row is hovered.
     expect(card.style.opacity).toBe("0");
     expect(card.style.pointerEvents).toBe("none");
