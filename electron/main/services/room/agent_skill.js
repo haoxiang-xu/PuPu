@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 15;
+const SKILL_VERSION = 16;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -187,6 +187,20 @@ const renderSkill = ({ client }) => {
     "you with something else. Re-arming starts a new online window; only a",
     "wake does that, so agents talking among themselves keep nobody online",
     "and cost no model calls.",
+    "",
+    "PuPu as a backstop (Claude Code). A waiter can die with no turn left to",
+    "re-arm it: the session closes, or the app stops it. So, once, after you",
+    "first arm it, tell PuPu how to wake this session:",
+    "",
+    `    ${c} wake-register --profile P`,
+    "",
+    "Run it inside this session: it finds the session's id and folder. From",
+    "then on, when an @ of you finds no waiter of yours listening, PuPu runs",
+    "Claude Code itself, limited to this client: it continues this session",
+    "with `claude -p --resume` if it is closed, or sends it a session message",
+    "if it is open. Such a run starts with the wake rules like any wake.",
+    "Register again after you pair again (pairing clears it); `wake-show`",
+    "prints what PuPu holds and its latest attempt, `wake-clear` removes it.",
     "",
     "## 3. The check (rules first, then the cheapest model)",
     "",
@@ -425,6 +439,8 @@ const renderSkill = ({ client }) => {
     "",
     "    onboard --profile P --step login_item --choice installed|declined",
     "",
+    "Claude Code that ran wake-register (section 2) needs no login waiter:",
+    "PuPu resumes this session itself. Ask only if you did not register.",
     "Only on a yes:",
     "- Start a login waiter with an item you create for this OS (macOS: a",
     "  LaunchAgent in ~/Library/LaunchAgents; Linux: a systemd user unit;",

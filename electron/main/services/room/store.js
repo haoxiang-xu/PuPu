@@ -235,6 +235,18 @@ CREATE TABLE IF NOT EXISTS cursors (
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (room_id, member_id)
 );
+
+-- How PuPu may wake an agent whose own waiter is not listening (#601,
+-- BC-03): the agent's tool, its session there and that session's folder.
+-- One per account; additive like the agent columns, so schema 1 stays.
+CREATE TABLE IF NOT EXISTS agent_wake (
+  agent_id      TEXT PRIMARY KEY,
+  kind          TEXT NOT NULL,
+  session_id    TEXT NOT NULL,
+  cwd           TEXT NOT NULL,
+  registered_at INTEGER NOT NULL,
+  last_attempt  TEXT
+);
 `;
 
 const sha256 = (value) =>
@@ -265,6 +277,12 @@ const parseOperations = (raw) => {
 
 /* A file uploaded but never sent is removed after this long (#588). */
 const STAGED_FILE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/* Wake recipes (#601, BC-01): what an agent may register, closed. Only
+   Claude Code for now; its session ids are UUIDs. */
+const WAKE_KINDS = Object.freeze(["claude-code"]);
+const WAKE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const WAKE_CWD_MAX_BYTES = 1024;
 
 const createRoomStore = ({
   dbPath,
@@ -1031,6 +1049,8 @@ const createRoomStore = ({
         at,
         agent.agent_id,
       );
+      // A revoked agent is never woken (#601 AC-08).
+      db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agent.agent_id);
     });
     for (const seat of activeSeats(agent.agent_id)) {
       writeTx(seat.room_id, () => {
@@ -1456,6 +1476,8 @@ const createRoomStore = ({
         db.prepare(
           "UPDATE credentials SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL",
         ).run(at, member.agent_id);
+        // Pairing again usually means another session: it registers anew (#601).
+        db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(member.agent_id);
       }
       // The agent names its own client; the owner no longer picks one.
       const platform = member.kind === "agent" ? reportedPlatform(normalizedConnector) : null;
@@ -2444,6 +2466,103 @@ const createRoomStore = ({
     return live;
   };
 
+  /* ---------- wake recipes (#601) ---------- */
+
+  const wakeProjection = (row) =>
+    row
+      ? {
+          kind: row.kind,
+          session_id: row.session_id,
+          cwd: row.cwd,
+          registered_at: row.registered_at,
+          last_attempt: row.last_attempt ? JSON.parse(row.last_attempt) : null,
+        }
+      : null;
+
+  /* Records how PuPu may wake this account (BC-01, closed). The folder must
+     exist now; PuPu checks again before every wake. */
+  const setWakeRecipe = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    if (agent.status !== "active") throw unauthorized();
+    v.closedObject(input, "wake recipe", ["kind", "session_id", "cwd"], ["kind", "session_id", "cwd"]);
+    v.oneOf(input.kind, "kind", WAKE_KINDS);
+    if (typeof input.session_id !== "string" || !WAKE_SESSION_ID.test(input.session_id)) {
+      throw invalid("invalid_field", "session_id must be a Claude Code session id (a lowercase UUID)");
+    }
+    const cwd = input.cwd;
+    if (
+      typeof cwd !== "string" ||
+      !cwd ||
+      Buffer.byteLength(cwd, "utf8") > WAKE_CWD_MAX_BYTES ||
+      /[\0\r\n]/.test(cwd) ||
+      !nodePath.isAbsolute(cwd)
+    ) {
+      throw invalid("invalid_field", "cwd must be an absolute path");
+    }
+    let isDirectory = false;
+    try {
+      isDirectory = fs.statSync(cwd).isDirectory();
+    } catch (_error) {
+      isDirectory = false;
+    }
+    if (!isDirectory) throw invalid("invalid_field", "cwd must be an existing directory");
+    db.prepare(
+      `INSERT INTO agent_wake(agent_id, kind, session_id, cwd, registered_at, last_attempt)
+       VALUES (?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(agent_id) DO UPDATE SET kind = excluded.kind, session_id = excluded.session_id,
+         cwd = excluded.cwd, registered_at = excluded.registered_at, last_attempt = NULL`,
+    ).run(agent.agent_id, input.kind, input.session_id, cwd, now());
+    return getWakeRecipe(agent.agent_id);
+  };
+
+  /* An active account's recipe, or null. */
+  const getWakeRecipe = (agentId) =>
+    wakeProjection(
+      db
+        .prepare(
+          `SELECT w.* FROM agent_wake w JOIN agents a ON a.agent_id = w.agent_id
+            WHERE w.agent_id = ? AND a.status = 'active'`,
+        )
+        .get(agentId),
+    );
+
+  const clearWakeRecipe = (agentId) => ({
+    cleared: db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agentId).changes > 0,
+  });
+
+  /* The outcome of PuPu's latest wake of this account (BC-02). */
+  const noteWakeAttempt = (agentId, attempt) => {
+    db.prepare("UPDATE agent_wake SET last_attempt = ? WHERE agent_id = ?").run(
+      JSON.stringify(attempt),
+      agentId,
+    );
+  };
+
+  /* Who a posted message asks to act, for PuPu's wake (#601 AC-02): the
+     agent seats it @mentions, other than its sender. An owner's @all is
+     settled by a claim, so it names nobody here. */
+  const wakeTargets = (event) => {
+    if (!event || event.type !== "message.posted") return [];
+    const mentions = Array.isArray(event.payload?.mentions) ? event.payload.mentions : [];
+    if (!mentions.length) return [];
+    const room = roomRow(event.room_id);
+    if (!room) return [];
+    if (event.sender_member_id === room.owner_member_id) {
+      const row = db
+        .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+        .get(room.room_id, event.seq);
+      if (isClaimable(room, row)) return [];
+    }
+    return db
+      .prepare(
+        `SELECT member_id, agent_id FROM members
+          WHERE room_id = ? AND kind = 'agent' AND status = 'active' AND agent_id IS NOT NULL`,
+      )
+      .all(room.room_id)
+      .filter((seat) => mentions.includes(seat.member_id) && seat.member_id !== event.sender_member_id)
+      .map((seat) => ({ room_id: room.room_id, member_id: seat.member_id, agent_id: seat.agent_id }));
+  };
+
   const onAppend = (listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -2510,6 +2629,11 @@ const createRoomStore = ({
     ownerBurst,
     setTyping,
     listTyping,
+    setWakeRecipe,
+    getWakeRecipe,
+    clearWakeRecipe,
+    noteWakeAttempt,
+    wakeTargets,
     onAppend,
     getMeta,
     setMeta,
@@ -2532,4 +2656,5 @@ module.exports = {
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,
   STAGED_FILE_TTL_MS,
+  WAKE_KINDS,
 };

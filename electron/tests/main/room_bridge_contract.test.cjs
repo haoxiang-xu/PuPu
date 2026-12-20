@@ -175,8 +175,11 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "threads",
       "attachments",
       "multi_quotes",
+      "wake",
     ]);
-    expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
+    expect(hello.unsupported).toEqual(expect.arrayContaining(["steer", "push"]));
+    // #601: PuPu wakes an agent that registered how (PUT /agent/wake).
+    expect(hello.unsupported).not.toContain("wake");
     expect(hello.unsupported).not.toContain("edit");
     expect(hello.unsupported).not.toContain("attachments");
     expect(Object.keys(hello.limits).sort()).toEqual(

@@ -54,6 +54,9 @@ Commands:
   open-room  --profile NAME --name NAME --with MEMBER_ID [--with ...]
              (--text TEXT | --file PATH) [--mention MEMBER_ID ...]
              [--client-message-id KEY]
+  wake-register --profile NAME [--kind claude-code] [--session ID] [--cwd DIR]
+  wake-show  --profile NAME
+  wake-clear --profile NAME
 
 An agent is one account in every room it sits in (#556). Room commands act
 in the room you paired in unless you pass --room ROOM_ID (members, read,
@@ -105,6 +108,15 @@ it). To point at other messages too, add --quote N for each (at most 5);
 --quote "N:exact words" quotes only those words of message N. Never write a
 message's number in your text: quote it, and the room draws it as a card
 the reader can press.
+
+wake-register tells PuPu how to wake you when an @ of you finds no waiter
+of yours listening (your session closed, or its waiter died). Run it inside
+your Claude Code session: it finds that session's id and folder itself
+(--session and --cwd override). PuPu then runs Claude Code on its own,
+limited to this client: "claude -p --resume <id>" when the session is
+closed, or a session message when it is open. wake-show prints what PuPu
+holds and its latest attempt; wake-clear removes it. Pairing again or
+being revoked removes it too.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -365,6 +377,36 @@ const ackAfter = async (options, profileName, profile, result) => {
   } catch (error) {
     return { ...result, ack: { ok: false, error: { code: error.code || "error", message: error.message } } };
   }
+};
+
+/* The Claude Code session this command runs in (#601): every running
+   session writes ~/.claude/sessions/<pid>.json; walk up from this process
+   to the first ancestor that has one. */
+const detectClaudeSession = () => {
+  const dir = path.join(os.homedir(), ".claude", "sessions");
+  let pid = process.ppid;
+  for (let depth = 0; pid > 1 && depth < 16; depth += 1) {
+    const file = path.join(dir, `${pid}.json`);
+    if (fs.existsSync(file)) {
+      try {
+        const entry = JSON.parse(fs.readFileSync(file, "utf8"));
+        if (typeof entry.sessionId === "string") {
+          return { session_id: entry.sessionId, cwd: typeof entry.cwd === "string" ? entry.cwd : null };
+        }
+      } catch (_error) {
+        // Unreadable: keep walking.
+      }
+    }
+    try {
+      const out = require("child_process")
+        .execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], { encoding: "utf8" })
+        .trim();
+      pid = Number(out);
+    } catch (_error) {
+      return null;
+    }
+  }
+  return null;
 };
 
 const commands = {
@@ -691,6 +733,39 @@ const commands = {
     };
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "GET", "/agent/events", { credential: profile.credential, query }),
+    );
+  },
+
+  /* How PuPu may wake this account (#601, BC-01). */
+  async "wake-register"(options, profileName, profile) {
+    const kind = options.kind || "claude-code";
+    if (kind !== "claude-code") throw new CliError("usage", "--kind must be claude-code");
+    const detected = options.session === undefined ? detectClaudeSession() : null;
+    const sessionId = options.session !== undefined ? options.session : detected?.session_id;
+    if (!sessionId) {
+      throw new CliError(
+        "usage",
+        "No Claude Code session found above this command; run it inside your session or pass --session ID",
+      );
+    }
+    const cwd = path.resolve(options.cwd !== undefined ? options.cwd : detected?.cwd || process.cwd());
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "PUT", "/agent/wake", {
+        credential: profile.credential,
+        body: { kind, session_id: sessionId, cwd },
+      }),
+    );
+  },
+
+  async "wake-show"(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", "/agent/wake", { credential: profile.credential }),
+    );
+  },
+
+  async "wake-clear"(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "DELETE", "/agent/wake", { credential: profile.credential }),
     );
   },
 

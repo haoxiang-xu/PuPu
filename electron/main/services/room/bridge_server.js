@@ -53,8 +53,14 @@ const CAPABILITIES = Object.freeze([
   /* #593: a message may quote other messages besides its reply
      (payload.quotes, each { seq, excerpt? }); send takes them as quotes. */
   "multi_quotes",
+  /* #601: an account registers how PuPu may wake it (PUT /agent/wake);
+     PuPu does so only when an @ of it finds no long poll of its open. */
+  "wake",
 ]);
-const UNSUPPORTED = Object.freeze(["push", "steer", "wake", "delete"]);
+const UNSUPPORTED = Object.freeze(["push", "steer", "delete"]);
+/* A waiter re-polls at once after each answer; this long after its last
+   poll ended it still counts as listening (#601 AC-02). */
+const LISTEN_GRACE_MS = 10 * 1000;
 /* Events an agent never reads (BC-010): an edit updates a message in place
    for whoever looks at the room, it is not news. Hidden from every page and
    skipped by the cursor, so an agent busy editing its progress costs other
@@ -79,6 +85,32 @@ const createAgentBridgeServer = ({
   let server = null;
   let port = null;
   const waiters = new Set();
+
+  /* Who is listening right now (#601): open long polls per account (or per
+     seat, for a credential without one), and when the last one ended. Any
+     long poll counts, a login waiter's heartbeat=0 read included. Memory
+     only: after a restart nobody is listening until its waiter is back. */
+  const openPolls = new Map();
+  const lastPollEnded = new Map();
+  const pollKey = (actor) => actor.agent_id || `member:${actor.member_id}`;
+  const holdPoll = (actor) => {
+    const key = pollKey(actor);
+    openPolls.set(key, (openPolls.get(key) || 0) + 1);
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      const left = (openPolls.get(key) || 1) - 1;
+      if (left > 0) openPolls.set(key, left);
+      else openPolls.delete(key);
+      lastPollEnded.set(key, Date.now());
+    };
+  };
+  const isListening = (agentId, at = Date.now()) => {
+    if ((openPolls.get(agentId) || 0) > 0) return true;
+    const ended = lastPollEnded.get(agentId);
+    return ended !== undefined && at - ended < LISTEN_GRACE_MS;
+  };
 
   const limits = () => ({
     body_bytes: v.LIMITS.BODY_BYTES,
@@ -404,6 +436,24 @@ const createAgentBridgeServer = ({
       return { agent: store.listAgents().agents.find((a) => a.agent_id === actor.agent_id) || null, rooms: store.agentRooms(actor.agent_id) };
     }
 
+    /* How PuPu may wake this account when its own waiter is not listening
+       (#601, BC-01). PUT sets it (closed body), GET shows it with the
+       latest attempt, DELETE removes it. Accounts only. */
+    if (route === "/agent/wake" && ["GET", "PUT", "DELETE"].includes(method)) {
+      if (!actor.agent_id) throw forbidden("no_account", "This credential has no agent account");
+      if (method === "GET") {
+        parseQuery(url, []);
+        return { wake: store.getWakeRecipe(actor.agent_id) };
+      }
+      if (method === "DELETE") {
+        parseQuery(url, []);
+        return store.clearWakeRecipe(actor.agent_id);
+      }
+      parseQuery(url, []);
+      const body = await readBody(req);
+      return { wake: store.setWakeRecipe(actor.agent_id, body) };
+    }
+
     /* One long poll over all the agent's rooms. `after` is room_id:seq,...
        (a room left out reads from its cursor). Returns every room it sits
        in, each with its own page as /rooms/{id}/events would give it, and
@@ -449,15 +499,20 @@ const createAgentBridgeServer = ({
       }
       const deadline = Date.now() + wait * 1000;
       const any = () => current.some(({ page }) => page.events.length > 0);
-      while (!any() && Date.now() < deadline && !res.destroyed) {
-        const remaining = deadline - Date.now();
-        const release = current.map(({ page }) => page.releaseAt).filter(Boolean);
-        const rooms = new Map(current.map(({ room, page }) => [room.room_id, page.next_after]));
-        // Past what was only hidden (edits): wait for news after that.
-        for (const { room, page } of current) afterOf.set(room.room_id, page.next_after);
-        await waitForAny(res, rooms, Math.min(remaining, release.length ? Math.min(...release) - Date.now() : remaining));
-        actor = store.authenticate(bearer(req));
-        current = pages();
+      const release = wait > 0 ? holdPoll(actor) : () => {};
+      try {
+        while (!any() && Date.now() < deadline && !res.destroyed) {
+          const remaining = deadline - Date.now();
+          const releaseAt = current.map(({ page }) => page.releaseAt).filter(Boolean);
+          const rooms = new Map(current.map(({ room, page }) => [room.room_id, page.next_after]));
+          // Past what was only hidden (edits): wait for news after that.
+          for (const { room, page } of current) afterOf.set(room.room_id, page.next_after);
+          await waitForAny(res, rooms, Math.min(remaining, releaseAt.length ? Math.min(...releaseAt) - Date.now() : remaining));
+          actor = store.authenticate(bearer(req));
+          current = pages();
+        }
+      } finally {
+        release();
       }
       return {
         rooms: current.map(({ room, here, page }) => {
@@ -578,20 +633,25 @@ const createAgentBridgeServer = ({
       }
       const deadline = Date.now() + wait * 1000;
       let page = visiblePage(roomId, after, limit);
-      while (page.events.length === 0 && Date.now() < deadline && !res.destroyed) {
-        // Past what was only hidden (edits): wait for news after that.
-        after = page.next_after;
-        const remaining = deadline - Date.now();
-        if (page.releaseAt) {
-          // Held: wait for the owner's quiet time, not for a new event.
-          await sleep(res, Math.min(page.releaseAt - Date.now(), remaining));
-        } else {
-          await waitForEvents(res, roomId, after, remaining / 1000);
+      const release = wait > 0 ? holdPoll(actor) : () => {};
+      try {
+        while (page.events.length === 0 && Date.now() < deadline && !res.destroyed) {
+          // Past what was only hidden (edits): wait for news after that.
+          after = page.next_after;
+          const remaining = deadline - Date.now();
+          if (page.releaseAt) {
+            // Held: wait for the owner's quiet time, not for a new event.
+            await sleep(res, Math.min(page.releaseAt - Date.now(), remaining));
+          } else {
+            await waitForEvents(res, roomId, after, remaining / 1000);
+          }
+          // Re-authenticate: the credential may have been revoked, the seat
+          // removed or the room deleted while this request was parked.
+          store.actorForRoom(store.authenticate(bearer(req)), roomId);
+          page = visiblePage(roomId, after, limit);
         }
-        // Re-authenticate: the credential may have been revoked, the seat
-        // removed or the room deleted while this request was parked.
-        store.actorForRoom(store.authenticate(bearer(req)), roomId);
-        page = visiblePage(roomId, after, limit);
+      } finally {
+        release();
       }
       delete page.releaseAt;
       noteDelivered(actor, roomId, page.events);
@@ -778,11 +838,12 @@ const createAgentBridgeServer = ({
     port,
   });
 
-  return { start, stop, status };
+  return { start, stop, status, isListening };
 };
 
 module.exports = {
   OWNER_QUIET_MS,
+  LISTEN_GRACE_MS,
   createAgentBridgeServer,
   PROTOCOL,
   SUPPORTED_VERSIONS,

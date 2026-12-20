@@ -1,0 +1,474 @@
+// PuPu wakes an @-ed agent whose own waiter is not listening (#601).
+//
+// An agent account registers once how it can be woken (PUT /agent/wake:
+// its Claude Code session id and that session's folder). When a message
+// @mentions one of its seats and, a little later, the agent has neither
+// acked past it nor any long poll open, PuPu starts the agent's own Claude
+// Code from the command line, never a window (BC-02):
+//
+//   session not running  -> `claude -p --resume <id>` continues it in place;
+//   session running      -> a one-off `claude -p` hands it the wake text
+//                           with SendMessage; if that brings no answer,
+//                           `--resume <id> --fork-session` answers from a copy.
+//
+// Every run is limited to the room client (`--permission-mode dontAsk` with
+// one allowed command), gets the wake text on stdin, and runs from a fixed
+// argv: nothing an agent or a room message wrote is run as a command. The
+// `claude` used is one PuPu finds itself.
+
+"use strict";
+
+const nodeFs = require("fs");
+const nodePath = require("path");
+const nodeOs = require("os");
+const childProcess = require("child_process");
+const { WAKE_RULES } = require("./agent_skill");
+
+const DEFAULTS = Object.freeze({
+  // After the @: the owner's 3 s quiet time, then a waiter between polls.
+  debounceMs: 15 * 1000,
+  // A session message that brought no answer by then: answer from a copy.
+  followUpMs: 2 * 60 * 1000,
+  cooldownMs: 60 * 1000,
+  hourlyMax: 20,
+  runTimeoutMs: 10 * 60 * 1000,
+});
+const MESSAGE_CHARS = 2000;
+const MESSAGES_PER_WAKE = 10;
+const OUTPUT_TAIL_BYTES = 4096;
+// Variables that would make the child something else than a plain claude.
+const DROPPED_ENV = [
+  "ELECTRON_RUN_AS_NODE",
+  "ELECTRON_NO_ATTACH_CONSOLE",
+  "CLAUDECODE",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "CLAUDE_CODE_SSE_PORT",
+];
+
+const isExecutableFile = (fs, file) => {
+  try {
+    if (!fs.statSync(file).isFile()) return false;
+    fs.accessSync(file, fs.constants.X_OK);
+    return true;
+  } catch (_error) {
+    return false;
+  }
+};
+
+const versionKey = (name) =>
+  String(name)
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map((n) => n.padStart(6, "0"))
+    .join(".");
+
+/* The Claude Code PuPu may run (AC-07): the copy inside the Claude desktop
+   app first (no separate install needed), then the usual CLI places. */
+const findClaudeBinary = ({ fs = nodeFs, path = nodePath, home = nodeOs.homedir() } = {}) => {
+  const candidates = [];
+  const support = path.join(home, "Library", "Application Support", "Claude");
+  for (const dir of ["claude-code-fixed", "claude-code"]) {
+    let names = [];
+    try {
+      names = fs.readdirSync(path.join(support, dir));
+    } catch (_error) {
+      names = [];
+    }
+    names.sort((a, b) => (versionKey(a) < versionKey(b) ? 1 : -1));
+    for (const name of names) {
+      candidates.push(path.join(support, dir, name, "claude.app", "Contents", "MacOS", "claude"));
+    }
+  }
+  candidates.push(
+    path.join(home, ".local", "bin", "claude"),
+    path.join(home, ".claude", "local", "claude"),
+    "/opt/homebrew/bin/claude",
+    "/usr/local/bin/claude",
+  );
+  return candidates.find((file) => isExecutableFile(fs, file)) || null;
+};
+
+const pidAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error && error.code === "EPERM";
+  }
+};
+
+/* Whether a Claude Code process has this session open now: each running
+   session writes ~/.claude/sessions/<pid>.json with its sessionId. */
+const claudeSessionRunning = (
+  sessionId,
+  { fs = nodeFs, path = nodePath, home = nodeOs.homedir(), alive = pidAlive } = {},
+) => {
+  const dir = path.join(home, ".claude", "sessions");
+  let names = [];
+  try {
+    names = fs.readdirSync(dir).filter((n) => n.endsWith(".json")).slice(0, 1000);
+  } catch (_error) {
+    return false;
+  }
+  for (const name of names) {
+    try {
+      const entry = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      if (entry && entry.sessionId === sessionId && Number.isInteger(entry.pid) && alive(entry.pid)) {
+        return true;
+      }
+    } catch (_error) {
+      // Being written or not a session file: skip it.
+    }
+  }
+  return false;
+};
+
+const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : text);
+
+const createWakeService = ({
+  store,
+  isListening,
+  referenceClientPath,
+  fs = nodeFs,
+  path = nodePath,
+  spawn = childProcess.spawn,
+  findClaude = () => findClaudeBinary({ fs, path }),
+  sessionRunning = (id) => claudeSessionRunning(id, { fs, path }),
+  now = () => Date.now(),
+  schedule = (fn, ms) => setTimeout(fn, ms),
+  cancel = (timer) => clearTimeout(timer),
+  env = process.env,
+  logger = console,
+  options = {},
+} = {}) => {
+  if (!store || typeof isListening !== "function" || typeof referenceClientPath !== "function") {
+    throw new Error("createWakeService: missing dependencies");
+  }
+  const o = { ...DEFAULTS, ...options };
+  const agents = new Map(); // agent_id -> state
+  const children = new Set();
+  let unsubscribe = null;
+
+  const stateOf = (agentId) => {
+    if (!agents.has(agentId)) {
+      agents.set(agentId, { pending: [], timer: null, running: false, attempts: [], lastAt: null });
+    }
+    return agents.get(agentId);
+  };
+
+  /* @s still owed an answer: the seat has not acked past them. */
+  const unanswered = (state) =>
+    state.pending.filter((item) => {
+      try {
+        return store.getCursor(item.room_id, item.member_id) < item.seq;
+      } catch (_error) {
+        return false; // room or seat gone
+      }
+    });
+
+  const arm = (agentId, ms) => {
+    const state = stateOf(agentId);
+    if (state.timer) return;
+    state.timer = schedule(() => {
+      state.timer = null;
+      check(agentId);
+    }, Math.max(0, ms));
+  };
+
+  const record = (agentId, attempt) => {
+    try {
+      store.noteWakeAttempt(agentId, attempt);
+    } catch (_error) {
+      // The record is a display aid; the wake itself already happened.
+    }
+    logger.info?.(
+      `[room-wake] ${agentId} ${attempt.tier || "-"} ${attempt.result}` +
+        (attempt.exit_code === undefined ? "" : ` exit=${attempt.exit_code}`),
+    );
+  };
+
+  const messageLine = (item) => {
+    let event = null;
+    try {
+      event = store
+        .readEvents(item.room_id, { after: item.seq - 1, limit: 1 })
+        .events.find((e) => e.seq === item.seq);
+    } catch (_error) {
+      event = null;
+    }
+    const payload = event?.payload || {};
+    const parts = [
+      `room ${item.room_id}`,
+      `seq ${item.seq}`,
+      `from ${event?.sender_member_id || "?"}`,
+      "mentions you",
+    ];
+    if (payload.thread_root) parts.push(`in thread ${payload.thread_root}`);
+    const files = Array.isArray(payload.attachments)
+      ? payload.attachments.map((a) => a?.path).filter(Boolean).map((p) => `file: ${p}`)
+      : [];
+    const text = typeof payload.text === "string" ? clip(payload.text, MESSAGE_CHARS) : "";
+    return `- ${parts.join(", ")}: ${JSON.stringify(text)}${files.length ? ` (${files.join(", ")})` : ""}`;
+  };
+
+  const wakeText = (tier, items) => {
+    const why = {
+      resume:
+        "PuPu started this run: you were @ed and your session was closed, so no waiter was " +
+        "listening. Answer each message below in its room with the pupu-room client and your " +
+        "profile (react, reply, ack); do nothing else. This run ends when you finish: do not " +
+        "start a waiter and do not change files.",
+      peer:
+        "PuPu woke you with this session message: you were @ed and your waiter was not " +
+        "listening. Answer as the skill says, then re-arm the waiter.",
+      fork:
+        "PuPu started this run from a copy of your session: you were @ed, your waiter was not " +
+        "listening and your session did not answer. Answer each message below in its room with " +
+        "the pupu-room client and your profile; do nothing else, do not start a waiter and do " +
+        "not change files.",
+    }[tier];
+    return [WAKE_RULES, why, ...items.slice(0, MESSAGES_PER_WAKE).map(messageLine)].join("\n");
+  };
+
+  const clientRules = () => {
+    const client = referenceClientPath();
+    return [`Bash(node ${client}:*)`, `Bash(node "${client}":*)`];
+  };
+
+  const argsFor = (tier, recipe) => {
+    if (tier === "peer") {
+      return ["-p", "--model", "haiku", "--permission-mode", "dontAsk", "--allowedTools", "ListAgents,SendMessage"];
+    }
+    const args = ["-p", "--resume", recipe.session_id];
+    if (tier === "fork") args.push("--fork-session");
+    return [...args, "--permission-mode", "dontAsk", "--allowedTools", ...clientRules()];
+  };
+
+  const stdinFor = (tier, recipe, text) =>
+    tier === "peer"
+      ? "Use the SendMessage tool to send the message between the two lines below, word for " +
+        `word, to the Claude Code session whose session id is ${recipe.session_id} (ListAgents ` +
+        "shows it). Send nothing else, do nothing else, then stop.\n" +
+        `-----\n${text}\n-----\n`
+      : `${text}\n`;
+
+  const childEnv = () => {
+    const out = { ...env };
+    for (const key of DROPPED_ENV) delete out[key];
+    // An app opened from the Dock has a short PATH; the room client needs node.
+    const extra = ["/opt/homebrew/bin", "/usr/local/bin", path.join(nodeOs.homedir(), ".local", "bin")];
+    const parts = String(out.PATH || "").split(path.delimiter).filter(Boolean);
+    out.PATH = [...parts, ...extra.filter((p) => !parts.includes(p))].join(path.delimiter);
+    return out;
+  };
+
+  const run = (binary, tier, recipe, text) =>
+    new Promise((resolve) => {
+      let child;
+      try {
+        child = spawn(binary, argsFor(tier, recipe), {
+          cwd: recipe.cwd,
+          env: childEnv(),
+          stdio: ["pipe", "pipe", "pipe"],
+          windowsHide: true,
+        });
+      } catch (error) {
+        resolve({ exit_code: null, error: error?.code || "spawn_failed" });
+        return;
+      }
+      children.add(child);
+      let tail = "";
+      const keep = (chunk) => {
+        tail = (tail + chunk.toString("utf8")).slice(-OUTPUT_TAIL_BYTES);
+      };
+      child.stdout?.on("data", keep);
+      child.stderr?.on("data", keep);
+      let killTimer = null;
+      const timer = schedule(() => {
+        child.kill("SIGTERM");
+        killTimer = schedule(() => child.kill("SIGKILL"), 5000);
+      }, o.runTimeoutMs);
+      let settled = false;
+      const done = (result) => {
+        if (settled) return;
+        settled = true;
+        cancel(timer);
+        if (killTimer) cancel(killTimer);
+        children.delete(child);
+        resolve(result);
+      };
+      child.on("error", (error) => done({ exit_code: null, error: error?.code || "spawn_failed", tail }));
+      child.on("close", (code) => done({ exit_code: code, tail }));
+      child.stdin?.on("error", () => {});
+      child.stdin?.end(stdinFor(tier, recipe, text));
+    });
+
+  const attempt = async (agentId, recipe, items, tier, binary) => {
+    const first = items[0];
+    const base = { at: now(), room_id: first.room_id, seq: first.seq, tier };
+    const outcome = await run(binary, tier, recipe, wakeText(tier, items));
+    const ok = outcome.exit_code === 0;
+    const result = ok ? { resume: "resumed", peer: "peer_sent", fork: "forked" }[tier] : "failed";
+    if (!ok && outcome.tail) logger.warn?.(`[room-wake] ${agentId} ${tier} output: ${outcome.tail.slice(-400)}`);
+    record(agentId, { ...base, result, exit_code: outcome.exit_code, ...(outcome.error ? { error: outcome.error } : {}) });
+    return ok;
+  };
+
+  const wake = async (agentId, recipe, items) => {
+    const state = stateOf(agentId);
+    const first = items[0];
+    const base = { at: now(), room_id: first.room_id, seq: first.seq };
+    let isDir = false;
+    try {
+      isDir = fs.statSync(recipe.cwd).isDirectory();
+    } catch (_error) {
+      isDir = false;
+    }
+    if (!isDir) return record(agentId, { ...base, tier: null, result: "cwd_missing" });
+    const binary = findClaude();
+    if (!binary) return record(agentId, { ...base, tier: null, result: "no_binary" });
+    if (!sessionRunning(recipe.session_id)) {
+      await attempt(agentId, recipe, items, "resume", binary);
+      return undefined;
+    }
+    const sent = await attempt(agentId, recipe, items, "peer", binary);
+    // Did the live session take it? If not, answer from a copy.
+    await new Promise((resolve) => schedule(resolve, sent ? o.followUpMs : 0));
+    if (!state.running) return undefined; // stopped meanwhile
+    const still = items.filter((item) => {
+      try {
+        return store.getCursor(item.room_id, item.member_id) < item.seq;
+      } catch (_error) {
+        return false;
+      }
+    });
+    if (!still.length || isListening(agentId)) return undefined;
+    await attempt(agentId, recipe, still, "fork", binary);
+    return undefined;
+  };
+
+  function check(agentId) {
+    const state = stateOf(agentId);
+    state.pending = unanswered(state);
+    if (!state.pending.length) return;
+    if (isListening(agentId)) {
+      state.pending = []; // its waiter reads them from its cursor
+      return;
+    }
+    if (state.running) return; // re-checked when the run ends
+    const at = now();
+    state.attempts = state.attempts.filter((t) => at - t < 60 * 60 * 1000);
+    if (state.lastAt !== null && at - state.lastAt < o.cooldownMs) {
+      arm(agentId, o.cooldownMs - (at - state.lastAt));
+      return;
+    }
+    const items = state.pending;
+    state.pending = [];
+    if (state.attempts.length >= o.hourlyMax) {
+      record(agentId, { at, room_id: items[0].room_id, seq: items[0].seq, tier: null, result: "rate_limited" });
+      return;
+    }
+    let recipe = null;
+    try {
+      recipe = store.getWakeRecipe(agentId);
+    } catch (_error) {
+      recipe = null;
+    }
+    if (!recipe) return;
+    state.running = true;
+    state.lastAt = at;
+    state.attempts.push(at);
+    wake(agentId, recipe, items)
+      .catch((error) => logger.warn?.("[room-wake] failed:", error?.code || error?.message))
+      .finally(() => {
+        state.running = false;
+        if (state.pending.length) arm(agentId, 0);
+      });
+  }
+
+  /* The store says only "room R is now at seq N"; read what is new since
+     the last look, outside the writer's call (reading may expire claims,
+     which writes). Rooms that existed at start begin at their last seq, so
+     history is never taken for news; a room made later begins at 0. */
+  const seen = new Map(); // room_id -> last seq looked at
+  const dirty = new Map(); // room_id -> seq it reached
+  let flushTimer = null;
+
+  const onEvent = (event) => {
+    for (const target of store.wakeTargets(event)) {
+      let recipe = null;
+      try {
+        recipe = store.getWakeRecipe(target.agent_id);
+      } catch (_error) {
+        recipe = null;
+      }
+      if (!recipe) continue;
+      const state = stateOf(target.agent_id);
+      state.pending.push({ room_id: target.room_id, member_id: target.member_id, seq: event.seq });
+      arm(target.agent_id, o.debounceMs);
+    }
+  };
+
+  const flush = () => {
+    flushTimer = null;
+    const rooms = [...dirty.entries()];
+    dirty.clear();
+    for (const [roomId, upto] of rooms) {
+      let after = seen.has(roomId) ? seen.get(roomId) : 0;
+      seen.set(roomId, Math.max(after, upto));
+      try {
+        while (after < upto) {
+          const page = store.readEvents(roomId, { after, limit: 100 });
+          for (const event of page.events) if (event.seq <= upto) onEvent(event);
+          if (!page.events.length || page.next_after <= after) break;
+          after = page.next_after;
+        }
+      } catch (_error) {
+        // A room deleted meanwhile: nothing to wake there.
+      }
+    }
+  };
+
+  const onNotify = ({ room_id: roomId, seq }) => {
+    if (!roomId || !Number.isInteger(seq)) return;
+    dirty.set(roomId, Math.max(dirty.get(roomId) || 0, seq));
+    if (!flushTimer) flushTimer = schedule(flush, 0);
+  };
+
+  const start = () => {
+    if (unsubscribe) return;
+    try {
+      for (const room of store.listRooms()) {
+        if (!seen.has(room.room_id)) seen.set(room.room_id, room.last_seq || 0);
+      }
+    } catch (_error) {
+      // Rooms unreadable now: each starts at its first notice instead.
+    }
+    unsubscribe = store.onAppend(onNotify);
+  };
+
+  const stop = () => {
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null;
+    if (flushTimer) cancel(flushTimer);
+    flushTimer = null;
+    dirty.clear();
+    for (const state of agents.values()) {
+      if (state.timer) cancel(state.timer);
+      state.timer = null;
+      state.running = false;
+      state.pending = [];
+    }
+    for (const child of children) child.kill("SIGTERM");
+    children.clear();
+  };
+
+  return { start, stop, _check: check };
+};
+
+module.exports = {
+  createWakeService,
+  findClaudeBinary,
+  claudeSessionRunning,
+  WAKE_DEFAULTS: DEFAULTS,
+};
