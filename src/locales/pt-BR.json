@@ -3028,9 +3028,11 @@
       "you": "Você",
       "jump": "Ver a mensagem citada",
       "replying_to": "Respondendo a {name}",
+      "also_quoting": "Também citando {name}",
       "cancel": "Não citar",
       "add": "Citar",
-      "add_part": "Citar isto"
+      "add_part": "Citar isto",
+      "limit": "Uma mensagem pode citar no máximo {count} mensagens"
     }
   },
   "emoji": {

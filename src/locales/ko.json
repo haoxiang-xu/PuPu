@@ -3028,9 +3028,11 @@
       "you": "나",
       "jump": "인용한 메시지로 이동",
       "replying_to": "{name} 인용",
+      "also_quoting": "{name} 님도 인용",
       "cancel": "인용 취소",
       "add": "인용",
-      "add_part": "이 부분 인용"
+      "add_part": "이 부분 인용",
+      "limit": "메시지 하나에 최대 {count}개까지 인용할 수 있습니다"
     },
     "thread": {
       "title": "스레드",

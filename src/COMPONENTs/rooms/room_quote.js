@@ -4,6 +4,7 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, useRoomPalette } from "./room_atoms";
 import { RoomHint } from "./room_hints";
+import { MessageActionButton } from "./room_message_actions";
 
 /* Quoting in a room (#484): a reply that shows what it answers. It is the
    room's reply_to drawn, not a field of its own: an agent already answers
@@ -14,6 +15,13 @@ import { RoomHint } from "./room_hints";
 
 /* The longest part a quote may carry, as Main takes it (BC-012). */
 export const EXCERPT_CHARS = 500;
+
+/* Quotes on one message (#593, BC-015): the reply and at most 5 more, as
+   Main takes them (validate.js LIMITS.QUOTES). */
+export const QUOTE_LIMIT = 6;
+
+/* A quote the draft already holds: the same message, the same part. */
+export const sameQuote = (a, b) => a.seq === b.seq && (a.excerpt || null) === (b.excerpt || null);
 
 /* Whether a part comes from a message, by the rule Main checks a quote
    with (electron/main/services/room/validate.js quoteKey): the words as
@@ -51,7 +59,9 @@ const Bar = ({ color }) => (
 /* The card at the head of a reply. Inside the owner's bubble it sits on
    the card colour; under an agent's name, on the bubble colour. Pressing
    it takes the reader to the message it quotes. */
-export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, onJump }) => {
+/* On a message with more than one, each card keeps to one line, so a
+   stack of them stays shorter than the answer under it. */
+export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, lines = 2, onJump }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   return (
@@ -85,7 +95,7 @@ export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, onJum
             lineHeight: "17px",
             color: c.muted,
             display: "-webkit-box",
-            WebkitLineClamp: 2,
+            WebkitLineClamp: lines,
             WebkitBoxOrient: "vertical",
             overflow: "hidden",
             fontStyle: excerpt ? "italic" : "normal",
@@ -99,8 +109,9 @@ export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, onJum
 };
 
 /* What the next message will quote, docked on the composer's top edge;
-   × or Esc lets it go. */
-export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
+   × lets one go, Esc all of them. The first is what it answers; any more
+   are "also quoting". */
+export const ComposerQuote = ({ name, text, excerpt = false, also = false, onCancel }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   return (
@@ -118,10 +129,16 @@ export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
         lineHeight: "17px",
       }}
     >
-      <Icon src="corner_down_left" style={{ width: 14, height: 14, flexShrink: 0 }} color={c.muted} />
+      <Icon
+        src="corner_down_left"
+        style={{ width: 14, height: 14, flexShrink: 0, visibility: also ? "hidden" : "visible" }}
+        color={c.muted}
+      />
       <Bar color={excerpt ? c.accent : c.muted} />
       <span style={{ minWidth: 0, flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", color: c.muted }}>
-        <span style={{ color: c.text, fontWeight: 500 }}>{t("rooms.quote.replying_to", { name })}</span>
+        <span style={{ color: c.text, fontWeight: 500 }}>
+          {t(also ? "rooms.quote.also_quoting" : "rooms.quote.replying_to", { name })}
+        </span>
         {"  "}
         <span style={{ fontStyle: excerpt ? "italic" : "normal" }}>
           {excerpt ? `“${quotePreview(text)}”` : quotePreview(text)}
@@ -157,37 +174,15 @@ export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
 /* The hover action that quotes a message: a chip the size of the
    reaction action, before it. */
 export const QuoteButton = ({ visible, onQuote }) => {
-  const c = useRoomPalette();
   const { t } = useTranslation();
   return (
-    <RoomHint label={t("rooms.quote.add")} hidden={!visible}>
-    <button
-      type="button"
-      data-testid="room-quote-add"
-      aria-label={t("rooms.quote.add")}
+    <MessageActionButton
+      testId="room-quote-add"
+      label={t("rooms.quote.add")}
+      icon="corner_down_left"
+      shown={visible}
       onClick={onQuote}
-      tabIndex={visible ? 0 : -1}
-      style={{
-        height: 22,
-        flexShrink: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxSizing: "border-box",
-        padding: "0 7px",
-        borderRadius: CONTROL_RADIUS,
-        border: `1px solid ${c.border}`,
-        background: c.card,
-        cursor: "pointer",
-        opacity: visible ? 1 : 0,
-        transform: visible ? "none" : "translateY(-2px)",
-        pointerEvents: visible ? "auto" : "none",
-        transition: "opacity 120ms ease, transform 120ms ease",
-      }}
-    >
-      <Icon src="corner_down_left" style={{ width: 14, height: 14 }} color={c.muted} />
-    </button>
-    </RoomHint>
+    />
   );
 };
 

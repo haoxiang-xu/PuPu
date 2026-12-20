@@ -24,6 +24,9 @@ const LIMITS = Object.freeze({
   ROOMS_OPENED_PER_DAY: 3,
   ROOM_INVITEES: 4,
   EXCERPT_CHARS: 500,
+  /* Messages one message may quote besides the one it replies to (#593):
+     with reply_to, at most six quote cards on a message. */
+  QUOTES: 5,
   // Messages a thread read returns: the root and the latest replies (#484 BC-013).
   THREAD_MESSAGES: 100,
   /* Files in a message (#588): how many, how big each, and how long a name
@@ -96,6 +99,31 @@ const quoteKey = (value) =>
     .replace(/^[ \t]*(?:[-+*]|\d+[.)])[ \t]+/gm, "")
     .replace(/[*_`~#>|]/g, "")
     .replace(/\s+/g, "");
+
+/* A message's quotes besides its reply (#593, BC-015). CLOSED: each is
+   the seq of a message and, optionally, the words of it that are quoted
+   (checked against that message like excerpt, by the store). The same
+   message may be quoted twice for two different parts, never twice the
+   same way. */
+const quoteList = (value) => {
+  if (!Array.isArray(value) || value.length < 1 || value.length > LIMITS.QUOTES) {
+    throw invalid("invalid_field", `quotes must be an array of 1-${LIMITS.QUOTES} quotes`);
+  }
+  const seen = new Set();
+  return value.map((entry, i) => {
+    const at = `quotes[${i}]`;
+    if (!isPlainObject(entry)) throw invalid("invalid_field", `${at} must be a JSON object`);
+    closedObject(entry, at, ["seq", "excerpt"], ["seq"]);
+    const out = { seq: integer(entry.seq, `${at}.seq`, { min: 1 }) };
+    if (entry.excerpt !== undefined) {
+      out.excerpt = text(entry.excerpt, `${at}.excerpt`, { maxChars: LIMITS.EXCERPT_CHARS }).trim();
+    }
+    const key = `${out.seq}\u0000${quoteKey(out.excerpt || "")}`;
+    if (seen.has(key)) throw invalid("invalid_field", "quotes must not quote the same thing twice");
+    seen.add(key);
+    return out;
+  });
+};
 
 const displayName = (value, name = "display_name") =>
   text(value, name, { maxChars: LIMITS.NAME_CHARS }).trim();
@@ -281,6 +309,7 @@ module.exports = {
   oneOf,
   utf8Bytes,
   quoteKey,
+  quoteList,
   fileName,
   mimeType,
   fileBytes,

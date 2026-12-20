@@ -3028,9 +3028,11 @@
       "you": "Vous",
       "jump": "Voir le message cité",
       "replying_to": "En réponse à {name}",
+      "also_quoting": "Cite aussi {name}",
       "cancel": "Ne pas citer",
       "add": "Citer",
-      "add_part": "Citer ce passage"
+      "add_part": "Citer ce passage",
+      "limit": "Un message peut citer au plus {count} messages"
     },
     "thread": {
       "title": "Fil",

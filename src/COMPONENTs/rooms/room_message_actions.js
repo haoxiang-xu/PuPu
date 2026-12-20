@@ -1,0 +1,103 @@
+import { useState } from "react";
+import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
+import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
+import { CHROME_BUTTON_RADIUS, CHROME_CARD_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
+import { useRoomPalette } from "./room_atoms";
+import { RoomHint } from "./room_hints";
+
+/* A message's hover actions (#484): quote, react, reply in a thread, as one
+   small card that floats over the row instead of a line of its own, so the
+   actions take no room between messages. The card and its buttons take the
+   chrome's corners (a glass card and the buttons inside it). */
+export const ACTION_BUTTON_SIZE = 28;
+export const ACTION_ICON_SIZE = 18;
+const MENU_PADDING = 3;
+
+export const MessageActionButton = ({
+  testId,
+  label,
+  icon,
+  shown,
+  active = false,
+  hintHidden = false,
+  onClick,
+  buttonProps = null,
+}) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  const lit = active || (hover && shown);
+  return (
+    <RoomHint label={label} hidden={!shown || hintHidden}>
+      <button
+        type="button"
+        data-testid={testId}
+        aria-label={label}
+        onClick={onClick}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        tabIndex={shown ? 0 : -1}
+        {...buttonProps}
+        style={{
+          width: ACTION_BUTTON_SIZE,
+          height: ACTION_BUTTON_SIZE,
+          flexShrink: 0,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          boxSizing: "border-box",
+          padding: 0,
+          border: "none",
+          borderRadius: CHROME_BUTTON_RADIUS,
+          background: lit ? c.bubble : "transparent",
+          cursor: "pointer",
+          pointerEvents: shown ? "auto" : "none",
+          transition: "background 120ms ease",
+        }}
+      >
+        <Icon
+          src={icon}
+          style={{ width: ACTION_ICON_SIZE, height: ACTION_ICON_SIZE }}
+          color={lit ? c.text : c.muted}
+        />
+      </button>
+    </RoomHint>
+  );
+};
+
+/* `side` says where the card floats: "end" at the top right of the row (a
+   member's message, whose right side is open), "start" just left of your
+   own bubble, level with its top (the left of it is open). Either way it
+   stays inside the row, so the row's paint containment does not clip it. */
+export const MessageActionMenu = ({ shown, side = "end", children }) => {
+  const c = useRoomPalette();
+  const reducedMotion = useReducedMotion();
+  const place = side === "start" ? { top: 0, right: "calc(100% + 8px)" } : { top: 0, right: 0 };
+  return (
+    <div
+      data-testid="room-message-actions"
+      data-side={side}
+      style={{
+        position: "absolute",
+        ...place,
+        zIndex: Z.CONTENT_RAISED,
+        display: "flex",
+        alignItems: "center",
+        gap: 2,
+        padding: MENU_PADDING,
+        boxSizing: "border-box",
+        borderRadius: CHROME_CARD_RADIUS,
+        border: `1px solid ${c.border}`,
+        background: c.card,
+        boxShadow: c.isDark ? "0 4px 16px rgba(0,0,0,0.4)" : "0 4px 16px rgba(0,0,0,0.08)",
+        whiteSpace: "nowrap",
+        opacity: shown ? 1 : 0,
+        transform: shown ? "none" : "translateY(2px)",
+        pointerEvents: shown ? "auto" : "none",
+        transition: reducedMotion ? "none" : "opacity 120ms ease, transform 120ms ease",
+      }}
+    >
+      {children}
+    </div>
+  );
+};

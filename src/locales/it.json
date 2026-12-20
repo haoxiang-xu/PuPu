@@ -3028,9 +3028,11 @@
       "you": "Tu",
       "jump": "Vai al messaggio citato",
       "replying_to": "In risposta a {name}",
+      "also_quoting": "Cita anche {name}",
       "cancel": "Non citare",
       "add": "Cita",
-      "add_part": "Cita questo"
+      "add_part": "Cita questo",
+      "limit": "Un messaggio può citare al massimo {count} messaggi"
     },
     "thread": {
       "title": "Thread",

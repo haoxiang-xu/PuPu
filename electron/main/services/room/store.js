@@ -1597,6 +1597,7 @@ const createRoomStore = ({
         "excerpt",
         "thread_root",
         "attachments",
+        "quotes",
       ],
       ["client_message_id", "text"],
     );
@@ -1640,6 +1641,21 @@ const createRoomStore = ({
       excerpt = v.text(input.excerpt, "excerpt", { maxChars: v.LIMITS.EXCERPT_CHARS }).trim();
       if (replyTo === null) throw invalid("invalid_field", "excerpt needs reply_to");
     }
+    /* Quotes besides the reply (#593, BC-015): other messages this one
+       points at, each drawn as its own card, so nobody has to write a
+       message's number in the text. They place nothing: reply_to alone
+       says where the message lives (its thread) and what it answers.
+       Each is checked against the log below, like excerpt. */
+    let quotes = [];
+    if (input.quotes !== undefined) {
+      quotes = v.quoteList(input.quotes);
+      if (replyTo !== null) {
+        const primary = v.quoteKey(excerpt || "");
+        if (quotes.some((q) => q.seq === replyTo && v.quoteKey(q.excerpt || "") === primary)) {
+          throw invalid("invalid_field", "quotes must not repeat what reply_to already quotes");
+        }
+      }
+    }
     /* Threads (#484 BC-013). thread_root names the message a reply lives
        under; it takes no place in the room's own timeline. A reply to a
        message that is in a thread is in that thread too, so an agent that
@@ -1671,7 +1687,9 @@ const createRoomStore = ({
        quoted_author_id, not the quoted_member_id that skill v11 to v13
        woke on, so their waiters stop waking on quotes as well. Only a
        person's quote is marked, so agents answering each other never pass
-       one another work (an agent that wants another to act still @s it). */
+       one another work (an agent that wants another to act still @s it).
+       Only reply_to marks: quotes (#593) are context, and marking every
+       quoted agent would have each of them take the same message on. */
     let quotedMemberId = null;
     if (replyRow && replyPayload && sender.kind !== "agent" && replyRow.sender_member_id !== sender.member_id) {
       const target = memberRow(room.room_id, replyRow.sender_member_id);
@@ -1680,6 +1698,8 @@ const createRoomStore = ({
     const payload = { kind, text: body, reply_to: replyTo, mentions };
     // Only when sent, so a plain reply keeps its shape and its digest.
     if (excerpt !== null) payload.excerpt = excerpt;
+    // Only when sent, so a message without them keeps its shape and digest.
+    if (quotes.length) payload.quotes = quotes;
     // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
     if (threadRoot !== null) payload.thread_root = threadRoot;
     if (quotedMemberId !== null) payload.quoted_author_id = quotedMemberId;
@@ -1717,6 +1737,15 @@ const createRoomStore = ({
           throw invalid("invalid_excerpt", "excerpt must be words of the message reply_to names, as it reads now");
         }
       }
+      quotes.forEach((q, i) => {
+        const said = q.seq > current.last_seq ? null : currentMessageText(room.room_id, q.seq);
+        if (said === null) {
+          throw invalid("invalid_quote", `quotes[${i}].seq must name a message of this room`);
+        }
+        if (q.excerpt !== undefined && !v.quoteKey(said).includes(v.quoteKey(q.excerpt))) {
+          throw invalid("invalid_excerpt", `quotes[${i}].excerpt must be words of that message, as it reads now`);
+        }
+      });
       for (const memberId of mentions) {
         const target = memberRow(room.room_id, memberId);
         if (!target || target.status !== "active") {

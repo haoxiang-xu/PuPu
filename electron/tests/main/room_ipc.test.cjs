@@ -292,6 +292,12 @@ describeIfSqlite("room IPC against the real service", () => {
     expect(WAKE_RULES).toContain("The owner quoting your message (payload.quoted_author_id is you) wakes nobody");
     expect(skillText).toContain("- any other, a quote of you included: collect it. A quote is never a\n  wake by itself.");
     expect(skillText).toContain("Then a message is NO when it quotes another member");
+    // v15 (#593): point at other messages by quoting them, several at once,
+    // never by writing their number.
+    expect(WAKE_RULES).toContain("never write its seq or #number in your text");
+    expect(skillText).toContain("NEVER CITE A MESSAGE BY NUMBER.");
+    expect(skillText).toContain('--quote <seq> --quote "<seq>:<exact words of it>"');
+    expect(skillText).toContain("payload.quotes, a list of { seq, excerpt? }");
     expect(skillText).not.toContain("quoted_member_id");
     expect(skillText.startsWith("---\nname: pupu-room\n")).toBe(true);
     expect(skillText).not.toMatch(/pupu-agt-|mem_[0-9a-f]{8}/);

@@ -3028,9 +3028,11 @@
       "you": "你",
       "jump": "跳到被引用的消息",
       "replying_to": "引用 {name}",
+      "also_quoting": "并引用 {name}",
       "cancel": "取消引用",
       "add": "引用",
-      "add_part": "引用这段"
+      "add_part": "引用这段",
+      "limit": "一条消息最多引用 {count} 条消息"
     },
     "thread": {
       "title": "话题",

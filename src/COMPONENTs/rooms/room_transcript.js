@@ -65,6 +65,7 @@ const pendingEvents = (pending, events, members) => {
         mentions: p.mentions || [],
         reply_to: Number.isInteger(p.replyTo) ? p.replyTo : null,
         ...(p.excerpt ? { excerpt: p.excerpt } : {}),
+        ...(Array.isArray(p.quotes) && p.quotes.length ? { quotes: p.quotes } : {}),
         ...(Number.isInteger(p.threadRoot) ? { thread_root: p.threadRoot } : {}),
         ...(Array.isArray(p.attachments) && p.attachments.length ? { attachments: p.attachments } : {}),
       },
@@ -72,11 +73,36 @@ const pendingEvents = (pending, events, members) => {
     .filter((e) => !logged.has(messageKey(e)));
 };
 
+/* Every message of the log as it reads now (its latest edit), by seq,
+   wherever it lives (room or thread): what a quote card shows (#593). */
+const messagesBySeq = (events) => {
+  const bySeq = new Map();
+  for (const event of events) {
+    const p = event?.payload || {};
+    if (event?.type === "message.posted" && Number.isInteger(event.seq)) {
+      bySeq.set(event.seq, {
+        senderId: event.sender_member_id,
+        text: String(p.text ?? ""),
+        threadRoot: Number.isInteger(p.thread_root) ? p.thread_root : null,
+      });
+    } else if (event?.type === "message.edited" && typeof p.text === "string") {
+      const target = bySeq.get(p.target_seq);
+      if (target && target.senderId === event.sender_member_id) {
+        bySeq.set(p.target_seq, { ...target, text: p.text });
+      }
+    }
+  }
+  return bySeq;
+};
+
 export const buildTranscript = ({
   events = [],
   pending = [],
   members = [],
   t = (k) => k,
+  /* The whole log, when events is only part of it (a thread): quotes may
+     point anywhere in the room. */
+  quoteEvents = events,
 }) => {
   const names = buildNameIndex(members, events);
   const byId = Object.fromEntries(members.map((m) => [m.member_id, m]));
@@ -163,6 +189,10 @@ export const buildTranscript = ({
         quoteName: null,
         quoteText: null,
         quoteShown: false,
+        /* The other messages it quotes besides its reply (#593), as
+           [{ seq, name, text, excerpt, threadRoot }], filled in below.
+           Always shown: a sender adds one only to point at it. */
+        quotes: [],
         /* Live blocks (progress, checklist) under the text, as sent. */
         blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
         /* Files sent with the message (#588): name, size, mime, path. */
@@ -204,6 +234,33 @@ export const buildTranscript = ({
       }),
     });
     previous = null;
+  }
+  const quoted = quoteEvents.length ? messagesBySeq(quoteEvents) : new Map();
+  const rawQuotes = new Map();
+  for (const event of [...quoteEvents, ...pendingEvents(pending, events, members)]) {
+    const q = event?.payload?.quotes;
+    if (event?.type === "message.posted" && Array.isArray(q) && q.length) rawQuotes.set(messageKey(event), q);
+  }
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const asked = item.type === "message" ? rawQuotes.get(item.key) : null;
+    if (asked) {
+      const quotes = [];
+      for (const q of asked) {
+        const target = Number.isInteger(q?.seq) ? quoted.get(q.seq) : null;
+        // One the log does not hold (yet) is left out, as a reply's is.
+        if (!target) continue;
+        const excerpt = typeof q.excerpt === "string" && q.excerpt.trim() ? q.excerpt.trim() : null;
+        quotes.push({
+          seq: q.seq,
+          name: byId[target.senderId]?.role === "owner" ? t("rooms.quote.you") : nameOf(target.senderId),
+          text: excerpt || target.text,
+          excerpt: Boolean(excerpt),
+          threadRoot: target.threadRoot,
+        });
+      }
+      if (quotes.length) items[index] = { ...item, quotes };
+    }
   }
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
@@ -267,7 +324,7 @@ export const buildThread = ({ rootSeq, events = [], pending = [], members = [], 
   const threadPending = pending
     .filter((p) => p.threadRoot === rootSeq)
     .map(({ threadRoot: _root, ...rest }) => rest);
-  const items = buildTranscript({ events: picked, pending: threadPending, members, t });
+  const items = buildTranscript({ events: picked, pending: threadPending, members, t, quoteEvents: events });
   return items.map((item, i) => (i === 0 ? { ...item, grouped: false, isRoot: true } : item));
 };
 
