@@ -20,6 +20,7 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.UPLOAD_FILE]: "uploadFile",
   [CHANNELS.ROOM.DISCARD_FILE]: "discardFile",
   [CHANNELS.ROOM.READ_EVENTS]: "readEvents",
+  [CHANNELS.ROOM.SEARCH_MESSAGES]: "searchMessages",
   [CHANNELS.ROOM.REACT]: "react",
   [CHANNELS.ROOM.LIST_TYPING]: "listTyping",
   [CHANNELS.ROOM.GET_BRIDGE_STATUS]: "getBridgeStatus",

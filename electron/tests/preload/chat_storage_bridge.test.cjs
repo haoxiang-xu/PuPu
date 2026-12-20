@@ -174,8 +174,30 @@ describe("chatStorageAPI bridge", () => {
         "applyOpsSync",
         "bootstrap",
         "readMessages",
+        "searchMessages",
         "write",
       ].sort(),
     );
+  });
+
+  test("searchMessages invokes the async search channel and unwraps hits (#592)", async () => {
+    const ipcRenderer = makeFakeIpcRenderer();
+    const value = { hits: [], truncated: false };
+    ipcRenderer.invoke.mockResolvedValue({ ok: true, value });
+    const api = createChatStorageBridge(ipcRenderer);
+    await expect(api.searchMessages({ query: "hello" })).resolves.toBe(value);
+    expect(ipcRenderer.invoke).toHaveBeenCalledWith(
+      CHANNELS.CHAT_STORAGE.SEARCH_MESSAGES,
+      { query: "hello" },
+    );
+    expect(ipcRenderer.sendSync).not.toHaveBeenCalled();
+
+    ipcRenderer.invoke.mockResolvedValue({
+      ok: false,
+      error: { code: "invalid_search_request", message: "bad" },
+    });
+    await expect(api.searchMessages({ query: 1 })).rejects.toMatchObject({
+      code: "invalid_search_request",
+    });
   });
 });

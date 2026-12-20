@@ -95,6 +95,7 @@ describe("preload API contract", () => {
         "renameRoom",
         "revokeInvite",
         "revokeMemberAccess",
+        "searchMessages",
         "setBridgeEnabled",
         "updateMember",
         "uploadFile",
@@ -646,6 +647,7 @@ describe("preload API contract", () => {
         "applyOpsSync",
         "bootstrap",
         "readMessages",
+        "searchMessages",
         "write",
       ].sort(),
     );

@@ -145,6 +145,8 @@ export default function SideMenuTeamsPane({
   agents = [],
   contextMenuNodeId,
   onNewRoom,
+  /* Messages that match the search (#592), under rooms and agents. */
+  messageResults = null,
 }) {
   const agentExplorer = useMemo(
     () =>
@@ -227,6 +229,7 @@ export default function SideMenuTeamsPane({
           {searching ? t("side_menu.no_agents_found") : t("side_menu.teams_no_agents")}
         </EmptyLine>
       )}
+      {messageResults}
     </div>
   );
 }

@@ -62,6 +62,8 @@ const createRoomBridge = (ipcRenderer) => {
         ...(after === undefined ? {} : { after }),
         ...(limit === undefined ? {} : { limit }),
       }),
+    searchMessages: (query, { limit } = {}) =>
+      call(R.SEARCH_MESSAGES, { query, ...(limit === undefined ? {} : { limit }) }),
     react: (room_id, { seq, emoji, on = true } = {}) =>
       call(R.REACT, { room_id, reaction: { seq, emoji, on } }),
     listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),

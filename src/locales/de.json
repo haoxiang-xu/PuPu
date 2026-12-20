@@ -591,7 +591,12 @@
     "teams_no_rooms": "Noch keine Räume. Mit + einen anlegen.",
     "no_rooms_found": "Keine Räume gefunden",
     "teams_no_agents": "Noch keine Agents. Lade einen über die Mitglieder eines Raums ein.",
-    "no_agents_found": "Keine Agents gefunden"
+    "no_agents_found": "Keine Agents gefunden",
+    "messages": "Nachrichten",
+    "searching_messages": "Nachrichten werden gesucht…",
+    "no_messages_found": "Keine Nachrichten gefunden",
+    "message_search_failed": "Nachrichten konnten nicht durchsucht werden",
+    "messages_truncated": "Die 50 neuesten Treffer werden angezeigt"
   },
   "context_menu": {
     "new_chat": "Neuer Chat",
@@ -604,6 +609,8 @@
     "export": "Exportieren",
     "delete": "Löschen",
     "inspect_memory": "Speicher prüfen",
+    "mark_as_unread": "Als ungelesen markieren",
+    "mark_as_read": "Als gelesen markieren",
     "new_chat_room": "Neuer Chatraum"
   },
   "common": {
@@ -3023,9 +3030,11 @@
       "you": "Du",
       "jump": "Zur zitierten Nachricht",
       "replying_to": "Antwort an {name}",
+      "also_quoting": "Zitiert auch {name}",
       "cancel": "Nicht zitieren",
       "add": "Zitieren",
-      "add_part": "Das zitieren"
+      "add_part": "Das zitieren",
+      "limit": "Eine Nachricht kann höchstens {count} Nachrichten zitieren"
     },
     "thread": {
       "title": "Thread",

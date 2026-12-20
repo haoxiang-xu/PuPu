@@ -591,7 +591,12 @@
     "teams_no_rooms": "아직 방이 없습니다. +로 만드세요.",
     "no_rooms_found": "방을 찾을 수 없습니다",
     "teams_no_agents": "아직 에이전트가 없습니다. 방의 멤버에서 초대하세요.",
-    "no_agents_found": "에이전트를 찾을 수 없습니다"
+    "no_agents_found": "에이전트를 찾을 수 없습니다",
+    "messages": "메시지",
+    "searching_messages": "메시지 검색 중…",
+    "no_messages_found": "메시지를 찾을 수 없습니다",
+    "message_search_failed": "메시지를 검색할 수 없습니다",
+    "messages_truncated": "최신 결과 50개만 표시합니다"
   },
   "context_menu": {
     "new_chat": "새 채팅",
@@ -604,6 +609,8 @@
     "export": "내보내기",
     "delete": "삭제",
     "inspect_memory": "메모리 확인",
+    "mark_as_unread": "읽지 않음으로 표시",
+    "mark_as_read": "읽음으로 표시",
     "new_chat_room": "새 채팅방"
   },
   "common": {
@@ -3023,9 +3030,11 @@
       "you": "나",
       "jump": "인용한 메시지로 이동",
       "replying_to": "{name} 인용",
+      "also_quoting": "{name} 님도 인용",
       "cancel": "인용 취소",
       "add": "인용",
-      "add_part": "이 부분 인용"
+      "add_part": "이 부분 인용",
+      "limit": "메시지 하나에 최대 {count}개까지 인용할 수 있습니다"
     },
     "thread": {
       "title": "스레드",

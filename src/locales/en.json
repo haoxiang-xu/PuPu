@@ -591,7 +591,12 @@
     "teams_no_rooms": "No rooms yet. Use + to make one.",
     "no_rooms_found": "No rooms found",
     "teams_no_agents": "No agents yet. Invite one from a room's members.",
-    "no_agents_found": "No agents found"
+    "no_agents_found": "No agents found",
+    "messages": "Messages",
+    "searching_messages": "Searching messages…",
+    "no_messages_found": "No messages found",
+    "message_search_failed": "Couldn't search messages",
+    "messages_truncated": "Showing the 50 newest matches"
   },
   "context_menu": {
     "new_chat": "New Chat",
@@ -604,6 +609,8 @@
     "export": "Export",
     "delete": "Delete",
     "inspect_memory": "Inspect Memory",
+    "mark_as_unread": "Mark as Unread",
+    "mark_as_read": "Mark as Read",
     "new_chat_room": "New Chat Room"
   },
   "common": {
@@ -3023,9 +3030,11 @@
       "you": "You",
       "jump": "Show the quoted message",
       "replying_to": "Replying to {name}",
+      "also_quoting": "Also quoting {name}",
       "cancel": "Don't quote",
       "add": "Quote",
-      "add_part": "Quote this"
+      "add_part": "Quote this",
+      "limit": "A message can quote at most {count} messages"
     },
     "thread": {
       "title": "Thread",

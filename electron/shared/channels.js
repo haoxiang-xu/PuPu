@@ -32,6 +32,8 @@ const CHANNELS = Object.freeze({
     APPLY_OPS: "chat-storage:apply-ops",
     APPLY_OPS_SYNC: "chat-storage:apply-ops-sync",
     WRITE: "chat-storage:write",
+    // Message search (#592): read-only, async, { query, limit? } -> { hits, truncated }.
+    SEARCH_MESSAGES: "chat-storage:search-messages",
   }),
   SETTINGS_STORAGE: Object.freeze({
     BOOTSTRAP_READ: "settings-storage:bootstrap-read",
@@ -132,6 +134,8 @@ const CHANNELS = Object.freeze({
     UPLOAD_FILE: "room:upload-file",
     DISCARD_FILE: "room:discard-file",
     READ_EVENTS: "room:read-events",
+    // Message search across rooms (#592): { query, limit? } -> { hits, truncated }.
+    SEARCH_MESSAGES: "room:search-messages",
     REACT: "room:react",
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",

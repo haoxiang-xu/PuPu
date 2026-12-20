@@ -591,7 +591,12 @@
     "teams_no_rooms": "还没有房间，点 + 新建一个。",
     "no_rooms_found": "没有找到房间",
     "teams_no_agents": "还没有智能体，可以在房间的成员里邀请。",
-    "no_agents_found": "没有找到智能体"
+    "no_agents_found": "没有找到智能体",
+    "messages": "消息",
+    "searching_messages": "正在搜索消息…",
+    "no_messages_found": "没有找到消息",
+    "message_search_failed": "无法搜索消息",
+    "messages_truncated": "仅显示最新的 50 条结果"
   },
   "context_menu": {
     "new_chat": "新建聊天",
@@ -604,6 +609,8 @@
     "export": "导出",
     "delete": "删除",
     "inspect_memory": "查看记忆",
+    "mark_as_unread": "标为未读",
+    "mark_as_read": "标为已读",
     "new_chat_room": "新建聊天室"
   },
   "common": {
@@ -3023,9 +3030,11 @@
       "you": "你",
       "jump": "跳到被引用的消息",
       "replying_to": "引用 {name}",
+      "also_quoting": "并引用 {name}",
       "cancel": "取消引用",
       "add": "引用",
-      "add_part": "引用这段"
+      "add_part": "引用这段",
+      "limit": "一条消息最多引用 {count} 条消息"
     },
     "thread": {
       "title": "话题",

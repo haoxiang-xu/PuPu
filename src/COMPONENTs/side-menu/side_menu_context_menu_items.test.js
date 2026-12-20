@@ -7,6 +7,7 @@ import {
   openCharacterChat,
   setChatModel,
   setChatMessages,
+  setChatGeneratedUnread,
 } from "../../SERVICEs/chat_storage";
 
 const testT = (key, params = {}) => {
@@ -495,5 +496,41 @@ describe("side_menu_context_menu_items paste under v3 IPC placeholder store", ()
         expect.objectContaining({ role: "user", content: "cold paste content" }),
       ]),
     );
+  });
+});
+
+describe("side_menu_context_menu_items mark as unread (#597)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  const chatItems = (chatId, nodeId) =>
+    buildSideMenuContextMenuItems({
+      node: { id: nodeId, entity: "chat", chatId, label: "Chat" },
+      clipboard: null,
+      chatStore: getChatsStore(),
+      setChatStore: jest.fn(),
+      handleStartRename: jest.fn(),
+      setClipboard: jest.fn(),
+      setConfirmDelete: jest.fn(),
+      t: (key) => key,
+    });
+
+  test("a read chat offers Mark as unread; picking it counts one", () => {
+    const created = createChatInSelectedContext({ title: "Chat" }, { source: "test" });
+    const items = chatItems(created.chatId, created.nodeId);
+    const item = items.find((entry) => entry?.label === "context_menu.mark_as_unread");
+    expect(item).toBeDefined();
+    item.onClick();
+    expect(getChatsStore().chatsById[created.chatId].unreadCount).toBe(1);
+  });
+
+  test("an unread chat offers Mark as read; picking it clears the count", () => {
+    const created = createChatInSelectedContext({ title: "Chat" }, { source: "test" });
+    setChatGeneratedUnread(created.chatId, true, { source: "test" });
+    const items = chatItems(created.chatId, created.nodeId);
+    expect(items.some((entry) => entry?.label === "context_menu.mark_as_unread")).toBe(false);
+    items.find((entry) => entry?.label === "context_menu.mark_as_read").onClick();
+    expect(getChatsStore().chatsById[created.chatId].unreadCount).toBe(0);
   });
 });

@@ -591,7 +591,12 @@
     "teams_no_rooms": "Aún no hay salas. Usa + para crear una.",
     "no_rooms_found": "No se encontraron salas",
     "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala.",
-    "no_agents_found": "No se encontraron agentes"
+    "no_agents_found": "No se encontraron agentes",
+    "messages": "Mensajes",
+    "searching_messages": "Buscando mensajes…",
+    "no_messages_found": "No se encontraron mensajes",
+    "message_search_failed": "No se pudieron buscar los mensajes",
+    "messages_truncated": "Se muestran las 50 coincidencias más recientes"
   },
   "context_menu": {
     "new_chat": "Nuevo chat",
@@ -604,6 +609,8 @@
     "export": "Exportar",
     "delete": "Eliminar",
     "inspect_memory": "Inspeccionar memoria",
+    "mark_as_unread": "Marcar como no leído",
+    "mark_as_read": "Marcar como leído",
     "new_chat_room": "Nueva sala de chat"
   },
   "common": {
@@ -3023,9 +3030,11 @@
       "you": "Tú",
       "jump": "Ver el mensaje citado",
       "replying_to": "Respondiendo a {name}",
+      "also_quoting": "También citando a {name}",
       "cancel": "No citar",
       "add": "Citar",
-      "add_part": "Citar esto"
+      "add_part": "Citar esto",
+      "limit": "Un mensaje puede citar como máximo {count} mensajes"
     },
     "thread": {
       "title": "Hilo",
