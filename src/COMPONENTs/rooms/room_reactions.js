@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
 import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
-import { PeopleHint, RoomHint } from "./room_hints";
+import { PeopleHint } from "./room_hints";
+import { MessageActionButton } from "./room_message_actions";
 
 /* Reactions and typing in a chat room (#556). Agents react often (👀 on a
    message they saw, 👍/👎 for yes or no), so the chip row stays one line of
@@ -141,46 +141,19 @@ export const ReactionChips = ({
    size of a reaction, after the chips when there are some. It marks itself
    as the picker's toggle, so pressing it again closes rather than reopens. */
 export const ReactionAddButton = ({ visible, open, onOpen }) => {
-  const c = useRoomPalette();
   const { t } = useTranslation();
-  const shown = visible || open;
   return (
     /* No hint while its picker is open: the picker answers it. */
-    <RoomHint label={t("rooms.reactions.add")} hidden={!shown || open}>
-    <button
-      type="button"
-      data-testid="room-reaction-add"
-      data-emoji-toggle="true"
-      aria-label={t("rooms.reactions.add")}
-      aria-expanded={open}
+    <MessageActionButton
+      testId="room-reaction-add"
+      label={t("rooms.reactions.add")}
+      icon="emoji_sticker"
+      shown={visible || open}
+      active={open}
+      hintHidden={open}
       onClick={(e) => onOpen?.(e.currentTarget.getBoundingClientRect())}
-      tabIndex={shown ? 0 : -1}
-      style={{
-        height: 22,
-        flexShrink: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxSizing: "border-box",
-        padding: "0 7px",
-        borderRadius: CONTROL_RADIUS,
-        border: `1px solid ${c.border}`,
-        background: c.card,
-        color: open ? c.text : c.muted,
-        cursor: "pointer",
-        opacity: shown ? 1 : 0,
-        transform: shown ? "none" : "translateY(-2px)",
-        pointerEvents: shown ? "auto" : "none",
-        transition: "opacity 120ms ease, transform 120ms ease",
-      }}
-    >
-      <Icon
-        src="emoji_sticker"
-        style={{ width: 14, height: 14 }}
-        color={open ? c.text : c.muted}
-      />
-    </button>
-    </RoomHint>
+      buttonProps={{ "data-emoji-toggle": "true", "aria-expanded": open }}
+    />
   );
 };
 

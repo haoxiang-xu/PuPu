@@ -1391,13 +1391,14 @@ describe("room reactions and typing", () => {
     const row = screen.getByTestId("room-message");
     expect(row.querySelector('[data-testid="room-reaction"]').getAttribute("data-emoji")).toBe("👍");
 
-    // The add action is under the message: after the chips, on their row.
+    // The add action is in the row's floating action card (#484), not on
+    // the chips' row; the card shows on hover.
     const add = screen.getByTestId("room-reaction-add");
-    expect(add.style.opacity).toBe("0");
-    // In its hint's wrapper (#484 tooltips), on the chips' row.
-    expect(add.parentElement.parentElement.getAttribute("data-testid")).toBe("room-reactions");
+    const card = add.parentElement.parentElement;
+    expect(card.getAttribute("data-testid")).toBe("room-message-actions");
+    expect(card.style.opacity).toBe("0");
     fireEvent.mouseEnter(row);
-    expect(add.style.opacity).toBe("1");
+    expect(card.style.opacity).toBe("1");
     fireEvent.click(add);
     const picker = await screen.findByTestId("emoji-picker");
     // A body portal, not clipped by the scrolling transcript.
@@ -1418,7 +1419,7 @@ describe("room reactions and typing", () => {
     expect(window.roomAPI.react).toHaveBeenLastCalledWith("room_1", { seq: 2, emoji: "👍", on: true });
   });
 
-  test("under your own message the reactions mirror an agent's: first emoji at the right, the add action at the left", async () => {
+  test("under your own message the reactions mirror an agent's: first emoji at the right", async () => {
     await mountRoom({
       react: () => ({}),
       extra: [
@@ -1432,16 +1433,11 @@ describe("room reactions and typing", () => {
     const row = mine.querySelector('[data-testid="room-reactions"]');
     expect(row.style.flexDirection).toBe("row-reverse");
     const order = [...row.children].map((el) =>
-      el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") ||
-      // Each action sits in its hint's wrapper (#484 tooltips).
-      (el.querySelector('[data-testid="room-reaction-add"]') ? "add" : null) ||
-      (el.querySelector('[data-testid="room-quote-add"]') ? "quote" : null) ||
-      (el.querySelector('[data-testid="room-thread-open"]') ? "thread" : "?"),
+      el.querySelector('[data-testid="room-reaction"]')?.getAttribute("data-emoji") || "?",
     );
-    // DOM order; row-reverse draws it right to left. The quote action
-    // (#484) comes before the add action, so it sits nearer the chips;
-    // the thread action (#484) is the outermost.
-    expect(order).toEqual(["👀", "👍", "quote", "add", "thread"]);
+    // DOM order; row-reverse draws it right to left. The hover actions are
+    // not on this row any more: they float in the action card (#484).
+    expect(order).toEqual(["👀", "👍"]);
     // An agent's row runs left to right, the add action last.
     const theirs = screen.getAllByTestId("room-message")[0].querySelector('[data-testid="room-reactions"]');
     expect(theirs.style.flexDirection).toBe("row");
@@ -1449,7 +1445,7 @@ describe("room reactions and typing", () => {
     expect(mine.textContent).not.toMatch(/read|offline/i);
   });
 
-  test("without chips, the add action appears on its line under the message on hover", async () => {
+  test("the hover actions float in a card over the row and take no room between messages (#484)", async () => {
     await mountRoom({
       react: () => ({}),
       extra: [
@@ -1459,37 +1455,46 @@ describe("room reactions and typing", () => {
     });
     await screen.findByText("Mine");
     const member = screen.getAllByTestId("room-message").find((r) => r.textContent.includes("No reactions yet"));
+    const card = member.querySelector('[data-testid="room-message-actions"]');
+    // Out of the flow: at the top right of the row, which is its anchor.
+    expect(card.style.position).toBe("absolute");
+    expect(card.getAttribute("data-side")).toBe("end");
+    expect(card.style.top).toBe("0px");
+    expect(card.style.right).toBe("0px");
+    expect(card.parentElement).toBe(member);
+    expect(member.style.position).toBe("relative");
+    // The old line of its own under the text is gone.
+    expect(member.querySelector('[data-testid="room-member-actions"]')).toBeNull();
+    // Quote, react, thread, in that order, and bigger than a chip.
+    const ids = [...card.querySelectorAll("button")].map((b) => b.getAttribute("data-testid"));
+    expect(ids).toEqual(["room-quote-add", "room-reaction-add", "room-thread-open"]);
     const add = member.querySelector('[data-testid="room-reaction-add"]');
-    // The action's hint wraps it (#484 tooltips); the line holds the hint.
-    const holder = add.parentElement.parentElement;
-    // A line of its own under the text, inside the hover area.
-    expect(holder.getAttribute("data-testid")).toBe("room-member-actions");
-    expect(holder.style.position).toBe("");
-    expect(member.contains(holder)).toBe(true);
-    expect(add.style.opacity).toBe("0");
+    expect(add.style.width).toBe("28px");
+    expect(add.style.height).toBe("28px");
+    // Hidden until the row is hovered.
+    expect(card.style.opacity).toBe("0");
+    expect(card.style.pointerEvents).toBe("none");
     // The hover area is the whole line, not just the text.
     expect(member.style.maxWidth).toBe("");
     fireEvent.mouseEnter(member);
-    expect(add.style.opacity).toBe("1");
+    expect(card.style.opacity).toBe("1");
+    expect(card.style.pointerEvents).toBe("auto");
 
-    // The owner's sits in the line under the bubble, at its right end.
+    // Your own: just left of the bubble, level with its top.
     const mine = screen.getByTestId("room-message-owner");
-    const ownerAdd = mine.querySelector('[data-testid="room-reaction-add"]');
-    const addHint = ownerAdd.parentElement;
-    const meta = addHint.parentElement;
-    expect(meta.getAttribute("data-testid")).toBe("room-owner-meta");
-    // Time, then quote, then react (#484 quotes).
-    expect(addHint.previousSibling.querySelector('[data-testid="room-quote-add"]')).not.toBeNull();
-    expect(addHint.previousSibling.previousSibling.textContent).toMatch(/\d/);
-    // Then the thread action (#484), last.
-    expect(addHint.nextSibling.querySelector('[data-testid="room-thread-open"]')).not.toBeNull();
-    expect(addHint.nextSibling.nextSibling).toBeNull();
-    // Your own time shows only on hover, and keeps its space; no read list.
+    const ownerCard = mine.querySelector('[data-testid="room-message-actions"]');
+    expect(ownerCard.getAttribute("data-side")).toBe("start");
+    expect(ownerCard.style.right).toBe("calc(100% + 8px)");
+    expect(ownerCard.parentElement.querySelector('[data-send-morph-target="true"]')).not.toBeNull();
+    // The line under the bubble holds only the time now; no read list.
+    const meta = mine.querySelector('[data-testid="room-owner-meta"]');
+    expect(meta.querySelector("button")).toBeNull();
+    expect(meta.textContent).toMatch(/\d/);
     expect(meta.textContent).not.toMatch(/read|offline/i);
     expect(meta.style.opacity).toBe("0");
     fireEvent.mouseEnter(mine);
     expect(meta.style.opacity).toBe("1");
-    expect(ownerAdd.style.opacity).toBe("1");
+    expect(ownerCard.style.opacity).toBe("1");
     expect(meta.parentElement.style.justifyContent).toBe("flex-end");
     // The line under the bubble does not set the bubble's width.
     expect(mine.style.alignItems).toBe("flex-end");

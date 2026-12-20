@@ -52,6 +52,7 @@ import {
   excerptOf,
   sameQuote,
 } from "./room_quote";
+import { MessageActionMenu } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
@@ -128,38 +129,29 @@ const KindTag = ({ kind }) => {
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
 
-/* What a message row needs for its reactions, all under the message: the
-   chips, and the hover action that opens the picker. With chips, the action
-   follows them on their row; without, the row places it itself (`loose`).
-   A send Main has not logged yet has no seq, so it cannot be reacted to. */
+/* What a message row needs for its reactions: the chips, under the
+   message, and its hover actions, a floating card (#484) that takes no
+   room between messages. `menu(side)` draws the card where the row wants
+   it. A send Main has not logged yet has no seq, so it cannot be reacted to. */
 const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
-  if (!canReact) return { rowProps, chips: null, loose: null, active: hover };
-  /* Quote, then react, after the chips; under your own bubble the chips'
-     row is mirrored, so the two follow it. */
-  const quote = reacting.onQuote ? (
-    <QuoteButton key="quote" visible={hover || pickerOpen} onQuote={() => reacting.onQuote(item)} />
-  ) : null;
+  const active = hover || pickerOpen;
+  if (!canReact) return { rowProps, chips: null, menu: () => null, active: hover };
   /* A thread opens from any message in the room; inside a thread there is
      no thread of a thread. */
-  const thread = reacting.onOpenThread && item.type === "message" ? (
-    <ThreadReplyButton key="thread" visible={hover || pickerOpen} onOpen={() => reacting.onOpenThread(item.seq)} />
-  ) : null;
-  const react = (
-    <ReactionAddButton
-      key="react"
-      visible={hover}
-      open={pickerOpen}
-      onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
-    />
-  );
-  const addButton = (
-    <>
-      {quote}
-      {react}
-      {thread}
-    </>
+  const menu = (side) => (
+    <MessageActionMenu shown={active} side={side}>
+      {reacting.onQuote && <QuoteButton visible={active} onQuote={() => reacting.onQuote(item)} />}
+      <ReactionAddButton
+        visible={hover}
+        open={pickerOpen}
+        onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
+      />
+      {reacting.onOpenThread && item.type === "message" && (
+        <ThreadReplyButton visible={active} onOpen={() => reacting.onOpenThread(item.seq)} />
+      )}
+    </MessageActionMenu>
   );
   const hasChips = Boolean(reactions?.length);
   return {
@@ -171,11 +163,10 @@ const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
         membersById={reacting.membersById}
         onToggle={(emoji, on) => reacting.onReact(item.seq, emoji, on)}
         align={item.isOwner ? "end" : "start"}
-        trailing={addButton}
       />
     ) : null,
-    loose: hasChips ? null : addButton,
-    active: hover || pickerOpen,
+    menu,
+    active,
   };
 };
 
@@ -289,6 +280,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
       {/* A message of files only (#588) has no bubble, just its files. */}
       {(item.text || item.quoteShown || item.quotes.length > 0 || !item.attachments) && (
       <div style={{ position: "relative", maxWidth: "78%" }}>
+      {slot.menu("start")}
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
         ref={bubbleRef}
@@ -308,11 +300,16 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
       </div>
       )}
       {item.attachments && (
-        <RoomFiles
-          files={item.attachments}
-          align="end"
-          style={{ maxWidth: "78%", marginTop: item.text || item.quoteShown || item.quotes.length ? 6 : 0 }}
-        />
+        <div
+          style={{
+            position: "relative",
+            maxWidth: "78%",
+            marginTop: item.text || item.quoteShown || item.quotes.length ? 6 : 0,
+          }}
+        >
+          {!(item.text || item.quoteShown || item.quotes.length) && slot.menu("start")}
+          <RoomFiles files={item.attachments} align="end" />
+        </div>
       )}
       {slot.chips}
       {item.thread && reacting?.onOpenThread && (
@@ -353,7 +350,6 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           }}
         >
           <span>{formatTime(item.createdAt)}</span>
-          {slot.loose}
         </div>
       </div>
     </div>
@@ -391,7 +387,8 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   return (
-    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} {...slot.rowProps} style={{ marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
+    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} {...slot.rowProps} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
+      {slot.menu("end")}
       <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
         {!item.grouped && <RoomAvatar member={sender} size={30} />}
@@ -423,14 +420,6 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
               open={threadOpen}
               onOpen={() => reacting.onOpenThread(item.seq)}
             />
-          </div>
-        )}
-        {slot.loose && (
-          /* A line of its own under the text, like the one under your own
-             bubble: hovering it shows the add action, and its space stays,
-             so hovering moves nothing. */
-          <div data-testid="room-member-actions" style={{ display: "flex", alignItems: "center", gap: 4, minHeight: 22, marginTop: 2 }}>
-            {slot.loose}
           </div>
         )}
       </div>

@@ -6,6 +6,7 @@ import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_mo
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { RoomAvatar, useRoomPalette } from "./room_atoms";
 import { RoomHint } from "./room_hints";
+import { MessageActionButton } from "./room_message_actions";
 
 /* Threads in a chat room (#484). A thread is a side conversation under one
    message: its replies carry thread_root (the root's seq) and take no row in
@@ -29,38 +30,15 @@ const formatTime = (ms) => {
 
 /* The hover action next to "add a reaction": opens the message's thread. */
 export const ThreadReplyButton = ({ visible, onOpen }) => {
-  const c = useRoomPalette();
   const { t } = useTranslation();
   return (
-    <RoomHint label={t("rooms.thread.reply")} hidden={!visible}>
-    <button
-      type="button"
-      data-testid="room-thread-open"
-      aria-label={t("rooms.thread.reply")}
+    <MessageActionButton
+      testId="room-thread-open"
+      label={t("rooms.thread.reply")}
+      icon="chat_thread"
+      shown={visible}
       onClick={onOpen}
-      tabIndex={visible ? 0 : -1}
-      style={{
-        height: 22,
-        flexShrink: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxSizing: "border-box",
-        padding: "0 7px",
-        borderRadius: CONTROL_RADIUS,
-        border: `1px solid ${c.border}`,
-        background: c.card,
-        color: c.muted,
-        cursor: "pointer",
-        opacity: visible ? 1 : 0,
-        transform: visible ? "none" : "translateY(-2px)",
-        pointerEvents: visible ? "auto" : "none",
-        transition: "opacity 120ms ease, transform 120ms ease",
-      }}
-    >
-      <Icon src="chat" style={{ width: 14, height: 14 }} color={c.muted} />
-    </button>
-    </RoomHint>
+    />
   );
 };
 
