@@ -29,6 +29,10 @@ import { AVATAR_CHOICE_COUNT, RoomAvatar, RoomMarkdown, RoomRichText, agentReach
 import { lineFace } from "./room_line_face";
 import { keepEqual, keepEqualList, reactionsFromEvents, useRoomFeed } from "./use_room_feed";
 import { excerptOf, quoteKey, quotePreview } from "./room_quote";
+import { __resetRoomDraftsForTests } from "../../SERVICEs/room_drafts";
+
+/* Composer drafts outlive a RoomView (#600); each test starts with none. */
+beforeEach(() => __resetRoomDraftsForTests());
 
 const t = (key, vars = {}) =>
   Object.keys(vars).length ? `${key}(${Object.values(vars).join(",")})` : key;

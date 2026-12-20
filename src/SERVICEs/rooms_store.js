@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { pruneRoomDrafts } from "./room_drafts";
 
 /* Chat rooms (#556) in the renderer. Rooms live in Main (rooms.db); the
    renderer only reaches them through window.roomAPI, which answers or throws
@@ -187,6 +188,8 @@ export const refreshRooms = async () => {
         ...(activeGone ? { activeRoomId: null } : {}),
         ...(restored ? { activeRoomId: restored } : {}),
       });
+      // A room that is gone takes its drafts with it (#600).
+      pruneRoomDrafts(sorted.map((room) => room.room_id));
       await refreshMemberPreviews(api, sorted);
     } catch (error) {
       setState({
