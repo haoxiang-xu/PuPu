@@ -127,7 +127,7 @@ function Disclosure({ id, section, title, help, summary, aside, problems, expand
       <div id={id} role="region" aria-label={title} aria-hidden={!expanded} inert={!expanded}
         data-testid={`process-section-${section}`}
         style={{ display: "grid", minWidth: 0, gridTemplateRows: expanded ? "1fr" : "0fr",
-          opacity: expanded ? 1 : 0, visibility: expanded ? "visible" : "hidden",
+          opacity: expanded ? 1 : 0, visibility: expanded ? undefined : "hidden",
           transition: reducedMotion ? "none" : `grid-template-rows 200ms cubic-bezier(0.32,0.72,0,1), opacity 160ms ease, visibility 0s ${expanded ? "0s" : "200ms"}` }}>
         <div style={{ minHeight: 0, overflow: "hidden" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0, padding: "8px 0 2px" }}>

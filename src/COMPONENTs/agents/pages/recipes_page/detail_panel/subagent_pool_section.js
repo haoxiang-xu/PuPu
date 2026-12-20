@@ -606,7 +606,7 @@ function EntryRow({
         inert={!expanded}
         data-testid={`subagent-entry-${index}-body`}
         style={{ display: "grid", gridTemplateRows: expanded ? "1fr" : "0fr", opacity: expanded ? 1 : 0,
-          visibility: expanded ? "visible" : "hidden", minWidth: 0,
+          visibility: expanded ? undefined : "hidden", minWidth: 0,
           transition: reducedMotion ? "none"
             : `grid-template-rows 200ms ${EASE}, opacity 160ms ease, visibility 0s ${expanded ? "0s" : "200ms"}` }}
       >

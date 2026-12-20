@@ -27,7 +27,7 @@ export default function RoomWorkspaceHost() {
     <div
       aria-hidden={active ? undefined : true}
       inert={active ? undefined : true}
-      style={{ position: "absolute", inset: 0, visibility: active ? "visible" : "hidden" }}
+      style={{ position: "absolute", inset: 0, visibility: active ? undefined : "hidden" }}
     >
       <RoomView room={room} active={active} />
     </div>
@@ -133,7 +133,7 @@ export function ChatSurface({ appMode, children }) {
       style={{
         position: "absolute",
         inset: 0,
-        visibility: hidden ? "hidden" : "visible",
+        visibility: hidden ? "hidden" : undefined,
       }}
     >
       {children}
