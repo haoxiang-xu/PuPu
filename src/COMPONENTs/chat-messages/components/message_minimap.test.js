@@ -563,3 +563,30 @@ describe("hosts other than a chat (#484 room)", () => {
     expect(author.children).toHaveLength(0);
   });
 });
+
+describe("unread mark (#597)", () => {
+  const list = [
+    msg("a", "user"),
+    msg("b", "assistant"),
+    msg("c", "user"),
+    msg("d", "assistant"),
+  ];
+
+  test("the unread part's ticks are marked and its start gets a dot", () => {
+    const { container } = render(
+      <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 1, unreadEndIndex: 3 })} />,
+    );
+    const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
+    expect(ticks.map((tk) => tk.hasAttribute("data-mm-unread"))).toEqual([false, true, true, true]);
+    const dot = container.querySelector("[data-mm-unread-start]");
+    expect(dot.style.display).toBe("");
+    // out of view, an unread tick is tinted with the highlight colour, not dim
+    expect(ticks[1].style.background).not.toBe(ticks[0].style.background);
+  });
+
+  test("no unread part: no marks, no dot", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: list })} />);
+    expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
+    expect(container.querySelector("[data-mm-unread-start]").style.display).toBe("none");
+  });
+});

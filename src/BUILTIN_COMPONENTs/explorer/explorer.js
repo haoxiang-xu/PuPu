@@ -554,6 +554,53 @@ const performExternalDrop = (store, nodeId, node, dropTarget, expandedRef) => {
 /*  ExplorerRow — one row in the tree                                                                                           */
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+/* #597 unread count. A chat row carries `unread_count`; a collapsed folder
+   shows `unread_descendant_count`, the total of its chats. 0 = no badge. */
+export const readUnreadBadgeCount = (node, isFolder, isExpanded) => {
+  const raw = isFolder
+    ? isExpanded
+      ? 0
+      : Number(node?.unread_descendant_count)
+    : Number(node?.unread_count);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+};
+
+export const formatUnreadBadgeCount = (count) =>
+  count > 99 ? "99+" : String(count);
+
+/* A small pill in the theme's highlight colour (green or blue) with the
+   number in it, styled like the composer's count badge (solid highlight,
+   white number, round ends). A badge is a pill, not a control, so it takes
+   half its height rather than a control radius. */
+const UnreadCountBadge = ({ count, color, fontSize }) => {
+  const height = Math.max(14, Math.round(fontSize * 1.15));
+  return (
+    <span
+      data-explorer-unread-badge=""
+      aria-label={`${count} unread`}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        boxSizing: "border-box",
+        minWidth: height,
+        height,
+        padding: "0 5px",
+        borderRadius: height / 2,
+        backgroundColor: color,
+        color: "#fff",
+        fontSize: Math.max(9, fontSize - 3),
+        fontWeight: 700,
+        lineHeight: 1,
+        fontVariantNumeric: "tabular-nums",
+        flexShrink: 0,
+      }}
+    >
+      {formatUnreadBadgeCount(count)}
+    </span>
+  );
+};
+
 const ExplorerRowBase = ({
   node,
   depth,
@@ -852,14 +899,27 @@ const ExplorerRowBase = ({
     node.is_generating ||
     (isFolder && node.has_generating_chat_descendant && !isExpanded),
   );
+  /* #597: a row that knows how many replies are unread shows the number in
+     a small pill of the theme's highlight colour; a collapsed folder shows
+     its chats' total. A row with only the flag keeps the corner dot. */
+  const unreadCount = readUnreadBadgeCount(node, isFolder, isExpanded);
   const showUnreadDot = Boolean(
     !showPrefixSpinner &&
+    unreadCount === 0 &&
     (node.has_unread_generated_reply ||
       (isFolder && node.has_unread_generated_descendant && !isExpanded)),
   );
   const unreadDotColor = isDark
     ? colorWithAlpha(highlightColor, 0.92)
     : colorWithAlpha(highlightColor, 0.85);
+  const unreadBadge =
+    unreadCount > 0 ? (
+      <UnreadCountBadge
+        count={unreadCount}
+        color={highlightColor}
+        fontSize={fontSize}
+      />
+    ) : null;
   const hasPrefixVisual = Boolean(
     showPrefixSpinner || showUnreadDot || node.prefix_icon,
   );
@@ -1071,6 +1131,23 @@ const ExplorerRowBase = ({
         </span>
       )}
 
+      {/* ── unread count (#597) ──────────────────────── */}
+      {unreadBadge && (
+        <span
+          style={{
+            position: "relative",
+            zIndex: 1,
+            display: "flex",
+            alignItems: "center",
+            flexShrink: 0,
+            opacity: showFull ? 0 : 1,
+            transition: "opacity 0.15s ease",
+          }}
+        >
+          {unreadBadge}
+        </span>
+      )}
+
       {/* ── postfix text ─────────────────────────────── */}
       {node.postfix && (
         <span
@@ -1237,6 +1314,7 @@ const ExplorerRowBase = ({
               </span>
             )}
             <span>{node.label}</span>
+            {unreadBadge}
             {node.postfix && (
               <span
                 style={{

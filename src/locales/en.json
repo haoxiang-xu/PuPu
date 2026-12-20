@@ -609,6 +609,8 @@
     "export": "Export",
     "delete": "Delete",
     "inspect_memory": "Inspect Memory",
+    "mark_as_unread": "Mark as Unread",
+    "mark_as_read": "Mark as Read",
     "new_chat_room": "New Chat Room"
   },
   "common": {

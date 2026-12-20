@@ -13,6 +13,7 @@ import {
   formatRelativeAgeShort,
   isObject,
   isValidTimestamp,
+  sanitizeChatUnread,
   sanitizeLabel,
   unique,
 } from "./chat_storage_sanitize";
@@ -741,10 +742,10 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
     ? Number(handlers.relativeNow)
     : now();
   const chatGeneratingById = {};
-  const chatUnreadGeneratedById = {};
+  const chatUnreadCountById = {};
   for (const [chatId, chat] of Object.entries(chatsById || {})) {
     chatGeneratingById[chatId] = isChatGenerating(chat);
-    chatUnreadGeneratedById[chatId] = chat?.hasUnreadGeneratedReply === true;
+    chatUnreadCountById[chatId] = sanitizeChatUnread(chat).unreadCount;
   }
 
   const subtreeGeneratingCache = new Map();
@@ -788,45 +789,44 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
     return generating;
   };
 
-  const subtreeUnreadGeneratedCache = new Map();
-  const hasUnreadGeneratedInSubtree = (nodeId, path = new Set()) => {
-    if (subtreeUnreadGeneratedCache.has(nodeId)) {
-      return subtreeUnreadGeneratedCache.get(nodeId);
+  /* #597: unread replies under a folder, summed — a collapsed folder shows
+     the total. 0 means nothing unread below it. */
+  const subtreeUnreadCountCache = new Map();
+  const unreadCountInSubtree = (nodeId, path = new Set()) => {
+    if (subtreeUnreadCountCache.has(nodeId)) {
+      return subtreeUnreadCountCache.get(nodeId);
     }
 
     if (path.has(nodeId)) {
-      return false;
+      return 0;
     }
 
     const node = nodesById[nodeId];
     if (!node) {
-      subtreeUnreadGeneratedCache.set(nodeId, false);
-      return false;
+      subtreeUnreadCountCache.set(nodeId, 0);
+      return 0;
     }
 
     if (node.entity === "chat") {
-      const hasUnread = Boolean(chatUnreadGeneratedById[node.chatId]);
-      subtreeUnreadGeneratedCache.set(nodeId, hasUnread);
-      return hasUnread;
+      const count = chatUnreadCountById[node.chatId] || 0;
+      subtreeUnreadCountCache.set(nodeId, count);
+      return count;
     }
 
     if (node.entity !== "folder" || !Array.isArray(node.children)) {
-      subtreeUnreadGeneratedCache.set(nodeId, false);
-      return false;
+      subtreeUnreadCountCache.set(nodeId, 0);
+      return 0;
     }
 
     path.add(nodeId);
-    let hasUnread = false;
+    let total = 0;
     for (const childId of node.children) {
-      if (hasUnreadGeneratedInSubtree(childId, path)) {
-        hasUnread = true;
-        break;
-      }
+      total += unreadCountInSubtree(childId, path);
     }
     path.delete(nodeId);
 
-    subtreeUnreadGeneratedCache.set(nodeId, hasUnread);
-    return hasUnread;
+    subtreeUnreadCountCache.set(nodeId, total);
+    return total;
   };
 
   const data = {};
@@ -835,7 +835,8 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
 
     if (node.entity === "folder") {
       const hasGeneratingDescendant = hasGeneratingChatInSubtree(nodeId);
-      const hasUnreadGeneratedDescendant = hasUnreadGeneratedInSubtree(nodeId);
+      const unreadDescendantCount = unreadCountInSubtree(nodeId);
+      const hasUnreadGeneratedDescendant = unreadDescendantCount > 0;
       const prevEntry = prevRows ? prevRows.get(nodeId) : null;
       if (
         prevEntry &&
@@ -843,7 +844,7 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
         prevEntry.handlersRef === handlers &&
         prevEntry.selected === selected &&
         prevEntry.generatingDescendant === hasGeneratingDescendant &&
-        prevEntry.unreadDescendant === hasUnreadGeneratedDescendant
+        prevEntry.unreadDescendant === unreadDescendantCount
       ) {
         data[nodeId] = prevEntry.row;
         nextRows.set(nodeId, prevEntry);
@@ -857,6 +858,7 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
         prefix_icon: "folder",
         has_generating_chat_descendant: hasGeneratingDescendant,
         has_unread_generated_descendant: hasUnreadGeneratedDescendant,
+        unread_descendant_count: unreadDescendantCount,
         style: selected
           ? {
               opacity: 1,
@@ -879,7 +881,7 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
           handlersRef: handlers,
           selected,
           generatingDescendant: hasGeneratingDescendant,
-          unreadDescendant: hasUnreadGeneratedDescendant,
+          unreadDescendant: unreadDescendantCount,
           row: data[nodeId],
         });
       }
@@ -895,7 +897,8 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
       DEFAULT_CHAT_TITLE,
     );
     const isGenerating = Boolean(chatGeneratingById[node.chatId]);
-    const hasUnreadGeneratedReply = Boolean(chatUnreadGeneratedById[node.chatId]);
+    const unreadCount = chatUnreadCountById[node.chatId] || 0;
+    const hasUnreadGeneratedReply = unreadCount > 0;
     const lastUpdatedAt = isValidTimestamp(chat?.lastMessageAt)
       ? Number(chat.lastMessageAt)
       : isValidTimestamp(chat?.updatedAt)
@@ -931,6 +934,7 @@ export const buildExplorerFromTree = (tree, chatsById, handlers = {}, cache = nu
       prefix_icon: isCharacterChat ? undefined : "chat",
       is_generating: isGenerating,
       has_unread_generated_reply: hasUnreadGeneratedReply,
+      unread_count: unreadCount,
       style: selected
         ? {
             opacity: 1,

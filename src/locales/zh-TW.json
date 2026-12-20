@@ -609,6 +609,8 @@
     "export": "匯出",
     "delete": "刪除",
     "inspect_memory": "檢視記憶",
+    "mark_as_unread": "標為未讀",
+    "mark_as_read": "標為已讀",
     "new_chat_room": "新增聊天室"
   },
   "common": {
