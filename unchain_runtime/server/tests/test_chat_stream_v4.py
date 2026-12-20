@@ -237,6 +237,48 @@ class ChatStreamV4RouteTests(unittest.TestCase):
                     "invalid_request",
                 )
 
+    def test_client_private_options_are_dropped(self) -> None:
+        with mock.patch.object(
+            miso_routes,
+            "stream_chat_events",
+            return_value=iter(
+                [{"type": "final_message", "run_id": "run-private", "iteration": 0, "content": "done"}]
+            ),
+        ) as stream_events:
+            response = self.client.post(
+                "/chat/stream/v4",
+                json={
+                    "message": "hello",
+                    "threadId": "chat-private",
+                    "attempt_id": "attempt-private",
+                    "options": {
+                        "modelId": "openai:gpt-5",
+                        "_recipe_subagent_run": True,
+                        "_recipe_ref_stack": ["recipe"],
+                        "_inherited_optimizer_config": {"x": 1},
+                    },
+                },
+            )
+            response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        options = stream_events.call_args.kwargs["options"]
+        self.assertEqual(options["modelId"], "openai:gpt-5")
+        for key in ("_recipe_subagent_run", "_recipe_ref_stack", "_inherited_optimizer_config"):
+            self.assertNotIn(key, options)
+
+    def test_non_string_message_is_rejected(self) -> None:
+        with mock.patch.object(miso_routes, "stream_chat_events") as stream_events:
+            for message in (None, 12345, ["hello"]):
+                with self.subTest(message=message):
+                    response = self.client.post(
+                        "/chat/stream/v4",
+                        json={"message": message, "threadId": "chat-1", "attempt_id": "attempt-1"},
+                    )
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.get_json()["error"]["code"], "invalid_request")
+        stream_events.assert_not_called()
+
     def test_memory_v2_agent_config_is_allowlisted_into_private_options(self) -> None:
         with mock.patch.object(
             miso_routes,
