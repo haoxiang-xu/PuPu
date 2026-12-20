@@ -1461,13 +1461,13 @@ const RoomView = ({ room, active }) => {
   const onQuotesChange = useCallback((next) => {
     setQuotes(next);
     setQuoteNotice("");
-  }, []);
+  }, [setQuotes]);
   const onQuote = useCallback((item, excerpt = null) => {
     addQuote(quotesRef, setQuotes, item, excerpt);
     setSelection(null);
     // The composer's text field takes the focus, ready for the answer.
     requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
-  }, [addQuote]);
+  }, [addQuote, setQuotes]);
   /* Pressing a quote takes the reader to the message it quotes, through
      the scrollbar's own jump (an old message is brought into the window
      first), and the message flashes once where it lands. */
@@ -1608,11 +1608,11 @@ const RoomView = ({ room, active }) => {
   const onThreadQuote = useCallback((item) => {
     addQuote(threadQuotesRef, setThreadQuotes, item);
     requestAnimationFrame(() => threadComposerRef.current?.querySelector("textarea")?.focus());
-  }, [addQuote]);
+  }, [addQuote, setThreadQuotes]);
   const onThreadQuotesChange = useCallback((next) => {
     setThreadQuotes(next);
     setQuoteNotice("");
-  }, []);
+  }, [setThreadQuotes]);
   /* A quote card in the panel jumps within it; one that quotes a message
      outside this thread jumps in the room. */
   const onThreadJump = useCallback(
