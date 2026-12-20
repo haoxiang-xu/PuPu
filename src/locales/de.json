@@ -3023,9 +3023,11 @@
       "you": "Du",
       "jump": "Zur zitierten Nachricht",
       "replying_to": "Antwort an {name}",
+      "also_quoting": "Zitiert auch {name}",
       "cancel": "Nicht zitieren",
       "add": "Zitieren",
-      "add_part": "Das zitieren"
+      "add_part": "Das zitieren",
+      "limit": "Eine Nachricht kann höchstens {count} Nachrichten zitieren"
     },
     "thread": {
       "title": "Thread",

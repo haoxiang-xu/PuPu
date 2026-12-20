@@ -3023,9 +3023,11 @@
       "you": "あなた",
       "jump": "引用元のメッセージへ移動",
       "replying_to": "{name} を引用",
+      "also_quoting": "{name} も引用",
       "cancel": "引用をやめる",
       "add": "引用",
-      "add_part": "ここを引用"
+      "add_part": "ここを引用",
+      "limit": "1 つのメッセージで引用できるのは {count} 件までです"
     },
     "thread": {
       "title": "スレッド",

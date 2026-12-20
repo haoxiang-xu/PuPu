@@ -236,6 +236,7 @@ export const useRoomFeed = (roomId, active) => {
       mentions = [],
       replyTo = null,
       excerpt = null,
+      quotes = [],
       threadRoot = null,
       attachments = [],
       clientMessageId = newClientMessageId(),
@@ -256,6 +257,7 @@ export const useRoomFeed = (roomId, active) => {
             mentions,
             replyTo,
             excerpt,
+            ...(quotes.length ? { quotes } : {}),
             createdAt: Date.now(),
             ...(Number.isInteger(threadRoot) ? { threadRoot } : {}),
             ...(attachments.length ? { attachments } : {}),
@@ -269,6 +271,8 @@ export const useRoomFeed = (roomId, active) => {
           ...(mentions.length ? { mentions } : {}),
           ...(Number.isInteger(replyTo) ? { reply_to: replyTo } : {}),
           ...(Number.isInteger(replyTo) && excerpt ? { excerpt } : {}),
+          // Other messages it quotes (#593 BC-015), each { seq, excerpt? }.
+          ...(quotes.length ? { quotes } : {}),
           ...(Number.isInteger(threadRoot) ? { thread_root: threadRoot } : {}),
           ...(attachments.length ? { attachments: attachments.map((a) => a.file_id) } : {}),
         });

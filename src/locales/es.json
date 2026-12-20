@@ -3023,9 +3023,11 @@
       "you": "Tú",
       "jump": "Ver el mensaje citado",
       "replying_to": "Respondiendo a {name}",
+      "also_quoting": "También citando a {name}",
       "cancel": "No citar",
       "add": "Citar",
-      "add_part": "Citar esto"
+      "add_part": "Citar esto",
+      "limit": "Un mensaje puede citar como máximo {count} mensajes"
     },
     "thread": {
       "title": "Hilo",

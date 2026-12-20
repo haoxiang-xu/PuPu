@@ -174,6 +174,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "quotes",
       "threads",
       "attachments",
+      "multi_quotes",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
     expect(hello.unsupported).not.toContain("edit");
@@ -181,7 +182,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(Object.keys(hello.limits).sort()).toEqual(
       [
         "blocks", "body_bytes", "checklist_items", "edits_per_message", "excerpt_chars",
-        "long_poll_seconds", "mentions", "page_events", "room_invitees",
+        "long_poll_seconds", "mentions", "page_events", "quotes", "room_invitees",
         "rooms_opened_per_day", "text_bytes", "thread_messages",
       ].sort(),
     );
@@ -387,6 +388,43 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(madeUp.code).toBe("invalid_excerpt");
     const orphan = await cliError("send", "--profile", "claude", "--excerpt", "routes", "--text", "x");
     expect(orphan.code).toBe("usage");
+  });
+
+  test("BC-015 (#593): several quotes travel CLI → Bridge → log → another agent's read", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const hello = await cli("hello", "--endpoint", origin);
+    expect(hello.limits.quotes).toBe(5);
+    const a = (await cli("send", "--profile", "codex", "--text", "Plan A: shim the `hello` route")).event.seq;
+    const b = (await cli("send", "--profile", "codex", "--text", "Plan B: bump: the protocol")).event.seq;
+    const ask = (await cli("send", "--profile", "codex", "--text", "Which?")).event.seq;
+    // --quote N quotes all of N; "N:words" only those words (the first
+    // colon splits, so words may hold colons of their own).
+    const sent = await cli(
+      "send", "--profile", "claude", "--reply-to", String(ask),
+      "--quote", String(b), "--quote", `${a}:shim the hello route`, "--quote", `${b}:bump: the protocol`,
+      "--text", "B over A",
+    );
+    expect(sent.event.payload).toEqual({
+      kind: "message",
+      text: "B over A",
+      reply_to: ask,
+      mentions: [],
+      quotes: [{ seq: b }, { seq: a, excerpt: "shim the hello route" }, { seq: b, excerpt: "bump: the protocol" }],
+    });
+    const read = await cli("read", "--profile", "codex", "--after", String(ask));
+    expect(read.events.find((e) => e.seq === sent.event.seq).payload.quotes).toEqual(sent.event.payload.quotes);
+    // Refused at the Bridge, before the log: words A never said, a seq that
+    // is no message, too many. Refused by the CLI: a malformed --quote.
+    expect(
+      (await cliError("send", "--profile", "claude", "--quote", `${a}:ship it without tests`, "--text", "x")).code,
+    ).toBe("invalid_excerpt");
+    expect((await cliError("send", "--profile", "claude", "--quote", "1", "--text", "x")).code).toBe("invalid_quote");
+    const six = ["Plan", "Plan A", "shim", "the hello", "route", "A: shim"].flatMap((w) => ["--quote", `${a}:${w}`]);
+    expect((await cliError("send", "--profile", "claude", ...six, "--text", "x")).code).toBe("invalid_field");
+    for (const bad of ["x", "0", `${a}:`, `${a}:   `, `:${a}`]) {
+      expect((await cliError("send", "--profile", "claude", "--quote", bad, "--text", "x")).code).toBe("usage");
+    }
   });
 
   test("send and react ack in the same command; a failed ack does not undo the send", async () => {

@@ -43,7 +43,15 @@ import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
-import { ComposerQuote, QuoteButton, RoomQuote, SelectionQuotePill, excerptOf } from "./room_quote";
+import {
+  ComposerQuote,
+  QUOTE_LIMIT,
+  QuoteButton,
+  RoomQuote,
+  SelectionQuotePill,
+  excerptOf,
+  sameQuote,
+} from "./room_quote";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
@@ -279,7 +287,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
       }}
     >
       {/* A message of files only (#588) has no bubble, just its files. */}
-      {(item.text || item.quoteShown || !item.attachments) && (
+      {(item.text || item.quoteShown || item.quotes.length > 0 || !item.attachments) && (
       <div style={{ position: "relative", maxWidth: "78%" }}>
       {/* The composer's box flies into this bubble when it is sent (#561). */}
       <div
@@ -294,15 +302,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           minWidth: 0,
         }}
       >
-        {item.quoteShown && (
-          <RoomQuote
-            inBubble
-            name={item.quoteName}
-            text={item.quoteText}
-            excerpt={Boolean(item.excerpt)}
-            onJump={() => reacting?.onJump?.(item.quoteSeq)}
-          />
-        )}
+        <QuoteCards item={item} reacting={reacting} inBubble />
         <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
       </div>
       </div>
@@ -311,7 +311,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         <RoomFiles
           files={item.attachments}
           align="end"
-          style={{ maxWidth: "78%", marginTop: item.text || item.quoteShown ? 6 : 0 }}
+          style={{ maxWidth: "78%", marginTop: item.text || item.quoteShown || item.quotes.length ? 6 : 0 }}
         />
       )}
       {slot.chips}
@@ -360,6 +360,32 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
   );
 });
 
+/* What a message quotes: the message it answers (when shown), then the
+   others it points at (#593). With more than one card, each keeps to one
+   line. Pressing one jumps to that message, into its thread if it lives
+   in one. */
+const QuoteCards = ({ item, reacting, inBubble = false }) => {
+  const cards = [
+    ...(item.quoteShown
+      ? [{ key: "reply", seq: item.quoteSeq, name: item.quoteName, text: item.quoteText, excerpt: Boolean(item.excerpt), threadRoot: null }]
+      : []),
+    ...item.quotes.map((q, i) => ({ key: `q-${i}`, ...q })),
+  ];
+  if (!cards.length) return null;
+  const lines = cards.length > 1 ? 1 : 2;
+  return cards.map((q) => (
+    <RoomQuote
+      key={q.key}
+      inBubble={inBubble}
+      name={q.name}
+      text={q.text}
+      excerpt={q.excerpt}
+      lines={lines}
+      onJump={() => reacting?.onJump?.(q.seq, q.threadRoot)}
+    />
+  ));
+};
+
 const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen = false }) => {
   const c = useRoomPalette();
   const sender = item.sender;
@@ -379,14 +405,7 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
             <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
           </div>
         )}
-        {item.quoteShown && (
-          <RoomQuote
-            name={item.quoteName}
-            text={item.quoteText}
-            excerpt={Boolean(item.excerpt)}
-            onJump={() => reacting?.onJump?.(item.quoteSeq)}
-          />
-        )}
+        <QuoteCards item={item} reacting={reacting} />
         {item.kind === "status" ? (
           <StatusText item={item} />
         ) : (
@@ -430,8 +449,9 @@ const RoomComposer = ({
   members,
   onSend,
   disabled,
-  quote = null,
-  onQuoteChange,
+  quotes = [],
+  onQuotesChange,
+  notice = "",
   placeholder = null,
   threadRoot = null,
 }) => {
@@ -601,12 +621,14 @@ const RoomComposer = ({
     if (!pendingIdRef.current) pendingIdRef.current = newClientMessageId();
     const clientMessageId = pendingIdRef.current;
     const draft = valueRef.current;
-    // The quote goes with the draft: it leaves the composer with it and
-    // comes back with it if the send fails.
-    const sentQuote = quote;
+    // The quotes go with the draft: they leave the composer with it and
+    // come back with it if the send fails. The first is what it answers
+    // (reply_to); the rest are quoted besides (#593).
+    const sentQuotes = quotes;
+    const [answered, ...alsoQuoted] = sentQuotes;
     setSending(true);
     setError("");
-    if (sentQuote) onQuoteChange?.(null);
+    if (sentQuotes.length) onQuotesChange?.([]);
     // The message shows in the transcript at once (a pending row), so the
     // composer empties in the same frame, as a chat's does.
     setValue("");
@@ -616,8 +638,9 @@ const RoomComposer = ({
         text,
         mentions: mentionsInText(text, members, allTokens),
         clientMessageId,
-        replyTo: sentQuote?.seq ?? null,
-        excerpt: sentQuote?.excerpt || null,
+        replyTo: answered?.seq ?? null,
+        excerpt: answered?.excerpt || null,
+        quotes: alsoQuoted.map((q) => (q.excerpt ? { seq: q.seq, excerpt: q.excerpt } : { seq: q.seq })),
         ...(Number.isInteger(threadRoot) ? { threadRoot } : {}),
         ...(draftFiles.length
           ? {
@@ -638,7 +661,7 @@ const RoomComposer = ({
       if (!valueRef.current && !filesRef.current.length) {
         setValue(draft);
         setFiles(draftFiles);
-        if (sentQuote) onQuoteChange?.(sentQuote);
+        if (sentQuotes.length) onQuotesChange?.(sentQuotes);
       }
       setError(err?.message || t("rooms.composer.send_failed"));
     } finally {
@@ -651,19 +674,33 @@ const RoomComposer = ({
       data-testid="room-composer"
       style={{ position: "relative" }}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && quote && !e.defaultPrevented) onQuoteChange?.(null);
+        if (e.key === "Escape" && quotes.length && !e.defaultPrevented) onQuotesChange?.([]);
       }}
     >
-      {quote && (
+      {quotes.length > 0 && (
         /* Over the capsule, as wide as its text: what the next message
-           answers. */
-        <div style={{ maxWidth: 780, margin: "0 auto", padding: "0 48px 6px", boxSizing: "border-box" }}>
-          <ComposerQuote
-            name={quote.name}
-            text={quote.excerpt || quote.text}
-            excerpt={Boolean(quote.excerpt)}
-            onCancel={() => onQuoteChange?.(null)}
-          />
+           answers, then what else it quotes. */
+        <div
+          style={{
+            maxWidth: 780,
+            margin: "0 auto",
+            padding: "0 48px 6px",
+            boxSizing: "border-box",
+            display: "flex",
+            flexDirection: "column",
+            gap: 4,
+          }}
+        >
+          {quotes.map((q, i) => (
+            <ComposerQuote
+              key={`${q.seq}-${q.excerpt || ""}`}
+              name={q.name}
+              text={q.excerpt || q.text}
+              excerpt={Boolean(q.excerpt)}
+              also={i > 0}
+              onCancel={() => onQuotesChange?.(quotes.filter((other) => other !== q))}
+            />
+          ))}
         </div>
       )}
       {files.length > 0 && (
@@ -685,7 +722,7 @@ const RoomComposer = ({
         attachments={files}
         onDropFiles={disabled ? null : addFiles}
         placeholder={placeholder || t("rooms.composer.placeholder")}
-        disclaimer={error || undefined}
+        disclaimer={error || notice || undefined}
         showAttachments={false}
         showCommands={false}
         mentionItems={mentionItems}
@@ -862,6 +899,13 @@ const RoomMembersChip = ({
   );
 };
 
+/* Two flat records (a quote card's) with the same fields. */
+const sameFields = (a, b) => {
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k]);
+};
+
 /* Two transcript items say the same: every field equal, lists entry by
    entry. The sender is a member object, which the feed keeps while the
    member is unchanged. */
@@ -872,7 +916,12 @@ const sameItem = (a, b) => {
     const x = a[k];
     const y = b[k];
     if (x === y) return true;
-    return Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => v === y[i]);
+    return (
+      Array.isArray(x) &&
+      Array.isArray(y) &&
+      x.length === y.length &&
+      x.every((v, i) => v === y[i] || sameFields(v, y[i]))
+    );
   });
 };
 
@@ -1332,24 +1381,48 @@ const RoomView = ({ room, active }) => {
       ),
     [],
   );
-  /* Quoting: the message the next send answers, and the selection pill. */
-  const [quote, setQuote] = useState(null);
+  /* Quoting: what the next send quotes (the first is what it answers), and
+     the selection pill. Each quote adds to the draft's (#593), up to what
+     Main takes; one more says so under the composer instead. */
+  const [quotes, setQuotes] = useState([]);
   const [selection, setSelection] = useState(null);
+  const [quoteNotice, setQuoteNotice] = useState("");
   useEffect(() => {
-    setQuote(null);
+    setQuotes([]);
     setSelection(null);
   }, [room?.room_id]);
+  // Read through refs, so quoting does not give every row new handlers.
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
+  const addQuote = useCallback(
+    (listRef, setter, item, excerpt = null) => {
+      const list = listRef.current;
+      const next = {
+        seq: item.seq,
+        name: item.isOwner ? t("rooms.quote.you") : item.senderName,
+        text: item.text,
+        excerpt,
+      };
+      if (list.some((q) => sameQuote(q, next))) return;
+      if (list.length >= QUOTE_LIMIT) {
+        setQuoteNotice(t("rooms.quote.limit", { count: QUOTE_LIMIT }));
+        return;
+      }
+      setter([...list, next]);
+      setQuoteNotice("");
+    },
+    [t],
+  );
+  const onQuotesChange = useCallback((next) => {
+    setQuotes(next);
+    setQuoteNotice("");
+  }, []);
   const onQuote = useCallback((item, excerpt = null) => {
-    setQuote({
-      seq: item.seq,
-      name: item.isOwner ? t("rooms.quote.you") : item.senderName,
-      text: item.text,
-      excerpt,
-    });
+    addQuote(quotesRef, setQuotes, item, excerpt);
     setSelection(null);
     // The composer's text field takes the focus, ready for the answer.
     requestAnimationFrame(() => composerRef.current?.querySelector("textarea")?.focus());
-  }, [t]);
+  }, [addQuote]);
   /* Pressing a quote takes the reader to the message it quotes, through
      the scrollbar's own jump (an old message is brought into the window
      first), and the message flashes once where it lands. */
@@ -1358,10 +1431,14 @@ const RoomView = ({ room, active }) => {
   itemsRef.current = items;
   const flashRef = useRef(null);
   useEffect(() => () => cancelAnimationFrame(flashRef.current), []);
-  const onJump = useCallback((seq) => {
+  const onJump = useCallback((seq, threadRoot = null) => {
     const target = itemsRef.current.find((i) => i.seq === seq);
     const index = target ? railIndexRef.current.get(target.key) : undefined;
-    if (index === undefined) return;
+    if (index === undefined) {
+      // A message in a thread has no row here: its thread opens instead.
+      if (Number.isInteger(threadRoot)) setThreadSeq(threadRoot);
+      return;
+    }
     stickRef.current = false;
     setAtBottom(false);
     scrollToMessageIndex(index, reducedMotion ? "auto" : "smooth", { align: "center" });
@@ -1418,26 +1495,30 @@ const RoomView = ({ room, active }) => {
   /* The thread panel has a quote of its own: quoting an agent there
      answers it in the thread and wakes it (#484). A quote card there jumps
      within the panel. */
-  const [threadQuote, setThreadQuote] = useState(null);
+  const [threadQuotes, setThreadQuotes] = useState([]);
   const threadComposerRef = useRef(null);
-  useEffect(() => setThreadQuote(null), [threadSeq, room?.room_id]);
+  const threadQuotesRef = useRef(threadQuotes);
+  threadQuotesRef.current = threadQuotes;
+  useEffect(() => setThreadQuotes([]), [threadSeq, room?.room_id]);
   const onThreadQuote = useCallback((item) => {
-    setThreadQuote({
-      seq: item.seq,
-      name: item.isOwner ? t("rooms.quote.you") : item.senderName,
-      text: item.text,
-      excerpt: null,
-    });
+    addQuote(threadQuotesRef, setThreadQuotes, item);
     requestAnimationFrame(() => threadComposerRef.current?.querySelector("textarea")?.focus());
-  }, [t]);
+  }, [addQuote]);
+  const onThreadQuotesChange = useCallback((next) => {
+    setThreadQuotes(next);
+    setQuoteNotice("");
+  }, []);
+  /* A quote card in the panel jumps within it; one that quotes a message
+     outside this thread jumps in the room. */
   const onThreadJump = useCallback(
-    (seq) => {
+    (seq, threadRoot = null) => {
       const node = threadComposerRef.current
         ?.closest?.("[data-testid=room-thread-panel]")
         ?.querySelector?.(`[data-seq="${seq}"]`);
-      node?.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+      if (node) node.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+      else onJump(seq, threadRoot);
     },
-    [reducedMotion],
+    [reducedMotion, onJump],
   );
   /* Rows in the thread panel react the same way but open no thread. */
   const threadReacting = useMemo(
@@ -1609,8 +1690,9 @@ const RoomView = ({ room, active }) => {
             members={feed.members}
             onSend={onSend}
             disabled={!feed.loaded}
-            quote={quote}
-            onQuoteChange={setQuote}
+            quotes={quotes}
+            onQuotesChange={onQuotesChange}
+            notice={quoteNotice}
           />
         </div>
       </div>
@@ -1640,8 +1722,9 @@ const RoomView = ({ room, active }) => {
                   members={feed.members}
                   onSend={(draft) => feed.send(draft)}
                   disabled={!feed.loaded}
-                  quote={threadQuote}
-                  onQuoteChange={setThreadQuote}
+                  quotes={threadQuotes}
+                  onQuotesChange={onThreadQuotesChange}
+                  notice={quoteNotice}
                   placeholder={t("rooms.thread.placeholder")}
                   threadRoot={threadSeq}
                 />

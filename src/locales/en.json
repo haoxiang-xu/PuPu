@@ -3023,9 +3023,11 @@
       "you": "You",
       "jump": "Show the quoted message",
       "replying_to": "Replying to {name}",
+      "also_quoting": "Also quoting {name}",
       "cancel": "Don't quote",
       "add": "Quote",
-      "add_part": "Quote this"
+      "add_part": "Quote this",
+      "limit": "A message can quote at most {count} messages"
     },
     "thread": {
       "title": "Thread",

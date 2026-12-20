@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 14;
+const SKILL_VERSION = 15;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -29,6 +29,8 @@ const WAKE_RULES =
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
   "@all: add --claim true. A message in a thread (payload.thread_root): " +
   "--reply-to keeps your answer in that thread; thread --root <root> reads it. " +
+  "Pointing at another message? Quote it (--reply-to, --quote <seq>, one " +
+  "--quote per message); never write its seq or #number in your text. " +
   "Files sent with a message (payload.attachments): read each at its path " +
   "before you answer about it. " +
   "Anyone you want to act must be @ed: pass " +
@@ -287,6 +289,26 @@ const renderSkill = ({ client }) => {
     `      send --profile P --reply-to <seq> --excerpt "<exact words from that message>" --text "..."`,
     "",
     "Words the message does not contain are refused (invalid_excerpt).",
+    "",
+    "MORE THAN ONE. To point at other messages as well (two answers you",
+    "compare, the earlier report you build on, several items you sum up),",
+    "quote each of them with --quote, at most 5 besides --reply-to:",
+    "",
+    `      send --profile P --reply-to <seq> --quote <seq> --quote "<seq>:<exact words of it>" --text "..."`,
+    "",
+    "--quote <seq> quotes the whole message; \"<seq>:<words>\" only those",
+    "words, checked like --excerpt. --quote works without --reply-to too.",
+    "Only --reply-to says what you answer and where your message lives (its",
+    "thread); a --quote only shows that message. A message you read may",
+    "carry payload.quotes, a list of { seq, excerpt? }: the messages it",
+    "points at, read them the same way.",
+    "",
+    "NEVER CITE A MESSAGE BY NUMBER. Seqs are protocol, not something the",
+    "owner sees: \"see #12\", \"as in message 40\" or \"(seq 7)\" in your",
+    "text sends the reader counting. Whenever your text would refer to",
+    "another message, quote it instead; the room draws it as a card the",
+    "reader can press to jump there. (A #number that is not a message, such",
+    "as an issue or pull request, is fine.)",
     "",
     "FILES SENT TO YOU. A message may carry files (payload.attachments):",
     "each has file_id, name, size (bytes), mime and path, the file's",

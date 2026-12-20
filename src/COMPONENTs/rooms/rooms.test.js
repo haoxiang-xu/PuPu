@@ -309,6 +309,151 @@ describe("room quotes (#484 BC-012)", () => {
   });
 });
 
+describe("room multi quote (#593 BC-015)", () => {
+  const agentB = { ...codex, member_id: "mem_b", display_name: "Builder" };
+  const msg = (seq, sender, text, extra = {}) =>
+    ev(seq, "message.posted", { kind: "message", text, mentions: [], reply_to: null, ...extra }, sender);
+
+  test("a message's other quotes resolve to the latest text, wherever the quoted message lives", () => {
+    const events = [
+      msg(1, "mem_c", "Plan A"),
+      msg(2, "mem_b", "Plan B"),
+      ev(3, "message.edited", { target_seq: 2, text: "Plan B, v2" }, "mem_b"),
+      msg(4, "mem_o", "deep in a thread", { thread_root: 1 }),
+      msg(5, "mem_c", "B over A", {
+        reply_to: 1,
+        quotes: [{ seq: 2 }, { seq: 1, excerpt: " Plan " }, { seq: 4 }, { seq: 99 }],
+      }),
+    ];
+    const items = buildTranscript({ t, members: [owner, codex, agentB], events });
+    const row = items.find((i) => i.seq === 5);
+    // Unknown seqs are left out, as a reply's is; a thread message keeps its root.
+    expect(row.quotes).toEqual([
+      { seq: 2, name: "Builder", text: "Plan B, v2", excerpt: false, threadRoot: null },
+      { seq: 1, name: "Codex", text: "Plan", excerpt: true, threadRoot: null },
+      { seq: 4, name: "rooms.quote.you", text: "deep in a thread", excerpt: false, threadRoot: 1 },
+    ]);
+    expect(items.find((i) => i.seq === 1).quotes).toEqual([]);
+    // In a thread panel, a quote of a timeline message still resolves.
+    const thread = buildThread({
+      rootSeq: 1,
+      t,
+      members: [owner, codex, agentB],
+      events: [...events, msg(6, "mem_c", "see B", { thread_root: 1, reply_to: 4, quotes: [{ seq: 2 }] })],
+    });
+    expect(thread.find((i) => i.seq === 6).quotes).toEqual([
+      { seq: 2, name: "Builder", text: "Plan B, v2", excerpt: false, threadRoot: null },
+    ]);
+    // A pending send shows its quotes before Main logs it.
+    const pending = buildTranscript({
+      t,
+      members: [owner, codex, agentB],
+      events,
+      pending: [{ clientMessageId: "p1", text: "both", replyTo: null, quotes: [{ seq: 1 }, { seq: 2 }], createdAt: 9 }],
+    });
+    expect(pending.at(-1).quotes.map((q) => q.seq)).toEqual([1, 2]);
+  });
+
+  test("an unchanged row with quotes keeps its object between rebuilds", async () => {
+    const events = [msg(1, "mem_c", "Plan A"), msg(2, "mem_b", "Plan B"), msg(3, "mem_c", "B", { quotes: [{ seq: 1 }, { seq: 2 }] })];
+    const { useStableItems } = await import("./room_view");
+    const build = () => buildTranscript({ t, members: [owner, codex, agentB], events });
+    const hook = renderHook(({ items }) => useStableItems(items), { initialProps: { items: build() } });
+    const first = hook.result.current.at(-1);
+    hook.rerender({ items: build() });
+    expect(hook.result.current.at(-1)).toBe(first);
+  });
+
+  test("quoting several messages: each joins the draft, × drops one, the send carries reply_to and quotes", async () => {
+    if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
+    const log = [
+      ev(1, "room.created", { name: "R" }),
+      msg(2, "mem_c", "Plan A"),
+      msg(3, "mem_b", "Plan B"),
+      msg(4, "mem_c", "Plan C"),
+    ];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex, agentB], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+    };
+    try {
+      const { default: RoomView } = await import("./room_view");
+      const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+      await screen.findAllByTestId("room-message");
+      const quoteRow = (seq) => {
+        const row = view.container.querySelector(`[data-testid="room-message"][data-seq="${seq}"]`);
+        fireEvent.mouseEnter(row);
+        fireEvent.click(within(row).getByTestId("room-quote-add"));
+      };
+      quoteRow(2);
+      quoteRow(3);
+      quoteRow(3); // the same quote twice is one
+      quoteRow(4);
+      let strips = screen.getAllByTestId("room-composer-quote");
+      expect(strips.map((s) => s.textContent.includes("Replying to"))).toEqual([true, false, false]);
+      expect(strips[1].textContent).toContain("Also quoting Builder");
+      fireEvent.click(within(strips[2]).getByTestId("room-composer-quote-cancel"));
+      strips = screen.getAllByTestId("room-composer-quote");
+      expect(strips).toHaveLength(2);
+      const textarea = view.container.querySelector('[data-testid="room-composer"] textarea');
+      fireEvent.change(textarea, { target: { value: "B over A" } });
+      await act(async () => {
+        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+      });
+      const sent = window.roomAPI.postMessage.mock.calls[0][1];
+      expect(sent).toMatchObject({ text: "B over A", reply_to: 2, quotes: [{ seq: 3 }] });
+      expect(Object.keys(sent).sort()).toEqual(["client_message_id", "quotes", "reply_to", "text"]);
+      expect(screen.queryByTestId("room-composer-quote")).toBeNull();
+      // The pending bubble shows both cards.
+      const mine = screen.getByTestId("room-message-owner");
+      expect(within(mine).getAllByTestId("room-quote").map((q) => q.textContent)).toEqual([
+        expect.stringContaining("Plan A"),
+        expect.stringContaining("Plan B"),
+      ]);
+    } finally {
+      delete window.roomAPI;
+    }
+  });
+
+  test("a seventh quote is not added and the composer says why", async () => {
+    const log = [ev(1, "room.created", { name: "R" }), ...[2, 3, 4, 5, 6, 7, 8].map((seq) => msg(seq, "mem_c", `item ${seq}`))];
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms: [] })),
+      listMembers: jest.fn(async () => ({ members: [owner, codex], read_cursors: {} })),
+      listInvites: jest.fn(async () => ({ invites: [] })),
+      getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
+      readEvents: jest.fn(async (_room, { after }) => {
+        const events = log.filter((e) => e.seq > after);
+        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+      }),
+      postMessage: jest.fn(async () => ({})),
+    };
+    try {
+      const { default: RoomView } = await import("./room_view");
+      const view = render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+      await screen.findAllByTestId("room-message");
+      for (const seq of [2, 3, 4, 5, 6, 7, 8]) {
+        const row = view.container.querySelector(`[data-seq="${seq}"]`);
+        fireEvent.mouseEnter(row);
+        fireEvent.click(within(row).getByTestId("room-quote-add"));
+      }
+      expect(screen.getAllByTestId("room-composer-quote")).toHaveLength(6);
+      expect(view.container.querySelector('[data-testid="room-composer"]').textContent).toContain(
+        "A message can quote at most 6 messages",
+      );
+    } finally {
+      delete window.roomAPI;
+    }
+  });
+});
+
 describe("room threads (#484 BC-013)", () => {
   const msg = (seq, sender, text, extra = {}) =>
     ev(seq, "message.posted", { kind: "message", text, mentions: [], reply_to: null, ...extra }, sender);
