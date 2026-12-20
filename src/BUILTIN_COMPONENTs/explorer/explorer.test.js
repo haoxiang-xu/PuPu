@@ -899,3 +899,36 @@ describe("render_highlight", () => {
     expect(container.querySelector("[data-testid='custom-highlight']")).toBeNull();
   });
 });
+
+describe("unread count badge (#597)", () => {
+  const renderRows = (data, root, theme = { highlightColor: "#3b82f6" }, mode = "light_mode") =>
+    render(
+      <ConfigContext.Provider value={{ theme, onThemeMode: mode }}>
+        <Explorer style={{ width: 240 }} data={data} root={root} />
+      </ConfigContext.Provider>,
+    );
+
+  test("a chat row shows its count in a pill of the theme's highlight colour", () => {
+    const { container } = renderRows(
+      {
+        chat: { type: "file", label: "Chat", unread_count: 3, has_unread_generated_reply: true, postfix: "2m" },
+        busy: { type: "file", label: "Busy", unread_count: 120 },
+        read: { type: "file", label: "Read", unread_count: 0 },
+      },
+      ["chat", "busy", "read"],
+    );
+    const badges = container.querySelectorAll("[data-explorer-unread-badge]");
+    expect(Array.from(badges).map((b) => b.textContent)).toEqual(["3", "99+"]);
+    expect(badges[0].style.backgroundColor).toBe("rgb(59, 130, 246)");
+  });
+
+  test("a collapsed folder shows its chats' total; an open one does not", () => {
+    const data = {
+      folder: { type: "folder", label: "F", children: ["inner"], unread_descendant_count: 4 },
+      inner: { type: "file", label: "Inner", unread_count: 4 },
+    };
+    const collapsed = renderRows(data, ["folder"]);
+    const folderBadges = collapsed.container.querySelectorAll("[data-explorer-unread-badge]");
+    expect(Array.from(folderBadges).map((b) => b.textContent)).toEqual(["4"]);
+  });
+});

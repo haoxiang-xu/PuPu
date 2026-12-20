@@ -1,6 +1,5 @@
 import { useContext, useEffect } from "react";
 import { ConfigContext, NavigationContext } from "../../CONTAINERs/config/context";
-import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
 import { closeRoom, useRoomsState } from "../../SERVICEs/rooms_store";
@@ -8,6 +7,7 @@ import { PaneHeading } from "../settings/model_providers/components/pane_heading
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
+import TeamsGuide from "./teams_guide";
 
 /* The Teams workspace (#484): the open chat room, shown only in Teams mode.
    Rooms are not chats and never share the chat list, so picking a chat does
@@ -36,7 +36,7 @@ export default function RoomWorkspaceHost() {
 
 /* Teams' own surface: the part of the window right of the side menu, the
    way the room view places itself. */
-function TeamsSurface({ testId, style, children }) {
+function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
   const {
     onFragment,
     sideMenuWidth = SIDE_MENU_WIDTH.DEFAULT,
@@ -45,6 +45,8 @@ function TeamsSurface({ testId, style, children }) {
   return (
     <div
       data-testid={testId}
+      className={className}
+      data-sb-edge-top={scrollbarTop}
       style={{
         position: "absolute",
         top: 0,
@@ -73,6 +75,10 @@ function TeamsAgentPage({ agentId }) {
   return (
     <TeamsSurface
       testId="teams-agent-page"
+      /* The app's own overlay scrollbar, not the system one; its track
+         starts below the title bar, as the content does. */
+      className="scrollable"
+      scrollbarTop={TOP_BAR_HEIGHT}
       style={{ overflow: "auto", paddingTop: TOP_BAR_HEIGHT }}
     >
       {agent && (
@@ -93,28 +99,23 @@ function TeamsAgentPage({ agentId }) {
   );
 }
 
+/* No room open: the picture guide to rooms, scrolling if the window is
+   short. */
 function TeamsEmptyState() {
-  const { theme, onThemeMode } = useContext(ConfigContext) || {};
-  const { t } = useTranslation();
-  const isDark = onThemeMode === "dark_mode";
   return (
     <TeamsSurface
       testId="teams-empty-state"
+      className="scrollable"
+      scrollbarTop={TOP_BAR_HEIGHT}
       style={{
         display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        padding: 24,
-        textAlign: "center",
-        fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-        color: theme?.color || (isDark ? "#CCC" : "#222"),
+        overflow: "auto",
+        padding: `${TOP_BAR_HEIGHT + 16}px 32px 32px`,
+        boxSizing: "border-box",
         userSelect: "none",
       }}
     >
-      <div style={{ fontSize: 15, opacity: 0.7 }}>{t("teams.empty_title")}</div>
-      <div style={{ fontSize: 12, opacity: 0.4, maxWidth: 320 }}>{t("teams.empty_hint")}</div>
+      <TeamsGuide />
     </TeamsSurface>
   );
 }

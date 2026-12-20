@@ -123,6 +123,28 @@ describeIfSqlite("room IPC against the real service", () => {
     throw new Error("expected rejection");
   };
 
+  test("#592 searchMessages over IPC: closed envelope, exact hit shape", async () => {
+    const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
+    await api.postMessage(room.room_id, { client_message_id: "q-1", text: "find the needle here" });
+    const result = await api.searchMessages("NEEDLE");
+    expect(Object.keys(result).sort()).toEqual(["hits", "truncated"]);
+    expect(result.hits).toHaveLength(1);
+    expect(result.hits[0]).toEqual({
+      room_id: room.room_id,
+      seq: result.hits[0].seq,
+      thread_root: null,
+      sender_member_id: room.owner_member_id,
+      sender_name: "Haoxiang",
+      excerpt: "find the needle here",
+      created_at: result.hits[0].created_at,
+    });
+    expect(await rejectCode(api.searchMessages(5))).toBe("invalid_search_request");
+    expect(await rejectCode(api.searchMessages("x", { limit: 500 }))).toBe("invalid_search_request");
+    const handler = service.ops.searchMessages;
+    expect(() => handler({ schema: "pupu.room.v1", query: "x", room_id: room.room_id })).toThrow();
+    expect(() => handler({ schema: "pupu.room.v0", query: "x" })).toThrow();
+  });
+
   test("renderer posts only as the owner and errors keep their stable code", async () => {
     const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
     const { member } = await api.addMember(room.room_id, {
@@ -257,11 +279,26 @@ describeIfSqlite("room IPC against the real service", () => {
       "TAKING IT ON GETS 🛠️.",
       "react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
       "`--emoji 🛠️ --on false`",
+      // v12: a file is linked by absolute path, so the owner can click it.
+      "LINK A FILE BY ITS ABSOLUTE PATH.",
+      "[report.pdf](/Users/me/project/out/report.pdf)",
+      "A relative path (out/report.pdf), a\nbare path or a path in backticks cannot be clicked.",
     ]) {
       expect(skillText).toContain(rule);
     }
     expect(skillText).toContain(WAKE_RULES);
+    // v14 (#484): a quote of your message wakes nobody; only an @ does.
     expect(WAKE_RULES).toContain("@ed (or @all)? React to that message first");
+    expect(WAKE_RULES).toContain("The owner quoting your message (payload.quoted_author_id is you) wakes nobody");
+    expect(skillText).toContain("- any other, a quote of you included: collect it. A quote is never a\n  wake by itself.");
+    expect(skillText).toContain("Then a message is NO when it quotes another member");
+    // v15 (#593): point at other messages by quoting them, several at once,
+    // never by writing their number.
+    expect(WAKE_RULES).toContain("never write its seq or #number in your text");
+    expect(skillText).toContain("NEVER CITE A MESSAGE BY NUMBER.");
+    expect(skillText).toContain('--quote <seq> --quote "<seq>:<exact words of it>"');
+    expect(skillText).toContain("payload.quotes, a list of { seq, excerpt? }");
+    expect(skillText).not.toContain("quoted_member_id");
     expect(skillText.startsWith("---\nname: pupu-room\n")).toBe(true);
     expect(skillText).not.toMatch(/pupu-agt-|mem_[0-9a-f]{8}/);
     expect(text).not.toMatch(/pupu-agt-/);

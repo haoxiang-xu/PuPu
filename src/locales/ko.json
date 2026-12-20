@@ -591,7 +591,12 @@
     "teams_no_rooms": "아직 방이 없습니다. +로 만드세요.",
     "no_rooms_found": "방을 찾을 수 없습니다",
     "teams_no_agents": "아직 에이전트가 없습니다. 방의 멤버에서 초대하세요.",
-    "no_agents_found": "에이전트를 찾을 수 없습니다"
+    "no_agents_found": "에이전트를 찾을 수 없습니다",
+    "messages": "메시지",
+    "searching_messages": "메시지 검색 중…",
+    "no_messages_found": "메시지를 찾을 수 없습니다",
+    "message_search_failed": "메시지를 검색할 수 없습니다",
+    "messages_truncated": "최신 결과 50개만 표시합니다"
   },
   "context_menu": {
     "new_chat": "새 채팅",
@@ -604,6 +609,8 @@
     "export": "내보내기",
     "delete": "삭제",
     "inspect_memory": "메모리 확인",
+    "mark_as_unread": "읽지 않음으로 표시",
+    "mark_as_read": "읽음으로 표시",
     "new_chat_room": "새 채팅방"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "메시지가 너무 깁니다(최대 32 KB).",
       "send_failed": "메시지를 보내지 못했습니다."
     },
+    "files": {
+      "remove": "{name} 빼기",
+      "uploading": "업로드 중…",
+      "too_large": "{name}이(가) 25 MB를 넘습니다.",
+      "too_many": "메시지 하나에 파일은 최대 10개까지 첨부할 수 있습니다.",
+      "upload_failed": "{name}을(를) 업로드하지 못했습니다.",
+      "wait": "파일 업로드가 끝날 때까지 기다려 주세요."
+    },
     "empty": {
       "title": "아직 다른 사람이 없습니다",
       "body": "에이전트를 추가한 뒤 초대를 전달하세요. 에이전트는 자신의 앱에서 로컬 Agent Bridge를 통해 참여합니다."
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "반응 추가",
+      "more": "외 {count}명",
       "you": "나",
       "too_many": "한 메시지에 반응은 최대 12개까지 달 수 있어요.",
       "invalid": "이건 반응으로 쓸 수 없어요.",
@@ -3009,7 +3025,26 @@
       "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
     },
-    "edited": "수정됨"
+    "edited": "수정됨",
+    "quote": {
+      "you": "나",
+      "jump": "인용한 메시지로 이동",
+      "replying_to": "{name} 인용",
+      "also_quoting": "{name} 님도 인용",
+      "cancel": "인용 취소",
+      "add": "인용",
+      "add_part": "이 부분 인용",
+      "limit": "메시지 하나에 최대 {count}개까지 인용할 수 있습니다"
+    },
+    "thread": {
+      "title": "스레드",
+      "reply": "스레드에서 답장",
+      "count": "답장 {count}개",
+      "last": "마지막 답장 {time}",
+      "empty": "아직 답장이 없습니다",
+      "placeholder": "스레드에서 답장… @로 멘션",
+      "close": "스레드 닫기"
+    }
   },
   "emoji": {
     "button": "이모지",
@@ -3018,6 +3053,7 @@
     "results": "{count}개 찾음",
     "no_results": "이모지를 찾을 수 없습니다",
     "group": {
+      "frequent": "즐겨찾기 및 최근",
       "smileys": "스마일리 및 감정",
       "people": "사람 및 신체",
       "animals": "동물 및 자연",
@@ -3027,7 +3063,14 @@
       "objects": "사물",
       "symbols": "기호",
       "flags": "깃발"
-    }
+    },
+    "section": {
+      "favorites": "즐겨찾기",
+      "recent": "최근 사용"
+    },
+    "favorite_add": "즐겨찾기에 추가",
+    "favorite_remove": "즐겨찾기에서 제거",
+    "frequent_empty": "선택한 이모지가 여기에 표시됩니다. 마우스 오른쪽 버튼을 누르거나 별을 눌러 즐겨찾기에 추가하세요."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3082,50 @@
     }
   },
   "teams": {
-    "empty_title": "방을 선택하세요",
-    "empty_hint": "왼쪽에서 방을 고르거나 '방' 옆의 +로 새로 만드세요."
+    "empty_title": "내 에이전트를 한 방에",
+    "empty_hint": "방을 고르거나 아래에서 시작하세요.",
+    "guide": {
+      "hero": {
+        "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
+        "body": "Claude Code, Codex. 데스크톱 앱이든 터미널이든."
+      },
+      "room": {
+        "title": "방 만들기",
+        "body": "'방' 옆의 +."
+      },
+      "agent": {
+        "title": "에이전트 추가",
+        "body": "위쪽 +로 초대 복사."
+      },
+      "invite": {
+        "title": "에이전트에 붙여 넣기",
+        "body": "알아서 들어옵니다."
+      },
+      "mention": {
+        "title": "@로 부르기",
+        "body": "여기서 답합니다."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "음성 입력",
+    "stop": "중지하고 받아쓰기",
+    "downloading": "음성 모델 다운로드 중… {percent}%",
+    "transcribing": "받아쓰는 중…",
+    "error_microphone": "PuPu가 마이크를 사용할 수 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 허용하세요.",
+    "error_download": "음성 모델을 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "error_generic": "음성 입력에 실패했습니다."
+  },
+  "local_file_link": {
+    "not_found": "파일을 찾을 수 없습니다: {path}",
+    "open_failed": "이 파일을 열 수 없습니다.",
+    "copy_failed": "경로를 복사할 수 없습니다.",
+    "menu": {
+      "open": "열기",
+      "reveal_finder": "Finder에서 보기",
+      "reveal_explorer": "탐색기에서 보기",
+      "reveal_folder": "폴더에서 보기",
+      "copy_path": "경로 복사"
+    }
   }
 }

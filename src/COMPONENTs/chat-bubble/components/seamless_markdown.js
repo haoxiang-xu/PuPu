@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import Markdown from "../../../BUILTIN_COMPONENTs/markdown/markdown";
+import { MarkdownLocalAwareLink } from "../../local-file-link/local_file_link";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
 import {
   normalizeStreamingChunks,
@@ -15,6 +16,8 @@ import {
 } from "../../../SERVICEs/streaming_message_chunks";
 import { createStreamingMarkdownAccumulator } from "./streaming_markdown_blocks";
 
+/* Links to local files open in the system's default app (#484). */
+const CHAT_MARKDOWN_COMPONENTS = Object.freeze({ a: MarkdownLocalAwareLink });
 const HEAVY_CHAR_THRESHOLD = 8 * 1024;
 // Above this the live tail is NOT re-parsed as markdown every rAF; we fall
 // back to the plain-text tail so a huge in-progress code block stays cheap.
@@ -323,6 +326,7 @@ const StreamingMarkdownBlock = memo(
       <Markdown
         className={className}
         style={markdownStyle}
+        components={CHAT_MARKDOWN_COMPONENTS}
         markdown={normalizedMarkdown}
       />
     );
@@ -360,6 +364,7 @@ const StreamingLiveBlock = memo(
       <Markdown
         className={className}
         style={markdownStyle}
+        components={CHAT_MARKDOWN_COMPONENTS}
         markdown={markdown}
       />
     );
@@ -409,6 +414,7 @@ const SeamlessMarkdown = ({
       <Markdown
         className={className}
         style={markdownStyle}
+        components={CHAT_MARKDOWN_COMPONENTS}
         markdown={normalizedFull}
       />
     ),

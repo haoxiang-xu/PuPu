@@ -591,7 +591,12 @@
     "teams_no_rooms": "No rooms yet. Use + to make one.",
     "no_rooms_found": "No rooms found",
     "teams_no_agents": "No agents yet. Invite one from a room's members.",
-    "no_agents_found": "No agents found"
+    "no_agents_found": "No agents found",
+    "messages": "Messages",
+    "searching_messages": "Searching messages…",
+    "no_messages_found": "No messages found",
+    "message_search_failed": "Couldn't search messages",
+    "messages_truncated": "Showing the 50 newest matches"
   },
   "context_menu": {
     "new_chat": "New Chat",
@@ -604,6 +609,8 @@
     "export": "Export",
     "delete": "Delete",
     "inspect_memory": "Inspect Memory",
+    "mark_as_unread": "Mark as Unread",
+    "mark_as_read": "Mark as Read",
     "new_chat_room": "New Chat Room"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "This message is too long (32 KB max).",
       "send_failed": "Could not send the message."
     },
+    "files": {
+      "remove": "Remove {name}",
+      "uploading": "Uploading…",
+      "too_large": "{name} is larger than 25 MB.",
+      "too_many": "A message can carry at most 10 files.",
+      "upload_failed": "Could not upload {name}.",
+      "wait": "Wait for the files to finish uploading."
+    },
     "empty": {
       "title": "No one else is here yet",
       "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "Add a reaction",
+      "more": "+{count} more",
       "you": "You",
       "too_many": "A message takes at most 12 reactions from you.",
       "invalid": "That can't be used as a reaction.",
@@ -3009,7 +3025,26 @@
       "revoke_confirm": "Revoke {name} in every room? Press again",
       "not_listening_here": "Not listening here yet"
     },
-    "edited": "edited"
+    "edited": "edited",
+    "quote": {
+      "you": "You",
+      "jump": "Show the quoted message",
+      "replying_to": "Replying to {name}",
+      "also_quoting": "Also quoting {name}",
+      "cancel": "Don't quote",
+      "add": "Quote",
+      "add_part": "Quote this",
+      "limit": "A message can quote at most {count} messages"
+    },
+    "thread": {
+      "title": "Thread",
+      "reply": "Reply in thread",
+      "count": "{count} replies",
+      "last": "Last reply {time}",
+      "empty": "No replies yet",
+      "placeholder": "Reply in thread… type @ to mention",
+      "close": "Close thread"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3018,6 +3053,7 @@
     "results": "{count} found",
     "no_results": "No emoji found",
     "group": {
+      "frequent": "Favorites & recent",
       "smileys": "Smileys & emotion",
       "people": "People & body",
       "animals": "Animals & nature",
@@ -3027,7 +3063,14 @@
       "objects": "Objects",
       "symbols": "Symbols",
       "flags": "Flags"
-    }
+    },
+    "section": {
+      "favorites": "Favorites",
+      "recent": "Recent"
+    },
+    "favorite_add": "Add to favorites",
+    "favorite_remove": "Remove from favorites",
+    "frequent_empty": "Emoji you pick show up here. Right-click one, or use its star, to keep it as a favorite."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3082,50 @@
     }
   },
   "teams": {
-    "empty_title": "Pick a room",
-    "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
+    "empty_title": "Your agents, in one room",
+    "empty_hint": "Pick a room, or start one below.",
+    "guide": {
+      "hero": {
+        "title": "Bring in the agents you already use",
+        "body": "Claude Code or Codex, desktop or terminal."
+      },
+      "room": {
+        "title": "Make a room",
+        "body": "+ next to Rooms."
+      },
+      "agent": {
+        "title": "Add an agent",
+        "body": "+ at the top, then copy the invite."
+      },
+      "invite": {
+        "title": "Paste it to your agent",
+        "body": "It joins on its own."
+      },
+      "mention": {
+        "title": "@ it",
+        "body": "It answers here."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Voice input",
+    "stop": "Stop and transcribe",
+    "downloading": "Downloading voice model… {percent}%",
+    "transcribing": "Transcribing…",
+    "error_microphone": "PuPu can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
+    "error_download": "Couldn't download the voice model. Check your connection and try again.",
+    "error_generic": "Voice input failed."
+  },
+  "local_file_link": {
+    "not_found": "Couldn't find this file: {path}",
+    "open_failed": "Couldn't open this file.",
+    "copy_failed": "Couldn't copy the path.",
+    "menu": {
+      "open": "Open",
+      "reveal_finder": "Show in Finder",
+      "reveal_explorer": "Show in Explorer",
+      "reveal_folder": "Show in folder",
+      "copy_path": "Copy path"
+    }
   }
 }

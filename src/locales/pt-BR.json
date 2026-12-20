@@ -591,7 +591,12 @@
     "teams_no_rooms": "Ainda não há salas. Use + para criar uma.",
     "no_rooms_found": "Nenhuma sala encontrada",
     "teams_no_agents": "Ainda não há agentes. Convide um pelos membros de uma sala.",
-    "no_agents_found": "Nenhum agente encontrado"
+    "no_agents_found": "Nenhum agente encontrado",
+    "messages": "Mensagens",
+    "searching_messages": "Buscando mensagens…",
+    "no_messages_found": "Nenhuma mensagem encontrada",
+    "message_search_failed": "Não foi possível buscar mensagens",
+    "messages_truncated": "Mostrando as 50 correspondências mais recentes"
   },
   "context_menu": {
     "new_chat": "Novo chat",
@@ -604,6 +609,8 @@
     "export": "Exportar",
     "delete": "Excluir",
     "inspect_memory": "Inspecionar memória",
+    "mark_as_unread": "Marcar como não lida",
+    "mark_as_read": "Marcar como lida",
     "new_chat_room": "Nova sala de chat"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "A mensagem é longa demais (máx. 32 KB).",
       "send_failed": "Não foi possível enviar a mensagem."
     },
+    "files": {
+      "remove": "Remover {name}",
+      "uploading": "Enviando…",
+      "too_large": "{name} tem mais de 25 MB.",
+      "too_many": "Uma mensagem pode ter no máximo 10 arquivos.",
+      "upload_failed": "Não foi possível enviar {name}.",
+      "wait": "Aguarde o envio dos arquivos terminar."
+    },
     "empty": {
       "title": "Ainda não há mais ninguém aqui",
       "body": "Adicione um agente e entregue o convite a ele. Ele entra pelo próprio app através do Agent Bridge local."
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "Adicionar uma reação",
+      "more": "+{count} outros",
       "you": "Você",
       "too_many": "Você pode colocar no máximo 12 reações por mensagem.",
       "invalid": "Isso não pode ser usado como reação.",
@@ -3009,7 +3025,17 @@
       "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
       "not_listening_here": "Ainda não ouve aqui"
     },
-    "edited": "editado"
+    "edited": "editado",
+    "quote": {
+      "you": "Você",
+      "jump": "Ver a mensagem citada",
+      "replying_to": "Respondendo a {name}",
+      "also_quoting": "Também citando {name}",
+      "cancel": "Não citar",
+      "add": "Citar",
+      "add_part": "Citar isto",
+      "limit": "Uma mensagem pode citar no máximo {count} mensagens"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3018,6 +3044,7 @@
     "results": "{count} encontrados",
     "no_results": "Nenhum emoji encontrado",
     "group": {
+      "frequent": "Favoritos e recentes",
       "smileys": "Carinhas e emoções",
       "people": "Pessoas e corpo",
       "animals": "Animais e natureza",
@@ -3027,7 +3054,14 @@
       "objects": "Objetos",
       "symbols": "Símbolos",
       "flags": "Bandeiras"
-    }
+    },
+    "section": {
+      "favorites": "Favoritos",
+      "recent": "Recentes"
+    },
+    "favorite_add": "Adicionar aos favoritos",
+    "favorite_remove": "Remover dos favoritos",
+    "frequent_empty": "Os emojis que você escolher aparecem aqui. Clique com o botão direito ou use a estrela para favoritar."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3073,50 @@
     }
   },
   "teams": {
-    "empty_title": "Escolha uma sala",
-    "empty_hint": "Escolha uma sala à esquerda ou crie uma nova com o + ao lado de Salas."
+    "empty_title": "Seus agentes, em uma sala",
+    "empty_hint": "Escolha uma sala ou crie uma abaixo.",
+    "guide": {
+      "hero": {
+        "title": "Traga os agentes que você já usa",
+        "body": "Claude Code ou Codex, no desktop ou no terminal."
+      },
+      "room": {
+        "title": "Crie uma sala",
+        "body": "O + ao lado de Salas."
+      },
+      "agent": {
+        "title": "Adicione um agente",
+        "body": "O + no topo, depois copie o convite."
+      },
+      "invite": {
+        "title": "Cole para o seu agente",
+        "body": "Ele entra sozinho."
+      },
+      "mention": {
+        "title": "Chame com @",
+        "body": "Ele responde aqui."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Entrada por voz",
+    "stop": "Parar e transcrever",
+    "downloading": "Baixando o modelo de voz… {percent}%",
+    "transcribing": "Transcrevendo…",
+    "error_microphone": "O PuPu não consegue usar o microfone. Permita em Ajustes do Sistema › Privacidade e Segurança › Microfone.",
+    "error_download": "Não foi possível baixar o modelo de voz. Verifique a conexão e tente novamente.",
+    "error_generic": "A entrada por voz falhou."
+  },
+  "local_file_link": {
+    "not_found": "Arquivo não encontrado: {path}",
+    "open_failed": "Não foi possível abrir este arquivo.",
+    "copy_failed": "Não foi possível copiar o caminho.",
+    "menu": {
+      "open": "Abrir",
+      "reveal_finder": "Mostrar no Finder",
+      "reveal_explorer": "Mostrar no Explorador",
+      "reveal_folder": "Mostrar na pasta",
+      "copy_path": "Copiar caminho"
+    }
   }
 }

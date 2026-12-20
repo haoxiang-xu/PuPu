@@ -6,6 +6,8 @@ import {
   clearSendOrigin,
 } from "./send_morph_origin";
 import { SEND_MORPH_MAX_MS } from "./send_morph_motion";
+import Markdown from "../../../BUILTIN_COMPONENTs/markdown/markdown";
+import { ConfigContext } from "../../../CONTAINERs/config/context";
 
 const rect = (left, top, width, height) => ({
   left,
@@ -172,6 +174,95 @@ test("a rich bubble lands as a copy of its own content", () => {
   } finally {
     morph.finish();
   }
+});
+
+test("a rich bubble's copy follows its content while it flies", async () => {
+  /* A room's Markdown mounts without the attribute its shared stylesheet
+     matches and gets it in a re-render of its own, after the morph took its
+     copy. The copy must pick that up, or the text flies in the page's
+     default font and margins. */
+  const text = "hello";
+  const origin = captureSendOrigin({ textarea: composer(), text });
+  const bubble = document.createElement("div");
+  bubble.innerHTML = '<div class="room-markdown"><div><p>hello</p></div></div>';
+  bubble.getBoundingClientRect = () => rect(500, 100, 180, 41);
+  document.body.appendChild(bubble);
+
+  const morph = runSendMorph({ origin, bubble, text, hiddenRows: [], cloneContent: true });
+  try {
+    const [targetText] = ghost().children;
+    const before = targetText.querySelector(".room-markdown");
+    expect(before.hasAttribute("data-markdown-sid")).toBe(false);
+
+    /* Our own write to the bubble's style is not a change of content. */
+    bubble.style.opacity = "0.99";
+    await Promise.resolve();
+    expect(targetText.querySelector(".room-markdown")).toBe(before);
+
+    bubble.querySelector(".room-markdown").setAttribute("data-markdown-sid", "s1");
+    await Promise.resolve();
+    expect(
+      targetText.querySelector(".room-markdown").getAttribute("data-markdown-sid"),
+    ).toBe("s1");
+    expect(targetText.textContent).toBe("hello");
+  } finally {
+    morph.finish();
+  }
+});
+
+/* The same, end to end with the real Markdown a room bubble renders: its
+   stylesheet attribute arrives in a re-render after the morph's commit. */
+const MarkdownHarness = ({ messages }) => {
+  const messagesRef = useRef(null);
+  const columnRef = useRef(null);
+  useSendMorph({
+    chatId: "room-1",
+    messages,
+    isAtBottom: true,
+    messagesRef,
+    columnRef,
+    cloneBubbleContent: true,
+  });
+  return (
+    <div ref={messagesRef}>
+      <div ref={columnRef}>
+        {messages.map((m, i) => (
+          <div key={m.id} data-message-id={m.id}>
+            <div
+              data-send-morph-target={m.role === "user" ? "true" : undefined}
+              ref={(node) => {
+                if (node) node.getBoundingClientRect = () => rect(500, 100 + i * 60, 80, 41);
+              }}
+            >
+              <Markdown className="room-markdown" markdown={m.content} style={{ fontSize: 14.5, blockGap: 8 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
+test("a room bubble's Markdown flies with the stylesheet it lands with", async () => {
+  const before = [{ id: "a1", role: "assistant", content: "answer" }];
+  const after = [...before, { id: "u2", role: "user", content: "hello" }];
+  const tree = (messages) => (
+    <ConfigContext.Provider value={{ theme: {} }}>
+      <MarkdownHarness messages={messages} />
+    </ConfigContext.Provider>
+  );
+  const view = render(tree(before));
+  captureSendOrigin({ textarea: composer(), text: "hello" });
+  act(() => {
+    view.rerender(tree(after));
+  });
+  await Promise.resolve();
+
+  const real = view.container.querySelector('[data-message-id="u2"] .room-markdown');
+  const copy = ghost().querySelector(".room-markdown");
+  expect(real.getAttribute("data-markdown-sid")).toBeTruthy();
+  expect(copy.getAttribute("data-markdown-sid")).toBe(real.getAttribute("data-markdown-sid"));
+  view.unmount();
 });
 
 test("a bubble that leaves the list mid-flight ends the morph", () => {

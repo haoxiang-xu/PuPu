@@ -60,7 +60,20 @@ const createChatStorageBridge = (ipcRenderer) => {
     return true;
   };
 
-  return { bootstrap, write, readMessages, applyOps, applyOpsSync };
+  // Message search (#592): async, so a keystroke never blocks the renderer.
+  const searchMessages = (request) =>
+    ipcRenderer
+      .invoke(CHANNELS.CHAT_STORAGE.SEARCH_MESSAGES, request)
+      .then((response) => unwrapResponse(response, "search-messages"));
+
+  return {
+    bootstrap,
+    write,
+    readMessages,
+    searchMessages,
+    applyOps,
+    applyOpsSync,
+  };
 };
 
 module.exports = { createChatStorageBridge };

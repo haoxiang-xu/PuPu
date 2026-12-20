@@ -144,11 +144,40 @@ export const runSendMorph = ({
     whiteSpace: bubbleStyle.whiteSpace || "normal",
   });
   /* A rich bubble (a room's mention pills and Fluent emoji) lands as a copy
-     of its own content, so the shape never swaps glyphs when it is revealed. */
+     of its own content, so the shape never swaps glyphs when it is revealed.
+     The copy follows the bubble while it flies: the bubble is measured in
+     the commit that mounts it, and its content can still change before the
+     first paint. A room's Markdown gets the attribute its shared stylesheet
+     matches (font, size, paragraph margins) only in a re-render of its own;
+     a copy taken before that drew the text in the page's default font with
+     a browser paragraph margin, below and wider than where it lands, until
+     the shape was removed. The bubble's own style is ours (it hides it), so
+     that write is not a change of content. */
+  let contentObserver = null;
   if (cloneContent) {
-    targetText.replaceChildren(
-      ...Array.from(bubble.cloneNode(true).childNodes),
-    );
+    const copyBubble = () =>
+      targetText.replaceChildren(
+        ...Array.from(bubble.cloneNode(true).childNodes),
+      );
+    copyBubble();
+    const MutationObserverImpl = win.MutationObserver;
+    if (typeof MutationObserverImpl === "function") {
+      contentObserver = new MutationObserverImpl((records) => {
+        if (
+          records.some(
+            (r) => !(r.target === bubble && r.attributeName === "style"),
+          )
+        ) {
+          copyBubble();
+        }
+      });
+      contentObserver.observe(bubble, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+      });
+    }
   }
   ghost.appendChild(targetText);
   const originText = multiLine
@@ -220,6 +249,7 @@ export const runSendMorph = ({
     if (finished) return;
     finished = true;
     if (frameId != null) win.cancelAnimationFrame(frameId);
+    contentObserver?.disconnect();
     ghost.remove();
     bubble.style.visibility = "";
     if (column) column.style.transform = "";

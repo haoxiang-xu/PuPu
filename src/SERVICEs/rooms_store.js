@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { pruneRoomDrafts } from "./room_drafts";
 
 /* Chat rooms (#556) in the renderer. Rooms live in Main (rooms.db); the
    renderer only reaches them through window.roomAPI, which answers or throws
@@ -187,6 +188,8 @@ export const refreshRooms = async () => {
         ...(activeGone ? { activeRoomId: null } : {}),
         ...(restored ? { activeRoomId: restored } : {}),
       });
+      // A room that is gone takes its drafts with it (#600).
+      pruneRoomDrafts(sorted.map((room) => room.room_id));
       await refreshMemberPreviews(api, sorted);
     } catch (error) {
       setState({
@@ -269,7 +272,13 @@ export const roomsClient = {
   listInvites: (roomId) => requireApi().listInvites(roomId),
   revokeInvite: (roomId, inviteId) => requireApi().revokeInvite(roomId, inviteId),
   postMessage: (roomId, message) => requireApi().postMessage(roomId, message),
+  /* Files for the next message (#588): uploaded on pick, named by the
+     message's attachments when it is sent. */
+  uploadFile: (roomId, file) => requireApi().uploadFile(roomId, file),
+  discardFile: (roomId, fileId) => requireApi().discardFile(roomId, fileId),
   readEvents: (roomId, options) => requireApi().readEvents(roomId, options),
+  /* #592: messages across every room, for the side menu's search. */
+  searchMessages: (query, options) => requireApi().searchMessages(query, options),
   react: (roomId, reaction) => requireApi().react(roomId, reaction),
   listTyping: (roomId) => requireApi().listTyping(roomId),
   getBridgeStatus: () => requireApi().getBridgeStatus(),

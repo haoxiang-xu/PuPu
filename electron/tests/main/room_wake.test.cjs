@@ -1,0 +1,489 @@
+// #601: PuPu wakes an @-ed agent whose waiter is not listening.
+// BC-01: the REAL reference client registers a recipe with the REAL Bridge
+// (strict, closed consumer); raw HTTP covers the negatives. BC-02 / SEQ-01:
+// the wake service, wired into the real room service, against a strict fake
+// of the Claude Code process (exact argv, cwd, env, stdin).
+
+const path = require("path");
+const os = require("os");
+const fs = require("fs");
+const http = require("http");
+const { EventEmitter } = require("events");
+
+let sqlite = null;
+try {
+  sqlite = require("node:sqlite");
+} catch (_error) {
+  sqlite = null;
+}
+if (!sqlite && typeof process.getBuiltinModule === "function") {
+  try {
+    sqlite = process.getBuiltinModule("node:sqlite");
+  } catch (_error) {
+    sqlite = null;
+  }
+}
+const describeIfSqlite = sqlite ? describe : describe.skip;
+
+const { createRoomService } = require("../../main/services/room/service");
+const { WAKE_RULES } = require("../../main/services/room/agent_skill");
+const { findClaudeBinary, claudeSessionRunning } = require("../../main/services/room/wake_service");
+const client = require("../../../scripts/agent-bridge/pupu-room.cjs");
+
+const SCHEMA = "pupu.room.v1";
+const SESSION = "2d431e22-0b5c-4d3a-9f1e-7c8a1b2c3d4e";
+const CLAUDE_BIN = "/fake/Claude/claude-code-fixed/a/claude.app/Contents/MacOS/claude";
+
+const rawRequest = (port, { method = "GET", route, headers = {}, body }) =>
+  new Promise((resolve, reject) => {
+    const payload = body === undefined ? null : JSON.stringify(body);
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port,
+        method,
+        path: `/agent-bridge/v1${route}`,
+        headers: {
+          "Agent-Bridge-Version": "1",
+          ...(payload !== null
+            ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
+            : {}),
+          ...headers,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }),
+        );
+      },
+    );
+    req.on("error", reject);
+    if (payload !== null) req.write(payload);
+    req.end();
+  });
+
+const cli = async (...argv) => client.run(argv);
+const cliError = async (...argv) => {
+  try {
+    await client.run(argv);
+  } catch (error) {
+    return error;
+  }
+  throw new Error(`expected ${argv[0]} to fail`);
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (fn, ms = 3000) => {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (fn()) return true;
+    await sleep(20);
+  }
+  return fn();
+};
+
+/* A strict fake Claude Code: records exactly what PuPu ran and exits with
+   the code the test chose. */
+const fakeSpawner = () => {
+  const runs = [];
+  let exitCode = 0;
+  let hold = false;
+  const held = [];
+  const spawn = (binary, args, options) => {
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    const run = { binary, args, options, stdin: null, killed: null };
+    child.stdin = {
+      on: () => {},
+      end: (data) => {
+        run.stdin = data;
+        if (hold) held.push(() => child.emit("close", exitCode));
+        else setTimeout(() => child.emit("close", exitCode), 5);
+      },
+    };
+    child.kill = (signal) => {
+      run.killed = signal;
+    };
+    runs.push(run);
+    return child;
+  };
+  return {
+    spawn,
+    runs,
+    setExit: (code) => (exitCode = code),
+    hold: () => (hold = true),
+    releaseAll: () => {
+      hold = false;
+      held.splice(0).forEach((finish) => finish());
+    },
+  };
+};
+
+describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
+  let dir;
+  let service;
+  let ops;
+  let room;
+  let codex;
+  let claude;
+  let port;
+  let origin;
+  let fake;
+  let sessionLive;
+  let binary;
+  let workDir;
+  const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
+
+  const app = () => ({
+    getPath: () => dir,
+    getAppPath: () => path.resolve(__dirname, "../../.."),
+    getVersion: () => "0.0.0-test",
+  });
+  const clientPath = path.resolve(__dirname, "../../../scripts/agent-bridge/pupu-room.cjs");
+
+  const invite = (memberId) =>
+    ops.issueInvite({ schema: SCHEMA, room_id: room.room_id, member_id: memberId });
+  const ownerSays = (text, mentions, id) =>
+    ops.postMessage({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      message: { client_message_id: id, text, mentions },
+    }).event;
+  const lastAttempt = async () => (await cli("wake-show", "--profile", "claude")).wake.last_attempt;
+  const register = () =>
+    cli("wake-register", "--profile", "claude", "--session", SESSION, "--cwd", workDir);
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-wake-"));
+    workDir = fs.mkdirSync(path.join(dir, "work"), { recursive: true }) && path.join(dir, "work");
+    process.env.PUPU_AGENT_BRIDGE_HOME = path.join(dir, "client-home");
+    fake = fakeSpawner();
+    sessionLive = false;
+    binary = CLAUDE_BIN;
+    await boot();
+    ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
+    codex = ops.addMember({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
+    }).member;
+    claude = ops.addMember({
+      schema: SCHEMA,
+      room_id: room.room_id,
+      member: { kind: "agent", display_name: "Claude", platform: "claude", management: "external" },
+    }).member;
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude", "--platform", "claude-code");
+  });
+
+  /* The room service as PuPu starts it; again after close() is a restart
+     over the same rooms.db. */
+  const boot = async (options = {}) => {
+    service = createRoomService({
+      app: app(),
+      fs,
+      path,
+      sqlite,
+      http,
+      ownerQuietMs: 0,
+      wakeDeps: {
+        spawn: fake.spawn,
+        findClaude: () => binary,
+        sessionRunning: (id) => id === SESSION && sessionLive,
+        env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", HOME: "/home/x" },
+        logger: { info: () => {}, warn: () => {} },
+        options: { debounceMs: 150, followUpMs: 150, cooldownMs: 400, hourlyMax: 20, ...options },
+      },
+    });
+    await service.init();
+    ops = service.ops;
+    const status = await ops.setBridgeEnabled({ schema: SCHEMA, enabled: true });
+    port = Number(new URL(status.endpoint).port);
+    origin = `http://127.0.0.1:${port}`;
+  };
+
+  afterEach(() => {
+    service.close();
+    if (prevHome === undefined) delete process.env.PUPU_AGENT_BRIDGE_HOME;
+    else process.env.PUPU_AGENT_BRIDGE_HOME = prevHome;
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  test("BC-01: the real client registers, shows and clears a recipe; the Bridge answers with an exact shape", async () => {
+    expect((await cli("wake-show", "--profile", "claude")).wake).toBeNull();
+    const registered = await register();
+    expect(Object.keys(registered)).toEqual(["wake"]);
+    expect(Object.keys(registered.wake).sort()).toEqual(
+      ["cwd", "kind", "last_attempt", "registered_at", "session_id"].sort(),
+    );
+    expect(registered.wake).toMatchObject({ kind: "claude-code", session_id: SESSION, cwd: workDir, last_attempt: null });
+    expect((await cli("wake-show", "--profile", "claude")).wake.session_id).toBe(SESSION);
+    expect(await cli("wake-clear", "--profile", "claude")).toEqual({ cleared: true });
+    expect((await cli("wake-show", "--profile", "claude")).wake).toBeNull();
+    // Outside a Claude Code session and without --session: a usage error.
+    expect((await cliError("wake-register", "--profile", "claude", "--cwd", workDir)).code).toBe("usage");
+    expect((await cliError("wake-register", "--profile", "claude", "--kind", "codex", "--session", SESSION)).code).toBe("usage");
+  });
+
+  test("BC-01 negatives: closed body, kind, session id and folder are refused at the Bridge", async () => {
+    const profile = JSON.parse(
+      fs.readFileSync(path.join(dir, "client-home", "profiles", "claude.json"), "utf8"),
+    );
+    const auth = { Authorization: `Bearer ${profile.credential}` };
+    const put = (body) => rawRequest(port, { method: "PUT", route: "/agent/wake", headers: auth, body });
+    const good = { kind: "claude-code", session_id: SESSION, cwd: workDir };
+    for (const body of [
+      { ...good, extra: 1 },
+      { ...good, kind: "codex" },
+      { ...good, session_id: "not-a-uuid" },
+      { ...good, session_id: SESSION.toUpperCase() },
+      { ...good, cwd: "relative/dir" },
+      { ...good, cwd: path.join(dir, "missing") },
+      { ...good, cwd: path.join(dir, "work", "..", "client-home", "profiles", "claude.json") },
+      { kind: "claude-code", session_id: SESSION },
+      { ...good, cwd: `${workDir}\nx` },
+    ]) {
+      const res = await put(body);
+      expect(res.status).toBe(400);
+      expect(res.body.ok).toBe(false);
+    }
+    expect((await rawRequest(port, { method: "PUT", route: "/agent/wake", body: good })).status).toBe(401);
+    expect((await rawRequest(port, { method: "PATCH", route: "/agent/wake", headers: auth, body: good })).status).toBe(404);
+    expect((await rawRequest(port, { method: "GET", route: "/agent/wake?x=1", headers: auth })).status).toBe(400);
+    expect((await put(good)).status).toBe(200);
+  });
+
+  test("AC-08: pairing again or a revoke removes the recipe", async () => {
+    await register();
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude", "--replace", "true");
+    expect((await cli("wake-show", "--profile", "claude")).wake).toBeNull();
+    await register();
+    ops.revokeMemberAccess({ schema: SCHEMA, room_id: room.room_id, member_id: claude.member_id });
+    expect(service._getStore().getWakeRecipe(claude.agent_id)).toBeNull();
+  });
+
+  test("AC-03 / SEQ-01: a closed session is resumed in place, limited to the room client, the wake text on stdin", async () => {
+    await register();
+    const posted = ownerSays("@Claude can you check the build?", [claude.member_id], "m-1");
+    expect(fake.runs).toHaveLength(0);
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    const [run] = fake.runs;
+    expect(run.binary).toBe(CLAUDE_BIN);
+    expect(run.args).toEqual([
+      "-p",
+      "--resume",
+      SESSION,
+      "--permission-mode",
+      "dontAsk",
+      "--allowedTools",
+      `Bash(node ${clientPath}:*)`,
+      `Bash(node "${clientPath}":*)`,
+    ]);
+    expect(run.options.cwd).toBe(workDir);
+    expect(run.options.env.ELECTRON_RUN_AS_NODE).toBeUndefined();
+    expect(run.options.env.CLAUDECODE).toBeUndefined();
+    expect(run.options.env.PATH.split(":")).toEqual(expect.arrayContaining(["/usr/bin", "/opt/homebrew/bin", "/usr/local/bin"]));
+    expect(run.stdin.startsWith(WAKE_RULES)).toBe(true);
+    expect(run.stdin).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    expect(run.stdin).toContain(JSON.stringify("@Claude can you check the build?"));
+    expect(run.stdin).toContain("do not start a waiter");
+    await sleep(30);
+    const attempt = await lastAttempt();
+    expect(attempt).toEqual({ at: expect.any(Number), room_id: room.room_id, seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
+
+    // A second @ within the cool-down waits for it, then wakes again.
+    ownerSays("@Claude and the tests?", [claude.member_id], "m-2");
+    await sleep(250);
+    expect(fake.runs).toHaveLength(1);
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+  });
+
+  test("AC-06: an agent whose waiter is polling is never woken by PuPu", async () => {
+    await register();
+    const me = await cli("rooms", "--profile", "claude");
+    const after = me.rooms.map((r) => `${r.room_id}:${r.last_seq}`).join(",");
+    const polling = cli("inbox", "--profile", "claude", "--after", after, "--wait", "5");
+    await sleep(100);
+    ownerSays("@Claude ping", [claude.member_id], "m-3");
+    const inbox = await polling;
+    expect(inbox.rooms[0].events.filter((e) => e.type === "message.posted").map((e) => e.payload.text)).toEqual(["@Claude ping"]);
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+  });
+
+  test("AC-02: no wake for an @ already acked, an owner @all, an @ of someone else, or an agent with no recipe", async () => {
+    // No recipe yet.
+    ownerSays("@Claude one", [claude.member_id], "n-1");
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+    await register();
+    // Acked before the check runs.
+    const acked = ownerSays("@Claude two", [claude.member_id], "n-2");
+    await cli("ack", "--profile", "claude", "--cursor", String(acked.seq));
+    // @all of the owner: a claim settles it.
+    ownerSays("@all three", [codex.member_id, claude.member_id], "n-3");
+    // An agent's message that @s someone else.
+    await cli("send", "--profile", "claude", "--text", "@Codex your turn", "--mention", codex.member_id);
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+  });
+
+  test("AC-04: an open session gets a session message; with no answer, PuPu answers from a copy", async () => {
+    await register();
+    sessionLive = true;
+    const posted = ownerSays("@Claude status?", [claude.member_id], "p-1");
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    const [peer, fork] = fake.runs;
+    expect(peer.args).toEqual([
+      "-p",
+      "--model",
+      "haiku",
+      "--permission-mode",
+      "dontAsk",
+      "--allowedTools",
+      "ListAgents,SendMessage",
+    ]);
+    expect(peer.stdin).toContain(`session id is ${SESSION}`);
+    expect(peer.stdin).toContain(WAKE_RULES);
+    expect(peer.stdin).toContain("re-arm the waiter");
+    expect(fork.args.slice(0, 4)).toEqual(["-p", "--resume", SESSION, "--fork-session"]);
+    expect(fork.args.slice(4)).toEqual(["--permission-mode", "dontAsk", "--allowedTools", `Bash(node ${clientPath}:*)`, `Bash(node "${clientPath}":*)`]);
+    await sleep(30);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "fork", result: "forked" });
+  });
+
+  test("AC-04: an open session that answers the session message gets no copy", async () => {
+    await register();
+    sessionLive = true;
+    const posted = ownerSays("@Claude status?", [claude.member_id], "q-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    await cli("ack", "--profile", "claude", "--cursor", String(posted.seq));
+    await sleep(400);
+    expect(fake.runs).toHaveLength(1);
+    expect(await lastAttempt()).toMatchObject({ tier: "peer", result: "peer_sent" });
+  });
+
+  test("AC-07: nothing runs without a claude or a folder", async () => {
+    await register();
+    binary = null;
+    const first = ownerSays("@Claude a", [claude.member_id], "r-1");
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+    expect(await lastAttempt()).toEqual({ at: expect.any(Number), room_id: room.room_id, seq: first.seq, tier: null, result: "no_binary" });
+
+    binary = CLAUDE_BIN;
+    fs.rmSync(workDir, { recursive: true, force: true });
+    await sleep(450); // past the cool-down
+    ownerSays("@Claude b", [claude.member_id], "r-2");
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+    expect((await lastAttempt()).result).toBe("cwd_missing");
+  });
+
+  test("AC-05: never two runs of one agent at once, and at most hourlyMax wakes an hour", async () => {
+    service.close();
+    await boot({ cooldownMs: 0, hourlyMax: 2 });
+    await register();
+    fake.hold();
+    ownerSays("@Claude one", [claude.member_id], "u-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    ownerSays("@Claude two", [claude.member_id], "u-2");
+    await sleep(350);
+    expect(fake.runs).toHaveLength(1); // the first still runs
+    fake.releaseAll();
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    expect(fake.runs[1].stdin).toContain(JSON.stringify("@Claude two"));
+    await sleep(30);
+    const third = ownerSays("@Claude three", [claude.member_id], "u-3");
+    await sleep(350);
+    expect(fake.runs).toHaveLength(2);
+    expect(await lastAttempt()).toEqual({ at: expect.any(Number), room_id: room.room_id, seq: third.seq, tier: null, result: "rate_limited" });
+  });
+
+  test("SEQ-01 restart: the recipe survives, old @s are history, a new @ wakes, a returning waiter is not woken over", async () => {
+    await register();
+    fake.hold();
+    const before = ownerSays("@Claude before the restart", [claude.member_id], "v-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    service.close(); // PuPu quits mid-run: the run is stopped
+    expect(fake.runs[0].killed).toBe("SIGTERM");
+    fake.releaseAll();
+    await boot();
+    expect((await cli("wake-show", "--profile", "claude")).wake.session_id).toBe(SESSION);
+    await sleep(350);
+    expect(fake.runs).toHaveLength(1); // the unanswered @ from before is not news
+    const after = ownerSays("@Claude after the restart", [claude.member_id], "v-2");
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    expect(fake.runs[1].stdin).toContain(`seq ${after.seq}`);
+    expect(fake.runs[1].stdin).not.toContain(`seq ${before.seq},`);
+
+    // A waiter back within the grace time after its poll ends: not woken.
+    await sleep(450);
+    const me = await cli("rooms", "--profile", "claude");
+    await cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${me.rooms[0].last_seq}`, "--wait", "1");
+    ownerSays("@Claude while you poll", [claude.member_id], "v-3");
+    await sleep(400);
+    expect(fake.runs).toHaveLength(2);
+  });
+
+  test("a failed run is recorded with its exit code", async () => {
+    await register();
+    fake.setExit(1);
+    ownerSays("@Claude x", [claude.member_id], "s-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    await sleep(30);
+    expect(await lastAttempt()).toMatchObject({ tier: "resume", result: "failed", exit_code: 1 });
+  });
+
+  test("turning the Bridge off stops waking", async () => {
+    await register();
+    ownerSays("@Claude later", [claude.member_id], "t-1");
+    await ops.setBridgeEnabled({ schema: SCHEMA, enabled: false });
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+  });
+});
+
+describe("#601 finding Claude Code and its running sessions", () => {
+  let home;
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-wake-home-"));
+  });
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  const exe = (file) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, "#!/bin/sh\n");
+    fs.chmodSync(file, 0o755);
+    return file;
+  };
+
+  test("prefers the copy inside the Claude desktop app, newest version first, then ~/.local/bin", () => {
+    expect(findClaudeBinary({ home })).toBe(
+      ["/opt/homebrew/bin/claude", "/usr/local/bin/claude"].find((f) => fs.existsSync(f)) || null,
+    );
+    const local = exe(path.join(home, ".local", "bin", "claude"));
+    expect(findClaudeBinary({ home })).toBe(local);
+    const support = path.join(home, "Library", "Application Support", "Claude");
+    exe(path.join(support, "claude-code", "2.1.9", "claude.app", "Contents", "MacOS", "claude"));
+    const newer = exe(path.join(support, "claude-code", "2.1.335", "claude.app", "Contents", "MacOS", "claude"));
+    expect(findClaudeBinary({ home })).toBe(newer);
+    const fixed = exe(path.join(support, "claude-code-fixed", "a", "claude.app", "Contents", "MacOS", "claude"));
+    expect(findClaudeBinary({ home })).toBe(fixed);
+    // Not executable: skipped.
+    fs.chmodSync(fixed, 0o644);
+    expect(findClaudeBinary({ home })).toBe(newer);
+  });
+
+  test("a session runs only while a live pid lists it", () => {
+    const dir = path.join(home, ".claude", "sessions");
+    fs.mkdirSync(dir, { recursive: true });
+    expect(claudeSessionRunning(SESSION, { home, alive: () => true })).toBe(false);
+    fs.writeFileSync(path.join(dir, "4242.json"), JSON.stringify({ pid: 4242, sessionId: SESSION }));
+    fs.writeFileSync(path.join(dir, "bad.json"), "{");
+    expect(claudeSessionRunning(SESSION, { home, alive: (pid) => pid === 4242 })).toBe(true);
+    expect(claudeSessionRunning(SESSION, { home, alive: () => false })).toBe(false);
+    expect(claudeSessionRunning("00000000-0000-0000-0000-000000000000", { home, alive: () => true })).toBe(false);
+  });
+});

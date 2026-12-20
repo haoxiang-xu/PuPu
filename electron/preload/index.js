@@ -30,6 +30,7 @@ const {
   createRunBundleStorageBridge,
 } = require("./bridges/run_bundle_storage_bridge");
 const { createRoomBridge } = require("./bridges/room_bridge");
+const { createVoiceBridge } = require("./bridges/voice_bridge");
 
 const runtimeInfo = {
   isElectron: true,
@@ -124,6 +125,7 @@ contextBridge.exposeInMainWorld(
   createRunBundleStorageBridge(ipcRenderer),
 );
 contextBridge.exposeInMainWorld("roomAPI", createRoomBridge(ipcRenderer));
+contextBridge.exposeInMainWorld("voiceAPI", createVoiceBridge(ipcRenderer));
 
 const { install: installTestBridge } = require("./test_bridge_preload");
 installTestBridge();

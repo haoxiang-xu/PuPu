@@ -15,6 +15,8 @@
 // that redeemed the invite.
 
 const crypto = require("crypto");
+const nodeFs = require("fs");
+const nodePath = require("path");
 const { createChatDb } = require("../chat_storage/db");
 const {
   RoomError,
@@ -26,6 +28,12 @@ const {
   gone,
 } = require("./errors");
 const v = require("./validate");
+const {
+  normalizeSearchRequest,
+  matchesAllTerms,
+  likeContains,
+  buildExcerpt,
+} = require("../message_search/message_search");
 
 const SCHEMA_VERSION = 1;
 const ROOM_EVENT_SCHEMA = "pupu.room.v1";
@@ -203,12 +211,41 @@ CREATE TABLE IF NOT EXISTS agents (
   updated_at   INTEGER NOT NULL
 );
 
+-- Files sent in messages (#588, BC-014). The bytes live on disk under
+-- <files dir>/<room_id>/<file_id>/<name>; this row says whose they are and
+-- whether a message carries them yet (posted_seq). A file is uploaded before
+-- its message is sent, and travels in at most one message.
+CREATE TABLE IF NOT EXISTS room_files (
+  file_id            TEXT PRIMARY KEY,
+  room_id            TEXT NOT NULL,
+  uploader_member_id TEXT NOT NULL,
+  name               TEXT NOT NULL,
+  size               INTEGER NOT NULL,
+  mime               TEXT NOT NULL,
+  sha256             TEXT NOT NULL,
+  posted_seq         INTEGER,
+  created_at         INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_room_files_room ON room_files(room_id);
+
 CREATE TABLE IF NOT EXISTS cursors (
   room_id    TEXT NOT NULL,
   member_id  TEXT NOT NULL,
   acked_seq  INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   PRIMARY KEY (room_id, member_id)
+);
+
+-- How PuPu may wake an agent whose own waiter is not listening (#601,
+-- BC-03): the agent's tool, its session there and that session's folder.
+-- One per account; additive like the agent columns, so schema 1 stays.
+CREATE TABLE IF NOT EXISTS agent_wake (
+  agent_id      TEXT PRIMARY KEY,
+  kind          TEXT NOT NULL,
+  session_id    TEXT NOT NULL,
+  cwd           TEXT NOT NULL,
+  registered_at INTEGER NOT NULL,
+  last_attempt  TEXT
 );
 `;
 
@@ -238,10 +275,28 @@ const parseOperations = (raw) => {
   return Array.isArray(parsed) ? parsed : [];
 };
 
-const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
+/* A file uploaded but never sent is removed after this long (#588). */
+const STAGED_FILE_TTL_MS = 24 * 60 * 60 * 1000;
+
+/* Wake recipes (#601, BC-01): what an agent may register, closed. Only
+   Claude Code for now; its session ids are UUIDs. */
+const WAKE_KINDS = Object.freeze(["claude-code"]);
+const WAKE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const WAKE_CWD_MAX_BYTES = 1024;
+
+const createRoomStore = ({
+  dbPath,
+  sqlite,
+  now = () => Date.now(),
+  filesDir = null,
+  fs = nodeFs,
+} = {}) => {
   if (!dbPath || !sqlite) {
     throw new Error("createRoomStore: missing dependencies");
   }
+  /* Where the files sent in rooms live (#588): next to rooms.db unless the
+     caller says otherwise. */
+  const filesRoot = filesDir || nodePath.join(nodePath.dirname(dbPath), "room-files");
 
   const db = createChatDb({ dbPath, sqlite });
   db.exec(SCHEMA_SQL);
@@ -354,17 +409,57 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         }
       : null;
 
-  const eventProjection = (row) => ({
-    schema: ROOM_EVENT_SCHEMA,
-    room_id: row.room_id,
-    seq: row.seq,
-    event_id: row.event_id,
-    type: row.type,
-    sender_member_id: row.sender_member_id ?? null,
-    client_message_id: row.client_message_id ?? null,
-    payload: JSON.parse(row.payload),
-    created_at: row.created_at,
+  /* ---------- files (#588, BC-014) ---------- */
+
+  // Ids are checked against their patterns before they reach a path.
+  const roomFilesDir = (roomId) => nodePath.join(filesRoot, v.id(roomId, "room"));
+  const fileDir = (roomId, fileId) => nodePath.join(roomFilesDir(roomId), v.id(fileId, "file"));
+  const filePathOf = (roomId, fileId, name) => nodePath.join(fileDir(roomId, fileId), name);
+  const removeDir = (dir) => {
+    try {
+      fs.rmSync(dir, { recursive: true, force: true });
+    } catch (_error) {
+      // A file left on disk is garbage, not a failure of what was asked.
+    }
+  };
+  const fileRow = (roomId, fileId) =>
+    db.prepare("SELECT * FROM room_files WHERE room_id = ? AND file_id = ?").get(roomId, fileId);
+  const fileProjection = (row) => ({
+    file_id: row.file_id,
+    name: row.name,
+    size: row.size,
+    mime: row.mime,
+    path: filePathOf(row.room_id, row.file_id, row.name),
   });
+
+  /* A message's files, as a reader gets them: what was sent, plus where the
+     file is on this computer. The path is not in the log (it would tie the
+     log to one folder); it is added on every read. */
+  const withFilePaths = (roomId, payload) =>
+    Array.isArray(payload.attachments)
+      ? {
+          ...payload,
+          attachments: payload.attachments.map((a) => ({
+            ...a,
+            path: filePathOf(roomId, a.file_id, a.name),
+          })),
+        }
+      : payload;
+
+  const eventProjection = (row) => {
+    const payload = JSON.parse(row.payload);
+    return {
+      schema: ROOM_EVENT_SCHEMA,
+      room_id: row.room_id,
+      seq: row.seq,
+      event_id: row.event_id,
+      type: row.type,
+      sender_member_id: row.sender_member_id ?? null,
+      client_message_id: row.client_message_id ?? null,
+      payload: row.type === "message.posted" ? withFilePaths(row.room_id, payload) : payload,
+      created_at: row.created_at,
+    };
+  };
 
   const inviteProjection = (row, at = now()) => {
     let state = "pending";
@@ -550,11 +645,14 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         "reactions",
         "claims",
         "onboarding",
+        "room_files",
       ]) {
         db.prepare(`DELETE FROM ${table} WHERE room_id = ?`).run(room.room_id);
       }
       db.prepare("DELETE FROM rooms WHERE room_id = ?").run(room.room_id);
     });
+    // The room's files go with it (#588), after the rows that name them.
+    removeDir(roomFilesDir(room.room_id));
     // Wake long-pollers so they observe the room is gone instead of hanging.
     notify(room.room_id, 0);
     return { room_id: room.room_id, deleted: true };
@@ -951,6 +1049,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         at,
         agent.agent_id,
       );
+      // A revoked agent is never woken (#601 AC-08).
+      db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agent.agent_id);
     });
     for (const seat of activeSeats(agent.agent_id)) {
       writeTx(seat.room_id, () => {
@@ -1376,6 +1476,8 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         db.prepare(
           "UPDATE credentials SET revoked_at = ? WHERE agent_id = ? AND revoked_at IS NULL",
         ).run(at, member.agent_id);
+        // Pairing again usually means another session: it registers anew (#601).
+        db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(member.agent_id);
       }
       // The agent names its own client; the owner no longer picks one.
       const platform = member.kind === "agent" ? reportedPlatform(normalizedConnector) : null;
@@ -1482,19 +1584,63 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
 
   /* ---------- messages ---------- */
 
+  /* A message's text as it reads now: its latest edit, or as posted.
+     Null when seq names no message in the room. */
+  const currentMessageText = (roomId, seq) => {
+    const row = db
+      .prepare("SELECT type, payload FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(roomId, seq);
+    if (!row || row.type !== "message.posted") return null;
+    const edit = db
+      .prepare(
+        `SELECT payload FROM room_events
+          WHERE room_id = ? AND type = 'message.edited'
+            AND json_extract(payload, '$.target_seq') = ?
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(roomId, seq);
+    const state = JSON.parse((edit || row).payload);
+    return typeof state.text === "string" ? state.text : "";
+  };
+
   const postMessage = (roomId, senderMemberId, input) => {
     const room = requireRoom(roomId);
     const sender = requireActiveMember(room.room_id, senderMemberId);
     v.closedObject(
       input,
       "message",
-      ["client_message_id", "kind", "text", "reply_to", "mentions", "blocks"],
+      [
+        "client_message_id",
+        "kind",
+        "text",
+        "reply_to",
+        "mentions",
+        "blocks",
+        "excerpt",
+        "thread_root",
+        "attachments",
+        "quotes",
+      ],
       ["client_message_id", "text"],
     );
     const clientMessageId = v.clientMessageId(input.client_message_id);
     const kind =
       input.kind === undefined ? "message" : v.oneOf(input.kind, "kind", MESSAGE_KINDS);
-    const body = v.text(input.text, "text", { maxBytes: v.LIMITS.TEXT_BYTES });
+    /* Files (#588, BC-014): ones this sender uploaded to this room. A
+       message with files may have no words. */
+    const attachmentIds =
+      input.attachments === undefined ? [] : v.attachmentIds(input.attachments);
+    const body = v.text(input.text, "text", {
+      maxBytes: v.LIMITS.TEXT_BYTES,
+      allowEmpty: attachmentIds.length > 0,
+    });
+    const attachments = attachmentIds.map((fileId) => {
+      const row = fileRow(room.room_id, fileId);
+      if (!row || row.uploader_member_id !== sender.member_id) {
+        throw invalid("invalid_attachment", "attachments must name files you uploaded to this room");
+      }
+      return { file_id: row.file_id, name: row.name, size: row.size, mime: row.mime };
+    });
     const replyTo =
       input.reply_to === undefined || input.reply_to === null
         ? null
@@ -1509,9 +1655,80 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       }
       mentions = [...new Set(input.mentions.map((m) => v.id(m, "member", "mentions[]")))];
     }
+    /* A quote of one part of the replied-to message (#484 BC-012). It
+       needs the reply it belongs to; that it really is from that message is
+       checked against the log below. */
+    let excerpt = null;
+    if (input.excerpt !== undefined) {
+      excerpt = v.text(input.excerpt, "excerpt", { maxChars: v.LIMITS.EXCERPT_CHARS }).trim();
+      if (replyTo === null) throw invalid("invalid_field", "excerpt needs reply_to");
+    }
+    /* Quotes besides the reply (#593, BC-015): other messages this one
+       points at, each drawn as its own card, so nobody has to write a
+       message's number in the text. They place nothing: reply_to alone
+       says where the message lives (its thread) and what it answers.
+       Each is checked against the log below, like excerpt. */
+    let quotes = [];
+    if (input.quotes !== undefined) {
+      quotes = v.quoteList(input.quotes);
+      if (replyTo !== null) {
+        const primary = v.quoteKey(excerpt || "");
+        if (quotes.some((q) => q.seq === replyTo && v.quoteKey(q.excerpt || "") === primary)) {
+          throw invalid("invalid_field", "quotes must not repeat what reply_to already quotes");
+        }
+      }
+    }
+    /* Threads (#484 BC-013). thread_root names the message a reply lives
+       under; it takes no place in the room's own timeline. A reply to a
+       message that is in a thread is in that thread too, so an agent that
+       only answers with reply_to (any skill version) answers in the
+       thread it was asked in. One level only: a root is a room message. */
+    const eventAt = (seq) =>
+      db.prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?").get(room.room_id, seq);
+    const messagePayload = (row) => (row && row.type === "message.posted" ? JSON.parse(row.payload) : null);
+    const replyRow = replyTo === null ? null : eventAt(replyTo);
+    const replyPayload = messagePayload(replyRow);
+    const inherited = Number.isInteger(replyPayload?.thread_root) ? replyPayload.thread_root : null;
+    let threadRoot = inherited;
+    if (input.thread_root !== undefined && input.thread_root !== null) {
+      const asked = v.integer(input.thread_root, "thread_root", { min: 1 });
+      const rootPayload = messagePayload(eventAt(asked));
+      if (!rootPayload) throw invalid("invalid_field", "thread_root must name a message of this room");
+      if (Number.isInteger(rootPayload.thread_root)) {
+        throw invalid("invalid_field", "thread_root must name a room message, not one in a thread");
+      }
+      if (replyTo !== null && replyTo !== asked && inherited !== asked) {
+        throw invalid("invalid_field", "reply_to must be the thread's root or a message in that thread");
+      }
+      threadRoot = asked;
+    }
+    /* A person quoting an agent marks that agent on the message (#484). The
+       mark wakes nobody: the message reaches the agent like any other, and
+       the agent's own check counts it as addressed to it, unless an @ or a
+       name says otherwise. Only an @ wakes at once. The field is named
+       quoted_author_id, not the quoted_member_id that skill v11 to v13
+       woke on, so their waiters stop waking on quotes as well. Only a
+       person's quote is marked, so agents answering each other never pass
+       one another work (an agent that wants another to act still @s it).
+       Only reply_to marks: quotes (#593) are context, and marking every
+       quoted agent would have each of them take the same message on. */
+    let quotedMemberId = null;
+    if (replyRow && replyPayload && sender.kind !== "agent" && replyRow.sender_member_id !== sender.member_id) {
+      const target = memberRow(room.room_id, replyRow.sender_member_id);
+      if (target && target.kind === "agent" && target.status === "active") quotedMemberId = target.member_id;
+    }
     const payload = { kind, text: body, reply_to: replyTo, mentions };
+    // Only when sent, so a plain reply keeps its shape and its digest.
+    if (excerpt !== null) payload.excerpt = excerpt;
+    // Only when sent, so a message without them keeps its shape and digest.
+    if (quotes.length) payload.quotes = quotes;
+    // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
+    if (threadRoot !== null) payload.thread_root = threadRoot;
+    if (quotedMemberId !== null) payload.quoted_author_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
+    // Files only when sent, so a plain message keeps its shape and digest.
+    if (attachments.length) payload.attachments = attachments;
     const digest = sha256(canonicalJson(payload));
 
     const existing = db
@@ -1536,6 +1753,21 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       if (replyTo !== null && replyTo > current.last_seq) {
         throw invalid("invalid_field", "reply_to refers to an unknown event");
       }
+      if (excerpt !== null) {
+        const said = currentMessageText(room.room_id, replyTo);
+        if (said === null || !v.quoteKey(said).includes(v.quoteKey(excerpt))) {
+          throw invalid("invalid_excerpt", "excerpt must be words of the message reply_to names, as it reads now");
+        }
+      }
+      quotes.forEach((q, i) => {
+        const said = q.seq > current.last_seq ? null : currentMessageText(room.room_id, q.seq);
+        if (said === null) {
+          throw invalid("invalid_quote", `quotes[${i}].seq must name a message of this room`);
+        }
+        if (q.excerpt !== undefined && !v.quoteKey(said).includes(v.quoteKey(q.excerpt))) {
+          throw invalid("invalid_excerpt", `quotes[${i}].excerpt must be words of that message, as it reads now`);
+        }
+      });
       for (const memberId of mentions) {
         const target = memberRow(room.room_id, memberId);
         if (!target || target.status !== "active") {
@@ -1545,6 +1777,12 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
           throw invalid("invalid_mention", "A member cannot mention itself");
         }
       }
+      for (const fileId of attachmentIds) {
+        const row = fileRow(room.room_id, fileId);
+        if (!row || row.posted_seq !== null) {
+          throw invalid("invalid_attachment", "A file can be sent in one message only");
+        }
+      }
       seq = appendEvent(room.room_id, {
         type: "message.posted",
         sender: sender.member_id,
@@ -1552,6 +1790,13 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
         clientMessageId,
         digest,
       });
+      for (const fileId of attachmentIds) {
+        db.prepare("UPDATE room_files SET posted_seq = ? WHERE room_id = ? AND file_id = ?").run(
+          seq,
+          room.room_id,
+          fileId,
+        );
+      }
       // A reply to a message this member claimed moves the claim on: a start
       // report (kind status) means work began, anything else finishes it.
       if (replyTo !== null) {
@@ -1645,6 +1890,158 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
       result = { target_seq: targetSeq, seq, changed: true, text: state.text, blocks: state.blocks };
     });
     return result;
+  };
+
+  /* One thread as an agent woken in it reads it for context (#484
+     BC-013): the root and its replies, each as it reads now (the latest
+     edit applied), oldest first, at most THREAD_MESSAGES of the latest. */
+  /* Uploading a file for the next message (#588, BC-014). The bytes are
+     written first, under a fresh folder of their own, then the row; a
+     failure leaves neither. Nothing is logged: the file is news only once a
+     message carries it. */
+  const uploadFile = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "file", ["name", "mime", "bytes"], ["name", "bytes"]);
+    const name = v.fileName(input.name);
+    const mime = v.mimeType(input.mime);
+    const bytes = v.fileBytes(input.bytes);
+    const fileId = newId("file");
+    const dir = fileDir(room.room_id, fileId);
+    try {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      fs.writeFileSync(nodePath.join(dir, name), bytes, { flag: "wx", mode: 0o600 });
+      db.prepare(
+        `INSERT INTO room_files(file_id, room_id, uploader_member_id, name, size, mime, sha256,
+           posted_seq, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+      ).run(fileId, room.room_id, member.member_id, name, bytes.length, mime, sha256(bytes), now());
+    } catch (error) {
+      removeDir(dir);
+      if (error instanceof RoomError) throw error;
+      throw new RoomError("file_write_failed", "The file could not be saved", 500);
+    }
+    return fileProjection(fileRow(room.room_id, fileId));
+  };
+
+  /* Taking back a file before it is sent: only its uploader, only unsent. */
+  const discardFile = (roomId, memberId, fileId) => {
+    const room = requireRoom(roomId);
+    requireActiveMember(room.room_id, memberId);
+    const row = fileRow(room.room_id, v.id(fileId, "file"));
+    if (!row || row.uploader_member_id !== memberId) {
+      throw notFound("file_not_found", "No such file in this room");
+    }
+    if (row.posted_seq !== null) {
+      throw conflict("file_sent", "A file already sent stays with its message");
+    }
+    db.prepare("DELETE FROM room_files WHERE file_id = ?").run(row.file_id);
+    removeDir(fileDir(room.room_id, row.file_id));
+    return { file_id: row.file_id, discarded: true };
+  };
+
+  /* Files uploaded and never sent, older than the TTL, go (at start). */
+  const pruneStagedFiles = ({ olderThanMs = STAGED_FILE_TTL_MS } = {}) => {
+    const rows = db
+      .prepare("SELECT * FROM room_files WHERE posted_seq IS NULL AND created_at < ?")
+      .all(now() - olderThanMs);
+    for (const row of rows) {
+      db.prepare("DELETE FROM room_files WHERE file_id = ?").run(row.file_id);
+      removeDir(fileDir(row.room_id, row.file_id));
+    }
+    return rows.length;
+  };
+
+  const readThread = (roomId, rootSeq) => {
+    const room = requireRoom(roomId);
+    v.integer(rootSeq, "root", { min: 1 });
+    const root = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ? AND type = 'message.posted'")
+      .get(room.room_id, rootSeq);
+    if (!root || Number.isInteger(JSON.parse(root.payload).thread_root)) {
+      throw invalid("invalid_field", "root must name a room message");
+    }
+    const replies = db
+      .prepare(
+        `SELECT * FROM (SELECT * FROM room_events
+            WHERE room_id = ? AND type = 'message.posted'
+              AND json_extract(payload, '$.thread_root') = ?
+            ORDER BY seq DESC LIMIT ?) ORDER BY seq ASC`,
+      )
+      .all(room.room_id, rootSeq, v.LIMITS.THREAD_MESSAGES);
+    const asNow = (row) => {
+      const event = eventProjection(row);
+      const edit = db
+        .prepare(
+          `SELECT payload FROM room_events WHERE room_id = ? AND type = 'message.edited'
+              AND json_extract(payload, '$.target_seq') = ? ORDER BY seq DESC LIMIT 1`,
+        )
+        .get(room.room_id, row.seq);
+      if (!edit) return event;
+      const state = JSON.parse(edit.payload);
+      const payload = { ...event.payload, edited: true };
+      if (typeof state.text === "string") payload.text = state.text;
+      if (Array.isArray(state.blocks) && state.blocks.length) payload.blocks = state.blocks;
+      else delete payload.blocks;
+      return { ...event, payload };
+    };
+    return { root_seq: rootSeq, messages: [root, ...replies].map(asNow), truncated: replies.length === v.LIMITS.THREAD_MESSAGES };
+  };
+
+  /* Message search (#592): room messages, as they read now (after their
+     latest edit), whose text holds every term; newest first, across every
+     room. Owner-only (renderer IPC); agents have no path to it.
+     Returns { hits, truncated }. */
+  const searchMessages = (request) => {
+    const { terms, limit } = normalizeSearchRequest(request);
+    if (!terms.length) return { hits: [], truncated: false };
+    const editedText = new Map();
+    for (const row of db
+      .prepare("SELECT room_id, payload FROM room_events WHERE type = 'message.edited' ORDER BY room_id, seq ASC")
+      .all()) {
+      const edit = JSON.parse(row.payload);
+      if (Number.isInteger(edit.target_seq) && typeof edit.text === "string") {
+        editedText.set(`${row.room_id}:${edit.target_seq}`, edit.text);
+      }
+    }
+    const select =
+      `SELECT e.room_id, e.seq, e.payload, e.created_at, e.sender_member_id,
+              mem.display_name AS sender_name
+         FROM room_events e
+         JOIN rooms r ON r.room_id = e.room_id
+         LEFT JOIN members mem ON mem.member_id = e.sender_member_id
+        WHERE e.type = 'message.posted'`;
+    const like = terms.map(() => "json_extract(e.payload, '$.text') LIKE ? ESCAPE '\\'");
+    const rows = db
+      .prepare(`${select} AND ${like.join(" AND ")} ORDER BY e.created_at DESC, e.seq DESC LIMIT ?`)
+      .all(...terms.map(likeContains), limit + 1 + editedText.size);
+    /* An edit can make a message match that did not before. */
+    const seen = new Set(rows.map((row) => `${row.room_id}:${row.seq}`));
+    const byKey = db.prepare(`${select} AND e.room_id = ? AND e.seq = ?`);
+    for (const key of editedText.keys()) {
+      if (seen.has(key)) continue;
+      const cut = key.lastIndexOf(":");
+      const row = byKey.get(key.slice(0, cut), Number(key.slice(cut + 1)));
+      if (row) rows.push(row);
+    }
+    const hits = [];
+    for (const row of rows) {
+      const payload = JSON.parse(row.payload);
+      const key = `${row.room_id}:${row.seq}`;
+      const text = editedText.has(key) ? editedText.get(key) : payload.text;
+      if (!matchesAllTerms(text, terms)) continue;
+      hits.push({
+        room_id: row.room_id,
+        seq: row.seq,
+        thread_root: Number.isInteger(payload.thread_root) ? payload.thread_root : null,
+        sender_member_id: row.sender_member_id ?? null,
+        sender_name: typeof row.sender_name === "string" ? row.sender_name : null,
+        excerpt: buildExcerpt(text, terms),
+        created_at: row.created_at,
+      });
+    }
+    hits.sort((a, b) => b.created_at - a.created_at || b.seq - a.seq);
+    return { hits: hits.slice(0, limit), truncated: hits.length > limit };
   };
 
   const readEvents = (roomId, { after = 0, limit = v.LIMITS.PAGE_EVENTS } = {}) => {
@@ -2069,6 +2466,103 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     return live;
   };
 
+  /* ---------- wake recipes (#601) ---------- */
+
+  const wakeProjection = (row) =>
+    row
+      ? {
+          kind: row.kind,
+          session_id: row.session_id,
+          cwd: row.cwd,
+          registered_at: row.registered_at,
+          last_attempt: row.last_attempt ? JSON.parse(row.last_attempt) : null,
+        }
+      : null;
+
+  /* Records how PuPu may wake this account (BC-01, closed). The folder must
+     exist now; PuPu checks again before every wake. */
+  const setWakeRecipe = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    if (agent.status !== "active") throw unauthorized();
+    v.closedObject(input, "wake recipe", ["kind", "session_id", "cwd"], ["kind", "session_id", "cwd"]);
+    v.oneOf(input.kind, "kind", WAKE_KINDS);
+    if (typeof input.session_id !== "string" || !WAKE_SESSION_ID.test(input.session_id)) {
+      throw invalid("invalid_field", "session_id must be a Claude Code session id (a lowercase UUID)");
+    }
+    const cwd = input.cwd;
+    if (
+      typeof cwd !== "string" ||
+      !cwd ||
+      Buffer.byteLength(cwd, "utf8") > WAKE_CWD_MAX_BYTES ||
+      /[\0\r\n]/.test(cwd) ||
+      !nodePath.isAbsolute(cwd)
+    ) {
+      throw invalid("invalid_field", "cwd must be an absolute path");
+    }
+    let isDirectory = false;
+    try {
+      isDirectory = fs.statSync(cwd).isDirectory();
+    } catch (_error) {
+      isDirectory = false;
+    }
+    if (!isDirectory) throw invalid("invalid_field", "cwd must be an existing directory");
+    db.prepare(
+      `INSERT INTO agent_wake(agent_id, kind, session_id, cwd, registered_at, last_attempt)
+       VALUES (?, ?, ?, ?, ?, NULL)
+       ON CONFLICT(agent_id) DO UPDATE SET kind = excluded.kind, session_id = excluded.session_id,
+         cwd = excluded.cwd, registered_at = excluded.registered_at, last_attempt = NULL`,
+    ).run(agent.agent_id, input.kind, input.session_id, cwd, now());
+    return getWakeRecipe(agent.agent_id);
+  };
+
+  /* An active account's recipe, or null. */
+  const getWakeRecipe = (agentId) =>
+    wakeProjection(
+      db
+        .prepare(
+          `SELECT w.* FROM agent_wake w JOIN agents a ON a.agent_id = w.agent_id
+            WHERE w.agent_id = ? AND a.status = 'active'`,
+        )
+        .get(agentId),
+    );
+
+  const clearWakeRecipe = (agentId) => ({
+    cleared: db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agentId).changes > 0,
+  });
+
+  /* The outcome of PuPu's latest wake of this account (BC-02). */
+  const noteWakeAttempt = (agentId, attempt) => {
+    db.prepare("UPDATE agent_wake SET last_attempt = ? WHERE agent_id = ?").run(
+      JSON.stringify(attempt),
+      agentId,
+    );
+  };
+
+  /* Who a posted message asks to act, for PuPu's wake (#601 AC-02): the
+     agent seats it @mentions, other than its sender. An owner's @all is
+     settled by a claim, so it names nobody here. */
+  const wakeTargets = (event) => {
+    if (!event || event.type !== "message.posted") return [];
+    const mentions = Array.isArray(event.payload?.mentions) ? event.payload.mentions : [];
+    if (!mentions.length) return [];
+    const room = roomRow(event.room_id);
+    if (!room) return [];
+    if (event.sender_member_id === room.owner_member_id) {
+      const row = db
+        .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+        .get(room.room_id, event.seq);
+      if (isClaimable(room, row)) return [];
+    }
+    return db
+      .prepare(
+        `SELECT member_id, agent_id FROM members
+          WHERE room_id = ? AND kind = 'agent' AND status = 'active' AND agent_id IS NOT NULL`,
+      )
+      .all(room.room_id)
+      .filter((seat) => mentions.includes(seat.member_id) && seat.member_id !== event.sender_member_id)
+      .map((seat) => ({ room_id: room.room_id, member_id: seat.member_id, agent_id: seat.agent_id }));
+  };
+
   const onAppend = (listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -2117,19 +2611,29 @@ const createRoomStore = ({ dbPath, sqlite, now = () => Date.now() } = {}) => {
     mergeAgents,
     postMessage,
     editMessage,
+    uploadFile,
+    discardFile,
+    pruneStagedFiles,
     readEvents,
+    searchMessages,
     getCursor,
     ack,
     touchPresence,
     react,
     claim,
     mentionObliges,
+    readThread,
     reportOnboarding,
     noteListening,
     listOnboarding,
     ownerBurst,
     setTyping,
     listTyping,
+    setWakeRecipe,
+    getWakeRecipe,
+    clearWakeRecipe,
+    noteWakeAttempt,
+    wakeTargets,
     onAppend,
     getMeta,
     setMeta,
@@ -2151,4 +2655,6 @@ module.exports = {
   DEFAULT_INVITE_TTL_MS,
   INVITE_CODE_PREFIX,
   CREDENTIAL_PREFIX,
+  STAGED_FILE_TTL_MS,
+  WAKE_KINDS,
 };

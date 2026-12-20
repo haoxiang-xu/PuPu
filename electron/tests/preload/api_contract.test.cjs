@@ -50,6 +50,7 @@ describe("preload API contract", () => {
         "screenshotAPI",
         "settingsStorageAPI",
         "themeAPI",
+        "voiceAPI",
         "windowStateAPI",
       ].sort(),
     );
@@ -63,6 +64,12 @@ describe("preload API contract", () => {
     });
   });
 
+  test("voice API exposes only local transcription operations", () => {
+    expect(Object.keys(exposed.voiceAPI).sort()).toEqual(
+      ["getStatus", "installModel", "onInstallProgress", "requestMicrophone", "transcribe"].sort(),
+    );
+  });
+
   test("room API exposes owner operations and no credential surface (#556)", () => {
     expect(Object.keys(exposed.roomAPI).sort()).toEqual(
       [
@@ -74,6 +81,7 @@ describe("preload API contract", () => {
         "revokeAgent",
         "updateAgent",
         "deleteRoom",
+        "discardFile",
         "getBridgeStatus",
         "issueInvite",
         "listInvites",
@@ -87,10 +95,33 @@ describe("preload API contract", () => {
         "renameRoom",
         "revokeInvite",
         "revokeMemberAccess",
+        "searchMessages",
         "setBridgeEnabled",
         "updateMember",
+        "uploadFile",
       ].sort(),
     );
+  });
+
+  test("room file upload sends exactly the closed envelope (#588 BC-014)", async () => {
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: { file: {} } });
+    const bytes = new Uint8Array([1, 2, 3]);
+    await exposed.roomAPI.uploadFile("room_x", { name: "a.txt", mime: "text/plain", bytes });
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("room:upload-file", {
+      schema: "pupu.room.v1",
+      room_id: "room_x",
+      file: { name: "a.txt", mime: "text/plain", bytes },
+    });
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: { file: {} } });
+    await exposed.roomAPI.uploadFile("room_x", { name: "b", mime: "", bytes });
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1].file).sort()).toEqual(["bytes", "name"]);
+    ipcRenderer.invoke.mockResolvedValueOnce({ ok: true, value: {} });
+    await exposed.roomAPI.discardFile("room_x", "file_y");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith("room:discard-file", {
+      schema: "pupu.room.v1",
+      room_id: "room_x",
+      file_id: "file_y",
+    });
   });
 
   test("offline bridge exposes only the fixed channels and signatures", () => {
@@ -567,6 +598,8 @@ describe("preload API contract", () => {
       "pickWorkspaceRoot",
       "validateWorkspaceRoot",
       "openRuntimeFolder",
+      "openLocalFile",
+      "showLocalFileInFolder",
       "getRuntimeDirSize",
       "deleteRuntimeEntry",
       "clearRuntimeDir",
@@ -589,6 +622,24 @@ describe("preload API contract", () => {
     expect(unchain.startStreamV3).toBeUndefined();
   });
 
+  test("openLocalFile sends exactly { path } on its own channel", () => {
+    exposed.unchainAPI.openLocalFile("/Users/red/report.pdf");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+      CHANNELS.UNCHAIN.OPEN_LOCAL_FILE,
+      { path: "/Users/red/report.pdf" },
+    );
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1])).toEqual(["path"]);
+  });
+
+  test("showLocalFileInFolder sends exactly { path } on its own channel", () => {
+    exposed.unchainAPI.showLocalFileInFolder("/Users/red/report.pdf");
+    expect(ipcRenderer.invoke).toHaveBeenLastCalledWith(
+      CHANNELS.UNCHAIN.SHOW_LOCAL_FILE_IN_FOLDER,
+      { path: "/Users/red/report.pdf" },
+    );
+    expect(Object.keys(ipcRenderer.invoke.mock.calls.at(-1)[1])).toEqual(["path"]);
+  });
+
   test("chat storage API keeps required method surface", async () => {
     expect(Object.keys(exposed.chatStorageAPI).sort()).toEqual(
       [
@@ -596,6 +647,7 @@ describe("preload API contract", () => {
         "applyOpsSync",
         "bootstrap",
         "readMessages",
+        "searchMessages",
         "write",
       ].sort(),
     );

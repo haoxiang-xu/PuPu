@@ -376,6 +376,361 @@ describeIfSqlite("room store (#556 S1)", () => {
     );
   });
 
+  test("BC-012 quotes: an excerpt rides on a reply and must come from the quoted message", () => {
+    const { room, owner, codex } = setupRoom();
+    const report = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "q-0",
+      text: "Bridge done:\n\n1. routes are **closed**\n3. old clients fail on `hello`, need a shim",
+    }).event.seq;
+    // A plain reply keeps its shape: no excerpt key at all. The owner
+    // answering an agent marks whom it quotes (#484); the mark wakes nobody.
+    const plain = store.postMessage(room.room_id, owner.member_id, {
+      client_message_id: "q-1",
+      text: "ok",
+      reply_to: report,
+    });
+    expect(Object.keys(plain.event.payload).sort()).toEqual(["kind", "mentions", "quoted_author_id", "reply_to", "text"]);
+    // A part, as the reader selected it from the rendered message: Markdown
+    // marks and line breaks do not count, the words do.
+    const quoted = store.postMessage(room.room_id, owner.member_id, {
+      client_message_id: "q-2",
+      text: "skip the shim",
+      reply_to: report,
+      excerpt: "old clients fail on hello, need a shim",
+    });
+    expect(quoted.event.payload).toEqual({
+      kind: "message",
+      text: "skip the shim",
+      reply_to: report,
+      mentions: [],
+      excerpt: "old clients fail on hello, need a shim",
+      quoted_author_id: codex.member_id,
+    });
+    // The same retry is the same message; another excerpt conflicts.
+    expect(
+      store.postMessage(room.room_id, owner.member_id, {
+        client_message_id: "q-2",
+        text: "skip the shim",
+        reply_to: report,
+        excerpt: "old clients fail on hello, need a shim",
+      }).duplicate,
+    ).toBe(true);
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-2",
+          text: "skip the shim",
+          reply_to: report,
+          excerpt: "routes are closed",
+        }),
+      "conflicting_retry",
+    );
+    // Words the message never said cannot be put in its mouth.
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, codex.member_id, {
+          client_message_id: "q-3",
+          text: "x",
+          reply_to: report,
+          excerpt: "ship it without tests",
+        }),
+      "invalid_excerpt",
+    );
+    // An excerpt needs a reply, and the reply a message.
+    expectCode(
+      () => store.postMessage(room.room_id, owner.member_id, { client_message_id: "q-4", text: "x", excerpt: "routes" }),
+      "invalid_field",
+    );
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-5",
+          text: "x",
+          reply_to: 1,
+          excerpt: "routes",
+        }),
+      "invalid_excerpt",
+    );
+    for (const excerpt of ["", "   ", 7, "x".repeat(501)]) {
+      expectCode(
+        () =>
+          store.postMessage(room.room_id, owner.member_id, {
+            client_message_id: `q-bad-${String(excerpt).length}-${typeof excerpt}`,
+            text: "x",
+            reply_to: report,
+            excerpt,
+          }),
+        "invalid_field",
+      );
+    }
+    // An edit moves what may be quoted: the message as it reads now.
+    const status = store.postMessage(room.room_id, codex.member_id, {
+      client_message_id: "q-6",
+      kind: "status",
+      text: "Reading the store",
+    }).event.seq;
+    store.editMessage(room.room_id, codex.member_id, { seq: status, text: "Writing the tests" });
+    expect(
+      store.postMessage(room.room_id, owner.member_id, {
+        client_message_id: "q-7",
+        text: "good",
+        reply_to: status,
+        excerpt: "Writing the tests",
+      }).event.payload.excerpt,
+    ).toBe("Writing the tests");
+    expectCode(
+      () =>
+        store.postMessage(room.room_id, owner.member_id, {
+          client_message_id: "q-8",
+          text: "x",
+          reply_to: status,
+          excerpt: "Reading the store",
+        }),
+      "invalid_excerpt",
+    );
+    // Restart: the stored excerpt is what the log replays.
+    store.close();
+    store = open();
+    const replay = store.readEvents(room.room_id, { after: quoted.event.seq - 1, limit: 1 }).events[0];
+    expect(replay.payload.excerpt).toBe("old clients fail on hello, need a shim");
+  });
+
+  test("#592 searchMessages: current text, all terms, thread replies, newest first, across rooms", () => {
+    const { room, owner, codex } = setupRoom();
+    const other = store.createRoom({ name: "Other", ownerDisplayName: "Haoxiang" });
+    const post = (roomId, memberId, body) => {
+      clock += 1000;
+      return store.postMessage(roomId, memberId, body).event;
+    };
+    const a = post(room.room_id, owner.member_id, { client_message_id: "s-1", text: "Ship the Qdrant migration" });
+    const b = post(room.room_id, codex.member_id, { client_message_id: "s-2", text: "draft: nothing yet" });
+    const reply = post(room.room_id, codex.member_id, {
+      client_message_id: "s-3",
+      text: "qdrant index rebuilt",
+      thread_root: a.seq,
+    });
+    const c = post(other.room.room_id, other.owner.member_id, { client_message_id: "s-4", text: "QDRANT 100% done" });
+    // An edit replaces what is searched: b now matches, a no longer does.
+    store.editMessage(room.room_id, codex.member_id, { seq: b.seq, text: "qdrant migration shipped" });
+    clock += 1000;
+
+    const found = store.searchMessages({ query: "qdrant" });
+    expect(found.truncated).toBe(false);
+    expect(found.hits.map((h) => [h.room_id, h.seq])).toEqual([
+      [other.room.room_id, c.seq],
+      [room.room_id, reply.seq],
+      [room.room_id, b.seq],
+      [room.room_id, a.seq],
+    ]);
+    for (const hit of found.hits) {
+      expect(Object.keys(hit).sort()).toEqual([
+        "created_at",
+        "excerpt",
+        "room_id",
+        "sender_member_id",
+        "sender_name",
+        "seq",
+        "thread_root",
+      ]);
+    }
+    expect(found.hits[1]).toMatchObject({
+      thread_root: a.seq,
+      sender_member_id: codex.member_id,
+      sender_name: "Codex reviewer",
+      excerpt: "qdrant index rebuilt",
+    });
+    expect(found.hits[3].thread_root).toBeNull();
+
+    expect(store.searchMessages({ query: "qdrant migration" }).hits.map((h) => h.seq)).toEqual([b.seq, a.seq]);
+    store.editMessage(room.room_id, codex.member_id, { seq: b.seq, text: "never mind" });
+    expect(store.searchMessages({ query: "qdrant migration" }).hits.map((h) => h.seq)).toEqual([a.seq]);
+    expect(store.searchMessages({ query: "draft" }).hits).toEqual([]);
+    expect(store.searchMessages({ query: "100%" }).hits.map((h) => h.seq)).toEqual([c.seq]);
+    expect(store.searchMessages({ query: "0%d" }).hits).toEqual([]);
+    expect(store.searchMessages({ query: "qdrant", limit: 1 })).toMatchObject({ truncated: true });
+    expect(store.searchMessages({ query: "qdrant", limit: 1 }).hits).toHaveLength(1);
+    expectCode(() => store.searchMessages({ query: "qdrant", room_id: room.room_id }), "invalid_search_request");
+
+    store.deleteRoom(other.room.room_id);
+    expect(store.searchMessages({ query: "100%" }).hits).toEqual([]);
+    // SEQ-592-02: a cold restart reads the same answer from rooms.db.
+    store.close();
+    store = open();
+    expect(store.searchMessages({ query: "qdrant" }).hits.map((h) => h.seq)).toEqual([reply.seq, a.seq]);
+  });
+
+  test("BC-015 multi quote (#593): a message quotes other messages besides its reply, each checked like an excerpt", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body);
+    const a = post(codex, { client_message_id: "m-0", text: "Plan A: shim the **hello** route" }).event.seq;
+    const b = post(claude, { client_message_id: "m-1", text: "Plan B: bump the protocol" }).event.seq;
+    const ask = post(owner, { client_message_id: "m-2", text: "which one?" }).event.seq;
+    // Without quotes a message keeps its shape and digest: no quotes key.
+    expect(post(owner, { client_message_id: "m-3", text: "plain" }).event.payload).not.toHaveProperty("quotes");
+    // An agent answers the owner and points at both plans, one by a part.
+    const both = post(codex, {
+      client_message_id: "m-4",
+      text: "B, not A",
+      reply_to: ask,
+      quotes: [{ seq: b }, { seq: a, excerpt: "shim the hello route" }],
+    }).event;
+    expect(both.payload).toEqual({
+      kind: "message",
+      text: "B, not A",
+      reply_to: ask,
+      mentions: [],
+      quotes: [{ seq: b }, { seq: a, excerpt: "shim the hello route" }],
+    });
+    // Quotes without a reply are fine; a retry is the same message, other quotes conflict.
+    const free = { client_message_id: "m-5", text: "both", quotes: [{ seq: a }, { seq: b }] };
+    expect(post(owner, free).event.payload.reply_to).toBeNull();
+    expect(post(owner, free).duplicate).toBe(true);
+    expectCode(() => post(owner, { ...free, quotes: [{ seq: a }] }), "conflicting_retry");
+    // Only reply_to marks whom the owner quotes: quoting two agents' plans
+    // besides a reply to codex marks codex alone, never claude.
+    expect(
+      post(owner, { client_message_id: "m-6", text: "go", reply_to: a, quotes: [{ seq: b }] }).event.payload.quoted_author_id,
+    ).toBe(codex.member_id);
+    expect(
+      post(owner, { client_message_id: "m-7", text: "hm", quotes: [{ seq: a }, { seq: b }] }).event.payload,
+    ).not.toHaveProperty("quoted_author_id");
+    // Two parts of one message are two quotes; the same quote twice, or one
+    // that repeats the reply, is refused.
+    expect(
+      post(owner, {
+        client_message_id: "m-8",
+        text: "x",
+        quotes: [{ seq: a, excerpt: "Plan A" }, { seq: a, excerpt: "hello route" }],
+      }).event.payload.quotes,
+    ).toHaveLength(2);
+    expectCode(() => post(owner, { client_message_id: "m-9", text: "x", quotes: [{ seq: a }, { seq: a }] }), "invalid_field");
+    expectCode(
+      () => post(owner, { client_message_id: "m-10", text: "x", reply_to: a, quotes: [{ seq: a }] }),
+      "invalid_field",
+    );
+    expect(
+      post(owner, { client_message_id: "m-11", text: "x", reply_to: a, quotes: [{ seq: a, excerpt: "Plan A" }] }).event
+        .payload.quotes,
+    ).toEqual([{ seq: a, excerpt: "Plan A" }]);
+    // CLOSED: unknown keys, bad shapes, too many, empty.
+    for (const [quotes, code] of [
+      [[{ seq: a, by: "me" }], "unknown_field"],
+      [[{ excerpt: "Plan A" }], "missing_field"],
+      [[{ seq: 0 }], "invalid_field"],
+      [[{ seq: "1" }], "invalid_field"],
+      [[a], "invalid_field"],
+      [[], "invalid_field"],
+      [{ seq: a }, "invalid_field"],
+      [[{ seq: a, excerpt: "  " }], "invalid_field"],
+      [[{ seq: a, excerpt: "x".repeat(501) }], "invalid_field"],
+      [[1, 2, 3, 4, 5, 6].map((n) => ({ seq: a, excerpt: "Plan A: shim the hello route".slice(0, 5 + n) })), "invalid_field"],
+    ]) {
+      expectCode(() => post(owner, { client_message_id: `m-bad-${JSON.stringify(quotes).length}`, text: "x", quotes }), code);
+    }
+    // Each quote must name a message of this room, as it reads now.
+    const later = store.readEvents(room.room_id, { after: 0, limit: 100 }).events.at(-1).seq;
+    expectCode(() => post(owner, { client_message_id: "m-12", text: "x", quotes: [{ seq: later + 5 }] }), "invalid_quote");
+    expectCode(() => post(owner, { client_message_id: "m-13", text: "x", quotes: [{ seq: 1 }] }), "invalid_quote");
+    expectCode(
+      () => post(owner, { client_message_id: "m-14", text: "x", quotes: [{ seq: b, excerpt: "Plan A" }] }),
+      "invalid_excerpt",
+    );
+    store.editMessage(room.room_id, claude.member_id, { seq: b, text: "Plan B: bump the protocol to v2" });
+    expect(
+      post(owner, { client_message_id: "m-15", text: "x", quotes: [{ seq: b, excerpt: "to v2" }] }).event.payload.quotes,
+    ).toEqual([{ seq: b, excerpt: "to v2" }]);
+    // Restart: the log replays the quotes as stored.
+    store.close();
+    store = open();
+    const replay = store.readEvents(room.room_id, { after: both.seq - 1, limit: 1 }).events[0];
+    expect(replay.payload.quotes).toEqual([{ seq: b }, { seq: a, excerpt: "shim the hello route" }]);
+  });
+
+  test("BC-013 threads: thread_root places a reply under a room message, and a reply in a thread stays in it", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const root = post(codex, { client_message_id: "t-0", text: "Review done, two findings" }).seq;
+    // A plain message keeps its shape: no thread_root key at all.
+    const plain = post(owner, { client_message_id: "t-1", text: "thanks" });
+    expect(Object.keys(plain.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text"]);
+    // The owner opens a thread under the agent's report.
+    const first = post(owner, { client_message_id: "t-2", text: "which line?", thread_root: root });
+    expect(first.payload).toEqual({ kind: "message", text: "which line?", reply_to: null, mentions: [], thread_root: root });
+    // An agent that only knows reply_to (any skill version) answers in the thread.
+    const answer = post(codex, { client_message_id: "t-3", text: "line 142", reply_to: first.seq });
+    expect(answer.payload.thread_root).toBe(root);
+    // Saying so is the same message: a retry with or without it is a duplicate.
+    expect(
+      store.postMessage(room.room_id, codex.member_id, {
+        client_message_id: "t-3",
+        text: "line 142",
+        reply_to: first.seq,
+        thread_root: root,
+      }).duplicate,
+    ).toBe(true);
+    // A reply to a room message stays in the room.
+    const inRoom = post(claude, { client_message_id: "t-4", text: "agreed", reply_to: root });
+    expect(inRoom.payload.thread_root).toBeUndefined();
+    // Negative cells: no thread of a thread, no unknown root, no root that
+    // is not a message, no reply_to from another place.
+    expectCode(() => post(owner, { client_message_id: "t-5", text: "x", thread_root: first.seq }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-6", text: "x", thread_root: 999 }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-7", text: "x", thread_root: 1 }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "t-8", text: "x", thread_root: 0 }), "invalid_field");
+    expectCode(
+      () => post(owner, { client_message_id: "t-9", text: "x", thread_root: root, reply_to: plain.seq }),
+      "invalid_field",
+    );
+    expectCode(
+      () => post(owner, { client_message_id: "t-10", text: "x", thread_root: inRoom.seq, reply_to: first.seq }),
+      "invalid_field",
+    );
+    // The thread as an agent reads it: root first, latest edit applied.
+    store.editMessage(room.room_id, codex.member_id, { seq: answer.seq, text: "line 142 of side_menu_teams_pane.js" });
+    const thread = store.readThread(room.room_id, root);
+    expect(thread.root_seq).toBe(root);
+    expect(thread.messages.map((m) => m.seq)).toEqual([root, first.seq, answer.seq]);
+    expect(thread.messages[2].payload.text).toBe("line 142 of side_menu_teams_pane.js");
+    expect(thread.messages[2].payload.edited).toBe(true);
+    expect(thread.truncated).toBe(false);
+    expectCode(() => store.readThread(room.room_id, first.seq), "invalid_field");
+    expectCode(() => store.readThread(room.room_id, 1), "invalid_field");
+    // Replayed from disk the thread is the same: it lives in the log.
+    const reopened = open();
+    try {
+      expect(reopened.readThread(room.room_id, root).messages.map((m) => m.seq)).toEqual([root, first.seq, answer.seq]);
+    } finally {
+      reopened.close();
+    }
+  });
+
+  test("#484 a person quoting an agent marks it as quoted_author_id; agents quoting each other mark nobody", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const fromCodex = post(codex, { client_message_id: "w-0", text: "done" }).seq;
+    const fromOwner = post(owner, { client_message_id: "w-1", text: "go" }).seq;
+    expect(post(owner, { client_message_id: "w-2", text: "why?", reply_to: fromCodex }).payload.quoted_author_id).toBe(codex.member_id);
+    // An agent answering an agent, or the owner: no mark, so no loop of wakes.
+    expect(post(claude, { client_message_id: "w-3", text: "+1", reply_to: fromCodex }).payload.quoted_author_id).toBeUndefined();
+    expect(post(codex, { client_message_id: "w-4", text: "on it", reply_to: fromOwner }).payload.quoted_author_id).toBeUndefined();
+    // The owner answering themselves marks nobody.
+    expect(post(owner, { client_message_id: "w-5", text: "also", reply_to: fromOwner }).payload.quoted_author_id).toBeUndefined();
+    // A removed agent is not marked.
+    store.removeMember(room.room_id, codex.member_id);
+    expect(post(owner, { client_message_id: "w-6", text: "?", reply_to: fromCodex }).payload.quoted_author_id).toBeUndefined();
+    // The mark is Main's, never a sender's.
+    expectCode(
+      () => post(owner, { client_message_id: "w-7", text: "x", quoted_author_id: claude.member_id }),
+      "unknown_field",
+    );
+    // The field skill v11 to v13 woke on is never written again, so their
+    // waiters no longer wake on a quote either.
+    expectCode(
+      () => post(owner, { client_message_id: "w-8", text: "x", quoted_member_id: claude.member_id }),
+      "unknown_field",
+    );
+  });
+
   test("reads page by seq and acks are monotonic", () => {
     const { room, codex } = setupRoom();
     for (let i = 0; i < 5; i += 1) {

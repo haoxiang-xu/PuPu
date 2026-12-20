@@ -32,6 +32,8 @@ const CHANNELS = Object.freeze({
     APPLY_OPS: "chat-storage:apply-ops",
     APPLY_OPS_SYNC: "chat-storage:apply-ops-sync",
     WRITE: "chat-storage:write",
+    // Message search (#592): read-only, async, { query, limit? } -> { hits, truncated }.
+    SEARCH_MESSAGES: "chat-storage:search-messages",
   }),
   SETTINGS_STORAGE: Object.freeze({
     BOOTSTRAP_READ: "settings-storage:bootstrap-read",
@@ -128,7 +130,12 @@ const CHANNELS = Object.freeze({
     LIST_INVITES: "room:list-invites",
     REVOKE_INVITE: "room:revoke-invite",
     POST_MESSAGE: "room:post-message",
+    // Files in a message (#588): uploaded first, then named by the message.
+    UPLOAD_FILE: "room:upload-file",
+    DISCARD_FILE: "room:discard-file",
     READ_EVENTS: "room:read-events",
+    // Message search across rooms (#592): { query, limit? } -> { hits, truncated }.
+    SEARCH_MESSAGES: "room:search-messages",
     REACT: "room:react",
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
@@ -281,6 +288,8 @@ const CHANNELS = Object.freeze({
     PICK_WORKSPACE_ROOT: "unchain:pick-workspace-root",
     VALIDATE_WORKSPACE_ROOT: "unchain:validate-workspace-root",
     OPEN_RUNTIME_FOLDER: "unchain:open-runtime-folder",
+    OPEN_LOCAL_FILE: "unchain:open-local-file",
+    SHOW_LOCAL_FILE_IN_FOLDER: "unchain:show-local-file-in-folder",
     GET_RUNTIME_DIR_SIZE: "unchain:get-runtime-dir-size",
     DELETE_RUNTIME_ENTRY: "unchain:delete-runtime-entry",
     CLEAR_RUNTIME_DIR: "unchain:clear-runtime-dir",
@@ -334,6 +343,17 @@ const CHANNELS = Object.freeze({
     LISTENER_EVENT: "window-state-event-listener",
     /* #256 dev only: renderer → main, the platform the UI presents as */
     SET_PRESENTATION: "window-state-set-presentation",
+  }),
+  VOICE: Object.freeze({
+    // Local voice input. The renderer records 16 kHz mono PCM and Main hands
+    // it to a utilityProcess running SenseVoice (sherpa-onnx). Every payload
+    // is a CLOSED "pupu.voice.v1" envelope validated in Main; audio never
+    // leaves the machine on this path.
+    GET_STATUS: "voice:get-status",
+    INSTALL_MODEL: "voice:install-model",
+    REQUEST_MICROPHONE: "voice:request-microphone",
+    TRANSCRIBE: "voice:transcribe",
+    INSTALL_PROGRESS: "voice:install-progress",
   }),
   SCREENSHOT: Object.freeze({
     CAPTURE: "screenshot:capture",

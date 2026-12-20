@@ -500,3 +500,93 @@ describe("minimap snapshot card semantic surface binding", () => {
     expect(src).not.toMatch(/getContext\(/);
   });
 });
+
+describe("hosts other than a chat (#484 room)", () => {
+  test("远跳扩窗(safeVisibleStart 变化)期间落点回声仍等到节点挂载后闪", () => {
+    const originalRaf = window.requestAnimationFrame;
+    const originalCancelRaf = window.cancelAnimationFrame;
+    const callbacks = new Map();
+    let nextRafId = 1;
+    window.requestAnimationFrame = (callback) => {
+      const id = nextRafId++;
+      callbacks.set(id, callback);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => callbacks.delete(id);
+    const flush = () => {
+      const pending = [...callbacks.values()];
+      callbacks.clear();
+      pending.forEach((cb) => cb(performance.now()));
+    };
+    try {
+      const nodeRefs = { current: new Map() };
+      const props = baseProps({
+        messages: [msg("a", "user"), msg("b", "assistant"), msg("c", "assistant")],
+        messageNodeRefs: nodeRefs,
+        safeVisibleStart: 2,
+      });
+      const { container, rerender } = render(<MessageMinimap {...props} />);
+      const track = container.querySelector("[data-mm-track]");
+      fireEvent.keyDown(track, { key: "Home" });
+      // The host moves its window: the target mounts with a new start.
+      const target = makeMessageNode(0, 100);
+      nodeRefs.current.set(0, target);
+      rerender(<MessageMinimap {...props} safeVisibleStart={0} />);
+      act(() => flush());
+      expect(target.classList.contains("pupu-mm-flash")).toBe(true);
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      window.cancelAnimationFrame = originalCancelRaf;
+    }
+  });
+
+  test("a row can name its flash target; the snapshot names the author as text", () => {
+    const nodeRefs = { current: new Map() };
+    const row = makeMessageNode(0, 100);
+    const gutter = document.createElement("div");
+    gutter.setAttribute("data-mm-flash-side", "gutter");
+    row.appendChild(gutter);
+    nodeRefs.current.set(1, row);
+    const props = baseProps({
+      messages: [msg("a", "user"), { ...msg("b", "assistant"), author: "<b>Codex</b>" }],
+      messageNodeRefs: nodeRefs,
+    });
+    const { container } = render(<MessageMinimap {...props} />);
+    const track = container.querySelector("[data-mm-track]");
+    fireEvent.keyDown(track, { key: "End" });
+    expect(gutter.classList.contains("pupu-mm-flash")).toBe(true);
+    expect(row.classList.contains("pupu-mm-flash")).toBe(false);
+    // y 5 is the second tick's slot with two messages and no layout.
+    fireEvent.pointerMove(track, { clientY: 5 });
+    const author = container.querySelector("[data-mm-snap-author]");
+    expect(author.textContent).toBe("<b>Codex</b>");
+    expect(author.children).toHaveLength(0);
+  });
+});
+
+describe("unread mark (#597)", () => {
+  const list = [
+    msg("a", "user"),
+    msg("b", "assistant"),
+    msg("c", "user"),
+    msg("d", "assistant"),
+  ];
+
+  test("the unread part's ticks are marked and its start gets a dot", () => {
+    const { container } = render(
+      <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 1, unreadEndIndex: 3 })} />,
+    );
+    const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
+    expect(ticks.map((tk) => tk.hasAttribute("data-mm-unread"))).toEqual([false, true, true, true]);
+    const dot = container.querySelector("[data-mm-unread-start]");
+    expect(dot.style.display).toBe("");
+    // out of view, an unread tick is tinted with the highlight colour, not dim
+    expect(ticks[1].style.background).not.toBe(ticks[0].style.background);
+  });
+
+  test("no unread part: no marks, no dot", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: list })} />);
+    expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
+    expect(container.querySelector("[data-mm-unread-start]").style.display).toBe("none");
+  });
+});

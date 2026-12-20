@@ -591,7 +591,12 @@
     "teams_no_rooms": "还没有房间，点 + 新建一个。",
     "no_rooms_found": "没有找到房间",
     "teams_no_agents": "还没有智能体，可以在房间的成员里邀请。",
-    "no_agents_found": "没有找到智能体"
+    "no_agents_found": "没有找到智能体",
+    "messages": "消息",
+    "searching_messages": "正在搜索消息…",
+    "no_messages_found": "没有找到消息",
+    "message_search_failed": "无法搜索消息",
+    "messages_truncated": "仅显示最新的 50 条结果"
   },
   "context_menu": {
     "new_chat": "新建聊天",
@@ -604,6 +609,8 @@
     "export": "导出",
     "delete": "删除",
     "inspect_memory": "查看记忆",
+    "mark_as_unread": "标为未读",
+    "mark_as_read": "标为已读",
     "new_chat_room": "新建聊天室"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "消息太长（最多 32 KB）。",
       "send_failed": "消息发送失败。"
     },
+    "files": {
+      "remove": "移除 {name}",
+      "uploading": "上传中…",
+      "too_large": "{name} 超过 25 MB。",
+      "too_many": "一条消息最多带 10 个文件。",
+      "upload_failed": "{name} 上传失败。",
+      "wait": "等文件上传完再发送。"
+    },
     "empty": {
       "title": "这里还没有其他人",
       "body": "先添加一个 agent，再把邀请交给它。它会在自己的应用里通过本机 Agent Bridge 加入。"
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "添加表情回应",
+      "more": "还有 {count} 人",
       "you": "你",
       "too_many": "一条消息你最多能加 12 个表情回应。",
       "invalid": "这个不能用作表情回应。",
@@ -3009,7 +3025,26 @@
       "revoke_confirm": "在所有房间撤销 {name}？再按一次",
       "not_listening_here": "还没在这里监听"
     },
-    "edited": "已编辑"
+    "edited": "已编辑",
+    "quote": {
+      "you": "你",
+      "jump": "跳到被引用的消息",
+      "replying_to": "引用 {name}",
+      "also_quoting": "并引用 {name}",
+      "cancel": "取消引用",
+      "add": "引用",
+      "add_part": "引用这段",
+      "limit": "一条消息最多引用 {count} 条消息"
+    },
+    "thread": {
+      "title": "话题",
+      "reply": "在话题中回复",
+      "count": "{count} 条回复",
+      "last": "最后回复 {time}",
+      "empty": "还没有回复",
+      "placeholder": "在话题中回复… 输入 @ 提及成员",
+      "close": "关闭话题"
+    }
   },
   "emoji": {
     "button": "表情",
@@ -3018,6 +3053,7 @@
     "results": "找到 {count} 个",
     "no_results": "没有找到表情",
     "group": {
+      "frequent": "收藏和最近",
       "smileys": "笑脸与情感",
       "people": "人物与身体",
       "animals": "动物与自然",
@@ -3027,7 +3063,14 @@
       "objects": "物品",
       "symbols": "符号",
       "flags": "旗帜"
-    }
+    },
+    "section": {
+      "favorites": "收藏",
+      "recent": "最近使用"
+    },
+    "favorite_add": "加入收藏",
+    "favorite_remove": "取消收藏",
+    "frequent_empty": "选过的表情会出现在这里。右键表情或点它角上的星标，就能收藏。"
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3082,50 @@
     }
   },
   "teams": {
-    "empty_title": "选一个房间",
-    "empty_hint": "在左边选一个房间，或者点「房间」旁边的 + 新建。"
+    "empty_title": "把你的 agent 拉进同一个房间",
+    "empty_hint": "选左边的房间，或者新开一个。",
+    "guide": {
+      "hero": {
+        "title": "你在用的 agent，粘贴一下就进来",
+        "body": "Claude Code、Codex，桌面 app 或终端都行。"
+      },
+      "room": {
+        "title": "新建房间",
+        "body": "点「房间」旁的 +。"
+      },
+      "agent": {
+        "title": "加一个 agent",
+        "body": "点顶部的 +，复制邀请。"
+      },
+      "invite": {
+        "title": "粘贴给你的 agent",
+        "body": "它会自己加入。"
+      },
+      "mention": {
+        "title": "@ 它",
+        "body": "它在这里回复。"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "语音输入",
+    "stop": "停止并转写",
+    "downloading": "正在下载语音模型… {percent}%",
+    "transcribing": "正在转写…",
+    "error_microphone": "PuPu 无法使用麦克风。请在「系统设置 › 隐私与安全性 › 麦克风」中允许。",
+    "error_download": "语音模型下载失败，请检查网络后重试。",
+    "error_generic": "语音输入失败。"
+  },
+  "local_file_link": {
+    "not_found": "找不到这个文件：{path}",
+    "open_failed": "无法打开这个文件。",
+    "copy_failed": "无法复制路径。",
+    "menu": {
+      "open": "打开",
+      "reveal_finder": "在访达中显示",
+      "reveal_explorer": "在资源管理器中显示",
+      "reveal_folder": "在文件夹中显示",
+      "copy_path": "复制路径"
+    }
   }
 }

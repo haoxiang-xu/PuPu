@@ -591,7 +591,12 @@
     "teams_no_rooms": "ルームはまだありません。+ で作成できます。",
     "no_rooms_found": "ルームが見つかりません",
     "teams_no_agents": "エージェントはまだいません。ルームのメンバーから招待できます。",
-    "no_agents_found": "エージェントが見つかりません"
+    "no_agents_found": "エージェントが見つかりません",
+    "messages": "メッセージ",
+    "searching_messages": "メッセージを検索中…",
+    "no_messages_found": "メッセージが見つかりません",
+    "message_search_failed": "メッセージを検索できませんでした",
+    "messages_truncated": "新しい順に 50 件まで表示しています"
   },
   "context_menu": {
     "new_chat": "新規チャット",
@@ -604,6 +609,8 @@
     "export": "エクスポート",
     "delete": "削除",
     "inspect_memory": "メモリを確認",
+    "mark_as_unread": "未読にする",
+    "mark_as_read": "既読にする",
     "new_chat_room": "新しいチャットルーム"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "メッセージが長すぎます（最大 32 KB）。",
       "send_failed": "メッセージを送信できませんでした。"
     },
+    "files": {
+      "remove": "{name} を外す",
+      "uploading": "アップロード中…",
+      "too_large": "{name} は 25 MB を超えています。",
+      "too_many": "1 つのメッセージに添付できるのは 10 ファイルまでです。",
+      "upload_failed": "{name} をアップロードできませんでした。",
+      "wait": "ファイルのアップロードが終わるまでお待ちください。"
+    },
     "empty": {
       "title": "まだ他に誰もいません",
       "body": "エージェントを追加して招待を渡してください。エージェントは自分のアプリからローカルの Agent Bridge 経由で参加します。"
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "リアクションを追加",
+      "more": "ほか {count} 人",
       "you": "あなた",
       "too_many": "1 つのメッセージに付けられるリアクションは 12 個までです。",
       "invalid": "これはリアクションに使えません。",
@@ -3009,7 +3025,26 @@
       "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
     },
-    "edited": "編集済み"
+    "edited": "編集済み",
+    "quote": {
+      "you": "あなた",
+      "jump": "引用元のメッセージへ移動",
+      "replying_to": "{name} を引用",
+      "also_quoting": "{name} も引用",
+      "cancel": "引用をやめる",
+      "add": "引用",
+      "add_part": "ここを引用",
+      "limit": "1 つのメッセージで引用できるのは {count} 件までです"
+    },
+    "thread": {
+      "title": "スレッド",
+      "reply": "スレッドで返信",
+      "count": "{count} 件の返信",
+      "last": "最終返信 {time}",
+      "empty": "まだ返信はありません",
+      "placeholder": "スレッドで返信… @ でメンション",
+      "close": "スレッドを閉じる"
+    }
   },
   "emoji": {
     "button": "絵文字",
@@ -3018,6 +3053,7 @@
     "results": "{count} 件",
     "no_results": "絵文字が見つかりません",
     "group": {
+      "frequent": "お気に入りと最近",
       "smileys": "スマイリーと感情",
       "people": "人と体",
       "animals": "動物と自然",
@@ -3027,7 +3063,14 @@
       "objects": "物",
       "symbols": "記号",
       "flags": "旗"
-    }
+    },
+    "section": {
+      "favorites": "お気に入り",
+      "recent": "最近使用"
+    },
+    "favorite_add": "お気に入りに追加",
+    "favorite_remove": "お気に入りから削除",
+    "frequent_empty": "選んだ絵文字がここに表示されます。右クリックするか星をクリックするとお気に入りに追加できます。"
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3082,50 @@
     }
   },
   "teams": {
-    "empty_title": "ルームを選択",
-    "empty_hint": "左からルームを選ぶか、「ルーム」の横の + で新しく作成します。"
+    "empty_title": "あなたのエージェントを、ひとつのルームに",
+    "empty_hint": "ルームを選ぶか、下から始めます。",
+    "guide": {
+      "hero": {
+        "title": "いつものエージェントを、貼り付けるだけで招待",
+        "body": "Claude Code や Codex。デスクトップでもターミナルでも。"
+      },
+      "room": {
+        "title": "ルームを作る",
+        "body": "「ルーム」の横の +。"
+      },
+      "agent": {
+        "title": "エージェントを追加",
+        "body": "上部の + で招待をコピー。"
+      },
+      "invite": {
+        "title": "エージェントに貼り付ける",
+        "body": "自分で参加します。"
+      },
+      "mention": {
+        "title": "@ で呼ぶ",
+        "body": "ここで返信します。"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "音声入力",
+    "stop": "停止して文字起こし",
+    "downloading": "音声モデルをダウンロード中… {percent}%",
+    "transcribing": "文字起こし中…",
+    "error_microphone": "PuPu がマイクを使用できません。「システム設定 › プライバシーとセキュリティ › マイク」で許可してください。",
+    "error_download": "音声モデルをダウンロードできませんでした。接続を確認して再試行してください。",
+    "error_generic": "音声入力に失敗しました。"
+  },
+  "local_file_link": {
+    "not_found": "ファイルが見つかりません：{path}",
+    "open_failed": "このファイルを開けませんでした。",
+    "copy_failed": "パスをコピーできませんでした。",
+    "menu": {
+      "open": "開く",
+      "reveal_finder": "Finder で表示",
+      "reveal_explorer": "エクスプローラーで表示",
+      "reveal_folder": "フォルダで表示",
+      "copy_path": "パスをコピー"
+    }
   }
 }

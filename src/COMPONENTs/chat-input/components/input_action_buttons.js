@@ -1,4 +1,5 @@
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
+import VoiceInputButton from "./voice_input_button";
 
 const InputActionButtons = ({
   value,
@@ -9,6 +10,11 @@ const InputActionButtons = ({
   onClear,
   onSend,
   onStop,
+  /* Optional { onStart, onUpdate, onFinal, controlRef } for live local
+     voice input; controlRef.current() stops a running recording.
+     The mic button renders only when this is given and the host offers
+     voiceAPI. */
+  voiceHandlers,
 }) => {
   const hasText = value.length > 0;
   // During streaming the send button interjects the typed text; it only
@@ -62,6 +68,16 @@ const InputActionButtons = ({
         gap: 10,
       }}
     >
+      {voiceHandlers && (
+        <VoiceInputButton
+          color={color}
+          isDark={isDark}
+          onStart={voiceHandlers.onStart}
+          onUpdate={voiceHandlers.onUpdate}
+          onFinal={voiceHandlers.onFinal}
+          controlRef={voiceHandlers.controlRef}
+        />
+      )}
       {hasText && (
         <Button
           prefix_icon="close"

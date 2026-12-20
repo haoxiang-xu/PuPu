@@ -591,7 +591,12 @@
     "teams_no_rooms": "Aucun salon pour l'instant. Utilisez + pour en créer un.",
     "no_rooms_found": "Aucun salon trouvé",
     "teams_no_agents": "Aucun agent pour l'instant. Invitez-en un depuis les membres d'un salon.",
-    "no_agents_found": "Aucun agent trouvé"
+    "no_agents_found": "Aucun agent trouvé",
+    "messages": "Messages",
+    "searching_messages": "Recherche des messages…",
+    "no_messages_found": "Aucun message trouvé",
+    "message_search_failed": "Impossible de rechercher les messages",
+    "messages_truncated": "Affichage des 50 résultats les plus récents"
   },
   "context_menu": {
     "new_chat": "Nouveau chat",
@@ -604,6 +609,8 @@
     "export": "Exporter",
     "delete": "Supprimer",
     "inspect_memory": "Inspecter la mémoire",
+    "mark_as_unread": "Marquer comme non lu",
+    "mark_as_read": "Marquer comme lu",
     "new_chat_room": "Nouveau salon"
   },
   "common": {
@@ -2881,6 +2888,14 @@
       "too_long": "Ce message est trop long (32 Ko max).",
       "send_failed": "Impossible d'envoyer le message."
     },
+    "files": {
+      "remove": "Retirer {name}",
+      "uploading": "Envoi…",
+      "too_large": "{name} dépasse 25 Mo.",
+      "too_many": "Un message peut contenir au plus 10 fichiers.",
+      "upload_failed": "Impossible d'envoyer {name}.",
+      "wait": "Attends la fin de l'envoi des fichiers."
+    },
     "empty": {
       "title": "Personne d'autre ici pour l'instant",
       "body": "Ajoutez un agent, puis donnez-lui l'invitation. Il rejoint depuis sa propre app via l'Agent Bridge local."
@@ -2945,6 +2960,7 @@
     },
     "reactions": {
       "add": "Ajouter une réaction",
+      "more": "+{count} autres",
       "you": "Vous",
       "too_many": "Vous pouvez mettre au plus 12 réactions par message.",
       "invalid": "Ceci ne peut pas servir de réaction.",
@@ -3009,7 +3025,26 @@
       "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
       "not_listening_here": "Pas encore à l'écoute ici"
     },
-    "edited": "modifié"
+    "edited": "modifié",
+    "quote": {
+      "you": "Vous",
+      "jump": "Voir le message cité",
+      "replying_to": "En réponse à {name}",
+      "also_quoting": "Cite aussi {name}",
+      "cancel": "Ne pas citer",
+      "add": "Citer",
+      "add_part": "Citer ce passage",
+      "limit": "Un message peut citer au plus {count} messages"
+    },
+    "thread": {
+      "title": "Fil",
+      "reply": "Répondre dans le fil",
+      "count": "{count} réponses",
+      "last": "Dernière réponse {time}",
+      "empty": "Pas encore de réponse",
+      "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
+      "close": "Fermer le fil"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3018,6 +3053,7 @@
     "results": "{count} trouvés",
     "no_results": "Aucun emoji trouvé",
     "group": {
+      "frequent": "Favoris et récents",
       "smileys": "Smileys et émotions",
       "people": "Personnes et corps",
       "animals": "Animaux et nature",
@@ -3027,7 +3063,14 @@
       "objects": "Objets",
       "symbols": "Symboles",
       "flags": "Drapeaux"
-    }
+    },
+    "section": {
+      "favorites": "Favoris",
+      "recent": "Récents"
+    },
+    "favorite_add": "Ajouter aux favoris",
+    "favorite_remove": "Retirer des favoris",
+    "frequent_empty": "Les emoji choisis apparaissent ici. Clic droit ou étoile pour en garder un en favori."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3082,50 @@
     }
   },
   "teams": {
-    "empty_title": "Choisissez un salon",
-    "empty_hint": "Choisissez un salon à gauche, ou créez-en un avec le + à côté de Salons."
+    "empty_title": "Vos agents, dans un même salon",
+    "empty_hint": "Choisissez un salon, ou créez-en un ci-dessous.",
+    "guide": {
+      "hero": {
+        "title": "Faites venir les agents que vous utilisez déjà",
+        "body": "Claude Code ou Codex, app de bureau ou terminal."
+      },
+      "room": {
+        "title": "Créez un salon",
+        "body": "Le + à côté de Salons."
+      },
+      "agent": {
+        "title": "Ajoutez un agent",
+        "body": "Le + en haut, puis copiez l'invitation."
+      },
+      "invite": {
+        "title": "Collez-la à votre agent",
+        "body": "Il rejoint tout seul."
+      },
+      "mention": {
+        "title": "Mentionnez-le avec @",
+        "body": "Il répond ici."
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Saisie vocale",
+    "stop": "Arrêter et transcrire",
+    "downloading": "Téléchargement du modèle vocal… {percent} %",
+    "transcribing": "Transcription…",
+    "error_microphone": "PuPu ne peut pas utiliser le micro. Autorisez-le dans Réglages Système › Confidentialité et sécurité › Micro.",
+    "error_download": "Impossible de télécharger le modèle vocal. Vérifiez la connexion et réessayez.",
+    "error_generic": "La saisie vocale a échoué."
+  },
+  "local_file_link": {
+    "not_found": "Fichier introuvable : {path}",
+    "open_failed": "Impossible d'ouvrir ce fichier.",
+    "copy_failed": "Impossible de copier le chemin.",
+    "menu": {
+      "open": "Ouvrir",
+      "reveal_finder": "Afficher dans le Finder",
+      "reveal_explorer": "Afficher dans l'Explorateur",
+      "reveal_folder": "Afficher dans le dossier",
+      "copy_path": "Copier le chemin"
+    }
   }
 }

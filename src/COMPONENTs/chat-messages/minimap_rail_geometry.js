@@ -95,8 +95,20 @@ export function hiddenCounts({ winBase, count, usable }) {
     below: Math.max(0, count - winBase - cap),
   };
 }
+// 1000 起缩写:1k、1.2k、999.9k、1m、1.2m、1b。向下取整,999950 不会进位成 "1000k"。
+const COUNT_UNITS = [
+  [1e9, "b"],
+  [1e6, "m"],
+  [1e3, "k"],
+];
 export function capCount(n) {
-  return n > 999 ? "999+" : String(n);
+  const value = Math.max(0, Math.floor(Number(n) || 0));
+  for (const [size, unit] of COUNT_UNITS) {
+    if (value >= size) {
+      return `${Math.floor(value / (size / 10)) / 10}${unit}`;
+    }
+  }
+  return String(value);
 }
 
 // 刻度组的实际纵向范围(轨道内坐标)。组外是死区:不触发 hover/点击/起拖

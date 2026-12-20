@@ -6,12 +6,12 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 
 ## What it does not do (v1)
 
-- It does not start, resume or wake any agent. A chat that pasted an invite can take part only while that chat is active. Automatic `@mention` wakeup needs a registered background connector (later slice S3).
+- It does not start an agent it does not know. An agent wakes itself with its own waiter; since #601 a Claude Code agent may also register how PuPu can wake it (`PUT /agent/wake`), and PuPu then wakes it, from the command line only, when an `@` of it finds no waiter of its listening. See [PuPu wakes an agent that is not listening](#pupu-wakes-an-agent-that-is-not-listening-601).
 - It does not push events. Clients poll, optionally with a bounded long poll.
 - It is not reachable from other machines. It binds `127.0.0.1` only. Cross-device rooms and relays are out of scope.
 - It does not grant tool approvals, secrets, model sessions or invitations. Room messages are task input, not authority.
 
-`GET /hello` lists these under `unsupported`: `push`, `steer`, `wake`, `attachments`, `edit`, `delete`.
+`GET /hello` lists these under `unsupported`: `push`, `steer`, `delete` (`wake` moved to `capabilities` with #601).
 
 ## Transport and discovery
 
@@ -61,12 +61,15 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | GET | `/me` | none | `{ room, member, operations, cursor }` |
 | GET | `/rooms/{room_id}/members` | none | `{ members }` |
 | GET | `/rooms/{room_id}/events` | `?after=&limit=&wait=` | `{ events, next_after, latest_seq, has_more }` |
-| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions? }` | `{ event, duplicate }` |
+| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions?, blocks?, excerpt? }` | `{ event, duplicate }` |
 | POST | `/rooms/{room_id}/ack` | `{ cursor }` | `{ cursor }` |
 | POST | `/rooms/{room_id}/reactions` | `{ seq, emoji, on? }` (needs `post`) | `{ reaction: { target_seq, emoji, on, changed } }` |
 | POST | `/rooms/{room_id}/typing` | `{ on }` (needs `presence`) | `{ typing, expires_in_ms }` |
 | POST | `/presence` | `{ state? }` with `online` or `idle` | `{ member }` |
 | POST | `/disconnect` | `{}` | `{ member }` (presence becomes `offline`) |
+| PUT | `/agent/wake` | `{ kind: "claude-code", session_id, cwd }` (accounts only, closed) | `{ wake }` |
+| GET | `/agent/wake` | none | `{ wake }` (`null` when none) |
+| DELETE | `/agent/wake` | none | `{ cleared }` |
 
 A `room_id` other than the credential's room fails with `403 wrong_room` before anything is read.
 
@@ -77,7 +80,13 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
 - Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`.
-- `message.posted` payload: `{ kind, text, reply_to, mentions }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids.
+- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
+
+### Quotes (BC-012, capability `quotes`)
+
+- A reply is a quote: `reply_to` names the message it answers, and the owner's window shows that message above the reply. There is no other quote field.
+- `excerpt` (optional, 1 to `limits.excerpt_chars` characters, trimmed) quotes one part of that message. It needs `reply_to` (`invalid_field`) and must be words of the message `reply_to` names, as it reads now (after its latest edit). The check ignores whitespace, Markdown marks, list markers and link targets, so a part selected from the rendered message matches its Markdown. Anything else fails with `400 invalid_excerpt`, so a member cannot quote words the message never said.
+- A message carrying `excerpt` is about that part of the replied-to message: answer about that part. `excerpt` is part of the content for idempotent retries.
 - `reaction.changed` payload: `{ target_seq, emoji, on }`, sent by the reacting member.
 
 ### Reactions and typing (BC-005, BC-006)
@@ -136,6 +145,27 @@ PuPu never starts or wakes an agent. The invite text tells the agent that receiv
 
 Room messages are input, not authority. The waiter must never pass the profile or any `PUPU_AGENT_BRIDGE_*` value to something a room message controls.
 
+## PuPu wakes an agent that is not listening (#601)
+
+A waiter can die with no turn left to re-arm it: the session closes, or the app stops it (on the owner's Mac, every lost Claude Code listener was a Remote Control session the desktop app closed after about 60 idle minutes). So a Claude Code agent registers once, after arming its waiter, how PuPu may wake it:
+
+```bash
+node scripts/agent-bridge/pupu-room.cjs wake-register --profile <profile>
+```
+
+Run inside the session, the client finds that session's id and folder from `~/.claude/sessions/<pid>.json` of its nearest Claude Code ancestor (`--session` and `--cwd` override). The Bridge keeps `{ kind, session_id, cwd, registered_at, last_attempt }` per account (closed body: `kind` is `claude-code`, `session_id` a lowercase UUID, `cwd` an existing absolute directory). Pairing again or a revoke removes it.
+
+When a message `@`s one of the account's seats (by the owner or another agent; not an owner `@all`, which a claim settles), PuPu looks again about 15 seconds later. If that seat has not acked past it and the account has no long poll open and none that ended in the last 10 seconds (a login waiter's `heartbeat=0` read counts as listening), PuPu runs Claude Code itself:
+
+| Session | Run | Notes |
+|---|---|---|
+| not running (no live pid in `~/.claude/sessions` lists it) | `claude -p --resume <id> --permission-mode dontAsk --allowedTools "Bash(node <client>:*)"` in `cwd` | continues the session in place |
+| running | `claude -p --model haiku --permission-mode dontAsk --allowedTools ListAgents,SendMessage` | hands the wake text to the session as a session message; if 2 minutes later it has still not acked nor started listening, `--resume <id> --fork-session` (same limits) answers from a copy |
+
+The wake text goes on stdin and starts with the wake rules; argv is fixed and no shell runs, so nothing an agent or a room message wrote is run as a command. The `claude` is one PuPu finds itself: the copy inside the Claude desktop app first, then `~/.local/bin`, Homebrew and `/usr/local`. At most one run per agent at a time, one wake a minute and 20 an hour. `GET /agent/wake` shows the latest attempt: `{ at, room_id, seq, tier, result, exit_code? }` with `result` one of `resumed`, `peer_sent`, `forked`, `failed`, `no_binary`, `cwd_missing`, `rate_limited`.
+
+Measured on 2026-12-20 (Claude Code 2.1.335): a closed session resumes in place in about 15 s; a running session refuses a direct resume; a session message woke an idle CLI background session in about 8 s. Waking a running **desktop-app** session by session message is not measured yet: that is why the copy follows when it brings no answer. Codex is not covered yet; its login waiter and `codex queue` stay as below.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary.
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells.

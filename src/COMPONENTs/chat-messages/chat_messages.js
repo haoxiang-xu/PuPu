@@ -1,4 +1,12 @@
-import { memo, useContext, useId, useMemo, useRef } from "react";
+import {
+  memo,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import ChatBubble from "../chat-bubble/chat_bubble";
 import CharacterChatBubble from "../chat-bubble/character_chat_bubble";
 import { ConfigContext } from "../../CONTAINERs/config/context";
@@ -6,10 +14,29 @@ import MessageMinimap, { MINIMAP_STACK_WIDTH } from "./components/message_minima
 import { useMessageWindowScroll } from "./hooks/use_message_window_scroll";
 import { StreamingMessageStoreContext } from "../chat-bubble/components/streaming_message_store_context";
 import { useSendMorph } from "./send_morph/use_send_morph";
+import {
+  clearMessageFocus,
+  flashMessageNode,
+  useMessageFocusRequest,
+} from "../../SERVICEs/message_focus";
+import {
+  resolveChatOpenLanding,
+  useChatOpenLanding,
+} from "../../SERVICEs/chat_open_landing";
+import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 
 const EMPTY_CONFIRMATION_STATE = Object.freeze({});
 
 const MESSAGE_COLUMN_WIDTH = 680;
+/* A chat opened from a search result first settles where it opens (its
+   last messages, then the idle expansion of the window); the landing waits
+   that long so it is not undone. */
+const FOCUS_SETTLE_MS = 320;
+/* #597: an opening whose messages have not arrived by then is not landed
+   later — a list that fills afterwards is a new message, not the opening. */
+const OPEN_LANDING_STALE_MS = 2000;
+const FOCUS_FLASH_FRAMES = 90;
 /* 20px, or what keeps the column off the minimap when the host is too
    narrow for the centred column to clear it (percent: the host's width). */
 const COLUMN_RIGHT_PADDING = `max(20px, calc(${MINIMAP_STACK_WIDTH + 8}px - max(0px, (100% - ${MESSAGE_COLUMN_WIDTH}px) / 2)))`;
@@ -78,6 +105,123 @@ const ChatMessages = ({
     bottom_viewport_inset: safeBottomViewportInset,
     max_mounted_count: maxMountedCount,
   });
+
+  /* #592: a search result opened this chat at one message. Once that
+     message is in the list, bring it to the middle of the view and flash it
+     once. */
+  const focusRequest = useMessageFocusRequest();
+  const reducedMotion = useReducedMotion();
+  const chatOpenedAtRef = useRef({ chatId, at: Date.now() });
+  if (chatOpenedAtRef.current.chatId !== chatId) {
+    chatOpenedAtRef.current = { chatId, at: Date.now() };
+  }
+  /* The landing runs on timers of its own: a list that changes meanwhile
+     (the chat loading, a stream) must not cancel it. */
+  const focusLatestRef = useRef(null);
+  focusLatestRef.current = { messages, scrollToMessageIndex, isDark, reducedMotion };
+  const focusHandledRef = useRef(0);
+  const focusTimersRef = useRef({ timer: 0, frame: 0 });
+  useEffect(() => {
+    const timers = focusTimersRef.current;
+    return () => {
+      clearTimeout(timers.timer);
+      cancelAnimationFrame(timers.frame);
+    };
+  }, []);
+  useEffect(() => {
+    const request = focusRequest;
+    if (request?.scope !== "chat" || request.chatId !== chatId) return;
+    if (request.nonce === focusHandledRef.current) return;
+    const findIndex = (list) => list.findIndex((message) => message?.id === request.messageId);
+    if (findIndex(messages) < 0) return; // not loaded yet: wait for the list
+    focusHandledRef.current = request.nonce;
+    const timers = focusTimersRef.current;
+    clearTimeout(timers.timer);
+    cancelAnimationFrame(timers.frame);
+    const wait = Math.max(0, FOCUS_SETTLE_MS - (Date.now() - chatOpenedAtRef.current.at));
+    timers.timer = setTimeout(() => {
+      clearMessageFocus(request.nonce);
+      const latest = focusLatestRef.current;
+      const index = findIndex(latest.messages);
+      if (index < 0) return;
+      latest.scrollToMessageIndex(index, "auto", { align: "center" });
+      if (latest.reducedMotion) return;
+      let frames = 0;
+      const flash = () => {
+        const host = messagesRef.current;
+        const node = host
+          ? Array.from(host.querySelectorAll("[data-message-id]")).find(
+              (el) => el.getAttribute("data-message-id") === request.messageId,
+            )
+          : null;
+        if (node) {
+          flashMessageNode(node, { isDark: latest.isDark, radius: DETAIL_RADIUS });
+        } else if ((frames += 1) < FOCUS_FLASH_FRAMES) {
+          timers.frame = requestAnimationFrame(flash);
+        }
+      };
+      timers.frame = requestAnimationFrame(flash);
+    }, wait);
+  }, [focusRequest, chatId, messages, messagesRef]);
+
+  /* #597: opening a chat lands with its first unread message at the top
+     of the view, or the start of its last message when nothing was unread
+     (a short last message: the bottom, as before). A search result for this
+     chat (above) wins; a chat that is still streaming keeps following the
+     bottom. The unread part stays marked on the minimap while the chat is
+     open. */
+  const openLanding = useChatOpenLanding(chatId);
+  const [unreadMark, setUnreadMark] = useState(null);
+  const landingHandledRef = useRef(0);
+  const landingTimerRef = useRef(0);
+  useEffect(() => () => clearTimeout(landingTimerRef.current), []);
+  useEffect(() => {
+    clearTimeout(landingTimerRef.current);
+  }, [chatId]);
+  useEffect(() => {
+    const landing = openLanding;
+    if (!landing || landing.chatId !== chatId) return;
+    if (landing.nonce === landingHandledRef.current) return;
+    if (messages.length === 0) {
+      if (Date.now() - landing.at > OPEN_LANDING_STALE_MS) {
+        landingHandledRef.current = landing.nonce;
+      }
+      return; // not loaded yet: wait for the list
+    }
+    landingHandledRef.current = landing.nonce;
+    if (Date.now() - landing.at > OPEN_LANDING_STALE_MS) return;
+    const { landIndex, unreadStartIndex } = resolveChatOpenLanding(
+      messages,
+      landing,
+    );
+    setUnreadMark(
+      unreadStartIndex >= 0
+        ? {
+            chatId,
+            startId: messages[unreadStartIndex]?.id,
+            endId: messages[messages.length - 1]?.id,
+          }
+        : null,
+    );
+    if (landIndex < 0 || isStreaming) return;
+    if (focusRequest?.scope === "chat" && focusRequest.chatId === chatId) return;
+    const landId = messages[landIndex]?.id;
+    clearTimeout(landingTimerRef.current);
+    const wait = Math.max(0, FOCUS_SETTLE_MS - (Date.now() - chatOpenedAtRef.current.at));
+    landingTimerRef.current = setTimeout(() => {
+      const latest = focusLatestRef.current;
+      const index = latest.messages.findIndex((message) => message?.id === landId);
+      if (index < 0) return;
+      latest.scrollToMessageIndex(index, "auto", { align: "top" });
+    }, wait);
+  }, [openLanding, chatId, messages, isStreaming, focusRequest]);
+  const unreadRange = useMemo(() => {
+    if (!unreadMark || unreadMark.chatId !== chatId) return null;
+    const start = messages.findIndex((message) => message?.id === unreadMark.startId);
+    if (start < 0) return null;
+    const end = messages.findIndex((message) => message?.id === unreadMark.endId);
+    return { start, end: end >= start ? end : messages.length - 1 };
+  }, [unreadMark, chatId, messages]);
 
   /* #561: the composer → bubble send morph glides this column with a
      transform; it never touches the scroll state above. */
@@ -360,6 +504,8 @@ const ChatMessages = ({
         bottomViewportInset={safeBottomViewportInset}
         isDark={isDark}
         isStreaming={isStreaming}
+        unreadStartIndex={unreadRange ? unreadRange.start : -1}
+        unreadEndIndex={unreadRange ? unreadRange.end : -1}
       />
     </div>
   );

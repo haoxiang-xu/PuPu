@@ -76,6 +76,54 @@ describe("Markdown untrusted output boundary", () => {
     expectPassiveMarkup(container);
   });
 
+  test("a link to a local file is passive data, never an href", () => {
+    const Link = jest.fn(({ children, ...props }) => <a {...props}>{children}</a>);
+    const source = [
+      "[pdf](/Users/red/Desktop/report.pdf)",
+      "[url](file:///Users/red/My%20Docs/page.html)",
+      "[win](C:/Users/red/report.pdf)",
+      "[home](~/notes.md)",
+      "[rel](out/chart.png)",
+      "[web](https://example.com/a)",
+      "[mail](mailto:a@example.com)",
+      "[frag](#top)",
+      "[share](//server/share/a.pdf)",
+      '<a href="file:///private/run.command">raw</a>',
+      "[js](javascript:alert(1))",
+    ].join(" ");
+    const { container } = render(view(source, { components: { a: Link } }));
+    expectPassiveMarkup(container);
+    const seen = Link.mock.calls.map(([props]) => [
+      props.children.join(""),
+      props.href ?? null,
+      props["data-local-href"] ?? null,
+    ]);
+    expect(seen).toEqual([
+      ["pdf", null, "/Users/red/Desktop/report.pdf"],
+      ["url", null, "file:///Users/red/My%20Docs/page.html"],
+      ["win", null, "C:/Users/red/report.pdf"],
+      ["home", null, "~/notes.md"],
+      ["rel", null, "out/chart.png"],
+      ["web", "https://example.com/a", null],
+      ["mail", "mailto:a@example.com", null],
+      ["frag", "#top", null],
+      ["share", "//server/share/a.pdf", null],
+      ["raw", null, "file:///private/run.command"],
+    ]);
+  });
+
+  test("local file links stay passive without a custom link component", () => {
+    const { container } = render(view("[pdf](/Users/red/report.pdf) [url](file:///tmp/a.html)"));
+    expectPassiveMarkup(container);
+    expect([...container.querySelectorAll("a")].map((a) => [
+      a.getAttribute("href"),
+      a.getAttribute("data-local-href"),
+    ])).toEqual([
+      [null, "/Users/red/report.pdf"],
+      [null, "file:///tmp/a.html"],
+    ]);
+  });
+
   test("table-header and document-title inputs cannot create active markup", () => {
     const source =
       '---\ntitle: </title><iframe srcdoc="payload"></iframe>\n---\n\n' +

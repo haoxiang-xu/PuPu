@@ -8,6 +8,7 @@
 
 const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
+const { createWakeService } = require("./wake_service");
 const { SKILL_VERSION, WAKE_RULES } = require("./agent_skill");
 const { RoomError, invalid } = require("./errors");
 const v = require("./validate");
@@ -32,13 +33,14 @@ const unavailable = (cause) =>
     503,
   );
 
-const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = {}) => {
+const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wakeDeps } = {}) => {
   if (!app || !fs || !path || !sqlite || !http) {
     throw new Error("createRoomService: missing dependencies");
   }
 
   let store = null;
   let bridge = null;
+  let waker = null;
   let initError = null;
 
   const discoveryPath = () =>
@@ -68,7 +70,22 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
     const preferredPort = Number(s.getMeta("bridge_port")) || 0;
     const result = await bridge.start({ preferredPort });
     s.setMeta("bridge_port", result.port);
+    // PuPu wakes an @-ed agent whose waiter is not listening (#601), only
+    // while the Bridge it would answer through is up.
+    if (!waker) {
+      waker = createWakeService({
+        store: s,
+        isListening: bridge.isListening,
+        referenceClientPath,
+        ...(wakeDeps || {}),
+      });
+    }
+    waker.start();
     return result;
+  };
+
+  const stopWaker = () => {
+    if (waker) waker.stop();
   };
 
   // Never throws: a broken rooms.db degrades rooms only, not the chat app.
@@ -79,6 +96,12 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
         sqlite,
         now,
       });
+      // Files uploaded and never sent (#588) do not pile up.
+      try {
+        store.pruneStagedFiles();
+      } catch (error) {
+        console.warn("[room] staged file cleanup failed:", error?.code || error?.message);
+      }
       if (store.getMeta("bridge_enabled") === "1") {
         await startBridge();
       }
@@ -92,6 +115,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
   // long-pollers, removes the discovery file and closes the listener in its
   // synchronous prefix; the store is closed immediately after.
   const close = () => {
+    stopWaker();
     if (bridge) {
       bridge.stop().catch(() => {
         // Quit must proceed.
@@ -123,6 +147,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
     if (enabled) {
       await startBridge();
     } else if (bridge) {
+      stopWaker();
       await bridge.stop();
     }
     return bridgeStatus();
@@ -189,9 +214,16 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
       "  before you paired are yours: answer them, saying you just joined.",
       "  Say that only in those replies, never in later ones.",
       `  Every wake text starts with: ${WAKE_RULES}`,
+      "  Claude Code: once the waiter is armed, also run, inside this session,",
+      `    ${client} wake-register --profile ${profile}`,
+      "  so PuPu can wake this session itself if the waiter dies or the session",
+      "  closes (skill section 2). Tell the user in STEP 5 that PuPu may then",
+      "  continue this session on its own to answer an @, limited to the room",
+      "  client.",
       "",
-      "STEP 4  Ask the user the skill's section 6 question (come back after a",
-      "restart?) and report the answer:",
+      "STEP 4  Unless you ran wake-register, ask the user the skill's section 6",
+      "question (come back after a restart?) and report the answer (declined",
+      "if you registered):",
       `  ${client} onboard --profile ${profile} --step login_item --choice installed|declined`,
       "Install the login waiter only on a yes, as section 6 says.",
       "",
@@ -361,6 +393,21 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
       // The renderer always posts as the owner; it cannot choose a sender.
       return s.postMessage(room.room_id, room.owner_member_id, p.message);
     },
+    /* A file for the owner's next message (#588, BC-014): uploaded first,
+       then named in postMessage's attachments. Always as the owner. */
+    uploadFile: (payload) => {
+      const p = envelope(payload, ["room_id", "file"], ["room_id", "file"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return { file: s.uploadFile(room.room_id, room.owner_member_id, p.file) };
+    },
+    // Taking a file back out of the draft before it is sent.
+    discardFile: (payload) => {
+      const p = envelope(payload, ["room_id", "file_id"], ["room_id", "file_id"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return s.discardFile(room.room_id, room.owner_member_id, p.file_id);
+    },
     // The owner's emoji on a message. Like postMessage, always as the owner.
     react: (payload) => {
       const p = envelope(payload, ["room_id", "reaction"], ["room_id", "reaction"]);
@@ -378,6 +425,14 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs } = 
       return requireStore().readEvents(p.room_id, {
         after: p.after ?? 0,
         limit: p.limit ?? v.LIMITS.PAGE_EVENTS,
+      });
+    },
+    /* #592: { query, limit? } -> { hits, truncated }, read-only. */
+    searchMessages: (payload) => {
+      const p = envelope(payload, ["query", "limit"], ["query"]);
+      return requireStore().searchMessages({
+        query: p.query,
+        ...(p.limit === undefined ? {} : { limit: p.limit }),
       });
     },
     getBridgeStatus: (payload) => {

@@ -59,9 +59,40 @@ const pendingEvents = (pending, events, members) => {
       sender_member_id: owner.member_id,
       client_message_id: p.clientMessageId,
       created_at: p.createdAt,
-      payload: { kind: "message", text: p.text, mentions: p.mentions || [] },
+      payload: {
+        kind: "message",
+        text: p.text,
+        mentions: p.mentions || [],
+        reply_to: Number.isInteger(p.replyTo) ? p.replyTo : null,
+        ...(p.excerpt ? { excerpt: p.excerpt } : {}),
+        ...(Array.isArray(p.quotes) && p.quotes.length ? { quotes: p.quotes } : {}),
+        ...(Number.isInteger(p.threadRoot) ? { thread_root: p.threadRoot } : {}),
+        ...(Array.isArray(p.attachments) && p.attachments.length ? { attachments: p.attachments } : {}),
+      },
     }))
     .filter((e) => !logged.has(messageKey(e)));
+};
+
+/* Every message of the log as it reads now (its latest edit), by seq,
+   wherever it lives (room or thread): what a quote card shows (#593). */
+const messagesBySeq = (events) => {
+  const bySeq = new Map();
+  for (const event of events) {
+    const p = event?.payload || {};
+    if (event?.type === "message.posted" && Number.isInteger(event.seq)) {
+      bySeq.set(event.seq, {
+        senderId: event.sender_member_id,
+        text: String(p.text ?? ""),
+        threadRoot: Number.isInteger(p.thread_root) ? p.thread_root : null,
+      });
+    } else if (event?.type === "message.edited" && typeof p.text === "string") {
+      const target = bySeq.get(p.target_seq);
+      if (target && target.senderId === event.sender_member_id) {
+        bySeq.set(p.target_seq, { ...target, text: p.text });
+      }
+    }
+  }
+  return bySeq;
 };
 
 export const buildTranscript = ({
@@ -69,6 +100,9 @@ export const buildTranscript = ({
   pending = [],
   members = [],
   t = (k) => k,
+  /* The whole log, when events is only part of it (a thread): quotes may
+     point anywhere in the room. */
+  quoteEvents = events,
 }) => {
   const names = buildNameIndex(members, events);
   const byId = Object.fromEntries(members.map((m) => [m.member_id, m]));
@@ -106,6 +140,25 @@ export const buildTranscript = ({
     }
     if (event.type === "message.posted") {
       const senderId = event.sender_member_id;
+      /* A reply in a thread (thread_root) takes no row of the room's own:
+         its root counts it, and the thread panel draws it. A root the log
+         does not hold leaves it in the room, so nothing is lost. */
+      const rootAt = Number.isInteger(p.thread_root) ? indexBySeq.get(p.thread_root) : undefined;
+      if (rootAt !== undefined) {
+        const root = items[rootAt];
+        const prior = root.thread || { count: 0, lastAt: null, participantIds: [] };
+        items[rootAt] = {
+          ...root,
+          thread: {
+            count: prior.count + 1,
+            lastAt: event.created_at,
+            participantIds: prior.participantIds.includes(senderId)
+              ? prior.participantIds
+              : [...prior.participantIds, senderId],
+          },
+        };
+        continue;
+      }
       const grouped =
         previous &&
         previous.type === "message" &&
@@ -127,10 +180,27 @@ export const buildTranscript = ({
         mentions: Array.isArray(p.mentions) ? p.mentions : [],
         mentionNames: (Array.isArray(p.mentions) ? p.mentions : []).map(nameOf),
         replyTo: Number.isInteger(p.reply_to) ? p.reply_to : null,
+        /* The part of the replied-to message the sender picked, if any. */
+        excerpt: typeof p.excerpt === "string" && p.excerpt.trim() ? p.excerpt.trim() : null,
+        /* What the row shows of the message it answers, filled in below
+           once every edit has landed. Flat, so an unchanged row keeps its
+           object between rebuilds. */
+        quoteSeq: null,
+        quoteName: null,
+        quoteText: null,
+        quoteShown: false,
+        /* The other messages it quotes besides its reply (#593), as
+           [{ seq, name, text, excerpt, threadRoot }], filled in below.
+           Always shown: a sender adds one only to point at it. */
+        quotes: [],
         /* Live blocks (progress, checklist) under the text, as sent. */
         blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+        /* Files sent with the message (#588): name, size, mime, path. */
+        attachments: Array.isArray(p.attachments) && p.attachments.length ? p.attachments : null,
         edited: false,
         editedAt: null,
+        /* Replies in this message's thread: { count, lastAt, participantIds }. */
+        thread: null,
         /* The reader is the owner: an @ of them needs no "@Name" in front. */
         quietNames: ownerId ? [nameOf(ownerId)] : [],
         createdAt: event.created_at,
@@ -165,7 +235,97 @@ export const buildTranscript = ({
     });
     previous = null;
   }
+  const quoted = quoteEvents.length ? messagesBySeq(quoteEvents) : new Map();
+  const rawQuotes = new Map();
+  for (const event of [...quoteEvents, ...pendingEvents(pending, events, members)]) {
+    const q = event?.payload?.quotes;
+    if (event?.type === "message.posted" && Array.isArray(q) && q.length) rawQuotes.set(messageKey(event), q);
+  }
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    const asked = item.type === "message" ? rawQuotes.get(item.key) : null;
+    if (asked) {
+      const quotes = [];
+      for (const q of asked) {
+        const target = Number.isInteger(q?.seq) ? quoted.get(q.seq) : null;
+        // One the log does not hold (yet) is left out, as a reply's is.
+        if (!target) continue;
+        const excerpt = typeof q.excerpt === "string" && q.excerpt.trim() ? q.excerpt.trim() : null;
+        quotes.push({
+          seq: q.seq,
+          name: byId[target.senderId]?.role === "owner" ? t("rooms.quote.you") : nameOf(target.senderId),
+          text: excerpt || target.text,
+          excerpt: Boolean(excerpt),
+          threadRoot: target.threadRoot,
+        });
+      }
+      if (quotes.length) items[index] = { ...item, quotes };
+    }
+  }
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (item.type !== "message" || item.replyTo == null) continue;
+    const at = indexBySeq.get(item.replyTo);
+    const target = at === undefined ? null : items[at];
+    if (!target || target.type !== "message" || at >= index) continue;
+    items[index] = {
+      ...item,
+      quoteSeq: target.seq,
+      quoteName: target.isOwner ? t("rooms.quote.you") : target.senderName,
+      quoteText: item.excerpt || target.text,
+      quoteShown: quoteIsShown(items, at, index),
+    };
+  }
   return items;
+};
+
+/* Rows between an answer and what it answers before the link is drawn. */
+export const QUOTE_NEAR_ROWS = 3;
+
+/* Whether a reply shows what it answers. Agents answer with reply_to as a
+   matter of protocol, so most of their messages reply to something; one
+   that answers the latest message of its sender, a few rows up, needs no
+   card: the reader sees what it answers. The owner's own replies, and
+   any reply that picked a part of the message, always show it. */
+export const quoteIsShown = (items, at, index) => {
+  const item = items[index];
+  const target = items[at];
+  if (item.isOwner || item.excerpt) return true;
+  let rows = 0;
+  for (let i = at + 1; i < index; i += 1) {
+    const row = items[i];
+    if (row.type !== "message") continue;
+    if (row.senderId === target.senderId) return true;
+    rows += 1;
+  }
+  return rows > QUOTE_NEAR_ROWS;
+};
+
+/* One thread as the thread panel draws it: its root, then the replies
+   under it, built by the same rules as the room (edits, grouping, the
+   owner's pending sends), so a row in a thread looks like a row in the
+   room. */
+export const buildThread = ({ rootSeq, events = [], pending = [], members = [], t = (k) => k }) => {
+  if (!Number.isInteger(rootSeq)) return [];
+  const inThread = new Set([rootSeq]);
+  const picked = [];
+  for (const event of events) {
+    const p = event?.payload || {};
+    const isRoot = event?.seq === rootSeq && !Number.isInteger(p.thread_root);
+    if (event?.type === "message.posted" && (isRoot || p.thread_root === rootSeq)) {
+      inThread.add(event.seq);
+      const { thread_root: _root, ...rest } = p;
+      picked.push({ ...event, payload: rest });
+    } else if (event?.type === "message.edited" && inThread.has(p.target_seq)) {
+      picked.push(event);
+    }
+  }
+  if (!picked.length || picked[0].seq !== rootSeq) return [];
+  const threadPending = pending
+    .filter((p) => p.threadRoot === rootSeq)
+    .map(({ threadRoot: _root, ...rest }) => rest);
+  const items = buildTranscript({ events: picked, pending: threadPending, members, t, quoteEvents: events });
+  return items.map((item, i) => (i === 0 ? { ...item, grouped: false, isRoot: true } : item));
 };
 
 /* Mentions in a draft: each active member other than the owner whose

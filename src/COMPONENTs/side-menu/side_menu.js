@@ -43,7 +43,9 @@ import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallbac
 import { SettingsModal } from "../settings/settings_modal";
 import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
-import PanelResizeHandle from "../agents/pages/recipes_page/panel_resize_handle";
+import PanelResizeHandle, {
+  RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
+} from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
@@ -76,6 +78,8 @@ import {
   buildRoomExplorer,
   roomNodeId,
 } from "./side_menu_rooms";
+import SideMenuMessageResults from "./side_menu_message_results";
+import { requestMessageFocus } from "../../SERVICEs/message_focus";
 
 /* eslint-disable import/first -- dynamic import() inside lazy() is not a static import */
 const MemoryInspectModal = lazy(() =>
@@ -238,6 +242,30 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
       ) : null}
     </div>
   );
+};
+
+/* Each pane is one long strip that scrolls as a whole: its nav rows,
+   section titles and lists move together, and nothing in it holds a height
+   of its own with the rest clipped. The column fills at least the pane, so
+   the last list can grow into the space under it. */
+const PANE_STYLE = {
+  width: "33.3333%",
+  height: "100%",
+  flexShrink: 0,
+  boxSizing: "border-box",
+  padding: "0 12px",
+  overflowX: "hidden",
+  overflowY: "auto",
+  transition: "visibility 0.32s",
+};
+/* The side menu's resize handle owns its right-hand 12px strip, so a
+   pane's overlay thumb runs in the column just left of it (over the rows'
+   right edge, clear of their text), never on top of the handle's pill. */
+const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
+const PANE_COLUMN_STYLE = {
+  display: "flex",
+  flexDirection: "column",
+  minHeight: "100%",
 };
 
 const SideMenu = () => {
@@ -746,6 +774,52 @@ const SideMenu = () => {
     [explorerData, searchQuery],
   );
 
+  /* Message search (#592): what a hit says about where it is, and picking
+     it opens that chat or room at the message. A hit whose chat or room is
+     gone says null and is left out. */
+  const chatsByIdRef = useRef(null);
+  chatsByIdRef.current = chatStore?.chatsById || {};
+  const chatNodesByIdRef = useRef(null);
+  chatNodesByIdRef.current = chatStore?.tree?.nodesById || {};
+  const describeChatHit = useCallback((hit) => {
+    const chat = chatsByIdRef.current[hit.chatId];
+    return chat ? String(chat.title || "") : null;
+  }, []);
+  const handlePickChatHit = useCallback(
+    (hit) => {
+      const node = Object.values(chatNodesByIdRef.current).find(
+        (entry) => entry?.entity === "chat" && entry.chatId === hit.chatId,
+      );
+      if (!node) return;
+      requestMessageFocus({ scope: "chat", chatId: hit.chatId, messageId: hit.messageId });
+      handleSelectNode(node.id);
+    },
+    [handleSelectNode],
+  );
+  const roomsByIdRef = useRef(null);
+  roomsByIdRef.current = new Map(roomsState.rooms.map((room) => [room.room_id, room]));
+  const describeRoomHit = useCallback(
+    (hit) => {
+      const room = roomsByIdRef.current.get(hit.room_id);
+      if (!room) return null;
+      const sender =
+        hit.sender_member_id && hit.sender_member_id === room.owner_member_id
+          ? t("rooms.quote.you")
+          : hit.sender_name;
+      return sender ? `${room.name} · ${sender}` : room.name;
+    },
+    [t],
+  );
+  const handlePickRoomHit = useCallback((hit) => {
+    requestMessageFocus({
+      scope: "room",
+      roomId: hit.room_id,
+      seq: hit.seq,
+      threadRoot: hit.thread_root,
+    });
+    openRoom(hit.room_id);
+  }, []);
+
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: Z.APP_CHROME_TOP, pointerEvents: "none" }}>
       <Button
@@ -935,18 +1009,15 @@ const SideMenu = () => {
         >
           <div
             aria-hidden={inAgents || inTeams ? true : undefined}
+            data-testid="side-menu-chat-pane"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 0,
+              ...PANE_STYLE,
               visibility: inAgents || inTeams ? "hidden" : "visible",
-              transition: "visibility 0.32s",
             }}
           >
+            <div style={PANE_COLUMN_STYLE}>
             <Button
               prefix_icon="pentagon"
               label={t("side_menu.models")}
@@ -1045,13 +1116,13 @@ const SideMenu = () => {
                 onClick={handleNewMenu}
               />
             </div>
+            {/* No scroll of its own: the pane scrolls, buttons and list
+                together. It grows into the space left under a short list,
+                so a right-click or a drop there still lands on it. */}
             <div
-              className="scrollable"
+              data-testid="side-menu-chat-list"
               style={{
-                flex: 1,
-                minHeight: 0,
-                overflow: "auto",
-                borderRadius: 6,
+                flex: "1 0 auto",
                 WebkitAppRegion: "no-drag",
               }}
               onContextMenu={handleBackgroundContextMenu}
@@ -1087,21 +1158,28 @@ const SideMenu = () => {
                   }
                 />
               )}
+              <SideMenuMessageResults
+                theme={theme}
+                isDark={isDark}
+                t={t}
+                kind="chat"
+                query={inAgents || inTeams ? "" : searchQuery}
+                describeHit={describeChatHit}
+                onPick={handlePickChatHit}
+                relativeNow={relativeNow}
+              />
+            </div>
             </div>
           </div>
 
           <div
             aria-hidden={inAgents ? undefined : true}
+            data-testid="side-menu-agents-pane"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              minHeight: 0,
+              ...PANE_STYLE,
               visibility: inAgents ? "visible" : "hidden",
-              transition: "visibility 0.32s",
             }}
           >
             {/* The agent list renders here (search, "‹ Chats", actions,
@@ -1109,28 +1187,18 @@ const SideMenu = () => {
             <div
               ref={setAgentsSidebarSlot}
               data-testid="side-menu-agents-slot"
-              style={{
-                flex: 1,
-                minHeight: 0,
-                display: "flex",
-                flexDirection: "column",
-                WebkitAppRegion: "no-drag",
-              }}
+              style={{ ...PANE_COLUMN_STYLE, WebkitAppRegion: "no-drag" }}
             />
           </div>
 
           <div
             aria-hidden={inTeams ? undefined : true}
+            data-testid="side-menu-teams-scroll"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
-              width: "33.3333%",
-              height: "100%",
-              boxSizing: "border-box",
-              padding: "0 12px",
-              display: "flex",
-              flexDirection: "column",
-              minHeight: 0,
+              ...PANE_STYLE,
               visibility: inTeams ? "visible" : "hidden",
-              transition: "visibility 0.32s",
             }}
           >
             <SideMenuTeamsPane
@@ -1146,6 +1214,20 @@ const SideMenu = () => {
               agents={teamsAccounts.agents}
               contextMenuNodeId={contextMenu.visible ? contextMenu.node?.id : undefined}
               onNewRoom={handleNewRoom}
+              messageResults={
+                roomsState.available ? (
+                  <SideMenuMessageResults
+                    theme={theme}
+                    isDark={isDark}
+                    t={t}
+                    kind="room"
+                    query={inTeams ? teamsQuery : ""}
+                    describeHit={describeRoomHit}
+                    onPick={handlePickRoomHit}
+                    relativeNow={relativeNow}
+                  />
+                ) : null
+              }
             />
           </div>
         </div>
