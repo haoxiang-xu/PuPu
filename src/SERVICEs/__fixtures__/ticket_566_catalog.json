@@ -1,0 +1,347 @@
+{
+  "openai:gpt-6.2-astra": {
+    "catalog": {
+      "active": {
+        "capabilities": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "model": "gpt-6.2-astra",
+        "model_id": "openai:gpt-6.2-astra",
+        "provider": "openai"
+      },
+      "embedding_providers": {},
+      "model_capabilities": {
+        "openai:gpt-6.2-astra": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      },
+      "providers": {
+        "openai": [
+          "gpt-6.2-astra"
+        ]
+      }
+    },
+    "payloads": {
+      "high": {
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "invalid": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "low": {
+        "reasoning": {
+          "effort": "low"
+        }
+      },
+      "max": {
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "medium": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "minimal": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "none": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "xhigh": {
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    }
+  },
+  "openai:gpt-6.2-sol": {
+    "catalog": {
+      "active": {
+        "capabilities": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "model": "gpt-6.2-sol",
+        "model_id": "openai:gpt-6.2-sol",
+        "provider": "openai"
+      },
+      "embedding_providers": {},
+      "model_capabilities": {
+        "openai:gpt-6.2-sol": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      },
+      "providers": {
+        "openai": [
+          "gpt-6.2-sol"
+        ]
+      }
+    },
+    "payloads": {
+      "high": {
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "invalid": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "low": {
+        "reasoning": {
+          "effort": "low"
+        }
+      },
+      "max": {
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "medium": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "minimal": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "none": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "xhigh": {
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    }
+  },
+  "openai:gpt-6.3-astra": {
+    "catalog": {
+      "active": {
+        "capabilities": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        },
+        "model": "gpt-6.3-astra",
+        "model_id": "openai:gpt-6.3-astra",
+        "provider": "openai"
+      },
+      "embedding_providers": {},
+      "model_capabilities": {
+        "openai:gpt-6.3-astra": {
+          "computer_use": {
+            "mode": "unsupported",
+            "protocol": "",
+            "reason": "unsupported_model",
+            "stability": "stable",
+            "supported": false
+          },
+          "default_reasoning_effort": "medium",
+          "input_modalities": [
+            "text",
+            "image"
+          ],
+          "input_source_types": {
+            "image": [
+              "url",
+              "base64"
+            ]
+          },
+          "max_context_window_tokens": 1050000,
+          "reasoning_efforts": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      },
+      "providers": {
+        "openai": [
+          "gpt-6.3-astra"
+        ]
+      }
+    },
+    "payloads": {
+      "high": {
+        "reasoning": {
+          "effort": "high"
+        }
+      },
+      "invalid": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "low": {
+        "reasoning": {
+          "effort": "low"
+        }
+      },
+      "max": {
+        "reasoning": {
+          "effort": "max"
+        }
+      },
+      "medium": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "minimal": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "none": {
+        "reasoning": {
+          "effort": "medium"
+        }
+      },
+      "xhigh": {
+        "reasoning": {
+          "effort": "xhigh"
+        }
+      }
+    }
+  }
+}

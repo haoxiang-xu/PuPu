@@ -662,6 +662,46 @@ class ModelsCatalogRouteTests(unittest.TestCase):
             "message or attachments is required",
         )
 
+    def test_chat_stream_v2_rejects_non_string_message(self) -> None:
+        with mock.patch.object(miso_routes, "stream_chat_events") as stream_mock:
+            for message in (None, 12345, ["hello"]):
+                with self.subTest(message=message):
+                    response = self.client.post(
+                        "/chat/stream/v2",
+                        json={"message": message},
+                    )
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(
+                        response.get_json()["error"]["code"], "invalid_request"
+                    )
+        stream_mock.assert_not_called()
+
+    def test_chat_stream_v2_drops_client_private_options(self) -> None:
+        with mock.patch.object(
+            miso_routes,
+            "stream_chat_events",
+            return_value=iter(
+                [{"type": "final_message", "run_id": "run-1", "iteration": 0, "content": "hello"}]
+            ),
+        ) as stream_mock:
+            response = self.client.post(
+                "/chat/stream/v2",
+                json={
+                    "message": "hello",
+                    "options": {
+                        "modelId": "openai:gpt-5",
+                        "_recipe_subagent_run": True,
+                        "_memory_v2_requested": True,
+                        "_memory_v2_owner_chat_id": "other-chat",
+                    },
+                },
+            )
+            response.get_data(as_text=True)
+
+        self.assertEqual(response.status_code, 200)
+        options = stream_mock.call_args.kwargs["options"]
+        self.assertEqual(options, {"modelId": "openai:gpt-5"})
+
     def test_chat_stream_v2_accepts_system_prompt_v2_options(self) -> None:
         with mock.patch.object(
             miso_routes,

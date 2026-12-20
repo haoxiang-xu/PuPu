@@ -1,0 +1,18 @@
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_catalog_and_efforts_match_renderer_fixture
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-astra-low]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-astra-medium]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-astra-high]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-astra-xhigh]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-astra-max]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-sol-low]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-sol-medium]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-sol-high]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-sol-xhigh]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.2-sol-max]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.3-astra-low]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.3-astra-medium]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.3-astra-high]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.3-astra-xhigh]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_real_host_effort_producer_reaches_strict_sdk_transport[gpt-6.3-astra-max]
+FAILED unchain_runtime/server/tests/test_ticket_566_catalog.py::test_kernel_profile_route_admits_the_new_models
+17 failed, 1 passed in 1.50s

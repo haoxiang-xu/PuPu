@@ -596,6 +596,19 @@ def _sanitize_memory_agent_config(raw_config: object) -> Dict[str, str]:
     }
 
 
+def _payload_message(payload: Dict[str, object]) -> str | None:
+    """Return the request message ("" when absent or null), None if not a string."""
+    message = payload.get("message")
+    if message is None:
+        return ""
+    return message if isinstance(message, str) else None
+
+
+def _drop_private_options(options: Dict[str, object]) -> Dict[str, object]:
+    """Drop "_"-prefixed keys: they are server-private and never come from a client."""
+    return {key: value for key, value in options.items() if not str(key).startswith("_")}
+
+
 def _sanitize_attachments(payload_attachments: object) -> List[Dict[str, object]]:
     if not isinstance(payload_attachments, list):
         return []
@@ -853,7 +866,10 @@ def chat_stream_v2() -> Response:
         return root._json_error("unauthorized", "Invalid auth token", 401)
 
     payload = request.get_json(silent=True) or {}
-    message = str(payload.get("message", "")).strip()
+    message = _payload_message(payload)
+    if message is None:
+        return root._json_error("invalid_request", "message must be a string", 400)
+    message = message.strip()
     attachments = _sanitize_attachments(payload.get("attachments"))
     if not message and not attachments:
         return root._json_error(
@@ -870,7 +886,11 @@ def chat_stream_v2() -> Response:
         thread_id = f"thread-{int(time.time() * 1000)}"
 
     history = _sanitize_history(payload.get("history"))
-    options = payload.get("options", {}) if isinstance(payload.get("options"), dict) else {}
+    options = (
+        _drop_private_options(payload["options"])
+        if isinstance(payload.get("options"), dict)
+        else {}
+    )
     trace_level = _sanitize_trace_level(
         payload.get("trace_level")
         or options.get("trace_level")
@@ -1111,7 +1131,9 @@ def chat_stream_v4() -> Response:
     admission_owner_chat_id = str(payload.get("owner_chat_id") or "").strip()
     if stopped_attempts and not _MEMORY_V2_OWNER_RE.fullmatch(admission_owner_chat_id):
         return root._json_error("invalid_request", "owner_chat_id is required for stopped_attempts", 400)
-    message = str(payload.get("message", ""))
+    message = _payload_message(payload)
+    if message is None:
+        return root._json_error("invalid_request", "message must be a string", 400)
     attachments = _sanitize_attachments(payload.get("attachments"))
     if not resume_interaction and not message.strip() and not attachments:
         return root._json_error(
@@ -1159,14 +1181,11 @@ def chat_stream_v4() -> Response:
     private_resume_declaration = options.get(
         _CONTEXT_COMPOSITION_PRIVATE_OPTION
     )
-    for key in list(options):
-        if (
-            key.startswith("_memory_v2_")
-            or key.startswith("_run_bundle_")
-            or key.startswith("_context_composition_")
-            or key in _UNTRUSTED_MEMORY_V2_OPTION_KEYS
-        ):
-            options.pop(key, None)
+    options = {
+        key: value
+        for key, value in _drop_private_options(options).items()
+        if key not in _UNTRUSTED_MEMORY_V2_OPTION_KEYS
+    }
     options = prepare_context_composition_options(
         options,
         public_hint=payload.get("context_composition_hint"),
