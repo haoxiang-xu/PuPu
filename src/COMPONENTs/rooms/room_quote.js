@@ -4,6 +4,7 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, useRoomPalette } from "./room_atoms";
 import { RoomHint } from "./room_hints";
+import { MessageActionButton } from "./room_message_actions";
 
 /* Quoting in a room (#484): a reply that shows what it answers. It is the
    room's reply_to drawn, not a field of its own: an agent already answers
@@ -157,37 +158,15 @@ export const ComposerQuote = ({ name, text, excerpt = false, onCancel }) => {
 /* The hover action that quotes a message: a chip the size of the
    reaction action, before it. */
 export const QuoteButton = ({ visible, onQuote }) => {
-  const c = useRoomPalette();
   const { t } = useTranslation();
   return (
-    <RoomHint label={t("rooms.quote.add")} hidden={!visible}>
-    <button
-      type="button"
-      data-testid="room-quote-add"
-      aria-label={t("rooms.quote.add")}
+    <MessageActionButton
+      testId="room-quote-add"
+      label={t("rooms.quote.add")}
+      icon="corner_down_left"
+      shown={visible}
       onClick={onQuote}
-      tabIndex={visible ? 0 : -1}
-      style={{
-        height: 22,
-        flexShrink: 0,
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        boxSizing: "border-box",
-        padding: "0 7px",
-        borderRadius: CONTROL_RADIUS,
-        border: `1px solid ${c.border}`,
-        background: c.card,
-        cursor: "pointer",
-        opacity: visible ? 1 : 0,
-        transform: visible ? "none" : "translateY(-2px)",
-        pointerEvents: visible ? "auto" : "none",
-        transition: "opacity 120ms ease, transform 120ms ease",
-      }}
-    >
-      <Icon src="corner_down_left" style={{ width: 14, height: 14 }} color={c.muted} />
-    </button>
-    </RoomHint>
+    />
   );
 };
 
