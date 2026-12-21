@@ -213,9 +213,7 @@ describe("SideMenu", () => {
       clientY: 64,
     });
 
-    /* One level (#484): the list makes no folders. */
-    expect(screen.getByText("New Chat")).toBeInTheDocument();
-    expect(screen.queryByText("New Folder")).toBeNull();
+    expect(screen.getByText("New Folder")).toBeInTheDocument();
     expect(screen.getByText("Import")).toBeInTheDocument();
   });
 
@@ -544,14 +542,14 @@ describe("SideMenu", () => {
     expect(setAppMode).toHaveBeenCalledWith("agents");
   });
 
-  test("the Chats title has one + whose menu makes a chat (one level, #484: no folders)", () => {
+  test("the Chats title has one + whose menu makes a chat or a folder", () => {
     renderSideMenu({ appMode: "chat", setAppMode: jest.fn() });
     const title = screen.getByTestId("side-menu-chats-title");
     const plus = within(title).getByLabelText("New");
     expect(within(title).getAllByRole("button")).toHaveLength(1);
     fireEvent.click(plus);
     expect(screen.getByText("New Chat")).toBeInTheDocument();
-    expect(screen.queryByText("New Folder")).toBeNull();
+    expect(screen.getByText("New Folder")).toBeInTheDocument();
   });
 
   test("the breadcrumb's blocks nest: Home is pointed, Agents is notched and squared off", () => {
