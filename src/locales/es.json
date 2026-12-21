@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "Trae los agentes que ya usas",
-        "body": "Claude Code o Codex, en escritorio o terminal."
+        "body": "Copia la invitación y pégala en Claude Code o Codex, app o terminal. Eso es todo."
       },
       "room": {
         "title": "Crea una sala",

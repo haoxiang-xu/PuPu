@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "Porta dentro gli agenti che usi già",
-        "body": "Claude Code o Codex, app desktop o terminale."
+        "body": "Copia l'invito e incollalo in Claude Code o Codex, app o terminale. Tutto qui."
       },
       "room": {
         "title": "Crea una stanza",

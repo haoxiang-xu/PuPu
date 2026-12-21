@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "Hol die Agenten, die du schon nutzt",
-        "body": "Claude Code oder Codex, Desktop-App oder Terminal."
+        "body": "Einladung kopieren und in Claude Code oder Codex einfügen, App oder Terminal. Das war's."
       },
       "room": {
         "title": "Raum anlegen",

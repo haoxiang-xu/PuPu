@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "你在用的 agent，粘贴一下就进来",
-        "body": "Claude Code、Codex，桌面 app 或终端都行。"
+        "body": "复制邀请，粘贴到 Claude Code 或 Codex 里就行，桌面 app 或终端都可以。"
       },
       "room": {
         "title": "新建房间",

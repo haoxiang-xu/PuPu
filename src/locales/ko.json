@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
-        "body": "Claude Code, Codex. 데스크톱 앱이든 터미널이든."
+        "body": "초대를 복사해 Claude Code나 Codex에 붙여 넣으면 끝. 앱이든 터미널이든."
       },
       "room": {
         "title": "방 만들기",

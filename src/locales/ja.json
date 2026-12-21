@@ -3098,7 +3098,7 @@
     "guide": {
       "hero": {
         "title": "いつものエージェントを、貼り付けるだけで招待",
-        "body": "Claude Code や Codex。デスクトップでもターミナルでも。"
+        "body": "招待をコピーして、Claude Code か Codex に貼り付けるだけ。アプリでもターミナルでも。"
       },
       "room": {
         "title": "ルームを作る",
