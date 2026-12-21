@@ -7,6 +7,7 @@ import {
   subscribeFeatureFlags,
 } from "../../SERVICEs/feature_flags";
 import { AgentsModalContent } from "./agents_modal_content";
+import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 
 /* Extend the graph behind the title bar while keeping its controls below
    the window's drag region. ConfigContainer offsets the content box. */
@@ -73,7 +74,7 @@ export default function AgentsWorkspace({ active }) {
         flexDirection: "column",
         overflow: "hidden",
         color: "var(--pupu-text)",
-        visibility: active ? "visible" : "hidden",
+        ...keptAliveSurfaceStyle(!active),
       }}
     >
       <AgentsModalContent

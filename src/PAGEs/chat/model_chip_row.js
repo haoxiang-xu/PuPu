@@ -140,7 +140,10 @@ const ChipSlot = ({
         left: 0,
         top: 0,
         display: "inline-flex",
-        visibility: position ? "visible" : "hidden",
+        /* unplaced: hidden; placed: inherit, never an explicit "visible",
+           which would paint the chip through the hidden chat surface while
+           Teams or the Agent Builder is showing */
+        visibility: position ? undefined : "hidden",
         opacity: visible ? 1 : 0,
         transform: `translate(${x}px, ${y}px) scale(${visible ? 1 : 0.94})`,
         transition: animate

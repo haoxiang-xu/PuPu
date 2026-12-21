@@ -70,6 +70,22 @@ describe("Teams mode", () => {
     }
   });
 
+  test("nothing in the hidden chat shows through Teams, even a child that sets visibility itself", () => {
+    const { rerender } = render(
+      <ChatSurface appMode="chat"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,
+    );
+    const surface = screen.getByText("chip").parentElement;
+    expect(surface.style.visibility).toBe("visible");
+    expect(surface.style.opacity).toBe("");
+    rerender(
+      <ChatSurface appMode="teams"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,
+    );
+    expect(surface.style.visibility).toBe("hidden");
+    /* the child's own "visible" beats an ancestor's visibility:hidden, but
+       not its opacity */
+    expect(surface.style.opacity).toBe("0");
+  });
+
   test("the Teams agent list: one row per account, filtered by name, opens its contact page", () => {
     const onOpen = jest.fn();
     const agents = [

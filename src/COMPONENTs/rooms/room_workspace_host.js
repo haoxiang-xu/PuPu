@@ -8,6 +8,7 @@ import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
 import TeamsGuide from "./teams_guide";
+import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 
 /* The Teams workspace (#484): the open chat room, shown only in Teams mode.
    Rooms are not chats and never share the chat list, so picking a chat does
@@ -27,7 +28,7 @@ export default function RoomWorkspaceHost() {
     <div
       aria-hidden={active ? undefined : true}
       inert={active ? undefined : true}
-      style={{ position: "absolute", inset: 0, visibility: active ? "visible" : "hidden" }}
+      style={{ position: "absolute", inset: 0, ...keptAliveSurfaceStyle(!active) }}
     >
       <RoomView room={room} active={active} />
     </div>
@@ -134,7 +135,7 @@ export function ChatSurface({ appMode, children }) {
       style={{
         position: "absolute",
         inset: 0,
-        visibility: hidden ? "hidden" : "visible",
+        ...keptAliveSurfaceStyle(hidden),
       }}
     >
       {children}
