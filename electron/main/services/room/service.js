@@ -76,6 +76,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
       waker = createWakeService({
         store: s,
         isListening: bridge.isListening,
+        wasDelivered: bridge.wasDelivered,
         referenceClientPath,
         ...(wakeDeps || {}),
       });

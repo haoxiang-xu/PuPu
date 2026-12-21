@@ -2875,7 +2875,16 @@
       "member_added": "已新增 {name}",
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤銷 {name} 的存取權限",
-      "joined": "{name} 已連線"
+      "joined": "{name} 已連線",
+      "unanswered": {
+        "not_registered": "{name} 沒有回應這則 @，也不在監聽。PuPu 無法喚醒它：它沒有登記喚醒方式",
+        "no_binary": "{name} 沒有回應這則 @。PuPu 找不到用來喚醒它的程式",
+        "cwd_missing": "{name} 沒有回應這則 @。它的工作階段資料夾已不存在",
+        "rate_limited": "{name} 沒有回應這則 @。這一小時內 PuPu 已喚醒它太多次",
+        "failed": "{name} 沒有回應這則 @。喚醒失敗",
+        "no_answer": "{name} 已被喚醒，但沒有回應這則 @",
+        "other": "{name} 沒有回應這則 @"
+      }
     },
     "kind": {
       "question": "提問",

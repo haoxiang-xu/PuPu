@@ -15,6 +15,11 @@
 // one allowed command), gets the wake text on stdin, and runs from a fixed
 // argv: nothing an agent or a room message wrote is run as a command. The
 // `claude` used is one PuPu finds itself.
+//
+// An @ counts as answered once the seat acked past it or a read handed it
+// the message (its waiter got it, or it is working on it). When PuPu gives
+// up on an @, it says so in the room (#629): one `mention.unanswered` for
+// the @'s sender, with the reason.
 
 "use strict";
 
@@ -32,6 +37,8 @@ const DEFAULTS = Object.freeze({
   cooldownMs: 60 * 1000,
   hourlyMax: 20,
   runTimeoutMs: 10 * 60 * 1000,
+  // An agent PuPu cannot wake (no recipe): reported this long after the @.
+  unreachableAfterMs: 2 * 60 * 1000,
 });
 const MESSAGE_CHARS = 2000;
 const MESSAGES_PER_WAKE = 10;
@@ -134,6 +141,7 @@ const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : te
 const createWakeService = ({
   store,
   isListening,
+  wasDelivered = () => false,
   referenceClientPath,
   fs = nodeFs,
   path = nodePath,
@@ -162,15 +170,28 @@ const createWakeService = ({
     return agents.get(agentId);
   };
 
-  /* @s still owed an answer: the seat has not acked past them. */
-  const unanswered = (state) =>
-    state.pending.filter((item) => {
+  /* Still owed an answer: the seat has neither acked past the @ nor been
+     handed it by a read (an agent busy on it is not woken again). */
+  const isOwed = (item) => {
+    try {
+      if (wasDelivered(item.room_id, item.member_id, item.seq)) return false;
+      return store.getCursor(item.room_id, item.member_id) < item.seq;
+    } catch (_error) {
+      return false; // room or seat gone
+    }
+  };
+  const unanswered = (state) => state.pending.filter(isOwed);
+
+  /* PuPu gave up on these @s: tell the room, once each (#629). */
+  const report = (items, reason) => {
+    for (const item of items) {
       try {
-        return store.getCursor(item.room_id, item.member_id) < item.seq;
+        store.reportUnanswered(item.room_id, { member_id: item.member_id, seq: item.seq, reason });
       } catch (_error) {
-        return false; // room or seat gone
+        // Room or seat gone meanwhile: nobody left to tell.
       }
-    });
+    }
+  };
 
   const arm = (agentId, ms) => {
     const state = stateOf(agentId);
@@ -345,12 +366,23 @@ const createWakeService = ({
     } catch (_error) {
       isDir = false;
     }
-    if (!isDir) return record(agentId, { ...base, tier: null, result: "cwd_missing" });
+    if (!isDir) {
+      record(agentId, { ...base, tier: null, result: "cwd_missing" });
+      return report(items.filter(isOwed), "cwd_missing");
+    }
     const binary = findClaude();
-    if (!binary) return record(agentId, { ...base, tier: null, result: "no_binary" });
+    if (!binary) {
+      record(agentId, { ...base, tier: null, result: "no_binary" });
+      return report(items.filter(isOwed), "no_binary");
+    }
+    // After PuPu's last run: whatever is still owed gets a receipt.
+    const settle = (ok) => {
+      if (!state.running || isListening(agentId)) return;
+      report(items.filter(isOwed), ok ? "no_answer" : "failed");
+    };
     const target = sessionRunning(recipe.session_id);
     if (!target) {
-      await attempt(agentId, recipe, items, "resume", binary);
+      settle(await attempt(agentId, recipe, items, "resume", binary));
       return undefined;
     }
     // No name to send to: straight to the copy.
@@ -358,15 +390,9 @@ const createWakeService = ({
     // Did the live session take it? If not, answer from a copy.
     await new Promise((resolve) => schedule(resolve, sent ? o.followUpMs : 0));
     if (!state.running) return undefined; // stopped meanwhile
-    const still = items.filter((item) => {
-      try {
-        return store.getCursor(item.room_id, item.member_id) < item.seq;
-      } catch (_error) {
-        return false;
-      }
-    });
+    const still = items.filter(isOwed);
     if (!still.length || isListening(agentId)) return undefined;
-    await attempt(agentId, recipe, still, "fork", binary);
+    settle(await attempt(agentId, recipe, still, "fork", binary));
     return undefined;
   };
 
@@ -380,6 +406,23 @@ const createWakeService = ({
     }
     if (state.running) return; // re-checked when the run ends
     const at = now();
+    let recipe = null;
+    try {
+      recipe = store.getWakeRecipe(agentId);
+    } catch (_error) {
+      recipe = null;
+    }
+    if (!recipe) {
+      // Nothing PuPu can run: give the agent's own waiter time to come
+      // back, then tell the sender.
+      const due = state.pending.filter((item) => at - item.at >= o.unreachableAfterMs);
+      state.pending = state.pending.filter((item) => !due.includes(item));
+      report(due, "not_registered");
+      if (state.pending.length) {
+        arm(agentId, Math.min(...state.pending.map((item) => item.at + o.unreachableAfterMs - at)));
+      }
+      return;
+    }
     state.attempts = state.attempts.filter((t) => at - t < 60 * 60 * 1000);
     if (state.lastAt !== null && at - state.lastAt < o.cooldownMs) {
       arm(agentId, o.cooldownMs - (at - state.lastAt));
@@ -389,15 +432,9 @@ const createWakeService = ({
     state.pending = [];
     if (state.attempts.length >= o.hourlyMax) {
       record(agentId, { at, room_id: items[0].room_id, seq: items[0].seq, tier: null, result: "rate_limited" });
+      report(items, "rate_limited");
       return;
     }
-    let recipe = null;
-    try {
-      recipe = store.getWakeRecipe(agentId);
-    } catch (_error) {
-      recipe = null;
-    }
-    if (!recipe) return;
     state.running = true;
     state.lastAt = at;
     state.attempts.push(at);
@@ -419,15 +456,8 @@ const createWakeService = ({
 
   const onEvent = (event) => {
     for (const target of store.wakeTargets(event)) {
-      let recipe = null;
-      try {
-        recipe = store.getWakeRecipe(target.agent_id);
-      } catch (_error) {
-        recipe = null;
-      }
-      if (!recipe) continue;
       const state = stateOf(target.agent_id);
-      state.pending.push({ room_id: target.room_id, member_id: target.member_id, seq: event.seq });
+      state.pending.push({ room_id: target.room_id, member_id: target.member_id, seq: event.seq, at: now() });
       arm(target.agent_id, o.debounceMs);
     }
   };

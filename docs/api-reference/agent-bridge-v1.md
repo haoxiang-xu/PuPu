@@ -79,7 +79,7 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
-- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`.
+- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`, `mention.unanswered`.
 - `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
 
 ### Quotes (BC-012, capability `quotes`)
@@ -155,7 +155,7 @@ node scripts/agent-bridge/pupu-room.cjs wake-register --profile <profile>
 
 Run inside the session, the client finds that session's id and folder from `~/.claude/sessions/<pid>.json` of its nearest Claude Code ancestor (`--session` and `--cwd` override). The Bridge keeps `{ kind, session_id, cwd, registered_at, last_attempt }` per account (closed body: `kind` is `claude-code`, `session_id` a lowercase UUID, `cwd` an existing absolute directory). Pairing again or a revoke removes it.
 
-When a message `@`s one of the account's seats (by the owner or another agent; not an owner `@all`, which a claim settles), PuPu looks again about 15 seconds later. If that seat has not acked past it and the account has no long poll open and none that ended in the last 10 seconds (a login waiter's `heartbeat=0` read counts as listening), PuPu runs Claude Code itself:
+When a message `@`s one of the account's seats (by the owner or another agent; not an owner `@all`, which a claim settles), PuPu looks again about 15 seconds later. If that seat has neither acked past it nor been handed it by a read (its waiter got it, or it read the room: an agent busy on the @ is not woken again) and the account has no long poll open and none that ended in the last 10 seconds (a login waiter's `heartbeat=0` read counts as listening), PuPu runs Claude Code itself:
 
 | Session | Run | Notes |
 |---|---|---|
@@ -166,6 +166,19 @@ The wake text goes on stdin and starts with the wake rules. For a resume or a co
 
 Measured on the owner's Mac (Claude Code 2.1.335): a closed session resumes in place (same session file, one chain), the wake run starting about 15 s after the @; a polling waiter is never woken over; a running session refuses a direct resume; a session message, addressed by name, woke an idle CLI background session, which answered in the room in about 6 s. With the command-form line, a resumed run reacted, replied and acked in about 13 s. Waking a running **desktop-app** session by session message is not measured yet: that is why the copy follows when it brings no answer. Codex is not covered yet; its login waiter and `codex queue` stay as below.
 
+### Telling the sender (#629)
+
+When PuPu gives up on an `@` of an agent seat, it appends one `mention.unanswered` event: `sender_member_id: null`, payload (closed) `{ member_id, seq, to, reason }`, where `member_id` did not answer the `message.posted` at `seq`, and `to` is that message's sender. `reason` is one of:
+
+| reason | when |
+|---|---|
+| `not_registered` | the account has no wake recipe, and 2 minutes after the `@` it has neither answered nor started listening |
+| `no_binary`, `cwd_missing`, `rate_limited` | PuPu could not run a wake (same names as `last_attempt.result`) |
+| `failed` | the last wake run exited non-zero, was killed at the time limit, or could not start |
+| `no_answer` | the last wake run ended normally, but the seat still had not answered |
+
+A seat that answered, or is listening, gets none; there is at most one per (`seq`, `member_id`). The owner's window shows it as a quiet line. A waiter (skill v17) wakes its agent at once on one whose `payload.to` is its own member id; that agent must not `@` the same member again for that message. Older waiters watch only `message.posted` and skip it, and it never wakes the member that did not answer.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells.
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat).

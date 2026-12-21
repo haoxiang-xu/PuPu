@@ -482,6 +482,122 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await lastAttempt()).toMatchObject({ tier: "resume", result: "failed", exit_code: 1 });
   });
 
+  const receipts = () =>
+    service
+      ._getStore()
+      .readEvents(room.room_id, { after: 0, limit: 100 })
+      .events.filter((e) => e.type === "mention.unanswered");
+
+  test("#601 fix: an agent that was handed the @ and is working on it is not woken again", async () => {
+    await register();
+    const posted = ownerSays("@Claude long job", [claude.member_id], "y-1");
+    // Its waiter got the @ and exited to wake the session; no ack yet.
+    const read = await cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${posted.seq - 1}`);
+    expect(read.rooms[0].events.map((e) => e.seq)).toContain(posted.seq);
+    await sleep(450);
+    expect(fake.runs).toHaveLength(0);
+    expect(receipts()).toEqual([]);
+  });
+
+  test("#629 AC-02 / BC-01: an @ of an agent PuPu cannot wake gets one receipt, to its sender, with an exact shape", async () => {
+    service.close();
+    await boot({ unreachableAfterMs: 300 });
+    // Claude (an agent) @s Codex, which has no recipe and no waiter.
+    const sent = await cli("send", "--profile", "claude", "--text", "@Codex your turn", "--mention", codex.member_id);
+    const seq = sent.event ? sent.event.seq : sent.seq;
+    await sleep(200);
+    expect(receipts()).toEqual([]); // not before the time
+    expect(await until(() => receipts().length === 1, 1500)).toBe(true);
+    const [receipt] = receipts();
+    expect(receipt.sender_member_id).toBeNull();
+    expect(Object.keys(receipt.payload).sort()).toEqual(["member_id", "reason", "seq", "to"]);
+    expect(receipt.payload).toEqual({ member_id: codex.member_id, seq, to: claude.member_id, reason: "not_registered" });
+    await sleep(400);
+    expect(receipts()).toHaveLength(1);
+    // The sender's waiter sees it (AC-06); the client passes it through as is.
+    const inbox = await cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${seq}`);
+    const seen = inbox.rooms[0].events.filter((e) => e.type === "mention.unanswered");
+    expect(seen.map((e) => e.payload)).toEqual([receipt.payload]);
+    expect(fake.runs).toHaveLength(0);
+  });
+
+  test("#629 AC-03: a wake that fails or brings no answer is reported; a woken agent that answers is not", async () => {
+    await register();
+    fake.setExit(1);
+    const failed = ownerSays("@Claude one", [claude.member_id], "z-1");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    const ownerId = service._getStore().listMembers(room.room_id).find((m) => m.role === "owner").member_id;
+    expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: failed.seq, to: ownerId, reason: "failed" });
+
+    await sleep(450); // cool-down
+    fake.setExit(0); // runs, but never reads the room
+    const silent = ownerSays("@Claude two", [claude.member_id], "z-2");
+    expect(await until(() => receipts().length === 2)).toBe(true);
+    expect(receipts()[1].payload).toMatchObject({ seq: silent.seq, reason: "no_answer" });
+
+    await sleep(450);
+    fake.hold();
+    const answered = ownerSays("@Claude three", [claude.member_id], "z-3");
+    expect(await until(() => fake.runs.length === 3)).toBe(true);
+    await cli("ack", "--profile", "claude", "--cursor", String(answered.seq));
+    fake.releaseAll();
+    await sleep(100);
+    expect(receipts()).toHaveLength(2);
+  });
+
+  test("#629 AC-03: no claude, a missing folder and the hourly cap are reported with their reason", async () => {
+    service.close();
+    await boot({ cooldownMs: 0, hourlyMax: 2 });
+    await register();
+    binary = null;
+    ownerSays("@Claude a", [claude.member_id], "za-1");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(receipts()[0].payload.reason).toBe("no_binary");
+    binary = CLAUDE_BIN;
+    fs.rmSync(workDir, { recursive: true, force: true });
+    ownerSays("@Claude b", [claude.member_id], "za-2");
+    expect(await until(() => receipts().length === 2)).toBe(true);
+    expect(receipts()[1].payload.reason).toBe("cwd_missing");
+    ownerSays("@Claude c", [claude.member_id], "za-3");
+    expect(await until(() => receipts().length === 3)).toBe(true);
+    expect(receipts()[2].payload.reason).toBe("rate_limited");
+  });
+
+  test("#629 AC-04: a listening agent gets no receipt", async () => {
+    service.close();
+    await boot({ unreachableAfterMs: 200 });
+    const me = await cli("rooms", "--profile", "claude");
+    const polling = cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${me.rooms[0].last_seq}`, "--wait", "3");
+    await sleep(100);
+    ownerSays("@Claude ping", [claude.member_id], "zb-1");
+    await polling;
+    await sleep(500);
+    expect(receipts()).toEqual([]);
+  });
+
+  test("#629 BC-01 negatives: the store takes only the closed shape, about a real @, once", () => {
+    const store = service._getStore();
+    const posted = ownerSays("@Claude x", [claude.member_id], "zc-1");
+    const ok = { member_id: claude.member_id, seq: posted.seq, reason: "failed" };
+    for (const bad of [
+      { ...ok, extra: 1 },
+      { ...ok, reason: "nope" },
+      { ...ok, seq: 0 },
+      { ...ok, member_id: "x" },
+      { member_id: claude.member_id, seq: posted.seq },
+      { ...ok, to: claude.member_id },
+    ]) {
+      expect(() => store.reportUnanswered(room.room_id, bad)).toThrow();
+    }
+    // Not a message, or not an agent: nothing written.
+    expect(store.reportUnanswered(room.room_id, { ...ok, seq: 1 })).toEqual({ reported: false });
+    const ownerId = store.listMembers(room.room_id).find((m) => m.role === "owner").member_id;
+    expect(store.reportUnanswered(room.room_id, { ...ok, member_id: ownerId })).toEqual({ reported: false });
+    expect(store.reportUnanswered(room.room_id, ok)).toMatchObject({ reported: true });
+    expect(store.reportUnanswered(room.room_id, ok)).toEqual({ reported: false });
+    expect(receipts()).toHaveLength(1);
+  });
+
   test("turning the Bridge off stops waking", async () => {
     await register();
     ownerSays("@Claude later", [claude.member_id], "t-1");

@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 16;
+const SKILL_VERSION = 17;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -166,6 +166,11 @@ const renderSkill = ({ client }) => {
     "  collected without waking anyone: on the next wake, add one line",
     "  \"Also collected, not shown: N messages, seq A to B\"; read them",
     "  then only if the new message needs them.",
+    "An event of type \"mention.unanswered\" whose payload.to is your member",
+    "id is PuPu telling you that payload.member_id did not answer your @",
+    "(payload.seq) and could not be woken (payload.reason): exit at once with",
+    "it. Do not @ that member again for that message: do the part yourself",
+    "if you can, or @ the owner.",
     `After ${ONLINE_WINDOW_SECONDS / 60} minutes without a wake it turns AWAY: it runs`,
     "`presence --state idle` once. Before it exits from AWAY, it runs",
     "`presence --state online`.",

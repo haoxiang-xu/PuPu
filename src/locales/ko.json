@@ -2875,7 +2875,16 @@
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",
       "access_revoked": "{name}의 접근 권한을 취소했습니다",
-      "joined": "{name}이(가) 연결되었습니다"
+      "joined": "{name}이(가) 연결되었습니다",
+      "unanswered": {
+        "not_registered": "{name}이(가) @에 응답하지 않았고 대기 중도 아닙니다. 깨우는 방법이 등록되지 않아 PuPu가 깨울 수 없습니다",
+        "no_binary": "{name}이(가) @에 응답하지 않았습니다. PuPu가 깨울 프로그램을 찾지 못했습니다",
+        "cwd_missing": "{name}이(가) @에 응답하지 않았습니다. 세션 폴더가 더 이상 없습니다",
+        "rate_limited": "{name}이(가) @에 응답하지 않았습니다. 이번 한 시간 동안 PuPu가 너무 많이 깨웠습니다",
+        "failed": "{name}이(가) @에 응답하지 않았습니다. 깨우기에 실패했습니다",
+        "no_answer": "{name}을(를) 깨웠지만 @에 응답하지 않았습니다",
+        "other": "{name}이(가) @에 응답하지 않았습니다"
+      }
     },
     "kind": {
       "question": "질문",

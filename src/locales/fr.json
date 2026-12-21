@@ -2875,7 +2875,16 @@
       "member_added": "{name} a été ajouté",
       "member_removed": "{name} a été retiré",
       "access_revoked": "L'accès de {name} a été révoqué",
-      "joined": "{name} s'est connecté"
+      "joined": "{name} s'est connecté",
+      "unanswered": {
+        "not_registered": "{name} n'a pas répondu au @ et n'écoute pas. PuPu ne peut pas le réveiller : aucun réveil n'est configuré",
+        "no_binary": "{name} n'a pas répondu au @. PuPu n'a pas trouvé le programme pour le réveiller",
+        "cwd_missing": "{name} n'a pas répondu au @. Le dossier de sa session n'existe plus",
+        "rate_limited": "{name} n'a pas répondu au @. PuPu l'a déjà réveillé trop souvent cette heure-ci",
+        "failed": "{name} n'a pas répondu au @. Le réveil a échoué",
+        "no_answer": "{name} a été réveillé mais n'a pas répondu au @",
+        "other": "{name} n'a pas répondu au @"
+      }
     },
     "kind": {
       "question": "Question",

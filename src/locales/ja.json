@@ -2875,7 +2875,16 @@
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",
       "access_revoked": "{name} のアクセスを取り消しました",
-      "joined": "{name} が接続しました"
+      "joined": "{name} が接続しました",
+      "unanswered": {
+        "not_registered": "{name} は @ に応答せず、待機もしていません。起動方法が登録されていないため、PuPu は起こせません",
+        "no_binary": "{name} は @ に応答していません。PuPu は起こすためのプログラムを見つけられませんでした",
+        "cwd_missing": "{name} は @ に応答していません。セッションのフォルダーがもうありません",
+        "rate_limited": "{name} は @ に応答していません。この 1 時間に PuPu が起こした回数が上限に達しました",
+        "failed": "{name} は @ に応答していません。起こすのに失敗しました",
+        "no_answer": "{name} を起こしましたが、@ に応答しませんでした",
+        "other": "{name} は @ に応答していません"
+      }
     },
     "kind": {
       "question": "質問",

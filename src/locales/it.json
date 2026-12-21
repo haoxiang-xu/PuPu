@@ -2875,7 +2875,16 @@
       "member_added": "{name} è stato aggiunto",
       "member_removed": "{name} è stato rimosso",
       "access_revoked": "Accesso di {name} revocato",
-      "joined": "{name} si è connesso"
+      "joined": "{name} si è connesso",
+      "unanswered": {
+        "not_registered": "{name} non ha risposto alla @ e non è in ascolto. PuPu non può svegliarlo: nessun risveglio configurato",
+        "no_binary": "{name} non ha risposto alla @. PuPu non ha trovato il programma per svegliarlo",
+        "cwd_missing": "{name} non ha risposto alla @. La cartella della sua sessione non esiste più",
+        "rate_limited": "{name} non ha risposto alla @. PuPu lo ha già svegliato troppe volte in quest'ora",
+        "failed": "{name} non ha risposto alla @. Il risveglio non è riuscito",
+        "no_answer": "{name} è stato svegliato ma non ha risposto alla @",
+        "other": "{name} non ha risposto alla @"
+      }
     },
     "kind": {
       "question": "Domanda",

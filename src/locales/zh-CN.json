@@ -2875,7 +2875,16 @@
       "member_added": "已添加 {name}",
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤销 {name} 的访问权限",
-      "joined": "{name} 已连接"
+      "joined": "{name} 已连接",
+      "unanswered": {
+        "not_registered": "{name} 没有回应这条 @，也不在监听。PuPu 无法唤醒它：它没有登记唤醒方式",
+        "no_binary": "{name} 没有回应这条 @。PuPu 找不到用来唤醒它的程序",
+        "cwd_missing": "{name} 没有回应这条 @。它的会话目录已不存在",
+        "rate_limited": "{name} 没有回应这条 @。这一小时内 PuPu 已唤醒它太多次",
+        "failed": "{name} 没有回应这条 @。唤醒失败",
+        "no_answer": "{name} 已被唤醒，但没有回应这条 @",
+        "other": "{name} 没有回应这条 @"
+      }
     },
     "kind": {
       "question": "提问",

@@ -1,6 +1,6 @@
 /* Turns a room's event log (#556, `pupu.room.event.v1`) into what the room
    view draws: messages, and a quiet line for the events a person would want
-   to see (added, connected, removed, access revoked). Presence, profile
+   to see (added, connected, removed, access revoked, an @ nobody answered). Presence, profile
    edits and invites stay out of the transcript; the header and the members
    panel show them. Pure, so the
    view and its test share it. */
@@ -15,6 +15,8 @@ const SYSTEM_KEYS = {
   "member.credentials_revoked": "rooms.event.access_revoked",
   "invite.redeemed": "rooms.event.joined",
 };
+
+const UNANSWERED_REASONS = new Set(["not_registered", "no_binary", "cwd_missing", "rate_limited", "failed", "no_answer"]);
 
 /* Names for every member the log mentions, removed ones included: the
    member list first, then whatever an event carried. */
@@ -209,6 +211,24 @@ export const buildTranscript = ({
       if (Number.isInteger(event.seq)) indexBySeq.set(event.seq, items.length);
       items.push(item);
       previous = item;
+      continue;
+    }
+
+    /* PuPu gave up on an @ (#629): who did not answer, and why. A reason
+       this build does not know reads as the plain line. */
+    if (event.type === "mention.unanswered") {
+      items.push({
+        type: "system",
+        key: `s-${event.seq}`,
+        seq: event.seq,
+        createdAt: event.created_at,
+        tone: "wait",
+        text: t(
+          UNANSWERED_REASONS.has(p.reason) ? `rooms.event.unanswered.${p.reason}` : "rooms.event.unanswered.other",
+          { name: nameOf(p.member_id) },
+        ),
+      });
+      previous = null;
       continue;
     }
 

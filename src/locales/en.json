@@ -2875,7 +2875,16 @@
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",
       "access_revoked": "{name}'s access was revoked",
-      "joined": "{name} connected"
+      "joined": "{name} connected",
+      "unanswered": {
+        "not_registered": "{name} didn't answer the @ and isn't listening. PuPu can't wake it: no wake is set up",
+        "no_binary": "{name} didn't answer the @. PuPu couldn't find the program to wake it",
+        "cwd_missing": "{name} didn't answer the @. Its session folder no longer exists",
+        "rate_limited": "{name} didn't answer the @. PuPu already woke it too often this hour",
+        "failed": "{name} didn't answer the @. Waking it failed",
+        "no_answer": "{name} was woken but didn't answer the @",
+        "other": "{name} didn't answer the @"
+      }
     },
     "kind": {
       "question": "Question",

@@ -2563,6 +2563,35 @@ const createRoomStore = ({
       .map((seat) => ({ room_id: room.room_id, member_id: seat.member_id, agent_id: seat.agent_id }));
   };
 
+  /* PuPu gave up on an @ (#629 BC-01): one `mention.unanswered` in the
+     room, from nobody, addressed to the @'s sender. Closed payload; a
+     second report of the same (message, member) writes nothing. */
+  const UNANSWERED_REASONS = ["not_registered", "no_binary", "cwd_missing", "rate_limited", "failed", "no_answer"];
+  const reportUnanswered = (roomId, input) => {
+    v.closedObject(input, "unanswered", ["member_id", "seq", "reason"], ["member_id", "seq", "reason"]);
+    const room = requireRoom(roomId);
+    const memberId = v.id(input.member_id, "member", "member_id");
+    const seq = v.integer(input.seq, "seq", { min: 1 });
+    const reason = v.oneOf(input.reason, "reason", UNANSWERED_REASONS);
+    const member = memberRow(room.room_id, memberId);
+    if (!member || member.status !== "active" || member.kind !== "agent") return { reported: false };
+    const row = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ? AND type = 'message.posted'")
+      .get(room.room_id, seq);
+    if (!row || !row.sender_member_id) return { reported: false };
+    const already = db
+      .prepare(
+        `SELECT 1 FROM room_events
+          WHERE room_id = ? AND type = 'mention.unanswered'
+            AND json_extract(payload, '$.seq') = ? AND json_extract(payload, '$.member_id') = ?`,
+      )
+      .get(room.room_id, seq, memberId);
+    if (already) return { reported: false };
+    const payload = { member_id: memberId, seq, to: row.sender_member_id, reason };
+    const at = writeTx(room.room_id, () => appendEvent(room.room_id, { type: "mention.unanswered", payload }));
+    return { reported: true, seq: at };
+  };
+
   const onAppend = (listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);
@@ -2634,6 +2663,7 @@ const createRoomStore = ({
     clearWakeRecipe,
     noteWakeAttempt,
     wakeTargets,
+    reportUnanswered,
     onAppend,
     getMeta,
     setMeta,

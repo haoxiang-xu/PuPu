@@ -2875,7 +2875,16 @@
       "member_added": "{name} wurde hinzugefügt",
       "member_removed": "{name} wurde entfernt",
       "access_revoked": "Zugriff von {name} widerrufen",
-      "joined": "{name} hat sich verbunden"
+      "joined": "{name} hat sich verbunden",
+      "unanswered": {
+        "not_registered": "{name} hat auf das @ nicht geantwortet und hört nicht zu. PuPu kann es nicht wecken: Es ist kein Wecken eingerichtet",
+        "no_binary": "{name} hat auf das @ nicht geantwortet. PuPu hat das Programm zum Wecken nicht gefunden",
+        "cwd_missing": "{name} hat auf das @ nicht geantwortet. Der Ordner seiner Sitzung existiert nicht mehr",
+        "rate_limited": "{name} hat auf das @ nicht geantwortet. PuPu hat es in dieser Stunde schon zu oft geweckt",
+        "failed": "{name} hat auf das @ nicht geantwortet. Das Wecken ist fehlgeschlagen",
+        "no_answer": "{name} wurde geweckt, hat aber auf das @ nicht geantwortet",
+        "other": "{name} hat auf das @ nicht geantwortet"
+      }
     },
     "kind": {
       "question": "Frage",

@@ -2875,7 +2875,16 @@
       "member_added": "{name} foi adicionado",
       "member_removed": "{name} foi removido",
       "access_revoked": "O acesso de {name} foi revogado",
-      "joined": "{name} se conectou"
+      "joined": "{name} se conectou",
+      "unanswered": {
+        "not_registered": "{name} não respondeu à @ e não está ouvindo. O PuPu não pode acordá-lo: nenhum despertar está configurado",
+        "no_binary": "{name} não respondeu à @. O PuPu não encontrou o programa para acordá-lo",
+        "cwd_missing": "{name} não respondeu à @. A pasta da sessão dele não existe mais",
+        "rate_limited": "{name} não respondeu à @. O PuPu já o acordou vezes demais nesta hora",
+        "failed": "{name} não respondeu à @. Não foi possível acordá-lo",
+        "no_answer": "{name} foi acordado, mas não respondeu à @",
+        "other": "{name} não respondeu à @"
+      }
     },
     "kind": {
       "question": "Pergunta",

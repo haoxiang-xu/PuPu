@@ -112,6 +112,18 @@ const createAgentBridgeServer = ({
     return ended !== undefined && at - ended < LISTEN_GRACE_MS;
   };
 
+  /* The highest seq a read handed each seat, per room (#629 BC-02): a seat
+     that got an @ (its waiter, or a read of the room) has it, even before it
+     acks. In memory: a restart does not re-wake history anyway. */
+  const deliveredTo = new Map(); // `${room_id} ${member_id}` -> seq
+  const markRead = (roomId, memberId, events) => {
+    if (!events.length) return;
+    const key = `${roomId} ${memberId}`;
+    const top = events[events.length - 1].seq;
+    if (Number.isInteger(top) && top > (deliveredTo.get(key) || 0)) deliveredTo.set(key, top);
+  };
+  const wasDelivered = (roomId, memberId, seq) => (deliveredTo.get(`${roomId} ${memberId}`) || 0) >= seq;
+
   const limits = () => ({
     body_bytes: v.LIMITS.BODY_BYTES,
     text_bytes: v.LIMITS.TEXT_BYTES,
@@ -517,6 +529,7 @@ const createAgentBridgeServer = ({
       return {
         rooms: current.map(({ room, here, page }) => {
           delete page.releaseAt;
+          if (!res.destroyed) markRead(room.room_id, here.member_id, page.events);
           noteDelivered(here, room.room_id, page.events);
           return { ...room, ...page };
         }),
@@ -654,6 +667,7 @@ const createAgentBridgeServer = ({
         release();
       }
       delete page.releaseAt;
+      if (!res.destroyed) markRead(roomId, actor.member_id, page.events);
       noteDelivered(actor, roomId, page.events);
       return page;
     }
@@ -838,7 +852,7 @@ const createAgentBridgeServer = ({
     port,
   });
 
-  return { start, stop, status, isListening };
+  return { start, stop, status, isListening, wasDelivered };
 };
 
 module.exports = {
