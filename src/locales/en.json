@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "Skills changed",
       "description": "The available skills were updated since you opened this chat. The list has been refreshed — please send your message again."
+    },
+    "message_actions": {
+      "show_raw": "Show plain text",
+      "show_formatted": "Show formatted",
+      "edit": "Edit",
+      "resend": "Resend",
+      "delete": "Delete"
     }
   },
   "toolkit": {

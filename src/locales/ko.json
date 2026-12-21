@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "스킬이 변경되었습니다",
       "description": "이 채팅을 연 후 사용 가능한 스킬이 변경되었습니다. 목록이 새로고침되었으니 메시지를 다시 보내 주세요."
+    },
+    "message_actions": {
+      "show_raw": "일반 텍스트로 보기",
+      "show_formatted": "서식 적용해 보기",
+      "edit": "편집",
+      "resend": "다시 보내기",
+      "delete": "삭제"
     }
   },
   "toolkit": {

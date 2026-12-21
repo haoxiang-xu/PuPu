@@ -1,29 +1,21 @@
-import Button from "../../../BUILTIN_COMPONENTs/input/button";
-import { CHROME_BUTTON_RADIUS } from "../../agents/pages/recipes_page/canvas_chrome";
+import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import {
-  ACTION_BUTTON_SIZE,
-  ACTION_ICON_SIZE,
+  MessageActionButton,
+  MessageActionMenu,
 } from "../../rooms/room_message_actions";
 
-/* #484: the bar read as two faint specks (14px icons at half opacity). It
-   now takes the room's message actions' size (28px buttons, 18px icons,
-   the chrome's button corner) in the secondary label colour, so a chat
-   message and a room message offer their actions at one scale. */
-const ACTION_COLOR = "var(--pupu-text-secondary)";
-const ACTION_PAD = (ACTION_BUTTON_SIZE - ACTION_ICON_SIZE) / 2;
-const ACTION_STYLE = {
-  color: ACTION_COLOR,
-  fontSize: ACTION_ICON_SIZE,
-  iconSize: ACTION_ICON_SIZE,
-  paddingVertical: ACTION_PAD,
-  paddingHorizontal: ACTION_PAD,
-  borderRadius: CHROME_BUTTON_RADIUS,
-};
+/* A chat message's actions (#484) work as a room message's do: one small
+   card that floats over the message on hover, instead of a row of its own
+   under it. The card is the room's own (MessageActionMenu, its buttons
+   MessageActionButton), so both read and behave the same.
 
+   `side` says where the card floats, as in a room: "end" at the top right
+   of an assistant reply, "start" just left of the user's own bubble. The
+   caller places this inside the box the card is measured against. */
 const MessageActionBar = ({
   showActionBar,
   hovered,
-  isUser,
+  side = "end",
   showAssistantRenderToggle,
   isRawTextMode,
   disableActionButtons,
@@ -37,62 +29,63 @@ const MessageActionBar = ({
   onDeleteMessage,
   resendPresentation = null,
 }) => {
+  const { t } = useTranslation();
   if (!showActionBar) {
     return null;
   }
+  const shown = Boolean(hovered);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: isUser ? "flex-end" : "flex-start",
-        gap: 2,
-        paddingTop: 4,
-        opacity: hovered ? 1 : 0,
-        transform: hovered ? "translateY(0)" : "translateY(-4px)",
-        transition:
-          "opacity 0.18s ease, transform 0.18s cubic-bezier(0.25, 1, 0.5, 1)",
-        pointerEvents: hovered ? "auto" : "none",
-      }}
-    >
+    <MessageActionMenu shown={shown} side={side}>
       {showAssistantRenderToggle && (
-        <Button
-          prefix_icon={isRawTextMode ? "markdown" : "text"}
+        <MessageActionButton
+          testId="chat-message-action-render"
+          label={
+            isRawTextMode
+              ? t("chat.message_actions.show_formatted")
+              : t("chat.message_actions.show_raw")
+          }
+          icon={isRawTextMode ? "markdown" : "text"}
+          shown={shown}
           disabled={disableActionButtons}
           onClick={() =>
             setAssistantRenderMode((previousMode) =>
               previousMode === "markdown" ? "raw_text" : "markdown",
             )
           }
-          style={ACTION_STYLE}
         />
       )}
       {canEditMessage && (
-        <Button
-          prefix_icon="edit_pen"
+        <MessageActionButton
+          testId="chat-message-action-edit"
+          label={t("chat.message_actions.edit")}
+          icon="edit_pen"
+          shown={shown}
           disabled={disableActionButtons}
           onClick={handleStartEdit}
-          style={ACTION_STYLE}
         />
       )}
       {canResendMessage && (
-        <Button
-          prefix_icon="update"
+        <MessageActionButton
+          testId="chat-message-action-resend"
+          label={resendPresentation?.phase || t("chat.message_actions.resend")}
+          icon="update"
+          shown={shown}
           disabled={disableActionButtons || Boolean(resendPresentation)}
           onClick={() => onResendMessage(message)}
-          title={resendPresentation?.phase || "Resend"}
-          style={ACTION_STYLE}
         />
       )}
       {canDeleteMessage && (
-        <Button
-          prefix_icon="delete"
+        <MessageActionButton
+          testId="chat-message-action-delete"
+          label={t("chat.message_actions.delete")}
+          icon="delete"
+          shown={shown}
           disabled={disableActionButtons}
           onClick={() => onDeleteMessage(message)}
-          style={ACTION_STYLE}
         />
       )}
-    </div>
+    </MessageActionMenu>
   );
 };
 

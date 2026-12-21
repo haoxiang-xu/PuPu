@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "技能列表已变化",
       "description": "可用技能自打开本对话后发生了变化，列表已刷新，请重新发送这条消息。"
+    },
+    "message_actions": {
+      "show_raw": "显示纯文本",
+      "show_formatted": "显示格式",
+      "edit": "编辑",
+      "resend": "重新发送",
+      "delete": "删除"
     }
   },
   "toolkit": {

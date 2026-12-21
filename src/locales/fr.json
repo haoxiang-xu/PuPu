@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "Les compétences ont changé",
       "description": "Les compétences disponibles ont été mises à jour depuis l’ouverture de cette conversation. La liste a été actualisée. Veuillez renvoyer votre message."
+    },
+    "message_actions": {
+      "show_raw": "Afficher en texte brut",
+      "show_formatted": "Afficher la mise en forme",
+      "edit": "Modifier",
+      "resend": "Renvoyer",
+      "delete": "Supprimer"
     }
   },
   "toolkit": {

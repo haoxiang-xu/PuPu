@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "As habilidades mudaram",
       "description": "As habilidades disponíveis foram atualizadas desde que você abriu este chat. A lista foi atualizada. Envie sua mensagem novamente."
+    },
+    "message_actions": {
+      "show_raw": "Mostrar texto simples",
+      "show_formatted": "Mostrar formatado",
+      "edit": "Editar",
+      "resend": "Reenviar",
+      "delete": "Excluir"
     }
   },
   "toolkit": {

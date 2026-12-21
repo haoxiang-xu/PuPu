@@ -118,6 +118,27 @@ const ChatBubble = ({
     isAssistant && isMemoryV2TraceBundle(memoryV2Diagnostics);
   const shouldRenderTraceChain =
     hasVisibleTraceActivity || hasTokenSummary || hasMemoryV2Audit;
+  /* The message's actions float over it on hover, as in a room (#484): at
+     the top right of a reply, just left of the user's own bubble. */
+  const actionBar = (side) => (
+    <MessageActionBar
+      showActionBar={showActionBar}
+      hovered={hovered}
+      side={side}
+      showAssistantRenderToggle={showAssistantRenderToggle}
+      isRawTextMode={isRawTextMode}
+      disableActionButtons={disableActionButtons}
+      setAssistantRenderMode={setAssistantRenderMode}
+      canEditMessage={canEditMessage}
+      handleStartEdit={handleStartEdit}
+      canResendMessage={canResendMessage}
+      onResendMessage={onResendMessage}
+      message={message}
+      canDeleteMessage={canDeleteMessage}
+      onDeleteMessage={onDeleteMessage}
+      resendPresentation={resendPresentation}
+    />
+  );
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -180,6 +201,7 @@ const ChatBubble = ({
              bubble is a target. */
           data-send-morph-target={isUser && !isEditing ? "true" : undefined}
           style={{
+            position: "relative",
             maxWidth: isUser ? "75%" : "100%",
             width: isUser && isEditing ? "100%" : undefined,
             padding: isUser ? (isEditing ? 0 : "10px 16px") : "0 2px",
@@ -223,6 +245,7 @@ const ChatBubble = ({
               hasTraceFrames={hasToolActivity}
             />
           )}
+          {isUser && actionBar("start")}
         </div>
       )}
       {isAssistant &&
@@ -248,24 +271,7 @@ const ChatBubble = ({
         </span>
       )}
 
-      <MessageActionBar
-        showActionBar={showActionBar}
-        hovered={hovered}
-        isUser={isUser}
-        showAssistantRenderToggle={showAssistantRenderToggle}
-        isRawTextMode={isRawTextMode}
-        disableActionButtons={disableActionButtons}
-        setAssistantRenderMode={setAssistantRenderMode}
-        canEditMessage={canEditMessage}
-        handleStartEdit={handleStartEdit}
-        canResendMessage={canResendMessage}
-        onResendMessage={onResendMessage}
-        message={message}
-        canDeleteMessage={canDeleteMessage}
-        onDeleteMessage={onDeleteMessage}
-        color={color}
-        resendPresentation={resendPresentation}
-      />
+      {!isUser && actionBar("end")}
     </div>
   );
 };

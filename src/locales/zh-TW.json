@@ -672,6 +672,13 @@
     "skill_inventory_stale": {
       "title": "技能已變更",
       "description": "開啟此聊天後，可用技能已更新。清單已重新整理，請再次傳送訊息。"
+    },
+    "message_actions": {
+      "show_raw": "顯示純文字",
+      "show_formatted": "顯示格式",
+      "edit": "編輯",
+      "resend": "重新傳送",
+      "delete": "刪除"
     }
   },
   "toolkit": {
