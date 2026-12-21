@@ -10,6 +10,7 @@ import Markdown from "../../../BUILTIN_COMPONENTs/markdown/markdown";
 import { SOURCE_CONFIG, STORE_CATEGORY_CONFIG } from "../constants";
 import StorePill, { storeFill } from "../components/store_pill";
 import { StoreDetailHeader, StoreInfoStrip, storeSecondary } from "../components/store_detail_header";
+import { isFirstPartyStoreItem } from "../components/store_app_icon";
 import { getStoreCategory, storeCategoryForRegistry } from "../store_categories";
 import { CONTROL_RADIUS } from "../../agents/pages/recipes_page/detail_panel/panel_style";
 import PluginTrustBadge from "../components/plugin_trust_badge";
@@ -676,6 +677,7 @@ const PluginDetailPage = ({
             toolkitId: entry?.toolkitId,
             icon: withMcpStoreIcon(entry)?.toolkitIcon,
             name: toolkitLabel,
+            firstParty: isFirstPartyStoreItem(entry),
           }}
           name={toolkitLabel}
           nameAccessory={

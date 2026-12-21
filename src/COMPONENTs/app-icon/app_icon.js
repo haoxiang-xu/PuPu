@@ -21,7 +21,7 @@ const GEMINI_MARK =
    eases into the straight sides instead of meeting them at a seam as a
    CSS border-radius does. The exponent sets how round it reads; Liquid
    Glass icons are rounder than their predecessors. */
-const SQUIRCLE_EXPONENT = 4.6;
+export const SQUIRCLE_EXPONENT = 4.6;
 export const squirclePath = (x0, y0, size, n = SQUIRCLE_EXPONENT, steps = 128) => {
   const r = size / 2;
   const cx = x0 + r;
@@ -92,7 +92,11 @@ export const APP_ICONS = {
 };
 
 /* `cutout` off drops the page-colour ring, for an icon that never overlaps
-   another and may sit on a hovered or tinted row. */
+   another and may sit on a hovered or tinted row.
+
+   A spec with `art` instead of `mark` is a whole app icon artwork: it is
+   drawn across the full 100 box and clipped to the outline, so an image
+   that is not already this rounded square becomes one (#207). */
 export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, cutout = true, shape = "squircle", style }) {
   const outline = SHAPES[shape] || SHAPES.squircle;
   const id = useId().replace(/:/g, "");
@@ -105,23 +109,32 @@ export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.
       height={size}
       aria-hidden="true"
       data-testid="app-icon"
-      data-app={app}
+      data-app={typeof app === "string" ? app : undefined}
       data-shape={outline === SHAPES.circle ? "circle" : "squircle"}
       style={{ display: "block", overflow: "visible", ...style }}
     >
       {cutout && <path d={outline.cutout} style={{ fill: "var(--pupu-background)" }} />}
       <path d={outline.body} fill={spec.fill} />
+      {spec.art ? (
+        <>
+          <clipPath id={`${id}clip`}>
+            <path d={outline.body} />
+          </clipPath>
+          <g clipPath={`url(#${id}clip)`}>{spec.art(id)}</g>
+        </>
+      ) : (
+        <svg
+          x={markOffset}
+          y={markOffset}
+          width={markScale * 100}
+          height={markScale * 100}
+          viewBox="0 0 24 24"
+          overflow="visible"
+        >
+          {spec.mark(id)}
+        </svg>
+      )}
       <path d={outline.hairline} fill={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"} fillRule="evenodd" />
-      <svg
-        x={markOffset}
-        y={markOffset}
-        width={markScale * 100}
-        height={markScale * 100}
-        viewBox="0 0 24 24"
-        overflow="visible"
-      >
-        {spec.mark(id)}
-      </svg>
     </svg>
   );
 }

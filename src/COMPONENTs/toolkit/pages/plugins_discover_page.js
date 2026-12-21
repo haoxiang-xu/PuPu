@@ -4,7 +4,11 @@ import api from "../../../SERVICEs/api";
 import { listMcpStoreEntries, resolveMcpIcon } from "../../../SERVICEs/mcp_toolkit_store";
 import { toPluginPresentation, loadStoreCuration } from "../../../SERVICEs/plugin_presentation";
 import PluginInstallPill from "../components/plugin_install_pill";
-import StoreAppIcon, { luminanceOf, resolveStoreIconSpec } from "../components/store_app_icon";
+import StoreAppIcon, {
+  isFirstPartyStoreItem,
+  luminanceOf,
+  resolveStoreIconSpec,
+} from "../components/store_app_icon";
 import { storeSecondary } from "../components/store_detail_header";
 import {
   StoreAppGrid,
@@ -141,6 +145,7 @@ const PluginsDiscoverPage = ({
   const iconItemFor = (resolved) => ({
     toolkitId: resolved.entry.toolkitId,
     icon: iconFor(resolved),
+    firstParty: isFirstPartyStoreItem(resolved.entry),
     name: toPluginPresentation(resolved.entry).name,
   });
 

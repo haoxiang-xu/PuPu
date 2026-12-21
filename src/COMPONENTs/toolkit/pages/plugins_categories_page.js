@@ -23,6 +23,7 @@ import {
 import useAsyncAction from "../../../BUILTIN_COMPONENTs/mini_react/use_async_action";
 import PlaceholderBlock from "../components/placeholder_block";
 import PluginInstallPill from "../components/plugin_install_pill";
+import { isFirstPartyStoreItem } from "../components/store_app_icon";
 import StorePill from "../components/store_pill";
 import { storeSecondary, storeTertiary } from "../components/store_detail_header";
 import { StoreAppGrid, StoreAppRow, StoreCommandChip, StoreLargeTitle, StorePage } from "../components/store_layout";
@@ -372,7 +373,12 @@ const PluginsCategoriesPage = ({
         isDark={isDark}
         last={last}
         iconSize={64}
-        iconItem={{ toolkitId: item.toolkit.toolkitId, icon: item.toolkit.toolkitIcon, name: item.presentation.name }}
+        iconItem={{
+          toolkitId: item.toolkit.toolkitId,
+          icon: item.toolkit.toolkitIcon,
+          name: item.presentation.name,
+          firstParty: isFirstPartyStoreItem(item.toolkit),
+        }}
         name={item.presentation.name}
         accessory={<StoreCommandChip command={command} isDark={isDark} />}
         subtitle={subtitleText}

@@ -1,6 +1,6 @@
 import { useContext } from "react";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
-import AppIcon, { CLAUDE_MARK } from "../../app-icon/app_icon";
+import AppIcon, { CLAUDE_MARK, SQUIRCLE_EXPONENT } from "../../app-icon/app_icon";
 import {
   BRAVE_MARK,
   DISCORD_MARK,
@@ -12,6 +12,7 @@ import {
   ZOTERO_MARK,
 } from "../../app-icon/brand_marks";
 import { LogoSVGs, UISVGs } from "../../../BUILTIN_COMPONENTs/icon/icon_manifest";
+import { resolvePluginTrust } from "../../../SERVICEs/plugin_trust";
 
 /* Every store item as a flat macOS app icon (#207, #484): the app icon's
    rounded square in one solid colour with the product's own mark, the
@@ -167,13 +168,107 @@ const fromBuiltinIcon = (icon) => {
   return { fill: color || systemColorFor(icon.name), mark: glyphMark(Glyph, "#fff"), markScale: 0.52 };
 };
 
+/* ── Whole app artwork, full bleed (#207) ──
+   An image that is itself an app icon fills the tile and is clipped to the
+   squircle, never shown shrunk on a plate. PuPu's own apps always get this;
+   any SVG that paints its own full-canvas plate does too. When that plate
+   has rounder corners than the squircle, the art is scaled up just enough
+   that its corners fall outside the clip. */
+
+/* Is this store item one of PuPu's own apps? */
+export const isFirstPartyStoreItem = (entry) => resolvePluginTrust(entry).origin === "official";
+
+const SQUIRCLE_POINTS = (() => {
+  const e = 2 / SQUIRCLE_EXPONENT;
+  const points = [];
+  for (let i = 0; i < 360; i += 1) {
+    const t = (2 * Math.PI * i) / 360;
+    points.push([
+      0.5 * Math.abs(Math.cos(t)) ** e,
+      0.5 * Math.abs(Math.sin(t)) ** e,
+    ]);
+  }
+  return points;
+})();
+
+/* The smallest scale at which a square with corner radius `rho` (a
+   fraction of its side) covers the unit squircle. */
+export const coverScaleFor = (rho) => {
+  const radius = Math.min(Math.max(Number(rho) || 0, 0), 0.5);
+  for (let scale = 1; scale < 1.5; scale += 0.005) {
+    const half = 0.5 * scale;
+    const r = radius * scale;
+    const inner = half - r;
+    const covers = SQUIRCLE_POINTS.every(([x, y]) => {
+      if (x > half || y > half) return false;
+      if (x <= inner || y <= inner) return true;
+      return (x - inner) ** 2 + (y - inner) ** 2 <= r * r + 1e-9;
+    });
+    if (covers) return Math.round(scale * 1000) / 1000;
+  }
+  return 1.5;
+};
+
+const numberAttr = (tag, name) => {
+  const m = new RegExp(`\\s${name}\\s*=\\s*["']([^"']+)["']`).exec(tag);
+  return m ? m[1].trim() : null;
+};
+
+/* The plate an SVG paints under its art: its first element, a rect over
+   the whole canvas. Returns its corner radius as a fraction of the side,
+   or null when the SVG has no such plate. */
+export const svgPlateOf = (content) => {
+  const text = String(content || "");
+  const root = /<svg\b[^>]*>/i.exec(text)?.[0];
+  if (!root) return null;
+  const box = numberAttr(root, "viewBox")?.split(/[\s,]+/).map(Number);
+  const width = box?.length === 4 ? box[2] : Number(numberAttr(root, "width"));
+  const height = box?.length === 4 ? box[3] : Number(numberAttr(root, "height"));
+  const x0 = box?.length === 4 ? box[0] : 0;
+  const y0 = box?.length === 4 ? box[1] : 0;
+  if (!(width > 0) || width !== height) return null;
+  const body = text.slice(text.indexOf(root) + root.length);
+  const first = /<(?!\/|g\b|defs\b|title\b|desc\b|!--)([a-zA-Z]+)\b[^>]*>/.exec(body);
+  if (!first || first[1].toLowerCase() !== "rect") return null;
+  const tag = first[0];
+  const size = (value, whole) =>
+    value == null ? NaN : /%$/.test(value) ? (parseFloat(value) / 100) * whole : Number(value);
+  const w = size(numberAttr(tag, "width"), width);
+  const h = size(numberAttr(tag, "height"), height);
+  const x = Number(numberAttr(tag, "x") || 0);
+  const y = Number(numberAttr(tag, "y") || 0);
+  const near = (a, b) => Math.abs(a - b) <= width * 0.01;
+  if (!near(w, width) || !near(h, height) || !near(x, x0) || !near(y, y0)) return null;
+  const rx = Number(numberAttr(tag, "rx") ?? numberAttr(tag, "ry") ?? 0) || 0;
+  const fill = numberAttr(tag, "fill");
+  return { rho: rx / width, fill: /^#[0-9a-f]{3,6}$/i.test(fill || "") ? fill : null };
+};
+
+const fullArt = (href, scale = 1) => () => {
+  const s = 100 * scale;
+  const o = (100 - s) / 2;
+  return <image href={href} x={o} y={o} width={s} height={s} preserveAspectRatio="xMidYMid slice" />;
+};
+
+const fullBleedSpec = (icon, firstParty) => {
+  if (icon.mimeType === "image/svg+xml") {
+    const plate = svgPlateOf(icon.content);
+    if (plate) {
+      return { fill: plate.fill || "#ffffff", art: fullArt(fileHref(icon), coverScaleFor(plate.rho)) };
+    }
+    return null;
+  }
+  /* A raster app icon of our own: taken as square art and rounded here. */
+  return firstParty ? { fill: "#ffffff", art: fullArt(fileHref(icon), 1) } : null;
+};
+
 const initialOf = (name) => {
   const ch = String(name || "").trim().match(/[\p{L}\p{N}]/u);
   return ch ? ch[0].toUpperCase() : "?";
 };
 
 /* Resolve any store item to an AppIcon spec. */
-export const resolveStoreIconSpec = ({ toolkitId, packId, icon, name, accent } = {}) => {
+export const resolveStoreIconSpec = ({ toolkitId, packId, icon, name, accent, firstParty = false } = {}) => {
   if (packId && CURATED_PACKS[packId]) return CURATED_PACKS[packId];
   const curated = toolkitId ? CURATED[toolkitId] : null;
   if (curated && !curated.plate) return curated;
@@ -181,6 +276,8 @@ export const resolveStoreIconSpec = ({ toolkitId, packId, icon, name, accent } =
     return { fill: curated.fill, mark: imageMark(fileHref(icon), curated.scale), markScale: curated.markScale };
   }
   if (isFileIcon(icon)) {
+    const full = fullBleedSpec(icon, firstParty);
+    if (full) return full;
     if (icon.mimeType === "image/png" || icon.mimeType === "image/jpeg") {
       return { fill: "#ffffff", mark: imageMark(fileHref(icon), 1.15), markScale: 0.7 };
     }

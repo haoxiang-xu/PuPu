@@ -24,6 +24,7 @@ const PluginListRow = ({
   testId,
   commandFirst = false,
   toolkitId,
+  firstParty = false,
   children,
 }) => {
   const { theme } = useContext(ConfigContext) || {};
@@ -59,7 +60,9 @@ const PluginListRow = ({
       }}
     >
       <StoreAppIcon
-        size={44} toolkitId={toolkitId}
+        size={44}
+        toolkitId={toolkitId}
+        firstParty={firstParty}
         icon={icon}
         name={name}
         accent={fallbackColor}

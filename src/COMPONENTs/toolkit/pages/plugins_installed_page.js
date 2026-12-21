@@ -17,6 +17,7 @@ import { subscribeToolkitCatalogRefresh } from "../../../SERVICEs/toolkit_catalo
 import { toPluginPresentation } from "../../../SERVICEs/plugin_presentation";
 import { isBaseToolkitId } from "../utils/plugin_actions";
 import PluginListRow from "../components/plugin_list_row";
+import { isFirstPartyStoreItem } from "../components/store_app_icon";
 import ComputerStatusPill from "../components/computer_status_pill";
 import { BUILTIN_COMPUTER_TOOLKIT_ID } from "../plugin_settings_registry";
 import { SettingsSection } from "../../settings/appearance";
@@ -310,6 +311,7 @@ const PluginsInstalledPage = ({
         key={tk.toolkitId}
         trustEntry={tk}
         toolkitId={tk.toolkitId}
+        firstParty={isFirstPartyStoreItem(tk)}
         icon={tk.toolkitIcon}
         isDark={isDark}
         name={presentation.name}
