@@ -1146,6 +1146,7 @@ const SideMenu = () => {
                   }
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
+                  branch_background
                   row_height={SIDE_MENU_ROW_HEIGHT}
                   row_radius={SIDE_MENU_ROW_RADIUS}
                   style={{ width: "100%", fontSize: SIDE_MENU_FONT_SIZE }}

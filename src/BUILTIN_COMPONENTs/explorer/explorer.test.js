@@ -324,6 +324,29 @@ describe("Explorer", () => {
     expect(screen.queryByTestId("explorer-scope-indicator")).toBeNull();
   });
 
+  test("branch_background puts a panel behind an open folder's children, only when asked (#484)", () => {
+    const tree = {
+      data: {
+        f: { label: "Folder", type: "folder", children: ["c1", "c2"] },
+        c1: { label: "One", type: "file" },
+        c2: { label: "Two", type: "file" },
+        g: { label: "Closed", type: "folder", children: ["c3"] },
+        c3: { label: "Three", type: "file" },
+      },
+      root: ["f", "g"],
+      default_expanded: ["f"],
+    };
+    const { unmount } = renderExplorer(tree);
+    expect(screen.queryByTestId("explorer-branch-background")).toBeNull();
+    unmount();
+    renderExplorer({ ...tree, branch_background: true, row_radius: 6 });
+    const panels = screen.getAllByTestId("explorer-branch-background");
+    /* One panel: the open folder's; the closed folder draws none. */
+    expect(panels).toHaveLength(1);
+    expect(panels[0].style.borderRadius).toBe("6px");
+    expect(panels[0].style.pointerEvents).toBe("none");
+  });
+
   test("selection-less usage: no active_node_id renders rows without crashing or highlighting", () => {
     expect(() =>
       renderExplorer({
