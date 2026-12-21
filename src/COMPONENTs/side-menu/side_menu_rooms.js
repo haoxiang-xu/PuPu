@@ -14,6 +14,8 @@ export const roomNodeId = (roomId) => `${ROOM_NODE_PREFIX}${roomId}`;
 export const buildRoomExplorer = ({
   rooms = [],
   memberPreviews = {},
+  readingRoomId = null,
+  markedUnread = {},
   query = "",
   relativeNow = Date.now(),
   handlers = {},
@@ -37,6 +39,13 @@ export const buildRoomExplorer = ({
       roomId: room.room_id,
       label,
       postfix: formatRelativeAgeShort(room.updated_at, relativeNow) || undefined,
+      /* #606: the owner's unread in a pill (Explorer draws it). */
+      unread_count:
+        room.room_id === readingRoomId && !markedUnread[room.room_id]
+          ? 0
+          : Number.isInteger(room.unread_count) && room.unread_count > 0
+            ? room.unread_count
+            : 0,
       prefix_icon: "chat_room",
       /* The room's members as its icon; until they are read, or in a room
          with nobody in it, the chat_room icon stands in. */
@@ -61,12 +70,20 @@ export const buildRoomContextMenuItems = ({
   onOpen,
   onRename,
   onDelete,
+  hasUnread = false,
+  onToggleRead,
   t = (k) => k,
 }) => [
   {
     icon: "chat_room",
     label: t("rooms.open"),
     onClick: () => onOpen?.(node),
+  },
+  /* #606: a room's read state, like a mail client's. */
+  {
+    icon: hasUnread ? "check" : "email",
+    label: t(hasUnread ? "context_menu.mark_as_read" : "context_menu.mark_as_unread"),
+    onClick: () => onToggleRead?.(node, hasUnread),
   },
   {
     icon: "rename",

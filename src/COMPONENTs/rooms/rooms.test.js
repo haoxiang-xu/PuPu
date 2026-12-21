@@ -9,7 +9,10 @@ import {
   deleteRoom,
   getRoomsState,
   openRoom,
+  parseRoomUnread,
+  parseSetRoomReadReply,
   refreshRooms,
+  setRoomRead,
   sortRooms,
   toMemberPreview,
 } from "../../SERVICEs/rooms_store";
@@ -661,11 +664,39 @@ describe("rooms in the side menu", () => {
     const items = buildRoomContextMenuItems({ node, onOpen, t: (k) => k });
     expect(items.filter((i) => i.label).map((i) => i.label)).toEqual([
       "rooms.open",
+      "context_menu.mark_as_unread",
       "context_menu.rename",
       "context_menu.delete",
     ]);
     items[0].onClick();
     expect(onOpen).toHaveBeenCalledWith(node);
+  });
+
+  test("#606 a room with unread offers Mark as Read, one without Mark as Unread", () => {
+    const node = { id: "room:room_a", roomId: "room_a" };
+    const onToggleRead = jest.fn();
+    const unread = buildRoomContextMenuItems({ node, hasUnread: true, onToggleRead, t: (k) => k });
+    const read = buildRoomContextMenuItems({ node, hasUnread: false, onToggleRead, t: (k) => k });
+    unread.find((i) => i.label === "context_menu.mark_as_read").onClick();
+    read.find((i) => i.label === "context_menu.mark_as_unread").onClick();
+    expect(onToggleRead.mock.calls).toEqual([
+      [node, true],
+      [node, false],
+    ]);
+  });
+
+  test("#606 room rows carry the unread count; the room being read shows none unless marked by hand", () => {
+    const rooms = [
+      { room_id: "room_a", name: "A", updated_at: 1, unread_count: 3 },
+      { room_id: "room_b", name: "B", updated_at: 1, unread_count: 2 },
+      { room_id: "room_c", name: "C", updated_at: 1, unread_count: 0 },
+    ];
+    const plain = buildRoomExplorer({ rooms, readingRoomId: "room_b" });
+    expect(plain.data[roomNodeId("room_a")].unread_count).toBe(3);
+    expect(plain.data[roomNodeId("room_b")].unread_count).toBe(0);
+    expect(plain.data[roomNodeId("room_c")].unread_count).toBe(0);
+    const marked = buildRoomExplorer({ rooms, readingRoomId: "room_b", markedUnread: { room_b: true } });
+    expect(marked.data[roomNodeId("room_b")].unread_count).toBe(2);
   });
 });
 
@@ -673,6 +704,61 @@ describe("rooms store", () => {
   afterEach(() => {
     delete window.roomAPI;
     __resetRoomsStoreForTests();
+  });
+
+  test("#606 strict consumer: a bad unread reads as read; a bad setRoomRead reply fails", () => {
+    expect(parseRoomUnread({ unread_count: 2, first_unread_seq: 7 })).toEqual({ unread_count: 2, first_unread_seq: 7 });
+    for (const bad of [
+      { unread_count: "2", first_unread_seq: 7 },
+      { unread_count: -1, first_unread_seq: 7 },
+      { unread_count: 1.5, first_unread_seq: 7 },
+      { unread_count: 2, first_unread_seq: null },
+      { unread_count: 2, first_unread_seq: 0 },
+      {},
+    ]) {
+      expect(parseRoomUnread(bad)).toEqual({ unread_count: 0, first_unread_seq: null });
+    }
+    const good = {
+      room_id: "room_a",
+      unread_count: 0,
+      first_unread_seq: null,
+      before: { unread_count: 2, first_unread_seq: 7 },
+    };
+    expect(parseSetRoomReadReply(good, "room_a").before).toEqual({ unread_count: 2, first_unread_seq: 7 });
+    const code = (reply, id = "room_a") => {
+      try {
+        parseSetRoomReadReply(reply, id);
+      } catch (error) {
+        return error.code;
+      }
+      return null;
+    };
+    expect(code({ ...good, extra: 1 })).toBe("room_read_reply_invalid");
+    expect(code({ ...good, before: { ...good.before, extra: 1 } })).toBe("room_read_reply_invalid");
+    expect(code(good, "room_b")).toBe("room_read_reply_invalid");
+    expect(code({ ...good, unread_count: 0, first_unread_seq: 4 })).toBe("room_read_reply_invalid");
+    expect(code({ ...good, before: { unread_count: "2", first_unread_seq: 7 } })).toBe("room_read_reply_invalid");
+  });
+
+  test("#606 setRoomRead updates the list and remembers a room marked unread by hand", async () => {
+    let unread = { unread_count: 0, first_unread_seq: null };
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [{ room_id: "room_a", name: "A", updated_at: 1, ...unread }] }),
+      listMembers: async () => ({ members: [] }),
+      setRoomRead: async (roomId, read) => {
+        const before = unread;
+        unread = read ? { unread_count: 0, first_unread_seq: null } : { unread_count: 1, first_unread_seq: 9 };
+        return { room_id: roomId, ...unread, before };
+      },
+    };
+    await refreshRooms();
+    await setRoomRead("room_a", false);
+    expect(getRoomsState().rooms[0]).toMatchObject({ unread_count: 1, first_unread_seq: 9 });
+    expect(getRoomsState().markedUnread).toEqual({ room_a: true });
+    const reply = await setRoomRead("room_a", true);
+    expect(reply.before).toEqual({ unread_count: 1, first_unread_seq: 9 });
+    expect(getRoomsState().rooms[0].unread_count).toBe(0);
+    expect(getRoomsState().markedUnread).toEqual({});
   });
 
   test("the open room comes back after a restart, and only while it exists", async () => {

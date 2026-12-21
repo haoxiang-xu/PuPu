@@ -1415,3 +1415,129 @@ describeIfSqlite("room store (#556 S1)", () => {
     expectCode(() => store.mergeAgents(codex.agent_id, codex.agent_id), "invalid_field");
   });
 });
+
+// #606: the owner's read position. BC-606-01 store side, SEQ-606-01.
+describeIfSqlite("room store: the owner's read position (#606)", () => {
+  let dir;
+  let dbPath;
+  let clock;
+  let store;
+  const open = () => createRoomStore({ dbPath, sqlite, now: () => clock });
+
+  beforeEach(() => {
+    dir = makeTempDir();
+    dbPath = path.join(dir, "rooms.db");
+    clock = 1_800_000_000_000;
+    store = open();
+  });
+
+  afterEach(() => {
+    try {
+      store.close();
+    } catch (_error) {
+      // already closed by the test
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  let n = 0;
+  const post = (roomId, memberId, extra = {}) =>
+    store.postMessage(roomId, memberId, { client_message_id: `m-${(n += 1)}`, text: `hello ${n}`, ...extra });
+
+  const setup = () => {
+    const { room, owner } = store.createRoom({ name: "Review", ownerDisplayName: "Haoxiang" });
+    const agent = store.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Codex reviewer",
+      platform: "codex",
+      management: "external",
+    });
+    return { room, owner, agent };
+  };
+
+  test("SEQ-606-01: others' messages count, open marks read, mark unread, cold restart, delete", () => {
+    const { room, owner, agent } = setup();
+    // a new room starts with nothing unread (its own creation lines are not messages)
+    expect(store.ownerUnread(room.room_id)).toMatchObject({ unread_count: 0, first_unread_seq: null });
+
+    const first = post(room.room_id, agent.member_id);
+    post(room.room_id, owner.member_id); // the owner's own message never counts
+    const root = post(room.room_id, owner.member_id);
+    post(room.room_id, agent.member_id, { thread_root: root.event.seq });
+    expect(store.ownerUnread(room.room_id)).toMatchObject({
+      unread_count: 2,
+      first_unread_seq: first.event.seq,
+    });
+
+    // opening reads it all, and says what was unread before
+    const opened = store.setOwnerRead(room.room_id, true);
+    expect(opened).toEqual({
+      room_id: room.room_id,
+      unread_count: 0,
+      first_unread_seq: null,
+      before: { unread_count: 2, first_unread_seq: first.event.seq },
+    });
+
+    // a thread reply alone lands on its root
+    post(room.room_id, agent.member_id, { thread_root: root.event.seq });
+    expect(store.ownerUnread(room.room_id)).toMatchObject({
+      unread_count: 1,
+      first_unread_seq: root.event.seq,
+    });
+    store.setOwnerRead(room.room_id, true);
+
+    // mark as unread: exactly the last message from someone else
+    const last = post(room.room_id, agent.member_id);
+    store.setOwnerRead(room.room_id, true);
+    post(room.room_id, owner.member_id);
+    const marked = store.setOwnerRead(room.room_id, false);
+    expect(marked).toMatchObject({ unread_count: 1, first_unread_seq: last.event.seq });
+    // marking an unread room unread again changes nothing
+    expect(store.setOwnerRead(room.room_id, false)).toMatchObject({ unread_count: 1 });
+
+    // cold restart keeps it
+    store.close();
+    store = open();
+    expect(store.ownerUnread(room.room_id)).toMatchObject({
+      unread_count: 1,
+      first_unread_seq: last.event.seq,
+    });
+
+    // a deleted room takes its read position with it
+    store.deleteRoom(room.room_id);
+    const db = new sqlite.DatabaseSync(dbPath);
+    expect(db.prepare("SELECT COUNT(*) AS c FROM owner_reads WHERE room_id = ?").get(room.room_id).c).toBe(0);
+    db.close();
+  });
+
+  test("a room with nothing from anyone else cannot be marked unread", () => {
+    const { room, owner } = setup();
+    post(room.room_id, owner.member_id);
+    expect(store.setOwnerRead(room.room_id, false)).toMatchObject({ unread_count: 0 });
+  });
+
+  test("a room from before the read position existed reads as read, once", () => {
+    const { room, agent } = setup();
+    post(room.room_id, agent.member_id);
+    post(room.room_id, agent.member_id);
+    store.close();
+    const db = new sqlite.DatabaseSync(dbPath);
+    db.prepare("DELETE FROM owner_reads").run();
+    db.close();
+    store = open();
+    expect(store.ownerUnread(room.room_id)).toMatchObject({ unread_count: 0 });
+    // and the next message is unread as usual
+    post(room.room_id, agent.member_id);
+    store.close();
+    store = open();
+    expect(store.ownerUnread(room.room_id)).toMatchObject({ unread_count: 1 });
+  });
+
+  test("negatives: read must be a boolean, the room must exist", () => {
+    const { room } = setup();
+    for (const bad of ["true", 1, null, undefined]) {
+      expectCode(() => store.setOwnerRead(room.room_id, bad), "invalid_field");
+    }
+    expectCode(() => store.setOwnerRead("room_000000000000000000000000", true), "room_not_found");
+  });
+});

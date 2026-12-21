@@ -123,6 +123,23 @@ describeIfSqlite("room IPC against the real service", () => {
     throw new Error("expected rejection");
   };
 
+  test("#606 listRooms carries the owner's unread; setRoomRead is a closed envelope", async () => {
+    const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
+    const listed = (await api.listRooms()).rooms.find((r) => r.room_id === room.room_id);
+    expect(listed.unread_count).toBe(0);
+    expect(listed.first_unread_seq).toBeNull();
+    const reply = await api.setRoomRead(room.room_id, true);
+    expect(Object.keys(reply).sort()).toEqual(["before", "first_unread_seq", "room_id", "unread_count"]);
+    expect(Object.keys(reply.before).sort()).toEqual(["first_unread_seq", "unread_count"]);
+    expect(await rejectCode(api.setRoomRead(room.room_id, "yes"))).toBe("invalid_field");
+    const handler = service.ops.setRoomRead;
+    expect(() => handler({ schema: "pupu.room.v1", room_id: room.room_id })).toThrow();
+    expect(() =>
+      handler({ schema: "pupu.room.v1", room_id: room.room_id, read: true, extra: 1 }),
+    ).toThrow();
+    expect(() => handler({ schema: "pupu.room.v0", room_id: room.room_id, read: true })).toThrow();
+  });
+
   test("#592 searchMessages over IPC: closed envelope, exact hit shape", async () => {
     const { room } = await api.createRoom({ name: "Room", owner_display_name: "Haoxiang" });
     await api.postMessage(room.room_id, { client_message_id: "q-1", text: "find the needle here" });

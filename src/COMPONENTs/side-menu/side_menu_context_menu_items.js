@@ -6,7 +6,6 @@ import {
   duplicateTreeNodeSubtree,
   getChatMessages,
   getChatsStore,
-  setChatGeneratedUnread,
 } from "../../SERVICEs/chat_storage";
 
 export const buildSideMenuContextMenuItems = ({
@@ -202,23 +201,6 @@ export const buildSideMenuContextMenuItems = ({
   if (node.entity === "chat") {
     const chat = chatStore?.chatsById?.[node.chatId];
     const chatTitle = chat?.title || node.label || "Chat";
-    /* #597: "Mark as unread" counts one unread reply (opening the chat then
-       lands on its last reply); a chat with unread replies offers "Mark as
-       read" instead. */
-    const hasUnread =
-      Number(chat?.unreadCount) > 0 || chat?.hasUnreadGeneratedReply === true;
-    const unreadToggleItem = {
-      icon: hasUnread ? "check" : "email",
-      label: t(
-        hasUnread ? "context_menu.mark_as_read" : "context_menu.mark_as_unread",
-      ),
-      onClick: () => {
-        const store = setChatGeneratedUnread(node.chatId, !hasUnread, {
-          source: "side-menu",
-        });
-        setChatStore(store || getChatsStore());
-      },
-    };
     if (isCharacterChatNode(node.chatId)) {
       // V1 vector view keys off the derived character memory session id.
       // `buildCharacterMemorySessionId` is a lossy many-to-one mapping
@@ -230,8 +212,6 @@ export const buildSideMenuContextMenuItems = ({
         chat?.threadId || "main",
       );
       return [
-        unreadToggleItem,
-        { type: "separator" },
         {
           icon: "brain",
           label: t("context_menu.inspect_memory"),
@@ -253,8 +233,6 @@ export const buildSideMenuContextMenuItems = ({
       ];
     }
     return [
-      unreadToggleItem,
-      { type: "separator" },
       {
         icon: "brain",
         label: t("context_menu.inspect_memory"),

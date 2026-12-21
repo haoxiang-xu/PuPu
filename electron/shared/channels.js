@@ -136,6 +136,9 @@ const CHANNELS = Object.freeze({
     READ_EVENTS: "room:read-events",
     // Message search across rooms (#592): { query, limit? } -> { hits, truncated }.
     SEARCH_MESSAGES: "room:search-messages",
+    // The owner's read position (#606): { room_id, read } ->
+    // { room_id, unread_count, first_unread_seq, before }.
+    SET_ROOM_READ: "room:set-room-read",
     REACT: "room:react",
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
