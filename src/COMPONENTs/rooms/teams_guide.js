@@ -20,18 +20,13 @@ const KEY_STEP = "invite";
 /* Below this width the steps go two by two: never three and one. */
 const GUIDE_FOUR_UP = 600;
 
-/* Apple system colours: [top of the tile's light, base], light then dark. */
+/* Apple system colours, flat: light then dark. */
 const SYSTEM = {
-  blue: { light: ["#3d9bff", "#007aff"], dark: ["#47a3ff", "#0a84ff"] },
-  orange: { light: ["#ffae33", "#ff8a00"], dark: ["#ffb340", "#ff9f0a"] },
-  purple: { light: ["#c77dff", "#a24bd6"], dark: ["#d17dff", "#bf5af2"] },
+  blue: { light: "#007aff", dark: "#0a84ff" },
+  orange: { light: "#ff8a00", dark: "#ff9f0a" },
+  purple: { light: "#a24bd6", dark: "#bf5af2" },
 };
-const tint = (name, isDark) => SYSTEM[name][isDark ? "dark" : "light"];
-const solid = (name, isDark) => tint(name, isDark)[1];
-const gradient = (name, isDark) => {
-  const [top, base] = tint(name, isDark);
-  return `linear-gradient(180deg, ${top} 0%, ${base} 100%)`;
-};
+const solid = (name, isDark) => SYSTEM[name][isDark ? "dark" : "light"];
 
 
 /* Filled glyphs on a 24 box; `ink` is a mark's colour, or the colour under
@@ -62,9 +57,40 @@ const AGENT_APPS = [
   { name: "Codex", icon: "openai" },
 ];
 
-/* The macOS pointer resting on the button: a black arrow in a white rim
-   with a soft shadow, the same in light and dark, as on a Mac. Two filled
-   shapes, the rim under the arrow, so no stroke is drawn. */
+/* A closed polygon with every corner rounded by `r` (less on a short edge),
+   as a path of straight runs and quadratic turns. */
+const roundedPolygon = (points, r) => {
+  const n = points.length;
+  const toward = (from, to, d) => {
+    const dx = to[0] - from[0];
+    const dy = to[1] - from[1];
+    const len = Math.hypot(dx, dy);
+    const k = Math.min(d, len / 2) / len;
+    return [from[0] + dx * k, from[1] + dy * k];
+  };
+  const fmt = ([x, y]) => `${+x.toFixed(2)} ${+y.toFixed(2)}`;
+  let d = "";
+  points.forEach((v, i) => {
+    const prev = points[(i + n - 1) % n];
+    const next = points[(i + 1) % n];
+    const enter = toward(v, prev, r);
+    const leave = toward(v, next, r);
+    d += `${i === 0 ? "M" : "L"}${fmt(enter)}Q${fmt(v)} ${fmt(leave)}`;
+  });
+  return `${d}Z`;
+};
+
+/* The macOS pointer: a black arrow in a white rim with a soft shadow, the
+   same in light and dark, its corners slightly rounded as on a Mac. Two
+   filled shapes, the rim under the arrow, so no stroke is drawn. */
+const POINTER_RIM = roundedPolygon(
+  [[1, 0.8], [1, 20.4], [5.5, 16.1], [8.2, 22.6], [12.4, 20.8], [9.8, 14.6], [16, 14.6]],
+  1.3,
+);
+const POINTER_ARROW = roundedPolygon(
+  [[2.5, 4.2], [2.5, 16.9], [5.9, 13.6], [8.9, 20.6], [10.5, 19.9], [7.6, 13.1], [12.4, 13.1]],
+  0.6,
+);
 export const Pointer = ({ style }) => (
   <svg
     viewBox="0 0 17 24"
@@ -73,8 +99,8 @@ export const Pointer = ({ style }) => (
     aria-hidden="true"
     style={{ position: "absolute", filter: "drop-shadow(0 1.5px 2px rgba(0,0,0,0.35))", ...style }}
   >
-    <path d="M1 0.8V20.4L5.5 16.1L8.2 22.6L12.4 20.8L9.8 14.6H16Z" fill="#ffffff" />
-    <path d="M2.5 4.2V16.9L5.9 13.6L8.9 20.6L10.5 19.9L7.6 13.1H12.4Z" fill="#000000" />
+    <path d={POINTER_RIM} fill="#ffffff" />
+    <path d={POINTER_ARROW} fill="#000000" />
   </svg>
 );
 
@@ -136,8 +162,8 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
             gap: 9,
             padding: "13px 22px 13px 16px",
             borderRadius: REGION_RADIUS,
-            background: gradient("blue", isDark),
-            boxShadow: isDark ? "0 10px 28px rgba(10,132,255,0.35)" : "0 10px 28px rgba(0,122,255,0.3)",
+            /* Flat, like the app icons: one solid system blue. */
+            background: solid("blue", isDark),
             color: "#fff",
             fontSize: 15,
             fontWeight: 600,
@@ -166,7 +192,7 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
                   width: 26,
                   height: 26,
                   borderRadius: PILL,
-                  background: gradient("orange", isDark),
+                  background: solid("orange", isDark),
                   boxShadow: `0 0 0 3px ${ring}`,
                   display: "flex",
                   alignItems: "center",
@@ -278,7 +304,7 @@ export default function TeamsGuide() {
                     width: 22,
                     height: 22,
                     borderRadius: PILL,
-                    background: key ? gradient("blue", isDark) : isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
+                    background: key ? solid("blue", isDark) : isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.06)",
                     color: key ? "#fff" : secondary,
                     fontSize: 12,
                     fontWeight: 700,
