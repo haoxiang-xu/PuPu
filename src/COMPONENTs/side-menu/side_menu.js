@@ -32,7 +32,6 @@ import { useChatTreeStore } from "./hooks/use_chat_tree_store";
 import { useSideMenuActions } from "./hooks/use_side_menu_actions";
 import { useCharacterAvailability } from "./hooks/use_character_availability";
 import { filter_explorer_data } from "./utils/filter_explorer_data";
-import { flatten_chat_list } from "./utils/flatten_chat_list";
 import {
   SIDE_MENU_FONT_SIZE,
   SIDE_MENU_ROW_HEIGHT,
@@ -550,6 +549,7 @@ const SideMenu = () => {
 
   const {
     handleSelectNode,
+    handleReorder,
     handleStartRename,
     handleConfirmRename,
     handleCancelRename,
@@ -725,7 +725,6 @@ const SideMenu = () => {
         onInspectMemory: handleInspectMemory,
         onExport: handleExport,
         onImport: handleImport,
-        allowFolders: false,
         t,
       }),
     [
@@ -796,21 +795,10 @@ const SideMenu = () => {
     characterAvailabilityMap,
   ]);
 
-  /* One level (#484): every chat, newest first, no folders. */
-  const flatChats = useMemo(
-    () => flatten_chat_list(explorerData, chatStore?.tree, chatStore?.chatsById),
-    [explorerData, chatStore],
+  const { filteredData, filteredRoot } = useMemo(
+    () => filter_explorer_data(explorerData, searchQuery),
+    [explorerData, searchQuery],
   );
-
-  const { filteredData, filteredRoot } = useMemo(() => {
-    const result = filter_explorer_data(flatChats.data, searchQuery);
-    if (!result.filteredRoot) return result;
-    const hits = new Set(result.filteredRoot);
-    return {
-      filteredData: result.filteredData,
-      filteredRoot: flatChats.root.filter((id) => hits.has(id)),
-    };
-  }, [flatChats, searchQuery]);
 
   /* Message search (#592): what a hit says about where it is, and picking
      it opens that chat or room at the message. A hit whose chat or room is
@@ -1129,7 +1117,7 @@ const SideMenu = () => {
               onDrop={handleDrop}
               onDragOver={handleDragOver}
             >
-              {(filteredRoot ?? flatChats.root).length === 0 ? (
+              {filteredRoot && filteredRoot.length === 0 ? (
                 <div
                   style={{
                     padding: "12px 9px",
@@ -1143,10 +1131,13 @@ const SideMenu = () => {
                 </div>
               ) : (
                 <Explorer
-                  data={filteredRoot ? filteredData : flatChats.data}
-                  root={filteredRoot ?? flatChats.root}
-                  draggable={false}
-                  scope_highlight={false}
+                  data={filteredRoot ? filteredData : explorerData}
+                  root={filteredRoot ?? explorerModel.root}
+                  default_expanded={
+                    filteredRoot ? true : explorerModel.defaultExpanded
+                  }
+                  draggable={!filteredRoot}
+                  on_reorder={handleReorder}
                   row_height={SIDE_MENU_ROW_HEIGHT}
                   row_radius={SIDE_MENU_ROW_RADIUS}
                   style={{ width: "100%", fontSize: SIDE_MENU_FONT_SIZE }}
