@@ -971,6 +971,7 @@ const SideMenu = () => {
       >
         <Input
           prefix_icon="search"
+          always_filled
           no_separator
           value={activeQuery}
           set_value={setActiveQuery}

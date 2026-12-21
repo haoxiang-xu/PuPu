@@ -770,6 +770,7 @@ export default function AgentExplorer({
   const searchField = (
     <Input
       prefix_icon="search"
+      always_filled
       no_separator
       value={searchQuery}
       set_value={setSearchQuery}
