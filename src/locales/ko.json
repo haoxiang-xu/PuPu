@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
       "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
       "avatar_shuffle": "다른 얼굴 보기",
-      "summary": "에이전트 {count}명 · {live}명 자동 답장",
       "back": "뒤로",
       "change_face": "얼굴 바꾸기",
       "create_invite": "초대 만들고 복사",
       "copy_invite": "초대 복사",
-      "copy_new_invite": "새 초대를 복사해 다시 불러오기",
+      "copy_new_invite": "새 초대 복사",
       "invite_copied": "초대를 복사했어요",
       "invite_hint": "초대를 에이전트 앱에 붙여 넣으세요. 한 번만, 10분 동안 쓸 수 있어요.",
       "waiting": "{name} 참여 기다리는 중 · {minutes}분 남음",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "규칙 v{version}(최신)",
-      "outdated": "규칙 v{version}, 최신은 v{current}: 업데이트 초대를 보내세요",
-      "none": "아직 새 규칙을 쓰지 않음(최신 v{current})",
-      "outdated_short": "규칙 v{version} · 업데이트 필요",
-      "none_short": "이전 규칙 · 업데이트 필요",
+      "outdated": "규칙 v{version} · 최신 v{current}",
+      "needs_update": "업데이트 필요",
+      "all_need_update": "{count}개 모두 업데이트 초대가 필요합니다",
+      "none": "이전 규칙 · 최신 v{current}",
       "copy_update": "업데이트 초대 복사"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "방 · {count}",
       "this_room": "이 방",
       "one_connection": "모든 방이 하나의 연결을 씁니다. 방금 깨운 방에서만 온라인으로 표시됩니다.",
-      "stays_elsewhere": "다른 방에는 그대로 남습니다.",
+      "remove_here": "이 방에서 내보내기",
       "revoke_everywhere": "모든 방에서 취소",
       "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"

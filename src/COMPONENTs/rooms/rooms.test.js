@@ -1193,17 +1193,20 @@ describe("agent reach", () => {
     );
     const reaches = screen.getAllByTestId("room-member-reach");
     expect(reaches.map((el) => [el.getAttribute("data-reach"), el.textContent])).toEqual([
-      ["live", "Answers on its own"],
+      ["live", "Replies on its own"],
       ["away", `Offline since ${new Date(5).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`],
       ["unjoined", "Not joined yet"],
       ["unjoined", "Invited · waiting to join"],
     ]);
     expect(screen.getAllByTestId("room-avatar-reach").map((el) => el.getAttribute("data-reach"))).toEqual(["live", "away", "unjoined", "unjoined"]);
-    expect(screen.getByText("4 agents · 1 answer on their own")).toBeTruthy();
+    // No count above the list: the top bar's "n / m" says it already.
+    expect(screen.queryByText(/answer on their own/)).toBeNull();
+    // Being offline is a state, not a task: no warning colour on the row.
+    expect(reaches[1].style.color).not.toBe("rgb(194, 122, 5)");
 
     // An offline agent's page leads with the one fix: a new invite.
     fireEvent.click(screen.getAllByTestId("room-member-row")[1]);
-    expect(screen.getByTestId("room-member-invite").textContent).toBe("Copy a new invite to bring it back");
+    expect(screen.getByTestId("room-member-invite").textContent).toBe("Copy a new invite");
     fireEvent.click(screen.getByTestId("room-members-back"));
     // One that answers on its own needs nothing from you.
     fireEvent.click(screen.getAllByTestId("room-member-row")[0]);
@@ -1953,14 +1956,20 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
         onClose={() => {}}
       />,
     );
-    expect(screen.getByTestId("room-member-onboarding").textContent).toBe("Onboarding 3/5");
+    const tag = screen.getByTestId("room-member-onboarding");
+    expect(tag.textContent).toBe("Onboarding 3/5");
+    expect(tag.getAttribute("data-tone")).toBe(""); // left to do, not a warning
     const dot = screen.getAllByTestId("room-avatar-reach")[0];
     expect(dot.getAttribute("data-reach")).toBe("idle");
     expect(dot.style.background).toBe("rgb(194, 122, 5)"); // the "wait" yellow
-    expect(screen.getByTestId("room-member-reach").textContent).toBe("Away: an @ brings it back at once");
+    expect(screen.getByTestId("room-member-reach").textContent).toBe("Away, back on an @");
     fireEvent.click(screen.getByTestId("room-member-row"));
     const list = screen.getByTestId("room-onboarding");
     expect(list.getAttribute("data-done")).toBe("3");
+    // One row until it is opened.
+    expect(screen.getByTestId("room-onboarding-toggle").textContent).toContain("3/5");
+    expect(within(list).queryAllByTestId("room-onboarding-check")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("room-onboarding-toggle"));
     const checks = within(list).getAllByTestId("room-onboarding-check");
     expect(checks.map((el) => [el.getAttribute("data-check"), el.getAttribute("data-done"), el.getAttribute("data-by")])).toEqual([
       ["paired", "true", "pupu"],
@@ -1971,7 +1980,8 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
     ]);
     expect(checks[2].textContent).toContain("Saved the pupu-room skill v1");
     expect(checks[2].textContent).toContain("self-reported");
-    expect(checks[1].textContent).toContain("checked by PuPu");
+    // What PuPu saw itself is the default: only the agent's own word is tagged.
+    expect(checks[1].textContent).not.toContain("checked by PuPu");
     expect(checks[4].textContent).toContain("@ it once in the room");
   });
 });
@@ -2007,21 +2017,64 @@ describe("room rules version and the update invite (#556)", () => {
         onClose={() => {}}
       />,
     );
-    expect(screen.getByTestId("room-member-onboarding").textContent).toBe("Rules v1 · update");
+    const tag = screen.getByTestId("room-member-onboarding");
+    expect(tag.textContent).toBe("Needs update");
+    expect(tag.getAttribute("data-tone")).toBe("wait");
+    // One agent behind: its own tag, no line above the list.
+    expect(screen.queryByTestId("room-members-all-update")).toBeNull();
     fireEvent.click(screen.getByTestId("room-member-row"));
     const line = screen.getByTestId("room-member-protocol");
     expect(line.getAttribute("data-outdated")).toBe("true");
-    expect(line.textContent).toBe("Rules v1; the latest is v2. Send it the update invite");
+    expect(line.textContent).toBe("Rules v1 · latest is v2");
     const button = await screen.findByTestId("room-member-invite");
     expect(button.textContent).toBe("Copy the update invite");
     await act(async () => {
       fireEvent.click(button);
     });
     expect(issueInvite).toHaveBeenCalledWith("room_1", "mem_a", undefined);
+    fireEvent.click(screen.getByTestId("room-onboarding-toggle"));
     expect(within(screen.getByTestId("room-onboarding")).getAllByTestId("room-onboarding-check")[2].textContent).toContain("out of date");
   });
 
-  test("an agent on the latest rules shows its version and needs no button", () => {
+  test("every agent behind on the rules: one line above the list, no tag on each row", () => {
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
+    const second = { ...agent, member_id: "mem_b", display_name: "Second", presence: null, last_seen_at: 7 };
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, agent, second]}
+        invites={[]}
+        onboarding={{ mem_a: { skill_saved: { value: "v1" } }, mem_b: { skill_saved: { value: "v1" } } }}
+        skillVersion={2}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("room-members-all-update").textContent).toBe("All 2 need the update invite");
+    expect(screen.queryAllByTestId("room-member-onboarding")).toHaveLength(0);
+  });
+
+  test("an offline agent that is only not listening gets no tag", () => {
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
+    const offline = { ...agent, presence: null, last_seen_at: 7 };
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, offline]}
+        invites={[]}
+        onboarding={{ mem_a: { skill_saved: { value: "v2" }, login_item: { value: "installed" } } }}
+        answeredMentions={{ mem_a: true }}
+        skillVersion={2}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.queryByTestId("room-member-onboarding")).toBeNull();
+  });
+
+  test("an agent on the latest rules shows no rules line and needs no button", () => {
     window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
     render(
       <RoomMembersPopover
@@ -2036,7 +2089,7 @@ describe("room rules version and the update invite (#556)", () => {
       />,
     );
     fireEvent.click(screen.getByTestId("room-member-row"));
-    expect(screen.getByTestId("room-member-protocol").textContent).toBe("Rules v2 (latest)");
+    expect(screen.queryByTestId("room-member-protocol")).toBeNull();
     expect(screen.queryByTestId("room-member-invite")).toBeNull();
   });
 });
@@ -2279,8 +2332,10 @@ describe("agents you already paired join a room without an invite (#556 BC-009)"
     expect(rows.map((r) => r.getAttribute("data-room-id"))).toEqual(["room_1", "room_2"]);
     expect(rows[0].textContent).toContain("this room");
     expect(rows[1].textContent).toContain("Away");
-    expect(screen.getByTestId("room-member-stays").textContent).toBe("It stays in its other rooms.");
+    expect(screen.getByTestId("room-member-remove").textContent).toBe("Remove from this room");
 
+    // The face itself opens the faces: no "Change face" row.
+    expect(screen.queryByText("Change face")).toBeNull();
     fireEvent.click(screen.getByTestId("room-member-change-face"));
     const faces = screen.getAllByTestId("room-avatar-choice");
     await act(async () => {

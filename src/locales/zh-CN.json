@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
       "person_hint": "真人只会列在房间里，这一版还不能连接。",
       "avatar_shuffle": "换一批",
-      "summary": "{count} 个 agent · {live} 个会自动回复",
       "back": "返回",
       "change_face": "换一张脸",
       "create_invite": "创建并复制邀请",
       "copy_invite": "复制邀请",
-      "copy_new_invite": "复制新邀请，把它拉回来",
+      "copy_new_invite": "复制新邀请",
       "invite_copied": "邀请已复制",
       "invite_hint": "把邀请粘贴到 agent 的应用里。只能用一次，10 分钟内有效。",
       "waiting": "等待 {name} 加入 · 还剩 {minutes} 分钟",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "规则 v{version}（最新）",
-      "outdated": "规则 v{version}，最新是 v{current}：把更新邀请发给它",
-      "none": "还没用上新规则（最新 v{current}）",
-      "outdated_short": "规则 v{version} · 需要更新",
-      "none_short": "旧规则 · 需要更新",
+      "outdated": "规则 v{version} · 最新是 v{current}",
+      "needs_update": "需要更新",
+      "all_need_update": "{count} 个都需要发更新邀请",
+      "none": "旧规则 · 最新是 v{current}",
       "copy_update": "复制更新邀请"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "房间 · {count}",
       "this_room": "本房间",
       "one_connection": "所有房间共用一个连接。只在刚叫醒它的房间里显示在线。",
-      "stays_elsewhere": "它仍留在其他房间。",
+      "remove_here": "从本房间移出",
       "revoke_everywhere": "在所有房间撤销",
       "revoke_confirm": "在所有房间撤销 {name}？再按一次",
       "not_listening_here": "还没在这里监听"

@@ -15,7 +15,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { onboardingChecks, protocolOf } from "./room_transcript";
-import { FacePicker, SmallButton, checkLabel } from "./room_members_popover";
+import { FaceButton, FacePicker, SmallButton, checkLabel } from "./room_members_popover";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PaneHeading } from "../settings/model_providers/components/pane_heading";
@@ -186,49 +186,6 @@ const EditButton = ({ label, onClick, testId }) => {
       }}
     >
       <Icon src="edit_pen" style={{ width: 15, height: 15 }} color={hover ? c.text : c.muted} />
-    </button>
-  );
-};
-
-/* The face, pressable, with a small pencil on its corner: the way a
-   contact's photo says it can be changed. */
-const FaceButton = ({ face, label, expanded, onClick }) => {
-  const c = useRoomPalette();
-  const [hover, setHover] = useState(false);
-  return (
-    <button
-      type="button"
-      data-testid="agent-face-edit"
-      aria-label={label}
-      title={label}
-      aria-expanded={expanded}
-      onClick={onClick}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{ position: "relative", flexShrink: 0, padding: 0, border: "none", background: "transparent", borderRadius: PILL, cursor: "pointer" }}
-    >
-      <div style={{ opacity: hover ? 0.85 : 1, transition: "opacity 0.15s ease" }}>
-        <RoomAvatar member={face} size={44} dot={false} />
-      </div>
-      <span
-        aria-hidden="true"
-        style={{
-          position: "absolute",
-          right: -4,
-          bottom: -4,
-          width: 20,
-          height: 20,
-          boxSizing: "border-box",
-          borderRadius: PILL,
-          background: c.card,
-          border: `1px solid ${c.border}`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Icon src="edit_pen" style={{ width: 11, height: 11 }} color={hover ? c.text : c.muted} />
-      </span>
     </button>
   );
 };

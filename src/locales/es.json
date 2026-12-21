@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "El Agent Bridge no se está ejecutando, así que aún no se pueden invitar agentes.",
       "person_hint": "Una persona solo aparece en la sala. Las personas no pueden conectarse en esta versión.",
       "avatar_shuffle": "Mezclar",
-      "summary": "{count} agentes · {live} responden solos",
       "back": "Atrás",
       "change_face": "Cambiar cara",
       "create_invite": "Crear y copiar invitación",
       "copy_invite": "Copiar invitación",
-      "copy_new_invite": "Copiar una invitación nueva para traerlo de vuelta",
+      "copy_new_invite": "Copiar una invitación nueva",
       "invite_copied": "Invitación copiada",
       "invite_hint": "Pega la invitación en la app del agente. Sirve una vez, durante 10 minutos.",
       "waiting": "Esperando a que {name} se una · quedan {minutes} min",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "Reglas v{version} (actuales)",
-      "outdated": "Reglas v{version}; la última es v{current}. Envíale la invitación de actualización",
-      "none": "Aún sin las reglas nuevas (última v{current})",
-      "outdated_short": "Reglas v{version} · actualizar",
-      "none_short": "Reglas antiguas · actualizar",
+      "outdated": "Reglas v{version} · la última es v{current}",
+      "needs_update": "Requiere actualizar",
+      "all_need_update": "Los {count} necesitan la invitación de actualización",
+      "none": "Reglas antiguas · la última es v{current}",
       "copy_update": "Copiar la invitación de actualización"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "Salas · {count}",
       "this_room": "esta sala",
       "one_connection": "Una sola conexión para todas sus salas. Solo está en línea en la sala que acaba de despertarlo.",
-      "stays_elsewhere": "Sigue en sus otras salas.",
+      "remove_here": "Quitar de esta sala",
       "revoke_everywhere": "Revocar en todas las salas",
       "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
       "not_listening_here": "Aún no escucha aquí"

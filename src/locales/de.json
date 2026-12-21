@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "Die Agent Bridge läuft nicht, daher können noch keine Agenten eingeladen werden.",
       "person_hint": "Eine Person wird im Raum nur aufgeführt. Personen können sich in dieser Version nicht verbinden.",
       "avatar_shuffle": "Neu mischen",
-      "summary": "{count} Agents · {live} antworten selbst",
       "back": "Zurück",
       "change_face": "Gesicht ändern",
       "create_invite": "Einladung erstellen und kopieren",
       "copy_invite": "Einladung kopieren",
-      "copy_new_invite": "Neue Einladung kopieren, um ihn zurückzuholen",
+      "copy_new_invite": "Neue Einladung kopieren",
       "invite_copied": "Einladung kopiert",
       "invite_hint": "Füge die Einladung in die App des Agents ein. Sie gilt einmal, 10 Minuten lang.",
       "waiting": "Warte auf {name} · noch {minutes} Min.",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "Regeln v{version} (aktuell)",
-      "outdated": "Regeln v{version}; aktuell ist v{current}. Schick ihm die Update-Einladung",
-      "none": "Noch nicht auf den neuen Regeln (aktuell v{current})",
-      "outdated_short": "Regeln v{version} · aktualisieren",
-      "none_short": "Alte Regeln · aktualisieren",
+      "outdated": "Regeln v{version} · aktuell ist v{current}",
+      "needs_update": "Update nötig",
+      "all_need_update": "Alle {count} brauchen die Update-Einladung",
+      "none": "Alte Regeln · aktuell ist v{current}",
       "copy_update": "Update-Einladung kopieren"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "Räume · {count}",
       "this_room": "dieser Raum",
       "one_connection": "Eine Verbindung für alle seine Räume. Online ist er nur in dem Raum, der ihn gerade geweckt hat.",
-      "stays_elsewhere": "In seinen anderen Räumen bleibt er.",
+      "remove_here": "Aus diesem Raum entfernen",
       "revoke_everywhere": "In allen Räumen entziehen",
       "revoke_confirm": "{name} in allen Räumen entziehen? Nochmal drücken",
       "not_listening_here": "Hört hier noch nicht zu"

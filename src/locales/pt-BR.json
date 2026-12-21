@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "O Agent Bridge não está em execução, então ainda não é possível convidar agentes.",
       "person_hint": "Uma pessoa só aparece listada na sala. Pessoas não podem se conectar nesta versão.",
       "avatar_shuffle": "Embaralhar",
-      "summary": "{count} agentes · {live} respondem sozinhos",
       "back": "Voltar",
       "change_face": "Trocar rosto",
       "create_invite": "Criar e copiar convite",
       "copy_invite": "Copiar convite",
-      "copy_new_invite": "Copiar um novo convite para trazê-lo de volta",
+      "copy_new_invite": "Copiar um novo convite",
       "invite_copied": "Convite copiado",
       "invite_hint": "Cole o convite no app do agente. Ele vale uma vez, por 10 minutos.",
       "waiting": "Aguardando {name} entrar · faltam {minutes} min",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "Regras v{version} (atuais)",
-      "outdated": "Regras v{version}; a mais recente é v{current}. Envie o convite de atualização",
-      "none": "Ainda sem as novas regras (mais recente v{current})",
-      "outdated_short": "Regras v{version} · atualizar",
-      "none_short": "Regras antigas · atualizar",
+      "outdated": "Regras v{version} · a mais recente é v{current}",
+      "needs_update": "Precisa atualizar",
+      "all_need_update": "Os {count} precisam do convite de atualização",
+      "none": "Regras antigas · a mais recente é v{current}",
       "copy_update": "Copiar o convite de atualização"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "Salas · {count}",
       "this_room": "esta sala",
       "one_connection": "Uma conexão para todas as salas. Ele só fica online na sala que acabou de acordá-lo.",
-      "stays_elsewhere": "Ele continua nas outras salas.",
+      "remove_here": "Remover desta sala",
       "revoke_everywhere": "Revogar em todas as salas",
       "revoke_confirm": "Revogar {name} em todas as salas? Pressione de novo",
       "not_listening_here": "Ainda não ouve aqui"

@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
       "person_hint": "A person is listed in the room. People can't connect in this version.",
       "avatar_shuffle": "Shuffle",
-      "summary": "{count} agents · {live} answer on their own",
       "back": "Back",
       "change_face": "Change face",
       "create_invite": "Create and copy invite",
       "copy_invite": "Copy invite",
-      "copy_new_invite": "Copy a new invite to bring it back",
+      "copy_new_invite": "Copy a new invite",
       "invite_copied": "Invite copied",
       "invite_hint": "Paste the invite into the agent's app. It works once, for 10 minutes.",
       "waiting": "Waiting for {name} to join · {minutes} min left",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "Rules v{version} (latest)",
-      "outdated": "Rules v{version}; the latest is v{current}. Send it the update invite",
-      "none": "Not on the new rules yet (latest v{current})",
-      "outdated_short": "Rules v{version} · update",
-      "none_short": "Old rules · update",
+      "outdated": "Rules v{version} · latest is v{current}",
+      "needs_update": "Needs update",
+      "all_need_update": "All {count} need the update invite",
+      "none": "Old rules · latest is v{current}",
       "copy_update": "Copy the update invite"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "Rooms · {count}",
       "this_room": "this room",
       "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
-      "stays_elsewhere": "It stays in its other rooms.",
+      "remove_here": "Remove from this room",
       "revoke_everywhere": "Revoke in every room",
       "revoke_confirm": "Revoke {name} in every room? Press again",
       "not_listening_here": "Not listening here yet"

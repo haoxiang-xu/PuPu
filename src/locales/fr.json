@@ -2975,12 +2975,11 @@
       "agent_hint_bridge_off": "L'Agent Bridge ne fonctionne pas, les agents ne peuvent pas encore être invités.",
       "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
       "avatar_shuffle": "Mélanger",
-      "summary": "{count} agents · {live} répondent tout seuls",
       "back": "Retour",
       "change_face": "Changer de visage",
       "create_invite": "Créer et copier l'invitation",
       "copy_invite": "Copier l'invitation",
-      "copy_new_invite": "Copier une nouvelle invitation pour le faire revenir",
+      "copy_new_invite": "Copier une nouvelle invitation",
       "invite_copied": "Invitation copiée",
       "invite_hint": "Collez l'invitation dans l'app de l'agent. Elle sert une fois, pendant 10 minutes.",
       "waiting": "En attente de {name} · {minutes} min restantes",
@@ -3056,11 +3055,10 @@
       }
     },
     "protocol": {
-      "current": "Règles v{version} (à jour)",
-      "outdated": "Règles v{version} ; la dernière est v{current}. Envoyez-lui l’invitation de mise à jour",
-      "none": "Pas encore sur les nouvelles règles (dernière v{current})",
-      "outdated_short": "Règles v{version} · à mettre à jour",
-      "none_short": "Anciennes règles · à mettre à jour",
+      "outdated": "Règles v{version} · la dernière est v{current}",
+      "needs_update": "Mise à jour requise",
+      "all_need_update": "Les {count} ont besoin de l'invitation de mise à jour",
+      "none": "Anciennes règles · la dernière est v{current}",
       "copy_update": "Copier l’invitation de mise à jour"
     },
     "agents": {
@@ -3076,7 +3074,7 @@
       "rooms_count": "Salons · {count}",
       "this_room": "ce salon",
       "one_connection": "Une seule connexion pour tous ses salons. Il n'est en ligne que dans le salon qui vient de le réveiller.",
-      "stays_elsewhere": "Il reste dans ses autres salons.",
+      "remove_here": "Retirer de ce salon",
       "revoke_everywhere": "Révoquer dans tous les salons",
       "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
       "not_listening_here": "Pas encore à l'écoute ici"
