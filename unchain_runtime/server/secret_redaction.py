@@ -6,11 +6,16 @@ import base64
 import json
 import math
 import re
+import string
 import urllib.parse
+from collections import deque
+from collections.abc import Iterable, Iterator
+from heapq import merge
 from typing import Any, Mapping, Sequence
 
 
 REDACTION_MARKER = "[REDACTED]"
+_ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def _secret_encodings(plaintext: str) -> tuple[str, ...]:
@@ -75,6 +80,64 @@ def _percent_case_pattern(encoded: str) -> str:
     return "".join(parts)
 
 
+def _build_prefix_states(
+    variants: Sequence[str],
+) -> tuple[list[dict[str, int]], list[int], list[int]]:
+    """Represent all prefixes once, with links for the next matching suffix."""
+    edges: list[dict[str, int]] = [{}]
+    failure = [0]
+    depth = [0]
+    for variant in variants:
+        state = 0
+        for character in variant.translate(_ASCII_LOWER):
+            following = edges[state].get(character)
+            if following is None:
+                following = len(edges)
+                edges[state][character] = following
+                edges.append({})
+                failure.append(0)
+                depth.append(depth[state] + 1)
+            state = following
+
+    active = deque(edges[0].values())
+    while active:
+        state = active.popleft()
+        for character, following in edges[state].items():
+            suffix = failure[state]
+            while suffix and character not in edges[suffix]:
+                suffix = failure[suffix]
+            failure[following] = edges[suffix].get(character, 0)
+            active.append(following)
+    return edges, failure, depth
+
+
+def _pattern_spans(pattern: re.Pattern[str], value: str) -> Iterator[tuple[int, int]]:
+    match = pattern.search(value)
+    while match is not None:
+        yield match.span()
+        match = pattern.search(value, match.start() + 1)
+
+
+def _literal_spans(variant: str, value: str) -> Iterator[tuple[int, int]]:
+    start = value.find(variant)
+    while start >= 0:
+        yield start, start + len(variant)
+        start = value.find(variant, start + 1)
+
+
+def _overlapping_regions(spans: Iterable[tuple[int, int]]) -> Iterator[tuple[int, int]]:
+    active: tuple[int, int] | None = None
+    for start, end in spans:
+        if active is not None:
+            if start < active[1]:
+                active = (active[0], max(active[1], end))
+                continue
+            yield active
+        active = (start, end)
+    if active is not None:
+        yield active
+
+
 class Redactor:
     def __init__(self, plaintexts: Sequence[str]) -> None:
         text_variants: set[str] = set()
@@ -127,6 +190,75 @@ class Redactor:
             (len(value) for value in self._byte_variants),
             default=0,
         )
+        self._prefix_states: tuple[list[dict[str, int]], list[int], list[int]] | None = None
+        self._max_variant_chars = max(
+            (len(value) for value in self._text_variants),
+            default=0,
+        )
+
+    @property
+    def empty(self) -> bool:
+        return not self._text_variants
+
+    def partial_suffix_length(self, value: str) -> int:
+        """Length of the longest tail of ``value`` that could begin a secret.
+
+        A streamed producer that redacts chunk by chunk must hold this tail back
+        until more text arrives: emitting it would let a value split across two
+        chunks pass every per-chunk check. ASCII case is folded conservatively
+        for percent and hex encodings. Complete matches count only if they can
+        still grow into a longer match.
+        """
+        if not value or self._max_variant_chars < 2:
+            return 0
+        if self._prefix_states is None:
+            self._prefix_states = _build_prefix_states(self._text_variants)
+        edges, failure, depth = self._prefix_states
+        state = 0
+        for character in value[-(self._max_variant_chars - 1):].translate(_ASCII_LOWER):
+            while state and character not in edges[state]:
+                state = failure[state]
+            state = edges[state].get(character, 0)
+        while state and not edges[state]:
+            state = failure[state]
+        return depth[state]
+
+    def redact_chat_text(self, value: str) -> str:
+        return self.redact_chat_prefix(value, final=True)[0]
+
+    def redact_chat_prefix(
+        self, value: str, *, covered_prefix: int = 0, final: bool = False,
+    ) -> tuple[str, str, int]:
+        """Return safe emitted text, undecided raw suffix, and its covered prefix.
+
+        The covered prefix has already been replaced by a marker in an older
+        frame. Retaining its raw bytes (within the maximum match window) lets a
+        subsequent overlapping match extend the masked span without duplicating
+        the marker. Matches are located before any replacement.
+        """
+        cutoff = len(value) if final else len(value) - self.partial_suffix_length(value)
+        if cutoff == 0:
+            return "", value, covered_prefix
+        spans = merge(
+            ((0, covered_prefix),) if covered_prefix else (),
+            *(_pattern_spans(pattern, value) for pattern in self._text_url_patterns),
+            *(_pattern_spans(pattern, value) for pattern in self._text_hex_patterns),
+            *(_literal_spans(variant, value) for variant in self._text_variants),
+        )
+
+        parts: list[str] = []
+        cursor = 0
+        for start, end in _overlapping_regions(spans):
+            if start >= cutoff:
+                break
+            parts.append(value[cursor:start])
+            if start or not covered_prefix:
+                parts.append(REDACTION_MARKER)
+            cursor = end
+            if cursor >= cutoff:
+                break
+        parts.append(value[cursor:cutoff])
+        return "".join(parts), value[cutoff:], max(0, cursor - cutoff)
 
     def redact_text(self, value: str) -> str:
         redacted = value
