@@ -46,7 +46,17 @@ const STACK_W = 36; // 轨道整体内收:贴窗口边会被 overflow:hidden 祖
 const SNAP_W = 236;
 const SCRUB_THRESHOLD_PX = 6;
 const WIN_GLIDE_TAU_MS = 170; // 窗口归中滑动时间常数:大跳 ~0.5s 收敛,与刷新率无关
-const UNREAD_DOT = 5; // #597 unread 起点标记的直径
+/* #597「上次读到」标记:minimap 左侧一颗主题色水滴,尖端朝右指向第一条未读。
+   形状是半径 6 的圆加一条到 (16,7) 的切线尖角,两侧切线用三次曲线收软。 */
+const LAST_READ_DROP_W = 16;
+const LAST_READ_DROP_H = 14;
+const LAST_READ_DROP_GAP = 3; // 水滴尖端到它所指刻度左端的距离
+/* 刻度右齐平、向左生长,宽度随消息长短和 hover 透镜变化,所以水滴不能贴轨道左缘:
+   每次绘制都跟着第一条未读刻度的左端走,尖端始终指在那一格上。 */
+export const lastReadDropLeft = (tickW) =>
+  TRACK_W - tickW - LAST_READ_DROP_GAP - LAST_READ_DROP_W;
+const LAST_READ_DROP_PATH =
+  "M16 7C13.8 5.6 11.6 3.6 9.6 2.2A6 6 0 1 0 9.6 11.8C11.6 10.4 13.8 8.4 16 7Z";
 const STREAM_PAINT_INTERVAL_MS = 400; // 流式期间兜底重绘(直播膨胀不产生 scroll 事件时透镜仍跟上)
 
 const PALETTE = {
@@ -210,7 +220,10 @@ const MessageMinimap = ({
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
       snapRole: colorWithAlpha(highlightColor, 0.95),
       unreadDim: colorWithAlpha(highlightColor, isDark ? 0.42 : 0.4),
-      unreadDot: colorWithAlpha(highlightColor, isDark ? 0.92 : 0.85),
+      unreadDot: highlightColor,
+      unreadDropShadow: isDark
+        ? "drop-shadow(0 1px 2px rgba(0,0,0,0.55))"
+        : "drop-shadow(0 1px 2px rgba(0,0,0,0.22))",
     };
   }, [highlightColor, isDark]);
 
@@ -360,7 +373,7 @@ const MessageMinimap = ({
       const lastUnread = hasUnread
         ? Math.min(count - 1, unreadEnd >= unreadStart ? unreadEnd : count - 1)
         : -1;
-      // #597: unread 起点旁一颗高亮小点(只在它的刻度在窗口内时显示)
+      // #597: unread 起点左侧一颗水滴(只在它的刻度在窗口内时显示)
       const dot = unreadDotRef.current;
       if (dot) {
         const dotVisible =
@@ -370,7 +383,7 @@ const MessageMinimap = ({
         dot.style.display = dotVisible ? "" : "none";
         if (dotVisible) {
           const dotY = tickCenterY({ index: unreadStart, winBase: base, count, usable: u });
-          dot.style.top = `${dotY - UNREAD_DOT / 2}px`;
+          dot.style.top = `${dotY - LAST_READ_DROP_H / 2}px`;
         }
       }
       tickRefs.current.forEach((tk, k) => {
@@ -391,6 +404,9 @@ const MessageMinimap = ({
         if (idx === viewFirstRef.current) w = NEEDLE_W; // 位置针:视口顶部所在的刻度最长
         tk.style.width = `${w}px`;
         tk.style.height = `${TICK_H}px`;
+        if (dot && hasUnread && idx === unreadStart) {
+          dot.style.left = `${lastReadDropLeft(w)}px`;
+        }
         tk.style.top = `${cy - TICK_H / 2}px`;
         const inV = viewSetRef.current.has(idx);
         const live = streaming && idx === count - 1;
@@ -1082,14 +1098,22 @@ const MessageMinimap = ({
           style={{
             display: "none",
             position: "absolute",
-            left: TRACK_W + 2,
-            width: UNREAD_DOT,
-            height: UNREAD_DOT,
-            borderRadius: "50%",
-            background: C.unreadDot,
+            left: lastReadDropLeft(TRACK_W),
+            width: LAST_READ_DROP_W,
+            height: LAST_READ_DROP_H,
+            filter: C.unreadDropShadow,
             pointerEvents: "none",
           }}
-        />
+        >
+          <svg
+            width={LAST_READ_DROP_W}
+            height={LAST_READ_DROP_H}
+            viewBox={`0 0 ${LAST_READ_DROP_W} ${LAST_READ_DROP_H}`}
+            style={{ display: "block" }}
+          >
+            <path d={LAST_READ_DROP_PATH} fill={C.unreadDot} />
+          </svg>
+        </div>
         {Array.from({ length: tickCount }).map((_, k) => (
           <div
             key={k}
