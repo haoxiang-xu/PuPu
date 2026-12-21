@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 // Hit area width; the pill sits inside it, leaving a gap from the panel edge.
 export const RESIZE_HANDLE_WIDTH = 12;
-const PILL_WIDTH = 4;
+export const PILL_WIDTH = 4;
 const PILL_HEIGHT = 36;
 // Hovered/dragging the pill stretches to the panel height minus this margin
 // (top + bottom combined), reading as a full-height grab bar.
