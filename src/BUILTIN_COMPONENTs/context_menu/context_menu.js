@@ -279,9 +279,13 @@ function MenuRow({ item, isDark, onClose, entered, delayMs, refCallback, onHover
           }}
         />
       )}
-      {/* Context menus carry no leading icons (Apple-style menus are text
-          only), so `item.icon` is ignored. A small `prefix_icon` marker and the
-          trailing chevron / shortcut still draw, because they carry meaning. */}
+      {item.icon && (
+        <Icon
+          src={item.icon}
+          color={textColor}
+          style={{ position: "relative", zIndex: 1, width: 14, height: 14 }}
+        />
+      )}
       <span
         style={{
           position: "relative",

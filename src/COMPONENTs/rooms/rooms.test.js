@@ -672,11 +672,13 @@ describe("rooms in the side menu", () => {
     expect(onOpen).toHaveBeenCalledWith(node);
   });
 
-  test("the room menu is text only: no item carries an icon", () => {
+  test("Mark as Unread / Read carries no icon; the other room items keep theirs", () => {
     const node = { id: "room:room_a", roomId: "room_a" };
     for (const hasUnread of [true, false]) {
       const items = buildRoomContextMenuItems({ node, hasUnread, t: (k) => k });
-      expect(items.filter((i) => "icon" in i)).toEqual([]);
+      const read = items.find((i) => /mark_as_/.test(i.label || ""));
+      expect("icon" in read).toBe(false);
+      expect(items.filter((i) => i.icon).map((i) => i.icon)).toEqual(["chat_room", "rename", "delete"]);
     }
   });
 
