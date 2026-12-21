@@ -93,6 +93,14 @@ describe("ConnectModelGuide", () => {
     renderGuide();
     const picture = screen.getByTestId("connect-guide-picture");
     expect(picture.getAttribute("aria-hidden")).toBe("true");
+    /* Four Liquid Glass app icons, one per kind of model. */
+    expect(screen.getAllByTestId("connect-guide-icon").map((el) => el.getAttribute("data-app"))).toEqual([
+      "ollama",
+      "claude",
+      "openai",
+      "gemini",
+    ]);
+    expect(screen.getAllByTestId("glass-app-icon")).toHaveLength(4);
     const shapes = Array.from(screen.getByTestId("connect-model-guide").querySelectorAll("path, rect, circle, line, polyline"));
     expect(shapes.length).toBeGreaterThan(0);
     const stroked = shapes.filter((el) => {
