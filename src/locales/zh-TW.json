@@ -21,8 +21,7 @@
     "language_desc": "選擇顯示語言",
     "font": "字體",
     "font_desc": "系統字體跟隨你的電腦，其他是 PuPu 以前用的字體",
-    "font_system": "系統",
-    "font_classic": "經典（依語言）"
+    "font_system": "系統"
   },
   "model_providers": {
     "api_key": "API Key",

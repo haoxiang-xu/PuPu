@@ -21,8 +21,7 @@
     "language_desc": "表示言語を選択",
     "font": "フォント",
     "font_desc": "システムはお使いのコンピューターに合わせます。ほかは PuPu の以前のフォントです",
-    "font_system": "システム",
-    "font_classic": "クラシック（言語別）"
+    "font_system": "システム"
   },
   "model_providers": {
     "api_key": "API キー",

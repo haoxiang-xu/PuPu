@@ -4,7 +4,7 @@ import Select from "../../BUILTIN_COMPONENTs/select/select";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import ThemeEditor from "./appearance/theme_editor";
-import { APP_FONT_OPTIONS } from "../../CONTAINERs/config/app_fonts";
+import { appFontOptionsFor, effectiveAppFont } from "../../CONTAINERs/config/app_fonts";
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 /*  SettingsRow — label + description + children                                                                               */
@@ -220,11 +220,11 @@ export const AppearanceSettings = () => {
           description={t("appearance.font_desc")}
         >
           <Select
-            options={APP_FONT_OPTIONS.map((option) => ({
+            options={appFontOptionsFor(locale).map((option) => ({
               value: option.value,
               label: option.labelKey ? t(option.labelKey) : option.label,
             }))}
-            value={appFont}
+            value={effectiveAppFont(appFont, locale)}
             set_value={setAppFont}
             variant="palette"
             filterable={false}

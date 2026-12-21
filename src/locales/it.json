@@ -21,8 +21,7 @@
     "language_desc": "Scegli la lingua di visualizzazione",
     "font": "Carattere",
     "font_desc": "Sistema segue il tuo computer; gli altri sono i caratteri precedenti di PuPu",
-    "font_system": "Sistema",
-    "font_classic": "Classico (per lingua)"
+    "font_system": "Sistema"
   },
   "model_providers": {
     "api_key": "Chiave API",

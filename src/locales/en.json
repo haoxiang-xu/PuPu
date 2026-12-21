@@ -21,8 +21,7 @@
     "language_desc": "Choose display language",
     "font": "Font",
     "font_desc": "System follows your computer; the others are PuPu's earlier fonts",
-    "font_system": "System",
-    "font_classic": "Classic (per language)"
+    "font_system": "System"
   },
   "model_providers": {
     "api_key": "API Key",

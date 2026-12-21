@@ -21,8 +21,7 @@
     "language_desc": "Anzeigesprache wählen",
     "font": "Schrift",
     "font_desc": "System folgt deinem Computer; die anderen sind PuPus frühere Schriften",
-    "font_system": "System",
-    "font_classic": "Klassisch (je Sprache)"
+    "font_system": "System"
   },
   "model_providers": {
     "api_key": "API-Schlüssel",

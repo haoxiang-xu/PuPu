@@ -21,8 +21,7 @@
     "language_desc": "Choisissez la langue d'affichage",
     "font": "Police",
     "font_desc": "Système suit votre ordinateur ; les autres sont les anciennes polices de PuPu",
-    "font_system": "Système",
-    "font_classic": "Classique (par langue)"
+    "font_system": "Système"
   },
   "model_providers": {
     "api_key": "Clé API",
