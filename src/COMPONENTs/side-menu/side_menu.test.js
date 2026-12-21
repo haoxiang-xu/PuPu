@@ -314,6 +314,16 @@ describe("SideMenu", () => {
          covers the wall plus the thumb's thickness. */
       const wall = Number(pane.getAttribute("data-sb-wall"));
       expect(parseFloat(pane.style.paddingRight)).toBeGreaterThan(wall + SCROLLBAR_THICKNESS);
+      /* The thumb sits midway between the rows' wash and the resize
+         pill (#484): pill (centred in the 12px strip, 4px wide) to thumb
+         equals thumb to the wash (which stops 3px inside the row). */
+      const pillLeftFromEdge = (12 + 4) / 2;
+      const thumbRightFromEdge = wall;
+      const thumbLeftFromEdge = wall + SCROLLBAR_THICKNESS;
+      const washRightFromEdge = parseFloat(pane.style.paddingRight) + 3;
+      expect(thumbRightFromEdge - pillLeftFromEdge).toBe(
+        washRightFromEdge - thumbLeftFromEdge,
+      );
       /* The search above shares the rows' edges, left and right. */
       const search = screen.getByTestId("side-menu-search");
       expect(search.style.right).toBe(pane.style.paddingRight);

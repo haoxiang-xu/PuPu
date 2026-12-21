@@ -52,6 +52,7 @@ import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
 import PanelResizeHandle, {
   RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
+  PILL_WIDTH as PANEL_RESIZE_PILL_WIDTH,
 } from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
@@ -257,16 +258,21 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
    section titles and lists move together, and nothing in it holds a height
    of its own with the rest clipped. The column fills at least the pane, so
    the last list can grow into the space under it. */
-/* The side menu's resize handle owns its right-hand 12px strip, so a
-   pane's overlay thumb runs in the column just left of it, never on top of
-   the handle's pill. The pane's right padding then clears that column too
-   (#484): the rows end a small gap before the thumb, so the two never
-   overlap. */
-const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
-const PANE_SCROLLBAR_GAP = 4;
+/* The side menu's resize handle owns its right-hand 12px strip, its pill
+   centred in it. A pane's overlay thumb runs between the rows and that
+   pill, with the same gap on both sides (#484): pill to thumb, and thumb
+   to the rows' highlight (an Explorer row's wash stops 3px short of its
+   box). The search bar and nav rows share the panes' content edges. */
+const PANE_SCROLLBAR_GAP = 6;
+const EXPLORER_ROW_WASH_INSET = 3;
+const PILL_LEFT_FROM_EDGE = (PANEL_RESIZE_HANDLE_WIDTH + PANEL_RESIZE_PILL_WIDTH) / 2;
+const PANE_SCROLLBAR_WALL = PILL_LEFT_FROM_EDGE + PANE_SCROLLBAR_GAP;
 const PANE_PADDING_X = 12;
 const PANE_PADDING_RIGHT =
-  PANE_SCROLLBAR_WALL + SCROLLBAR_THICKNESS + PANE_SCROLLBAR_GAP;
+  PANE_SCROLLBAR_WALL +
+  SCROLLBAR_THICKNESS +
+  PANE_SCROLLBAR_GAP -
+  EXPLORER_ROW_WASH_INSET;
 const PANE_STYLE = {
   width: "33.3333%",
   height: "100%",
