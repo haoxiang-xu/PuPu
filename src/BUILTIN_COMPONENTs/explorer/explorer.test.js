@@ -403,6 +403,23 @@ describe("Explorer", () => {
       jest.useRealTimers();
     });
 
+    test("the full-title preview is an opaque floating card, as wide as the title (#484)", () => {
+      renderLongRow();
+      hoverUntilGhost(screen.getByText(LONG));
+
+      const ghost = screen.getByTestId("explorer-label-preview");
+      /* It runs past the list over other content, so it carries its own
+         surface instead of bare text. */
+      /* jsdom drops var() fills and max-content widths from style, so the
+         card is checked by its edge and shadow; the fill and width were
+         checked on a real render. */
+      expect(ghost.style.border).not.toBe("");
+      expect(ghost.style.boxShadow).not.toBe("");
+      expect(ghost.style.overflow).toBe("hidden");
+      /* Its corner is the row's own. */
+      expect(ghost.style.borderRadius).toBe("5px");
+    });
+
     test("ghost 必须留在 context menu 之下", () => {
       renderLongRow();
       hoverUntilGhost(screen.getByText(LONG));

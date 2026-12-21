@@ -1216,22 +1216,41 @@ const ExplorerRowBase = ({
         ghostRect &&
         ReactDOM.createPortal(
           <div
+            data-testid="explorer-label-preview"
             style={{
+              /* The full title of a truncated row (#484). It runs past the
+                 list's edge over whatever sits beside it, so it is drawn as
+                 a small floating card: an opaque surface from the row's
+                 indent, as wide as the title needs (at least the row, at
+                 most the window), with the row's corner and a soft shadow. */
               position: "fixed",
               top: ghostRect.top,
-              left: ghostRect.left,
-              right: window.innerWidth - ghostRect.right,
+              left: ghostRect.left + depth * INDENT,
+              minWidth: Math.max(0, ghostRect.right - ghostRect.left - depth * INDENT),
+              maxWidth: Math.max(0, window.innerWidth - ghostRect.left - depth * INDENT - 8),
+              width: "max-content",
+              boxSizing: "border-box",
               height: ghostRect.height,
               display: "flex",
               alignItems: "center",
-              paddingLeft: depth * INDENT,
-              paddingRight: 8,
+              paddingLeft: 0,
+              paddingRight: 10,
               gap: 4,
               fontSize,
               fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
               fontWeight: 400,
               color: colors.color,
-              borderRadius: 5,
+              backgroundColor: isDark
+                ? "var(--pupu-surface, #2c2c2e)"
+                : "var(--pupu-surface, #ffffff)",
+              border: isDark
+                ? "1px solid rgba(255,255,255,0.08)"
+                : "1px solid rgba(0,0,0,0.06)",
+              boxShadow: isDark
+                ? "0 4px 16px rgba(0,0,0,0.4)"
+                : "0 4px 16px rgba(0,0,0,0.08)",
+              borderRadius: rowRadius,
+              overflow: "hidden",
               whiteSpace: "nowrap",
               pointerEvents: "none",
               /* Resolved per mount point — see resolveLabelPreviewLayer. Both
@@ -1314,7 +1333,9 @@ const ExplorerRowBase = ({
                 {node.prefix}
               </span>
             )}
-            <span>{node.label}</span>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {node.label}
+            </span>
             {unreadBadge}
             {node.postfix && (
               <span
