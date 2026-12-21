@@ -1,182 +1,197 @@
 import { useContext, useState } from "react";
 import { ConfigContext } from "../../../../CONTAINERs/config/context";
-import Icon from "../../../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { TOP_BAR_HEIGHT } from "../../../../BUILTIN_COMPONENTs/electron/title_bar";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../../../SERVICEs/side_menu_width";
-import AgentAvatar from "../../agent_avatar";
-import { REGION_RADIUS } from "./detail_panel/panel_style";
-import { CHROME_CARD_RADIUS } from "./canvas_chrome";
-import { NODE_ICON_RADIUS } from "./nodes/node_metrics";
+import { UISVGs } from "../../../../BUILTIN_COMPONENTs/icon/icon_manifest";
+import { avatar_glyph_color } from "../../agent_avatar";
+import { render_agent_icon } from "../../agent_icons";
+import { resolve_presentation } from "../../../../SERVICEs/agent_resource_icons";
+import AppIcon from "../../../app-icon/app_icon";
+import StorePill from "../../../toolkit/components/store_pill";
+import { storeHairline, storeSecondary } from "../../../toolkit/components/store_detail_header";
+import {
+  STORE_PAGE_MAX_WIDTH,
+  StoreAppGrid,
+  StoreLargeTitle,
+  StoreShelfHeader,
+} from "../../../toolkit/components/store_layout";
+import { DETAIL_RADIUS } from "./canvas_chrome";
 
-/* The Agent Builder's home page (#484): what the builder shows with no Agent
-   or Workflow open, and where its breadcrumb crumb leads. A title, the two
-   ways to make something, and the library as cards, Agents then Workflows.
-   The list in the side menu stays the library's working view (folders,
-   rename, archive); here a card only opens. */
+/* The Agent Builder's home page (#484), in the store's Apple language: a
+   large title, the two ways to make something as the one big thing on the
+   page, then the library as App Store rows, Agents then Workflows. The list
+   in the side menu stays the library's working view (folders, rename,
+   archive); here a row only opens.
 
-const usePalette = () => {
+   Every mark here is a flat app icon (AppIcon's squircle), as the project
+   owner chose: an Agent's own icon on its colour, a Workflow's on one
+   colour shared by all of them. */
+const WORKFLOW_TILE = "#ff9500";
+
+const glyph = (Glyph) => () => (
+  <g style={{ color: "#fff" }} fill="#fff">
+    <Glyph />
+  </g>
+);
+/* An Agent's presentation as an app icon: its chosen glyph in the colour
+   that reads on its tile. */
+export const agentAppIcon = (presentation) => {
+  const { icon, color } = resolve_presentation(presentation);
+  const ink = avatar_glyph_color(color);
+  return {
+    fill: color,
+    mark: () => <g style={{ color: ink }}>{render_agent_icon(icon, 24)}</g>,
+  };
+};
+const NEW_AGENT_APP = agentAppIcon(null);
+export const WORKFLOW_APP = { fill: WORKFLOW_TILE, mark: glyph(UISVGs.workflow) };
+
+const useHomeShell = () => {
   const {
     onThemeMode,
     onFragment,
     sideMenuWidth = SIDE_MENU_WIDTH.DEFAULT,
     sideMenuResizing = false,
+    theme,
   } = useContext(ConfigContext) || {};
-  const isDark = onThemeMode === "dark_mode";
   return {
-    isDark,
+    isDark: onThemeMode === "dark_mode",
     left: onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : 0,
     resizing: sideMenuResizing,
-    muted: isDark ? "rgba(255,255,255,0.5)" : "rgba(0,0,0,0.5)",
-    faint: isDark ? "rgba(255,255,255,0.32)" : "rgba(0,0,0,0.35)",
-    card: isDark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.025)",
-    cardHover: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.05)",
-    tileInk: isDark ? "#151517" : "#ffffff",
-    border: "1px solid var(--pupu-border-subtle)",
+    fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
   };
 };
 
-const WorkflowMark = ({ size }) => (
-  <div
-    style={{
-      width: size,
-      height: size,
-      borderRadius: NODE_ICON_RADIUS,
-      background: "rgba(120,120,128,0.16)",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      flexShrink: 0,
-    }}
-  >
-    <Icon src="workflow" style={{ width: size * 0.55, height: size * 0.55 }} />
-  </div>
-);
-
-const Pressable = ({ testId, c, radius, style, onClick, ariaLabel, children }) => {
+/* One of the two ways in: a flat card with the kind's app icon large, what
+   it is in a line, and a Create capsule. The whole card creates. */
+const CreateCard = ({ testId, app, title, body, actionLabel, isDark, onClick }) => {
   const [hover, setHover] = useState(false);
+  const base = isDark ? "rgba(255,255,255,0.055)" : "#ffffff";
+  const hovered = isDark ? "rgba(255,255,255,0.085)" : "rgba(255,255,255,0.7)";
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       data-testid={testId}
-      aria-label={ariaLabel}
       onClick={onClick}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") onClick?.();
+      }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
         display: "flex",
-        textAlign: "left",
-        font: "inherit",
-        color: "inherit",
-        borderRadius: radius,
-        border: c.border,
-        background: hover ? c.cardHover : c.card,
+        flexDirection: "column",
+        alignItems: "flex-start",
+        padding: "26px 26px 24px",
+        borderRadius: DETAIL_RADIUS,
+        background: hover ? hovered : base,
+        boxShadow: `inset 0 0 0 1px ${storeHairline(isDark)}`,
         cursor: "pointer",
+        transition: "background 0.15s ease",
         minWidth: 0,
-        transition: "background 0.12s ease",
-        ...style,
       }}
     >
-      {children}
-    </button>
+      <AppIcon app={app} size={64} isDark={isDark} cutout={false} markScale={0.5} />
+      <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.3, marginTop: 18 }}>{title}</div>
+      <div
+        style={{
+          fontSize: 14,
+          lineHeight: 1.45,
+          color: storeSecondary(isDark),
+          marginTop: 4,
+          marginBottom: 18,
+        }}
+      >
+        {body}
+      </div>
+      <StorePill label={actionLabel} isDark={isDark} onClick={onClick} />
+    </div>
   );
 };
 
-const ResourceCard = ({ item, c, t, onOpen }) => {
+/* One library row, the store's App Store row with the item's own mark. */
+const LibraryRow = ({ item, last, isDark, onOpen }) => {
   const workflow = item.kind === "workflow";
+  /* Only what the item says about itself: under an "Agents" shelf, "Agent"
+     says nothing. */
+  const subtitle = typeof item.description === "string" ? item.description.trim() : "";
   return (
-    <Pressable
-      testId={`agent-builder-home-card-${item.id}`}
-      c={c}
-      radius={REGION_RADIUS}
+    <div
+      data-testid={`agent-builder-home-card-${item.id}`}
+      role="button"
       onClick={() => onOpen?.(item.id)}
-      style={{ alignItems: "center", gap: 12, padding: "12px 14px" }}
+      style={{ display: "flex", alignItems: "center", gap: 14, minWidth: 0, cursor: "pointer" }}
     >
-      {workflow ? (
-        <WorkflowMark size={32} />
-      ) : (
-        <AgentAvatar presentation={item.presentation || null} size={32} radius={NODE_ICON_RADIUS} />
-      )}
-      <span style={{ minWidth: 0, display: "block" }}>
-        <span
-          style={{
-            display: "block",
-            fontSize: 14,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-          }}
-        >
-          {item.name}
-        </span>
-        <span style={{ display: "block", fontSize: 11.5, color: c.muted }}>
-          {workflow ? t("agents.home.kind_workflow") : t("agents.home.kind_agent")}
-        </span>
-      </span>
-    </Pressable>
+      <div style={{ padding: "10px 0", flexShrink: 0, lineHeight: 0 }}>
+        <AppIcon
+          app={workflow ? WORKFLOW_APP : agentAppIcon(item.presentation || null)}
+          size={48}
+          isDark={isDark}
+          cutout={false}
+          markScale={0.5}
+        />
+      </div>
+      <div
+        style={{
+          flex: 1,
+          minWidth: 0,
+          alignSelf: "stretch",
+          display: "flex",
+          alignItems: "center",
+          gap: 12,
+          borderBottom: last ? "none" : `1px solid ${storeHairline(isDark)}`,
+        }}
+      >
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 14.5,
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {item.name}
+          </div>
+          {subtitle && (
+            <div
+              style={{
+                fontSize: 13,
+                color: storeSecondary(isDark),
+                marginTop: 2,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {subtitle}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 
-const CreateTile = ({ testId, icon, title, body, c, onClick }) => (
-  <Pressable
-    testId={testId}
-    c={c}
-    radius={CHROME_CARD_RADIUS}
-    onClick={onClick}
-    style={{ flex: 1, alignItems: "flex-start", gap: 12, padding: 16 }}
-  >
-    <span
-      style={{
-        width: 32,
-        height: 32,
-        borderRadius: NODE_ICON_RADIUS,
-        background: "var(--pupu-text)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        flexShrink: 0,
-      }}
-    >
-      <Icon src={icon} style={{ width: 16, height: 16 }} color={c.tileInk} />
-    </span>
-    <span style={{ display: "block" }}>
-      <span style={{ display: "block", fontSize: 14, marginBottom: 3 }}>{title}</span>
-      <span style={{ display: "block", fontSize: 12, color: c.muted, lineHeight: 1.45 }}>{body}</span>
-    </span>
-  </Pressable>
-);
-
-const Section = ({ testId, title, items, c, t, onOpen }) =>
+const Shelf = ({ testId, title, items, isDark, onOpen }) =>
   items.length === 0 ? null : (
-    <div data-testid={testId} style={{ marginTop: 28 }}>
-      <div
-        style={{
-          fontSize: 11,
-          textTransform: "uppercase",
-          letterSpacing: "1.5px",
-          color: c.faint,
-          marginBottom: 10,
-          userSelect: "none",
-        }}
-      >
-        {title} · {items.length}
-      </div>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
-          gap: 10,
-        }}
-      >
-        {items.map((item) => (
-          <ResourceCard key={item.id} item={item} c={c} t={t} onOpen={onOpen} />
-        ))}
-      </div>
+    <div data-testid={testId}>
+      <StoreShelfHeader title={title} isDark={isDark} />
+      <StoreAppGrid
+        items={items}
+        renderRow={(item, { last }) => (
+          <LibraryRow key={item.id} item={item} last={last} isDark={isDark} onOpen={onOpen} />
+        )}
+      />
     </div>
   );
 
 export default function AgentBuilderHome({ items = [], canCreate = true, onOpen, onCreate }) {
-  const c = usePalette();
+  const shell = useHomeShell();
+  const { isDark } = shell;
   const { t } = useTranslation();
   const live = (Array.isArray(items) ? items : []).filter(
     (item) => item && typeof item.id === "string" && !item.archived,
@@ -187,6 +202,7 @@ export default function AgentBuilderHome({ items = [], canCreate = true, onOpen,
   return (
     <div
       data-testid="agent-builder-home"
+      className="scrollable"
       style={{
         position: "absolute",
         /* Starts under the title bar: a no-drag region anywhere over the
@@ -195,59 +211,61 @@ export default function AgentBuilderHome({ items = [], canCreate = true, onOpen,
         top: TOP_BAR_HEIGHT,
         bottom: 0,
         right: 0,
-        left: c.left,
-        overflow: "auto",
+        left: shell.left,
+        overflowY: "auto",
+        /* The home is a page, not the canvas: no dot grid behind it. */
+        background: "var(--pupu-background)",
         color: "var(--pupu-text)",
         WebkitAppRegion: "no-drag",
-        transition: c.resizing ? "none" : "left 0.3s ease",
+        transition: shell.resizing ? "none" : "left 0.3s ease",
       }}
     >
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: "40px 40px 40px" }}>
-        <div
-          style={{
-            fontSize: 24,
-            fontFamily: "var(--pupu-title-font-family)",
-            marginBottom: 6,
-            userSelect: "none",
-          }}
-        >
+      <div
+        style={{
+          maxWidth: STORE_PAGE_MAX_WIDTH,
+          margin: "0 auto",
+          padding: "40px 44px 56px",
+          boxSizing: "border-box",
+          fontFamily: shell.fontFamily,
+        }}
+      >
+        <StoreLargeTitle isDark={isDark} subtitle={t("agents.home.subtitle")}>
           {t("side_menu.agents")}
-        </div>
-        <div style={{ fontSize: 13, color: c.muted, marginBottom: 22 }}>{t("agents.home.subtitle")}</div>
+        </StoreLargeTitle>
         {canCreate && (
-          <div style={{ display: "flex", gap: 10 }}>
-            <CreateTile
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 20 }}>
+            <CreateCard
               testId="agent-builder-home-new-agent"
-              c={c}
-              icon="bot"
+              app={NEW_AGENT_APP}
+              isDark={isDark}
               title={t("agents.explorer.new_agent")}
               body={t("agents.home.new_agent_body")}
+              actionLabel={t("agents.home.create")}
               onClick={() => onCreate?.("agent")}
             />
-            <CreateTile
+            <CreateCard
               testId="agent-builder-home-new-workflow"
-              c={c}
-              icon="workflow"
+              app={WORKFLOW_APP}
+              isDark={isDark}
               title={t("agents.explorer.new_workflow")}
               body={t("agents.home.new_workflow_body")}
+              actionLabel={t("agents.home.create")}
               onClick={() => onCreate?.("workflow")}
             />
           </div>
         )}
-        <Section
+        <Shelf
           testId="agent-builder-home-agents"
           title={t("agents.explorer.agents")}
           items={agents}
-          c={c}
-          t={t}
+          isDark={isDark}
           onOpen={onOpen}
         />
-        <Section
+        <Shelf
           testId="agent-builder-home-workflows"
           title={t("agents.home.workflows")}
           items={workflows}
-          c={c}
-          t={t}
+          isDark={isDark}
           onOpen={onOpen}
         />
       </div>

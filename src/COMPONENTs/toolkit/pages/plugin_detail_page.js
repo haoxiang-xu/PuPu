@@ -8,7 +8,11 @@ import ArcSpinner from "../../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { SemiSwitch } from "../../../BUILTIN_COMPONENTs/input/switch";
 import Markdown from "../../../BUILTIN_COMPONENTs/markdown/markdown";
 import { SOURCE_CONFIG, STORE_CATEGORY_CONFIG } from "../constants";
-import { ToolkitIconFrame } from "../components/toolkit_icon";
+import StorePill, { storeFill } from "../components/store_pill";
+import { StoreDetailHeader, StoreInfoStrip, storeSecondary } from "../components/store_detail_header";
+import { isFirstPartyStoreItem } from "../components/store_app_icon";
+import { getStoreCategory, storeCategoryForRegistry } from "../store_categories";
+import { CONTROL_RADIUS } from "../../agents/pages/recipes_page/detail_panel/panel_style";
 import PluginTrustBadge from "../components/plugin_trust_badge";
 import { SettingsSection, SettingsRow } from "../../settings/appearance";
 import Modal from "../../../BUILTIN_COMPONENTs/modal/modal";
@@ -489,7 +493,12 @@ const PluginDetailPage = ({
   const categoryConfig = STORE_CATEGORY_CONFIG.find(
     (c) => c.key === presentation.category,
   );
-  const categoryLabel = categoryConfig
+  /* The store's own categories (by use) name it the way the side menu
+     does; the registry's finer label is the fallback. */
+  const storeCategory = getStoreCategory(storeCategoryForRegistry(presentation.category));
+  const categoryLabel = storeCategory
+    ? t(storeCategory.labelKey)
+    : categoryConfig
     ? t(categoryConfig.labelKey)
     : presentation.category
       ? presentation.category.charAt(0).toUpperCase() + presentation.category.slice(1)
@@ -597,6 +606,32 @@ const PluginDetailPage = ({
   const aboutDescription = entry?.toolkitDescription || presentation.tagline || "";
   const hasReadme = Boolean(readmeState.content);
 
+  /* The facts strip (#207): only facts the entry really carries. */
+  const askFirstCount = toolList.filter((tool) => tool?.requiresConfirmation).length;
+  const transport = String(entry?.mcp?.transport || "").toLowerCase();
+  const infoCells = [
+    {
+      key: "trust",
+      label: t("toolkit.store_fact_trust"),
+      value: t(`toolkit.trust_status_${trust.status}`),
+      note: trust.publisher || "",
+    },
+    {
+      key: "runs",
+      label: t("toolkit.store_fact_runs"),
+      value: !entry?.mcp ? "" : transport === "http" || transport === "sse" ? t("toolkit.store_fact_remote") : t("toolkit.store_fact_local"),
+      note: transport === "http" || transport === "sse" ? String(entry?.mcp?.url || "").replace(/^https?:\/\//, "").split("/")[0] : "",
+    },
+    {
+      key: "actions",
+      label: t("toolkit.store_fact_actions"),
+      value: toolList.length ? String(toolList.length) : "",
+      note: askFirstCount ? t("toolkit.store_fact_ask_first", { count: askFirstCount }) : "",
+    },
+    { key: "category", label: t("toolkit.info_category"), value: categoryLabel, note: "" },
+    { key: "license", label: t("toolkit.store_fact_license"), value: entry?.license || "", note: "" },
+  ];
+
   const miniButtonStyle = {
     fontSize: 11.5,
     fontFamily,
@@ -610,154 +645,89 @@ const PluginDetailPage = ({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* ── Fixed header — back link, 48px icon, name + source pill, tagline,
-           right-aligned Get/Installed action. ── */}
+      {/* ── Fixed header — the App Store's product header (#207): the icon
+           large, the name as the page title, the tagline, then the action;
+           a facts strip under it. The breadcrumb is the way back; a back
+           link shows only when a caller asks for one. ── */}
       <div style={{ flexShrink: 0, paddingRight: 24 }}>
-        <div style={{ marginBottom: 4 }}>
-          <Button
-            prefix_icon="arrow_left"
-            onClick={onBack}
-            style={{
-              fontSize: 12,
-              fontWeight: 500,
-              color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
-              paddingVertical: 5,
-              paddingHorizontal: 5,
-              borderRadius: 8,
-              root: { background: isDark ? "rgba(var(--pupu-text-rgb),0.05)" : "rgba(var(--pupu-text-rgb),0.04)" },
-              hoverBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.07)",
-              activeBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.12)" : "rgba(var(--pupu-text-rgb),0.1)",
-              content: {
-                prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
-                icon: { width: 14, height: 14 },
-              },
-            }}
-          />
-        </div>
-
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 13,
-            padding: "10px 0 18px",
-          }}
-        >
-          <ToolkitIconFrame
-            icon={withMcpStoreIcon(entry)?.toolkitIcon}
-            isDark={isDark}
-            size={48}
-            iconSize={24}
-            borderRadius={12}
-            fallbackColor={sourceConfig.color}
-          />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 15, fontWeight: 500, letterSpacing: "-0.01em", fontFamily, color: textColor }}>
-                {toolkitLabel}
-              </span>
-              {sourcePillLabel && (
-                <span
-                  style={{
-                    fontSize: 9.5,
-                    fontWeight: 500,
-                    letterSpacing: "0.4px",
-                    textTransform: "lowercase",
-                    padding: "1px 7px",
-                    borderRadius: 999,
-                    color: sourceConfig.color,
-                    background: sourceConfig.bg,
-                  }}
-                >
-                  {sourcePillLabel}
-                </span>
-              )}
-            </div>
-            <div style={{ marginTop: 5, marginBottom: 5 }}>
-              <PluginTrustBadge entry={entry} isDark={isDark} />
-            </div>
-            {subtitle && (
-              <div style={{ fontSize: 11, color: mutedColor, marginTop: 2, fontFamily }}>{subtitle}</div>
-            )}
+        {onBack && (
+          <div style={{ marginBottom: 4 }}>
+            <Button
+              prefix_icon="arrow_left"
+              onClick={onBack}
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
+                paddingVertical: 5,
+                paddingHorizontal: 5,
+                borderRadius: CONTROL_RADIUS,
+                content: {
+                  prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
+                  icon: { width: 14, height: 14 },
+                },
+              }}
+            />
           </div>
+        )}
 
-          <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <StoreDetailHeader
+          isDark={isDark}
+          iconItem={{
+            toolkitId: entry?.toolkitId,
+            icon: withMcpStoreIcon(entry)?.toolkitIcon,
+            name: toolkitLabel,
+            firstParty: isFirstPartyStoreItem(entry),
+          }}
+          name={toolkitLabel}
+          nameAccessory={
+            sourcePillLabel ? (
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  padding: "2px 8px",
+                  borderRadius: CONTROL_RADIUS,
+                  color: storeSecondary(isDark),
+                  background: storeFill(isDark),
+                  flexShrink: 0,
+                }}
+              >
+                {sourcePillLabel}
+              </span>
+            ) : null
+          }
+          subtitle={subtitle}
+          badge={<PluginTrustBadge entry={entry} isDark={isDark} />}
+          action={
+            <>
+              <StorePill
+                label={pillIsOpen ? t("toolkit.nav_installed") : installMachine.stateLabel}
+                isDark={isDark}
+                filled={!pillIsOpen}
+                large
+                disabled={!pillEnabled}
+                onClick={handlePillClick}
+              />
               {installMachine.installing && (
                 <ArcSpinner
-                  size={12}
+                  size={14}
                   stroke_width={2}
                   color={isDark ? "rgba(255,255,255,0.62)" : "rgba(0,0,0,0.58)"}
                 />
               )}
-              {pillIsOpen ? (
-                <Button
-                  label={t("toolkit.nav_installed")}
-                  disabled={!pillEnabled}
-                  onClick={handlePillClick}
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    fontFamily,
-                    color: mutedColor,
-                    paddingVertical: 6,
-                    paddingHorizontal: 12,
-                    borderRadius: 8,
-                    root: { background: "transparent" },
-                    state: { disabled: { root: { opacity: 0.6, cursor: "not-allowed" }, background: {} } },
-                  }}
-                />
-              ) : (
-                <Button
-                  label={installMachine.stateLabel}
-                  disabled={!pillEnabled}
-                  onClick={handlePillClick}
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    fontFamily,
-                    paddingVertical: 6,
-                    paddingHorizontal: 16,
-                    borderRadius: 8,
-                    color: "#fff",
-                    root: { background: "var(--pupu-accent)" },
-                    state: { disabled: { root: { opacity: 0.45, cursor: "not-allowed" }, background: {} } },
-                  }}
-                />
+              {showOauthCancel && (
+                <StorePill label={t("toolkit.store_cancel")} isDark={isDark} onClick={installMachine.onCancelOauth} />
               )}
-            </div>
-            {showOauthCancel && (
-              <Button
-                label={t("toolkit.store_cancel")}
-                onClick={installMachine.onCancelOauth}
-                style={{
-                  fontSize: 10.5,
-                  fontWeight: 500,
-                  fontFamily,
-                  color: mutedColor,
-                  paddingVertical: 3,
-                  paddingHorizontal: 10,
-                  borderRadius: 999,
-                  root: { background: "transparent" },
-                }}
-              />
-            )}
-            {installErrorText && (
-              <div
-                style={{
-                  fontSize: 10.5,
-                  color: warningColor,
-                  maxWidth: 190,
-                  lineHeight: 1.4,
-                  textAlign: "right",
-                  fontFamily,
-                }}
-              >
-                {installErrorText}
-              </div>
-            )}
-          </div>
-        </div>
+              {installErrorText && (
+                <span style={{ fontSize: 12.5, color: warningColor, lineHeight: 1.4, fontFamily }}>
+                  {installErrorText}
+                </span>
+              )}
+            </>
+          }
+        />
+        <StoreInfoStrip isDark={isDark} cells={infoCells} />
       </div>
 
       {/* ── Scrollable body — Commands → Status → Setup → Risk → About →

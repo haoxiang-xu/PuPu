@@ -6,7 +6,9 @@ import Icon from "../../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { SettingsSection } from "../../settings/appearance";
 import PluginTrustBadge from "../components/plugin_trust_badge";
-import ToolkitIcon from "../components/toolkit_icon";
+import StorePill, { storeFill } from "../components/store_pill";
+import { StoreDetailHeader, storeSecondary } from "../components/store_detail_header";
+import { CONTROL_RADIUS } from "../../agents/pages/recipes_page/detail_panel/panel_style";
 import { toast } from "../../../SERVICEs/toast";
 import { emitToolkitCatalogRefresh } from "../../../SERVICEs/toolkit_catalog_refresh";
 import { installStoreSkillPack } from "../utils/skill_pack_store_install";
@@ -38,7 +40,6 @@ const SKILL_PACK_ERROR_CODES = new Set([
   "fs",
 ]);
 
-const SKILL_TINT = "#6478f6";
 const SKILL_CHIP = "#9aa8ff";
 
 const SkillPackDetailPage = ({ pack, isDark = false, onBack }) => {
@@ -60,7 +61,6 @@ const SkillPackDetailPage = ({ pack, isDark = false, onBack }) => {
         description: "",
       }));
 
-  const textColor = isDark ? "rgba(var(--pupu-text-rgb),0.90)" : "rgba(var(--pupu-text-rgb),0.85)";
   const mutedColor = isDark ? "rgba(var(--pupu-text-rgb),0.55)" : "rgba(var(--pupu-text-rgb),0.55)";
   const warningColor = isDark ? "#fdba74" : "#c2410c";
   const goodColor = isDark ? "#4cbe8b" : "#188554";
@@ -111,146 +111,75 @@ const SkillPackDetailPage = ({ pack, isDark = false, onBack }) => {
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* ── Fixed header — back, ⌘ icon, title + skill-pack pill, GET ── */}
       <div style={{ flexShrink: 0, paddingRight: 24 }}>
-        <div style={{ marginBottom: 4 }}>
-          <Button
-            prefix_icon="arrow_left"
-            onClick={onBack}
-            style={{
-              fontSize: 12,
-              fontWeight: 500,
-              color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
-              paddingVertical: 5,
-              paddingHorizontal: 5,
-              borderRadius: 8,
-              root: { background: isDark ? "rgba(var(--pupu-text-rgb),0.05)" : "rgba(var(--pupu-text-rgb),0.04)" },
-              hoverBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.07)",
-              activeBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.12)" : "rgba(var(--pupu-text-rgb),0.1)",
-              content: {
-                prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
-                icon: { width: 14, height: 14 },
-              },
-            }}
-          />
-        </div>
-
-        <div style={{ display: "flex", alignItems: "center", gap: 13, padding: "10px 0 14px" }}>
-          <div
-            style={{
-              width: 48,
-              height: 48,
-              borderRadius: 12,
-              flexShrink: 0,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: isDark ? "rgba(100,120,246,0.13)" : "rgba(100,120,246,0.10)",
-            }}
-          >
-            <ToolkitIcon
-              icon={pack?.icon || { type: "builtin", name: "command", color: SKILL_TINT }}
-              size={pack?.icon ? 40 : 23}
-              style={{ objectFit: "contain" }}
+        {onBack && (
+          <div style={{ marginBottom: 4 }}>
+            <Button
+              prefix_icon="arrow_left"
+              onClick={onBack}
+              style={{
+                fontSize: 12,
+                fontWeight: 500,
+                color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
+                paddingVertical: 5,
+                paddingHorizontal: 5,
+                borderRadius: CONTROL_RADIUS,
+                content: {
+                  prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
+                  icon: { width: 14, height: 14 },
+                },
+              }}
             />
           </div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <span style={{ fontSize: 15, fontWeight: 500, letterSpacing: "-0.01em", fontFamily, color: textColor }}>
-                {title}
-              </span>
-              <span
-                style={{
-                  fontSize: 9.5,
-                  fontWeight: 500,
-                  letterSpacing: "0.4px",
-                  textTransform: "lowercase",
-                  padding: "1px 7px",
-                  borderRadius: 999,
-                  color: chipColor,
-                  background: isDark ? "rgba(100,120,246,0.14)" : "rgba(100,120,246,0.10)",
-                  flexShrink: 0,
-                }}
-              >
-                {t("toolkit.source_skillpack")}
-              </span>
-            </div>
-            <div style={{ marginTop: 5, marginBottom: 5 }}>
-              <PluginTrustBadge entry={pack} isDark={isDark} />
-            </div>
-            <div
+        )}
+
+        {/* The App Store's product header (#207): icon large, the name as
+            the page title, the blurb, then Get. */}
+        <StoreDetailHeader
+          isDark={isDark}
+          iconItem={{ packId: pack?.id, icon: pack?.icon, name: title, accent: pack?.gradient?.[0] }}
+          name={title}
+          nameAccessory={
+            <span
               style={{
                 fontSize: 11,
-                color: mutedColor,
-                marginTop: 2,
-                fontFamily,
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
+                fontWeight: 600,
+                padding: "2px 8px",
+                borderRadius: CONTROL_RADIUS,
+                color: storeSecondary(isDark),
+                background: storeFill(isDark),
+                flexShrink: 0,
               }}
             >
-              {blurb}
-            </div>
-          </div>
-
-          <div style={{ flexShrink: 0, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              {t("toolkit.source_skillpack")}
+            </span>
+          }
+          subtitle={blurb}
+          badge={<PluginTrustBadge entry={pack} isDark={isDark} />}
+          action={
+            <>
+              <StorePill
+                label={installState === "installed" ? t("toolkit.nav_installed") : t("toolkit.pill_get")}
+                isDark={isDark}
+                filled={installState !== "installed"}
+                large
+                disabled={installState !== "idle"}
+                onClick={handleInstall}
+              />
               {installState === "installing" && (
                 <ArcSpinner
-                  size={12}
+                  size={14}
                   stroke_width={2}
                   color={isDark ? "rgba(255,255,255,0.62)" : "rgba(0,0,0,0.58)"}
                 />
               )}
-              {installState === "installed" ? (
-                <Button
-                  label={t("toolkit.nav_installed")}
-                  disabled
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    fontFamily,
-                    color: mutedColor,
-                    paddingVertical: 6,
-                    paddingHorizontal: 12,
-                    borderRadius: 8,
-                    root: { background: "transparent" },
-                    state: { disabled: { root: { cursor: "default" }, background: {} } },
-                  }}
-                />
-              ) : (
-                <Button
-                  label={t("toolkit.pill_get")}
-                  disabled={installState === "installing"}
-                  onClick={handleInstall}
-                  style={{
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    fontFamily,
-                    paddingVertical: 6,
-                    paddingHorizontal: 16,
-                    borderRadius: 8,
-                    color: "#fff",
-                    root: { background: "var(--pupu-accent)" },
-                    state: { disabled: { root: { opacity: 0.45, cursor: "not-allowed" }, background: {} } },
-                  }}
-                />
+              {errorCode && (
+                <span style={{ fontSize: 12.5, color: warningColor, lineHeight: 1.4, fontFamily }}>
+                  {t(`toolkit.skillpack_err_${errorCode}`)}
+                </span>
               )}
-            </div>
-            {errorCode && (
-              <div
-                style={{
-                  fontSize: 10.5,
-                  color: warningColor,
-                  maxWidth: 190,
-                  lineHeight: 1.4,
-                  textAlign: "right",
-                  fontFamily,
-                }}
-              >
-                {t(`toolkit.skillpack_err_${errorCode}`)}
-              </div>
-            )}
-          </div>
-        </div>
+            </>
+          }
+        />
 
         {/* ── Provenance strip — pinned source, fingerprint gate, review ── */}
         <div

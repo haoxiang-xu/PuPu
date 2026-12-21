@@ -2,6 +2,12 @@ import { useMemo, useState } from "react";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
+import {
+  SIDE_MENU_FONT_SIZE,
+  SIDE_MENU_ROW_HEIGHT,
+  SIDE_MENU_ROW_RADIUS,
+  sideMenuSectionTitleStyle,
+} from "./side_menu_metrics";
 import { HEADER_ICON_BUTTON } from "../agents/pages/recipes_page/recipe_list";
 import { RoomAvatar } from "../rooms/room_atoms";
 import { openAgent } from "../../SERVICEs/rooms_store";
@@ -58,7 +64,7 @@ export const buildAgentExplorer = ({ agents = [], query = "", onOpen } = {}) => 
 /* The Explorer clips at its own edge, and a row's hover wash reaches a few
    pixels past the row: keep its own 4px top and bottom (as the chat list
    does), or the first and last rows lose the wash's edge. */
-const LIST_STYLE = { width: "100%", fontSize: 13, minHeight: 0, flexShrink: 0 };
+const LIST_STYLE = { width: "100%", fontSize: SIDE_MENU_FONT_SIZE, minHeight: 0, flexShrink: 0 };
 
 /* A section title that folds its list away (#484): the caption is the
    toggle, its caret points down while the list shows and right once it is
@@ -70,7 +76,7 @@ const SectionTitle = ({ theme, isDark, testId, label, action, open, onToggle }) 
       display: "flex",
       alignItems: "center",
       gap: 4,
-      padding: "4px 0 2px 4px",
+      padding: "12px 0 4px 9px",
       flexShrink: 0,
     }}
   >
@@ -90,24 +96,18 @@ const SectionTitle = ({ theme, isDark, testId, label, action, open, onToggle }) 
         background: "none",
         cursor: "pointer",
         textAlign: "left",
-        fontSize: 11,
-        fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-        textTransform: "uppercase",
-        letterSpacing: "1.5px",
-        color: theme?.color || (isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.9)"),
-        userSelect: "none",
+        ...sideMenuSectionTitleStyle(theme),
         WebkitAppRegion: "no-drag",
       }}
     >
-      <span style={{ opacity: 0.35 }}>{label}</span>
+      <span>{label}</span>
       <Icon
         src="arrow_down"
-        color={theme?.color || (isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.9)")}
+        color="var(--pupu-text-muted)"
         style={{
           width: 10,
           height: 10,
           flexShrink: 0,
-          opacity: 0.35,
           transform: open ? "none" : "rotate(-90deg)",
           transition: "transform 0.15s ease",
         }}
@@ -120,11 +120,10 @@ const SectionTitle = ({ theme, isDark, testId, label, action, open, onToggle }) 
 const EmptyLine = ({ theme, isDark, children }) => (
   <div
     style={{
-      padding: "6px 8px 12px",
-      fontSize: 12,
+      padding: "6px 9px 12px",
+      fontSize: 13,
       fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-      color: theme?.color || (isDark ? "#CCC" : "#444"),
-      opacity: 0.4,
+      color: "var(--pupu-text-muted)",
       userSelect: "none",
     }}
   >
@@ -198,6 +197,9 @@ export default function SideMenuTeamsPane({
           data={roomData}
           root={roomRoot}
           draggable={false}
+          scope_highlight={false}
+          row_height={SIDE_MENU_ROW_HEIGHT}
+          row_radius={SIDE_MENU_ROW_RADIUS}
           style={{ ...LIST_STYLE, marginBottom: 4 }}
           active_node_id={activeRoomNodeId}
           context_menu_node_id={contextMenuNodeId}
@@ -221,6 +223,9 @@ export default function SideMenuTeamsPane({
           data={agentExplorer.data}
           root={agentExplorer.root}
           draggable={false}
+          scope_highlight={false}
+          row_height={SIDE_MENU_ROW_HEIGHT}
+          row_radius={SIDE_MENU_ROW_RADIUS}
           style={LIST_STYLE}
           active_node_id={activeAgentId ? `${AGENT_NODE_PREFIX}${activeAgentId}` : null}
         />

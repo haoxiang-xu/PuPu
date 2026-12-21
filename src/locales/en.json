@@ -18,7 +18,10 @@
     "theme_dark": "Dark",
     "theme_system": "System",
     "language": "Language",
-    "language_desc": "Choose display language"
+    "language_desc": "Choose display language",
+    "font": "Font",
+    "font_desc": "System follows your computer; the others are PuPu's earlier fonts",
+    "font_system": "System"
   },
   "model_providers": {
     "api_key": "API Key",
@@ -503,7 +506,9 @@
     "platform_system": "System (this machine)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Preview New Chat connect guide",
+    "connect_guide_preview_desc": "Show the page a user with no model sees on an empty New Chat. Your models and keys stay as they are."
   },
   "computer_use": {
     "section": "Computer Use",
@@ -672,7 +677,21 @@
     "skill_inventory_stale": {
       "title": "Skills changed",
       "description": "The available skills were updated since you opened this chat. The list has been refreshed — please send your message again."
-    }
+    },
+    "message_actions": {
+      "show_raw": "Show plain text",
+      "show_formatted": "Show formatted",
+      "edit": "Edit",
+      "resend": "Resend",
+      "delete": "Delete"
+    },
+    "connect_guide": {
+      "title": "Every model, one place",
+      "body": "Run one on this computer with Ollama, add a key for Claude, OpenAI or Gemini, or use the Claude Code or Codex you already have.",
+      "action": "Connect a model",
+      "note": "API keys are stored on this computer."
+    },
+    "hero_title": "What's on your mind?"
   },
   "toolkit": {
     "builtin_computer_name": "Computer",
@@ -820,8 +839,8 @@
     "installed_title": "Installed",
     "installed_needs_attention": "Needs attention",
     "installed_no_matches": "No installed plugins match your search.",
-    "pill_get": "GET",
-    "pill_open": "OPEN",
+    "pill_get": "Get",
+    "pill_open": "Open",
     "section_commands": "Commands",
     "section_status": "Status",
     "section_setup": "Setup",
@@ -868,7 +887,36 @@
     "skillpack_err_fs": "Could not write the pack to disk.",
     "skillpack_err_generic": "Skill pack install failed. Try again.",
     "skillpack_badge_verified": "SHA-256 verified",
-    "skillpack_badge_reviewed": "Reviewed {date}"
+    "skillpack_badge_reviewed": "Reviewed {date}",
+    "store_categories": "Categories",
+    "store_add_your_own": "Add your own",
+    "store_custom_mcp_server": "Custom MCP server",
+    "store_results": "Results",
+    "store_results_for": "Results for “{query}”",
+    "store_category_empty": "Nothing here yet.",
+    "store_view": "View",
+    "store_collection_count": "{count} plugins",
+    "store_cat_developer": "Developer",
+    "store_cat_developer_blurb": "Code, repositories and the services around them.",
+    "store_cat_browser": "Browser",
+    "store_cat_browser_blurb": "Let the agent browse, read and act on the web.",
+    "store_cat_productivity": "Productivity",
+    "store_cat_productivity_blurb": "Notes, docs and the apps you plan your work in.",
+    "store_cat_communication": "Communication",
+    "store_cat_communication_blurb": "Chat and messaging apps.",
+    "store_cat_files": "Files",
+    "store_cat_files_blurb": "Read and write the files on your computer.",
+    "store_cat_memory": "Memory",
+    "store_cat_memory_blurb": "Help the agent remember across chats.",
+    "store_cat_skills": "Skills",
+    "store_cat_skills_blurb": "Instructions that teach the agent how to do a task.",
+    "store_fact_trust": "Trust",
+    "store_fact_runs": "Runs",
+    "store_fact_remote": "Remote",
+    "store_fact_local": "On this computer",
+    "store_fact_actions": "Actions",
+    "store_fact_ask_first": "{count} ask first",
+    "store_fact_license": "License"
   },
   "commands": {
     "btw": "Answer now, without interrupting the task",
@@ -2856,8 +2904,7 @@
       "new_agent_body": "One model with its tools, skills and memory.",
       "new_workflow_body": "Steps that run in order, each handing its result on.",
       "workflows": "Workflows",
-      "kind_agent": "Agent",
-      "kind_workflow": "Workflow"
+      "create": "Create"
     }
   },
   "rooms": {
@@ -3096,7 +3143,7 @@
     "guide": {
       "hero": {
         "title": "Bring in the agents you already use",
-        "body": "Claude Code or Codex, desktop or terminal."
+        "body": "Copy the invite and paste it into Claude Code or Codex, app or terminal. That's all."
       },
       "room": {
         "title": "Make a room",

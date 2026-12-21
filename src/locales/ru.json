@@ -18,7 +18,10 @@
     "theme_dark": "Тёмная",
     "theme_system": "Системная",
     "language": "Язык",
-    "language_desc": "Выберите язык отображения"
+    "language_desc": "Выберите язык отображения",
+    "font": "Шрифт",
+    "font_desc": "Системный следует настройкам компьютера; остальные — прежние шрифты PuPu",
+    "font_system": "Системный"
   },
   "model_providers": {
     "api_key": "API-ключ",
@@ -503,7 +506,9 @@
     "platform_system": "Система (этот компьютер)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Предпросмотр подсказки о подключении модели",
+    "connect_guide_preview_desc": "Показывает страницу, которую видит в пустом новом чате пользователь без модели. Ваши модели и ключи не меняются."
   },
   "computer_use": {
     "section": "Управление компьютером",
@@ -672,7 +677,21 @@
     "skill_inventory_stale": {
       "title": "Навыки изменились",
       "description": "Доступные навыки были обновлены после открытия этого чата. Список обновлён. Отправьте сообщение ещё раз."
-    }
+    },
+    "message_actions": {
+      "show_raw": "Показать как текст",
+      "show_formatted": "Показать с форматированием",
+      "edit": "Изменить",
+      "resend": "Отправить снова",
+      "delete": "Удалить"
+    },
+    "connect_guide": {
+      "title": "Все модели в одном месте",
+      "body": "Запустите модель на этом компьютере через Ollama, добавьте ключ Claude, OpenAI или Gemini или используйте Claude Code или Codex, которые у вас уже есть.",
+      "action": "Подключить модель",
+      "note": "API-ключи хранятся на этом компьютере."
+    },
+    "hero_title": "О чём думаете?"
   },
   "toolkit": {
     "builtin_computer_name": "Компьютер",
@@ -820,8 +839,8 @@
     "installed_title": "Установленные",
     "installed_needs_attention": "Требует внимания",
     "installed_no_matches": "Нет установленных плагинов по вашему запросу.",
-    "pill_get": "ПОЛУЧИТЬ",
-    "pill_open": "ОТКРЫТЬ",
+    "pill_get": "Получить",
+    "pill_open": "Открыть",
     "section_commands": "Команды",
     "section_status": "Статус",
     "section_setup": "Настройка",
@@ -868,7 +887,36 @@
     "skillpack_err_fs": "Не удалось записать пак на диск.",
     "skillpack_err_generic": "Не удалось установить пак навыков. Попробуйте снова.",
     "skillpack_badge_verified": "SHA-256 проверен",
-    "skillpack_badge_reviewed": "Проверено {date}"
+    "skillpack_badge_reviewed": "Проверено {date}",
+    "store_categories": "Категории",
+    "store_add_your_own": "Добавить своё",
+    "store_custom_mcp_server": "Свой MCP-сервер",
+    "store_results": "Результаты",
+    "store_results_for": "Результаты по запросу «{query}»",
+    "store_category_empty": "Здесь пока пусто.",
+    "store_view": "Открыть",
+    "store_collection_count": "Плагинов: {count}",
+    "store_cat_developer": "Разработка",
+    "store_cat_developer_blurb": "Код, репозитории и инструменты вокруг них.",
+    "store_cat_browser": "Браузер",
+    "store_cat_browser_blurb": "Агент просматривает, читает и действует в интернете.",
+    "store_cat_productivity": "Продуктивность",
+    "store_cat_productivity_blurb": "Заметки, документы и приложения для планирования работы.",
+    "store_cat_communication": "Общение",
+    "store_cat_communication_blurb": "Чаты и мессенджеры.",
+    "store_cat_files": "Файлы",
+    "store_cat_files_blurb": "Чтение и запись файлов на вашем компьютере.",
+    "store_cat_memory": "Память",
+    "store_cat_memory_blurb": "Агент помнит между чатами.",
+    "store_cat_skills": "Навыки",
+    "store_cat_skills_blurb": "Инструкции, которые учат агента выполнять задачу.",
+    "store_fact_trust": "Доверие",
+    "store_fact_runs": "Где работает",
+    "store_fact_remote": "Удалённо",
+    "store_fact_local": "На этом компьютере",
+    "store_fact_actions": "Действия",
+    "store_fact_ask_first": "{count} спрашивают сначала",
+    "store_fact_license": "Лицензия"
   },
   "commands": {
     "btw": "Отвечает сразу, не прерывая задачу",
@@ -2856,8 +2904,7 @@
       "new_agent_body": "Одна модель со своими инструментами, навыками и памятью.",
       "new_workflow_body": "Шаги, которые выполняются по порядку и передают результат дальше.",
       "workflows": "Процессы",
-      "kind_agent": "Агент",
-      "kind_workflow": "Процесс"
+      "create": "Создать"
     }
   },
   "rooms": {
@@ -3096,7 +3143,7 @@
     "guide": {
       "hero": {
         "title": "Позовите агентов, которыми уже пользуетесь",
-        "body": "Claude Code или Codex, в приложении или в терминале."
+        "body": "Скопируйте приглашение и вставьте его в Claude Code или Codex, в приложении или в терминале. Вот и всё."
       },
       "room": {
         "title": "Создайте комнату",

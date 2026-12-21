@@ -6,8 +6,8 @@ import { normalizeToolkitIdAlias } from "./toolkit_id_aliases";
    A "toolkit" (a toolkit's embedded skills) or "skillpack" entry is
    toolkit-identified and gets its pack's folder; any other source (user or
    workspace skill directories) carries no toolkit identity. */
-/* "command" is the same builtin icon category_chip.js and
-   skill_pack_detail_page.js already use for the "skill" category — no
+/* "command" is the same builtin icon the store's Skills category and
+   skill pack rows already use for the "skill" category — no
    per-entry icon field exists on a `pupu.skill_inventory.v1` row. */
 export const SKILL_INVENTORY_ICON = "command";
 

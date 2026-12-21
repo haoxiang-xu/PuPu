@@ -33,7 +33,12 @@ import RoomThreadPanel, {
 } from "./room_thread_panel";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
-import { newClientMessageId, roomsClient } from "../../SERVICEs/rooms_store";
+import {
+  getRoomsState,
+  newClientMessageId,
+  roomsClient,
+  setRoomRead,
+} from "../../SERVICEs/rooms_store";
 import {
   readRoomDraftQuotes,
   readRoomDraftText,
@@ -44,7 +49,7 @@ import {
 import { clearMessageFocus, useMessageFocusRequest } from "../../SERVICEs/message_focus";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
-import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
+import { userBubbleSurface } from "../chat-bubble/user_bubble_style";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "../chat-messages/components/message_minimap";
 import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
@@ -297,7 +302,8 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         style={{
           padding: "9px 15px",
           borderRadius: DETAIL_RADIUS,
-          background: c.bubble,
+          /* The same card as the user's message in the main chat (#484). */
+          ...userBubbleSurface(c.isDark),
           color: c.text,
           minWidth: 0,
         }}
@@ -898,7 +904,7 @@ const RoomMembersChip = ({
                 // Overlapping faces: the left one lies on top.
                 position: "relative",
                 zIndex: shown.length - i,
-                borderRadius: m.kind === "agent" ? NODE_ICON_RADIUS : PILL,
+                borderRadius: PILL,
                 boxShadow:
                   i < shown.length - 1 && !(isOnline(m) && shown[i + 1] && !isOnline(shown[i + 1]))
                     ? `0 0 0 1.5px var(--pupu-background, ${c.ring})`
@@ -912,7 +918,7 @@ const RoomMembersChip = ({
                     width: 22,
                     height: 22,
                     boxSizing: "border-box",
-                    borderRadius: NODE_ICON_RADIUS,
+                    borderRadius: PILL,
                     border: `1.5px dashed ${c.muted}`,
                     background: c.ring,
                     display: "flex",
@@ -1026,6 +1032,8 @@ const useStableBySeq = (record) => {
 /* How long an opened room settles at its bottom before a search result's
    jump (#592). */
 const ROOM_FOCUS_SETTLE_MS = 200;
+/* #606: a landing whose messages have not come in by then is given up. */
+const ROOM_LANDING_STALE_MS = 3000;
 
 const RoomView = ({ room, active }) => {
   const c = useRoomPalette();
@@ -1592,6 +1600,94 @@ const RoomView = ({ room, active }) => {
       }
     }, ROOM_FOCUS_SETTLE_MS);
   }, [focusRequest, active, room?.room_id, items, landInThread]);
+
+  /* #606 the owner's read position. Opening the room (Teams showing it)
+     marks it read and keeps what was unread before: the room lands with
+     its first unread message at the top of the view, or at the start of
+     its last message when nothing was unread, and the minimap marks the
+     unread part while the room stays open. While it is open, what arrives
+     is read as it comes; leaving it reads up to the end. A room marked
+     unread by hand stays unread until it is opened again. */
+  const [readLanding, setReadLanding] = useState(null);
+  const landingSeqRef = useRef(0);
+  const readLandingTimerRef = useRef(0);
+  useEffect(() => () => clearTimeout(readLandingTimerRef.current), []);
+  useEffect(() => {
+    if (!active || !room?.room_id) return undefined;
+    const roomId = room.room_id;
+    landingSeqRef.current += 1;
+    const nonce = landingSeqRef.current;
+    setReadLanding(null);
+    setRoomRead(roomId, true)
+      .then((reply) => {
+        if (!reply || landingSeqRef.current !== nonce) return;
+        setReadLanding({
+          roomId,
+          nonce,
+          at: Date.now(),
+          unreadCount: reply.before.unread_count,
+          firstSeq: reply.before.first_unread_seq,
+          handled: false,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      if (getRoomsState().markedUnread?.[roomId]) return;
+      setRoomRead(roomId, true).catch(() => {});
+    };
+  }, [active, room?.room_id]);
+  const readingThisRoom = Boolean(readLanding && readLanding.roomId === room?.room_id);
+  const markedUnreadByHand = Boolean(room?.room_id && getRoomsState().markedUnread?.[room.room_id]);
+  useEffect(() => {
+    if (!active || !readingThisRoom || markedUnreadByHand) return;
+    if (!((room?.unread_count || 0) > 0)) return;
+    setRoomRead(room.room_id, true).catch(() => {});
+  }, [active, readingThisRoom, markedUnreadByHand, room?.room_id, room?.unread_count]);
+  useEffect(() => {
+    const landing = readLanding;
+    if (!active || !landing || landing.handled || landing.roomId !== room?.room_id) return;
+    const messages = items.filter((item) => item.type === "message" && !item.pending);
+    if (!messages.length) {
+      if (feed.loaded && Date.now() - landing.at > ROOM_LANDING_STALE_MS) {
+        setReadLanding({ ...landing, handled: true });
+      }
+      return;
+    }
+    let target = messages[messages.length - 1];
+    if (landing.unreadCount > 0 && Number.isInteger(landing.firstSeq)) {
+      const first = messages.find((item) => item.seq >= landing.firstSeq);
+      if (!first) {
+        // the feed has not reached it yet: wait, a while
+        if (Date.now() - landing.at <= ROOM_LANDING_STALE_MS) return;
+      } else {
+        target = first;
+      }
+    }
+    const unreadKey = landing.unreadCount > 0 ? target.key : null;
+    setReadLanding({
+      ...landing,
+      handled: true,
+      startKey: unreadKey,
+      endKey: unreadKey ? messages[messages.length - 1].key : null,
+    });
+    const searched =
+      focusRequest?.scope === "room" && focusRequest.roomId === room?.room_id;
+    if (searched) return;
+    clearTimeout(readLandingTimerRef.current);
+    readLandingTimerRef.current = setTimeout(() => {
+      const index = railIndexRef.current.get(target.key);
+      if (index === undefined) return;
+      stickRef.current = false;
+      scrollToMessageIndex(index, "auto", { align: "top" });
+    }, ROOM_FOCUS_SETTLE_MS);
+  }, [readLanding, active, room?.room_id, items, feed.loaded, focusRequest, scrollToMessageIndex]);
+  const unreadRange = useMemo(() => {
+    if (!readLanding || readLanding.roomId !== room?.room_id || !readLanding.startKey) return null;
+    const start = railIndexByKey.get(readLanding.startKey);
+    if (start === undefined) return null;
+    const end = railIndexByKey.get(readLanding.endKey);
+    return { start, end: end === undefined || end < start ? railMessages.length - 1 : end };
+  }, [readLanding, room?.room_id, railIndexByKey, railMessages.length]);
   const reacting = useMemo(
     () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread } : null),
     [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread],
@@ -1755,6 +1851,8 @@ const RoomView = ({ room, active }) => {
           onBackToBottom={backToBottom}
           bottomViewportInset={composerHeight}
           isDark={c.isDark}
+          unreadStartIndex={unreadRange ? unreadRange.start : -1}
+          unreadEndIndex={unreadRange ? unreadRange.end : -1}
         />
       </div>
 

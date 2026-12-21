@@ -33,6 +33,13 @@ import { useSideMenuActions } from "./hooks/use_side_menu_actions";
 import { useCharacterAvailability } from "./hooks/use_character_availability";
 import { filter_explorer_data } from "./utils/filter_explorer_data";
 import {
+  SIDE_MENU_FONT_SIZE,
+  SIDE_MENU_ROW_HEIGHT,
+  SIDE_MENU_ROW_RADIUS,
+  sideMenuNavButtonStyle,
+  sideMenuSectionTitleStyle,
+} from "./side_menu_metrics";
+import {
   exportChat,
   exportFolder,
   importFromFile,
@@ -41,14 +48,17 @@ import {
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallback";
 import { SettingsModal } from "../settings/settings_modal";
-import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
 import PanelResizeHandle, {
   RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
+  PILL_WIDTH as PANEL_RESIZE_PILL_WIDTH,
 } from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
+import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
+import SideMenuStorePane, { storeBreadcrumbCrumbs } from "./side_menu_store_pane";
+import { setStoreQuery, useStoreNavigation } from "../../SERVICEs/store_navigation";
 import useAgentAccounts from "../rooms/use_agent_accounts";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
@@ -71,6 +81,7 @@ import {
   openRoom,
   refreshRooms,
   renameRoom,
+  setRoomRead,
   useRoomsState,
 } from "../../SERVICEs/rooms_store";
 import {
@@ -150,7 +161,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         margin: "1px 3px",
         paddingLeft: depth * 16 + 9,
         paddingRight: 10,
-        borderRadius: 5,
+        borderRadius: SIDE_MENU_ROW_RADIUS,
         cursor: "pointer",
         userSelect: "none",
         WebkitUserSelect: "none",
@@ -206,7 +217,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
               height: 8,
               borderRadius: "50%",
               backgroundColor: AVAILABILITY_DOT_COLOR[characterAvailability],
-              border: `1.5px solid ${isDark ? "rgb(32,32,32)" : "rgb(248,248,248)"}`,
+              border: "1.5px solid var(--pupu-sidebar)",
               boxSizing: "content-box",
             }}
           />
@@ -217,7 +228,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         style={{
           minWidth: 0,
           flex: 1,
-          fontSize: 12.5,
+          fontSize: SIDE_MENU_FONT_SIZE,
           fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
           color: isDark ? "#fff" : "#171717",
           overflow: "hidden",
@@ -232,9 +243,9 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         <div
           style={{
             flexShrink: 0,
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-            color: isDark ? "rgba(255,255,255,0.38)" : "rgba(0,0,0,0.4)",
+            color: "var(--pupu-text-muted)",
           }}
         >
           {node.postfix}
@@ -248,20 +259,36 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
    section titles and lists move together, and nothing in it holds a height
    of its own with the rest clipped. The column fills at least the pane, so
    the last list can grow into the space under it. */
+/* The side menu's resize handle owns its right-hand 12px strip, its pill
+   centred in it. A pane's overlay thumb runs between the rows and that
+   pill, with the same gap on both sides (#484): pill to thumb, and thumb
+   to the rows' highlight (an Explorer row's wash stops 3px short of its
+   box). The search bar and nav rows share the panes' content edges. */
+const PANE_SCROLLBAR_GAP = 6;
+const EXPLORER_ROW_WASH_INSET = 3;
+const PILL_LEFT_FROM_EDGE = (PANEL_RESIZE_HANDLE_WIDTH + PANEL_RESIZE_PILL_WIDTH) / 2;
+const PANE_SCROLLBAR_WALL = PILL_LEFT_FROM_EDGE + PANE_SCROLLBAR_GAP;
+const PANE_PADDING_X = 12;
+const PANE_PADDING_RIGHT =
+  PANE_SCROLLBAR_WALL +
+  SCROLLBAR_THICKNESS +
+  PANE_SCROLLBAR_GAP -
+  EXPLORER_ROW_WASH_INSET;
+/* Four panes side by side, slid as one: chats, the Agent Builder, Teams
+   and the Plugins store. */
+const PANE_COUNT = 4;
+const paneOffset = (index) => `translateX(-${(index * 100) / PANE_COUNT}%)`;
 const PANE_STYLE = {
-  width: "33.3333%",
+  width: `${100 / PANE_COUNT}%`,
   height: "100%",
   flexShrink: 0,
   boxSizing: "border-box",
-  padding: "0 12px",
+  paddingLeft: PANE_PADDING_X,
+  paddingRight: PANE_PADDING_RIGHT,
   overflowX: "hidden",
   overflowY: "auto",
   transition: "visibility 0.32s",
 };
-/* The side menu's resize handle owns its right-hand 12px strip, so a
-   pane's overlay thumb runs in the column just left of it (over the rows'
-   right edge, clear of their text), never on top of the handle's pill. */
-const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
 const PANE_COLUMN_STYLE = {
   display: "flex",
   flexDirection: "column",
@@ -294,6 +321,10 @@ const SideMenu = () => {
   /* Teams (#484): chat rooms and their agents, in a mode of their own like
      the Agent Builder, never mixed into the chat list. */
   const inTeams = appMode === "teams";
+  /* The Plugins store (#207): a mode of its own too; its sections take the
+     side menu and its pages the main area. */
+  const inStore = appMode === "store";
+  const storeNav = useStoreNavigation();
   const switchMode = useCallback(
     (mode) => {
       if (typeof setAppMode === "function") setAppMode(mode);
@@ -304,7 +335,6 @@ const SideMenu = () => {
   const { t } = useTranslation();
   const isDark = onThemeMode === "dark_mode";
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toolkitOpen, setToolkitOpen] = useState(false);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [modelProvidersOpen, setModelProvidersOpen] = useState(false);
   const [modelProvidersInitialEntry, setModelProvidersInitialEntry] = useState(null);
@@ -313,7 +343,6 @@ const SideMenu = () => {
      Once mounted, they stay in the tree so Modal's exit animation can play. */
   const lazyMountedRef = useRef({});
   if (settingsOpen) lazyMountedRef.current.settings = true;
-  if (toolkitOpen) lazyMountedRef.current.toolkit = true;
   if (workspaceModalOpen) lazyMountedRef.current.workspace = true;
   if (modelProvidersOpen) lazyMountedRef.current.modelProviders = true;
 
@@ -349,8 +378,20 @@ const SideMenu = () => {
      on a graph left behind goes back to it. */
   const agentsDrillTrail = useAgentsDrillTrail();
   const [teamsQuery, setTeamsQuery] = useState("");
-  const activeQuery = inAgents ? agentsQuery : inTeams ? teamsQuery : searchQuery;
-  const setActiveQuery = inAgents ? setAgentsQuery : inTeams ? setTeamsQuery : setSearchQuery;
+  const activeQuery = inAgents
+    ? agentsQuery
+    : inTeams
+      ? teamsQuery
+      : inStore
+        ? storeNav.query
+        : searchQuery;
+  const setActiveQuery = inAgents
+    ? setAgentsQuery
+    : inTeams
+      ? setTeamsQuery
+      : inStore
+        ? setStoreQuery
+        : setSearchQuery;
   const [memoryInspect, setMemoryInspect] = useState({
     open: false,
     sessionId: null,
@@ -391,7 +432,7 @@ const SideMenu = () => {
      the theme's sidebar colour: --pupu-sidebar-glass is solved for that
      (theme_semantic.calibratedGlass). */
   const resizingAgentsSidebar = inAgents && sideMenuResizing;
-  const sidebarFallback = isDark ? "#151515" : "rgb(245, 245, 245)";
+  const sidebarFallback = isDark ? "#252527" : "#ebebee";
   const sideMenuBackgroundColor = resizingAgentsSidebar
     ? `var(--pupu-sidebar, ${sidebarFallback})`
     : `var(--pupu-sidebar-glass, ${sidebarFallback})`;
@@ -622,6 +663,10 @@ const SideMenu = () => {
       buildRoomExplorer({
         rooms: roomsState.rooms,
         memberPreviews: roomsState.memberPreviews,
+        /* #606: the room on screen counts nothing new (it is being read),
+           unless it was marked unread by hand. */
+        readingRoomId: inTeams ? roomsState.activeRoomId : null,
+        markedUnread: roomsState.markedUnread,
         query: teamsQuery,
         relativeNow,
         handlers: {
@@ -633,6 +678,9 @@ const SideMenu = () => {
     [
       roomsState.rooms,
       roomsState.memberPreviews,
+      roomsState.activeRoomId,
+      roomsState.markedUnread,
+      inTeams,
       teamsQuery,
       relativeNow,
       handleContextMenu,
@@ -683,6 +731,16 @@ const SideMenu = () => {
               openRoom(node.roomId);
             },
             onRename: handleStartRoomRename,
+            /* #606: has unread → Mark as Read; otherwise Mark as Unread. */
+            hasUnread:
+              (roomsState.rooms.find((room) => room.room_id === contextMenu.node.roomId)
+                ?.unread_count || 0) > 0,
+            onToggleRead: (node, read) => {
+              closeContextMenu();
+              setRoomRead(node.roomId, read).catch((error) =>
+                console.error("[side-menu] could not change the room's read state:", error),
+              );
+            },
             onDelete: (node) => {
               closeContextMenu();
               setConfirmDelete({ open: true, node });
@@ -706,6 +764,7 @@ const SideMenu = () => {
       contextMenu.node,
       closeContextMenu,
       handleStartRoomRename,
+      roomsState.rooms,
       clipboard,
       chatStore,
       handleStartRename,
@@ -891,6 +950,11 @@ const SideMenu = () => {
                   },
                   ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
                 ]
+              : inStore
+                ? [
+                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                    ...storeBreadcrumbCrumbs({ nav: storeNav, t }),
+                  ]
               : inTeams
                 ? [
                     { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
@@ -933,10 +997,13 @@ const SideMenu = () => {
           each pane keeps its own query. */}
       <label
         data-testid="side-menu-search"
-        style={{ position: "absolute", top: 88, left: 12, right: 12, display: "block" }}
+        /* Same edges as the pane's rows below it (#484): its right edge
+           stops where theirs do, clear of the scrollbar's column. */
+        style={{ position: "absolute", top: 86, left: PANE_PADDING_X, right: PANE_PADDING_RIGHT, display: "block" }}
       >
         <Input
           prefix_icon="search"
+          always_filled
           no_separator
           value={activeQuery}
           set_value={setActiveQuery}
@@ -963,11 +1030,11 @@ const SideMenu = () => {
             ) : undefined
           }
           style={{
-            fontSize: 12,
-            height: 32,
+            fontSize: 13.5,
+            height: 36,
             width: "100%",
             boxSizing: "border-box",
-            borderRadius: 6,
+            borderRadius: SIDE_MENU_ROW_RADIUS,
             WebkitAppRegion: "no-drag",
             color: theme?.color || (isDark ? "#CCC" : "#222"),
             outline: {
@@ -986,7 +1053,7 @@ const SideMenu = () => {
       <div
         style={{
           position: "absolute",
-          top: 124,
+          top: 130,
           left: 0,
           right: 0,
           bottom: 58,
@@ -997,24 +1064,26 @@ const SideMenu = () => {
           data-testid="side-menu-panes"
           style={{
             display: "flex",
-            width: "300%",
+            width: `${PANE_COUNT * 100}%`,
             height: "100%",
             transform: inAgents
-              ? "translateX(-33.3333%)"
+              ? paneOffset(1)
               : inTeams
-                ? "translateX(-66.6667%)"
-                : "translateX(0)",
+                ? paneOffset(2)
+                : inStore
+                  ? paneOffset(3)
+                  : "translateX(0)",
             transition: "transform 0.32s cubic-bezier(0.32,1,0.32,1)",
           }}
         >
           <div
-            aria-hidden={inAgents || inTeams ? true : undefined}
+            aria-hidden={inAgents || inTeams || inStore ? true : undefined}
             data-testid="side-menu-chat-pane"
             className="scrollable"
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inAgents || inTeams ? "hidden" : "visible",
+              visibility: inAgents || inTeams || inStore ? "hidden" : "visible",
             }}
           >
             <div style={PANE_COLUMN_STYLE}>
@@ -1025,46 +1094,20 @@ const SideMenu = () => {
                 setModelProvidersInitialEntry(null);
                 setModelProvidersOpen(true);
               }}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              style={sideMenuNavButtonStyle}
             />
-            <Button
-              prefix_icon="tool"
+            <SideMenuDrillButton
+              icon="tool"
               label={t("side_menu.tools")}
-              onClick={() => setToolkitOpen(true)}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              onClick={() => switchMode("store")}
+              isDark={isDark}
+              testId="side-menu-store-entry"
             />
             <Button
               prefix_icon="folder_2"
               label={t("side_menu.workspaces")}
               onClick={() => setWorkspaceModalOpen(true)}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              style={sideMenuNavButtonStyle}
             />
             <SideMenuDrillButton
               icon="bot"
@@ -1088,23 +1131,12 @@ const SideMenu = () => {
                 display: "flex",
                 alignItems: "center",
                 gap: 4,
-                padding: "4px 0 6px 4px",
+                padding: "12px 0 4px 9px",
                 flexShrink: 0,
               }}
               onContextMenu={handleBackgroundContextMenu}
             >
-              <div
-                style={{
-                  flex: 1,
-                  fontSize: 11,
-                  fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-                  textTransform: "uppercase",
-                  letterSpacing: "1.5px",
-                  color: theme?.color || "rgba(255,255,255,0.9)",
-                  opacity: 0.35,
-                  userSelect: "none",
-                }}
-              >
+              <div style={{ flex: 1, ...sideMenuSectionTitleStyle(theme) }}>
                 {t("side_menu.chats")}
               </div>
               {/* One + for everything this list can make: it opens the
@@ -1132,11 +1164,10 @@ const SideMenu = () => {
               {filteredRoot && filteredRoot.length === 0 ? (
                 <div
                   style={{
-                    padding: "12px 8px",
-                    fontSize: 12,
+                    padding: "12px 9px",
+                    fontSize: 13,
                     fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-                    color: theme?.color || (isDark ? "#CCC" : "#444"),
-                    opacity: 0.4,
+                    color: "var(--pupu-text-muted)",
                     userSelect: "none",
                   }}
                 >
@@ -1151,7 +1182,9 @@ const SideMenu = () => {
                   }
                   draggable={!filteredRoot}
                   on_reorder={handleReorder}
-                  style={{ width: "100%", fontSize: 13 }}
+                  row_height={SIDE_MENU_ROW_HEIGHT}
+                  row_radius={SIDE_MENU_ROW_RADIUS}
+                  style={{ width: "100%", fontSize: SIDE_MENU_FONT_SIZE }}
                   active_node_id={selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
@@ -1163,7 +1196,7 @@ const SideMenu = () => {
                 isDark={isDark}
                 t={t}
                 kind="chat"
-                query={inAgents || inTeams ? "" : searchQuery}
+                query={inAgents || inTeams || inStore ? "" : searchQuery}
                 describeHit={describeChatHit}
                 onPick={handlePickChatHit}
                 relativeNow={relativeNow}
@@ -1230,6 +1263,19 @@ const SideMenu = () => {
               }
             />
           </div>
+
+          <div
+            aria-hidden={inStore ? undefined : true}
+            data-testid="side-menu-store-scroll"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
+            style={{
+              ...PANE_STYLE,
+              visibility: inStore ? "visible" : "hidden",
+            }}
+          >
+            <SideMenuStorePane theme={theme} isDark={isDark} t={t} />
+          </div>
         </div>
       </div>
 
@@ -1289,11 +1335,12 @@ const SideMenu = () => {
         prefix_icon="settings"
         label={t("side_menu.settings")}
         style={{
+          ...sideMenuNavButtonStyle,
+          width: undefined,
           position: "absolute",
           bottom: 12,
           left: 12,
-          fontSize: 14,
-          WebkitAppRegion: "no-drag",
+          marginBottom: 0,
         }}
         onClick={() => setSettingsOpen(true)}
       />
@@ -1312,10 +1359,6 @@ const SideMenu = () => {
               setModelProvidersOpen(true);
             }}
           />
-        )}
-
-        {lazyMountedRef.current.toolkit && (
-          <ToolkitModal open={toolkitOpen} onClose={() => setToolkitOpen(false)} />
         )}
 
         {lazyMountedRef.current.workspace && (

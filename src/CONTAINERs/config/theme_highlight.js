@@ -1,4 +1,4 @@
-export const THEME_HIGHLIGHT_COLOR = "#65c466";
+export const THEME_HIGHLIGHT_COLOR = "#007aff";
 
 const clampAlpha = (alpha) => {
   const next = Number(alpha);

@@ -3,10 +3,13 @@
    settings namespace next to `side_menu_open`. Anything outside the limits
    (a hand-edited or stale record) is clamped on read. */
 
+/* #484: wider by default (it was 320) and draggable further, so the larger
+   rows and longer chat titles fit. A width someone already dragged to is
+   kept. */
 export const SIDE_MENU_WIDTH = Object.freeze({
-  DEFAULT: 320,
-  MIN: 240,
-  MAX: 480,
+  DEFAULT: 360,
+  MIN: 260,
+  MAX: 560,
 });
 
 export const clampSideMenuWidth = (width) => {

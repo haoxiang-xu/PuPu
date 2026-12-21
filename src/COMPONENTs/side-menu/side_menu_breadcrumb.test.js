@@ -231,3 +231,49 @@ describe("a crumb that leaves and comes back under the same key", () => {
     jest.useRealTimers();
   });
 });
+
+describe("a crumb that leaves really slides out (#620)", () => {
+  const home = { key: "home", icon: "home_door", label: "Home", onClick: () => {} };
+  const agents = { key: "agents", icon: "bot", label: "Agents", onClick: () => {} };
+  const graph = (key, label) => ({ key, icon: "bot", label, showLabel: true });
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  test("it keeps the node it had, so its slide plays from where it is instead of blinking out", () => {
+    const { rerender } = render(<SideMenuBreadcrumb crumbs={[home, agents]} />);
+    const before = screen.getByTestId("side-menu-crumb-agents-slot");
+    rerender(<SideMenuBreadcrumb crumbs={[home]} />);
+    const leaving = screen.getByTestId("side-menu-crumb-agents-slot");
+    expect(leaving).toBe(before);
+    expect(leaving.dataset.phase).toBe("exit");
+    expect(leaving.style.transition).toContain("0.18s");
+  });
+
+  test("it is lifted out of the row, so one taking its place lands there and never jumps back", () => {
+    const { rerender } = render(
+      <SideMenuBreadcrumb crumbs={[home, agents, graph("a", "Default")]} />,
+    );
+    rerender(<SideMenuBreadcrumb crumbs={[home, agents, graph("b", "Explore")]} />);
+    const leaving = screen.getByTestId("side-menu-crumb-a-slot");
+    const entering = screen.getByTestId("side-menu-crumb-b-slot");
+    expect(leaving.dataset.phase).toBe("exit");
+    expect(leaving.style.position).toBe("absolute");
+    expect(entering.dataset.phase).toBe("enter");
+    expect(entering.style.position).toBe("relative");
+    /* In the row, the new crumb follows Agents directly. */
+    const row = [...screen.getByTestId("side-menu-breadcrumb").children].filter(
+      (slot) => slot.style.position !== "absolute",
+    );
+    expect(row.map((slot) => slot.dataset.testid)).toEqual([
+      "side-menu-crumb-home-slot",
+      "side-menu-crumb-agents-slot",
+      "side-menu-crumb-b-slot",
+    ]);
+    /* It goes with the shape it had: it ended the trail, so no point. */
+    expect(screen.getByTestId("side-menu-crumb-a").dataset.point).toBe("false");
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    expect(screen.queryByTestId("side-menu-crumb-a-slot")).toBeNull();
+  });
+});

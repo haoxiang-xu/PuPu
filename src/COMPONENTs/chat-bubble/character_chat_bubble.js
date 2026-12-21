@@ -151,6 +151,26 @@ const CharacterChatBubble = ({
   const fallbackInitial = (characterName || "C").charAt(0).toUpperCase();
   const timestamp = formatTimestamp(message.createdAt);
 
+  /* The message's actions float over it on hover, as in a room (#484). */
+  const actionBar = (side) => (
+    <MessageActionBar
+      side={side}
+      showActionBar={showActionBar}
+      hovered={hovered}
+      showAssistantRenderToggle={showAssistantRenderToggle}
+      isRawTextMode={isRawTextMode}
+      disableActionButtons={disableActionButtons}
+      setAssistantRenderMode={setAssistantRenderMode}
+      canEditMessage={canEditMessage}
+      handleStartEdit={handleStartEdit}
+      canResendMessage={canResendMessage}
+      onResendMessage={onResendMessage}
+      message={message}
+      canDeleteMessage={canDeleteMessage}
+      onDeleteMessage={onDeleteMessage}
+      resendPresentation={resendPresentation}
+    />
+  );
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -280,6 +300,7 @@ const CharacterChatBubble = ({
 
           <div
             style={{
+              position: "relative",
               padding: isUser ? (isEditing ? 0 : "10px 16px") : "10px 14px",
               borderRadius: isUser
                 ? "16px 16px 4px 16px"
@@ -339,6 +360,7 @@ const CharacterChatBubble = ({
                 isDark={isDark}
               />
             )}
+            {isUser && actionBar("start")}
           </div>
 
           {timestamp && (
@@ -375,24 +397,7 @@ const CharacterChatBubble = ({
         </span>
       )}
 
-      <MessageActionBar
-        showActionBar={showActionBar}
-        hovered={hovered}
-        isUser={isUser}
-        showAssistantRenderToggle={showAssistantRenderToggle}
-        isRawTextMode={isRawTextMode}
-        disableActionButtons={disableActionButtons}
-        setAssistantRenderMode={setAssistantRenderMode}
-        canEditMessage={canEditMessage}
-        handleStartEdit={handleStartEdit}
-        canResendMessage={canResendMessage}
-        onResendMessage={onResendMessage}
-        message={message}
-        canDeleteMessage={canDeleteMessage}
-        onDeleteMessage={onDeleteMessage}
-        color={color}
-        resendPresentation={resendPresentation}
-      />
+      {!isUser && actionBar("end")}
     </div>
   );
 };

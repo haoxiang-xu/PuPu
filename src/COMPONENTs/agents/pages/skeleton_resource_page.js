@@ -835,7 +835,12 @@ export default function SkeletonResourcePage({
           t,
         )
       : [];
-  usePublishAgentsDrillTrail(trail_segments, navigate_crumb);
+  /* While the next Agent or Workflow is read, the trail that is up stays:
+     taking it away and bringing the new one in a moment later made the
+     breadcrumb stutter whenever the read was slow (#620). */
+  usePublishAgentsDrillTrail(trail_segments, navigate_crumb, {
+    hold: session.status === SESSION_STATUS.LOADING,
+  });
   /* The sentence for a graph that has just gone is said in the same render
      that stops showing it, rather than one commit later. */
   const shown_notices = notices_still_true(lost === null ? notices : [lost], session);

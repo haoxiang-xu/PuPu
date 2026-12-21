@@ -18,7 +18,10 @@
     "theme_dark": "ダーク",
     "theme_system": "システムに従う",
     "language": "言語",
-    "language_desc": "表示言語を選択"
+    "language_desc": "表示言語を選択",
+    "font": "フォント",
+    "font_desc": "システムはお使いのコンピューターに合わせます。ほかは PuPu の以前のフォントです",
+    "font_system": "システム"
   },
   "model_providers": {
     "api_key": "API キー",
@@ -503,7 +506,9 @@
     "platform_system": "システム（このマシン）",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "新規チャットのモデル接続ガイドをプレビュー",
+    "connect_guide_preview_desc": "モデル未接続のユーザーが空の新規チャットで見る画面を表示します。モデルとキーはそのままです。"
   },
   "computer_use": {
     "section": "コンピュータの使用",
@@ -672,7 +677,21 @@
     "skill_inventory_stale": {
       "title": "スキルが変更されました",
       "description": "このチャットを開いてから、利用可能なスキルが更新されました。一覧を更新しましたので、メッセージをもう一度送信してください。"
-    }
+    },
+    "message_actions": {
+      "show_raw": "プレーンテキストで表示",
+      "show_formatted": "書式付きで表示",
+      "edit": "編集",
+      "resend": "再送信",
+      "delete": "削除"
+    },
+    "connect_guide": {
+      "title": "すべてのモデルを、ひとつの場所で",
+      "body": "Ollama でこのコンピュータ上で動かすか、Claude・OpenAI・Gemini のキーを追加するか、お使いの Claude Code や Codex をそのまま使えます。",
+      "action": "モデルを接続",
+      "note": "API キーはこのコンピュータに保存されます。"
+    },
+    "hero_title": "何について話しましょう？"
   },
   "toolkit": {
     "builtin_computer_name": "コンピュータ",
@@ -868,7 +887,36 @@
     "skillpack_err_fs": "パックをディスクに書き込めませんでした。",
     "skillpack_err_generic": "スキルパックのインストールに失敗しました。再試行してください。",
     "skillpack_badge_verified": "SHA-256 検証済み",
-    "skillpack_badge_reviewed": "レビュー済み {date}"
+    "skillpack_badge_reviewed": "レビュー済み {date}",
+    "store_categories": "カテゴリ",
+    "store_add_your_own": "自分で追加",
+    "store_custom_mcp_server": "カスタム MCP サーバー",
+    "store_results": "結果",
+    "store_results_for": "「{query}」の結果",
+    "store_category_empty": "まだ何もありません。",
+    "store_view": "表示",
+    "store_collection_count": "{count} 個のプラグイン",
+    "store_cat_developer": "開発",
+    "store_cat_developer_blurb": "コード、リポジトリ、その周辺のツール。",
+    "store_cat_browser": "ブラウザ",
+    "store_cat_browser_blurb": "エージェントが Web を閲覧・読み取り・操作します。",
+    "store_cat_productivity": "生産性",
+    "store_cat_productivity_blurb": "メモ、ドキュメント、仕事を計画するアプリ。",
+    "store_cat_communication": "コミュニケーション",
+    "store_cat_communication_blurb": "チャットとメッセージのアプリ。",
+    "store_cat_files": "ファイル",
+    "store_cat_files_blurb": "このコンピュータのファイルを読み書きします。",
+    "store_cat_memory": "メモリ",
+    "store_cat_memory_blurb": "チャットをまたいでエージェントが記憶できるようにします。",
+    "store_cat_skills": "スキル",
+    "store_cat_skills_blurb": "エージェントにタスクのやり方を教える手順書。",
+    "store_fact_trust": "信頼",
+    "store_fact_runs": "実行場所",
+    "store_fact_remote": "リモート",
+    "store_fact_local": "このコンピュータ",
+    "store_fact_actions": "アクション",
+    "store_fact_ask_first": "{count} 件は事前確認",
+    "store_fact_license": "ライセンス"
   },
   "commands": {
     "btw": "今すぐ回答（タスクは中断しない）",
@@ -2856,8 +2904,7 @@
       "new_agent_body": "ツール、スキル、メモリを備えた 1 つのモデル。",
       "new_workflow_body": "順番に実行され、結果を次へ渡すステップ。",
       "workflows": "ワークフロー",
-      "kind_agent": "エージェント",
-      "kind_workflow": "ワークフロー"
+      "create": "作成"
     }
   },
   "rooms": {
@@ -3096,7 +3143,7 @@
     "guide": {
       "hero": {
         "title": "いつものエージェントを、貼り付けるだけで招待",
-        "body": "Claude Code や Codex。デスクトップでもターミナルでも。"
+        "body": "招待をコピーして、Claude Code か Codex に貼り付けるだけ。アプリでもターミナルでも。"
       },
       "room": {
         "title": "ルームを作る",

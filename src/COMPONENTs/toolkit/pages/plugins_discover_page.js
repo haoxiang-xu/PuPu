@@ -1,15 +1,25 @@
-import ShadowSurface from "../../../BUILTIN_COMPONENTs/material/shadow_surface";
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { ConfigContext } from "../../../CONTAINERs/config/context";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
-import Button from "../../../BUILTIN_COMPONENTs/input/button";
 import api from "../../../SERVICEs/api";
 import { listMcpStoreEntries, resolveMcpIcon } from "../../../SERVICEs/mcp_toolkit_store";
 import { toPluginPresentation, loadStoreCuration } from "../../../SERVICEs/plugin_presentation";
-import { ToolkitIconFrame } from "../components/toolkit_icon";
-import AuroraFeatureCard from "../components/aurora_feature_card";
-import BrandOrbCard from "../components/brand_orb_card";
 import PluginInstallPill from "../components/plugin_install_pill";
+import StoreAppIcon, {
+  isFirstPartyStoreItem,
+  luminanceOf,
+  resolveStoreIconSpec,
+} from "../components/store_app_icon";
+import { storeSecondary } from "../components/store_detail_header";
+import {
+  StoreAppGrid,
+  StoreAppRow,
+  StoreCommandChip,
+  StoreLargeTitle,
+  StorePage,
+  StoreShelfHeader,
+} from "../components/store_layout";
+import { DETAIL_RADIUS } from "../../agents/pages/recipes_page/canvas_chrome";
+import { collectionPageId, setStorePage } from "../../../SERVICEs/store_navigation";
 
 /* Resolves a curated pluginId against the two sources of truth a plugin can
    live in: the connected-runtime catalog (built-in/local plugins — e.g. the
@@ -30,127 +40,17 @@ const resolvePluginId = (pluginId, storeById, catalogById) => {
 const iconFor = (resolved) =>
   resolved.kind === "store" ? resolveMcpIcon(resolved.entry) : resolved.entry.toolkitIcon;
 
-/* CollectionRow — a Collections-section entry with the "unfold" animation
-   (CEO-approved demo 2026-07-21): the 32px stacked icons fly toward their
-   member rows and shrink away (45ms stagger) while the stack's footprint
-   collapses to 0 so the title glides to the far left; member rows slide in
-   from above with their own stagger. GET ALL is gone — you install members
-   individually from their rows. All easing is the app's shared
-   cubic-bezier(.32,1,.32,1) family. */
-const UNFOLD_EASE = "cubic-bezier(0.32, 1, 0.32, 1)";
-const STACK_FLY = [
-  { x: 6, y: 14 },
-  { x: 0, y: 58 },
-  { x: -6, y: 102 },
-];
-
-const CollectionRow = ({ collection, isDark, fontFamily, textColor, t, expanded, onToggle }) => {
-  const taglineColor = isDark ? "rgba(var(--pupu-text-rgb),0.42)" : "rgba(var(--pupu-text-rgb),0.45)";
-
-  const tagline = [collection.blurb, t("toolkit.collection_count", { count: collection.resolved.length })]
-    .filter(Boolean)
-    .join(" ");
-
-  const stackCount = Math.min(collection.resolved.length, 3);
-  const stackWidth = stackCount > 0 ? 32 + (stackCount - 1) * 24 : 0;
-
-  return (
-    <div
-      data-testid={`collection-${collection.id}`}
-      onClick={onToggle}
-      role="button"
-      aria-expanded={expanded}
-      style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", cursor: "pointer" }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexShrink: 0,
-          height: 32,
-          width: expanded ? 0 : stackWidth,
-          marginRight: expanded ? -12 : 0,
-          transition: `width 0.42s ${UNFOLD_EASE}, margin-right 0.42s ${UNFOLD_EASE}`,
-        }}
-      >
-        {collection.resolved.slice(0, 3).map((resolved, idx) => {
-          const fly = STACK_FLY[idx] || STACK_FLY[STACK_FLY.length - 1];
-          return (
-            <ShadowSurface as="span"
-              key={`${collection.id}-icon-${resolved.entry.toolkitId || idx}`}
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 9,
-                marginRight: -8,
-                boxShadow: "0 0 0 2px var(--pupu-background)",
-                background: "rgba(var(--pupu-text-rgb),0.08)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                transform: expanded ? `translate(${fly.x}px, ${fly.y}px) scale(0.6)` : "none",
-                opacity: expanded ? 0 : 1,
-                transition: `transform 0.38s ${UNFOLD_EASE} ${idx * 45}ms, opacity 0.3s ease ${idx * 45}ms`,
-                pointerEvents: "none",
-              }}
-            >
-              <ToolkitIconFrame
-                icon={iconFor(resolved)}
-                isDark={isDark}
-                size={32}
-                iconSize={16}
-                borderRadius={9}
-                style={{ background: "transparent" }}
-              />
-            </ShadowSurface>
-          );
-        })}
-      </div>
-
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 12.5,
-            fontWeight: 500,
-            color: textColor,
-            fontFamily,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {collection.title}
-        </div>
-        <div
-          style={{
-            fontSize: 11,
-            color: taglineColor,
-            fontFamily,
-            marginTop: 2,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {tagline}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-/* PluginsDiscoverPage — Discover screen, C2 design (aurora featured card +
-   brand-orb Essentials grid + Collections rows; design authority:
-   2026-07-18 discover-c2 mockup, screen "C2"). This is a PRESENTATION
-   rework only — data flow is unchanged from the settings-isomorphic T3
-   version: `loadStoreCuration()` for curation, the connected-runtime
-   catalog and the MCP store registry as the two plugin-record sources (see
-   `resolvePluginId` above), curation robustness (missing ids skip silently,
-   an empty section is omitted), `opensSetup` gating on every install pill,
-   and `onOpenDetail` routing all unchanged. */
+/* PluginsDiscoverPage — the store's front page (#207, #484), in the App
+   Store's terms: a large title, the editor's pick as the one big thing,
+   Essentials as rows of apps, and Collections that open their own page.
+   Data flow is unchanged: `loadStoreCuration()` for curation, the
+   connected-runtime catalog and the MCP store registry as the two
+   plugin-record sources (see `resolvePluginId` above), missing ids skip
+   silently, an empty section is omitted, `opensSetup` gates every install
+   pill, and `onOpenDetail` routing is the shell's. */
 const PluginsDiscoverPage = ({
   isDark,
   onOpenDetail,
-  onNavigate,
   installedIds,
   onInstall,
   onOAuthConnect,
@@ -158,9 +58,7 @@ const PluginsDiscoverPage = ({
   installingIds,
   installError,
 }) => {
-  const { theme } = useContext(ConfigContext) || {};
   const { t } = useTranslation();
-  const fontFamily = theme?.font?.fontFamily || "Jost, sans-serif";
 
   const curation = useMemo(() => loadStoreCuration(), []);
 
@@ -237,249 +135,181 @@ const PluginsDiscoverPage = ({
 
 
   const warningColor = isDark ? "#fdba74" : "#c2410c";
-  const textColor = isDark ? "rgba(var(--pupu-text-rgb),0.90)" : "rgba(var(--pupu-text-rgb),0.85)";
-  const headerLabelColor = isDark ? "#fff" : "#222";
-  const dividerAccent = isDark ? "#7c8cf8" : "#4a5bd8";
-  const collectionsBorder = isDark ? "rgba(255,255,255,0.055)" : "rgba(0,0,0,0.055)";
 
-  /* Same install/OAuth error strip pattern as PluginsCategoriesPage
-     (plugins_categories_page.js) — Discover had no visible failure surface
-     at all before this (review I3). */
   const errorStrip = installError ? (
-    <div style={{ fontSize: 10.5, fontFamily, color: warningColor, marginBottom: 12 }}>
+    <div style={{ fontSize: 12.5, color: warningColor, marginBottom: 12 }}>
       {installError.message || t("toolkit.store_install_error")}
     </div>
   ) : null;
 
-  /* Matches SettingsSection's own header typography (appearance.js) so
-     Essentials/Collections read as the same family of section as the rest
-     of Settings/Plugins, plus an optional right-side accent link the shared
-     component has no slot for. */
-  const sectionHeader = (label, onSeeAll) => (
-    <div style={{ display: "flex", alignItems: "baseline", gap: 6, padding: "12px 0 4px" }}>
-      <span
-        style={{
-          fontSize: 11,
-          fontFamily,
-          textTransform: "uppercase",
-          letterSpacing: "1.5px",
-          color: headerLabelColor,
-          opacity: 0.35,
-        }}
-      >
-        {label}
-      </span>
-      {onSeeAll && (
-        <Button
-          label={`${t("toolkit.see_all")} ›`}
-          onClick={onSeeAll}
-          style={{
-            marginLeft: "auto",
-            fontSize: 10.5,
-            fontWeight: 500,
-            fontFamily,
-            color: dividerAccent,
-            paddingVertical: 2,
-            paddingHorizontal: 6,
-            borderRadius: 6,
-          }}
-        />
-      )}
-    </div>
+  const iconItemFor = (resolved) => ({
+    toolkitId: resolved.entry.toolkitId,
+    icon: iconFor(resolved),
+    firstParty: isFirstPartyStoreItem(resolved.entry),
+    name: toPluginPresentation(resolved.entry).name,
+  });
+
+  const installPill = (resolved) => (
+    <PluginInstallPill
+      entry={resolved.entry}
+      isDark={isDark}
+      installedIds={installedIds}
+      forceInstalled={resolved.kind === "catalog"}
+      installing={resolved.kind === "store" ? installingIds?.has(resolved.entry.id) : false}
+      onInstall={onInstall}
+      onOAuthConnect={onOAuthConnect}
+      onCancelOAuth={onCancelOAuth}
+      onOpenDetail={() => openDetailFor(resolved)}
+      t={t}
+    />
   );
 
-  /* Inline collection expansion (CEO 2026-07-21: collections must be
-     enterable). One open at a time; member rows open their detail on click
-     and carry the same install pill the essentials grid uses. */
-  const [expandedCollectionId, setExpandedCollectionId] = useState(null);
-
-  const renderCollectionMember = (resolved, idx = 0, open = true) => {
-    const presentation = toPluginPresentation(resolved.entry);
-    return (
-      <div
-        key={`member-${resolved.entry.toolkitId}`}
-        onClick={() => openDetailFor(resolved)}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 11,
-          padding: "8px 0",
-          cursor: "pointer",
-          opacity: open ? 1 : 0,
-          transform: open ? "translateY(0)" : "translateY(-14px)",
-          transition: `opacity 0.34s ease ${open ? 90 + idx * 50 : 0}ms, transform 0.4s cubic-bezier(0.32, 1, 0.32, 1) ${open ? 90 + idx * 50 : 0}ms`,
-        }}
-      >
-        <ToolkitIconFrame icon={iconFor(resolved)} isDark={isDark} size={32} iconSize={16} borderRadius={9} style={{ alignSelf: "flex-start", marginTop: 4 }} />
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 12,
-              fontWeight: 500,
-              color: textColor,
-              fontFamily,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {presentation.name}
-          </div>
-          <div
-            style={{
-              fontSize: 10.5,
-              color: isDark ? "rgba(var(--pupu-text-rgb),0.4)" : "rgba(var(--pupu-text-rgb),0.45)",
-              fontFamily,
-              marginTop: 1,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {presentation.tagline}
-          </div>
-        </div>
-        <div onClick={(event) => event.stopPropagation()} style={{ flexShrink: 0, alignSelf: "flex-start", marginTop: 6 }}>
-          <PluginInstallPill
-            entry={resolved.entry}
-            isDark={isDark}
-            installedIds={installedIds}
-            forceInstalled={resolved.kind === "catalog"}
-            installing={resolved.kind === "store" ? installingIds?.has(resolved.entry.id) : false}
-            onInstall={onInstall}
-            onOAuthConnect={onOAuthConnect}
-            onCancelOAuth={onCancelOAuth}
-            onOpenDetail={() => openDetailFor(resolved)}
-            t={t}
-          />
-        </div>
-      </div>
-    );
-  };
-
-  const renderEssentialCard = ({ id, resolved }) => {
-    const presentation = toPluginPresentation(resolved.entry);
-    return (
-      <BrandOrbCard
-        key={id}
-        trustEntry={resolved.entry}
-        testId={`discover-grid-${id}`}
-        isDark={isDark}
-        icon={iconFor(resolved)}
-        source={resolved.entry.source}
-        name={presentation.name}
-        description={presentation.tagline}
-        command={presentation.commands?.[0]?.name}
-        onClick={() => openDetailFor(resolved)}
-      >
-        <PluginInstallPill
-          entry={resolved.entry}
-          isDark={isDark}
-          installedIds={installedIds}
-          forceInstalled={resolved.kind === "catalog"}
-          installing={resolved.kind === "store" ? installingIds?.has(resolved.entry.id) : false}
-          onInstall={onInstall}
-          onOAuthConnect={onOAuthConnect}
-          onCancelOAuth={onCancelOAuth}
-          onOpenDetail={() => openDetailFor(resolved)}
-          t={t}
-        />
-      </BrandOrbCard>
-    );
-  };
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* ── Fixed header — 22px/500 title, no search (Discover is
-           curation-driven, not search-driven — Categories owns search). ── */}
-      <div style={{ flexShrink: 0, padding: "20px 26px 0" }}>
-        <span
-          style={{
-            fontSize: 22,
-            fontWeight: 500,
-            letterSpacing: "-0.01em",
-            fontFamily,
-            color: textColor,
-          }}
-        >
-          {t("toolkit.nav_discover")}
-        </span>
-      </div>
+    <StorePage testId="store-discover-page">
+      <StoreLargeTitle isDark={isDark}>{t("toolkit.nav_discover")}</StoreLargeTitle>
+      {errorStrip}
 
-      {/* ── Scrollable body — the aurora featured card (no header — it's the
-           page's one deliberately "always on" surface), an Essentials
-           brand-orb grid, then Collections rows. ── */}
-      <div className="scrollable" style={{ flex: 1, overflowY: "auto", padding: "8px 26px 26px" }}>
-        {errorStrip}
+      {/* The one big thing on the page: the editor's pick, flat, in the
+          product's own colour with its icon large; nothing glows. The whole
+          card opens the plugin, where Get, setup and sign-in live. */}
+      {featured && (
+        <FeaturedCard
+          testId="discover-featured"
+          iconItem={iconItemFor(featured)}
+          kicker={curation.featured.kicker}
+          title={curation.featured.headline}
+          blurb={curation.featured.blurb}
+          onOpen={() => openDetailFor(featured)}
+          isDark={isDark}
+        />
+      )}
 
-        {featured && (
-          <div style={{ marginBottom: 8 }}>
-            <AuroraFeatureCard
-              testId="discover-featured-aurora"
-              trustEntry={featured.entry}
-              isDark={isDark}
-              onClick={() => openDetailFor(featured)}
-              icon={iconFor(featured)}
-              source={featured.entry.source}
-              kicker={curation.featured.kicker}
-              title={curation.featured.headline}
-              blurb={curation.featured.blurb}
-            />
+      {essentials.length > 0 && (
+        <>
+          <StoreShelfHeader title={t("toolkit.section_essentials")} isDark={isDark} />
+          <StoreAppGrid
+            testId="essentials-grid"
+            items={essentials}
+            renderRow={({ id, resolved }, { last }) => {
+              const presentation = toPluginPresentation(resolved.entry);
+              return (
+                <StoreAppRow
+                  key={id}
+                  testId={`discover-grid-${id}`}
+                  isDark={isDark}
+                  last={last}
+                  iconItem={iconItemFor(resolved)}
+                  name={presentation.name}
+                  accessory={<StoreCommandChip command={presentation.commands?.[0]?.name} isDark={isDark} />}
+                  subtitle={presentation.tagline}
+                  onOpen={() => openDetailFor(resolved)}
+                  action={installPill(resolved)}
+                />
+              );
+            }}
+          />
+        </>
+      )}
+
+      {visibleCollections.length > 0 && (
+        <>
+          <StoreShelfHeader title={t("toolkit.section_collections")} isDark={isDark} />
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 36, paddingTop: 10 }}>
+            {visibleCollections.map((collection) => (
+              <CollectionTile
+                key={collection.id}
+                collection={collection}
+                iconItems={collection.resolved.slice(0, 4).map(iconItemFor)}
+                countLabel={t("toolkit.store_collection_count", { count: collection.resolved.length })}
+                onOpen={() => setStorePage(collectionPageId(collection.id))}
+                isDark={isDark}
+              />
+            ))}
           </div>
-        )}
+        </>
+      )}
+    </StorePage>
+  );
+};
 
-        {essentials.length > 0 && (
-          <>
-            {sectionHeader(t("toolkit.section_essentials"), onNavigate ? () => onNavigate("store") : null)}
-            <div
-              data-testid="essentials-grid"
-              style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, paddingTop: 8, marginBottom: 12 }}
-            >
-              {essentials.map(renderEssentialCard)}
-            </div>
-          </>
+/* The editor's pick. Its colour is the product's tile colour, so the large
+   icon on it reads as the mark alone. */
+const FeaturedCard = ({ testId, iconItem, kicker, title, blurb, onOpen, isDark }) => {
+  const { t } = useTranslation();
+  const fill = resolveStoreIconSpec(iconItem).fill;
+  const light = (luminanceOf(fill) ?? 0) > 0.6;
+  const ink = light ? "rgba(0,0,0,0.88)" : "#ffffff";
+  const soft = light ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.68)";
+  const faint = light ? "rgba(0,0,0,0.42)" : "rgba(255,255,255,0.5)";
+  return (
+    <div
+      data-testid={testId}
+      role="button"
+      onClick={onOpen}
+      style={{
+        position: "relative",
+        minHeight: 280,
+        borderRadius: DETAIL_RADIUS,
+        background: fill,
+        boxShadow: `inset 0 0 0 1px ${isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.06)"}`,
+        overflow: "hidden",
+        display: "flex",
+        alignItems: "center",
+        gap: 32,
+        padding: "36px 52px",
+        boxSizing: "border-box",
+        cursor: "pointer",
+        color: ink,
+      }}
+    >
+      <div style={{ flex: 1, minWidth: 0, maxWidth: 480 }}>
+        {kicker && (
+          <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: faint }}>{kicker}</div>
         )}
-
-        {visibleCollections.length > 0 && (
-          <>
-            {sectionHeader(t("toolkit.section_collections"))}
-            <div style={{ borderTop: `1px solid ${collectionsBorder}` }}>
-              {visibleCollections.map((collection) => (
-                <div key={collection.id}>
-                  <CollectionRow
-                    collection={collection}
-                    isDark={isDark}
-                    fontFamily={fontFamily}
-                    textColor={textColor}
-                    t={t}
-                    expanded={expandedCollectionId === collection.id}
-                    onToggle={() =>
-                      setExpandedCollectionId((prev) => (prev === collection.id ? null : collection.id))
-                    }
-                  />
-                  <div
-                    inert={expandedCollectionId !== collection.id ? true : undefined}
-                    aria-hidden={expandedCollectionId !== collection.id}
-                    style={{
-                      display: "grid",
-                      gridTemplateRows: expandedCollectionId === collection.id ? "1fr" : "0fr",
-                      transition: "grid-template-rows 0.42s cubic-bezier(0.32, 1, 0.32, 1)",
-                    }}
-                  >
-                    <div style={{ overflow: "hidden", minHeight: 0 }}>
-                      {collection.resolved.map((resolved, idx) =>
-                        renderCollectionMember(resolved, idx, expandedCollectionId === collection.id),
-                      )}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+        <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: -0.8, lineHeight: 1.12, margin: "8px 0 10px" }}>{title}</div>
+        {blurb && <div style={{ fontSize: 15, lineHeight: 1.5, color: soft }}>{blurb}</div>}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 22 }}>
+          <span
+            style={{
+              height: 30,
+              padding: "0 16px",
+              borderRadius: 15,
+              display: "inline-flex",
+              alignItems: "center",
+              fontSize: 14,
+              fontWeight: 700,
+              background: light ? "rgba(0,0,0,0.08)" : "rgba(255,255,255,0.2)",
+              color: ink,
+            }}
+          >
+            {t("toolkit.store_view")}
+          </span>
+        </div>
+      </div>
+      <div style={{ marginLeft: "auto", flexShrink: 0, lineHeight: 0 }}>
+        <StoreAppIcon size={176} {...iconItem} />
       </div>
     </div>
   );
 };
+
+/* A collection: its apps overlapping, parted by the icons' cut-out ring,
+   then its name and what it is for. Opens the collection's page. */
+const CollectionTile = ({ collection, iconItems, countLabel, onOpen, isDark }) => (
+  <div data-testid={`collection-${collection.id}`} role="button" onClick={onOpen} style={{ cursor: "pointer", minWidth: 0 }}>
+    <div style={{ display: "flex", marginBottom: 14, lineHeight: 0 }}>
+      {iconItems.map((item, index) => (
+        <div key={item.toolkitId || index} style={{ marginLeft: index === 0 ? 0 : -14, position: "relative", zIndex: iconItems.length - index }}>
+          <StoreAppIcon size={56} cutout {...item} />
+        </div>
+      ))}
+    </div>
+    <div style={{ fontSize: 15, fontWeight: 600 }}>{collection.title}</div>
+    {collection.blurb && (
+      <div style={{ fontSize: 13, color: storeSecondary(isDark), marginTop: 3, lineHeight: 1.45 }}>{collection.blurb}</div>
+    )}
+    <div style={{ fontSize: 12, color: storeSecondary(isDark), marginTop: 4, opacity: 0.8 }}>{countLabel}</div>
+  </div>
+);
 
 export default PluginsDiscoverPage;

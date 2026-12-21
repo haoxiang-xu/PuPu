@@ -228,6 +228,16 @@ CREATE TABLE IF NOT EXISTS room_files (
 );
 CREATE INDEX IF NOT EXISTS idx_room_files_room ON room_files(room_id);
 
+-- How far the owner has read each room (#606): the last seq the owner has
+-- seen. Owner UI only (unread count, landing, mark as unread); agents never
+-- see it. Unlike an agent's cursor it may move back ("mark as unread").
+-- Additive like the agent tables, so schema 1 stays.
+CREATE TABLE IF NOT EXISTS owner_reads (
+  room_id    TEXT PRIMARY KEY,
+  read_seq   INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS cursors (
   room_id    TEXT NOT NULL,
   member_id  TEXT NOT NULL,
@@ -317,6 +327,14 @@ const createRoomStore = ({
     error.code = "room_schema_unsupported";
     throw error;
   }
+
+  /* #606: a room from before the owner's read position was kept reads as
+     read up to where it is now, so an update does not light every room up.
+     A room created since has its row from the start. Idempotent. */
+  db.prepare(
+    `INSERT OR IGNORE INTO owner_reads(room_id, read_seq, updated_at)
+       SELECT room_id, last_seq, ? FROM rooms`,
+  ).run(now());
 
   /* Agent accounts (#556), added to schema 1 without a version bump: the
      columns are additive and an older build ignores them. Every agent seat
@@ -584,6 +602,9 @@ const createRoomStore = ({
          VALUES (?, ?, ?, 0, ?, ?, ?, ?)`,
       ).run(roomId, roomName, ownerId, at, at, openedBy, directAgentId);
       db.prepare(
+        "INSERT INTO owner_reads(room_id, read_seq, updated_at) VALUES (?, 0, ?)",
+      ).run(roomId, at);
+      db.prepare(
         `INSERT INTO members(member_id, room_id, kind, role, display_name, name_key,
            avatar, platform, management, status, presence, last_seen_at, created_at, updated_at)
          VALUES (?, ?, 'human', 'owner', ?, ?, NULL, NULL, NULL, 'active', 'offline', NULL, ?, ?)`,
@@ -642,6 +663,7 @@ const createRoomStore = ({
         "members",
         "invites",
         "cursors",
+        "owner_reads",
         "reactions",
         "claims",
         "onboarding",
@@ -2088,6 +2110,86 @@ const createRoomStore = ({
     return { fromSeq, releaseAt: rows[0].created_at + quietMs };
   };
 
+  /* ---------- the owner's read position (#606) ---------- */
+
+  /* Unread for the owner: every message another member posted after the
+     owner's read position, thread replies included. The landing is where
+     the first of them shows in the room: the message itself, or for a
+     reply, its thread's root. */
+  const ownerReadSeq = (room) => {
+    const row = db
+      .prepare("SELECT read_seq FROM owner_reads WHERE room_id = ?")
+      .get(room.room_id);
+    return row ? row.read_seq : room.last_seq;
+  };
+  const ownerUnreadOf = (room) => {
+    const readSeq = Math.min(ownerReadSeq(room), room.last_seq);
+    const rows = db
+      .prepare(
+        `SELECT seq, json_extract(payload, '$.thread_root') AS thread_root
+           FROM room_events
+          WHERE room_id = ? AND seq > ? AND type = 'message.posted'
+            AND sender_member_id IS NOT ?
+          ORDER BY seq ASC`,
+      )
+      .all(room.room_id, readSeq, room.owner_member_id);
+    let landing = null;
+    for (const row of rows) {
+      const root =
+        Number.isInteger(row.thread_root) && row.thread_root > 0 && row.thread_root < row.seq
+          ? row.thread_root
+          : row.seq;
+      if (landing === null || root < landing) landing = root;
+    }
+    return {
+      read_seq: readSeq,
+      unread_count: rows.length,
+      first_unread_seq: landing,
+    };
+  };
+  const ownerUnread = (roomId) => ownerUnreadOf(requireRoom(roomId));
+
+  /* read: up to the latest event. Unread: back to just before the last
+     message another member posted, so exactly that one is unread; a room
+     already unread, or with nothing from anyone else, is left as it is. */
+  const setOwnerRead = (roomId, read) => {
+    const room = requireRoom(roomId);
+    if (typeof read !== "boolean") {
+      throw invalid("invalid_field", "read must be a boolean");
+    }
+    const before = ownerUnreadOf(room);
+    let next = null;
+    if (read) {
+      next = room.last_seq;
+    } else if (before.unread_count === 0) {
+      const last = db
+        .prepare(
+          `SELECT seq FROM room_events
+            WHERE room_id = ? AND type = 'message.posted' AND sender_member_id IS NOT ?
+            ORDER BY seq DESC LIMIT 1`,
+        )
+        .get(room.room_id, room.owner_member_id);
+      if (last) next = last.seq - 1;
+    }
+    if (next !== null && next !== before.read_seq) {
+      db.prepare(
+        `INSERT INTO owner_reads(room_id, read_seq, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(room_id) DO UPDATE SET read_seq = excluded.read_seq,
+           updated_at = excluded.updated_at`,
+      ).run(room.room_id, next, now());
+    }
+    const after = ownerUnreadOf(room);
+    return {
+      room_id: room.room_id,
+      unread_count: after.unread_count,
+      first_unread_seq: after.first_unread_seq,
+      before: {
+        unread_count: before.unread_count,
+        first_unread_seq: before.first_unread_seq,
+      },
+    };
+  };
+
   /* ---------- cursors and presence ---------- */
 
   const getCursor = (roomId, memberId) => {
@@ -2647,6 +2749,8 @@ const createRoomStore = ({
     searchMessages,
     getCursor,
     ack,
+    ownerUnread,
+    setOwnerRead,
     touchPresence,
     react,
     claim,

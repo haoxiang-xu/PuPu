@@ -93,11 +93,9 @@ export const SettingsModalContent = ({ onClose, onOpenModelProviders }) => {
       >
         <div
           style={{
-            fontSize: 12,
-            textTransform: "uppercase",
-            letterSpacing: "1.5px",
-            color: "var(--pupu-text)",
-            opacity: 0.3,
+            fontSize: 13,
+            fontWeight: 600,
+            color: "var(--pupu-text-muted)",
             padding: "8px 12px 12px",
           }}
         >

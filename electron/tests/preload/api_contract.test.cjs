@@ -97,6 +97,7 @@ describe("preload API contract", () => {
         "revokeMemberAccess",
         "searchMessages",
         "setBridgeEnabled",
+        "setRoomRead",
         "updateMember",
         "uploadFile",
       ].sort(),

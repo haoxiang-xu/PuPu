@@ -21,6 +21,12 @@ import {
 } from "../../CONTAINERs/config/context";
 import ChatMessages from "../../COMPONENTs/chat-messages/chat_messages";
 import ChatInput from "../../COMPONENTs/chat-input/chat_input";
+import ConnectModelGuide, { ComposerGlow, shouldShowConnectGuide } from "./connect_model_guide";
+import AppIcon from "../../COMPONENTs/app-icon/app_icon";
+import {
+  CONNECT_GUIDE_PREVIEW_EVENT,
+  readConnectGuidePreview,
+} from "../../COMPONENTs/settings/dev/storage";
 import { CONTEXT_WINDOW_PRESETS } from "../../COMPONENTs/chat-input/constants";
 import SecretCaptureModal from "./secret_capture_modal";
 import ModelChipRow from "./model_chip_row";
@@ -108,6 +114,14 @@ const PROVIDER_ICON = {
  * brand logo; custom.* (and any unrecognized) provider falls back to a generic
  * glyph so the chip still renders (design §6.3).
  */
+/* Providers whose chip badge is their official mark on a flat app icon. */
+const CHIP_APP_ICON = {
+  ollama: "ollama",
+  openai: "openai",
+  anthropic: "claude",
+  gemini: "gemini",
+};
+
 const resolveProviderIcon = (provider) =>
   PROVIDER_ICON[provider] || _CustomProviderSVG;
 
@@ -123,14 +137,6 @@ const renderSizedProviderIcon = (IconComp, size) => {
     <IconComp style={sizing} />
   );
 };
-
-const HERO_PHRASES = [
-  "How can I help you today?",
-  "What would you like to explore?",
-  "Ask me anything.",
-  "What's on your mind?",
-  "Ready to dive in?",
-];
 
 const isSameUnchainStatus = (current, next) =>
   current?.status === next?.status &&
@@ -175,9 +181,16 @@ const RiseIn = ({ delay, style, children }) => {
   );
 };
 
+/* The New Chat headline (#625): one still line in the Rooms guide's
+   gradient, in the manner of the Apple-style guides (#621, #622). It
+   replaced a typewriter that cycled through phrases. */
+const HERO_GRADIENT = {
+  light: "linear-gradient(90deg, #007aff, #8e4bd6 55%, #e8743b)",
+  dark: "linear-gradient(90deg, #5eb0ff, #b98cff 55%, #ff9f6b)",
+};
+
 const HeroHeadline = ({ isDark }) => {
-  const [heroText, setHeroText] = useState(HERO_PHRASES[0]);
-  const [heroCursor, setHeroCursor] = useState(true);
+  const { t } = useTranslation();
   /* Once the rise animation ends we DROP it. A lingering animation/transform
      keeps this element on its own compositing layer, and a composited sibling
      is invisible to the attach panel's backdrop-filter — so the frosted panel
@@ -185,45 +198,6 @@ const HeroHeadline = ({ isDark }) => {
      animation (already at its resting frame) lets the greeting rejoin the
      normal backdrop, and the blur works. */
   const [heroSettled, setHeroSettled] = useState(false);
-  const heroPhraseRef = useRef(0);
-  const heroCharRef = useRef(HERO_PHRASES[0].length);
-  const heroDeletingRef = useRef(false);
-
-  useEffect(() => {
-    let timer;
-    const tick = () => {
-      const phrase = HERO_PHRASES[heroPhraseRef.current];
-      if (!heroDeletingRef.current) {
-        if (heroCharRef.current < phrase.length) {
-          heroCharRef.current += 1;
-          setHeroText(phrase.slice(0, heroCharRef.current));
-          timer = setTimeout(tick, 52 + Math.random() * 32);
-        } else {
-          timer = setTimeout(() => {
-            heroDeletingRef.current = true;
-            tick();
-          }, 2000);
-        }
-      } else if (heroCharRef.current > 0) {
-        heroCharRef.current -= 1;
-        setHeroText(phrase.slice(0, heroCharRef.current));
-        timer = setTimeout(tick, 26 + Math.random() * 16);
-      } else {
-        heroDeletingRef.current = false;
-        heroPhraseRef.current =
-          (heroPhraseRef.current + 1) % HERO_PHRASES.length;
-        timer = setTimeout(tick, 380);
-      }
-    };
-
-    timer = setTimeout(tick, 1400);
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    const id = setInterval(() => setHeroCursor((value) => !value), 530);
-    return () => clearInterval(id);
-  }, []);
 
   useEffect(() => {
     const styleId = "pupu-hero-keyframes";
@@ -238,37 +212,28 @@ const HeroHeadline = ({ isDark }) => {
 
   return (
     <div
+      data-testid="new-chat-headline"
       onAnimationEnd={() => setHeroSettled(true)}
       style={{
         animation: heroSettled
           ? "none"
           : "heroRise 0.5s cubic-bezier(0.22,1,0.36,1) both",
         animationDelay: heroSettled ? undefined : "55ms",
-        fontSize: 22,
-        fontWeight: 600,
-        letterSpacing: "-0.3px",
-        color: isDark ? "rgba(255,255,255,0.82)" : "rgba(0,0,0,0.78)",
+        position: "relative",
+        fontSize: 32,
+        fontWeight: 700,
+        letterSpacing: "-0.022em",
+        lineHeight: 1.2,
         marginBottom: 28,
         textAlign: "center",
-        fontFamily: "HackNerdFont",
+        fontFamily: "var(--pupu-title-font-family)",
+        backgroundImage: HERO_GRADIENT[isDark ? "dark" : "light"],
+        WebkitBackgroundClip: "text",
+        backgroundClip: "text",
+        color: "transparent",
       }}
     >
-      {heroText}
-      <span
-        style={{
-          display: "inline-block",
-          width: "2px",
-          height: "1em",
-          marginLeft: "3px",
-          verticalAlign: "text-bottom",
-          borderRadius: "1px",
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.72)"
-            : "rgba(0,0,0,0.62)",
-          opacity: heroCursor ? 1 : 0,
-          transition: "opacity 0.08s",
-        }}
-      />
+      {t("chat.hero_title")}
     </div>
   );
 };
@@ -306,6 +271,17 @@ const ChatInterface = () => {
     reason: "",
   });
   const [modelCatalog, setModelCatalog] = useState(() => EMPTY_MODEL_CATALOG);
+  /* A catalog that was never read is not an empty one: the no-model guide
+     waits for the first answer (#622). */
+  const [modelCatalogRead, setModelCatalogRead] = useState(false);
+  /* Settings > Developer can show the connect guide without disconnecting
+     anything (#622); development builds only. */
+  const [connectGuidePreview, setConnectGuidePreview] = useState(readConnectGuidePreview);
+  useEffect(() => {
+    const onPreview = () => setConnectGuidePreview(readConnectGuidePreview());
+    window.addEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onPreview);
+    return () => window.removeEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onPreview);
+  }, []);
   const [recipeOptions, setRecipeOptions] = useState([]);
   /* The stored Skeleton Agents this chat may run, as [{id, name}]. Read from
      the store, so what the list offers is what is SAVED — a draft open in the
@@ -723,6 +699,7 @@ const ChatInterface = () => {
     try {
       const normalized = await api.unchain.getModelCatalog();
       setModelCatalog(normalized);
+      setModelCatalogRead(true);
 
       if (
         !session.isCharacterChat &&
@@ -1133,6 +1110,21 @@ const ChatInterface = () => {
   }, [session.isCharacterChat, session.activeCharacterId, unchainStatus.ready]);
 
   const isEmpty = session.messages.length === 0;
+  /* Nothing can answer yet: the empty page shows the connect guide in place
+     of a composer (#622). */
+  const showConnectGuide =
+    isEmpty &&
+    ((connectGuidePreview && !session.isCharacterChat) ||
+      shouldShowConnectGuide({
+        ready: unchainStatus.ready,
+        catalogRead: modelCatalogRead,
+        isCharacterChat: session.isCharacterChat,
+        catalog: modelCatalog,
+        configured: configuredProviders,
+        offline,
+        selectedModelId: session.selectedModelId,
+        savedAgentCount: Array.isArray(skeletonAgentOptions) ? skeletonAgentOptions.length : 0,
+      }));
   const isDark = onThemeMode === "dark_mode";
   const contextCompositionBundle = useMemo(
     () => selectLatestContextCompositionBundle(session.messages),
@@ -1343,13 +1335,21 @@ const ChatInterface = () => {
                 padding: "0 24px",
                 boxSizing: "border-box",
                 gap: 0,
+                position: "relative",
               }}
             >
-              <HeroHeadline isDark={isDark} />
+              {showConnectGuide ? (
+                <ConnectModelGuide isDark={isDark} font={theme?.font?.fontFamily} />
+              ) : (
+                <>
+                  <ComposerGlow isDark={isDark} />
+                  <HeroHeadline isDark={isDark} />
 
-              <RiseIn delay="100ms" style={{ width: "100%", marginBottom: 14 }}>
-                <ChatInput {...sharedChatInputProps} />
-              </RiseIn>
+                  <RiseIn delay="100ms" style={{ position: "relative", width: "100%", marginBottom: 14 }}>
+                    <ChatInput {...sharedChatInputProps} />
+                  </RiseIn>
+                </>
+              )}
 
             {(() => {
               const providers = modelCatalog?.providers || {};
@@ -1377,7 +1377,7 @@ const ChatInterface = () => {
               if (chips.length === 0) return null;
               const selectedChipId = selectedModelChipId(offline, session.selectedModelId);
               return (
-                <RiseIn delay="145ms" style={{ width: "100%", maxWidth: 720 }}>
+                <RiseIn delay="145ms" style={{ position: "relative", width: "100%", maxWidth: 720 }}>
                   <ModelChipRow
                     chips={chips}
                     selectedModelId={selectedChipId}
@@ -1426,49 +1426,63 @@ const ChatInterface = () => {
                           opacity: isModelSelectionDisabled ? 0.45 : 1,
                         }}
                       >
-                        <span
-                          style={{
-                            width: 22,
-                            height: 22,
-                            borderRadius: 11,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            flexShrink: 0,
-                            transition: "background 0.18s, color 0.18s, box-shadow 0.18s",
-                            background: pinned
-                              ? "var(--pupu-accent)"
-                              : active
-                                ? "transparent"
-                                : isDark
-                                ? "color-mix(in srgb, var(--pupu-surface, rgb(30, 30, 30)) 90%, white)"
-                                : "var(--pupu-surface, rgb(255, 255, 255))",
-                            color: pinned
-                              ? "rgb(255, 255, 255)"
-                              : active
-                                ? "var(--pupu-background)"
-                                : `rgba(${fg}, 0.7)`,
-                            boxShadow: pinned
-                              ? "0 2px 6px rgba(var(--pupu-accent-rgb), 0.45)"
-                              : active
-                                ? `0 1px 4px rgba(0, 0, 0, ${isDark ? 0.3 : 0.85})`
-                                : "0 1px 3px rgba(0, 0, 0, 0.14)",
-                          }}
-                        >
-                          {IconComp && (
-                                                        <span
-                              style={{
-                                width: 12,
-                                height: 12,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
-                            >
-                              {renderSizedProviderIcon(IconComp, 12)}
-                            </span>
-                          )}
-                        </span>
+                        {CHIP_APP_ICON[chip.provider] ? (
+                          /* The provider's official mark on a small flat app
+                             icon, as on the connect guide (#625). */
+                          <AppIcon
+                            app={CHIP_APP_ICON[chip.provider]}
+                            size={22}
+                            isDark={isDark}
+                            cutout={false}
+                            shape="circle"
+                            markScale={0.54}
+                            style={{ flexShrink: 0 }}
+                          />
+                        ) : (
+                          <span
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: 11,
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              flexShrink: 0,
+                              transition: "background 0.18s, color 0.18s, box-shadow 0.18s",
+                              background: pinned
+                                ? "var(--pupu-accent)"
+                                : active
+                                  ? "transparent"
+                                  : isDark
+                                  ? "color-mix(in srgb, var(--pupu-surface, rgb(30, 30, 30)) 90%, white)"
+                                  : "var(--pupu-surface, rgb(255, 255, 255))",
+                              color: pinned
+                                ? "rgb(255, 255, 255)"
+                                : active
+                                  ? "var(--pupu-background)"
+                                  : `rgba(${fg}, 0.7)`,
+                              boxShadow: pinned
+                                ? "0 2px 6px rgba(var(--pupu-accent-rgb), 0.45)"
+                                : active
+                                  ? `0 1px 4px rgba(0, 0, 0, ${isDark ? 0.3 : 0.85})`
+                                  : "0 1px 3px rgba(0, 0, 0, 0.14)",
+                            }}
+                          >
+                            {IconComp && (
+                                                          <span
+                                style={{
+                                  width: 12,
+                                  height: 12,
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                {renderSizedProviderIcon(IconComp, 12)}
+                              </span>
+                            )}
+                          </span>
+                        )}
                         {chip.label}
                         {/* pin toggle: always takes its space (so revealing it
                             on hover never re-lays out the row), shown on hover.
@@ -1499,7 +1513,9 @@ const ChatInterface = () => {
                             flexShrink: 0,
                             cursor: "pointer",
                             color: pinned ? "var(--pupu-accent)" : "inherit",
-                            opacity: hovered ? (pinned ? 0.9 : 0.45) : 0,
+                            /* A pinned chip keeps its pin in view: its badge is
+                               the provider's own icon, not an accent fill (#625). */
+                            opacity: pinned ? 0.9 : hovered ? 0.45 : 0,
                             transition: "opacity 0.18s",
                           }}
                         >

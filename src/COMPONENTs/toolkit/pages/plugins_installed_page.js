@@ -17,11 +17,12 @@ import { subscribeToolkitCatalogRefresh } from "../../../SERVICEs/toolkit_catalo
 import { toPluginPresentation } from "../../../SERVICEs/plugin_presentation";
 import { isBaseToolkitId } from "../utils/plugin_actions";
 import PluginListRow from "../components/plugin_list_row";
+import { isFirstPartyStoreItem } from "../components/store_app_icon";
 import ComputerStatusPill from "../components/computer_status_pill";
 import { BUILTIN_COMPUTER_TOOLKIT_ID } from "../plugin_settings_registry";
 import { SettingsSection } from "../../settings/appearance";
 import { SemiSwitch } from "../../../BUILTIN_COMPONENTs/input/switch";
-import { Input } from "../../../BUILTIN_COMPONENTs/input/input";
+import { StoreLargeTitle, StorePage } from "../components/store_layout";
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
 import Tooltip from "../../../BUILTIN_COMPONENTs/tooltip/tooltip";
 import SuspenseFallback from "../../../BUILTIN_COMPONENTs/suspense/suspense_fallback";
@@ -193,23 +194,8 @@ const PluginsInstalledPage = ({
     [toolkits],
   );
 
-  /* Search — ported from toolkit_installed_page.js (filters by name,
-     description and command/tool names), which PluginsInstalledPage dropped
-     entirely when it replaced the old page. */
-  const [search, setSearch] = useState("");
-  const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter(({ toolkit: tk }) => {
-      const name = (tk.toolkitName || tk.toolkitId || "").toLowerCase();
-      const desc = (tk.toolkitDescription || "").toLowerCase();
-      const names = (tk.tools || [])
-        .map((tool) => (tool.title || tool.name || "").toLowerCase())
-        .concat((tk.skills || []).map((skill) => (skill.title || skill.name || "").toLowerCase()))
-        .join(" ");
-      return name.includes(q) || desc.includes(q) || names.includes(q);
-    });
-  }, [rows, search]);
+  /* The page lists everything installed; searching is the side menu's,
+     across the whole store (#207). */
 
   const fontFamily = theme?.font?.fontFamily || "Jost, sans-serif";
   const tertiaryText = isDark ? "rgba(var(--pupu-text-rgb),0.38)" : "rgba(var(--pupu-text-rgb),0.35)";
@@ -219,15 +205,15 @@ const PluginsInstalledPage = ({
      mcp_registry), and a "Skill packs" section (source skillpack, imported
      SKILL.md packs). Skill packs are pure-skill plugins, not builtins, so they
      get their own section rather than falling under "Built-in". */
-  const skillPackRows = filteredRows.filter(
+  const skillPackRows = rows.filter(
     ({ toolkit: tk }) => String(tk.source || "") === "skillpack",
   );
-  const builtinRows = filteredRows.filter(
+  const builtinRows = rows.filter(
     ({ toolkit: tk }) =>
       !String(tk.source || "").startsWith("mcp") &&
       String(tk.source || "") !== "skillpack",
   );
-  const mcpRows = filteredRows.filter(({ toolkit: tk }) =>
+  const mcpRows = rows.filter(({ toolkit: tk }) =>
     String(tk.source || "").startsWith("mcp"),
   );
 
@@ -295,12 +281,9 @@ const PluginsInstalledPage = ({
     ) : null;
 
   /* A section with an action stays on the page when it has no rows: it is
-     where the way to add the first one lives. Both step aside only during a
-     search, like Built-in, so an empty result still reads as "no matches". */
-  const searching = search.trim().length > 0;
-  const showMcpSection = mcpRows.length > 0 || (!searching && mcpActions !== null);
-  const showSkillPackSection =
-    skillPackRows.length > 0 || (!searching && skillPackActions !== null);
+     where the way to add the first one lives. */
+  const showMcpSection = mcpRows.length > 0 || mcpActions !== null;
+  const showSkillPackSection = skillPackRows.length > 0 || skillPackActions !== null;
   const emptyHintStyle = {
     fontSize: 12,
     fontFamily,
@@ -327,6 +310,8 @@ const PluginsInstalledPage = ({
       <PluginListRow
         key={tk.toolkitId}
         trustEntry={tk}
+        toolkitId={tk.toolkitId}
+        firstParty={isFirstPartyStoreItem(tk)}
         icon={tk.toolkitIcon}
         isDark={isDark}
         name={presentation.name}
@@ -375,49 +360,10 @@ const PluginsInstalledPage = ({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* ── Fixed header — 22px/600 title + search, ported to plugin_list_row
-           semantics but pinned above the scrollable body (settings_modal_content.js's
-           own title+content split). ── */}
-      <div style={{ flexShrink: 0, padding: "20px 26px 0" }}>
-        <span
-          style={{
-            fontSize: 22,
-            fontWeight: 500,
-            letterSpacing: "-0.01em",
-            fontFamily,
-            color: "var(--pupu-text)",
-          }}
-        >
-          {t("toolkit.installed_title")}
-        </span>
-
-        <Input
-          prefix_icon="search"
-          value={search}
-          set_value={(value) => setSearch(value)}
-          placeholder={t("toolkit.search_placeholder")}
-          style={{
-            width: "100%",
-            fontSize: 12.5,
-            fontFamily,
-            borderRadius: 7,
-            color: "var(--pupu-text)",
-            paddingVertical: 7,
-            paddingHorizontal: 10,
-            marginTop: 12,
-            marginBottom: 4,
-          }}
-        />
-      </div>
-
-      {/* ── Scrollable body — Built-in / MCP / Skill packs SettingsSections. ── */}
-      <div className="scrollable" style={{ flex: 1, overflowY: "auto", padding: "0 26px 26px" }}>
-        {filteredRows.length === 0 && (
-          <div style={{ fontSize: 12, fontFamily, color: tertiaryText, padding: "16px 0" }}>
-            {t("toolkit.installed_no_matches")}
-          </div>
-        )}
+    <StorePage testId="store-installed-page">
+      {/* The store's Installed page (#207): a large title, then the plugins
+          grouped by kind. The side menu's search covers the whole store. */}
+      <StoreLargeTitle isDark={isDark}>{t("toolkit.installed_title")}</StoreLargeTitle>
 
         {builtinRows.length > 0 && (
           <SettingsSection title={t("toolkit.source_builtin")}>
@@ -452,8 +398,7 @@ const PluginsInstalledPage = ({
             )}
           </SettingsSection>
         )}
-      </div>
-    </div>
+    </StorePage>
   );
 };
 

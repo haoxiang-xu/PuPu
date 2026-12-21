@@ -3,11 +3,11 @@ import { ConfigContext, NavigationContext } from "../../CONTAINERs/config/contex
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
 import { closeRoom, useRoomsState } from "../../SERVICEs/rooms_store";
-import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
 import TeamsGuide from "./teams_guide";
+import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 
 /* The Teams workspace (#484): the open chat room, shown only in Teams mode.
    Rooms are not chats and never share the chat list, so picking a chat does
@@ -27,7 +27,7 @@ export default function RoomWorkspaceHost() {
     <div
       aria-hidden={active ? undefined : true}
       inert={active ? undefined : true}
-      style={{ position: "absolute", inset: 0, visibility: active ? "visible" : "hidden" }}
+      style={{ position: "absolute", inset: 0, ...keptAliveSurfaceStyle(!active) }}
     >
       <RoomView room={room} active={active} />
     </div>
@@ -63,7 +63,8 @@ function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
 }
 
 /* An agent's contact page (#484): what Models used to show under Contacts,
-   now in Teams next to the rooms it sits in. */
+   now in Teams next to the rooms it sits in. The page draws its own name
+   heading, with the pencil that renames it. */
 function TeamsAgentPage({ agentId }) {
   const accounts = useAgentAccounts(true);
   const agent = accounts.agents.find((a) => a.agent_id === agentId) || null;
@@ -83,9 +84,6 @@ function TeamsAgentPage({ agentId }) {
     >
       {agent && (
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "8px 32px 32px" }}>
-          <div style={{ paddingBottom: 12 }}>
-            <PaneHeading title={agent.display_name} />
-          </div>
           <AgentPane
             agent={agent}
             agents={accounts.agents}
@@ -121,10 +119,10 @@ function TeamsEmptyState() {
 }
 
 /* The chat's box in the shell, hidden (not unmounted) while the Agent
-   Builder or Teams is showing, so a stream in flight and a draft survive a
-   visit there. */
+   Builder, Teams or the Plugins store is showing, so a stream in flight and
+   a draft survive a visit there. */
 export function ChatSurface({ appMode, children }) {
-  const hidden = appMode === "agents" || appMode === "teams";
+  const hidden = appMode === "agents" || appMode === "teams" || appMode === "store";
   return (
     <div
       aria-hidden={hidden ? true : undefined}
@@ -134,7 +132,7 @@ export function ChatSurface({ appMode, children }) {
       style={{
         position: "absolute",
         inset: 0,
-        visibility: hidden ? "hidden" : "visible",
+        ...keptAliveSurfaceStyle(hidden),
       }}
     >
       {children}

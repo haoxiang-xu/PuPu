@@ -568,12 +568,13 @@ export const readUnreadBadgeCount = (node, isFolder, isExpanded) => {
 export const formatUnreadBadgeCount = (count) =>
   count > 99 ? "99+" : String(count);
 
-/* A small pill in the theme's highlight colour (green or blue) with the
-   number in it, styled like the composer's count badge (solid highlight,
-   white number, round ends). A badge is a pill, not a control, so it takes
-   half its height rather than a control radius. */
-const UnreadCountBadge = ({ count, color, fontSize }) => {
-  const height = Math.max(14, Math.round(fontSize * 1.15));
+/* The count sits on a soft tint of the theme's highlight colour (12% light,
+   24% dark) with the number in the highlight itself, the same tinted-pill
+   language as the Apple-style buttons, so it reads apart from the row's
+   timestamp without a solid block of colour. A badge is a pill, not a
+   control, so it takes half its height rather than a control radius. */
+const UnreadCountBadge = ({ count, color, fontSize, isDark }) => {
+  const height = Math.max(16, Math.round(fontSize * 1.3));
   return (
     <span
       data-explorer-unread-badge=""
@@ -585,12 +586,12 @@ const UnreadCountBadge = ({ count, color, fontSize }) => {
         boxSizing: "border-box",
         minWidth: height,
         height,
-        padding: "0 5px",
+        padding: "0 6px",
         borderRadius: height / 2,
-        backgroundColor: color,
-        color: "#fff",
-        fontSize: Math.max(9, fontSize - 3),
-        fontWeight: 700,
+        backgroundColor: colorWithAlpha(color, isDark ? 0.24 : 0.12),
+        color,
+        fontSize: Math.max(10, fontSize - 2),
+        fontWeight: 600,
         lineHeight: 1,
         fontVariantNumeric: "tabular-nums",
         flexShrink: 0,
@@ -918,6 +919,7 @@ const ExplorerRowBase = ({
         count={unreadCount}
         color={highlightColor}
         fontSize={fontSize}
+        isDark={isDark}
       />
     ) : null;
   const hasPrefixVisual = Boolean(
@@ -1089,7 +1091,7 @@ const ExplorerRowBase = ({
             position: "relative",
             zIndex: 1,
             flexShrink: 0,
-            opacity: showFull ? 0 : 0.5,
+            opacity: showFull ? 0 : 0.65,
             fontSize: fontSize - 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1155,7 +1157,8 @@ const ExplorerRowBase = ({
             position: "relative",
             zIndex: 1,
             flexShrink: 0,
-            opacity: showFull ? 0 : 0.4,
+            /* #484: 0.4 read too faint; 0.6 is the faint label step. */
+            opacity: showFull ? 0 : 0.6,
             fontSize: fontSize - 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1215,22 +1218,41 @@ const ExplorerRowBase = ({
         ghostRect &&
         ReactDOM.createPortal(
           <div
+            data-testid="explorer-label-preview"
             style={{
+              /* The full title of a truncated row (#484). It runs past the
+                 list's edge over whatever sits beside it, so it is drawn as
+                 a small floating card: an opaque surface from the row's
+                 indent, as wide as the title needs (at least the row, at
+                 most the window), with the row's corner and a soft shadow. */
               position: "fixed",
               top: ghostRect.top,
-              left: ghostRect.left,
-              right: window.innerWidth - ghostRect.right,
+              left: ghostRect.left + depth * INDENT,
+              minWidth: Math.max(0, ghostRect.right - ghostRect.left - depth * INDENT),
+              maxWidth: Math.max(0, window.innerWidth - ghostRect.left - depth * INDENT - 8),
+              width: "max-content",
+              boxSizing: "border-box",
               height: ghostRect.height,
               display: "flex",
               alignItems: "center",
-              paddingLeft: depth * INDENT,
-              paddingRight: 8,
+              paddingLeft: 0,
+              paddingRight: 10,
               gap: 4,
               fontSize,
               fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
               fontWeight: 400,
               color: colors.color,
-              borderRadius: 5,
+              backgroundColor: isDark
+                ? "var(--pupu-surface, #2c2c2e)"
+                : "var(--pupu-surface, #ffffff)",
+              border: isDark
+                ? "1px solid rgba(255,255,255,0.08)"
+                : "1px solid rgba(0,0,0,0.06)",
+              boxShadow: isDark
+                ? "0 4px 16px rgba(0,0,0,0.4)"
+                : "0 4px 16px rgba(0,0,0,0.08)",
+              borderRadius: rowRadius,
+              overflow: "hidden",
               whiteSpace: "nowrap",
               pointerEvents: "none",
               /* Resolved per mount point — see resolveLabelPreviewLayer. Both
@@ -1313,7 +1335,9 @@ const ExplorerRowBase = ({
                 {node.prefix}
               </span>
             )}
-            <span>{node.label}</span>
+            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+              {node.label}
+            </span>
             {unreadBadge}
             {node.postfix && (
               <span
@@ -1646,6 +1670,7 @@ const BackgroundIndicator = React.memo(
       <div
         ref={elRef}
         aria-hidden="true"
+        data-testid="explorer-scope-indicator"
         style={{
           position: "absolute",
           left: 4,
@@ -1683,6 +1708,11 @@ const Explorer = ({
   context_menu_node_id,
   locked_expanded,
   row_hover = true,
+  /* The box drawn around a hovered row's folder scope, behind the row's
+     own wash. A one-level list (the side menu's chats and Teams, #484) has
+     no scope to show, so the box only doubled the row's highlight: pass
+     false and the row's wash is the one highlight. */
+  scope_highlight = true,
   /* ── external drag-in (issue #232) ───────────────────
      A drag that STARTED somewhere else — the skill organizer's unfiled
      column — and may land here. The source owns the pointer; this Explorer
@@ -2306,13 +2336,15 @@ const Explorer = ({
           hover-driven wash), and keeping it while killing the per-row
           hover leaves the odd state of "the row doesn't light up but a
           box around it does". */}
-      <BackgroundIndicator
-        top={indicator.top}
-        height={indicator.height}
-        left={indicator.left}
-        visible={row_hover && indicator.visible}
-        isDark={isDark}
-      />
+      {scope_highlight && (
+        <BackgroundIndicator
+          top={indicator.top}
+          height={indicator.height}
+          left={indicator.left}
+          visible={row_hover && indicator.visible}
+          isDark={isDark}
+        />
+      )}
 
       {/* ── consumer-supplied highlight ────────────────
           Sits where BackgroundIndicator does — behind the rows, inside the

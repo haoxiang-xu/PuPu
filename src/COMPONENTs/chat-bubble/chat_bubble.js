@@ -6,6 +6,7 @@ import AssistantMessageBody from "./components/assistant_message_body";
 import MessageActionBar from "./components/message_action_bar";
 import { useEditableMessage } from "./hooks/use_editable_message";
 import { mergePendingConfirmationTraceState } from "./pending_confirmation_trace_frames";
+import { userBubbleSurface } from "./user_bubble_style";
 import ArtifactSummarySections from "./artifact-summary/artifact_summary_sections";
 import { isMemoryV2TraceBundle } from "../../SERVICEs/runtime_events/memory_v2_trace_presenter";
 import { selectRunBundleUsage } from "../../SERVICEs/run_bundle_v1";
@@ -118,6 +119,27 @@ const ChatBubble = ({
     isAssistant && isMemoryV2TraceBundle(memoryV2Diagnostics);
   const shouldRenderTraceChain =
     hasVisibleTraceActivity || hasTokenSummary || hasMemoryV2Audit;
+  /* The message's actions float over it on hover, as in a room (#484): at
+     the top right of a reply, just left of the user's own bubble. */
+  const actionBar = (side) => (
+    <MessageActionBar
+      showActionBar={showActionBar}
+      hovered={hovered}
+      side={side}
+      showAssistantRenderToggle={showAssistantRenderToggle}
+      isRawTextMode={isRawTextMode}
+      disableActionButtons={disableActionButtons}
+      setAssistantRenderMode={setAssistantRenderMode}
+      canEditMessage={canEditMessage}
+      handleStartEdit={handleStartEdit}
+      canResendMessage={canResendMessage}
+      onResendMessage={onResendMessage}
+      message={message}
+      canDeleteMessage={canDeleteMessage}
+      onDeleteMessage={onDeleteMessage}
+      resendPresentation={resendPresentation}
+    />
+  );
   return (
     <div
       onMouseEnter={() => setHovered(true)}
@@ -180,21 +202,17 @@ const ChatBubble = ({
              bubble is a target. */
           data-send-morph-target={isUser && !isEditing ? "true" : undefined}
           style={{
+            position: "relative",
             maxWidth: isUser ? "75%" : "100%",
             width: isUser && isEditing ? "100%" : undefined,
             padding: isUser ? (isEditing ? 0 : "10px 16px") : "0 2px",
             borderRadius: isUser ? (isEditing ? 0 : 16) : 0,
-            ...(isUser && !isEditing
-              ? {
-                  backgroundColor: isDark
-                    ? "rgba(255,255,255,0.08)"
-                    : "rgba(0,0,0,0.05)",
-                }
-              : {}),
-            fontSize: 14,
+            ...(isUser && !isEditing ? userBubbleSurface(isDark) : {}),
+            fontSize: 15,
             fontFamily: theme?.font?.paragraphFontFamily || "inherit",
             color: theme?.color || "#222",
-            lineHeight: 1.6,
+            lineHeight: 1.55,
+            letterSpacing: "-0.01em",
             wordBreak: "break-word",
           }}
         >
@@ -223,6 +241,7 @@ const ChatBubble = ({
               hasTraceFrames={hasToolActivity}
             />
           )}
+          {isUser && actionBar("start")}
         </div>
       )}
       {isAssistant &&
@@ -248,24 +267,7 @@ const ChatBubble = ({
         </span>
       )}
 
-      <MessageActionBar
-        showActionBar={showActionBar}
-        hovered={hovered}
-        isUser={isUser}
-        showAssistantRenderToggle={showAssistantRenderToggle}
-        isRawTextMode={isRawTextMode}
-        disableActionButtons={disableActionButtons}
-        setAssistantRenderMode={setAssistantRenderMode}
-        canEditMessage={canEditMessage}
-        handleStartEdit={handleStartEdit}
-        canResendMessage={canResendMessage}
-        onResendMessage={onResendMessage}
-        message={message}
-        canDeleteMessage={canDeleteMessage}
-        onDeleteMessage={onDeleteMessage}
-        color={color}
-        resendPresentation={resendPresentation}
-      />
+      {!isUser && actionBar("end")}
     </div>
   );
 };

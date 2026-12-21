@@ -12,11 +12,14 @@ jest.mock("../../../BUILTIN_COMPONENTs/icon/icon", () => ({
    TEXT and an identity-key mock would leak key NAMES (containing "tool")
    into the DOM. */
 
-jest.mock("../components/toolkit_icon", () => ({
-  __esModule: true,
-  ...jest.requireActual("../components/toolkit_icon"),
-  ToolkitIconFrame: () => <span data-testid="icon" />,
-}));
+/* Collections come from the curation JSON; the page's own tests pin a
+   fixture instead of the real file. */
+jest.mock("../../../SERVICEs/plugin_presentation", () => {
+  const actual = jest.requireActual("../../../SERVICEs/plugin_presentation");
+  return { __esModule: true, ...actual, loadStoreCuration: jest.fn() };
+});
+
+const { loadStoreCuration } = require("../../../SERVICEs/plugin_presentation");
 
 jest.mock("../../../SERVICEs/api", () => ({
   __esModule: true,
@@ -151,6 +154,7 @@ const {
    rather than in the jest.mock factory above (same pattern as
    plugins_shell.test.js / plugins_installed_page.test.js). */
 beforeEach(() => {
+  loadStoreCuration.mockReturnValue({ featured: null, essentials: [], collections: [] });
   listStoreSkillPacks.mockReturnValue([]);
   listMcpStoreEntries.mockReturnValue(REGISTRY_ENTRIES);
   searchMcpStoreEntries.mockImplementation((entries, query) => {
@@ -187,138 +191,117 @@ const renderPage = async (props = {}) => {
   return rendered;
 };
 
-const clickSegment = (name) =>
-  fireEvent.click(screen.getByRole("button", { name }));
+/* #207: a store page is one category (by what a plugin is for), one
+   curated collection, or the side menu search's results. */
+describe("PluginsCategoriesPage — category pages", () => {
+  test("a category shows its registry plugins under its large title and blurb", async () => {
+    await renderPage({ categoryId: "productivity" });
 
-describe("PluginsCategoriesPage — fixed header", () => {
-  test("renders the static 'Store' title and all four segment labels", async () => {
-    await renderPage();
-
-    expect(screen.getByText("Store")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Toolkits" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "MCP" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Skills" })).toBeInTheDocument();
+    expect(screen.getByText("Productivity")).toBeInTheDocument();
+    expect(
+      screen.getByText("Notes, docs and the apps you plan your work in."),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId("category-row-notion")).toBeInTheDocument();
+    expect(screen.queryByText("AWS")).not.toBeInTheDocument();
+    /* Catalog-only plugins carry no category: they are not placed here. */
+    expect(screen.queryByText("Plan")).not.toBeInTheDocument();
+    expect(screen.queryByText("Home Bridge")).not.toBeInTheDocument();
   });
 
-  test("defaults to the All segment — the unified directory with no type narrowing", async () => {
-    await renderPage();
+  test("Developer covers both the dev and devops registry categories", async () => {
+    await renderPage({ categoryId: "developer" });
 
-    expect(screen.getByText("Notion")).toBeInTheDocument();
-    expect(screen.getByText("AWS")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
-    expect(screen.getByText("Agent Reach")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
+    expect(screen.getByTestId("category-row-aws")).toBeInTheDocument();
+    expect(screen.queryByText("Notion")).not.toBeInTheDocument();
+  });
+
+  test("a category with nothing in it says so", async () => {
+    await renderPage({ categoryId: "communication" });
+
+    expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();
+    expect(screen.queryByTestId("store-list-grid")).not.toBeInTheDocument();
+  });
+
+  test("rows sit in the two-column grid, with no segmented control or theme pills", async () => {
+    await renderPage({ categoryId: "productivity" });
+
+    expect(screen.getByTestId("store-list-grid")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "All" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "MCP" })).not.toBeInTheDocument();
+  });
+
+  test("clicking a registry row fires onOpenDetail with the entry id", async () => {
+    const onOpenDetail = jest.fn();
+    await renderPage({ categoryId: "productivity", onOpenDetail });
+
+    fireEvent.click(screen.getByText("Notion"));
+
+    expect(onOpenDetail).toHaveBeenCalledWith("notion");
   });
 });
 
-describe("PluginsCategoriesPage — type filtering (segment clicks)", () => {
-  test("Toolkits shows only catalog rows with a non-MCP source", async () => {
-    await renderPage();
+describe("PluginsCategoriesPage — Skills", () => {
+  test("shows every plugin that carries a command, from either source", async () => {
+    await renderPage({ categoryId: "skills" });
     await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
 
-    clickSegment("Toolkits");
-
-    expect(screen.getByText("Plan")).toBeInTheDocument();
-    expect(screen.getByText("Agent Reach")).toBeInTheDocument();
-    expect(screen.queryByText("Notion")).not.toBeInTheDocument();
-    expect(screen.queryByText("AWS")).not.toBeInTheDocument();
-    expect(screen.queryByText("Home Bridge")).not.toBeInTheDocument();
-  });
-
-  test("MCP shows registry entries and MCP-sourced catalog-only rows", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
-
-    clickSegment("MCP");
-
-    expect(screen.getByText("Notion")).toBeInTheDocument();
-    expect(screen.getByText("AWS")).toBeInTheDocument();
-    expect(screen.getByText("Home Bridge")).toBeInTheDocument();
-    expect(screen.queryByText("Plan")).not.toBeInTheDocument();
-    expect(screen.queryByText("Agent Reach")).not.toBeInTheDocument();
-  });
-
-  test("Skills shows only plugins that carry a command, from either source", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
-
-    clickSegment("Skills");
-
-    expect(screen.getByText("Notion")).toBeInTheDocument();
-    expect(screen.getByText("Plan")).toBeInTheDocument();
+    expect(screen.getByTestId("category-row-notion")).toBeInTheDocument();
+    expect(screen.getByTestId("category-row-plan")).toBeInTheDocument();
     expect(screen.queryByText("AWS")).not.toBeInTheDocument();
     expect(screen.queryByText("Agent Reach")).not.toBeInTheDocument();
     expect(screen.queryByText("Home Bridge")).not.toBeInTheDocument();
   });
 
-  /* CEO example, verbatim: Plan (builtin toolkit with a /plan command)
-     appears on both Toolkits and Skills; Notion (MCP with /summarize)
-     appears on both MCP and Skills. A dual-nature plugin is a feature of the
-     union, not a bug to dedupe away. One page instance, one internal
-     segment state — no remount-between-stages workaround needed now that
-     the segment lives in this page rather than a caller-supplied prop. */
-  test("a dual-nature plugin appears under both of its type segments", async () => {
-    await renderPage();
+  test("the row names the command and prefers the command's own description", async () => {
+    await renderPage({ categoryId: "skills" });
     await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
 
-    clickSegment("Toolkits");
-    expect(screen.getByText("Plan")).toBeInTheDocument();
+    const row = screen.getByTestId("category-row-notion");
+    expect(within(row).getByText("/summarize")).toBeInTheDocument();
+    expect(within(row).getByText("Summarize a page.")).toBeInTheDocument();
+  });
 
-    clickSegment("Skills");
-    expect(screen.getByText("Plan")).toBeInTheDocument();
+  test("outside Skills the row's line is the plugin's tagline", async () => {
+    await renderPage({ categoryId: "productivity" });
 
-    clickSegment("MCP");
-    expect(screen.getByText("Notion")).toBeInTheDocument();
-
-    clickSegment("Skills");
-    expect(screen.getByText("Notion")).toBeInTheDocument();
+    const row = screen.getByTestId("category-row-notion");
+    expect(row.textContent).toContain(
+      "Read, search and summarize your pages and databases.",
+    );
   });
 });
 
 describe("PluginsCategoriesPage — union de-dupe", () => {
   test("an id present in both the registry and the catalog renders exactly one row", async () => {
-    await renderPage();
+    await renderPage({ categoryId: "skills" });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
 
-    await waitFor(() =>
-      expect(api.unchain.listToolModalCatalog).toHaveBeenCalled(),
-    );
     /* The surviving row is keyed by the registry entry's `id` ("notion"),
-       not the shared toolkitId — the catalog-side duplicate was dropped
-       entirely, not merely hidden. */
+       not the shared toolkitId: the catalog duplicate was dropped. */
     expect(screen.getAllByTestId("category-row-notion")).toHaveLength(1);
+    expect(
+      screen.queryByTestId("category-row-mcp.productivity.notion-remote"),
+    ).not.toBeInTheDocument();
   });
 
-  test("the surviving row is the registry entry (drives the install pill), marked installed via installedIds", async () => {
+  test("the surviving row is the registry entry, marked installed via installedIds", async () => {
     await renderPage({
+      categoryId: "productivity",
       installedIds: new Set(["mcp.productivity.notion-remote"]),
     });
 
-    await waitFor(() =>
-      expect(api.unchain.listToolModalCatalog).toHaveBeenCalled(),
-    );
     const row = screen.getByTestId("category-row-notion");
-    expect(within(row).getByText("OPEN")).toBeInTheDocument();
+    expect(within(row).getByText("Open")).toBeInTheDocument();
   });
 });
 
-describe("PluginsCategoriesPage — catalog-only OPEN row", () => {
-  test("a catalog-only builtin toolkit gets the quiet OPEN pill instead of GET", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
-    clickSegment("Toolkits");
-
-    const row = screen.getByTestId("category-row-plan");
-    expect(within(row).getByText("OPEN")).toBeInTheDocument();
-  });
-
-  test("clicking the catalog-only row's OPEN pill calls onOpenDetail with a presentation-shaped object", async () => {
+describe("PluginsCategoriesPage — catalog-only Open row", () => {
+  test("a catalog-only builtin gets the Open pill, which opens a presentation-shaped detail", async () => {
     const onOpenDetail = jest.fn();
-    await renderPage({ onOpenDetail });
+    await renderPage({ categoryId: "skills", onOpenDetail });
     await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
-    clickSegment("Toolkits");
 
-    fireEvent.click(within(screen.getByTestId("category-row-plan")).getByText("OPEN"));
+    fireEvent.click(within(screen.getByTestId("category-row-plan")).getByText("Open"));
 
     expect(onOpenDetail).toHaveBeenCalledTimes(1);
     const arg = onOpenDetail.mock.calls[0][0];
@@ -327,28 +310,78 @@ describe("PluginsCategoriesPage — catalog-only OPEN row", () => {
   });
 });
 
-/* store-final (2026-07-17): the theme pill row (dev/devops/productivity/…)
-   from the pre-final design is retired entirely — the only filter left is
-   the type-segment control. */
-describe("PluginsCategoriesPage — theme pills retired", () => {
-  test("no theme pill row renders — segments are the only filter", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("AWS")).toBeInTheDocument());
+describe("PluginsCategoriesPage — collection pages", () => {
+  beforeEach(() => {
+    loadStoreCuration.mockReturnValue({
+      featured: null,
+      essentials: [],
+      collections: [
+        {
+          id: "daily-kit",
+          title: "Daily Kit",
+          blurb: "Plan the day and keep notes.",
+          pluginIds: ["mcp.productivity.notion-remote", "plan"],
+        },
+      ],
+    });
+  });
 
-    expect(screen.queryByRole("button", { name: "DevOps" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Dev" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Productivity" })).not.toBeInTheDocument();
+  test("shows exactly the collection's plugins, from either source, under its title", async () => {
+    await renderPage({ collectionId: "daily-kit" });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+
+    expect(screen.getByText("Daily Kit")).toBeInTheDocument();
+    expect(screen.getByText("Plan the day and keep notes.")).toBeInTheDocument();
+    expect(screen.getByTestId("category-row-notion")).toBeInTheDocument();
+    expect(screen.getByTestId("category-row-plan")).toBeInTheDocument();
+    expect(screen.queryByText("AWS")).not.toBeInTheDocument();
+    expect(screen.queryByText("Home Bridge")).not.toBeInTheDocument();
   });
 });
 
-describe("PluginsCategoriesPage — row click", () => {
-  test("clicking a registry row fires onOpenDetail with the entry id", async () => {
+describe("PluginsCategoriesPage — search results", () => {
+  test("searches the registry and the catalog together under a results title", async () => {
+    await renderPage({ search: "plan" });
+    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
+
+    expect(screen.getByText("Results for “plan”")).toBeInTheDocument();
+    expect(screen.queryByText("Notion")).not.toBeInTheDocument();
+  });
+
+  test("a catalog-only plugin with no command is still found by search", async () => {
+    await renderPage({ search: "home" });
+
+    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
+  });
+
+  test("a query with no matches shows the empty search state", async () => {
+    await renderPage({ search: "zzzz" });
+    await waitFor(() => expect(api.unchain.listToolModalCatalog).toHaveBeenCalled());
+
+    expect(screen.queryByTestId("store-list-grid")).not.toBeInTheDocument();
+    expect(screen.getByText("zzzz")).toBeInTheDocument();
+  });
+});
+
+describe("PluginsCategoriesPage — vocabulary", () => {
+  test("row copy never renders the word 'tool'", async () => {
+    await renderPage({ search: "e" });
+    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
+
+    expect(screen.getByTestId("store-list-grid").textContent).not.toMatch(/tool/i);
+  });
+});
+
+describe("PluginsCategoriesPage — trust badges", () => {
+  test("keeps trust badges out of registry, builtin and custom MCP rows", async () => {
     const onOpenDetail = jest.fn();
-    await renderPage({ onOpenDetail });
+    const onInstall = jest.fn();
+    await renderPage({ search: "e", onOpenDetail, onInstall });
+    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
 
-    fireEvent.click(screen.getByText("Notion"));
-
-    expect(onOpenDetail).toHaveBeenCalledWith("notion");
+    expect(screen.queryByTestId("plugin-trust-badge")).toBeNull();
+    expect(onOpenDetail).not.toHaveBeenCalled();
+    expect(onInstall).not.toHaveBeenCalled();
   });
 });
 
@@ -367,7 +400,7 @@ describe("PluginsCategoriesPage — release gating", () => {
     listMcpStoreEntries.mockReturnValue([...REGISTRY_ENTRIES, needsReviewEntry]);
     searchMcpStoreEntries.mockImplementation((entries) => entries);
 
-    await renderPage();
+    await renderPage({ search: "e" });
 
     expect(screen.queryByText("External Review")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Needs review" })).not.toBeInTheDocument();
@@ -388,7 +421,7 @@ describe("PluginsCategoriesPage — release gating", () => {
     listMcpStoreEntries.mockReturnValue([comingSoonEntry]);
     searchMcpStoreEntries.mockImplementation((entries) => entries);
 
-    await renderPage();
+    await renderPage({ search: "e" });
 
     const row = screen.getByTestId("category-row-remote-pending");
     expect(within(row).getByText("Coming soon")).toBeInTheDocument();
@@ -399,40 +432,11 @@ describe("PluginsCategoriesPage — release gating", () => {
   });
 });
 
-/* store-final (2026-07-17): "Toolkits"/"MCP"/"Skills" are now ALWAYS on
-   screen as the segmented control's own CEO-approved labels (vocabulary
-   rule: category NAMES are approved, only PER-ITEM copy must avoid
-   "tool/toolkit/skill") — so this guard now scopes to the scrollable rows
-   area only, not the whole container. */
-describe("PluginsCategoriesPage — vocabulary", () => {
-  test("per-item copy never renders the word 'tool' (segment labels are exempt)", async () => {
-    const { container } = await renderPage();
-    await waitFor(() => expect(api.unchain.listToolModalCatalog).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
-
-    const rowsArea = container.querySelector(".scrollable");
-    expect(rowsArea.textContent).not.toMatch(/tool/i);
-  });
-});
-
-describe("PluginsCategoriesPage — trust badges", () => {
-  test("keeps trust badges out of registry, builtin and custom MCP rows", async () => {
-    const onOpenDetail = jest.fn();
-    const onInstall = jest.fn();
-    await renderPage({ onOpenDetail, onInstall });
-    await waitFor(() => expect(screen.getByText("Home Bridge")).toBeInTheDocument());
-
-    expect(screen.queryByTestId("plugin-trust-badge")).toBeNull();
-    expect(onOpenDetail).not.toHaveBeenCalled();
-    expect(onInstall).not.toHaveBeenCalled();
-  });
-});
-
 /* C2 regression (review-mandated, carried over from the pre-split
    Categories page): a secrets-backed entry's row pill reads "Set up"
    (usePluginInstallState's opensSetup) — clicking it must open the detail
    page to collect the secret, never fire a bare install. Exercises the real
-   PluginListRow + PluginInstallPill + usePluginInstallState wiring this page
+   StoreAppRow + PluginInstallPill + usePluginInstallState wiring this page
    uses (not a mock), so a regression in any of them would fail this test. */
 describe("PluginsCategoriesPage — Set-up pill", () => {
   const SECRET_ENTRY = {
@@ -456,120 +460,13 @@ describe("PluginsCategoriesPage — Set-up pill", () => {
 
     const onInstall = jest.fn();
     const onOpenDetail = jest.fn();
-    await renderPage({ onInstall, onOpenDetail });
+    await renderPage({ categoryId: "developer", onInstall, onOpenDetail });
 
     const pill = screen.getByText("Set up");
     fireEvent.click(pill);
 
     expect(onInstall).not.toHaveBeenCalled();
     expect(onOpenDetail).toHaveBeenCalledWith("browser-use-local");
-  });
-});
-
-/* T5: the legacy "Custom MCP" store tab (toolkits_page.js's TOOLKIT_SUB_PAGES)
-   is retired — its entry point demotes to a low-key footer link here (MCP
-   segment only, since a custom entry is always an MCP server) and on
-   PluginsInstalledPage, opening the same (unmodified) CustomMcpPage via the
-   shell's onOpenCustomMcp callback. */
-describe("PluginsCategoriesPage — custom MCP footer entry", () => {
-  test("renders the footer entry on the MCP segment", async () => {
-    await renderPage();
-    clickSegment("MCP");
-    expect(screen.getByText(/Add a custom plugin/i)).toBeInTheDocument();
-  });
-
-  test("does not render the footer entry on All, Toolkits or Skills", async () => {
-    await renderPage();
-    expect(screen.queryByText(/Add a custom plugin/i)).not.toBeInTheDocument();
-
-    clickSegment("Toolkits");
-    expect(screen.queryByText(/Add a custom plugin/i)).not.toBeInTheDocument();
-
-    clickSegment("Skills");
-    expect(screen.queryByText(/Add a custom plugin/i)).not.toBeInTheDocument();
-  });
-
-  test("clicking the footer entry calls onOpenCustomMcp", async () => {
-    const onOpenCustomMcp = jest.fn();
-    await renderPage({ onOpenCustomMcp });
-    clickSegment("MCP");
-
-    fireEvent.click(screen.getByText(/Add a custom plugin/i));
-
-    expect(onOpenCustomMcp).toHaveBeenCalledTimes(1);
-  });
-});
-
-/* store-final (2026-07-17): the Skills segment puts the command chip BEFORE
-   the name (mockup screen ②) and the row description prefers the skill's
-   own description over the plugin's tagline. */
-describe("PluginsCategoriesPage — Skills segment: chip-first rows", () => {
-  test("the command chip renders before the name, for both registry and catalog rows", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Plan")).toBeInTheDocument());
-    clickSegment("Skills");
-
-    const notionRow = screen.getByTestId("category-row-notion");
-    expect(notionRow.textContent.indexOf("/summarize")).toBeLessThan(
-      notionRow.textContent.indexOf("Notion"),
-    );
-
-    const planRow = screen.getByTestId("category-row-plan");
-    expect(planRow.textContent.indexOf("/plan")).toBeLessThan(
-      planRow.textContent.indexOf("Plan"),
-    );
-  });
-
-  test("description prefers the skill's own description over the tagline", async () => {
-    await renderPage();
-    clickSegment("Skills");
-
-    await waitFor(() => expect(screen.getByText("Notion")).toBeInTheDocument());
-    expect(screen.getByText("Summarize a page.")).toBeInTheDocument();
-  });
-
-  test("falls back to the tagline when the skill carries no description of its own", async () => {
-    listMcpStoreEntries.mockReturnValue([
-      {
-        id: "no-desc-skill",
-        toolkitId: "mcp.example.no-desc-skill",
-        toolkitName: "No Desc Skill",
-        toolkitDescription: "A plugin whose skill has no description of its own.",
-        source: "mcp",
-        category: "dev",
-        status: "available",
-        installable: true,
-        tools: [],
-        skills: [{ name: "run", title: "Run", description: "" }],
-      },
-    ]);
-    searchMcpStoreEntries.mockImplementation((entries) => entries);
-    api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [] });
-
-    await renderPage();
-    clickSegment("Skills");
-
-    await waitFor(() => expect(screen.getByText("No Desc Skill")).toBeInTheDocument());
-    expect(
-      screen.getByText("A plugin whose skill has no description of its own."),
-    ).toBeInTheDocument();
-  });
-
-  test("outside Skills, the chip (when present) stays after the name and the description stays the tagline", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Notion")).toBeInTheDocument());
-
-    /* Default segment is "All" — Notion still carries a /summarize command,
-       so its chip renders, just name-first (not chip-first: that reorder is
-       Skills-only) — and the description is the plugin's tagline, not the
-       skill's own description. */
-    const row = screen.getByTestId("category-row-notion");
-    expect(row.textContent.indexOf("Notion")).toBeLessThan(
-      row.textContent.indexOf("/summarize"),
-    );
-    expect(row.textContent).toContain(
-      "Read, search and summarize your pages and databases.",
-    );
   });
 });
 
@@ -596,25 +493,35 @@ describe("PluginsCategoriesPage — store skill packs (S6b)", () => {
     listStoreSkillPacks.mockReturnValue([STORE_PACK]);
   });
 
-  test("renders a GET row on the All and Skills segments, but not on MCP/Toolkits", async () => {
-    await renderPage();
-    await waitFor(() => expect(screen.getByText("Notion")).toBeInTheDocument());
-
-    // Default segment "All"
-    expect(screen.getByTestId("skillpack-row-skillpack.test-pack")).toBeInTheDocument();
-
-    clickSegment(/Skills/);
+  test("renders a Get row under Skills and in search, but not in other categories", async () => {
+    const { rerender } = await renderPage({ categoryId: "skills" });
     const row = screen.getByTestId("skillpack-row-skillpack.test-pack");
     expect(within(row).getByText("Test Pack")).toBeInTheDocument();
     expect(within(row).getByText("/brainstorming")).toBeInTheDocument();
-    expect(within(row).getByRole("button", { name: /get/i })).toBeInTheDocument();
+    expect(within(row).getByRole("button", { name: "Get" })).toBeInTheDocument();
 
-    clickSegment(/MCP/);
-    expect(
-      screen.queryByTestId("skillpack-row-skillpack.test-pack"),
-    ).not.toBeInTheDocument();
+    await act(async () => {
+      rerender(
+        <PluginsCategoriesPage
+          isDark={false}
+          installedIds={new Set()}
+          installingIds={new Set()}
+          search="test"
+        />,
+      );
+    });
+    expect(screen.getByTestId("skillpack-row-skillpack.test-pack")).toBeInTheDocument();
 
-    clickSegment(/Toolkits/);
+    await act(async () => {
+      rerender(
+        <PluginsCategoriesPage
+          isDark={false}
+          installedIds={new Set()}
+          installingIds={new Set()}
+          categoryId="developer"
+        />,
+      );
+    });
     expect(
       screen.queryByTestId("skillpack-row-skillpack.test-pack"),
     ).not.toBeInTheDocument();
@@ -623,7 +530,7 @@ describe("PluginsCategoriesPage — store skill packs (S6b)", () => {
   test("keeps trust badges out of skill pack rows", async () => {
     const onOpenDetail = jest.fn();
     const onInstall = jest.fn();
-    await renderPage({ onOpenDetail, onInstall });
+    await renderPage({ categoryId: "skills", onOpenDetail, onInstall });
     await waitFor(() => expect(screen.getByText("Test Pack")).toBeInTheDocument());
 
     const row = screen.getByTestId("skillpack-row-skillpack.test-pack");
@@ -648,10 +555,10 @@ describe("PluginsCategoriesPage — store skill packs (S6b)", () => {
         },
       ],
     });
-    await renderPage();
+    await renderPage({ categoryId: "skills" });
     await waitFor(() => expect(screen.getByText("Test Pack")).toBeInTheDocument());
 
-    /* The pack renders exactly once — as the catalog row (quiet OPEN pill),
+    /* The pack renders exactly once — as the catalog row (quiet Open pill),
        never as a duplicate store GET row. */
     expect(
       screen.queryByTestId("skillpack-row-skillpack.test-pack"),
@@ -668,12 +575,12 @@ describe("PluginsCategoriesPage — store skill packs (S6b)", () => {
       toolkitName: "Test Pack",
       skills: [{ name: "brainstorming" }],
     });
-    await renderPage();
+    await renderPage({ categoryId: "skills" });
     await waitFor(() => expect(screen.getByText("Test Pack")).toBeInTheDocument());
 
     const row = screen.getByTestId("skillpack-row-skillpack.test-pack");
     await act(async () => {
-      fireEvent.click(within(row).getByRole("button", { name: /get/i }));
+      fireEvent.click(within(row).getByRole("button", { name: "Get" }));
     });
 
     expect(installStoreSkillPack).toHaveBeenCalledWith(STORE_PACK);
@@ -686,12 +593,12 @@ describe("PluginsCategoriesPage — store skill packs (S6b)", () => {
     const failure = new Error("integrity");
     failure.code = "integrity";
     installStoreSkillPack.mockRejectedValue(failure);
-    await renderPage();
+    await renderPage({ categoryId: "skills" });
     await waitFor(() => expect(screen.getByText("Test Pack")).toBeInTheDocument());
 
     const row = screen.getByTestId("skillpack-row-skillpack.test-pack");
     await act(async () => {
-      fireEvent.click(within(row).getByRole("button", { name: /get/i }));
+      fireEvent.click(within(row).getByRole("button", { name: "Get" }));
     });
 
     expect(

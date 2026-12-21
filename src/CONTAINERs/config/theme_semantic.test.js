@@ -49,7 +49,7 @@ describe("resolveSemanticPalette", () => {
   });
   test("unknown preset falls back to defaults", () => {
     const p = resolveSemanticPalette("light_mode", { preset: "nope" });
-    expect(p.accent).toBe("#65c466");
+    expect(p.accent).toBe("#007aff");
   });
 });
 
@@ -326,17 +326,17 @@ describe("resolveSemanticPalette auto-derivation", () => {
       custom: { dark_mode: { background: "#202028" } },
     });
     // derived, not the static defaults
-    expect(p.surface).not.toBe("#1e1e1e");
-    expect(p.sidebar).not.toBe("#151515");
+    expect(p.surface).not.toBe("#2c2c2e");
+    expect(p.sidebar).not.toBe("#252527");
     // surface sits above (lighter than) base in dark mode
     expect(p.surface).not.toBe(p.background);
   });
 
   test("default base reproduces default tiers (zero regression)", () => {
     const p = resolveSemanticPalette("dark_mode", { preset: "default", custom: {} });
-    expect(p.background).toBe("#121212");
-    expect(p.surface).toBe("#1e1e1e");
-    expect(p.sidebar).toBe("#151515");
+    expect(p.background).toBe("#1c1c1e");
+    expect(p.surface).toBe("#2c2c2e");
+    expect(p.sidebar).toBe("#252527");
   });
 
   test("explicit override wins over derivation", () => {
@@ -381,10 +381,10 @@ describe("applySemanticPaletteToTheme deep background family (phase 3)", () => {
   test("dark mode maps deep sinks to surface tier", () => {
     const palette = resolveSemanticPalette("dark_mode", {});
     const out = applySemanticPaletteToTheme(BASE, palette, "dark_mode");
-    expect(out.code.backgroundColor).toBe("#1e1e1e");
-    expect(out.markdown.pre.backgroundColor).toBe("#1e1e1e");
-    expect(out.markdown.table.headerBackground).toBe("#1e1e1e");
-    expect(out.textfield.backgroundColor).toBe("rgba(30,30,30, 0.95)");
+    expect(out.code.backgroundColor).toBe("#2c2c2e");
+    expect(out.markdown.pre.backgroundColor).toBe("#2c2c2e");
+    expect(out.markdown.table.headerBackground).toBe("#2c2c2e");
+    expect(out.textfield.backgroundColor).toBe("rgba(44,44,46, 0.95)");
     // non-color keys preserved
     expect(out.code.fontSize).toBe(12);
     expect(out.markdown.pre.padding).toBe(10);
@@ -406,13 +406,27 @@ describe("applySemanticPaletteToTheme deep background family (phase 3)", () => {
     expect(out.markdown.hr.borderColor).toBe("var(--pupu-border)");
   });
 
-  test("light mode maps deep sinks to sidebar tier", () => {
+  test("light mode lifts code and tables onto the surface card tier", () => {
     const palette = resolveSemanticPalette("light_mode", {});
+    const out = applySemanticPaletteToTheme(BASE, palette, "light_mode");
+    expect(out.code.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.pre.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.table.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.table.headerBackground).toBe("#ffffff");
+    expect(out.textfield.backgroundColor).toBe("rgba(255,255,255, 0.95)");
+  });
+
+  test("a palette whose surface equals its background keeps cards on the deep tier", () => {
+    const palette = {
+      ...resolveSemanticPalette("light_mode", {}),
+      background: "#ffffff",
+      surface: "#FFFFFF",
+      sidebar: "#f5f5f5",
+    };
     const out = applySemanticPaletteToTheme(BASE, palette, "light_mode");
     expect(out.code.backgroundColor).toBe("#f5f5f5");
     expect(out.markdown.pre.backgroundColor).toBe("#f5f5f5");
     expect(out.markdown.table.headerBackground).toBe("#f5f5f5");
-    expect(out.textfield.backgroundColor).toBe("rgba(255,255,255, 0.95)");
   });
 
   test("custom palette follows through deep sinks", () => {

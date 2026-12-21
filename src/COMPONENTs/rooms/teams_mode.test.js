@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ConfigContext, LocaleContext, NavigationContext } from "../../CONTAINERs/config/context";
 import RoomWorkspaceHost, { ChatSurface } from "./room_workspace_host";
 import { buildAgentExplorer } from "../side-menu/side_menu_teams_pane";
@@ -49,23 +49,16 @@ describe("Teams mode", () => {
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
   });
 
-  test("the guide's lines end as plain closed strokes: no dash is left once drawn", () => {
-    jest.useFakeTimers();
-    try {
-      renderHost("teams");
-      const dashed = () =>
-        screen.getAllByTestId("teams-guide-drawing").flatMap((svg) =>
-          // eslint-disable-next-line testing-library/no-node-access
-          Array.from(svg.querySelectorAll("path")).filter((path) => path.style.strokeDasharray),
-        );
-      expect(dashed().length).toBeGreaterThan(0);
-      act(() => {
-        jest.advanceTimersByTime(10000);
-      });
-      expect(dashed()).toEqual([]);
-    } finally {
-      jest.useRealTimers();
-    }
+  test("the guide is drawn in filled shapes only: no line drawings (#621)", () => {
+    renderHost("teams");
+    // eslint-disable-next-line testing-library/no-node-access
+    const shapes = Array.from(screen.getByTestId("teams-guide").querySelectorAll("svg *"));
+    expect(shapes.length).toBeGreaterThan(0);
+    const stroked = shapes.filter((el) => {
+      const stroke = el.getAttribute("stroke");
+      return (stroke && stroke !== "none") || el.getAttribute("fill") === "none";
+    });
+    expect(stroked).toEqual([]);
   });
 
   test("the chat surface hides in Teams and in the Agent Builder, and shows in chat", () => {
@@ -75,6 +68,22 @@ describe("Teams mode", () => {
       rerender(<ChatSurface appMode={mode}>chat</ChatSurface>);
       expect(screen.getByText("chat").getAttribute("aria-hidden")).toBe("true");
     }
+  });
+
+  test("nothing in the hidden chat shows through Teams, even a child that sets visibility itself", () => {
+    const { rerender } = render(
+      <ChatSurface appMode="chat"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,
+    );
+    const surface = screen.getByText("chip").parentElement;
+    expect(surface.style.visibility).toBe("visible");
+    expect(surface.style.opacity).toBe("");
+    rerender(
+      <ChatSurface appMode="teams"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,
+    );
+    expect(surface.style.visibility).toBe("hidden");
+    /* the child's own "visible" beats an ancestor's visibility:hidden, but
+       not its opacity */
+    expect(surface.style.opacity).toBe("0");
   });
 
   test("the Teams agent list: one row per account, filtered by name, opens its contact page", () => {

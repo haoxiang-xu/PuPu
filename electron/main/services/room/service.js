@@ -265,7 +265,26 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
   const ops = {
     listRooms: (payload) => {
       envelope(payload, []);
-      return { rooms: requireStore().listRooms() };
+      const s = requireStore();
+      /* Owner UI only (#606): how much of each room the owner has not read,
+         and where that starts. The Bridge's room shape is unchanged. */
+      return {
+        rooms: s.listRooms().map((room) => {
+          const unread = s.ownerUnread(room.room_id);
+          return {
+            ...room,
+            unread_count: unread.unread_count,
+            first_unread_seq: unread.first_unread_seq,
+          };
+        }),
+      };
+    },
+    /* #606: the owner read a room (read: true, up to its latest event) or
+       marks it unread again (read: false). Answers the unread before and
+       after, so opening a room knows where its unread part started. */
+    setRoomRead: (payload) => {
+      const p = envelope(payload, ["room_id", "read"], ["room_id", "read"]);
+      return requireStore().setOwnerRead(p.room_id, p.read);
     },
     createRoom: (payload) => {
       const p = envelope(payload, ["name", "owner_display_name"], ["name"]);

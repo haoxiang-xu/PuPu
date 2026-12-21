@@ -3,7 +3,6 @@ import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_mo
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
-import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
 import { PeopleHint } from "./room_hints";
 import { MessageActionButton } from "./room_message_actions";
@@ -274,7 +273,7 @@ export const TypingIndicator = ({ memberIds = [], ownerId, membersById }) => {
                     // of the one behind it by a ring.
                     position: "relative",
                     zIndex: shown.length - i,
-                    borderRadius: NODE_ICON_RADIUS,
+                    borderRadius: 999,
                     boxShadow: i < shown.length - 1 ? `0 0 0 2px ${c.ring}` : "none",
                   }}
                 >

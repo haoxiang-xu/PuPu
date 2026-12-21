@@ -52,8 +52,11 @@ describe("semantic_tokens", () => {
     }
   });
 
-  test("light accent default stays #65c466 (keeps existing highlight)", () => {
-    expect(SEMANTIC_DEFAULTS.light_mode.accent).toBe("#65c466");
+  test("the default accent is the system blue (#484); the old green lives on as classic", () => {
+    expect(SEMANTIC_DEFAULTS.light_mode.accent).toBe("#007aff");
+    expect(SEMANTIC_DEFAULTS.dark_mode.accent).toBe("#0a84ff");
+    expect(SEMANTIC_PRESETS.classic.light_mode.accent).toBe("#65c466");
+    expect(SEMANTIC_PRESETS.classic.dark_mode.background).toBe("#121212");
   });
 
   test("every preset is a full valid palette for both modes", () => {
@@ -80,7 +83,7 @@ describe("semantic_tokens", () => {
     }
   });
 
-  test("only high_contrast opts into a details bag (chipBorder for the softened border family)", () => {
+  test("only high_contrast and default opt into a details bag", () => {
     expect(SEMANTIC_PRESETS.high_contrast.details).toEqual({
       light_mode: {
         chipBorder: "rgba(107,107,107,0.25)",
@@ -93,8 +96,13 @@ describe("semantic_tokens", () => {
         cardBorder: "rgba(138,138,138,0.28)",
       },
     });
+    /* #484: the default preset lifts its label ladder and gives cards a
+       hairline. */
+    expect(SEMANTIC_PRESETS.default.details.light_mode.textFaintAlpha).toBe(0.6);
+    expect(SEMANTIC_PRESETS.default.details.dark_mode.textFaintAlpha).toBe(0.6);
+    expect(SEMANTIC_PRESETS.default.details.light_mode.cardBorder).toBe("rgba(0,0,0,0.08)");
     for (const name of Object.keys(SEMANTIC_PRESETS)) {
-      if (name === "high_contrast") continue;
+      if (name === "high_contrast" || name === "default") continue;
       expect(SEMANTIC_PRESETS[name].details).toBeUndefined();
     }
   });

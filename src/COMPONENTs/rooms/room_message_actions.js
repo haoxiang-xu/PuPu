@@ -25,12 +25,14 @@ export const MessageActionButton = ({
   shown,
   active = false,
   hintHidden = false,
+  disabled = false,
+  iconSize = ACTION_ICON_SIZE,
   onClick,
   buttonProps = null,
 }) => {
   const c = useRoomPalette();
   const [hover, setHover] = useState(false);
-  const lit = active || (hover && shown);
+  const lit = !disabled && (active || (hover && shown));
   return (
     <RoomHint label={label} hidden={!shown || hintHidden}>
       <button
@@ -38,6 +40,7 @@ export const MessageActionButton = ({
         data-testid={testId}
         aria-label={label}
         onClick={onClick}
+        disabled={disabled}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
         tabIndex={shown ? 0 : -1}
@@ -54,14 +57,15 @@ export const MessageActionButton = ({
           border: "none",
           borderRadius: CHROME_BUTTON_RADIUS,
           background: lit ? c.bubble : "transparent",
-          cursor: "pointer",
+          cursor: disabled ? "default" : "pointer",
+          opacity: disabled ? 0.4 : 1,
           pointerEvents: shown ? "auto" : "none",
           transition: "background 120ms ease",
         }}
       >
         <Icon
           src={icon}
-          style={{ width: ACTION_ICON_SIZE, height: ACTION_ICON_SIZE }}
+          style={{ width: iconSize, height: iconSize }}
           color={lit ? c.text : c.muted}
         />
       </button>

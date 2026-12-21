@@ -308,6 +308,22 @@ describe("Explorer", () => {
     expect(onHoverRow).toHaveBeenLastCalledWith("folder");
   });
 
+  test("scope_highlight={false} leaves the row's own wash as the only hover highlight (#484)", () => {
+    const flat = {
+      data: {
+        a: { label: "Alpha", type: "file" },
+        b: { label: "Beta", type: "file" },
+      },
+      root: ["a", "b"],
+    };
+    const { unmount } = renderExplorer(flat);
+    expect(screen.getByTestId("explorer-scope-indicator")).toBeInTheDocument();
+    unmount();
+    renderExplorer({ ...flat, scope_highlight: false });
+    fireEvent.mouseEnter(screen.getByText("Alpha"));
+    expect(screen.queryByTestId("explorer-scope-indicator")).toBeNull();
+  });
+
   test("selection-less usage: no active_node_id renders rows without crashing or highlighting", () => {
     expect(() =>
       renderExplorer({
@@ -385,6 +401,23 @@ describe("Explorer", () => {
     afterEach(() => {
       restoreOverflow();
       jest.useRealTimers();
+    });
+
+    test("the full-title preview is an opaque floating card, as wide as the title (#484)", () => {
+      renderLongRow();
+      hoverUntilGhost(screen.getByText(LONG));
+
+      const ghost = screen.getByTestId("explorer-label-preview");
+      /* It runs past the list over other content, so it carries its own
+         surface instead of bare text. */
+      /* jsdom drops var() fills and max-content widths from style, so the
+         card is checked by its edge and shadow; the fill and width were
+         checked on a real render. */
+      expect(ghost.style.border).not.toBe("");
+      expect(ghost.style.boxShadow).not.toBe("");
+      expect(ghost.style.overflow).toBe("hidden");
+      /* Its corner is the row's own. */
+      expect(ghost.style.borderRadius).toBe("5px");
     });
 
     test("ghost 必须留在 context menu 之下", () => {
@@ -908,7 +941,7 @@ describe("unread count badge (#597)", () => {
       </ConfigContext.Provider>,
     );
 
-  test("a chat row shows its count in a pill of the theme's highlight colour", () => {
+  test("a chat row shows its count on a soft tint of the theme's highlight colour", () => {
     const { container } = renderRows(
       {
         chat: { type: "file", label: "Chat", unread_count: 3, has_unread_generated_reply: true, postfix: "2m" },
@@ -919,7 +952,19 @@ describe("unread count badge (#597)", () => {
     );
     const badges = container.querySelectorAll("[data-explorer-unread-badge]");
     expect(Array.from(badges).map((b) => b.textContent)).toEqual(["3", "99+"]);
-    expect(badges[0].style.backgroundColor).toBe("rgb(59, 130, 246)");
+    expect(badges[0].style.backgroundColor).toBe("rgba(59, 130, 246, 0.12)");
+    expect(badges[0].style.color).toBe("rgb(59, 130, 246)");
+  });
+
+  test("dark mode deepens the tint so the count still reads on a dark ground", () => {
+    const { container } = renderRows(
+      { chat: { type: "file", label: "Chat", unread_count: 2 } },
+      ["chat"],
+      { highlightColor: "#3b82f6" },
+      "dark_mode",
+    );
+    const badge = container.querySelector("[data-explorer-unread-badge]");
+    expect(badge.style.backgroundColor).toBe("rgba(59, 130, 246, 0.24)");
   });
 
   test("a collapsed folder shows its chats' total; an open one does not", () => {

@@ -9,6 +9,14 @@ import {
 import { getMcpStoreEntry } from "../../SERVICEs/mcp_toolkit_store";
 import { getPluginSettingsEntry } from "./plugin_settings_registry";
 import * as defaultToolkitStore from "../../SERVICEs/default_toolkit_store";
+import {
+  getStoreNavigation,
+  requestStoreDetailClose,
+  resetStoreNavigation,
+  setStorePage,
+  setStoreQuery,
+} from "../../SERVICEs/store_navigation";
+import { requestStoreAction } from "./store_actions";
 
 jest.mock("../../BUILTIN_COMPONENTs/mini_react/use_translation", () => ({
   __esModule: true,
@@ -27,16 +35,18 @@ jest.mock("./pages/plugins_discover_page", () => ({
 
 jest.mock("./pages/plugins_categories_page", () => ({
   __esModule: true,
-  default: ({ onOpenDetail, onOpenCustomMcp }) => (
+  default: ({ onOpenDetail, categoryId, collectionId, search }) => (
     <div>
       <span>Categories Page</span>
+      <span>
+        Scope: {categoryId || "-"} / {collectionId || "-"} / {search || "-"}
+      </span>
       <button onClick={() => onOpenDetail?.("external.sample")}>
         Open External Entry
       </button>
       <button onClick={() => onOpenDetail?.("installed-ready.sample")}>
         Open Installed-Ready Entry
       </button>
-      <button onClick={() => onOpenCustomMcp?.()}>Add a custom plugin</button>
     </div>
   ),
 }));
@@ -223,6 +233,7 @@ describe("PluginsShell", () => {
      above) is wiped before EACH test. Re-establish the promise-returning
      implementations here, same pattern as toolkits_page.test.js. */
   beforeEach(() => {
+    resetStoreNavigation();
     window.localStorage.clear();
     api.unchain.listMcpStoreMetadata.mockResolvedValue({ entries: [], byEntryId: {}, status: "ok" });
     api.unchain.listMcpStoreEntries.mockResolvedValue({ entries: [], count: 0, status: "ok" });
@@ -258,77 +269,82 @@ describe("PluginsShell", () => {
     );
   });
 
-  const renderShell = async (props = {}) => {
+  afterEach(() => resetStoreNavigation());
+
+  /* The store's page comes from the shared store navigation the side menu
+     drives (#207), not from props. */
+  const renderShell = async ({ page = "discover", ...props } = {}) => {
+    setStorePage(page);
     let rendered;
     await act(async () => {
-      rendered = render(
-        <PluginsShell
-          activePage="discover"
-          onNavigate={() => {}}
-          installedCount={6}
-          {...props}
-        />,
-      );
+      rendered = render(<PluginsShell {...props} />);
     });
     return rendered;
   };
 
-  /* store-final (2026-07-17): the five-item sidebar (Discover + three
-     separate type-category tabs + Installed) collapsed to three — Discover /
-     Store / Installed — once Store grew its own in-page segmented control
-     (see plugins_categories_page.test.js for All/Toolkits/MCP/Skills
-     segment coverage). */
-  test("renders the settings-clone sidebar title and the three nav items as Buttons", async () => {
+  test("renders no sidebar of its own — the side menu is the store's navigation", async () => {
     await renderShell();
 
-    expect(screen.getByText("toolkit.nav_title")).toBeInTheDocument();
-    expect(screen.getByText("toolkit.nav_discover").closest("button")).not.toBeNull();
-    expect(screen.getByText("toolkit.nav_store").closest("button")).not.toBeNull();
-    expect(screen.getByText("toolkit.nav_installed").closest("button")).not.toBeNull();
+    expect(screen.getByText("Discover Page")).toBeInTheDocument();
+    expect(screen.queryByText("toolkit.nav_title")).not.toBeInTheDocument();
+    expect(screen.queryByText("toolkit.nav_discover")).not.toBeInTheDocument();
+    expect(screen.queryByText("toolkit.nav_installed")).not.toBeInTheDocument();
   });
 
-  test("renders the installedCount badge next to Installed", async () => {
-    await renderShell({ installedCount: 6 });
-
-    expect(screen.getByText("6")).toBeInTheDocument();
-  });
-
-  test("onNavigate fires with the clicked nav item id", async () => {
-    const onNavigate = jest.fn();
-    await renderShell({ onNavigate });
-
-    fireEvent.click(screen.getByText("toolkit.nav_installed"));
-
-    expect(onNavigate).toHaveBeenCalledWith("installed");
-  });
-
-  test("active nav item gets full opacity, idle items are dimmed (settings-clone selection language)", async () => {
-    await renderShell({ activePage: "installed" });
-
-    const activeItem = screen.getByText("toolkit.nav_installed").closest("button");
-    const idleItem = screen.getByText("toolkit.nav_discover").closest("button");
-
-    expect(activeItem.style.opacity).toBe("1");
-    expect(idleItem.style.opacity).toBe("0.65");
-  });
-
-  test("routes content by activePage — discover, store and installed each get their own page", async () => {
-    const { rerender } = await renderShell({ activePage: "discover" });
+  test("routes content by the store page: discover, a category, a collection and installed", async () => {
+    await renderShell();
     expect(screen.getByText("Discover Page")).toBeInTheDocument();
 
-    await act(async () => {
-      rerender(
-        <PluginsShell activePage="store" onNavigate={() => {}} installedCount={6} />,
-      );
-    });
+    await act(async () => setStorePage("category:developer"));
     expect(screen.getByText("Categories Page")).toBeInTheDocument();
+    expect(screen.getByText("Scope: developer / - / -")).toBeInTheDocument();
+
+    await act(async () => setStorePage("collection:web-research-kit"));
+    expect(screen.getByText("Scope: - / web-research-kit / -")).toBeInTheDocument();
+
+    await act(async () => setStorePage("installed"));
+    expect(screen.getByText("Installed Page")).toBeInTheDocument();
+  });
+
+  test("a side menu search shows results across the store, and clearing it returns to the page", async () => {
+    await renderShell({ page: "installed" });
+
+    await act(async () => setStoreQuery("  notion "));
+    expect(screen.getByText("Scope: - / - / notion")).toBeInTheDocument();
+
+    await act(async () => setStoreQuery(""));
+    expect(screen.getByText("Installed Page")).toBeInTheDocument();
+  });
+
+  test("an open plugin names itself for the breadcrumb, and going to another page closes it", async () => {
+    await renderShell({ page: "category:developer" });
 
     await act(async () => {
-      rerender(
-        <PluginsShell activePage="installed" onNavigate={() => {}} installedCount={6} />,
-      );
+      fireEvent.click(screen.getByText("Open Installed-Ready Entry"));
     });
-    expect(screen.getByText("Installed Page")).toBeInTheDocument();
+    expect(getStoreNavigation().detail).toEqual(
+      expect.objectContaining({ label: "Installed Ready" }),
+    );
+
+    await act(async () => setStorePage("installed"));
+    await waitFor(() =>
+      expect(screen.queryByText("Plugin Detail Page: Installed Ready")).not.toBeInTheDocument(),
+    );
+    expect(getStoreNavigation().detail).toBeNull();
+  });
+
+  test("the breadcrumb's close request closes the open plugin and keeps the page", async () => {
+    await renderShell({ page: "category:developer" });
+
+    await act(async () => {
+      fireEvent.click(screen.getByText("Open Installed-Ready Entry"));
+    });
+    await act(async () => requestStoreDetailClose());
+
+    await waitFor(() =>
+      expect(screen.queryByText("Plugin Detail Page: Installed Ready")).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText("Categories Page")).toBeInTheDocument();
   });
 
   /* Restoration (T4b): Task 3 dropped handleApproveStoreEntry /
@@ -346,7 +362,7 @@ describe("PluginsShell", () => {
       })
       .mockResolvedValueOnce({ entries: [REVIEW_ENTRY], count: 1, status: "ok" });
 
-    await renderShell({ activePage: "store" });
+    await renderShell({ page: "category:developer" });
 
     await act(async () => {
       fireEvent.click(screen.getByText("Open External Entry"));
@@ -382,17 +398,15 @@ describe("PluginsShell", () => {
     );
   });
 
-  /* T5: the legacy "Custom MCP" store tab is retired — the Categories/
-     Installed pages' footer link opens CustomMcpPage through the same
-     slide-in overlay the store/installed detail panes already use, and its
-     onInstall routes through the exact same handleInstall the store detail
-     page uses (same ensureWorkspaceForEntry → installMcpEntry → reload
-     chain — install logic is unchanged, only the entry point moved). */
-  test("the footer's 'Add a custom plugin' entry opens CustomMcpPage, and installing routes through the shared install flow", async () => {
-    await renderShell({ activePage: "store" });
+  /* #207: the side menu's "Custom MCP server" row asks the store to open
+     CustomMcpPage over the current page; its onInstall routes through the
+     same handleInstall the store detail page uses (ensureWorkspaceForEntry
+     → installMcpEntry → reload). */
+  test("the side menu's custom MCP action opens CustomMcpPage, and installing routes through the shared install flow", async () => {
+    await renderShell({ page: "category:developer" });
 
     await act(async () => {
-      fireEvent.click(screen.getByText("Add a custom plugin"));
+      requestStoreAction("custom_mcp");
     });
     expect(screen.getByText("Custom MCP Page")).toBeInTheDocument();
 
@@ -422,7 +436,7 @@ describe("PluginsShell", () => {
       ],
     });
 
-    await renderShell({ activePage: "store" });
+    await renderShell({ page: "category:developer" });
 
     await act(async () => {
       fireEvent.click(screen.getByText("Open Installed-Ready Entry"));
@@ -449,7 +463,7 @@ describe("PluginsShell", () => {
   test("toggling auto-enable on a store-kind detail persists through the shell's own handler", async () => {
     getInstalledMcpIds.mockResolvedValue(new Set(["mcp.installed.ready"]));
 
-    await renderShell({ activePage: "store" });
+    await renderShell({ page: "category:developer" });
 
     await act(async () => {
       fireEvent.click(screen.getByText("Open Installed-Ready Entry"));
@@ -487,7 +501,7 @@ describe("PluginsShell", () => {
         persistedEnabled ? ["mcp.installed.ready"] : [],
       );
     try {
-      await renderShell({ activePage: "store" });
+      await renderShell({ page: "category:developer" });
       await act(async () => {
         fireEvent.click(screen.getByText("Open Installed-Ready Entry"));
       });
@@ -513,10 +527,10 @@ describe("PluginsShell", () => {
   /* S1: the Installed page's synthetic Computer row opens the builtin
      plugin-settings overlay through the shell (kind: "plugin_settings"),
      resolving its component from plugin_settings_registry by toolkitId. The
-     overlay container mirrors the custom / import_skills branches (back header
-     + scrollable body). */
+     overlay mirrors the custom / import_skills branches (title + scrollable
+     body); the breadcrumb is the way back. */
   test("opening plugin settings from Installed mounts the registered settings component", async () => {
-    await renderShell({ activePage: "installed" });
+    await renderShell({ page: "installed" });
 
     await act(async () => {
       fireEvent.click(screen.getByText("Open Computer Settings"));
@@ -529,8 +543,8 @@ describe("PluginsShell", () => {
     expect(screen.getByText("toolkit.builtin_computer_name")).toBeInTheDocument();
   });
 
-  test("plugin-settings overlay back button returns to the Installed page", async () => {
-    await renderShell({ activePage: "installed" });
+  test("closing the plugin-settings overlay from the breadcrumb returns to the Installed page", async () => {
+    await renderShell({ page: "installed" });
 
     await act(async () => {
       fireEvent.click(screen.getByText("Open Computer Settings"));
@@ -539,11 +553,7 @@ describe("PluginsShell", () => {
       screen.getByText("Computer Settings Panel: builtin.computer"),
     ).toBeInTheDocument();
 
-    await act(async () => {
-      fireEvent.click(
-        screen.getByTestId("icon-arrow_left").closest("button"),
-      );
-    });
+    await act(async () => requestStoreDetailClose());
 
     await waitFor(() =>
       expect(
@@ -551,17 +561,5 @@ describe("PluginsShell", () => {
       ).not.toBeInTheDocument(),
     );
     expect(screen.getByText("Installed Page")).toBeInTheDocument();
-  });
-
-  /* T1 (settings-isomorphic restyle): the App-Store-era per-item indigo
-     active color (I5) is gone — selection is opacity-only now, exactly like
-     settings_modal_content.js's Button nav items, so there's no separate
-     active-vs-idle color to diverge between light/dark. */
-  test("nav items don't set a per-item active color — selection is opacity-only", async () => {
-    await renderShell({ activePage: "installed" });
-
-    const activeItem = screen.getByText("toolkit.nav_installed").closest("button");
-    const idleItem = screen.getByText("toolkit.nav_discover").closest("button");
-    expect(activeItem.style.color).toBe(idleItem.style.color);
   });
 });

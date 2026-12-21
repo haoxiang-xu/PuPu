@@ -79,7 +79,7 @@ export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, lines
         margin: inBubble ? "1px 0 6px" : "0 0 5px",
         border: "none",
         borderRadius: CONTROL_RADIUS,
-        background: inBubble ? c.card : c.bubble,
+        background: c.bubble,
         color: c.text,
         fontFamily: c.font,
         textAlign: "left",

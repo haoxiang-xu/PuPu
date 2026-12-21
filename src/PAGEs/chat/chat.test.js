@@ -5,6 +5,7 @@ import {
   ThemeContext,
 } from "../../CONTAINERs/config/context";
 import ChatInterface from "./chat";
+import { writeConnectGuidePreview } from "../../COMPONENTs/settings/dev/storage";
 import contextV2Bridge from "../../SERVICEs/bridges/context_v2_bridge";
 import { resolveQueueRelaySessionOwner } from "./hooks/use_chat_stream";
 import {
@@ -1985,11 +1986,14 @@ describe("ChatInterface stop flow", () => {
   });
 
   test("disables send when no model is selected", async () => {
+    /* A model exists (Ollama) but none is selected: the composer stays and
+       refuses to send. With nothing at all to answer, the page shows the
+       connect guide instead (#622, below). */
     window.unchainAPI.getModelCatalog.mockResolvedValue({
       activeModel: null,
       providers: {
         openai: ["gpt-5"],
-        ollama: [],
+        ollama: ["llama3.2"],
         anthropic: [],
       },
       model_capabilities: {},
@@ -2012,6 +2016,78 @@ describe("ChatInterface stop flow", () => {
     fireEvent.click(screen.getByTestId("send-button"));
 
     expect(window.unchainAPI.startStreamV2).not.toHaveBeenCalled();
+  });
+
+  test("a new chat with nothing to answer shows the connect guide, not a composer (#622)", async () => {
+    window.unchainAPI.getModelCatalog.mockResolvedValue({
+      activeModel: null,
+      providers: {
+        openai: ["gpt-5"],
+        ollama: [],
+        anthropic: [],
+      },
+      model_capabilities: {},
+    });
+
+    renderChat();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("connect-model-guide")).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("chat-input")).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect a model" })).toBeInTheDocument();
+  });
+
+  test("the everyday New Chat page wears the Apple-style dress (#625)", async () => {
+    window.unchainAPI.getModelCatalog.mockResolvedValue({
+      activeModel: null,
+      providers: {
+        openai: [],
+        ollama: ["llama3.2"],
+        anthropic: [],
+      },
+      model_capabilities: {},
+    });
+
+    renderChat();
+
+    await waitFor(() => {
+      expect(screen.getByText("llama3.2")).toBeInTheDocument();
+    });
+    /* One still line, not a typewriter. */
+    expect(screen.getByTestId("new-chat-headline")).toHaveTextContent("What's on your mind?");
+    /* The washes sit behind the composer, which is still there. */
+    expect(screen.getByTestId("composer-glow")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeInTheDocument();
+    /* The model chip wears the flat Ollama icon, round, with no cutout ring. */
+    const chip = screen.getByText("llama3.2").closest("button");
+    const icon = chip.querySelector('[data-testid="app-icon"]');
+    expect(icon).not.toBeNull();
+    expect(icon.getAttribute("data-app")).toBe("ollama");
+    /* Round, like the other small avatars; the squircle is for the guides. */
+    expect(icon.getAttribute("data-shape")).toBe("circle");
+    expect(icon.querySelectorAll('path[style*="--pupu-background"]')).toHaveLength(0);
+  });
+
+  test("the Developer preview shows the connect guide while a model is connected (#622)", async () => {
+    const previousEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "development";
+    window.runtime = { ...(window.runtime || {}), isElectron: true };
+    try {
+      renderChat();
+      await waitFor(() => expect(lastChatInputProps?.sendDisabled).toBe(false));
+      act(() => {
+        writeConnectGuidePreview(true);
+      });
+      expect(screen.getByTestId("connect-model-guide")).toBeInTheDocument();
+      act(() => {
+        writeConnectGuidePreview(false);
+      });
+      expect(screen.queryByTestId("connect-model-guide")).toBeNull();
+    } finally {
+      process.env.NODE_ENV = previousEnv;
+      if (window.runtime) delete window.runtime.isElectron;
+    }
   });
 
   test("updates context window pressure when the Ollama selection changes", async () => {

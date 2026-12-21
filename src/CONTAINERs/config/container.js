@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   useSystemTheme,
   useWindowSize,
@@ -16,6 +23,7 @@ import SideMenu from "../../COMPONENTs/side-menu/side_menu";
 import InitSetupModal from "../../COMPONENTs/init-setup/init_setup_modal";
 import AgentsWorkspaceHost from "../../COMPONENTs/agents/agents_workspace_host";
 import AgentsDetailHost from "../../COMPONENTs/agents/agents_detail_host";
+import StoreWorkspaceHost from "../../COMPONENTs/toolkit/store_workspace_host";
 import RoomWorkspaceHost, {
   ChatSurface,
 } from "../../COMPONENTs/rooms/room_workspace_host";
@@ -65,6 +73,7 @@ import {
   updateNamespace,
 } from "../../SERVICEs/settings_repository";
 import * as bootProgress from "../../SERVICEs/boot_progress";
+import { normalizeAppFont, resolveAppFont } from "./app_fonts";
 
 /* { Helpers } ----------------------------------------------------------------------------------------------------------- */
 const loadSettingsStorage = () => {
@@ -114,31 +123,8 @@ const resolveInitialThemeMode = (persistedThemeMode, systemTheme) => {
 const THEME_NAMES = Object.keys(available_themes);
 const DEFAULT_THEME_NAME = THEME_NAMES[0] || null;
 
-const LOCALE_FONT = {
-  en: { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  "zh-CN": {
-    body: "LXGWWenKai",
-    title: "LXGWWenKai",
-    paragraph: "LXGWWenKai",
-  },
-  "zh-TW": {
-    body: "LXGWWenKaiTC",
-    title: "LXGWWenKaiTC",
-    paragraph: "LXGWWenKaiTC",
-  },
-  ja: { body: "KleeOne", title: "KleeOne", paragraph: "KleeOne" },
-  ko: {
-    body: "LXGWWenKaiKR",
-    title: "LXGWWenKaiKR",
-    paragraph: "LXGWWenKaiKR",
-  },
-  es: { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  fr: { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  de: { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  it: { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  "pt-BR": { body: "Jost", title: "NunitoSans", paragraph: "NunitoSans" },
-  ru: { body: "Onest", title: "Onest", paragraph: "Onest" },
-};
+/* The default is the OS font (SF Pro + PingFang on a Mac); the fonts
+   PuPu used to ship are choices in Appearance (see app_fonts.js). */
 
 const resolveThemeDefinition = (themeName, themeMode) => {
   if (!themeName || !themeMode) {
@@ -152,10 +138,11 @@ const applyContainerThemeConfig = (
   base,
   locale,
   themeMode,
+  appFont,
 ) => {
   if (!base) return base;
 
-  const localeFont = LOCALE_FONT[locale] || LOCALE_FONT.en;
+  const localeFont = resolveAppFont(appFont, locale);
   const themeSettings = readThemeSettings();
   const semantic = resolveSemanticPalette(themeMode, {
     preset: themeSettings.preset,
@@ -182,7 +169,7 @@ const ThemeBootScreen = ({ isDark }) => {
      set --pupu-background/--pupu-text synchronously, so preferring the
      CSS var keeps this in visual lockstep with the overlay above it; the
      literal fallback only matters if that var somehow never got set. */
-  const backgroundColor = `var(--pupu-background, ${isDark ? "#121212" : "#FFFFFF"})`;
+  const backgroundColor = `var(--pupu-background, ${isDark ? "#1c1c1e" : "#f5f5f7"})`;
   const foregroundColor = `var(--pupu-text, ${
     isDark ? "rgba(255,255,255,0.75)" : "rgba(0,0,0,0.65)"
   })`;
@@ -231,24 +218,23 @@ const migrateSettingsStorage = () => {
 migrateSettingsStorage();
 const initialSettingsStorage = loadSettingsStorage();
 
+const writeFontVars = (localeFont) => {
+  if (typeof document === "undefined") return;
+  const style = document.documentElement.style;
+  style.setProperty("--pupu-font-family", localeFont.body);
+  style.setProperty("--pupu-title-font-family", localeFont.title);
+  style.setProperty("--pupu-paragraph-font-family", localeFont.paragraph);
+};
+
 /* apply persisted locale font as CSS vars synchronously to avoid initial font flash */
 const applyInitialLocaleFont = () => {
-  if (typeof document === "undefined") return;
   try {
     const persisted = initialSettingsStorage;
-    const locale = persisted?.appearance?.locale || "en";
-    const localeFont = LOCALE_FONT[locale] || LOCALE_FONT.en;
-    document.documentElement.style.setProperty(
-      "--pupu-font-family",
-      `"${localeFont.body}", sans-serif`,
-    );
-    document.documentElement.style.setProperty(
-      "--pupu-title-font-family",
-      `"${localeFont.title}", sans-serif`,
-    );
-    document.documentElement.style.setProperty(
-      "--pupu-paragraph-font-family",
-      `"${localeFont.paragraph}", sans-serif`,
+    writeFontVars(
+      resolveAppFont(
+        persisted?.appearance?.font_family,
+        persisted?.appearance?.locale || "en",
+      ),
     );
   } catch {}
 };
@@ -325,6 +311,7 @@ const ConfigContainer = ({ children }) => {
   const [_persisted] = useState(() => loadSettingsStorage());
   const _persistedThemeMode = _persisted?.appearance?.theme_mode;
   const _persistedLocale = _persisted?.appearance?.locale;
+  const _persistedAppFont = normalizeAppFont(_persisted?.appearance?.font_family);
   const [legacyEnvironmentSnapshot] = useState(readLegacyEnvironmentSnapshot);
   const initialThemeMode = resolveInitialThemeMode(
     _persistedThemeMode,
@@ -339,26 +326,32 @@ const ConfigContainer = ({ children }) => {
       resolveThemeDefinition(DEFAULT_THEME_NAME, initialThemeMode),
       _persistedLocale || "en",
       initialThemeMode,
+      _persistedAppFont,
     ),
   );
   const [onThemeMode, setOnThemeMode] = useState(initialThemeMode);
   const [locale, setLocale] = useState(_persistedLocale || "en");
+  const [appFont, setAppFontState] = useState(_persistedAppFont);
+  const setAppFont = useCallback(
+    (value) => setAppFontState(normalizeAppFont(value)),
+    [],
+  );
   const [isThemeBooting, setIsThemeBooting] = useState(true);
   const availableThemes = THEME_NAMES;
   const selectedTheme = DEFAULT_THEME_NAME;
 
   useEffect(() => {
     /* Theme settings writes still live in Appearance/ThemeEditor. Direct color
-       commits call setTheme there; this effect handles mode and locale
-       changes that require re-resolving the base theme. */
+       commits call setTheme there; this effect handles mode, locale and
+       font changes that require re-resolving the base theme. */
     const base = resolveThemeDefinition(selectedTheme, onThemeMode);
     if (base) {
       const nextTheme = applyContainerThemeConfig(
         base,
         locale,
         onThemeMode,
+        appFont,
       );
-      const localeFont = LOCALE_FONT[locale] || LOCALE_FONT.en;
       setTheme(nextTheme);
       const themeSettings = readThemeSettings();
       applySemanticCssVars(
@@ -370,24 +363,11 @@ const ConfigContainer = ({ children }) => {
         }),
       );
       persistBootPalette(nextTheme.semantic);
-      if (typeof document !== "undefined") {
-        document.documentElement.style.setProperty(
-          "--pupu-font-family",
-          `"${localeFont.body}", sans-serif`,
-        );
-        document.documentElement.style.setProperty(
-          "--pupu-title-font-family",
-          `"${localeFont.title}", sans-serif`,
-        );
-        document.documentElement.style.setProperty(
-          "--pupu-paragraph-font-family",
-          `"${localeFont.paragraph}", sans-serif`,
-        );
-      }
+      writeFontVars(resolveAppFont(appFont, locale));
     } else {
       setTheme(base);
     }
-  }, [onThemeMode, selectedTheme, locale]);
+  }, [onThemeMode, selectedTheme, locale, appFont]);
   useEffect(() => {
     if (theme?.backgroundColor) {
       themeBridge.setBackgroundColor({
@@ -476,6 +456,7 @@ const ConfigContainer = ({ children }) => {
       appearance: {
         theme_mode: syncWithSystemTheme ? "sync_with_browser" : onThemeMode,
         locale,
+        font_family: appFont,
       },
       ui: {
         side_menu_open: onFragment === "side_menu",
@@ -484,6 +465,7 @@ const ConfigContainer = ({ children }) => {
     });
   }, [
     locale,
+    appFont,
     onFragment,
     onThemeMode,
     syncWithSystemTheme,
@@ -511,8 +493,8 @@ const ConfigContainer = ({ children }) => {
   );
 
   const localeValue = useMemo(
-    () => ({ locale, setLocale }),
-    [locale],
+    () => ({ locale, setLocale, appFont, setAppFont }),
+    [locale, appFont, setAppFont],
   );
 
   const navigationValue = useMemo(
@@ -591,7 +573,7 @@ const ConfigContainer = ({ children }) => {
              the message list used to lag until the picker closed. */
           background: `var(--pupu-background, ${
             theme?.backgroundColor ||
-            (onThemeMode === "dark_mode" ? "#121212" : "#FFFFFF")
+            (onThemeMode === "dark_mode" ? "#1c1c1e" : "#f5f5f7")
           })`,
         }}
       >
@@ -615,6 +597,8 @@ const ConfigContainer = ({ children }) => {
               <ChatSurface appMode={appMode}>{children}</ChatSurface>
               {/* A chat room (#556) shows in the chat's place. */}
               <RoomWorkspaceHost />
+              {/* The Plugins store (#207) shows in the chat's place too. */}
+              <StoreWorkspaceHost />
               <AgentsWorkspaceHost />
             </div>
             <SideMenu />

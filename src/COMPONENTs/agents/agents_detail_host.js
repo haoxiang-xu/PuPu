@@ -1,6 +1,7 @@
 import { useContext } from "react";
 import { NavigationContext } from "../../CONTAINERs/config/context";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 
 /**
  * The anchor for the Agents workspace's right-hand side menu (the node
@@ -30,7 +31,7 @@ export default function AgentsDetailHost() {
         overflow: "hidden",
         zIndex: Z.APP_CHROME_TOP,
         pointerEvents: "none",
-        visibility: active ? "visible" : "hidden",
+        ...keptAliveSurfaceStyle(!active),
       }}
     />
   );

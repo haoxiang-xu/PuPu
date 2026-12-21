@@ -935,6 +935,10 @@ const Input = ({
   postfix_icon,
   postfix_label,
   postfix_component,
+  /* Keep the hover fill on at rest (#484), for a field that should read as
+     a field before it is pointed at, like the side menu's search. Focus
+     still deepens it to the active fill. */
+  always_filled = false,
 }) => {
   const { theme } = useContext(ConfigContext);
   const tf = theme?.textfield || {};
@@ -965,7 +969,7 @@ const Input = ({
   const iconSize = style?.iconSize || Math.round(fontSize * 1.05);
   const gap = style?.gap ?? 6;
 
-  const showBg = hovered || focused;
+  const showBg = always_filled || hovered || focused;
 
   return (
     <div

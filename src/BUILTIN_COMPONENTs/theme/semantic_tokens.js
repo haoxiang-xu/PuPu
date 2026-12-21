@@ -254,7 +254,43 @@ export const tokenTreeDepth = (key, tree = SEMANTIC_TOKEN_TREE) => {
   return depth;
 };
 
+/* Default palette (#484): Apple-style system colours. A cool light grey
+   ground with white surfaces, a darker grey sidebar, near-black labels and a
+   secondary label that still reads at 4.5:1; dark mode lifts the ground off
+   pure black so the sidebar and surfaces separate from it. The previous
+   default (green accent, #121212 dark ground) lives on as the "classic"
+   preset. */
 export const SEMANTIC_DEFAULTS = {
+  light_mode: {
+    accent: "#007aff",
+    background: "#f5f5f7",
+    sidebar: "#ebebee",
+    surface: "#ffffff",
+    text: "#1d1d1f",
+    textMuted: "#6e6e73",
+    border: "#d2d2d7",
+    success: "#248a3d",
+    warning: "#c93400",
+    danger: "#d70015",
+    info: "#0066cc",
+  },
+  dark_mode: {
+    accent: "#0a84ff",
+    background: "#1c1c1e",
+    sidebar: "#252527",
+    surface: "#2c2c2e",
+    text: "#f5f5f7",
+    textMuted: "#98989d",
+    border: "#38383a",
+    success: "#30d158",
+    warning: "#ff9f0a",
+    danger: "#ff453a",
+    info: "#409cff",
+  },
+};
+
+/* The palette PuPu shipped before #484. */
+const CLASSIC_PALETTE = {
   light_mode: {
     accent: "#65c466",
     background: "#ffffff",
@@ -283,8 +319,32 @@ export const SEMANTIC_DEFAULTS = {
   },
 };
 
+/* #484: the default preset's label ladder sits higher than the rung
+   defaults. On the old ladder faint text was 35% ink, and the places that
+   faded it again with an opacity of their own (a trace step's detail panel)
+   landed near 20%, which the owner could not read. Faint now clears 4.5:1
+   on the default grounds; secondary and disabled move up with it. Cards get
+   a hairline, since a white card on #f5f5f7 barely separates by fill alone. */
+const DEFAULT_PRESET_DETAILS = {
+  light_mode: {
+    textStrongAlpha: 0.9,
+    textSecondaryAlpha: 0.78,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.3,
+    cardBorder: "rgba(0,0,0,0.08)",
+  },
+  dark_mode: {
+    textStrongAlpha: 0.94,
+    textSecondaryAlpha: 0.8,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.32,
+    cardBorder: "rgba(255,255,255,0.08)",
+  },
+};
+
 export const SEMANTIC_PRESETS = {
-  default: SEMANTIC_DEFAULTS,
+  default: { ...SEMANTIC_DEFAULTS, details: DEFAULT_PRESET_DETAILS },
+  classic: CLASSIC_PALETTE,
   ocean: {
     light_mode: {
       accent: "#0ea5e9",

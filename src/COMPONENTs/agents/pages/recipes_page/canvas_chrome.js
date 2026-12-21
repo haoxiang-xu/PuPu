@@ -538,7 +538,7 @@ function DockedDetailPanel({
   const { t } = useTranslation();
   const platform = usePresentationPlatform();
   const liveWidth = `var(${DETAIL_WIDTH_VAR}, ${width}px)`;
-  const sidebarFallback = isDark ? "#151515" : "rgb(245, 245, 245)";
+  const sidebarFallback = isDark ? "#252527" : "#ebebee";
   const backgroundColor = resizing
     ? `var(--pupu-sidebar, ${sidebarFallback})`
     : `var(--pupu-sidebar-glass, ${sidebarFallback})`;

@@ -18,10 +18,12 @@ jest.mock("../../../BUILTIN_COMPONENTs/icon/icon", () => ({
    rendered TEXT, and an identity-key mock would leak i18n key NAMES (which
    themselves contain "tool", e.g. "toolkit.section_commands") into the DOM. */
 
-jest.mock("../components/toolkit_icon", () => ({
+/* The header's squircle app icon (#207) — stubbed so the test can read
+   which icon the page handed it. */
+jest.mock("../components/store_app_icon", () => ({
   __esModule: true,
-  ...jest.requireActual("../components/toolkit_icon"),
-  ToolkitIconFrame: ({ icon }) => (
+  ...jest.requireActual("../components/store_app_icon"),
+  default: ({ icon }) => (
     <span data-testid="icon" data-icon-name={icon?.name || ""} />
   ),
 }));
@@ -120,11 +122,11 @@ const renderPage = (props = {}) => {
 };
 
 describe("PluginDetailPage — install state pill", () => {
-  test("shows GET for a not-yet-installed plugin and calls onInstall on click", () => {
+  test("shows Get for a not-yet-installed plugin and calls onInstall on click", () => {
     const onInstall = jest.fn();
     renderPage({ entry: NOTION_ENTRY, onInstall, forceInstalled: false });
 
-    const pill = screen.getByText("GET");
+    const pill = screen.getByText("Get");
     fireEvent.click(pill);
 
     expect(onInstall).toHaveBeenCalledWith(
@@ -891,5 +893,45 @@ describe("PluginDetailPage — About Docs row", () => {
 
     expect(await screen.findByText("README ›")).toBeInTheDocument();
     expect(screen.queryByTestId("readme-markdown")).not.toBeInTheDocument();
+  });
+});
+
+/* #207: the App Store-style facts strip under the header shows only the
+   facts the entry really carries. */
+describe("PluginDetailPage — facts strip", () => {
+  test("shows trust, action count with ask-first note, and category for a builtin plugin", () => {
+    renderPage({ entry: PLAN_ENTRY, forceInstalled: true });
+    const strip = screen.getByTestId("store-info-strip");
+
+    expect(within(strip).getByText("Trust")).toBeInTheDocument();
+    expect(within(strip).getByText("Actions")).toBeInTheDocument();
+    expect(within(strip).getByText("2")).toBeInTheDocument();
+    expect(within(strip).getByText("1 ask first")).toBeInTheDocument();
+    /* A builtin carries no MCP transport and no licence: no cell for them. */
+    expect(within(strip).queryByText("Runs")).not.toBeInTheDocument();
+    expect(within(strip).queryByText("License")).not.toBeInTheDocument();
+  });
+
+  test("a remote MCP entry says Remote and names its host", () => {
+    const entry = {
+      ...NOTION_ENTRY,
+      mcp: { transport: "http", url: "https://mcp.notion.com/mcp" },
+      license: "MIT",
+    };
+    renderPage({ entry, forceInstalled: false });
+    const strip = screen.getByTestId("store-info-strip");
+
+    expect(within(strip).getByText("Remote")).toBeInTheDocument();
+    expect(within(strip).getByText("mcp.notion.com")).toBeInTheDocument();
+    expect(within(strip).getByText("MIT")).toBeInTheDocument();
+    expect(within(strip).queryByText(/ask first/)).not.toBeInTheDocument();
+  });
+
+  test("a stdio MCP entry runs on this computer", () => {
+    const entry = { ...NOTION_ENTRY, mcp: { transport: "stdio", command: "npx" } };
+    renderPage({ entry, forceInstalled: false });
+    expect(
+      within(screen.getByTestId("store-info-strip")).getByText("On this computer"),
+    ).toBeInTheDocument();
   });
 });

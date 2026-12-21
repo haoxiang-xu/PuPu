@@ -1161,7 +1161,11 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
 
     // The owner sees it, and is in it.
     const listed = ops.listRooms({ schema: SCHEMA }).rooms.find((r) => r.room_id === first.room.room_id);
-    expect(Object.keys(listed).sort()).toEqual(ROOM_KEYS);
+    // The owner's list adds only the owner's own unread (#606); the agent's
+    // room shape above stays without it.
+    expect(Object.keys(listed).sort()).toEqual(
+      [...ROOM_KEYS, "first_unread_seq", "unread_count"].sort(),
+    );
     const members = ops.listMembers({ schema: SCHEMA, room_id: first.room.room_id }).members;
     expect(members.filter((m) => m.role === "owner").map((m) => [m.member_id, m.display_name])).toEqual([
       [first.room.owner_member_id, "Haoxiang"],

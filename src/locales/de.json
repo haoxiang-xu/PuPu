@@ -18,7 +18,10 @@
     "theme_dark": "Dunkel",
     "theme_system": "System",
     "language": "Sprache",
-    "language_desc": "Anzeigesprache wählen"
+    "language_desc": "Anzeigesprache wählen",
+    "font": "Schrift",
+    "font_desc": "System folgt deinem Computer; die anderen sind PuPus frühere Schriften",
+    "font_system": "System"
   },
   "model_providers": {
     "api_key": "API-Schlüssel",
@@ -503,7 +506,9 @@
     "platform_system": "System (dieser Rechner)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Verbindungshilfe im neuen Chat ansehen",
+    "connect_guide_preview_desc": "Zeigt die Seite, die ein Nutzer ohne Modell in einem leeren neuen Chat sieht. Deine Modelle und Schlüssel bleiben unverändert."
   },
   "computer_use": {
     "section": "Computernutzung",
@@ -672,7 +677,21 @@
     "skill_inventory_stale": {
       "title": "Skills geändert",
       "description": "Die verfügbaren Skills wurden seit dem Öffnen dieses Chats aktualisiert. Die Liste wurde aktualisiert. Bitte senden Sie Ihre Nachricht erneut."
-    }
+    },
+    "message_actions": {
+      "show_raw": "Als Klartext anzeigen",
+      "show_formatted": "Formatiert anzeigen",
+      "edit": "Bearbeiten",
+      "resend": "Erneut senden",
+      "delete": "Löschen"
+    },
+    "connect_guide": {
+      "title": "Jedes Modell, ein Ort",
+      "body": "Führe eines mit Ollama auf diesem Computer aus, füge einen Schlüssel für Claude, OpenAI oder Gemini hinzu oder nutze das Claude Code oder Codex, das du schon hast.",
+      "action": "Modell verbinden",
+      "note": "API-Schlüssel werden auf diesem Computer gespeichert."
+    },
+    "hero_title": "Woran denkst du gerade?"
   },
   "toolkit": {
     "builtin_computer_name": "Computer",
@@ -820,8 +839,8 @@
     "installed_title": "Installiert",
     "installed_needs_attention": "Aufmerksamkeit erforderlich",
     "installed_no_matches": "Keine installierten Plugins entsprechen deiner Suche.",
-    "pill_get": "LADEN",
-    "pill_open": "ÖFFNEN",
+    "pill_get": "Laden",
+    "pill_open": "Öffnen",
     "section_commands": "Befehle",
     "section_status": "Status",
     "section_setup": "Einrichtung",
@@ -868,7 +887,36 @@
     "skillpack_err_fs": "Das Pack konnte nicht auf die Festplatte geschrieben werden.",
     "skillpack_err_generic": "Installation des Skill-Packs fehlgeschlagen. Versuche es erneut.",
     "skillpack_badge_verified": "SHA-256 verifiziert",
-    "skillpack_badge_reviewed": "Geprüft {date}"
+    "skillpack_badge_reviewed": "Geprüft {date}",
+    "store_categories": "Kategorien",
+    "store_add_your_own": "Eigene hinzufügen",
+    "store_custom_mcp_server": "Eigener MCP-Server",
+    "store_results": "Ergebnisse",
+    "store_results_for": "Ergebnisse für „{query}“",
+    "store_category_empty": "Hier ist noch nichts.",
+    "store_view": "Ansehen",
+    "store_collection_count": "{count} Plugins",
+    "store_cat_developer": "Entwicklung",
+    "store_cat_developer_blurb": "Code, Repositorys und die Werkzeuge drumherum.",
+    "store_cat_browser": "Browser",
+    "store_cat_browser_blurb": "Der Agent surft, liest und handelt im Web.",
+    "store_cat_productivity": "Produktivität",
+    "store_cat_productivity_blurb": "Notizen, Dokumente und die Apps, in denen du deine Arbeit planst.",
+    "store_cat_communication": "Kommunikation",
+    "store_cat_communication_blurb": "Chat- und Messaging-Apps.",
+    "store_cat_files": "Dateien",
+    "store_cat_files_blurb": "Dateien auf deinem Computer lesen und schreiben.",
+    "store_cat_memory": "Gedächtnis",
+    "store_cat_memory_blurb": "Der Agent merkt sich Dinge über Chats hinweg.",
+    "store_cat_skills": "Skills",
+    "store_cat_skills_blurb": "Anleitungen, die dem Agenten eine Aufgabe beibringen.",
+    "store_fact_trust": "Vertrauen",
+    "store_fact_runs": "Läuft",
+    "store_fact_remote": "Remote",
+    "store_fact_local": "Auf diesem Computer",
+    "store_fact_actions": "Aktionen",
+    "store_fact_ask_first": "{count} fragen zuerst",
+    "store_fact_license": "Lizenz"
   },
   "commands": {
     "btw": "Antwortet sofort, ohne die Aufgabe zu unterbrechen",
@@ -2856,8 +2904,7 @@
       "new_agent_body": "Ein Modell mit seinen Tools, Skills und seinem Gedächtnis.",
       "new_workflow_body": "Schritte, die der Reihe nach laufen und ihr Ergebnis weitergeben.",
       "workflows": "Workflows",
-      "kind_agent": "Agent",
-      "kind_workflow": "Workflow"
+      "create": "Erstellen"
     }
   },
   "rooms": {
@@ -3096,7 +3143,7 @@
     "guide": {
       "hero": {
         "title": "Hol die Agenten, die du schon nutzt",
-        "body": "Claude Code oder Codex, Desktop-App oder Terminal."
+        "body": "Einladung kopieren und in Claude Code oder Codex einfügen, App oder Terminal. Das war's."
       },
       "room": {
         "title": "Raum anlegen",

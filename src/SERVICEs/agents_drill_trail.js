@@ -67,6 +67,17 @@ export const clearAgentsDrillTrail = (owner) => {
   }, DRILL_TRAIL_RELEASE_MS);
 };
 
+/* Keeps whatever trail is up, for an editor that is reading the next graph
+   it will show (#620). That read can take longer than the hold above; the
+   breadcrumb then let the crumbs go and brought them straight back, which
+   read as a stutter on some switches and not others. The editor takes the
+   trail over, so its own clear (or its next trail) is what ends it. */
+export const holdAgentsDrillTrail = (owner) => {
+  if (!trail) return;
+  cancelPendingClear();
+  trail.owner = owner;
+};
+
 /* Drops any trail at once, with nothing held: for a test's clean start. */
 export const resetAgentsDrillTrail = () => {
   cancelPendingClear();
@@ -93,8 +104,10 @@ const signature = (segments) =>
 
 /* Publishes `segments` while the caller is mounted, and takes them back when
    it goes. `navigate(depth)` is read at click time, so a fresh callback on
-   every render does not republish anything. */
-export function usePublishAgentsDrillTrail(segments, navigate) {
+   every render does not republish anything. With `hold`, while the caller
+   has nothing to show yet, it keeps the trail that is up instead of taking
+   it away. */
+export function usePublishAgentsDrillTrail(segments, navigate, { hold = false } = {}) {
   const owner = useRef(null);
   if (owner.current === null) owner.current = {};
   const navigateRef = useRef(navigate);
@@ -106,14 +119,15 @@ export function usePublishAgentsDrillTrail(segments, navigate) {
     const me = owner.current;
     const list = segmentsRef.current;
     if (!Array.isArray(list) || list.length === 0) {
-      clearAgentsDrillTrail(me);
+      if (hold) holdAgentsDrillTrail(me);
+      else clearAgentsDrillTrail(me);
       return;
     }
     setAgentsDrillTrail(me, list, (depth) => {
       if (typeof navigateRef.current === "function") navigateRef.current(depth);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the segments' content
-  }, [key]);
+  }, [key, hold]);
   useEffect(() => {
     const me = owner.current;
     return () => clearAgentsDrillTrail(me);

@@ -18,7 +18,10 @@
     "theme_dark": "다크",
     "theme_system": "시스템 따르기",
     "language": "언어",
-    "language_desc": "표시 언어 선택"
+    "language_desc": "표시 언어 선택",
+    "font": "글꼴",
+    "font_desc": "시스템은 컴퓨터 설정을 따르고, 나머지는 PuPu의 이전 글꼴입니다",
+    "font_system": "시스템"
   },
   "model_providers": {
     "api_key": "API 키",
@@ -503,7 +506,9 @@
     "platform_system": "시스템(이 컴퓨터)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "새 채팅 모델 연결 안내 미리보기",
+    "connect_guide_preview_desc": "모델이 없는 사용자가 빈 새 채팅에서 보는 화면을 표시합니다. 모델과 키는 그대로 유지됩니다."
   },
   "computer_use": {
     "section": "컴퓨터 사용",
@@ -672,7 +677,21 @@
     "skill_inventory_stale": {
       "title": "스킬이 변경되었습니다",
       "description": "이 채팅을 연 후 사용 가능한 스킬이 변경되었습니다. 목록이 새로고침되었으니 메시지를 다시 보내 주세요."
-    }
+    },
+    "message_actions": {
+      "show_raw": "일반 텍스트로 보기",
+      "show_formatted": "서식 적용해 보기",
+      "edit": "편집",
+      "resend": "다시 보내기",
+      "delete": "삭제"
+    },
+    "connect_guide": {
+      "title": "모든 모델을 한곳에서",
+      "body": "Ollama로 이 컴퓨터에서 실행하거나, Claude·OpenAI·Gemini 키를 추가하거나, 이미 쓰고 있는 Claude Code나 Codex를 사용하세요.",
+      "action": "모델 연결",
+      "note": "API 키는 이 컴퓨터에 저장됩니다."
+    },
+    "hero_title": "무슨 생각을 하고 계신가요?"
   },
   "toolkit": {
     "builtin_computer_name": "컴퓨터",
@@ -868,7 +887,36 @@
     "skillpack_err_fs": "팩을 디스크에 쓸 수 없습니다.",
     "skillpack_err_generic": "스킬 팩 설치에 실패했습니다. 다시 시도하세요.",
     "skillpack_badge_verified": "SHA-256 검증됨",
-    "skillpack_badge_reviewed": "검토됨 {date}"
+    "skillpack_badge_reviewed": "검토됨 {date}",
+    "store_categories": "카테고리",
+    "store_add_your_own": "직접 추가",
+    "store_custom_mcp_server": "사용자 지정 MCP 서버",
+    "store_results": "결과",
+    "store_results_for": "“{query}” 검색 결과",
+    "store_category_empty": "아직 아무것도 없습니다.",
+    "store_view": "보기",
+    "store_collection_count": "플러그인 {count}개",
+    "store_cat_developer": "개발",
+    "store_cat_developer_blurb": "코드, 저장소 및 관련 도구.",
+    "store_cat_browser": "브라우저",
+    "store_cat_browser_blurb": "에이전트가 웹을 탐색하고 읽고 작업하게 합니다.",
+    "store_cat_productivity": "생산성",
+    "store_cat_productivity_blurb": "메모, 문서, 업무를 계획하는 앱.",
+    "store_cat_communication": "커뮤니케이션",
+    "store_cat_communication_blurb": "채팅 및 메시징 앱.",
+    "store_cat_files": "파일",
+    "store_cat_files_blurb": "이 컴퓨터의 파일을 읽고 씁니다.",
+    "store_cat_memory": "메모리",
+    "store_cat_memory_blurb": "에이전트가 여러 채팅에 걸쳐 기억하게 합니다.",
+    "store_cat_skills": "스킬",
+    "store_cat_skills_blurb": "에이전트에게 작업 방법을 알려 주는 지침.",
+    "store_fact_trust": "신뢰",
+    "store_fact_runs": "실행 위치",
+    "store_fact_remote": "원격",
+    "store_fact_local": "이 컴퓨터",
+    "store_fact_actions": "작업",
+    "store_fact_ask_first": "{count}개는 먼저 확인",
+    "store_fact_license": "라이선스"
   },
   "commands": {
     "btw": "지금 바로 답변(작업 중단 없음)",
@@ -2856,8 +2904,7 @@
       "new_agent_body": "도구, 스킬, 메모리를 갖춘 하나의 모델.",
       "new_workflow_body": "순서대로 실행되며 결과를 다음 단계로 넘기는 단계들.",
       "workflows": "워크플로",
-      "kind_agent": "에이전트",
-      "kind_workflow": "워크플로"
+      "create": "만들기"
     }
   },
   "rooms": {
@@ -3096,7 +3143,7 @@
     "guide": {
       "hero": {
         "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
-        "body": "Claude Code, Codex. 데스크톱 앱이든 터미널이든."
+        "body": "초대를 복사해 Claude Code나 Codex에 붙여 넣으면 끝. 앱이든 터미널이든."
       },
       "room": {
         "title": "방 만들기",

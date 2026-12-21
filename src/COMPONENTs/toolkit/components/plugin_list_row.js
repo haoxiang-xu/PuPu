@@ -1,22 +1,18 @@
 import { useContext } from "react";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
-import { ToolkitIconFrame } from "./toolkit_icon";
+import StoreAppIcon from "./store_app_icon";
+import { storeSecondary } from "./store_detail_header";
+import { storeBlue } from "./store_pill";
 
-/* PluginListRow — the settings-isomorphic list row shared by Installed,
-   Discover and Store (T3). Ground truth: mockup screen ③ (Installed
-   list), `.lrow`/`.lic`/`.lnm`/`.ldes`/`.cchip` blocks. 36px icon, name +
-   optional mono command chip, muted single-line description, and a
-   caller-supplied right slot (auto-enable SemiSwitch on Installed, an
-   UPDATE pill, or a Get/Open pill on Discover/Store) passed as
-   `children`. No divider between rows — sections (SettingsSection) provide
-   the visual grouping instead.
+/* PluginListRow — the list row the store's Installed page uses (#207,
+   Apple-style redesign). A 44px squircle app icon (StoreAppIcon), the name
+   with an optional command in the store's blue, one secondary line of
+   description, and a caller-supplied right slot (auto-enable switch,
+   update pill, Get/Open pill) passed as `children`. Clicks inside the
+   right slot never open the detail.
 
-   `commandFirst` (store-final, 2026-07-17): the Store page's Skills segment
-   puts the command chip BEFORE the name — "this view, you're picking a
-   command" — per mockup screen ② `.rnm` order, with a slightly larger chip
-   (11px/2px 7px vs the default 10px/1px 6px). Off by default; every other
-   caller (Installed, Discover, Store's All/Toolkits/MCP segments) keeps the
-   name-first order. */
+   `commandFirst` puts the command before the name, for rows where the
+   command is what the person is picking. Off by default. */
 const PluginListRow = ({
   icon,
   isDark = false,
@@ -27,25 +23,23 @@ const PluginListRow = ({
   fallbackColor,
   testId,
   commandFirst = false,
+  toolkitId,
+  firstParty = false,
   children,
 }) => {
   const { theme } = useContext(ConfigContext) || {};
   const fontFamily = theme?.font?.fontFamily || "Jost, sans-serif";
 
-  const nameColor = isDark ? "rgba(var(--pupu-text-rgb),0.88)" : "rgba(var(--pupu-text-rgb),0.85)";
-  const descColor = isDark ? "rgba(var(--pupu-text-rgb),0.38)" : "rgba(var(--pupu-text-rgb),0.40)";
-  const chipColor = isDark ? "#9aa8ff" : "#2563eb";
-  const chipBg = "rgba(124,140,248,0.10)";
+  const nameColor = "var(--pupu-text)";
+  const descColor = storeSecondary(isDark);
+  const chipColor = storeBlue(isDark);
 
   const commandChip = command && (
     <span
       style={{
         fontFamily: "ui-monospace, Menlo, monospace",
-        fontSize: commandFirst ? 11 : 10,
+        fontSize: 11,
         color: chipColor,
-        background: chipBg,
-        borderRadius: 5,
-        padding: commandFirst ? "2px 7px" : "1px 6px",
         flexShrink: 0,
       }}
     >
@@ -60,19 +54,18 @@ const PluginListRow = ({
       style={{
         display: "flex",
         alignItems: "center",
-        gap: 12,
-        padding: "11px 0",
+        gap: 14,
+        padding: "9px 0",
         cursor: onOpenDetail ? "pointer" : "default",
       }}
     >
-      <ToolkitIconFrame
+      <StoreAppIcon
+        size={44}
+        toolkitId={toolkitId}
+        firstParty={firstParty}
         icon={icon}
-        isDark={isDark}
-        size={36}
-        iconSize={18}
-        borderRadius={10}
-        fallbackColor={fallbackColor}
-        style={{ alignSelf: "flex-start", marginTop: 4 }}
+        name={name}
+        accent={fallbackColor}
       />
 
       <div style={{ flex: 1, minWidth: 0 }}>
@@ -80,8 +73,8 @@ const PluginListRow = ({
           {commandFirst && commandChip}
           <span
             style={{
-              fontSize: 12.5,
-              fontWeight: 500,
+              fontSize: 14.5,
+              fontWeight: 600,
               fontFamily,
               color: nameColor,
               overflow: "hidden",
@@ -96,10 +89,10 @@ const PluginListRow = ({
         {description && (
           <div
             style={{
-              fontSize: 11,
+              fontSize: 13,
               fontFamily,
               color: descColor,
-              marginTop: 1,
+              marginTop: 2,
               overflow: "hidden",
               textOverflow: "ellipsis",
               whiteSpace: "nowrap",
@@ -113,7 +106,7 @@ const PluginListRow = ({
       {children && (
         <div
           onClick={(event) => event.stopPropagation()}
-          style={{ flexShrink: 0, display: "flex", alignItems: "center", alignSelf: "flex-start", marginTop: 6, gap: 8 }}
+          style={{ flexShrink: 0, display: "flex", alignItems: "center", gap: 8 }}
         >
           {children}
         </div>
