@@ -1,4 +1,24 @@
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
+import { CHROME_BUTTON_RADIUS } from "../../agents/pages/recipes_page/canvas_chrome";
+import {
+  ACTION_BUTTON_SIZE,
+  ACTION_ICON_SIZE,
+} from "../../rooms/room_message_actions";
+
+/* #484: the bar read as two faint specks (14px icons at half opacity). It
+   now takes the room's message actions' size (28px buttons, 18px icons,
+   the chrome's button corner) in the secondary label colour, so a chat
+   message and a room message offer their actions at one scale. */
+const ACTION_COLOR = "var(--pupu-text-secondary)";
+const ACTION_PAD = (ACTION_BUTTON_SIZE - ACTION_ICON_SIZE) / 2;
+const ACTION_STYLE = {
+  color: ACTION_COLOR,
+  fontSize: ACTION_ICON_SIZE,
+  iconSize: ACTION_ICON_SIZE,
+  paddingVertical: ACTION_PAD,
+  paddingHorizontal: ACTION_PAD,
+  borderRadius: CHROME_BUTTON_RADIUS,
+};
 
 const MessageActionBar = ({
   showActionBar,
@@ -15,7 +35,6 @@ const MessageActionBar = ({
   message,
   canDeleteMessage,
   onDeleteMessage,
-  color,
   resendPresentation = null,
 }) => {
   if (!showActionBar) {
@@ -45,7 +64,7 @@ const MessageActionBar = ({
               previousMode === "markdown" ? "raw_text" : "markdown",
             )
           }
-          style={{ color, fontSize: 14, iconSize: 14, opacity: 0.5 }}
+          style={ACTION_STYLE}
         />
       )}
       {canEditMessage && (
@@ -53,7 +72,7 @@ const MessageActionBar = ({
           prefix_icon="edit_pen"
           disabled={disableActionButtons}
           onClick={handleStartEdit}
-          style={{ color, fontSize: 14, iconSize: 14, opacity: 0.5 }}
+          style={ACTION_STYLE}
         />
       )}
       {canResendMessage && (
@@ -62,12 +81,7 @@ const MessageActionBar = ({
           disabled={disableActionButtons || Boolean(resendPresentation)}
           onClick={() => onResendMessage(message)}
           title={resendPresentation?.phase || "Resend"}
-          style={{
-            color,
-            fontSize: 14,
-            iconSize: 14,
-            opacity: resendPresentation ? 1 : 0.5,
-          }}
+          style={ACTION_STYLE}
         />
       )}
       {canDeleteMessage && (
@@ -75,7 +89,7 @@ const MessageActionBar = ({
           prefix_icon="delete"
           disabled={disableActionButtons}
           onClick={() => onDeleteMessage(message)}
-          style={{ color, fontSize: 14, iconSize: 14, opacity: 0.5 }}
+          style={ACTION_STYLE}
         />
       )}
     </div>
