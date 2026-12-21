@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { ConfigContext, LocaleContext, NavigationContext } from "../../CONTAINERs/config/context";
 import RoomWorkspaceHost, { ChatSurface } from "./room_workspace_host";
 import { buildAgentExplorer } from "../side-menu/side_menu_teams_pane";
@@ -49,23 +49,16 @@ describe("Teams mode", () => {
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
   });
 
-  test("the guide's lines end as plain closed strokes: no dash is left once drawn", () => {
-    jest.useFakeTimers();
-    try {
-      renderHost("teams");
-      const dashed = () =>
-        screen.getAllByTestId("teams-guide-drawing").flatMap((svg) =>
-          // eslint-disable-next-line testing-library/no-node-access
-          Array.from(svg.querySelectorAll("path")).filter((path) => path.style.strokeDasharray),
-        );
-      expect(dashed().length).toBeGreaterThan(0);
-      act(() => {
-        jest.advanceTimersByTime(10000);
-      });
-      expect(dashed()).toEqual([]);
-    } finally {
-      jest.useRealTimers();
-    }
+  test("the guide is drawn in filled shapes only: no line drawings (#621)", () => {
+    renderHost("teams");
+    // eslint-disable-next-line testing-library/no-node-access
+    const shapes = Array.from(screen.getByTestId("teams-guide").querySelectorAll("svg *"));
+    expect(shapes.length).toBeGreaterThan(0);
+    const stroked = shapes.filter((el) => {
+      const stroke = el.getAttribute("stroke");
+      return (stroke && stroke !== "none") || el.getAttribute("fill") === "none";
+    });
+    expect(stroked).toEqual([]);
   });
 
   test("the chat surface hides in Teams and in the Agent Builder, and shows in chat", () => {
