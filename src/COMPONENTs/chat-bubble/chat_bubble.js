@@ -6,6 +6,7 @@ import AssistantMessageBody from "./components/assistant_message_body";
 import MessageActionBar from "./components/message_action_bar";
 import { useEditableMessage } from "./hooks/use_editable_message";
 import { mergePendingConfirmationTraceState } from "./pending_confirmation_trace_frames";
+import { userBubbleSurface } from "./user_bubble_style";
 import ArtifactSummarySections from "./artifact-summary/artifact_summary_sections";
 import { isMemoryV2TraceBundle } from "../../SERVICEs/runtime_events/memory_v2_trace_presenter";
 import { selectRunBundleUsage } from "../../SERVICEs/run_bundle_v1";
@@ -206,14 +207,7 @@ const ChatBubble = ({
             width: isUser && isEditing ? "100%" : undefined,
             padding: isUser ? (isEditing ? 0 : "10px 16px") : "0 2px",
             borderRadius: isUser ? (isEditing ? 0 : 16) : 0,
-            ...(isUser && !isEditing
-              ? {
-                  backgroundColor: "var(--pupu-surface)",
-                  boxShadow: isDark
-                    ? "none"
-                    : "0 1px 2px rgba(0,0,0,0.05), 0 4px 14px rgba(0,0,0,0.04)",
-                }
-              : {}),
+            ...(isUser && !isEditing ? userBubbleSurface(isDark) : {}),
             fontSize: 15,
             fontFamily: theme?.font?.paragraphFontFamily || "inherit",
             color: theme?.color || "#222",

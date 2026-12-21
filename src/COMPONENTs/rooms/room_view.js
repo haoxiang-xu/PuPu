@@ -49,6 +49,7 @@ import {
 import { clearMessageFocus, useMessageFocusRequest } from "../../SERVICEs/message_focus";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
+import { userBubbleSurface } from "../chat-bubble/user_bubble_style";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "../chat-messages/components/message_minimap";
 import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
@@ -301,7 +302,8 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         style={{
           padding: "9px 15px",
           borderRadius: DETAIL_RADIUS,
-          background: c.bubble,
+          /* The same card as the user's message in the main chat (#484). */
+          ...userBubbleSurface(c.isDark),
           color: c.text,
           minWidth: 0,
         }}
