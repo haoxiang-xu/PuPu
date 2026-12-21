@@ -21,6 +21,7 @@ import {
 } from "../../CONTAINERs/config/context";
 import ChatMessages from "../../COMPONENTs/chat-messages/chat_messages";
 import ChatInput from "../../COMPONENTs/chat-input/chat_input";
+import ConnectModelGuide, { shouldShowConnectGuide } from "./connect_model_guide";
 import { CONTEXT_WINDOW_PRESETS } from "../../COMPONENTs/chat-input/constants";
 import SecretCaptureModal from "./secret_capture_modal";
 import ModelChipRow from "./model_chip_row";
@@ -304,6 +305,9 @@ const ChatInterface = () => {
     reason: "",
   });
   const [modelCatalog, setModelCatalog] = useState(() => EMPTY_MODEL_CATALOG);
+  /* A catalog that was never read is not an empty one: the no-model guide
+     waits for the first answer (#622). */
+  const [modelCatalogRead, setModelCatalogRead] = useState(false);
   const [recipeOptions, setRecipeOptions] = useState([]);
   /* The stored Skeleton Agents this chat may run, as [{id, name}]. Read from
      the store, so what the list offers is what is SAVED — a draft open in the
@@ -721,6 +725,7 @@ const ChatInterface = () => {
     try {
       const normalized = await api.unchain.getModelCatalog();
       setModelCatalog(normalized);
+      setModelCatalogRead(true);
 
       if (
         !session.isCharacterChat &&
@@ -1131,6 +1136,20 @@ const ChatInterface = () => {
   }, [session.isCharacterChat, session.activeCharacterId, unchainStatus.ready]);
 
   const isEmpty = session.messages.length === 0;
+  /* Nothing can answer yet: the empty page shows the connect guide in place
+     of a composer (#622). */
+  const showConnectGuide =
+    isEmpty &&
+    shouldShowConnectGuide({
+      ready: unchainStatus.ready,
+      catalogRead: modelCatalogRead,
+      isCharacterChat: session.isCharacterChat,
+      catalog: modelCatalog,
+      configured: configuredProviders,
+      offline,
+      selectedModelId: session.selectedModelId,
+      savedAgentCount: Array.isArray(skeletonAgentOptions) ? skeletonAgentOptions.length : 0,
+    });
   const isDark = onThemeMode === "dark_mode";
   const contextCompositionBundle = useMemo(
     () => selectLatestContextCompositionBundle(session.messages),
@@ -1343,11 +1362,17 @@ const ChatInterface = () => {
                 gap: 0,
               }}
             >
-              <HeroHeadline isDark={isDark} />
+              {showConnectGuide ? (
+                <ConnectModelGuide isDark={isDark} font={theme?.font?.fontFamily} />
+              ) : (
+                <>
+                  <HeroHeadline isDark={isDark} />
 
-              <RiseIn delay="100ms" style={{ width: "100%", marginBottom: 14 }}>
-                <ChatInput {...sharedChatInputProps} />
-              </RiseIn>
+                  <RiseIn delay="100ms" style={{ width: "100%", marginBottom: 14 }}>
+                    <ChatInput {...sharedChatInputProps} />
+                  </RiseIn>
+                </>
+              )}
 
             {(() => {
               const providers = modelCatalog?.providers || {};

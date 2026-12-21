@@ -683,6 +683,12 @@
       "edit": "編集",
       "resend": "再送信",
       "delete": "削除"
+    },
+    "connect_guide": {
+      "title": "すべてのモデルを、ひとつの場所で",
+      "body": "Ollama でこのコンピュータ上で動かすか、Claude・OpenAI・Gemini のキーを追加するか、お使いの Claude Code や Codex をそのまま使えます。",
+      "action": "モデルを接続",
+      "note": "API キーはこのコンピュータに保存されます。"
     }
   },
   "toolkit": {

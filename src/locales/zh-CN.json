@@ -683,6 +683,12 @@
       "edit": "编辑",
       "resend": "重新发送",
       "delete": "删除"
+    },
+    "connect_guide": {
+      "title": "所有模型，一个入口",
+      "body": "用 Ollama 在这台电脑上运行，填入 Claude、OpenAI 或 Gemini 的密钥，或者直接用你已有的 Claude Code 或 Codex。",
+      "action": "连接模型",
+      "note": "API 密钥保存在这台电脑上。"
     }
   },
   "toolkit": {

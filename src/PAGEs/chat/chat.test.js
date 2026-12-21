@@ -1985,11 +1985,14 @@ describe("ChatInterface stop flow", () => {
   });
 
   test("disables send when no model is selected", async () => {
+    /* A model exists (Ollama) but none is selected: the composer stays and
+       refuses to send. With nothing at all to answer, the page shows the
+       connect guide instead (#622, below). */
     window.unchainAPI.getModelCatalog.mockResolvedValue({
       activeModel: null,
       providers: {
         openai: ["gpt-5"],
-        ollama: [],
+        ollama: ["llama3.2"],
         anthropic: [],
       },
       model_capabilities: {},
@@ -2012,6 +2015,26 @@ describe("ChatInterface stop flow", () => {
     fireEvent.click(screen.getByTestId("send-button"));
 
     expect(window.unchainAPI.startStreamV2).not.toHaveBeenCalled();
+  });
+
+  test("a new chat with nothing to answer shows the connect guide, not a composer (#622)", async () => {
+    window.unchainAPI.getModelCatalog.mockResolvedValue({
+      activeModel: null,
+      providers: {
+        openai: ["gpt-5"],
+        ollama: [],
+        anthropic: [],
+      },
+      model_capabilities: {},
+    });
+
+    renderChat();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("connect-model-guide")).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId("chat-input")).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect a model" })).toBeInTheDocument();
   });
 
   test("updates context window pressure when the Ollama selection changes", async () => {

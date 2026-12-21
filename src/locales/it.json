@@ -683,6 +683,12 @@
       "edit": "Modifica",
       "resend": "Invia di nuovo",
       "delete": "Elimina"
+    },
+    "connect_guide": {
+      "title": "Tutti i modelli, in un unico posto",
+      "body": "Eseguine uno su questo computer con Ollama, aggiungi una chiave per Claude, OpenAI o Gemini, oppure usa il Claude Code o Codex che hai già.",
+      "action": "Collega un modello",
+      "note": "Le chiavi API sono salvate su questo computer."
     }
   },
   "toolkit": {
