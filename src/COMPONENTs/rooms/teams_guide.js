@@ -89,20 +89,19 @@ const AppIcon = ({ app, size, radius, isDark }) => (
   </div>
 );
 
-/* The pointer, filled, resting on the button. */
-const Pointer = ({ isDark, style }) => (
+/* The macOS pointer resting on the button: a black arrow in a white rim
+   with a soft shadow, the same in light and dark, as on a Mac. Two filled
+   shapes, the rim under the arrow, so no stroke is drawn. */
+const Pointer = ({ style }) => (
   <svg
-    viewBox="0 0 16 22"
-    width={15}
-    height={21}
+    viewBox="0 0 17 24"
+    width={17}
+    height={24}
     aria-hidden="true"
-    style={{
-      position: "absolute",
-      filter: isDark ? "drop-shadow(0 1px 2px rgba(0,0,0,0.6))" : "drop-shadow(0 1px 1.5px rgba(0,0,0,0.35))",
-      ...style,
-    }}
+    style={{ position: "absolute", filter: "drop-shadow(0 1.5px 2px rgba(0,0,0,0.35))", ...style }}
   >
-    <path d="M1 1L1 18L5.4 14L8.4 20.6L11.4 19.2L8.5 12.8L14.4 12.6Z" fill={isDark ? "#ffffff" : "#1d1d1f"} />
+    <path d="M1 0.8V20.4L5.5 16.1L8.2 22.6L12.4 20.8L9.8 14.6H16Z" fill="#ffffff" />
+    <path d="M2.5 4.2V16.9L5.9 13.6L8.9 20.6L10.5 19.9L7.6 13.1H12.4Z" fill="#000000" />
   </svg>
 );
 
@@ -175,7 +174,7 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
           <Glyph name="invite" size={19} ink={solid("blue", isDark)} />
           {t("rooms.members.copy_invite")}
         </div>
-        <Pointer isDark={isDark} style={{ right: 10, bottom: -14 }} />
+        <Pointer style={{ right: 8, bottom: -16 }} />
       </div>
       <div style={{ position: "relative", color: isDark ? "rgba(235,235,245,0.45)" : "rgba(60,60,67,0.4)", ...settle(200) }}>
         <Glyph name="chevron" size={22} />
