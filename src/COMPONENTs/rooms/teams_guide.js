@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { REGION_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
-import GlassAppIcon from "../app-icon/glass_app_icon";
+import AppIcon from "../app-icon/app_icon";
 import { PILL, useRoomPalette } from "./room_atoms";
 
 /* Teams with no room open (#484, #621): a short guide in the Apple manner.
@@ -55,7 +55,7 @@ const Glyph = ({ name, size, ink }) => (
   </svg>
 );
 
-/* The agent apps people already use, as Liquid Glass app icons wearing the
+/* The agent apps people already use, as macOS-shaped app icons wearing the
    official marks: Claude's spark for Claude Code, OpenAI's blossom for Codex. */
 const AGENT_APPS = [
   { name: "Claude Code", icon: "claude" },
@@ -156,7 +156,7 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
         {AGENT_APPS.map((app) => (
           <div key={app.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
             <div style={{ position: "relative" }}>
-              <GlassAppIcon app={app.icon} size={68} isDark={isDark} />
+              <AppIcon app={app.icon} size={68} isDark={isDark} />
               {/* The invite, pasted in. */}
               <div
                 style={{

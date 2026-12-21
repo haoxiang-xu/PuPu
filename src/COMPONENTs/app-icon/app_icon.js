@@ -1,12 +1,11 @@
 import { useId } from "react";
 
-/* An app icon in the macOS Liquid Glass manner (#622, #621): the system's
-   continuous-curvature rounded square, a soft light-to-dark background, the
-   mark lifted on a faint shadow of its own colour, an edge highlight that
-   runs round the rim as if lit from within, and a soft shadow under the
-   whole. The shape is the app icon's own, not a UI corner tier. Every part
-   is a filled shape, so the no-line-drawing guards hold. Shared by the
-   Rooms guide and the New Chat connect guide, so the two read as one. */
+/* An app icon, flat (#622, #621): the macOS app icon's own rounded square
+   in one solid brand colour with the official mark on it, no gradient,
+   highlight or shadow. Where icons overlap, a cut-out ring in the page
+   colour parts them. The shape is the app icon's, not a UI corner tier.
+   Every part is a filled shape, so the no-line-drawing guards hold. Shared
+   by the Rooms guide and the New Chat connect guide, so the two read as one. */
 
 /* The official marks, as published in lobehub/icons (MIT), on a 24 box. */
 export const CLAUDE_MARK =
@@ -40,10 +39,11 @@ export const squirclePath = (x0, y0, size, n = SQUIRCLE_EXPONENT, steps = 128) =
   return `${d}Z`;
 };
 const BODY = squirclePath(0, 0, 100);
-/* The rim the edge light runs along: the body less a slightly smaller one. */
-const RIM = `${BODY}${squirclePath(1.4, 1.4, 97.2)}`;
-/* A wider band inside the rim, for the shade along the lower edge. */
-const EDGE = `${BODY}${squirclePath(3.2, 3.2, 93.6)}`;
+/* A hairline just inside the edge, so a white icon still has an edge. */
+const HAIRLINE = `${BODY}${squirclePath(0.5, 0.5, 99)}`;
+/* A cut-out ring in the page colour round the icon: where icons overlap,
+   it parts them without a shadow. */
+const CUTOUT = squirclePath(-3.5, -3.5, 107);
 
 /* Gemini's colour mark: a blue star washed with green, red and yellow. */
 const geminiMark = (id) => {
@@ -70,40 +70,17 @@ const geminiMark = (id) => {
   );
 };
 
-/* Each app: its background gradient (top, bottom), its mark, the colour of
-   the mark's own lift shadow, and whether the tile is dark. */
-export const GLASS_APPS = {
-  ollama: {
-    name: "Ollama",
-    background: ["#ffffff", "#e4e4ea"],
-    lift: "rgba(0,0,0,0.28)",
-    mark: () => <path d={OLLAMA_MARK} fill="#111113" fillRule="evenodd" />,
-  },
-  claude: {
-    name: "Claude",
-    background: ["#fdfbf6", "#ebe4d4"],
-    lift: "rgba(201,100,59,0.45)",
-    mark: () => <path d={CLAUDE_MARK} fill="#d97757" />,
-  },
-  openai: {
-    name: "OpenAI",
-    background: ["#44444a", "#0c0c0e"],
-    lift: "rgba(0,0,0,0.6)",
-    dark: true,
-    mark: () => <path d={OPENAI_MARK} fill="#ffffff" fillRule="evenodd" />,
-  },
-  gemini: {
-    name: "Gemini",
-    background: ["#ffffff", "#e4e4ea"],
-    lift: "rgba(49,134,255,0.4)",
-    mark: geminiMark,
-  },
+/* Each app: its tile colour and its official mark. */
+export const APP_ICONS = {
+  ollama: { name: "Ollama", fill: "#ffffff", mark: () => <path d={OLLAMA_MARK} fill="#111113" fillRule="evenodd" /> },
+  claude: { name: "Claude", fill: "#f4efe4", mark: () => <path d={CLAUDE_MARK} fill="#d97757" /> },
+  openai: { name: "OpenAI", fill: "#111113", mark: () => <path d={OPENAI_MARK} fill="#ffffff" fillRule="evenodd" /> },
+  gemini: { name: "Gemini", fill: "#ffffff", mark: geminiMark },
 };
 
-export default function GlassAppIcon({ app, size = 64, isDark = false, markScale = 0.56, style }) {
+export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, style }) {
   const id = useId().replace(/:/g, "");
-  const spec = typeof app === "string" ? GLASS_APPS[app] : app;
-  const [top, bottom] = spec.background;
+  const spec = typeof app === "string" ? APP_ICONS[app] : app;
   const markOffset = (100 - markScale * 100) / 2;
   return (
     <svg
@@ -111,51 +88,12 @@ export default function GlassAppIcon({ app, size = 64, isDark = false, markScale
       width={size}
       height={size}
       aria-hidden="true"
-      data-testid="glass-app-icon"
-      style={{
-        display: "block",
-        overflow: "visible",
-        filter: isDark
-          ? "drop-shadow(0 10px 18px rgba(0,0,0,0.5)) drop-shadow(0 2px 3px rgba(0,0,0,0.35))"
-          : "drop-shadow(0 10px 18px rgba(20,30,70,0.16)) drop-shadow(0 2px 3px rgba(20,30,70,0.12))",
-        ...style,
-      }}
+      data-testid="app-icon"
+      style={{ display: "block", overflow: "visible", ...style }}
     >
-      <defs>
-        <clipPath id={`${id}body`}>
-          <path d={BODY} />
-        </clipPath>
-        <linearGradient id={`${id}bg`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={top} />
-          <stop offset="1" stopColor={bottom} />
-        </linearGradient>
-        {/* Lit from within: a soft glow rising from the top of the glass. */}
-        <radialGradient id={`${id}glow`} cx="0.5" cy="0" r="0.85">
-          <stop offset="0" stopColor="#ffffff" stopOpacity={spec.dark ? 0.32 : 0.7} />
-          <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
-        </radialGradient>
-        {/* The edge highlight: bright on the upper left, a second catch of
-            light on the lower right, quiet between. */}
-        <linearGradient id={`${id}rim`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity={spec.dark ? 0.75 : 1} />
-          <stop offset="0.32" stopColor="#ffffff" stopOpacity={spec.dark ? 0.12 : 0.35} />
-          <stop offset="0.7" stopColor="#ffffff" stopOpacity={spec.dark ? 0.06 : 0.15} />
-          <stop offset="1" stopColor="#ffffff" stopOpacity={spec.dark ? 0.45 : 0.8} />
-        </linearGradient>
-        {/* The glass turning away at the lower edge: a faint shade that
-            gives the slab its thickness. */}
-        <linearGradient id={`${id}edge`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.45" stopColor="#000000" stopOpacity="0" />
-          <stop offset="1" stopColor="#000000" stopOpacity={spec.dark ? 0.5 : 0.12} />
-        </linearGradient>
-        <filter id={`${id}lift`} x="-20%" y="-20%" width="140%" height="150%">
-          <feDropShadow dx="0" dy="0.7" stdDeviation="0.7" floodColor={spec.lift} />
-        </filter>
-      </defs>
-      <g clipPath={`url(#${id}body)`}>
-        <rect x="0" y="0" width="100" height="100" fill={`url(#${id}bg)`} />
-        <rect x="0" y="0" width="100" height="62" fill={`url(#${id}glow)`} />
-      </g>
+      <path d={CUTOUT} style={{ fill: "var(--pupu-background)" }} />
+      <path d={BODY} fill={spec.fill} />
+      <path d={HAIRLINE} fill={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"} fillRule="evenodd" />
       <svg
         x={markOffset}
         y={markOffset}
@@ -164,17 +102,8 @@ export default function GlassAppIcon({ app, size = 64, isDark = false, markScale
         viewBox="0 0 24 24"
         overflow="visible"
       >
-        <g filter={`url(#${id}lift)`}>{spec.mark(id)}</g>
+        {spec.mark(id)}
       </svg>
-      <path d={EDGE} fill={`url(#${id}edge)`} fillRule="evenodd" />
-      <path d={RIM} fill={`url(#${id}rim)`} fillRule="evenodd" />
-      {/* A hairline at the very edge, so a white icon still has an edge on a
-          light page. */}
-      <path
-        d={`${BODY}${squirclePath(0.45, 0.45, 99.1)}`}
-        fill={isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.07)"}
-        fillRule="evenodd"
-      />
     </svg>
   );
 }

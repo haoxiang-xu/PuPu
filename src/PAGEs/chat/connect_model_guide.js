@@ -3,16 +3,17 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { REGION_RADIUS } from "../../COMPONENTs/agents/pages/recipes_page/detail_panel/panel_style";
 import { Glow, Pointer } from "../../COMPONENTs/rooms/teams_guide";
-import GlassAppIcon from "../../COMPONENTs/app-icon/glass_app_icon";
+import AppIcon from "../../COMPONENTs/app-icon/app_icon";
 import { dispatchOpenModelProviders } from "../../SERVICEs/open_model_providers";
 
 /* New Chat with no model to talk to (#622, #484): the page says one thing,
    that every model can be used here, and offers one button instead of a
    composer nothing could answer. Ollama, Claude, OpenAI and Gemini appear
-   as Liquid Glass app icons with their official marks, scattered together
+   as flat app icons with their official marks, scattered together
    as one picture on a soft glow of system colours, in the manner of the
    Rooms guide (#621). Every shape is filled; the words carry the meaning for
-   assistive tech. Corners come from the shared tiers only. */
+   assistive tech. UI corners come from the shared tiers; the app icons keep
+   the macOS app icon shape. */
 
 const CLI_ENGINES = ["codex", "claude"];
 const hasModels = (list) => Array.isArray(list) && list.length > 0;
@@ -75,7 +76,7 @@ const gradient = (name, isDark) => {
   return `linear-gradient(180deg, ${top} 0%, ${base} 100%)`;
 };
 
-/* The four kinds of model, as Liquid Glass app icons, scattered into one
+/* The four kinds of model, as flat app icons, scattered into one
    overlapping cluster: sizes, places and tilts all differ, as icons tossed
    together rather than set in a row. Positions are in a 300 x 196 box. */
 export const CONNECT_GUIDE_PROVIDERS = [
@@ -120,7 +121,7 @@ const ConnectPicture = ({ isDark, shown, reduced }) => (
               : `opacity 480ms ease ${80 + i * 70}ms, transform 720ms cubic-bezier(0.2, 0.8, 0.2, 1) ${80 + i * 70}ms`,
           }}
         >
-          <GlassAppIcon app={p.id} size={p.size} isDark={isDark} />
+          <AppIcon app={p.id} size={p.size} isDark={isDark} />
         </div>
       ))}
     </div>
