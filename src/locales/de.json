@@ -690,7 +690,8 @@
       "body": "Führe eines mit Ollama auf diesem Computer aus, füge einen Schlüssel für Claude, OpenAI oder Gemini hinzu oder nutze das Claude Code oder Codex, das du schon hast.",
       "action": "Modell verbinden",
       "note": "API-Schlüssel werden auf diesem Computer gespeichert."
-    }
+    },
+    "hero_title": "Woran denkst du gerade?"
   },
   "toolkit": {
     "builtin_computer_name": "Computer",

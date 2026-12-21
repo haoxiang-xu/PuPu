@@ -690,7 +690,8 @@
       "body": "Lancez-en un sur cet ordinateur avec Ollama, ajoutez une clé Claude, OpenAI ou Gemini, ou utilisez le Claude Code ou Codex que vous avez déjà.",
       "action": "Connecter un modèle",
       "note": "Les clés API sont stockées sur cet ordinateur."
-    }
+    },
+    "hero_title": "À quoi pensez-vous ?"
   },
   "toolkit": {
     "builtin_computer_name": "Ordinateur",

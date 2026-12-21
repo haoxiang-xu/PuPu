@@ -690,7 +690,8 @@
       "body": "Ollama でこのコンピュータ上で動かすか、Claude・OpenAI・Gemini のキーを追加するか、お使いの Claude Code や Codex をそのまま使えます。",
       "action": "モデルを接続",
       "note": "API キーはこのコンピュータに保存されます。"
-    }
+    },
+    "hero_title": "何について話しましょう？"
   },
   "toolkit": {
     "builtin_computer_name": "コンピュータ",

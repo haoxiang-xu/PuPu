@@ -88,6 +88,24 @@ export const CONNECT_GUIDE_PROVIDERS = [
 const CLUSTER = { width: 300, height: 196 };
 
 /* The picture: every kind of model, together in one place. */
+/* The everyday New Chat page (#625): the same three system-colour washes,
+   laid low and wide so they sit under the composer. Absolute and
+   unstacked: the column it lives in is position: relative with no
+   z-index, and every sibling after it is positioned, so they paint over
+   it in DOM order without opening a new stacking context for the
+   composer's own popovers. */
+export const ComposerGlow = ({ isDark }) => (
+  <div
+    aria-hidden="true"
+    data-testid="composer-glow"
+    style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+  >
+    <Glow color={solid("blue", isDark)} left="22%" top="58%" size={300} opacity={isDark ? 0.36 : 0.24} />
+    <Glow color={solid("purple", isDark)} left="52%" top="62%" size={280} opacity={isDark ? 0.32 : 0.2} />
+    <Glow color={solid("orange", isDark)} left="80%" top="56%" size={260} opacity={isDark ? 0.28 : 0.2} />
+  </div>
+);
+
 const ConnectPicture = ({ isDark, shown, reduced }) => (
   <div
     data-testid="connect-guide-picture"

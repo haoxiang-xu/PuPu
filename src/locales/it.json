@@ -690,7 +690,8 @@
       "body": "Eseguine uno su questo computer con Ollama, aggiungi una chiave per Claude, OpenAI o Gemini, oppure usa il Claude Code o Codex che hai già.",
       "action": "Collega un modello",
       "note": "Le chiavi API sono salvate su questo computer."
-    }
+    },
+    "hero_title": "Cosa hai in mente?"
   },
   "toolkit": {
     "builtin_computer_name": "Computer",

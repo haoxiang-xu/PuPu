@@ -78,7 +78,7 @@ export const APP_ICONS = {
   gemini: { name: "Gemini", fill: "#ffffff", mark: geminiMark },
 };
 
-export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, style }) {
+export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, cutout = true, style }) {
   const id = useId().replace(/:/g, "");
   const spec = typeof app === "string" ? APP_ICONS[app] : app;
   const markOffset = (100 - markScale * 100) / 2;
@@ -89,9 +89,10 @@ export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.
       height={size}
       aria-hidden="true"
       data-testid="app-icon"
+      data-app={app}
       style={{ display: "block", overflow: "visible", ...style }}
     >
-      <path d={CUTOUT} style={{ fill: "var(--pupu-background)" }} />
+      {cutout && <path d={CUTOUT} style={{ fill: "var(--pupu-background)" }} />}
       <path d={BODY} fill={spec.fill} />
       <path d={HAIRLINE} fill={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"} fillRule="evenodd" />
       <svg

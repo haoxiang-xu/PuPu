@@ -2038,6 +2038,35 @@ describe("ChatInterface stop flow", () => {
     expect(screen.getByRole("button", { name: "Connect a model" })).toBeInTheDocument();
   });
 
+  test("the everyday New Chat page wears the Apple-style dress (#625)", async () => {
+    window.unchainAPI.getModelCatalog.mockResolvedValue({
+      activeModel: null,
+      providers: {
+        openai: [],
+        ollama: ["llama3.2"],
+        anthropic: [],
+      },
+      model_capabilities: {},
+    });
+
+    renderChat();
+
+    await waitFor(() => {
+      expect(screen.getByText("llama3.2")).toBeInTheDocument();
+    });
+    /* One still line, not a typewriter. */
+    expect(screen.getByTestId("new-chat-headline")).toHaveTextContent("What's on your mind?");
+    /* The washes sit behind the composer, which is still there. */
+    expect(screen.getByTestId("composer-glow")).toBeInTheDocument();
+    expect(screen.getByTestId("chat-input")).toBeInTheDocument();
+    /* The model chip wears the flat Ollama app icon, with no cutout ring. */
+    const chip = screen.getByText("llama3.2").closest("button");
+    const icon = chip.querySelector('[data-testid="app-icon"]');
+    expect(icon).not.toBeNull();
+    expect(icon.getAttribute("data-app")).toBe("ollama");
+    expect(icon.querySelectorAll('path[style*="--pupu-background"]')).toHaveLength(0);
+  });
+
   test("the Developer preview shows the connect guide while a model is connected (#622)", async () => {
     const previousEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = "development";

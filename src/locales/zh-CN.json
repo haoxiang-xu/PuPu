@@ -690,7 +690,8 @@
       "body": "用 Ollama 在这台电脑上运行，填入 Claude、OpenAI 或 Gemini 的密钥，或者直接用你已有的 Claude Code 或 Codex。",
       "action": "连接模型",
       "note": "API 密钥保存在这台电脑上。"
-    }
+    },
+    "hero_title": "今天想聊点什么？"
   },
   "toolkit": {
     "builtin_computer_name": "电脑",
