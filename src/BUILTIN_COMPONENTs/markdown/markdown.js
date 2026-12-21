@@ -313,11 +313,11 @@ const Markdown = ({
         width: 100%;
         border-collapse: separate;
         border-spacing: 0;
-        border: 1px solid ${table.borderColor || "#E0E0E0"};
+        border: ${table.frameBorder || `1px solid ${table.borderColor || "#E0E0E0"}`};
         border-radius: 12px;
         overflow: hidden;
         background: ${table.backgroundColor || "transparent"};
-        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+        box-shadow: ${table.shadow || "0 1px 2px rgba(0,0,0,0.04)"};
         margin: ${table.margin || "0 0 0.85em 0"};
       }
       [data-markdown-sid="__SID__"] th,
