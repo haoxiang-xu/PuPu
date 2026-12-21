@@ -288,9 +288,9 @@ const parseOperations = (raw) => {
 /* A file uploaded but never sent is removed after this long (#588). */
 const STAGED_FILE_TTL_MS = 24 * 60 * 60 * 1000;
 
-/* Wake recipes (#601, BC-01): what an agent may register, closed. Only
-   Claude Code for now; its session ids are UUIDs. */
-const WAKE_KINDS = Object.freeze(["claude-code"]);
+/* Wake recipes (#601, BC-01): what an agent may register, closed. Claude
+   Code session ids and Codex thread ids (#630) are both UUIDs. */
+const WAKE_KINDS = Object.freeze(["claude-code", "codex"]);
 const WAKE_SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const WAKE_CWD_MAX_BYTES = 1024;
 
@@ -2589,7 +2589,7 @@ const createRoomStore = ({
     v.closedObject(input, "wake recipe", ["kind", "session_id", "cwd"], ["kind", "session_id", "cwd"]);
     v.oneOf(input.kind, "kind", WAKE_KINDS);
     if (typeof input.session_id !== "string" || !WAKE_SESSION_ID.test(input.session_id)) {
-      throw invalid("invalid_field", "session_id must be a Claude Code session id (a lowercase UUID)");
+      throw invalid("invalid_field", "session_id must be a Claude Code session id or a Codex thread id (a lowercase UUID)");
     }
     const cwd = input.cwd;
     if (

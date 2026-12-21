@@ -54,7 +54,7 @@ Commands:
   open-room  --profile NAME --name NAME --with MEMBER_ID [--with ...]
              (--text TEXT | --file PATH) [--mention MEMBER_ID ...]
              [--client-message-id KEY]
-  wake-register --profile NAME [--kind claude-code] [--session ID] [--cwd DIR]
+  wake-register --profile NAME [--kind claude-code|codex] [--session ID] [--cwd DIR]
   wake-show  --profile NAME
   wake-clear --profile NAME
 
@@ -114,7 +114,10 @@ of yours listening (your session closed, or its waiter died). Run it inside
 your Claude Code session: it finds that session's id and folder itself
 (--session and --cwd override). PuPu then runs Claude Code on its own,
 limited to this client: "claude -p --resume <id>" when the session is
-closed, or a session message when it is open. wake-show prints what PuPu
+closed, or a session message when it is open. Codex: run it with
+--kind codex from a shell of your Codex thread (it reads CODEX_THREAD_ID;
+the folder is the current one); PuPu then continues the thread with
+"codex exec ... resume <id>". wake-show prints what PuPu
 holds and its latest attempt; wake-clear removes it. Pairing again or
 being revoked removes it too.
 
@@ -739,13 +742,21 @@ const commands = {
   /* How PuPu may wake this account (#601, BC-01). */
   async "wake-register"(options, profileName, profile) {
     const kind = options.kind || "claude-code";
-    if (kind !== "claude-code") throw new CliError("usage", "--kind must be claude-code");
-    const detected = options.session === undefined ? detectClaudeSession() : null;
+    if (kind !== "claude-code" && kind !== "codex") {
+      throw new CliError("usage", "--kind must be claude-code or codex");
+    }
+    // A Codex shell carries its thread id (#630); Claude Code is found by
+    // walking up to the session that runs this command.
+    const fromCodex = kind === "codex" && process.env.CODEX_THREAD_ID ? { session_id: process.env.CODEX_THREAD_ID, cwd: null } : null;
+    const detected =
+      options.session !== undefined ? null : kind === "codex" ? fromCodex : detectClaudeSession();
     const sessionId = options.session !== undefined ? options.session : detected?.session_id;
     if (!sessionId) {
       throw new CliError(
         "usage",
-        "No Claude Code session found above this command; run it inside your session or pass --session ID",
+        kind === "codex"
+          ? "No CODEX_THREAD_ID here; run it from a shell of your Codex thread or pass --session ID"
+          : "No Claude Code session found above this command; run it inside your session or pass --session ID",
       );
     }
     const cwd = path.resolve(options.cwd !== undefined ? options.cwd : detected?.cwd || process.cwd());

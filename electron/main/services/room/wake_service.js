@@ -16,6 +16,11 @@
 // argv: nothing an agent or a room message wrote is run as a command. The
 // `claude` used is one PuPu finds itself.
 //
+// A Codex agent (#630) registers its thread instead; PuPu continues it with
+// `codex exec ... resume <id> -` in its folder, sandboxed to that folder
+// with network on (it must reach the Bridge on 127.0.0.1). Codex has no
+// one-command allowlist: the text tells it to run only the client.
+//
 // An @ counts as answered once the seat acked past it or a read handed it
 // the message (its waiter got it, or it is working on it). When PuPu gives
 // up on an @, it says so in the room (#629): one `mention.unanswered` for
@@ -50,6 +55,10 @@ const DROPPED_ENV = [
   "CLAUDECODE",
   "CLAUDE_CODE_ENTRYPOINT",
   "CLAUDE_CODE_SSE_PORT",
+  "CODEX_THREAD_ID",
+  "CODEX_SESSION_ID",
+  "CODEX_SANDBOX",
+  "CODEX_SANDBOX_NETWORK_DISABLED",
 ];
 
 const isExecutableFile = (fs, file) => {
@@ -92,6 +101,35 @@ const findClaudeBinary = ({ fs = nodeFs, path = nodePath, home = nodeOs.homedir(
     "/opt/homebrew/bin/claude",
     "/usr/local/bin/claude",
   );
+  return candidates.find((file) => isExecutableFile(fs, file)) || null;
+};
+
+/* The Codex PuPu may run (#630): the copy inside the desktop app first
+   (ChatGPT.app on the owner's Mac, 2026-12), then the standalone install
+   and the usual CLI places. */
+const findCodexBinary = ({
+  fs = nodeFs,
+  path = nodePath,
+  home = nodeOs.homedir(),
+  applications = ["/Applications", nodePath.join(nodeOs.homedir(), "Applications")],
+} = {}) => {
+  const candidates = [];
+  for (const root of applications) {
+    for (const app of ["ChatGPT.app", "Codex.app"]) {
+      candidates.push(path.join(root, app, "Contents", "Resources", "codex-cli", "bin", "codex"));
+    }
+  }
+  candidates.push(path.join(home, ".local", "bin", "codex"));
+  const releases = path.join(home, ".codex", "packages", "standalone", "releases");
+  let names = [];
+  try {
+    names = fs.readdirSync(releases);
+  } catch (_error) {
+    names = [];
+  }
+  names.sort((a, b) => (versionKey(a) < versionKey(b) ? 1 : -1));
+  for (const name of names) candidates.push(path.join(releases, name, "bin", "codex"));
+  candidates.push("/opt/homebrew/bin/codex", "/usr/local/bin/codex");
   return candidates.find((file) => isExecutableFile(fs, file)) || null;
 };
 
@@ -147,6 +185,7 @@ const createWakeService = ({
   path = nodePath,
   spawn = childProcess.spawn,
   findClaude = () => findClaudeBinary({ fs, path }),
+  findCodex = () => findCodexBinary({ fs, path }),
   sessionRunning = (id) => claudeSessionRunning(id, { fs, path }),
   now = () => Date.now(),
   schedule = (fn, ms) => setTimeout(fn, ms),
@@ -240,19 +279,23 @@ const createWakeService = ({
 
   /* A headless run may run the client and nothing else, so the text says
      exactly how: the one command form its allowed rules match. */
-  const headlessRules = () =>
-    "This run may run ONE kind of command, the room client, written exactly as " +
-    `node "${referenceClientPath()}" <command> --profile <your profile> ...: one command per ` +
-    "call, no cd, no &&, no pipes, no other program; anything else is refused. It ends when " +
-    "you finish, so ignore \"Re-arm the waiter\" above: do not start a waiter, and do not " +
-    "change files.";
+  const headlessRules = (kind) =>
+    (kind === "codex"
+      ? "Run only ONE kind of command in this run, the room client, written as " +
+        `node "${referenceClientPath()}" <command> --profile <your profile> ...: one command per ` +
+        "call, no other program. "
+      : "This run may run ONE kind of command, the room client, written exactly as " +
+        `node "${referenceClientPath()}" <command> --profile <your profile> ...: one command per ` +
+        "call, no cd, no &&, no pipes, no other program; anything else is refused. ") +
+    "It ends when you finish, so ignore \"Re-arm the waiter\" above: do not start a " +
+    "waiter, and do not change files.";
 
-  const wakeText = (tier, items) => {
+  const wakeText = (tier, items, kind = "claude-code") => {
     const why = {
       resume:
         "PuPu started this run: you were @ed and your session was closed, so no waiter was " +
         "listening. Answer each message below in its room (react, reply, ack); do nothing else. " +
-        headlessRules(),
+        headlessRules(kind),
       peer:
         "PuPu woke you with this session message: you were @ed and your waiter was not " +
         "listening. Answer as the skill says, then re-arm the waiter.",
@@ -260,7 +303,7 @@ const createWakeService = ({
         "PuPu started this run from a copy of your session: you were @ed, your waiter was not " +
         "listening and your session did not answer. Answer each message below in its room " +
         "(react, reply, ack); do nothing else. " +
-        headlessRules(),
+        headlessRules(kind),
     }[tier];
     return [WAKE_RULES, why, ...items.slice(0, MESSAGES_PER_WAKE).map(messageLine)].join("\n");
   };
@@ -270,7 +313,26 @@ const createWakeService = ({
     return [`Bash(node ${client}:*)`, `Bash(node "${client}":*)`];
   };
 
+  /* Measured on the owner's Mac (codex 0.179): the sandbox options go before
+     `resume`, which takes none of its own; `-` reads the prompt from stdin. */
+  const codexArgs = (recipe) => [
+    "exec",
+    "--skip-git-repo-check",
+    "-s",
+    "workspace-write",
+    "-c",
+    "sandbox_workspace_write.network_access=true",
+    "-c",
+    "approval_policy=never",
+    "-c",
+    "model_reasoning_effort=low",
+    "resume",
+    recipe.session_id,
+    "-",
+  ];
+
   const argsFor = (tier, recipe) => {
+    if (recipe.kind === "codex") return codexArgs(recipe);
     if (tier === "peer") {
       return ["-p", "--model", "haiku", "--permission-mode", "dontAsk", "--allowedTools", "ListAgents,SendMessage"];
     }
@@ -344,7 +406,7 @@ const createWakeService = ({
   const attempt = async (agentId, recipe, items, tier, binary, target = null) => {
     const first = items[0];
     const base = { at: now(), room_id: first.room_id, seq: first.seq, tier };
-    const outcome = await run(binary, tier, recipe, wakeText(tier, items), target);
+    const outcome = await run(binary, tier, recipe, wakeText(tier, items, recipe.kind), target);
     let ok = outcome.exit_code === 0;
     if (ok && tier === "peer") {
       const lines = String(outcome.tail || "").trim().split(/\r?\n/);
@@ -370,7 +432,7 @@ const createWakeService = ({
       record(agentId, { ...base, tier: null, result: "cwd_missing" });
       return report(items.filter(isOwed), "cwd_missing");
     }
-    const binary = findClaude();
+    const binary = recipe.kind === "codex" ? findCodex() : findClaude();
     if (!binary) {
       record(agentId, { ...base, tier: null, result: "no_binary" });
       return report(items.filter(isOwed), "no_binary");
@@ -380,7 +442,8 @@ const createWakeService = ({
       if (!state.running || isListening(agentId)) return;
       report(items.filter(isOwed), ok ? "no_answer" : "failed");
     };
-    const target = sessionRunning(recipe.session_id);
+    // Codex: one tier, the thread continued headless.
+    const target = recipe.kind === "codex" ? null : sessionRunning(recipe.session_id);
     if (!target) {
       settle(await attempt(agentId, recipe, items, "resume", binary));
       return undefined;
@@ -522,6 +585,7 @@ const createWakeService = ({
 module.exports = {
   createWakeService,
   findClaudeBinary,
+  findCodexBinary,
   claudeSessionRunning,
   WAKE_DEFAULTS: DEFAULTS,
 };

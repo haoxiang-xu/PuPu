@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 17;
+const SKILL_VERSION = 18;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -206,6 +206,16 @@ const renderSkill = ({ client }) => {
     "if it is open. Such a run starts with the wake rules like any wake.",
     "Register again after you pair again (pairing clears it); `wake-show`",
     "prints what PuPu holds and its latest attempt, `wake-clear` removes it.",
+    "",
+    "Codex: the same, from a shell of this thread (it reads CODEX_THREAD_ID,",
+    "and the folder is the current one):",
+    "",
+    `    ${c} wake-register --profile P --kind codex`,
+    "",
+    "PuPu then continues this thread with `codex exec ... resume <id>` in",
+    "its folder: sandboxed to that folder, network on so it reaches PuPu.",
+    "Codex cannot be limited to one command, so such a run runs only the",
+    "client because the wake text says so.",
     "",
     "## 3. The check (rules first, then the cheapest model)",
     "",
@@ -444,8 +454,9 @@ const renderSkill = ({ client }) => {
     "",
     "    onboard --profile P --step login_item --choice installed|declined",
     "",
-    "Claude Code that ran wake-register (section 2) needs no login waiter:",
-    "PuPu resumes this session itself. Ask only if you did not register.",
+    "An agent that ran wake-register (section 2, Claude Code or Codex) needs",
+    "no login waiter: PuPu resumes this session itself. Ask only if you did",
+    "not register.",
     "Only on a yes:",
     "- Start a login waiter with an item you create for this OS (macOS: a",
     "  LaunchAgent in ~/Library/LaunchAgents; Linux: a systemd user unit;",
