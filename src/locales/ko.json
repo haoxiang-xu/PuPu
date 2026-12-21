@@ -18,7 +18,11 @@
     "theme_dark": "다크",
     "theme_system": "시스템 따르기",
     "language": "언어",
-    "language_desc": "표시 언어 선택"
+    "language_desc": "표시 언어 선택",
+    "font": "글꼴",
+    "font_desc": "시스템은 컴퓨터 설정을 따르고, 나머지는 PuPu의 이전 글꼴입니다",
+    "font_system": "시스템",
+    "font_classic": "클래식(언어별)"
   },
   "model_providers": {
     "api_key": "API 키",

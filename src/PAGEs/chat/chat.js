@@ -244,13 +244,13 @@ const HeroHeadline = ({ isDark }) => {
           ? "none"
           : "heroRise 0.5s cubic-bezier(0.22,1,0.36,1) both",
         animationDelay: heroSettled ? undefined : "55ms",
-        fontSize: 22,
-        fontWeight: 600,
-        letterSpacing: "-0.3px",
-        color: isDark ? "rgba(255,255,255,0.82)" : "rgba(0,0,0,0.78)",
+        fontSize: 30,
+        fontWeight: 700,
+        letterSpacing: "-0.022em",
+        color: "var(--pupu-text)",
         marginBottom: 28,
         textAlign: "center",
-        fontFamily: "HackNerdFont",
+        fontFamily: "var(--pupu-title-font-family)",
       }}
     >
       {heroText}
@@ -262,9 +262,7 @@ const HeroHeadline = ({ isDark }) => {
           marginLeft: "3px",
           verticalAlign: "text-bottom",
           borderRadius: "1px",
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.72)"
-            : "rgba(0,0,0,0.62)",
+          backgroundColor: "var(--pupu-accent)",
           opacity: heroCursor ? 1 : 0,
           transition: "opacity 0.08s",
         }}

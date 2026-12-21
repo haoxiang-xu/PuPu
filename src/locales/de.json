@@ -18,7 +18,11 @@
     "theme_dark": "Dunkel",
     "theme_system": "System",
     "language": "Sprache",
-    "language_desc": "Anzeigesprache wählen"
+    "language_desc": "Anzeigesprache wählen",
+    "font": "Schrift",
+    "font_desc": "System folgt deinem Computer; die anderen sind PuPus frühere Schriften",
+    "font_system": "System",
+    "font_classic": "Klassisch (je Sprache)"
   },
   "model_providers": {
     "api_key": "API-Schlüssel",
