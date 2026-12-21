@@ -1,4 +1,4 @@
-import { Children, Fragment, useCallback, useEffect, useState } from "react";
+import { Children, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { REGION_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
@@ -17,6 +17,8 @@ import {
 import { onboardingChecks, protocolOf } from "./room_transcript";
 import { FacePicker, SmallButton, checkLabel } from "./room_members_popover";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
+import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 
 /**
  * AgentPane — one paired agent's contact page (#556 BC-009), in the Model
@@ -26,8 +28,9 @@ import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
  *
  * Laid out as inset groups, the way iOS Settings draws them: each section
  * is a rounded panel on its own fill, rows inside split by an inset
- * hairline, a small caption above and a note below. Top to bottom: who it
- * is; how it stands (connection, room rules, auto-start); its setup,
+ * hairline, a small caption above and a note below. Top to bottom: its
+ * name and who it is, each with a pencil that edits it in place (#484), so
+ * renaming or a new face does not mean scrolling to the end; how it stands (connection, room rules, auto-start); its setup,
  * checked step by step (PuPu's own checks and the agent's reports told
  * apart); the rooms it sits in, with adding to another as the group's last
  * row; a merge offer for a twin account; the face and the update invite;
@@ -155,15 +158,94 @@ const ActionRow = ({ icon, label, value, onClick, disabled, danger, tint, testId
   );
 };
 
+/* The pencil beside the name: quiet until pointed at. */
+const EditButton = ({ label, onClick, testId }) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        width: 26,
+        height: 26,
+        flexShrink: 0,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 0,
+        border: "none",
+        borderRadius: CONTROL_RADIUS,
+        background: hover ? "var(--pupu-overlay-hover)" : "transparent",
+        cursor: "pointer",
+      }}
+    >
+      <Icon src="edit_pen" style={{ width: 15, height: 15 }} color={hover ? c.text : c.muted} />
+    </button>
+  );
+};
+
+/* The face, pressable, with a small pencil on its corner: the way a
+   contact's photo says it can be changed. */
+const FaceButton = ({ face, label, expanded, onClick }) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid="agent-face-edit"
+      aria-label={label}
+      title={label}
+      aria-expanded={expanded}
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{ position: "relative", flexShrink: 0, padding: 0, border: "none", background: "transparent", borderRadius: PILL, cursor: "pointer" }}
+    >
+      <div style={{ opacity: hover ? 0.85 : 1, transition: "opacity 0.15s ease" }}>
+        <RoomAvatar member={face} size={44} dot={false} />
+      </div>
+      <span
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          right: -4,
+          bottom: -4,
+          width: 20,
+          height: 20,
+          boxSizing: "border-box",
+          borderRadius: PILL,
+          background: c.card,
+          border: `1px solid ${c.border}`,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon src="edit_pen" style={{ width: 11, height: 11 }} color={hover ? c.text : c.muted} />
+      </span>
+    </button>
+  );
+};
+
 export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null, onChanged }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const rooms = useRoomsState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [faces, setFaces] = useState(false);
-  /* The name being typed, while renaming (null when not). */
+  /* Where the face picker is open: "top" (from the face) or "bottom"
+     (from the row), or null. */
+  const [faces, setFaces] = useState(null);
+  /* The name being typed, while renaming (null when not), and where. */
   const [naming, setNaming] = useState(null);
+  const [namingAt, setNamingAt] = useState(null);
+  const nameInputRef = useRef(null);
   const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -174,7 +256,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
 
   // A new agent selected: nothing half-done carries over.
   useEffect(() => {
-    setFaces(false);
+    setFaces(null);
     setNaming(null);
     setPicking(false);
     setConfirm(null);
@@ -245,6 +327,67 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
     });
   };
 
+  /* The field takes the caret as it opens, wherever it opened. */
+  const renaming = naming !== null;
+  useEffect(() => {
+    if (renaming) nameInputRef.current?.focus?.();
+  }, [renaming, namingAt]);
+
+  /* One rename at a time: opening it in one place closes the other. */
+  const toggleNaming = (at) => {
+    if (naming !== null && namingAt === at) {
+      setNaming(null);
+      return;
+    }
+    setNaming(agent.display_name);
+    setNamingAt(at);
+  };
+  const toggleFaces = (at) => setFaces((v) => (v === at ? null : at));
+  const renamingAt = (at) => naming !== null && namingAt === at;
+
+  /* Only the name changes: the agent keeps its id, its seats, its history
+     and every @ of it, which PuPu keys by id. */
+  const nameEditor = (cancel) => (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ flex: 1, minWidth: 0 }} data-testid="agent-rename-input">
+        <PanelInput
+          aria_label={t("model_providers.agents.rename")}
+          value={naming}
+          placeholder=""
+          max_length={80}
+          input_ref={nameInputRef}
+          set_value={(next) => setNaming(next)}
+          on_key_down={(e) => {
+            if (e.key === "Escape") setNaming(null);
+            if (e.key === "Enter") saveName();
+          }}
+          style={{ width: "100%", fontSize: 13 }}
+        />
+      </div>
+      {cancel && (
+        <SmallButton testId="agent-rename-cancel" label={t("common.cancel")} disabled={busy} onClick={() => setNaming(null)} />
+      )}
+      <SmallButton
+        testId="agent-rename-save"
+        primary
+        label={t("model_providers.agents.rename_save")}
+        disabled={busy || !naming.trim() || naming.trim() === agent.display_name}
+        onClick={() => saveName()}
+      />
+    </div>
+  );
+
+  const facePicker = (
+    <FacePicker
+      seedOf={(batch) => avatarChoices({ member_id: memberAvatar(face) }, batch)}
+      selected={memberAvatar(face)}
+      onPick={(seed) =>
+        run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(null))
+      }
+      disabled={busy}
+    />
+  );
+
   /* Destructive steps ask once: the first press arms, the second acts. */
   const armed = (key, act) => () => {
     if (confirm !== key) {
@@ -257,9 +400,19 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
 
   return (
     <div data-testid="agent-pane" data-agent-id={agent.agent_id} style={{ color: c.text, fontFamily: c.font, paddingBottom: 8 }}>
+      <div data-testid="agent-heading" style={{ paddingBottom: 12 }}>
+        <PaneHeading
+          title={agent.display_name}
+          titleAction={
+            <EditButton testId="agent-name-edit" label={t("model_providers.agents.rename")} onClick={() => toggleNaming("top")} />
+          }
+          editor={renamingAt("top") ? nameEditor(true) : null}
+        />
+      </div>
+
       <Group testId="agent-identity">
-        <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
-          <RoomAvatar member={face} size={44} dot={false} />
+        <div key="who" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+          <FaceButton face={face} label={t("rooms.members.change_face")} expanded={faces === "top"} onClick={() => toggleFaces("top")} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14 }}>{platformLabel(agent.platform) || t("model_providers.agents.kind")}</div>
             {Number.isFinite(agent.created_at) && (
@@ -269,6 +422,11 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             )}
           </div>
         </div>
+        {faces === "top" && (
+          <div key="faces-top" style={{ padding: "10px 14px 12px" }}>
+            {facePicker}
+          </div>
+        )}
       </Group>
 
       <Group testId="agent-status" title={t("model_providers.agents.status")}>
@@ -427,35 +585,13 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           testId="agent-rename"
           icon="rename"
           label={t("model_providers.agents.rename")}
-          value={naming === null ? agent.display_name : null}
-          expanded={naming !== null}
-          onClick={() => setNaming((v) => (v === null ? agent.display_name : null))}
+          value={renamingAt("bottom") ? null : agent.display_name}
+          expanded={renamingAt("bottom")}
+          onClick={() => toggleNaming("bottom")}
         />
-        {naming !== null && (
-          /* Only the name changes: the agent keeps its id, its seats, its
-             history and every @ of it, which PuPu keys by id. */
-          <div key="naming" style={{ display: "flex", alignItems: "center", gap: 8, padding: `6px 14px 10px ${ICON_INSET}px` }}>
-            <div style={{ flex: 1, minWidth: 0 }} data-testid="agent-rename-input">
-              <PanelInput
-                aria_label={t("model_providers.agents.rename")}
-                value={naming}
-                placeholder=""
-                max_length={80}
-                set_value={(next) => setNaming(next)}
-                on_key_down={(e) => {
-                  if (e.key === "Escape") setNaming(null);
-                  if (e.key === "Enter") saveName();
-                }}
-                style={{ width: "100%", fontSize: 13 }}
-              />
-            </div>
-            <SmallButton
-              testId="agent-rename-save"
-              primary
-              label={t("model_providers.agents.rename_save")}
-              disabled={busy || !naming.trim() || naming.trim() === agent.display_name}
-              onClick={() => saveName()}
-            />
+        {renamingAt("bottom") && (
+          <div key="naming" style={{ padding: `6px 14px 10px ${ICON_INSET}px` }}>
+            {nameEditor(false)}
           </div>
         )}
         <ActionRow
@@ -463,19 +599,12 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           testId="agent-change-face"
           icon="refresh"
           label={t("rooms.members.change_face")}
-          expanded={faces}
-          onClick={() => setFaces((v) => !v)}
+          expanded={faces === "bottom"}
+          onClick={() => toggleFaces("bottom")}
         />
-        {faces && (
+        {faces === "bottom" && (
           <div key="faces" style={{ padding: `8px 14px 12px ${ICON_INSET}px` }}>
-            <FacePicker
-              seedOf={(batch) => avatarChoices({ member_id: memberAvatar(face) }, batch)}
-              selected={memberAvatar(face)}
-              onPick={(seed) =>
-                run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(false))
-              }
-              disabled={busy}
-            />
+            {facePicker}
           </div>
         )}
       </Group>

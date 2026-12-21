@@ -3,7 +3,6 @@ import { ConfigContext, NavigationContext } from "../../CONTAINERs/config/contex
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
 import { closeRoom, useRoomsState } from "../../SERVICEs/rooms_store";
-import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
@@ -64,7 +63,8 @@ function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
 }
 
 /* An agent's contact page (#484): what Models used to show under Contacts,
-   now in Teams next to the rooms it sits in. */
+   now in Teams next to the rooms it sits in. The page draws its own name
+   heading, with the pencil that renames it. */
 function TeamsAgentPage({ agentId }) {
   const accounts = useAgentAccounts(true);
   const agent = accounts.agents.find((a) => a.agent_id === agentId) || null;
@@ -84,9 +84,6 @@ function TeamsAgentPage({ agentId }) {
     >
       {agent && (
         <div style={{ maxWidth: 640, margin: "0 auto", padding: "8px 32px 32px" }}>
-          <div style={{ paddingBottom: 12 }}>
-            <PaneHeading title={agent.display_name} />
-          </div>
           <AgentPane
             agent={agent}
             agents={accounts.agents}

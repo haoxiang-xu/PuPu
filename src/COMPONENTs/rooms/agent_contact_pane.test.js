@@ -116,6 +116,53 @@ describe("AgentPane (#556)", () => {
     expect(screen.queryByTestId("agent-rename-input")).toBeNull();
   });
 
+  test("the pencils by the name and the face edit them in place, at the top (#484)", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+    };
+    render(<AgentPane agent={agent()} skillVersion={4} />);
+    await act(async () => {});
+    const heading = screen.getByTestId("agent-heading");
+    expect(heading.textContent).toContain("Codex");
+
+    // The name's pencil turns the title into the field, focused; Escape and
+    // Cancel both put the title back untouched.
+    fireEvent.click(screen.getByTestId("agent-name-edit"));
+    let input = within(heading).getByRole("textbox");
+    expect(input.value).toBe("Codex");
+    expect(document.activeElement).toBe(input);
+    expect(within(screen.getByTestId("agent-actions")).queryByTestId("agent-rename-input")).toBeNull();
+    fireEvent.click(within(heading).getByTestId("agent-rename-cancel"));
+    expect(within(heading).queryByRole("textbox")).toBeNull();
+    fireEvent.click(screen.getByTestId("agent-name-edit"));
+    fireEvent.keyDown(within(heading).getByRole("textbox"), { key: "Escape" });
+    expect(within(heading).queryByRole("textbox")).toBeNull();
+    expect(window.roomAPI.updateAgent).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("agent-name-edit"));
+    input = within(heading).getByRole("textbox");
+    fireEvent.change(input, { target: { value: "Reviewer" } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { display_name: "Reviewer" });
+    expect(within(heading).queryByRole("textbox")).toBeNull();
+
+    // The face's pencil opens the faces right under it, not at the bottom.
+    const identity = screen.getByTestId("agent-identity");
+    expect(within(identity).queryByTestId("room-avatar-choices")).toBeNull();
+    fireEvent.click(screen.getByTestId("agent-face-edit"));
+    expect(screen.getByTestId("agent-face-edit").getAttribute("aria-expanded")).toBe("true");
+    expect(within(identity).getByTestId("room-avatar-choices")).toBeTruthy();
+    expect(within(screen.getByTestId("agent-actions")).queryByTestId("room-avatar-choices")).toBeNull();
+    await act(async () => {
+      fireEvent.click(within(identity).getAllByTestId("room-avatar-choice")[1]);
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenLastCalledWith("agt_c", { avatar: expect.stringMatching(/^face:/) });
+    expect(within(identity).queryByTestId("room-avatar-choices")).toBeNull();
+  });
+
   test("a revoked agent offers no revoke, and says a new invite brings it back", async () => {
     window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
     render(<AgentPane agent={agent({ connected: false })} skillVersion={4} />);
