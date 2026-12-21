@@ -967,7 +967,9 @@ const SideMenu = () => {
           each pane keeps its own query. */}
       <label
         data-testid="side-menu-search"
-        style={{ position: "absolute", top: 86, left: 12, right: 12, display: "block" }}
+        /* Same edges as the pane's rows below it (#484): its right edge
+           stops where theirs do, clear of the scrollbar's column. */
+        style={{ position: "absolute", top: 86, left: PANE_PADDING_X, right: PANE_PADDING_RIGHT, display: "block" }}
       >
         <Input
           prefix_icon="search"

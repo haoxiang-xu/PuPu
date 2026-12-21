@@ -314,6 +314,10 @@ describe("SideMenu", () => {
          covers the wall plus the thumb's thickness. */
       const wall = Number(pane.getAttribute("data-sb-wall"));
       expect(parseFloat(pane.style.paddingRight)).toBeGreaterThan(wall + SCROLLBAR_THICKNESS);
+      /* The search above shares the rows' edges, left and right. */
+      const search = screen.getByTestId("side-menu-search");
+      expect(search.style.right).toBe(pane.style.paddingRight);
+      expect(search.style.left).toBe(pane.style.paddingLeft);
 
       /* Nothing between the pane and its rows scrolls or clips on its own. */
       for (const el of pane.querySelectorAll("*")) {
