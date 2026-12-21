@@ -32,6 +32,14 @@ import { useChatTreeStore } from "./hooks/use_chat_tree_store";
 import { useSideMenuActions } from "./hooks/use_side_menu_actions";
 import { useCharacterAvailability } from "./hooks/use_character_availability";
 import { filter_explorer_data } from "./utils/filter_explorer_data";
+import { flatten_chat_list } from "./utils/flatten_chat_list";
+import {
+  SIDE_MENU_FONT_SIZE,
+  SIDE_MENU_ROW_HEIGHT,
+  SIDE_MENU_ROW_RADIUS,
+  sideMenuNavButtonStyle,
+  sideMenuSectionTitleStyle,
+} from "./side_menu_metrics";
 import {
   exportChat,
   exportFolder,
@@ -150,7 +158,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         margin: "1px 3px",
         paddingLeft: depth * 16 + 9,
         paddingRight: 10,
-        borderRadius: 5,
+        borderRadius: SIDE_MENU_ROW_RADIUS,
         cursor: "pointer",
         userSelect: "none",
         WebkitUserSelect: "none",
@@ -206,7 +214,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
               height: 8,
               borderRadius: "50%",
               backgroundColor: AVAILABILITY_DOT_COLOR[characterAvailability],
-              border: `1.5px solid ${isDark ? "rgb(32,32,32)" : "rgb(248,248,248)"}`,
+              border: "1.5px solid var(--pupu-sidebar)",
               boxSizing: "content-box",
             }}
           />
@@ -217,7 +225,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         style={{
           minWidth: 0,
           flex: 1,
-          fontSize: 12.5,
+          fontSize: SIDE_MENU_FONT_SIZE,
           fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
           color: isDark ? "#fff" : "#171717",
           overflow: "hidden",
@@ -232,9 +240,9 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
         <div
           style={{
             flexShrink: 0,
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-            color: isDark ? "rgba(255,255,255,0.38)" : "rgba(0,0,0,0.4)",
+            color: "var(--pupu-text-muted)",
           }}
         >
           {node.postfix}
@@ -391,7 +399,7 @@ const SideMenu = () => {
      the theme's sidebar colour: --pupu-sidebar-glass is solved for that
      (theme_semantic.calibratedGlass). */
   const resizingAgentsSidebar = inAgents && sideMenuResizing;
-  const sidebarFallback = isDark ? "#151515" : "rgb(245, 245, 245)";
+  const sidebarFallback = isDark ? "#252527" : "#ebebee";
   const sideMenuBackgroundColor = resizingAgentsSidebar
     ? `var(--pupu-sidebar, ${sidebarFallback})`
     : `var(--pupu-sidebar-glass, ${sidebarFallback})`;
@@ -541,7 +549,6 @@ const SideMenu = () => {
 
   const {
     handleSelectNode,
-    handleReorder,
     handleStartRename,
     handleConfirmRename,
     handleCancelRename,
@@ -700,6 +707,7 @@ const SideMenu = () => {
         onInspectMemory: handleInspectMemory,
         onExport: handleExport,
         onImport: handleImport,
+        allowFolders: false,
         t,
       }),
     [
@@ -769,10 +777,21 @@ const SideMenu = () => {
     characterAvailabilityMap,
   ]);
 
-  const { filteredData, filteredRoot } = useMemo(
-    () => filter_explorer_data(explorerData, searchQuery),
-    [explorerData, searchQuery],
+  /* One level (#484): every chat, newest first, no folders. */
+  const flatChats = useMemo(
+    () => flatten_chat_list(explorerData, chatStore?.tree, chatStore?.chatsById),
+    [explorerData, chatStore],
   );
+
+  const { filteredData, filteredRoot } = useMemo(() => {
+    const result = filter_explorer_data(flatChats.data, searchQuery);
+    if (!result.filteredRoot) return result;
+    const hits = new Set(result.filteredRoot);
+    return {
+      filteredData: result.filteredData,
+      filteredRoot: flatChats.root.filter((id) => hits.has(id)),
+    };
+  }, [flatChats, searchQuery]);
 
   /* Message search (#592): what a hit says about where it is, and picking
      it opens that chat or room at the message. A hit whose chat or room is
@@ -933,7 +952,7 @@ const SideMenu = () => {
           each pane keeps its own query. */}
       <label
         data-testid="side-menu-search"
-        style={{ position: "absolute", top: 88, left: 12, right: 12, display: "block" }}
+        style={{ position: "absolute", top: 86, left: 12, right: 12, display: "block" }}
       >
         <Input
           prefix_icon="search"
@@ -963,11 +982,11 @@ const SideMenu = () => {
             ) : undefined
           }
           style={{
-            fontSize: 12,
-            height: 32,
+            fontSize: 13.5,
+            height: 36,
             width: "100%",
             boxSizing: "border-box",
-            borderRadius: 6,
+            borderRadius: SIDE_MENU_ROW_RADIUS,
             WebkitAppRegion: "no-drag",
             color: theme?.color || (isDark ? "#CCC" : "#222"),
             outline: {
@@ -986,7 +1005,7 @@ const SideMenu = () => {
       <div
         style={{
           position: "absolute",
-          top: 124,
+          top: 130,
           left: 0,
           right: 0,
           bottom: 58,
@@ -1025,46 +1044,19 @@ const SideMenu = () => {
                 setModelProvidersInitialEntry(null);
                 setModelProvidersOpen(true);
               }}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              style={sideMenuNavButtonStyle}
             />
             <Button
               prefix_icon="tool"
               label={t("side_menu.tools")}
               onClick={() => setToolkitOpen(true)}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              style={sideMenuNavButtonStyle}
             />
             <Button
               prefix_icon="folder_2"
               label={t("side_menu.workspaces")}
               onClick={() => setWorkspaceModalOpen(true)}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 14,
-                padding: "5px 8px",
-                borderRadius: 6,
-                marginBottom: 2,
-                WebkitAppRegion: "no-drag",
-                iconSize: 16,
-              }}
+              style={sideMenuNavButtonStyle}
             />
             <SideMenuDrillButton
               icon="bot"
@@ -1088,23 +1080,12 @@ const SideMenu = () => {
                 display: "flex",
                 alignItems: "center",
                 gap: 4,
-                padding: "4px 0 6px 4px",
+                padding: "12px 0 4px 9px",
                 flexShrink: 0,
               }}
               onContextMenu={handleBackgroundContextMenu}
             >
-              <div
-                style={{
-                  flex: 1,
-                  fontSize: 11,
-                  fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-                  textTransform: "uppercase",
-                  letterSpacing: "1.5px",
-                  color: theme?.color || "rgba(255,255,255,0.9)",
-                  opacity: 0.35,
-                  userSelect: "none",
-                }}
-              >
+              <div style={{ flex: 1, ...sideMenuSectionTitleStyle(theme) }}>
                 {t("side_menu.chats")}
               </div>
               {/* One + for everything this list can make: it opens the
@@ -1129,14 +1110,13 @@ const SideMenu = () => {
               onDrop={handleDrop}
               onDragOver={handleDragOver}
             >
-              {filteredRoot && filteredRoot.length === 0 ? (
+              {(filteredRoot ?? flatChats.root).length === 0 ? (
                 <div
                   style={{
-                    padding: "12px 8px",
-                    fontSize: 12,
+                    padding: "12px 9px",
+                    fontSize: 13,
                     fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-                    color: theme?.color || (isDark ? "#CCC" : "#444"),
-                    opacity: 0.4,
+                    color: "var(--pupu-text-muted)",
                     userSelect: "none",
                   }}
                 >
@@ -1144,14 +1124,12 @@ const SideMenu = () => {
                 </div>
               ) : (
                 <Explorer
-                  data={filteredRoot ? filteredData : explorerData}
-                  root={filteredRoot ?? explorerModel.root}
-                  default_expanded={
-                    filteredRoot ? true : explorerModel.defaultExpanded
-                  }
-                  draggable={!filteredRoot}
-                  on_reorder={handleReorder}
-                  style={{ width: "100%", fontSize: 13 }}
+                  data={filteredRoot ? filteredData : flatChats.data}
+                  root={filteredRoot ?? flatChats.root}
+                  draggable={false}
+                  row_height={SIDE_MENU_ROW_HEIGHT}
+                  row_radius={SIDE_MENU_ROW_RADIUS}
+                  style={{ width: "100%", fontSize: SIDE_MENU_FONT_SIZE }}
                   active_node_id={selectedNodeId}
                   context_menu_node_id={
                     contextMenu.visible ? contextMenu.node?.id : undefined
@@ -1289,11 +1267,12 @@ const SideMenu = () => {
         prefix_icon="settings"
         label={t("side_menu.settings")}
         style={{
+          ...sideMenuNavButtonStyle,
+          width: undefined,
           position: "absolute",
           bottom: 12,
           left: 12,
-          fontSize: 14,
-          WebkitAppRegion: "no-drag",
+          marginBottom: 0,
         }}
         onClick={() => setSettingsOpen(true)}
       />

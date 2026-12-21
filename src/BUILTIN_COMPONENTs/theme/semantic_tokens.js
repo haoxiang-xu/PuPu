@@ -254,7 +254,43 @@ export const tokenTreeDepth = (key, tree = SEMANTIC_TOKEN_TREE) => {
   return depth;
 };
 
+/* Default palette (#484): Apple-style system colours. A cool light grey
+   ground with white surfaces, a darker grey sidebar, near-black labels and a
+   secondary label that still reads at 4.5:1; dark mode lifts the ground off
+   pure black so the sidebar and surfaces separate from it. The previous
+   default (green accent, #121212 dark ground) lives on as the "classic"
+   preset. */
 export const SEMANTIC_DEFAULTS = {
+  light_mode: {
+    accent: "#007aff",
+    background: "#f5f5f7",
+    sidebar: "#ebebee",
+    surface: "#ffffff",
+    text: "#1d1d1f",
+    textMuted: "#6e6e73",
+    border: "#d2d2d7",
+    success: "#248a3d",
+    warning: "#c93400",
+    danger: "#d70015",
+    info: "#0066cc",
+  },
+  dark_mode: {
+    accent: "#0a84ff",
+    background: "#1c1c1e",
+    sidebar: "#252527",
+    surface: "#2c2c2e",
+    text: "#f5f5f7",
+    textMuted: "#98989d",
+    border: "#38383a",
+    success: "#30d158",
+    warning: "#ff9f0a",
+    danger: "#ff453a",
+    info: "#409cff",
+  },
+};
+
+/* The palette PuPu shipped before #484. */
+const CLASSIC_PALETTE = {
   light_mode: {
     accent: "#65c466",
     background: "#ffffff",
@@ -285,6 +321,7 @@ export const SEMANTIC_DEFAULTS = {
 
 export const SEMANTIC_PRESETS = {
   default: SEMANTIC_DEFAULTS,
+  classic: CLASSIC_PALETTE,
   ocean: {
     light_mode: {
       accent: "#0ea5e9",

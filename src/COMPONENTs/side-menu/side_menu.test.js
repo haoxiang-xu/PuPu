@@ -213,7 +213,9 @@ describe("SideMenu", () => {
       clientY: 64,
     });
 
-    expect(screen.getByText("New Folder")).toBeInTheDocument();
+    /* One level (#484): the list makes no folders. */
+    expect(screen.getByText("New Chat")).toBeInTheDocument();
+    expect(screen.queryByText("New Folder")).toBeNull();
     expect(screen.getByText("Import")).toBeInTheDocument();
   });
 
@@ -405,10 +407,10 @@ describe("SideMenu", () => {
     expect(setSideMenuWidth).not.toHaveBeenCalled();
     pointer(window, "pointerup", 2000);
     expect(setSideMenuWidth).toHaveBeenCalledTimes(1);
-    expect(setSideMenuWidth).toHaveBeenLastCalledWith(480);
+    expect(setSideMenuWidth).toHaveBeenLastCalledWith(560);
     expect(
       document.documentElement.style.getPropertyValue("--pupu-side-menu-width"),
-    ).toBe("480px");
+    ).toBe("560px");
     expect(setSideMenuResizing).toHaveBeenLastCalledWith(false);
     document.documentElement.style.removeProperty("--pupu-side-menu-width");
   });
@@ -418,7 +420,7 @@ describe("SideMenu", () => {
     const root = document.documentElement;
     root.style.setProperty("--pupu-side-menu-width", "320px");
     const setSideMenuWidth = jest.fn();
-    renderSideMenu({ appMode: "agents", setSideMenuWidth });
+    renderSideMenu({ appMode: "agents", sideMenuWidth: 320, setSideMenuWidth });
     const frames = jest.spyOn(window, "requestAnimationFrame").mockReturnValue(1);
     const pointer = (target, type, clientX) =>
       fireEvent(target, new MouseEvent(type, { bubbles: true, clientX, button: 0 }));
@@ -542,14 +544,14 @@ describe("SideMenu", () => {
     expect(setAppMode).toHaveBeenCalledWith("agents");
   });
 
-  test("the Chats title has one + whose menu makes a chat or a folder", () => {
+  test("the Chats title has one + whose menu makes a chat (one level, #484: no folders)", () => {
     renderSideMenu({ appMode: "chat", setAppMode: jest.fn() });
     const title = screen.getByTestId("side-menu-chats-title");
     const plus = within(title).getByLabelText("New");
     expect(within(title).getAllByRole("button")).toHaveLength(1);
     fireEvent.click(plus);
     expect(screen.getByText("New Chat")).toBeInTheDocument();
-    expect(screen.getByText("New Folder")).toBeInTheDocument();
+    expect(screen.queryByText("New Folder")).toBeNull();
   });
 
   test("the breadcrumb's blocks nest: Home is pointed, Agents is notched and squared off", () => {

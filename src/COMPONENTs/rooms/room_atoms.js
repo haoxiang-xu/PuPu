@@ -11,14 +11,12 @@ import {
   statusColor,
   text as textColor,
 } from "../agents/pages/recipes_page/detail_panel/panel_style";
-import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { renderFluentEmoji } from "../emoji/fluent_emoji";
 import { LineFace } from "./room_line_face";
 
 /* Shared pieces of the chat room view (#556, layout A "conversation"). Radii
-   come from the shared tiers only: controls and tags CONTROL_RADIUS, an
-   agent's square avatar NODE_ICON_RADIUS (the canvas's node icon), a person
-   and a dot a pill. */
+   come from the shared tiers only: controls and tags CONTROL_RADIUS; every
+   avatar, agent or person, and a dot a pill (#484: all avatars are round). */
 
 export const PILL = 999;
 
@@ -33,12 +31,15 @@ export const useRoomPalette = () => {
     hairline: hairline(isDark),
     region: fill(isDark),
     bubble: isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.045)",
-    card: isDark ? "#1b1b1e" : "var(--pupu-surface, #ffffff)",
+    card: isDark ? "var(--pupu-surface, #2c2c2e)" : "var(--pupu-surface, #ffffff)",
     border: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
     shadow: isDark ? "0 8px 28px rgba(0,0,0,0.45)" : "0 8px 28px rgba(0,0,0,0.06)",
-    accent: isDark ? "#7aa2ff" : "#3b63d8",
-    mention: isDark ? "rgba(122,162,255,0.16)" : "rgba(59,99,216,0.09)",
-    ring: isDark ? "#121212" : "#ffffff",
+    /* The system blue of the default palette (#484); literal, as the
+       message focus wash animates it through the Web Animations API. */
+    accent: isDark ? "#0a84ff" : "#007aff",
+    mention: isDark ? "rgba(10,132,255,0.18)" : "rgba(0,122,255,0.10)",
+    /* The room's own ground, so a cut-out ring vanishes into it. */
+    ring: isDark ? "var(--pupu-background, #1c1c1e)" : "var(--pupu-background, #f5f5f7)",
   };
 };
 
@@ -138,7 +139,7 @@ export const RoomAvatar = ({ member, size = 28, dot = true }) => {
         style={{
           width: size,
           height: size,
-          borderRadius: isAgent ? NODE_ICON_RADIUS : PILL,
+          borderRadius: PILL,
           background: isAgent
             ? agentTint(member?.member_id)
             : c.isDark

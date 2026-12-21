@@ -31,6 +31,25 @@ describe("side_menu_context_menu_items root paste", () => {
     window.localStorage.clear();
   });
 
+  test("root menu offers New Folder unless the list is one level (#484)", () => {
+    const base = {
+      node: null,
+      clipboard: null,
+      chatStore: getChatsStore(),
+      setChatStore: jest.fn(),
+      handleStartRename: jest.fn(),
+      setClipboard: jest.fn(),
+      setConfirmDelete: jest.fn(),
+      t: testT,
+    };
+    const labels = (items) => items.map((item) => item?.label).filter(Boolean);
+    expect(labels(buildSideMenuContextMenuItems(base))).toContain("New Folder");
+    const flat = labels(buildSideMenuContextMenuItems({ ...base, allowFolders: false }));
+    expect(flat).not.toContain("New Folder");
+    expect(flat).toContain("New Chat");
+    expect(flat).toContain("Import");
+  });
+
   test("root menu shows Paste when clipboard exists", () => {
     const items = buildSideMenuContextMenuItems({
       node: null,

@@ -44,7 +44,6 @@ import {
 import { clearMessageFocus, useMessageFocusRequest } from "../../SERVICEs/message_focus";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
-import { NODE_ICON_RADIUS } from "../agents/pages/recipes_page/nodes/node_metrics";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "../chat-messages/components/message_minimap";
 import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
@@ -898,7 +897,7 @@ const RoomMembersChip = ({
                 // Overlapping faces: the left one lies on top.
                 position: "relative",
                 zIndex: shown.length - i,
-                borderRadius: m.kind === "agent" ? NODE_ICON_RADIUS : PILL,
+                borderRadius: PILL,
                 boxShadow:
                   i < shown.length - 1 && !(isOnline(m) && shown[i + 1] && !isOnline(shown[i + 1]))
                     ? `0 0 0 1.5px var(--pupu-background, ${c.ring})`
@@ -912,7 +911,7 @@ const RoomMembersChip = ({
                     width: 22,
                     height: 22,
                     boxSizing: "border-box",
-                    borderRadius: NODE_ICON_RADIUS,
+                    borderRadius: PILL,
                     border: `1.5px dashed ${c.muted}`,
                     background: c.ring,
                     display: "flex",

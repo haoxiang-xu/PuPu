@@ -1,4 +1,5 @@
 import React from "react";
+import { sideMenuSectionTitleStyle } from "../../side-menu/side_menu_metrics";
 import { install_legacy_store_bridge } from "./recipes_page/legacy_store_test_bridge";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import RecipesPage from "./recipes_page";
@@ -158,6 +159,11 @@ test("docked, the way back stays small, and the title carries its own colour", (
   expect(back.style.alignSelf).toBe("flex-start");
 
   const label = within(slot).getByText("Agents", { selector: "[data-testid='agent-explorer-section-title'] > div" });
-  expect(label.style.color).toBe("rgba(0, 0, 0, 0.9)");
+  /* The side menu's section caption (#484): its own style, the theme's
+     secondary label colour (a CSS var jsdom does not keep), never faded by
+     opacity. */
+  expect(label.style.fontWeight).toBe("600");
+  expect(label.style.opacity).toBe("");
+  expect(sideMenuSectionTitleStyle().color).toBe("var(--pupu-text-muted)");
   slot.remove();
 });

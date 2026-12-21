@@ -95,7 +95,7 @@ const ResourceCard = ({ item, c, t, onOpen }) => {
       {workflow ? (
         <WorkflowMark size={32} />
       ) : (
-        <AgentAvatar presentation={item.presentation || null} size={32} radius={NODE_ICON_RADIUS} />
+        <AgentAvatar presentation={item.presentation || null} size={32} />
       )}
       <span style={{ minWidth: 0, display: "block" }}>
         <span

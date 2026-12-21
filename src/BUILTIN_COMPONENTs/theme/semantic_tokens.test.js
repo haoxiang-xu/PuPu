@@ -52,8 +52,11 @@ describe("semantic_tokens", () => {
     }
   });
 
-  test("light accent default stays #65c466 (keeps existing highlight)", () => {
-    expect(SEMANTIC_DEFAULTS.light_mode.accent).toBe("#65c466");
+  test("the default accent is the system blue (#484); the old green lives on as classic", () => {
+    expect(SEMANTIC_DEFAULTS.light_mode.accent).toBe("#007aff");
+    expect(SEMANTIC_DEFAULTS.dark_mode.accent).toBe("#0a84ff");
+    expect(SEMANTIC_PRESETS.classic.light_mode.accent).toBe("#65c466");
+    expect(SEMANTIC_PRESETS.classic.dark_mode.background).toBe("#121212");
   });
 
   test("every preset is a full valid palette for both modes", () => {

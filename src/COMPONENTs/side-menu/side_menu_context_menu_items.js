@@ -20,6 +20,9 @@ export const buildSideMenuContextMenuItems = ({
   onInspectMemory,
   onExport,
   onImport,
+  /* The side menu lists chats on one level (#484), so it offers no "New
+     folder"; folders already in the store are left alone. */
+  allowFolders = true,
   t = (k) => k,
 }) => {
   const isCharacterChatNode = (chatId) =>
@@ -82,20 +85,24 @@ export const buildSideMenuContextMenuItems = ({
           setChatStore(res.store);
         },
       },
-      {
-        icon: "folder_new",
-        label: t("context_menu.new_folder"),
-        onClick: () => {
-          const res = createFolder(
-            { parentFolderId: null },
-            { source: "side-menu" },
-          );
-          const store = res?.store || getChatsStore();
-          setChatStore(store);
-          const newNode = store?.tree?.nodesById?.[res?.folderId];
-          if (newNode) handleStartRename(newNode);
-        },
-      },
+      ...(allowFolders
+        ? [
+            {
+              icon: "folder_new",
+              label: t("context_menu.new_folder"),
+              onClick: () => {
+                const res = createFolder(
+                  { parentFolderId: null },
+                  { source: "side-menu" },
+                );
+                const store = res?.store || getChatsStore();
+                setChatStore(store);
+                const newNode = store?.tree?.nodesById?.[res?.folderId];
+                if (newNode) handleStartRename(newNode);
+              },
+            },
+          ]
+        : []),
     ];
 
     if (clipboard) {

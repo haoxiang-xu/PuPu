@@ -1,6 +1,7 @@
 import { useState } from "react";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
+import { sideMenuNavButtonStyle } from "./side_menu_metrics";
 
 /**
  * A normal side menu button with an arrow that slides in on hover to show
@@ -13,7 +14,7 @@ export default function SideMenuDrillButton({ icon, label, onClick, testId }) {
   return (
     <div
       data-testid={testId}
-      style={{ position: "relative", marginBottom: 2, flexShrink: 0 }}
+      style={{ position: "relative", marginBottom: 1, flexShrink: 0 }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
@@ -23,16 +24,11 @@ export default function SideMenuDrillButton({ icon, label, onClick, testId }) {
         postfix_icon="arrow_right"
         onClick={onClick}
         style={{
+          ...sideMenuNavButtonStyle,
           position: "relative",
-          width: "100%",
-          justifyContent: "flex-start",
-          fontSize: 14,
-          padding: "5px 8px",
+          marginBottom: 0,
           paddingRight: 32,
-          borderRadius: 6,
           overflow: "hidden",
-          WebkitAppRegion: "no-drag",
-          iconSize: 16,
           content: {
             postfixIconWrap: {
               position: "absolute",
