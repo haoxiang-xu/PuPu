@@ -389,7 +389,7 @@ const TimelineNode = ({
                   background: tl.detailsBackground ?? "rgba(0,0,0,0.025)",
                   border: "1px solid var(--pupu-card-border, transparent)",
                   fontSize: tl.fontSize ?? (compact ? "12px" : "13px"),
-                  color: tl.spanColor ?? "rgba(0,0,0,0.45)",
+                  color: tl.detailsColor ?? tl.spanColor ?? "rgba(0,0,0,0.45)",
                   minWidth: 0,
                   maxWidth: "100%",
                   boxSizing: "border-box",

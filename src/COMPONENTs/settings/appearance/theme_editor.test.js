@@ -622,7 +622,8 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
 
     const pinned = readThemeSettings();
     expect(pinned.custom.light_mode.textStrong).toBeUndefined();
-    expect(pinned.details.light_mode.textStrongAlpha).toBe(0.88);
+    /* the default preset's own ladder value (#484), not the rung default */
+    expect(pinned.details.light_mode.textStrongAlpha).toBe(0.9);
 
     fireEvent.click(
       screen.getByRole("button", {

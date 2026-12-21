@@ -352,6 +352,13 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
       titleColor: "var(--pupu-text-strong)",
       spanColor: "var(--pupu-text-faint)",
       seeDetailsColor: "var(--pupu-text-faint)",
+      /* An expanded step's panel (#484): its rows fade their own captions
+         with an opacity of their own, so the panel hands them full-strength
+         ink to fade from, not the faint span colour (faint x 0.54 left a
+         caption near 20% ink). The panel is a card that separates from the
+         page in both modes. */
+      detailsColor: "var(--pupu-text-strong)",
+      detailsBackground: "var(--pupu-surface)",
       lineColor: "rgba(var(--pupu-text-rgb),0.12)",
       lineDoneColor: "rgba(var(--pupu-text-rgb),0.15)",
       pointDoneColor: "rgba(var(--pupu-text-rgb),0.22)",

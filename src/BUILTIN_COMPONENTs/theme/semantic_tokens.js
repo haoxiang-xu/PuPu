@@ -319,8 +319,31 @@ const CLASSIC_PALETTE = {
   },
 };
 
+/* #484: the default preset's label ladder sits higher than the rung
+   defaults. On the old ladder faint text was 35% ink, and the places that
+   faded it again with an opacity of their own (a trace step's detail panel)
+   landed near 20%, which the owner could not read. Faint now clears 4.5:1
+   on the default grounds; secondary and disabled move up with it. Cards get
+   a hairline, since a white card on #f5f5f7 barely separates by fill alone. */
+const DEFAULT_PRESET_DETAILS = {
+  light_mode: {
+    textStrongAlpha: 0.9,
+    textSecondaryAlpha: 0.78,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.3,
+    cardBorder: "rgba(0,0,0,0.08)",
+  },
+  dark_mode: {
+    textStrongAlpha: 0.94,
+    textSecondaryAlpha: 0.8,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.32,
+    cardBorder: "rgba(255,255,255,0.08)",
+  },
+};
+
 export const SEMANTIC_PRESETS = {
-  default: SEMANTIC_DEFAULTS,
+  default: { ...SEMANTIC_DEFAULTS, details: DEFAULT_PRESET_DETAILS },
   classic: CLASSIC_PALETTE,
   ocean: {
     light_mode: {

@@ -447,7 +447,7 @@ const TimelineNode = ({
                 borderRadius: 8,
                 background: tl.detailsBackground ?? "rgba(0,0,0,0.025)",
                 fontSize: tl.fontSize ?? "13px",
-                color: tl.spanColor ?? "rgba(0,0,0,0.45)",
+                color: tl.detailsColor ?? tl.spanColor ?? "rgba(0,0,0,0.45)",
               }}
             >
               {details}
