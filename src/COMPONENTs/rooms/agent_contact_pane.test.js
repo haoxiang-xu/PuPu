@@ -103,7 +103,7 @@ describe("AgentPane (#556)", () => {
     render(<AgentPane agent={agent()} skillVersion={4} onChanged={onChanged} />);
     await act(async () => {});
     expect(screen.queryByTestId("agent-rename-input")).toBeNull();
-    fireEvent.click(screen.getByTestId("agent-rename"));
+    fireEvent.click(screen.getByTestId("agent-name-edit"));
     const input = within(screen.getByTestId("agent-rename-input")).getByRole("textbox");
     expect(input.value).toBe("Codex");
     // Unchanged name: nothing to save.
@@ -132,7 +132,6 @@ describe("AgentPane (#556)", () => {
     let input = within(heading).getByRole("textbox");
     expect(input.value).toBe("Codex");
     expect(document.activeElement).toBe(input);
-    expect(within(screen.getByTestId("agent-actions")).queryByTestId("agent-rename-input")).toBeNull();
     fireEvent.click(within(heading).getByTestId("agent-rename-cancel"));
     expect(within(heading).queryByRole("textbox")).toBeNull();
     fireEvent.click(screen.getByTestId("agent-name-edit"));
@@ -155,12 +154,31 @@ describe("AgentPane (#556)", () => {
     fireEvent.click(screen.getByTestId("agent-face-edit"));
     expect(screen.getByTestId("agent-face-edit").getAttribute("aria-expanded")).toBe("true");
     expect(within(identity).getByTestId("room-avatar-choices")).toBeTruthy();
-    expect(within(screen.getByTestId("agent-actions")).queryByTestId("room-avatar-choices")).toBeNull();
     await act(async () => {
       fireEvent.click(within(identity).getAllByTestId("room-avatar-choice")[1]);
     });
     expect(window.roomAPI.updateAgent).toHaveBeenLastCalledWith("agt_c", { avatar: expect.stringMatching(/^face:/) });
     expect(within(identity).queryByTestId("room-avatar-choices")).toBeNull();
+  });
+
+  test("the bottom keeps only the update invite: no second rename or face row (#484)", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    render(<AgentPane agent={agent()} skillVersion={4} />);
+    await act(async () => {});
+    expect(screen.queryByTestId("agent-rename")).toBeNull();
+    expect(screen.queryByTestId("agent-change-face")).toBeNull();
+    expect(within(screen.getByTestId("agent-actions")).getAllByRole("button").map((b) => b.getAttribute("data-testid"))).toEqual([
+      "agent-copy-update",
+    ]);
+  });
+
+  test("an agent with no seat has no actions group at all, not an empty panel (#484)", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    render(<AgentPane agent={agent({ rooms: [] })} skillVersion={4} />);
+    await act(async () => {});
+    expect(screen.queryByTestId("agent-actions")).toBeNull();
+    expect(screen.getByTestId("agent-name-edit")).toBeTruthy();
+    expect(screen.getByTestId("agent-face-edit")).toBeTruthy();
   });
 
   test("a revoked agent offers no revoke, and says a new invite brings it back", async () => {

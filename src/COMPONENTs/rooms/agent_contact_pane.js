@@ -29,12 +29,12 @@ import { PaneHeading } from "../settings/model_providers/components/pane_heading
  * Laid out as inset groups, the way iOS Settings draws them: each section
  * is a rounded panel on its own fill, rows inside split by an inset
  * hairline, a small caption above and a note below. Top to bottom: its
- * name and who it is, each with a pencil that edits it in place (#484), so
- * renaming or a new face does not mean scrolling to the end; how it stands (connection, room rules, auto-start); its setup,
- * checked step by step (PuPu's own checks and the agent's reports told
- * apart); the rooms it sits in, with adding to another as the group's last
- * row; a merge offer for a twin account; the face and the update invite;
- * revoking everywhere, alone at the bottom. Credentials never reach this
+ * name and who it is, each with a pencil that edits it in place, the only
+ * place either is edited (#484); how it stands (connection, room rules,
+ * auto-start); its setup, checked step by step (PuPu's own checks and the
+ * agent's reports told apart); the rooms it sits in, with adding to another
+ * as the group's last row; a merge offer for a twin account; the update
+ * invite; revoking everywhere, alone at the bottom. Credentials never reach this
  * page: the list comes from the owner's IPC, which carries none.
  */
 
@@ -239,12 +239,10 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   const rooms = useRoomsState();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  /* Where the face picker is open: "top" (from the face) or "bottom"
-     (from the row), or null. */
-  const [faces, setFaces] = useState(null);
-  /* The name being typed, while renaming (null when not), and where. */
+  /* The face choices, open under the face. */
+  const [faces, setFaces] = useState(false);
+  /* The name being typed, while renaming (null when not). */
   const [naming, setNaming] = useState(null);
-  const [namingAt, setNamingAt] = useState(null);
   const nameInputRef = useRef(null);
   const [picking, setPicking] = useState(false);
   const [confirm, setConfirm] = useState(null);
@@ -256,7 +254,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
 
   // A new agent selected: nothing half-done carries over.
   useEffect(() => {
-    setFaces(null);
+    setFaces(false);
     setNaming(null);
     setPicking(false);
     setConfirm(null);
@@ -327,27 +325,15 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
     });
   };
 
-  /* The field takes the caret as it opens, wherever it opened. */
+  /* The field takes the caret as it opens. */
   const renaming = naming !== null;
   useEffect(() => {
     if (renaming) nameInputRef.current?.focus?.();
-  }, [renaming, namingAt]);
-
-  /* One rename at a time: opening it in one place closes the other. */
-  const toggleNaming = (at) => {
-    if (naming !== null && namingAt === at) {
-      setNaming(null);
-      return;
-    }
-    setNaming(agent.display_name);
-    setNamingAt(at);
-  };
-  const toggleFaces = (at) => setFaces((v) => (v === at ? null : at));
-  const renamingAt = (at) => naming !== null && namingAt === at;
+  }, [renaming]);
 
   /* Only the name changes: the agent keeps its id, its seats, its history
      and every @ of it, which PuPu keys by id. */
-  const nameEditor = (cancel) => (
+  const nameEditor = () => (
     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
       <div style={{ flex: 1, minWidth: 0 }} data-testid="agent-rename-input">
         <PanelInput
@@ -364,9 +350,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           style={{ width: "100%", fontSize: 13 }}
         />
       </div>
-      {cancel && (
-        <SmallButton testId="agent-rename-cancel" label={t("common.cancel")} disabled={busy} onClick={() => setNaming(null)} />
-      )}
+      <SmallButton testId="agent-rename-cancel" label={t("common.cancel")} disabled={busy} onClick={() => setNaming(null)} />
       <SmallButton
         testId="agent-rename-save"
         primary
@@ -382,7 +366,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       seedOf={(batch) => avatarChoices({ member_id: memberAvatar(face) }, batch)}
       selected={memberAvatar(face)}
       onPick={(seed) =>
-        run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(null))
+        run(() => roomsClient.updateAgent(agent.agent_id, { avatar: `${AVATAR_PREFIX}${seed}` })).then(() => setFaces(false))
       }
       disabled={busy}
     />
@@ -404,15 +388,15 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         <PaneHeading
           title={agent.display_name}
           titleAction={
-            <EditButton testId="agent-name-edit" label={t("model_providers.agents.rename")} onClick={() => toggleNaming("top")} />
+            <EditButton testId="agent-name-edit" label={t("model_providers.agents.rename")} onClick={() => setNaming(agent.display_name)} />
           }
-          editor={renamingAt("top") ? nameEditor(true) : null}
+          editor={renaming ? nameEditor() : null}
         />
       </div>
 
       <Group testId="agent-identity">
         <div key="who" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
-          <FaceButton face={face} label={t("rooms.members.change_face")} expanded={faces === "top"} onClick={() => toggleFaces("top")} />
+          <FaceButton face={face} label={t("rooms.members.change_face")} expanded={faces} onClick={() => setFaces((v) => !v)} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ fontSize: 14 }}>{platformLabel(agent.platform) || t("model_providers.agents.kind")}</div>
             {Number.isFinite(agent.created_at) && (
@@ -422,7 +406,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             )}
           </div>
         </div>
-        {faces === "top" && (
+        {faces && (
           <div key="faces-top" style={{ padding: "10px 14px 12px" }}>
             {facePicker}
           </div>
@@ -560,17 +544,17 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         </Group>
       )}
 
-      <Group
-        testId="agent-actions"
-        inset={ICON_INSET}
-        footer={
-          seat && (protocol.outdated || !agent.connected) && !copied && !(roomsNote && agent.connected)
-            ? t(agent.connected ? "model_providers.agents.update_hint" : "model_providers.agents.revoked_hint")
-            : null
-        }
-        footerTone="wait"
-      >
-        {seat && (
+      {seat && (
+        <Group
+          testId="agent-actions"
+          inset={ICON_INSET}
+          footer={
+            (protocol.outdated || !agent.connected) && !copied && !(roomsNote && agent.connected)
+              ? t(agent.connected ? "model_providers.agents.update_hint" : "model_providers.agents.revoked_hint")
+              : null
+          }
+          footerTone="wait"
+        >
           <ActionRow
             key="update"
             testId="agent-copy-update"
@@ -579,35 +563,8 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             disabled={busy}
             onClick={copyUpdate}
           />
-        )}
-        <ActionRow
-          key="rename"
-          testId="agent-rename"
-          icon="rename"
-          label={t("model_providers.agents.rename")}
-          value={renamingAt("bottom") ? null : agent.display_name}
-          expanded={renamingAt("bottom")}
-          onClick={() => toggleNaming("bottom")}
-        />
-        {renamingAt("bottom") && (
-          <div key="naming" style={{ padding: `6px 14px 10px ${ICON_INSET}px` }}>
-            {nameEditor(false)}
-          </div>
-        )}
-        <ActionRow
-          key="face"
-          testId="agent-change-face"
-          icon="refresh"
-          label={t("rooms.members.change_face")}
-          expanded={faces === "bottom"}
-          onClick={() => toggleFaces("bottom")}
-        />
-        {faces === "bottom" && (
-          <div key="faces" style={{ padding: `8px 14px 12px ${ICON_INSET}px` }}>
-            {facePicker}
-          </div>
-        )}
-      </Group>
+        </Group>
+      )}
 
       {agent.connected && (
         <Group testId="agent-danger" footer={t("model_providers.agents.revoke_footer")}>
