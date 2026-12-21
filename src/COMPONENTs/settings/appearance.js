@@ -19,7 +19,7 @@ export const SettingsRow = ({ label, description, children }) => {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "14px 0",
+        padding: "10px 0",
         gap: 24,
       }}
     >
@@ -107,7 +107,9 @@ export const SettingsSection = ({ title, icon, action = null, children }) => {
         style={{
           backgroundColor: "var(--pupu-surface)",
           borderRadius: 12,
-          padding: "2px 16px",
+          /* rows carry their own 10px; content that isn't a row (a note, a
+             button) still needs room before the card's edge */
+          padding: "12px 16px",
           boxShadow: isDark ? "none" : "0 1px 2px rgba(0,0,0,0.04)",
           border: isDark ? "1px solid var(--pupu-border)" : "none",
         }}
