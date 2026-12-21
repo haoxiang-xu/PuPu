@@ -152,47 +152,80 @@ const prefersReducedMotion = () =>
   typeof window.matchMedia === "function" &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* What is drawn: the trail as it is, plus any crumb still on its way out,
-   kept in the place it left. */
-const useTrailPresence = (crumbs) => {
-  const [leaving, setLeaving] = useState([]);
-  const [entering, setEntering] = useState(() => new Set());
-  const previous = useRef(crumbs);
-  const mounted = useRef(false);
+const NOTHING_ENTERING = new Set();
 
+/* What is drawn: the trail as it is, plus any crumb still on its way out,
+   kept in the place it left.
+
+   Worked out while rendering, not in an effect after it (#620): an effect
+   only runs once the commit has already taken the leaving crumb's node out
+   of the page, so the copy it put back was a new node, drawn straight away
+   at its end state. Its slide never played (it blinked out), and it still
+   held its place for the length of the slide, so a crumb that came in where
+   it had been landed a whole crumb too far right and then jumped back.
+   Decided here, the leaving crumb keeps its node and slides out from where
+   it is, and an entering one is first painted where its slide starts.
+
+   `whereIs(key)` reads where a crumb's slot sits right now, so a leaving one
+   can be lifted out of the row in that very spot: the trail closes up under
+   it at once, and whatever takes its place lands where it should. */
+const useTrailPresence = (crumbs, whereIs) => {
   /* Keyed on the trail itself, not on the array: a parent may hand over a
      fresh array with the same crumbs on every render. */
   const trail = crumbs.map((crumb) => crumb.key).join("/");
+  /* What is there on first paint is simply there. */
+  const [state, setState] = useState(() => ({
+    trail,
+    leaving: [],
+    entering: NOTHING_ENTERING,
+  }));
+  /* The crumbs as last put on screen: a leaving copy keeps the name and icon
+     it had, even if they changed since the trail last did. */
+  const shown = useRef(crumbs);
   useLayoutEffect(() => {
-    const before = previous.current;
-    previous.current = crumbs;
-    if (!mounted.current) {
-      /* What is there on first paint is simply there. */
-      mounted.current = true;
-      return;
-    }
+    shown.current = crumbs;
+  });
+
+  let { leaving, entering } = state;
+  if (state.trail !== trail) {
+    const before = shown.current;
     const keys = new Set(crumbs.map((crumb) => crumb.key));
     const oldKeys = new Set(before.map((crumb) => crumb.key));
-    const gone = before
-      .map((crumb, index) => ({ crumb, index }))
-      .filter(({ crumb }) => !keys.has(crumb.key));
-    const added = crumbs.filter((crumb) => !oldKeys.has(crumb.key)).map((crumb) => crumb.key);
-    if (prefersReducedMotion()) return;
-    /* A crumb that comes back while still leaving just comes back. */
-    setLeaving((prev) => [
-      ...prev.filter((item) => !keys.has(item.crumb.key)),
-      ...gone.filter(({ crumb }) => !prev.some((item) => item.crumb.key === crumb.key)),
-    ]);
-    if (added.length) setEntering(new Set(added));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trail]);
+    leaving = [];
+    entering = NOTHING_ENTERING;
+    if (!prefersReducedMotion()) {
+      const gone = before
+        .map((crumb, index) => ({
+          crumb,
+          index,
+          left: whereIs(crumb.key),
+          /* It goes with the shape it had. */
+          point: index < before.length - 1,
+        }))
+        .filter(({ crumb }) => !keys.has(crumb.key));
+      /* A crumb that comes back while still leaving just comes back. */
+      leaving = [
+        ...state.leaving.filter((item) => !keys.has(item.crumb.key)),
+        ...gone.filter(({ crumb }) => !state.leaving.some((item) => item.crumb.key === crumb.key)),
+      ];
+      const added = crumbs.filter((crumb) => !oldKeys.has(crumb.key)).map((crumb) => crumb.key);
+      if (added.length) entering = new Set(added);
+    }
+    /* React's own way to follow a prop: the render is redone with this
+       before anything is committed. */
+    setState({ trail, leaving, entering });
+  }
 
   /* Entering crumbs are drawn once where they start, then let go. */
   useEffect(() => {
     if (!entering.size) return undefined;
     let second = 0;
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setEntering(new Set()));
+      second = requestAnimationFrame(() =>
+        setState((prev) =>
+          prev.entering === entering ? { ...prev, entering: NOTHING_ENTERING } : prev,
+        ),
+      );
     });
     return () => {
       cancelAnimationFrame(first);
@@ -202,7 +235,10 @@ const useTrailPresence = (crumbs) => {
 
   useEffect(() => {
     if (!leaving.length) return undefined;
-    const timer = setTimeout(() => setLeaving([]), CRUMB_MOTION.exitMs);
+    const timer = setTimeout(
+      () => setState((prev) => (prev.leaving === leaving ? { ...prev, leaving: [] } : prev)),
+      CRUMB_MOTION.exitMs,
+    );
     return () => clearTimeout(timer);
   }, [leaving]);
 
@@ -218,8 +254,8 @@ const useTrailPresence = (crumbs) => {
   leaving
     .filter(({ crumb }) => !present.has(crumb.key))
     .sort((a, b) => a.index - b.index)
-    .forEach(({ crumb, index }) => {
-      drawn.splice(Math.min(index, drawn.length), 0, { crumb, phase: "exit" });
+    .forEach(({ crumb, index, left, point }) => {
+      drawn.splice(Math.min(index, drawn.length), 0, { crumb, phase: "exit", left, point });
     });
   return drawn;
 };
@@ -239,22 +275,42 @@ const useTrailPresence = (crumbs) => {
  * an Agent's own icon; `hint` is a second line in the tooltip.
  */
 export default function SideMenuBreadcrumb({ crumbs, isDark }) {
-  const drawn = useTrailPresence(crumbs);
+  /* Each slot's node, by crumb key, to know where a leaving one sat. */
+  const slots = useRef(new Map());
+  const whereIs = (key) => {
+    const node = slots.current.get(key);
+    return node ? node.offsetLeft : 0;
+  };
+  const drawn = useTrailPresence(crumbs, whereIs);
   const lastKey = crumbs.length ? crumbs[crumbs.length - 1].key : null;
   const navRef = useRef(null);
   const trail = crumbs.map((crumb) => `${crumb.key}:${crumb.label}`).join("/");
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return undefined;
+    /* The end of where you are, not of a leaving crumb lifted out past it:
+       scrolling to that one and losing it a moment later made the trail
+       jump back. */
     const toEnd = () => {
-      nav.scrollLeft = nav.scrollWidth;
+      const last = lastKey ? slots.current.get(lastKey) : null;
+      const end = last ? last.offsetLeft + last.offsetWidth : nav.scrollWidth;
+      nav.scrollLeft = Math.max(0, end - nav.clientWidth);
     };
     toEnd();
-    /* Names are measured after the first paint; follow them out. */
-    const frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(toEnd) : 0;
-    return () => {
-      if (frame && typeof cancelAnimationFrame === "function") cancelAnimationFrame(frame);
+    if (typeof requestAnimationFrame !== "function") return undefined;
+    /* Names are measured after the first paint, and a point grows over a
+       few frames: follow the end out until they have settled, rather than
+       jumping to where it was once and letting it slide out of view. */
+    let frame = 0;
+    let start = null;
+    const follow = (now) => {
+      if (start === null) start = now;
+      toEnd();
+      if (now - start < POINT_MORPH_MS + 120) frame = requestAnimationFrame(follow);
     };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `trail` covers `lastKey`
   }, [trail]);
   return (
     <nav
@@ -271,26 +327,42 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
         overflowX: "auto",
         overflowY: "hidden",
         scrollbarWidth: "none",
+        /* What a leaving crumb is lifted out against. */
+        position: "relative",
         WebkitAppRegion: "no-drag",
       }}
     >
-      {drawn.map(({ crumb, phase }, index) => {
+      {drawn.map(({ crumb, phase, left, point: hadPoint }, index) => {
         const away = phase !== "idle";
         const leavingNow = phase === "exit";
         return (
           <div
-            /* A leaving copy never shares a key with a crumb in the trail. */
-            key={leavingNow ? `leaving:${crumb.key}` : crumb.key}
+            /* The same key as it had in the trail, so a crumb that leaves
+               keeps its node and slides out from where it is (#620). It
+               never shares the key with a crumb in the trail: one that came
+               back is not drawn as leaving. */
+            key={crumb.key}
+            ref={(node) => {
+              slots.current.set(crumb.key, node);
+              return () => {
+                if (slots.current.get(crumb.key) === node) slots.current.delete(crumb.key);
+              };
+            }}
             data-testid={`side-menu-crumb-${crumb.key}-slot`}
             data-phase={phase}
             aria-hidden={leavingNow ? true : undefined}
             style={{
               display: "flex",
               flexShrink: 0,
-              marginLeft: index > 0 ? GAP - DEPTH : 0,
+              marginLeft: !leavingNow && index > 0 ? GAP - DEPTH : 0,
               /* Later crumbs sit under earlier ones, so one sliding in
-                 tucks its notch under the point it snaps onto. */
-              position: "relative",
+                 tucks its notch under the point it snaps onto. A leaving
+                 one is lifted out of the row where it sat: the trail closes
+                 up under it at once, and a crumb taking its place lands
+                 there rather than a crumb further on. */
+              ...(leavingNow
+                ? { position: "absolute", top: 0, left: left || 0 }
+                : { position: "relative" }),
               zIndex: drawn.length - index,
               transform: away ? `translateX(${ENTER_FROM}px)` : "translateX(0)",
               opacity: away ? 0 : 1,
@@ -325,7 +397,7 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
                    one before a leaving crumb squares off as it goes. */
                 point={
                   leavingNow
-                    ? index < drawn.length - 1
+                    ? Boolean(hadPoint)
                     : crumbs.findIndex((c) => c.key === crumb.key) < crumbs.length - 1
                 }
                 current={leavingNow || crumb.key === lastKey}
