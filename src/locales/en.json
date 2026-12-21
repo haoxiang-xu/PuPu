@@ -507,7 +507,9 @@
     "platform_system": "System (this machine)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Preview New Chat connect guide",
+    "connect_guide_preview_desc": "Show the page a user with no model sees on an empty New Chat. Your models and keys stay as they are."
   },
   "computer_use": {
     "section": "Computer Use",

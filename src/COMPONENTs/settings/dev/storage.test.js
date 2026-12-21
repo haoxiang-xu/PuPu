@@ -139,3 +139,33 @@ describe("settings/dev storage", () => {
     });
   });
 });
+
+describe("connect guide preview (#622)", () => {
+  const { readConnectGuidePreview, writeConnectGuidePreview, CONNECT_GUIDE_PREVIEW_EVENT } = require("./storage");
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    delete window.runtime;
+  });
+
+  test("is off outside development Electron, even when stored on", () => {
+    writeConnectGuidePreview(true);
+    expect(readConnectGuidePreview()).toBe(false);
+  });
+
+  test("turns on and off in development Electron and announces the change", () => {
+    process.env.NODE_ENV = "development";
+    window.runtime = { isElectron: true };
+    const onChange = jest.fn();
+    window.addEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChange);
+    writeConnectGuidePreview(true);
+    expect(readConnectGuidePreview()).toBe(true);
+    writeConnectGuidePreview(false);
+    expect(readConnectGuidePreview()).toBe(false);
+    window.removeEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChange);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    /* The dev settings record keeps its shape. */
+    expect(readDevSettings()).toEqual({ chrome_terminal_enabled: false });
+  });
+});

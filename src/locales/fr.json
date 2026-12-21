@@ -507,7 +507,9 @@
     "platform_system": "Système (cette machine)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Prévisualiser le guide de connexion d’un modèle",
+    "connect_guide_preview_desc": "Affiche la page qu’un utilisateur sans modèle voit dans une nouvelle conversation vide. Vos modèles et clés restent inchangés."
   },
   "computer_use": {
     "section": "Utilisation de l’ordinateur",

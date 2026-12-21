@@ -507,7 +507,9 @@
     "platform_system": "Система (этот компьютер)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Предпросмотр подсказки о подключении модели",
+    "connect_guide_preview_desc": "Показывает страницу, которую видит в пустом новом чате пользователь без модели. Ваши модели и ключи не меняются."
   },
   "computer_use": {
     "section": "Управление компьютером",

@@ -507,7 +507,9 @@
     "platform_system": "System (dieser Rechner)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Verbindungshilfe im neuen Chat ansehen",
+    "connect_guide_preview_desc": "Zeigt die Seite, die ein Nutzer ohne Modell in einem leeren neuen Chat sieht. Deine Modelle und Schlüssel bleiben unverändert."
   },
   "computer_use": {
     "section": "Computernutzung",

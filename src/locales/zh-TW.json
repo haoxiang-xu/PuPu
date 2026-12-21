@@ -507,7 +507,9 @@
     "platform_system": "跟隨系統（本機）",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "預覽新對話的連接模型引導",
+    "connect_guide_preview_desc": "在空白新對話裡顯示尚未連接模型的使用者看到的頁面。你的模型和金鑰都不受影響。"
   },
   "computer_use": {
     "section": "電腦使用",
