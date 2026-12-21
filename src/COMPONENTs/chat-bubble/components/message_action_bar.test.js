@@ -63,3 +63,16 @@ describe("MessageActionBar (#484: a floating card, as in a room)", () => {
     expect(screen.queryByTestId("room-message-actions")).toBeNull();
   });
 });
+
+describe("MessageActionBar icon size (#484)", () => {
+  test("chat icons are one step under the room's, in the same 28px buttons", () => {
+    const { ACTION_BUTTON_SIZE, ACTION_ICON_SIZE } = require("../../rooms/room_message_actions");
+    const { CHAT_ACTION_ICON_SIZE } = require("./message_action_bar");
+    expect(CHAT_ACTION_ICON_SIZE).toBeLessThan(ACTION_ICON_SIZE);
+    render(<MessageActionBar {...baseProps()} />);
+    const button = screen.getByTestId("chat-message-action-delete");
+    expect(button.style.width).toBe(`${ACTION_BUTTON_SIZE}px`);
+    const icon = button.firstElementChild;
+    expect(icon.style.width).toBe(`${CHAT_ACTION_ICON_SIZE}px`);
+  });
+});

@@ -12,6 +12,12 @@ import {
    `side` says where the card floats, as in a room: "end" at the top right
    of an assistant reply, "start" just left of the user's own bubble. The
    caller places this inside the box the card is measured against. */
+/* The chat's glyphs (delete, resend, edit) fill their box more than the
+   room's (the quote arrow is the smallest), so at the room's 18px they read
+   larger. One step down keeps the same card and button and brings their
+   ink in line with the room's. */
+export const CHAT_ACTION_ICON_SIZE = 16;
+
 const MessageActionBar = ({
   showActionBar,
   hovered,
@@ -47,6 +53,7 @@ const MessageActionBar = ({
           }
           icon={isRawTextMode ? "markdown" : "text"}
           shown={shown}
+          iconSize={CHAT_ACTION_ICON_SIZE}
           disabled={disableActionButtons}
           onClick={() =>
             setAssistantRenderMode((previousMode) =>
@@ -61,6 +68,7 @@ const MessageActionBar = ({
           label={t("chat.message_actions.edit")}
           icon="edit_pen"
           shown={shown}
+          iconSize={CHAT_ACTION_ICON_SIZE}
           disabled={disableActionButtons}
           onClick={handleStartEdit}
         />
@@ -71,6 +79,7 @@ const MessageActionBar = ({
           label={resendPresentation?.phase || t("chat.message_actions.resend")}
           icon="update"
           shown={shown}
+          iconSize={CHAT_ACTION_ICON_SIZE}
           disabled={disableActionButtons || Boolean(resendPresentation)}
           onClick={() => onResendMessage(message)}
         />
@@ -81,6 +90,7 @@ const MessageActionBar = ({
           label={t("chat.message_actions.delete")}
           icon="delete"
           shown={shown}
+          iconSize={CHAT_ACTION_ICON_SIZE}
           disabled={disableActionButtons}
           onClick={() => onDeleteMessage(message)}
         />

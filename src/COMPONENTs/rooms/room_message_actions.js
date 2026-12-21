@@ -26,6 +26,7 @@ export const MessageActionButton = ({
   active = false,
   hintHidden = false,
   disabled = false,
+  iconSize = ACTION_ICON_SIZE,
   onClick,
   buttonProps = null,
 }) => {
@@ -64,7 +65,7 @@ export const MessageActionButton = ({
       >
         <Icon
           src={icon}
-          style={{ width: ACTION_ICON_SIZE, height: ACTION_ICON_SIZE }}
+          style={{ width: iconSize, height: iconSize }}
           color={lit ? c.text : c.muted}
         />
       </button>
