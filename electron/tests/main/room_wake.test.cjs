@@ -90,6 +90,7 @@ const fakeSpawner = () => {
   let exitCode = 0;
   let hold = false;
   const held = [];
+  let output = () => "";
   const spawn = (binary, args, options) => {
     const child = new EventEmitter();
     child.stdout = new EventEmitter();
@@ -99,6 +100,8 @@ const fakeSpawner = () => {
       on: () => {},
       end: (data) => {
         run.stdin = data;
+        const out = output(run);
+        if (out) child.stdout.emit("data", Buffer.from(out));
         if (hold) held.push(() => child.emit("close", exitCode));
         else setTimeout(() => child.emit("close", exitCode), 5);
       },
@@ -113,6 +116,7 @@ const fakeSpawner = () => {
     spawn,
     runs,
     setExit: (code) => (exitCode = code),
+    setOutput: (fn) => (output = fn),
     hold: () => (hold = true),
     releaseAll: () => {
       hold = false;
@@ -131,7 +135,9 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
   let port;
   let origin;
   let fake;
-  let sessionLive;
+  let sessionLive; // null, or the running session's entry
+  const LIVE = { pid: 4242, name: "wake-test idle" };
+  let logs = [];
   let binary;
   let workDir;
   const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
@@ -160,7 +166,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     workDir = fs.mkdirSync(path.join(dir, "work"), { recursive: true }) && path.join(dir, "work");
     process.env.PUPU_AGENT_BRIDGE_HOME = path.join(dir, "client-home");
     fake = fakeSpawner();
-    sessionLive = false;
+    sessionLive = null;
+    logs = [];
     binary = CLAUDE_BIN;
     await boot();
     ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
@@ -190,9 +197,9 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
       wakeDeps: {
         spawn: fake.spawn,
         findClaude: () => binary,
-        sessionRunning: (id) => id === SESSION && sessionLive,
+        sessionRunning: (id) => (id === SESSION ? sessionLive : null),
         env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", HOME: "/home/x" },
-        logger: { info: () => {}, warn: () => {} },
+        logger: { info: (line) => logs.push(line), warn: () => {} },
         options: { debounceMs: 150, followUpMs: 150, cooldownMs: 400, hourlyMax: 20, ...options },
       },
     });
@@ -288,6 +295,11 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(run.stdin).toContain(`room ${room.room_id}, seq ${posted.seq}`);
     expect(run.stdin).toContain(JSON.stringify("@Claude can you check the build?"));
     expect(run.stdin).toContain("do not start a waiter");
+    // The one command form its allowed rules match (found on the Mac: a
+    // `cd ... && node pupu-room.cjs` reply was refused).
+    expect(run.stdin).toContain(`written exactly as node "${clientPath}" <command> --profile <your profile>`);
+    expect(run.stdin).toContain("no cd, no &&, no pipes");
+    expect(run.stdin).toContain('ignore "Re-arm the waiter" above');
     await sleep(30);
     const attempt = await lastAttempt();
     expect(attempt).toEqual({ at: expect.any(Number), room_id: room.room_id, seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
@@ -331,7 +343,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
 
   test("AC-04: an open session gets a session message; with no answer, PuPu answers from a copy", async () => {
     await register();
-    sessionLive = true;
+    sessionLive = LIVE;
+    fake.setOutput((run) => (run.args.includes("SendMessage") || run.args.includes("ListAgents,SendMessage") ? "sent it\nWAKE_SENT\n" : ""));
     const posted = ownerSays("@Claude status?", [claude.member_id], "p-1");
     expect(await until(() => fake.runs.length === 2)).toBe(true);
     const [peer, fork] = fake.runs;
@@ -344,24 +357,57 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
       "--allowedTools",
       "ListAgents,SendMessage",
     ]);
+    expect(peer.stdin).toContain(`session named "wake-test idle"`);
     expect(peer.stdin).toContain(`session id is ${SESSION}`);
+    expect(peer.stdin).toContain("WAKE_SENT if SendMessage delivered it");
     expect(peer.stdin).toContain(WAKE_RULES);
     expect(peer.stdin).toContain("re-arm the waiter");
     expect(fork.args.slice(0, 4)).toEqual(["-p", "--resume", SESSION, "--fork-session"]);
     expect(fork.args.slice(4)).toEqual(["--permission-mode", "dontAsk", "--allowedTools", `Bash(node ${clientPath}:*)`, `Bash(node "${clientPath}":*)`]);
+    expect(fork.stdin).toContain(`written exactly as node "${clientPath}"`);
     await sleep(30);
     expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "fork", result: "forked" });
   });
 
   test("AC-04: an open session that answers the session message gets no copy", async () => {
     await register();
-    sessionLive = true;
+    sessionLive = LIVE;
+    fake.setOutput(() => "WAKE_SENT\n");
     const posted = ownerSays("@Claude status?", [claude.member_id], "q-1");
     expect(await until(() => fake.runs.length === 1)).toBe(true);
     await cli("ack", "--profile", "claude", "--cursor", String(posted.seq));
     await sleep(400);
     expect(fake.runs).toHaveLength(1);
     expect(await lastAttempt()).toMatchObject({ tier: "peer", result: "peer_sent" });
+  });
+
+  test("AC-04: a session message that did not arrive is a failure, and the copy answers at once", async () => {
+    await register();
+    sessionLive = LIVE;
+    // Found on the Mac: SendMessage refused the target, the sender still exited 0.
+    fake.setOutput((run) => (run.args.includes("ListAgents,SendMessage") ? "No agent named that\nWAKE_NOT_SENT\n" : ""));
+    ownerSays("@Claude one", [claude.member_id], "w-1");
+    expect(await until(() => fake.runs.length === 2, 1000)).toBe(true);
+    expect(fake.runs[1].args).toContain("--fork-session");
+    await sleep(30);
+    expect(logs.filter((l) => / peer /.test(l))).toEqual([`[room-wake] ${claude.agent_id} peer failed exit=0`]);
+    expect(await lastAttempt()).toMatchObject({ tier: "fork", result: "forked" });
+  });
+
+  test("AC-04: no delivery mark is no delivery; a session without a name goes straight to the copy", async () => {
+    await register();
+    sessionLive = LIVE;
+    fake.setOutput(() => "done\n");
+    ownerSays("@Claude one", [claude.member_id], "x-1");
+    expect(await until(() => fake.runs.length === 2, 1000)).toBe(true);
+    expect(fake.runs.map((r) => r.args.includes("--fork-session"))).toEqual([false, true]);
+    expect(logs.some((l) => l.endsWith("peer failed exit=0"))).toBe(true);
+
+    await sleep(450); // cool-down
+    sessionLive = { pid: 4242, name: null };
+    ownerSays("@Claude two", [claude.member_id], "x-2");
+    expect(await until(() => fake.runs.length === 3)).toBe(true);
+    expect(fake.runs[2].args).toContain("--fork-session");
   });
 
   test("AC-07: nothing runs without a claude or a folder", async () => {
@@ -479,11 +525,13 @@ describe("#601 finding Claude Code and its running sessions", () => {
   test("a session runs only while a live pid lists it", () => {
     const dir = path.join(home, ".claude", "sessions");
     fs.mkdirSync(dir, { recursive: true });
-    expect(claudeSessionRunning(SESSION, { home, alive: () => true })).toBe(false);
-    fs.writeFileSync(path.join(dir, "4242.json"), JSON.stringify({ pid: 4242, sessionId: SESSION }));
+    expect(claudeSessionRunning(SESSION, { home, alive: () => true })).toBeNull();
+    fs.writeFileSync(path.join(dir, "4242.json"), JSON.stringify({ pid: 4242, sessionId: SESSION, name: "wake-test idle" }));
     fs.writeFileSync(path.join(dir, "bad.json"), "{");
-    expect(claudeSessionRunning(SESSION, { home, alive: (pid) => pid === 4242 })).toBe(true);
-    expect(claudeSessionRunning(SESSION, { home, alive: () => false })).toBe(false);
-    expect(claudeSessionRunning("00000000-0000-0000-0000-000000000000", { home, alive: () => true })).toBe(false);
+    expect(claudeSessionRunning(SESSION, { home, alive: (pid) => pid === 4242 })).toEqual({ pid: 4242, name: "wake-test idle" });
+    expect(claudeSessionRunning(SESSION, { home, alive: () => false })).toBeNull();
+    expect(claudeSessionRunning("00000000-0000-0000-0000-000000000000", { home, alive: () => true })).toBeNull();
+    fs.writeFileSync(path.join(dir, "4242.json"), JSON.stringify({ pid: 4242, sessionId: SESSION }));
+    expect(claudeSessionRunning(SESSION, { home, alive: () => true })).toEqual({ pid: 4242, name: null });
   });
 });

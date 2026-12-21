@@ -97,8 +97,9 @@ const pidAlive = (pid) => {
   }
 };
 
-/* Whether a Claude Code process has this session open now: each running
-   session writes ~/.claude/sessions/<pid>.json with its sessionId. */
+/* The running Claude Code process that has this session open, or null:
+   each running session writes ~/.claude/sessions/<pid>.json with its
+   sessionId and the name other sessions address it by. */
 const claudeSessionRunning = (
   sessionId,
   { fs = nodeFs, path = nodePath, home = nodeOs.homedir(), alive = pidAlive } = {},
@@ -114,14 +115,19 @@ const claudeSessionRunning = (
     try {
       const entry = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
       if (entry && entry.sessionId === sessionId && Number.isInteger(entry.pid) && alive(entry.pid)) {
-        return true;
+        return { pid: entry.pid, name: typeof entry.name === "string" && entry.name.trim() ? entry.name : null };
       }
     } catch (_error) {
       // Being written or not a session file: skip it.
     }
   }
-  return false;
+  return null;
 };
+
+/* The sender's last line says whether SendMessage reached the session; its
+   exit code does not (it exits 0 when no session had that name). */
+const PEER_SENT = "WAKE_SENT";
+const PEER_NOT_SENT = "WAKE_NOT_SENT";
 
 const clip = (text, max) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
@@ -211,21 +217,29 @@ const createWakeService = ({
     return `- ${parts.join(", ")}: ${JSON.stringify(text)}${files.length ? ` (${files.join(", ")})` : ""}`;
   };
 
+  /* A headless run may run the client and nothing else, so the text says
+     exactly how: the one command form its allowed rules match. */
+  const headlessRules = () =>
+    "This run may run ONE kind of command, the room client, written exactly as " +
+    `node "${referenceClientPath()}" <command> --profile <your profile> ...: one command per ` +
+    "call, no cd, no &&, no pipes, no other program; anything else is refused. It ends when " +
+    "you finish, so ignore \"Re-arm the waiter\" above: do not start a waiter, and do not " +
+    "change files.";
+
   const wakeText = (tier, items) => {
     const why = {
       resume:
         "PuPu started this run: you were @ed and your session was closed, so no waiter was " +
-        "listening. Answer each message below in its room with the pupu-room client and your " +
-        "profile (react, reply, ack); do nothing else. This run ends when you finish: do not " +
-        "start a waiter and do not change files.",
+        "listening. Answer each message below in its room (react, reply, ack); do nothing else. " +
+        headlessRules(),
       peer:
         "PuPu woke you with this session message: you were @ed and your waiter was not " +
         "listening. Answer as the skill says, then re-arm the waiter.",
       fork:
         "PuPu started this run from a copy of your session: you were @ed, your waiter was not " +
-        "listening and your session did not answer. Answer each message below in its room with " +
-        "the pupu-room client and your profile; do nothing else, do not start a waiter and do " +
-        "not change files.",
+        "listening and your session did not answer. Answer each message below in its room " +
+        "(react, reply, ack); do nothing else. " +
+        headlessRules(),
     }[tier];
     return [WAKE_RULES, why, ...items.slice(0, MESSAGES_PER_WAKE).map(messageLine)].join("\n");
   };
@@ -244,11 +258,14 @@ const createWakeService = ({
     return [...args, "--permission-mode", "dontAsk", "--allowedTools", ...clientRules()];
   };
 
-  const stdinFor = (tier, recipe, text) =>
+  /* SendMessage addresses a session by its name (ids are refused). */
+  const stdinFor = (tier, recipe, text, target) =>
     tier === "peer"
       ? "Use the SendMessage tool to send the message between the two lines below, word for " +
-        `word, to the Claude Code session whose session id is ${recipe.session_id} (ListAgents ` +
-        "shows it). Send nothing else, do nothing else, then stop.\n" +
+        `word, to the Claude Code session named ${JSON.stringify(target?.name || "")} (its ` +
+        `session id is ${recipe.session_id}; ListAgents shows both). Send nothing else and do ` +
+        `nothing else. Then end with one last line: ${PEER_SENT} if SendMessage delivered it, ` +
+        `${PEER_NOT_SENT} if it did not.\n` +
         `-----\n${text}\n-----\n`
       : `${text}\n`;
 
@@ -262,7 +279,7 @@ const createWakeService = ({
     return out;
   };
 
-  const run = (binary, tier, recipe, text) =>
+  const run = (binary, tier, recipe, text, target) =>
     new Promise((resolve) => {
       let child;
       try {
@@ -300,14 +317,18 @@ const createWakeService = ({
       child.on("error", (error) => done({ exit_code: null, error: error?.code || "spawn_failed", tail }));
       child.on("close", (code) => done({ exit_code: code, tail }));
       child.stdin?.on("error", () => {});
-      child.stdin?.end(stdinFor(tier, recipe, text));
+      child.stdin?.end(stdinFor(tier, recipe, text, target));
     });
 
-  const attempt = async (agentId, recipe, items, tier, binary) => {
+  const attempt = async (agentId, recipe, items, tier, binary, target = null) => {
     const first = items[0];
     const base = { at: now(), room_id: first.room_id, seq: first.seq, tier };
-    const outcome = await run(binary, tier, recipe, wakeText(tier, items));
-    const ok = outcome.exit_code === 0;
+    const outcome = await run(binary, tier, recipe, wakeText(tier, items), target);
+    let ok = outcome.exit_code === 0;
+    if (ok && tier === "peer") {
+      const lines = String(outcome.tail || "").trim().split(/\r?\n/);
+      ok = (lines[lines.length - 1] || "").trim() === PEER_SENT;
+    }
     const result = ok ? { resume: "resumed", peer: "peer_sent", fork: "forked" }[tier] : "failed";
     if (!ok && outcome.tail) logger.warn?.(`[room-wake] ${agentId} ${tier} output: ${outcome.tail.slice(-400)}`);
     record(agentId, { ...base, result, exit_code: outcome.exit_code, ...(outcome.error ? { error: outcome.error } : {}) });
@@ -327,11 +348,13 @@ const createWakeService = ({
     if (!isDir) return record(agentId, { ...base, tier: null, result: "cwd_missing" });
     const binary = findClaude();
     if (!binary) return record(agentId, { ...base, tier: null, result: "no_binary" });
-    if (!sessionRunning(recipe.session_id)) {
+    const target = sessionRunning(recipe.session_id);
+    if (!target) {
       await attempt(agentId, recipe, items, "resume", binary);
       return undefined;
     }
-    const sent = await attempt(agentId, recipe, items, "peer", binary);
+    // No name to send to: straight to the copy.
+    const sent = target.name ? await attempt(agentId, recipe, items, "peer", binary, target) : false;
     // Did the live session take it? If not, answer from a copy.
     await new Promise((resolve) => schedule(resolve, sent ? o.followUpMs : 0));
     if (!state.running) return undefined; // stopped meanwhile
