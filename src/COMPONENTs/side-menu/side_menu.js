@@ -54,6 +54,7 @@ import PanelResizeHandle, {
   RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
 } from "../agents/pages/recipes_page/panel_resize_handle";
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
+import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
 import useAgentAccounts from "../rooms/use_agent_accounts";
@@ -255,20 +256,27 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
    section titles and lists move together, and nothing in it holds a height
    of its own with the rest clipped. The column fills at least the pane, so
    the last list can grow into the space under it. */
+/* The side menu's resize handle owns its right-hand 12px strip, so a
+   pane's overlay thumb runs in the column just left of it, never on top of
+   the handle's pill. The pane's right padding then clears that column too
+   (#484): the rows end a small gap before the thumb, so the two never
+   overlap. */
+const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
+const PANE_SCROLLBAR_GAP = 4;
+const PANE_PADDING_X = 12;
+const PANE_PADDING_RIGHT =
+  PANE_SCROLLBAR_WALL + SCROLLBAR_THICKNESS + PANE_SCROLLBAR_GAP;
 const PANE_STYLE = {
   width: "33.3333%",
   height: "100%",
   flexShrink: 0,
   boxSizing: "border-box",
-  padding: "0 12px",
+  paddingLeft: PANE_PADDING_X,
+  paddingRight: PANE_PADDING_RIGHT,
   overflowX: "hidden",
   overflowY: "auto",
   transition: "visibility 0.32s",
 };
-/* The side menu's resize handle owns its right-hand 12px strip, so a
-   pane's overlay thumb runs in the column just left of it (over the rows'
-   right edge, clear of their text), never on top of the handle's pill. */
-const PANE_SCROLLBAR_WALL = PANEL_RESIZE_HANDLE_WIDTH;
 const PANE_COLUMN_STYLE = {
   display: "flex",
   flexDirection: "column",

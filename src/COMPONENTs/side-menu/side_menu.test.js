@@ -10,6 +10,7 @@ import { getAgentsSidebarSearch, setAgentsSidebarSearch } from "../../SERVICEs/a
 import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, setAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
 import { __resetRoomsStoreForTests, getRoomsState, openRoom, refreshRooms } from "../../SERVICEs/rooms_store";
 import { subscribeAgentsHome } from "../../SERVICEs/agents_home";
+import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
 
 const originalWindowStateAPI = window.windowStateAPI;
 const originalRuntime = window.runtime;
@@ -309,6 +310,10 @@ describe("SideMenu", () => {
       expect(pane.className).toBe("scrollable");
       /* Its thumb runs left of the resize handle's 12px strip, not on it. */
       expect(Number(pane.getAttribute("data-sb-wall"))).toBeGreaterThanOrEqual(12);
+      /* The rows end before the thumb's column (#484): the right padding
+         covers the wall plus the thumb's thickness. */
+      const wall = Number(pane.getAttribute("data-sb-wall"));
+      expect(parseFloat(pane.style.paddingRight)).toBeGreaterThan(wall + SCROLLBAR_THICKNESS);
 
       /* Nothing between the pane and its rows scrolls or clips on its own. */
       for (const el of pane.querySelectorAll("*")) {

@@ -20,6 +20,10 @@ import { Z } from "../layer/z_layers";
    fact there, not a scroll range. */
 const isClipped = (value) => value === "hidden" || value === "clip";
 
+/* The overlay thumb's thickness, the same in every state. Exported so a
+   layout can keep its content clear of the thumb's column. */
+export const SCROLLBAR_THICKNESS = 6;
+
 const Scrollable = () => {
   const { theme, onThemeMode } = useContext(ConfigContext);
 
@@ -34,7 +38,7 @@ const Scrollable = () => {
       sb.backgroundColor?.active ||
       (isDark ? "rgba(255,255,255,0.38)" : "rgba(0,0,0,0.3)");
     const DEFAULT_EDGE = sb.edge ?? 2;
-    const THICK = 6;
+    const THICK = SCROLLBAR_THICKNESS;
     const MIN_THUMB = 24;
     const FADE_DELAY = 1000;
 
