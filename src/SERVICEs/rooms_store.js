@@ -28,6 +28,9 @@ const EMPTY = Object.freeze({
      order, owner last. Filled after the room list, one listMembers per room
      whose activity changed since it was last read. */
   memberPreviews: Object.freeze({}),
+  /* #606: rooms the owner marked unread by hand, this session. While one is
+     open it stays unread (its badge shows) until it is opened again. */
+  markedUnread: Object.freeze({}),
 });
 
 let state = EMPTY;
@@ -64,7 +67,8 @@ const setState = (patch) => {
     next.activeRoomId === state.activeRoomId &&
     next.activeAgentId === state.activeAgentId &&
     next.error === state.error &&
-    next.memberPreviews === state.memberPreviews
+    next.memberPreviews === state.memberPreviews &&
+    next.markedUnread === state.markedUnread
   ) {
     return;
   }
@@ -100,8 +104,58 @@ const sameRooms = (a, b) =>
       room.room_id === b[i].room_id &&
       room.name === b[i].name &&
       room.last_seq === b[i].last_seq &&
-      room.updated_at === b[i].updated_at,
+      room.updated_at === b[i].updated_at &&
+      room.unread_count === b[i].unread_count &&
+      room.first_unread_seq === b[i].first_unread_seq,
   );
+
+/* #606 strict consumer of the owner's unread, as listRooms and setRoomRead
+   carry it. A count that is not a whole number ≥ 0, or a landing that is
+   not a positive seq (or null when nothing is unread), is not trusted: the
+   room reads as read rather than showing a wrong number. */
+export const parseRoomUnread = (value) => {
+  const count = value?.unread_count;
+  const seq = value?.first_unread_seq;
+  if (!Number.isInteger(count) || count < 0) {
+    return { unread_count: 0, first_unread_seq: null };
+  }
+  if (count === 0 || !Number.isInteger(seq) || seq <= 0) {
+    return { unread_count: 0, first_unread_seq: null };
+  }
+  return { unread_count: count, first_unread_seq: seq };
+};
+
+const SET_ROOM_READ_KEYS = ["before", "first_unread_seq", "room_id", "unread_count"];
+const UNREAD_KEYS = ["first_unread_seq", "unread_count"];
+const hasExactKeys = (value, keys) =>
+  Boolean(value) &&
+  typeof value === "object" &&
+  !Array.isArray(value) &&
+  Object.keys(value).sort().join(",") === keys.join(",");
+
+/* The whole setRoomRead reply, CLOSED: any other key, or a wrong type,
+   fails it. */
+export const parseSetRoomReadReply = (reply, roomId) => {
+  const fail = () =>
+    Object.assign(new Error("The room's read state came back malformed."), {
+      code: "room_read_reply_invalid",
+    });
+  if (!hasExactKeys(reply, SET_ROOM_READ_KEYS) || !hasExactKeys(reply.before, UNREAD_KEYS)) {
+    throw fail();
+  }
+  if (reply.room_id !== roomId) throw fail();
+  const strict = (v) => {
+    const parsed = parseRoomUnread(v);
+    if (parsed.unread_count !== v.unread_count || parsed.first_unread_seq !== v.first_unread_seq) {
+      throw fail();
+    }
+    return parsed;
+  };
+  return { room_id: roomId, ...strict(reply), before: strict(reply.before) };
+};
+
+const withParsedUnread = (rooms) =>
+  rooms.map((room) => ({ ...room, ...parseRoomUnread(room) }));
 
 let inflight = null;
 /* room_id → updated_at the preview was read at. Member add/remove/connect
@@ -166,7 +220,7 @@ export const refreshRooms = async () => {
   inflight = (async () => {
     try {
       const { rooms = [] } = (await api.listRooms()) || {};
-      const sorted = sortRooms(rooms);
+      const sorted = sortRooms(withParsedUnread(rooms));
       const activeGone =
         state.activeRoomId &&
         !sorted.some((room) => room.room_id === state.activeRoomId);
@@ -210,6 +264,28 @@ export const openRoom = (roomId) => {
     activeRoomId: typeof roomId === "string" && roomId ? roomId : null,
     activeAgentId: null,
   });
+};
+
+/* #606: the owner read a room (read: true) or marks it unread (false).
+   Answers the unread before and after; the list then catches up. */
+export const setRoomRead = async (roomId, read) => {
+  const api = roomAPI();
+  if (!api || typeof api.setRoomRead !== "function") return null;
+  const reply = parseSetRoomReadReply(await api.setRoomRead(roomId, read === true), roomId);
+  const marked = { ...state.markedUnread };
+  if (read === true) delete marked[roomId];
+  else marked[roomId] = true;
+  const rooms = state.rooms.map((room) =>
+    room.room_id === roomId
+      ? { ...room, unread_count: reply.unread_count, first_unread_seq: reply.first_unread_seq }
+      : room,
+  );
+  setState({
+    rooms,
+    markedUnread:
+      Boolean(state.markedUnread[roomId]) === (read !== true) ? state.markedUnread : marked,
+  });
+  return reply;
 };
 
 export const closeRoom = () => setState({ activeRoomId: null, activeAgentId: null });
