@@ -49,3 +49,21 @@ export const writeDevSettings = (patch = {}) => {
     chrome_terminal_enabled: next.chrome_terminal_enabled === true,
   };
 };
+
+/* Developer preview of the New Chat connect guide (#622): shows the guide
+   that a user with no model sees, without disconnecting any model or key.
+   Kept apart from readDevSettings so that record keeps its shape; the chat
+   page listens for the change event and switches at once. */
+export const CONNECT_GUIDE_PREVIEW_EVENT = "pupu:connect-guide-preview";
+
+export const readConnectGuidePreview = () =>
+  isDevSettingsAvailable() && readDevSection().preview_connect_guide === true;
+
+export const writeConnectGuidePreview = (on) => {
+  const next = { ...readDevSection(), preview_connect_guide: on === true };
+  replaceNamespace(DEV_NAMESPACE, next).catch(() => {});
+  if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+    window.dispatchEvent(new CustomEvent(CONNECT_GUIDE_PREVIEW_EVENT, { detail: { on: on === true } }));
+  }
+  return on === true;
+};

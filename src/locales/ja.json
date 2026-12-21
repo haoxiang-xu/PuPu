@@ -507,7 +507,9 @@
     "platform_system": "システム（このマシン）",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "新規チャットのモデル接続ガイドをプレビュー",
+    "connect_guide_preview_desc": "モデル未接続のユーザーが空の新規チャットで見る画面を表示します。モデルとキーはそのままです。"
   },
   "computer_use": {
     "section": "コンピュータの使用",

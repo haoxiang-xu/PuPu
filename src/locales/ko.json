@@ -507,7 +507,9 @@
     "platform_system": "시스템(이 컴퓨터)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "새 채팅 모델 연결 안내 미리보기",
+    "connect_guide_preview_desc": "모델이 없는 사용자가 빈 새 채팅에서 보는 화면을 표시합니다. 모델과 키는 그대로 유지됩니다."
   },
   "computer_use": {
     "section": "컴퓨터 사용",

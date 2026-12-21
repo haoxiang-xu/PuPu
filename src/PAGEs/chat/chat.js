@@ -22,6 +22,10 @@ import {
 import ChatMessages from "../../COMPONENTs/chat-messages/chat_messages";
 import ChatInput from "../../COMPONENTs/chat-input/chat_input";
 import ConnectModelGuide, { shouldShowConnectGuide } from "./connect_model_guide";
+import {
+  CONNECT_GUIDE_PREVIEW_EVENT,
+  readConnectGuidePreview,
+} from "../../COMPONENTs/settings/dev/storage";
 import { CONTEXT_WINDOW_PRESETS } from "../../COMPONENTs/chat-input/constants";
 import SecretCaptureModal from "./secret_capture_modal";
 import ModelChipRow from "./model_chip_row";
@@ -308,6 +312,14 @@ const ChatInterface = () => {
   /* A catalog that was never read is not an empty one: the no-model guide
      waits for the first answer (#622). */
   const [modelCatalogRead, setModelCatalogRead] = useState(false);
+  /* Settings > Developer can show the connect guide without disconnecting
+     anything (#622); development builds only. */
+  const [connectGuidePreview, setConnectGuidePreview] = useState(readConnectGuidePreview);
+  useEffect(() => {
+    const onPreview = () => setConnectGuidePreview(readConnectGuidePreview());
+    window.addEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onPreview);
+    return () => window.removeEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onPreview);
+  }, []);
   const [recipeOptions, setRecipeOptions] = useState([]);
   /* The stored Skeleton Agents this chat may run, as [{id, name}]. Read from
      the store, so what the list offers is what is SAVED — a draft open in the
@@ -1140,16 +1152,17 @@ const ChatInterface = () => {
      of a composer (#622). */
   const showConnectGuide =
     isEmpty &&
-    shouldShowConnectGuide({
-      ready: unchainStatus.ready,
-      catalogRead: modelCatalogRead,
-      isCharacterChat: session.isCharacterChat,
-      catalog: modelCatalog,
-      configured: configuredProviders,
-      offline,
-      selectedModelId: session.selectedModelId,
-      savedAgentCount: Array.isArray(skeletonAgentOptions) ? skeletonAgentOptions.length : 0,
-    });
+    ((connectGuidePreview && !session.isCharacterChat) ||
+      shouldShowConnectGuide({
+        ready: unchainStatus.ready,
+        catalogRead: modelCatalogRead,
+        isCharacterChat: session.isCharacterChat,
+        catalog: modelCatalog,
+        configured: configuredProviders,
+        offline,
+        selectedModelId: session.selectedModelId,
+        savedAgentCount: Array.isArray(skeletonAgentOptions) ? skeletonAgentOptions.length : 0,
+      }));
   const isDark = onThemeMode === "dark_mode";
   const contextCompositionBundle = useMemo(
     () => selectLatestContextCompositionBundle(session.messages),

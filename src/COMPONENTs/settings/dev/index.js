@@ -16,7 +16,12 @@ import {
   writeFeatureFlags,
 } from "../../../SERVICEs/feature_flags";
 import { SettingsRow, SettingsSection } from "../appearance";
-import { readDevSettings, writeDevSettings } from "./storage";
+import {
+  readConnectGuidePreview,
+  readDevSettings,
+  writeConnectGuidePreview,
+  writeDevSettings,
+} from "./storage";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import UITestingModal from "../../ui-testing/ui_testing_modal";
 import McpRegistriesModal from "./components/mcp_registries_modal";
@@ -28,6 +33,9 @@ export const DevSettings = () => {
 
   const [chromeTerminalEnabled, setChromeTerminalEnabled] = useState(
     () => readDevSettings().chrome_terminal_enabled,
+  );
+  const [connectGuidePreview, setConnectGuidePreview] = useState(() =>
+    readConnectGuidePreview(),
   );
   const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
   const [error, setError] = useState("");
@@ -154,6 +162,17 @@ export const DevSettings = () => {
               height: 28,
               opacity: isUpdating ? 0.6 : 1,
             }}
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label={t("dev.connect_guide_preview")}
+          description={t("dev.connect_guide_preview_desc")}
+        >
+          <SemiSwitch
+            on={connectGuidePreview}
+            set_on={(next) => setConnectGuidePreview(writeConnectGuidePreview(next))}
+            style={{ width: 56, height: 28 }}
           />
         </SettingsRow>
 

@@ -5,6 +5,7 @@ import {
   ThemeContext,
 } from "../../CONTAINERs/config/context";
 import ChatInterface from "./chat";
+import { writeConnectGuidePreview } from "../../COMPONENTs/settings/dev/storage";
 import contextV2Bridge from "../../SERVICEs/bridges/context_v2_bridge";
 import { resolveQueueRelaySessionOwner } from "./hooks/use_chat_stream";
 import {
@@ -2035,6 +2036,27 @@ describe("ChatInterface stop flow", () => {
     });
     expect(screen.queryByTestId("chat-input")).toBeNull();
     expect(screen.getByRole("button", { name: "Connect a model" })).toBeInTheDocument();
+  });
+
+  test("the Developer preview shows the connect guide while a model is connected (#622)", async () => {
+    const previousEnv = process.env.NODE_ENV;
+    process.env.NODE_ENV = "development";
+    window.runtime = { ...(window.runtime || {}), isElectron: true };
+    try {
+      renderChat();
+      await waitFor(() => expect(lastChatInputProps?.sendDisabled).toBe(false));
+      act(() => {
+        writeConnectGuidePreview(true);
+      });
+      expect(screen.getByTestId("connect-model-guide")).toBeInTheDocument();
+      act(() => {
+        writeConnectGuidePreview(false);
+      });
+      expect(screen.queryByTestId("connect-model-guide")).toBeNull();
+    } finally {
+      process.env.NODE_ENV = previousEnv;
+      if (window.runtime) delete window.runtime.isElectron;
+    }
   });
 
   test("updates context window pressure when the Ollama selection changes", async () => {

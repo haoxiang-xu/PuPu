@@ -507,7 +507,9 @@
     "platform_system": "Sistema (esta máquina)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "connect_guide_preview": "Pré-visualizar o guia para conectar um modelo",
+    "connect_guide_preview_desc": "Mostra a página que quem não tem modelo vê em um novo chat vazio. Seus modelos e chaves continuam como estão."
   },
   "computer_use": {
     "section": "Uso do computador",
