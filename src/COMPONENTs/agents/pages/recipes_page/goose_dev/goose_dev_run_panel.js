@@ -111,7 +111,14 @@ export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
           ) : (
             <>
               The result of this run is unknown: Goose did not answer, so it may or may not have
-              finished, and a tool may or may not have taken effect. That Goose process was stopped.
+              finished, and a tool may or may not have taken effect.{" "}
+              {run.goose && run.goose.process_state === "exited" ? (
+                <span data-testid="goose-dev-unknown-exited">That Goose process was stopped.</span>
+              ) : (
+                <span data-testid="goose-dev-unknown-unconfirmed">
+                  PuPu could not confirm that the Goose process stopped; it may still be running.
+                </span>
+              )}{" "}
               Check the dev workspace before running again.
             </>
           )}

@@ -101,8 +101,12 @@ const checkDevConfig = (value) => {
  * Read the dev switch. Never throws; any problem leaves dev mode off with a
  * reason that names no secret.
  */
-const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readConfig = (file) => readPrivateFile(file) } = {}) => {
+const readDevSwitch = ({ env = process.env, homeDir = os.homedir(), readConfig = (file) => readPrivateFile(file), platform = process.platform } = {}) => {
   if (env[ENV_SWITCH] !== "1") return { enabled: false, reason: "switch_off" };
+  // The OpenBox Host's dev entry (--dev-goose) exists on Unix only. On
+  // Windows the experiment is refused before dev.json is read or anything is
+  // written; PuPu's ordinary features are not affected.
+  if (platform === "win32") return { enabled: false, reason: "unsupported_platform" };
   const file = defaultConfigPath(homeDir);
   let parsed;
   try {

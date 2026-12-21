@@ -326,7 +326,9 @@ describe("goose dev service when the Host exits during a run", () => {
     expect(polled.host_lost.code).toBe("goose_dev_host_lost");
     expect(polled.host_lost.message).toContain("result is unknown");
     expect(polled.host_lost.detail).toContain("panicked");
-    expect(polled.host_lost.detail).toContain("/p/host.stderr.log");
+    // Outside the home directory only the file name is shown, never the path.
+    expect(polled.host_lost.detail).toContain("host.stderr.log in the Goose dev profile folder");
+    expect(polled.host_lost.detail).not.toContain("/p/");
     expect(polled.goose.process_state).toBe("unknown");
     await expect(service.respond({ run_id: run.run_id, interaction_id: waiting.pending.interaction_id, decision: "approve" }))
       .resolves.toMatchObject({ status: "outcome_unknown" });
@@ -842,6 +844,16 @@ describe("goose dev engine binding records", () => {
   });
 });
 
+const createHostProcessFor = ({ platform, touched }) => {
+  const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+  const note = (what) => (...args) => { touched.push([what, args[0]]); };
+  return createHostProcess(devConfig(), {
+    platform,
+    spawn: note("spawn"), readFile: note("readFile"), writeFile: note("writeFile"), writeHostBinary: note("writeHostBinary"),
+    mkdir: note("mkdir"), openLog: note("openLog"),
+  });
+};
+
 describe("goose dev Host start failure", () => {
   test("the Host's own reason and the log path reach the caller", async () => {
     const { EventEmitter } = require("events");
@@ -859,6 +871,7 @@ describe("goose dev Host start failure", () => {
       readFile: (f) => (f === config.host_binary ? binary : log),
       readLog: () => log,
       writeFile: () => {},
+      writeHostBinary: () => {},
       mkdir: () => {},
       openLog: () => 99,
     });
@@ -867,7 +880,23 @@ describe("goose dev Host start failure", () => {
     const error = await started.catch((e) => e);
     expect(error.code).toBe("goose_dev_host_unavailable");
     expect(error.message).toContain("Manual step");
-    expect(error.message).toContain("host.stderr.log");
+    // The profile is outside the home directory here: the log is named, its path is not.
+    expect(error.message).toContain("host.stderr.log in the Goose dev profile folder");
+    expect(error.message).not.toContain(config.profile_root);
+  });
+
+  test("a log under the home directory is shown as ~/..., never with the account's path", () => {
+    const { logLabel } = require("../../main/services/goose_dev/redact");
+    expect(logLabel("/Users/marker/.pupu/goose-dev/profile/host.stderr.log", "/Users/marker")).toBe("~/.pupu/goose-dev/profile/host.stderr.log");
+    expect(logLabel("/Volumes/Other/profile/host.stderr.log", "/Users/marker")).toBe("host.stderr.log in the Goose dev profile folder");
+    expect(logLabel("/Users/markerx/profile/host.stderr.log", "/Users/marker")).toBe("host.stderr.log in the Goose dev profile folder");
+  });
+
+  test("on Windows the Host is never prepared or started (its dev entry is Unix only)", async () => {
+    const touched = [];
+    const host = createHostProcessFor({ platform: "win32", touched });
+    await expect(host.start()).rejects.toMatchObject({ code: "goose_dev_unsupported_platform" });
+    expect(touched).toEqual([]);
   });
 });
 
@@ -892,6 +921,7 @@ describe("goose dev Host process exit", () => {
       readFile: (f) => (f === config.host_binary ? binary : "Error: boom\n"),
       readLog: () => "Error: boom\n",
       writeFile: () => {},
+      writeHostBinary: () => {},
       mkdir: () => {},
       openLog: () => 99,
     });
@@ -1151,11 +1181,74 @@ describe("goose dev Poll → Respond / Stop round trip over IPC (S4-SEC-03)", ()
   });
 });
 
+describe("goose dev switch on Windows", () => {
+  test("the experiment is refused before dev.json is read; with the switch off nothing changes", () => {
+    const { readDevSwitch } = require("../../main/services/goose_dev/config");
+    const readConfig = jest.fn(() => ({ text: "{}" }));
+    expect(readDevSwitch({ env: { PUPU_GOOSE_DEV: "1" }, homeDir: "C:\\Users\\m", readConfig, platform: "win32" }))
+      .toEqual({ enabled: false, reason: "unsupported_platform" });
+    expect(readConfig).not.toHaveBeenCalled();
+    expect(readDevSwitch({ env: {}, homeDir: "C:\\Users\\m", readConfig, platform: "win32" })).toEqual({ enabled: false, reason: "switch_off" });
+    expect(readConfig).not.toHaveBeenCalled();
+  });
+});
+
 describe("goose dev private profile files (S4-SEC-02)", () => {
   const fs = require("fs");
   const os = require("os");
   const { ensurePrivateDir, openPrivateLog, writePrivateFile } = require("../../main/services/goose_dev/private_files");
   const mode = (p) => fs.statSync(p).mode & 0o777;
+
+  test("the Host is verified and launched as one artifact: the hashed bytes are copied privately and that copy is started", async () => {
+    if (process.platform === "win32") return;
+    const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+    const { EventEmitter } = require("events");
+    const crypto = require("crypto");
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-bin-")));
+    try {
+      const original = path.join(base, "openbox-host");
+      const binary = Buffer.from("verified host bytes");
+      fs.writeFileSync(original, binary, { mode: 0o755 });
+      const config = { ...devConfig(), host_binary: original, profile_root: path.join(base, "profile"),
+        host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+      const spawned = [];
+      const host = createHostProcess(config, {
+        // The original is replaced right after it was read and hashed.
+        readFile: (f) => { const b = fs.readFileSync(f); fs.writeFileSync(original, "swapped"); return b; },
+        spawn: (file) => {
+          spawned.push({ file, bytes: fs.readFileSync(file), mode: fs.statSync(file).mode & 0o777 });
+          const child = new EventEmitter();
+          child.stdout = new EventEmitter();
+          child.stdout.setEncoding = () => {};
+          child.pid = 999999;
+          setImmediate(() => child.emit("exit", 1));
+          return child;
+        },
+        bootTimeoutMs: 1000,
+      });
+      await host.start().catch(() => {});
+      expect(spawned).toHaveLength(1);
+      expect(spawned[0].file).toBe(path.join(base, "profile", "bin", "openbox-host"));
+      expect(spawned[0].file).not.toBe(original);
+      expect(spawned[0].bytes.equals(binary)).toBe(true);
+      expect(spawned[0].mode).toBe(0o700);
+      // The private copy swapped before the hand-off refuses the start, unspawned.
+      const host2 = createHostProcess(config, {
+        readFile: () => binary,
+        writeHostBinary: (file, bytes) => {
+          const identity = writePrivateFile(file, bytes, fs, 0o700);
+          fs.renameSync(file, `${file}.moved`);
+          fs.writeFileSync(file, "other", { mode: 0o700 });
+          return identity;
+        },
+        spawn: () => { spawned.push("again"); throw new Error("must not spawn"); },
+      });
+      await expect(host2.start()).rejects.toMatchObject({ code: "goose_dev_profile_unsafe" });
+      expect(spawned).toHaveLength(1);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
 
   test("the config handed to the Host must still be the file written: a swap before the hand-off refuses the start", async () => {
     if (process.platform === "win32") return;

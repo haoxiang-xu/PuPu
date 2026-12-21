@@ -76,4 +76,18 @@ const createRedactor = ({ homeDir = "", secrets = () => [] } = {}) => {
   return { text, deep };
 };
 
-module.exports = { createRedactor };
+/**
+ * How a log file is named to the renderer: under the home directory as
+ * "~/...", anywhere else only by its file name in the profile folder (a full
+ * path outside the home directory can name other volumes or accounts).
+ */
+const logLabel = (file, homeDir = "") => {
+  const home = typeof homeDir === "string" ? homeDir.replace(/[\\/]+$/, "") : "";
+  if (home.length > 1 && typeof file === "string" && (file.startsWith(`${home}/`) || file.startsWith(`${home}\\`))) {
+    return `~${file.slice(home.length)}`;
+  }
+  const name = typeof file === "string" ? file.split(/[\\/]/).pop() : "host.stderr.log";
+  return `${name} in the Goose dev profile folder`;
+};
+
+module.exports = { createRedactor, logLabel };

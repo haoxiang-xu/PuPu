@@ -213,3 +213,63 @@ test("within one run, an older read that answers late does not overwrite a newer
   expect(c.getState().run.status).toBe("completed");
   expect(t.pending()).toEqual([]);
 });
+
+describe("S4 guardian review of 9f528b93: a run is bound to the Agent shown when Run was pressed", () => {
+  const dirtyA = { document: { id: "agent-a", kind: "agent" }, edit_token: "tok-a0", dirty: true };
+  const savedA = { document: { id: "agent-a", kind: "agent" }, edit_token: "tok-a1", dirty: false };
+  const savedB = { document: { id: "agent-b", kind: "agent" }, edit_token: "tok-b1", dirty: false };
+  const api = () => ({ start: jest.fn(async (cmd) => snap("run-x", "running", { cmd })), poll: jest.fn(), respond: jest.fn(), cancel: jest.fn() });
+
+  test("a save that comes back with another Agent's session (B opened meanwhile) never starts, with either ID", async () => {
+    const a = api();
+    const save = deferred();
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    const started = c.start({ session: dirtyA, onSave: () => save.promise, text: "x", isOpen: () => true });
+    save.resolve(savedB);
+    await act(() => started);
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState()).toMatchObject({ runId: null, busy: false, error: { code: "goose_dev_target_changed" } });
+  });
+
+  test("a save of A that finishes after the author opened B is dropped too", async () => {
+    const a = api();
+    const save = deferred();
+    let open = "agent-a";
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    const started = c.start({ session: dirtyA, onSave: () => save.promise, text: "x", isOpen: (id) => id === open });
+    open = "agent-b";
+    save.resolve(savedA);
+    await act(() => started);
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_target_changed");
+  });
+
+  test("a save of A that finishes while A is still open starts A with A's new token", async () => {
+    const a = api();
+    const save = deferred();
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    const started = c.start({ session: dirtyA, onSave: () => save.promise, text: "x", isOpen: (id) => id === "agent-a" });
+    save.resolve(savedA);
+    await act(() => started);
+    expect(a.start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "agent-a", expected_edit_token: "tok-a1" }));
+  });
+
+  test.each(["a", "b"])("through the panel: switching from A to B during a slow save sends nothing (save returns %s)", async (saveResult) => {
+    const save = deferred();
+    const start = jest.fn(async () => snap("run-x", "running"));
+    const deps = { status: jest.fn(async () => ({ enabled: true })), start, poll: jest.fn(), respond: jest.fn(), cancel: jest.fn() };
+    const doc = (id) => ({ schema_version: 1, kind: "agent", id, name: id, nodes: [
+      { id: "start", type: "start", config: { execution: { outputs: [{ name: "text", source: { kind: "result", path: ["text"] } }] } } },
+      { id: "end", type: "end", config: { execution: { inputs: [], outputs: [{ name: "message", source: { kind: "input", path: ["message"] } }] } } },
+    ], edges: [] });
+    const onSave = jest.fn(() => save.promise);
+    const view = render(<GooseDevRunPanel session={{ document: doc("agent-a"), edit_token: "tok-a0", dirty: true }} onSave={onSave} isDark={false} deps={deps} />);
+    fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+    fireEvent.click(screen.getByTestId("goose-dev-run"));
+    view.rerender(<GooseDevRunPanel session={{ document: doc("agent-b"), edit_token: "tok-b1", dirty: false }} onSave={onSave} isDark={false} deps={deps} />);
+    save.resolve(saveResult === "b" ? { document: doc("agent-b"), edit_token: "tok-b1", dirty: false } : { document: doc("agent-a"), edit_token: "tok-a1", dirty: false });
+    await flush();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
+  });
+});

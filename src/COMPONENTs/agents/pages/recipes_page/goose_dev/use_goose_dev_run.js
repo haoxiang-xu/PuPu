@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { gooseDevAvailable, gooseDevStatus } from "../../../../../SERVICEs/goose_dev_api";
 import { createGooseDevRunController, gooseDevRunController } from "./goose_dev_run_controller";
 
@@ -35,7 +35,22 @@ export default function useGooseDevRun({ session, onSave, deps = {} }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const start = useCallback((text) => controller && controller.start({ session, onSave, text }), [controller, session, onSave]);
+  // The Agent open in the editor now (not when Run was pressed): a start
+  // whose save finishes after the author opened another Agent is dropped.
+  const openRef = useRef(resourceId);
+  openRef.current = resourceId;
+  const isOpen = useCallback((id) => mountedRef.current && openRef.current === id, []);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  const start = useCallback(
+    (text) => controller && controller.start({ session, onSave, text, isOpen }),
+    [controller, session, onSave, isOpen],
+  );
   const answer = useCallback((decision) => controller && controller.answer(decision), [controller]);
   const stop = useCallback(() => controller && controller.stop(), [controller]);
   const refresh = useCallback(() => controller && controller.refresh(), [controller]);

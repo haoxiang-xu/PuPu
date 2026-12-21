@@ -20,12 +20,11 @@ const path = require("path");
 const { checkBootstrap } = require("./validate");
 const { hostConfigFor } = require("./config");
 const { checkPrivateFile, ensurePrivateDir, openPrivateLog, readPrivateFile, writePrivateFile } = require("./private_files");
+const { logLabel } = require("./redact");
 
 const BOOT_TIMEOUT_MS = 60000;
 const STOP_GRACE_MS = 20000;
 
-const sha256File = (file, readFile = fs.readFileSync) =>
-  crypto.createHash("sha256").update(readFile(file)).digest("hex");
 
 const refusal = (code, message) => Object.assign(new Error(message), { code });
 
@@ -51,6 +50,12 @@ const createHostProcess = (config, deps = {}) => {
   // The profile root, host-config.json (it carries the provider key) and the
   // log are made private every time, not only when created.
   const writeFile = deps.writeFile || ((file, data) => writePrivateFile(file, data));
+  // The Host binary is verified and launched as one artifact: the bytes read
+  // once and hashed are written into the private profile (0700, this user's,
+  // on a secure path) and that copy is what is started, never the original
+  // path, which could be replaced between the check and the launch.
+  const writeHostBinary = deps.writeHostBinary || ((file, bytes) => writePrivateFile(file, bytes, fs, 0o700));
+  const homeDir = deps.homeDir === undefined ? require("os").homedir() : deps.homeDir;
   // Right before the Host is given the config path: still the file written.
   const checkHandoff = deps.checkHandoff || ((file, identity) => checkPrivateFile(file, identity));
   // The log tail is read the same guarded way (never through a link or a FIFO).
@@ -73,26 +78,34 @@ const createHostProcess = (config, deps = {}) => {
     if (state.phase === "running") return Promise.resolve(state.boot);
     if (state.starting) return state.starting;
     state.starting = new Promise((resolve, reject) => {
-      let digest;
+      if ((deps.platform || process.platform) === "win32") {
+        reject(refusal("goose_dev_unsupported_platform", "Goose dev mode needs the OpenBox Host's Unix dev entry"));
+        return;
+      }
+      let bytes;
       try {
-        digest = sha256File(config.host_binary, readFile);
+        bytes = Buffer.from(readFile(config.host_binary));
       } catch {
         reject(refusal("goose_dev_host_unavailable", "OpenBox Host binary is not readable"));
         return;
       }
-      if (digest !== config.host_binary_sha256) {
+      if (crypto.createHash("sha256").update(bytes).digest("hex") !== config.host_binary_sha256) {
         reject(refusal("goose_dev_host_digest_mismatch", "OpenBox Host binary does not match the dev config digest"));
         return;
       }
       const root = config.profile_root;
       const cfgPath = path.join(root, "host-config.json");
       const logFile = path.join(root, "host.stderr.log");
+      const hostBinary = path.join(root, "bin", "openbox-host");
       let log;
       try {
         mkdir(root);
+        mkdir(path.dirname(hostBinary));
+        const binaryWritten = writeHostBinary(hostBinary, bytes);
         const written = writeFile(cfgPath, JSON.stringify(hostConfigFor(config), null, 2), { mode: 0o600 });
         log = openLog(logFile);
         checkHandoff(cfgPath, written);
+        checkHandoff(hostBinary, binaryWritten);
       } catch (error) {
         if (log !== undefined) {
           try { (deps.closeLog || fs.closeSync)(log); } catch { /* already closed */ }
@@ -102,7 +115,7 @@ const createHostProcess = (config, deps = {}) => {
         return;
       }
       // Minimal environment: the Host sets up Goose's and the workers' own.
-      const child = spawn(config.host_binary, ["--dev-goose", cfgPath], {
+      const child = spawn(hostBinary, ["--dev-goose", cfgPath], {
         stdio: ["ignore", "pipe", log],
         detached: true, // own process group, so the whole tree can be stopped
         env: { PATH: "/usr/bin:/bin", HOME: path.join(root, "host-home") },
@@ -146,7 +159,7 @@ const createHostProcess = (config, deps = {}) => {
       child.on("exit", (code, signal) => {
         const reason = lastStartError(logFile, readLog);
         done(refusal("goose_dev_host_unavailable",
-          reason ? `OpenBox Host stopped during start: ${reason} (log: ${logFile})` : `OpenBox Host exited during start (log: ${logFile})`));
+          reason ? `OpenBox Host stopped during start: ${reason} (log: ${logLabel(logFile, homeDir)})` : `OpenBox Host exited during start (log: ${logLabel(logFile, homeDir)})`));
         const stopping = state.child === child && state.phase === "stopping";
         if (state.child === child) state = { phase: "stopped", child: null, boot: null, starting: null };
         if (runningInstance) {
@@ -209,4 +222,4 @@ const createHostProcess = (config, deps = {}) => {
   };
 };
 
-module.exports = { createHostProcess, sha256File };
+module.exports = { createHostProcess };

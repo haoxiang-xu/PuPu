@@ -93,6 +93,25 @@ test("an unknown outcome is explained and blocks Run until the author confirms t
   expect(screen.getByTestId("goose-dev-run").disabled).toBe(false);
 });
 
+test.each([
+  ["exited", true],
+  ["unknown", false],
+  ["stopping", false],
+  ["running", false],
+  [null, false],
+])("an unknown outcome says Goose stopped only when its exit was observed (process_state %s)", async (state, stopped) => {
+  const unknown = { run_id: "run-u", status: "outcome_unknown", refusal: null, pending: null, output: null, invocations: [],
+    goose: state === null ? null : { session_id: "g", pid: 7, process_group: 7, process_state: state } };
+  const d = deps({ start: jest.fn(async () => unknown) });
+  render(<GooseDevRunPanel session={saved(agentDoc(DEFAULT_END))} onSave={jest.fn()} isDark={false} deps={d} />);
+  fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+  await act(async () => { fireEvent.click(screen.getByTestId("goose-dev-run")); });
+  const text = screen.getByTestId("goose-dev-unknown").textContent;
+  expect(/was stopped/.test(text)).toBe(stopped);
+  expect(/could not confirm that the Goose process stopped/.test(text)).toBe(!stopped);
+  expect(text).toMatch(/Check the dev workspace/);
+});
+
 test("a refusal shows the Host's detail, including any manual step", async () => {
   const refused = { run_id: "run-r", status: "refused", pending: null, output: null, invocations: [],
     refusal: { code: "goose_unavailable", detail: "The previous children record could not be read and was kept as /p/children.json.unresolved. Manual step: ..." } };

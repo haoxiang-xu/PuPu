@@ -97,16 +97,16 @@ const stillNamed = (f, file, stat, what) => {
  * (exclusive, random name), then renamed over the target; a link at the
  * target is replaced, not followed. Returns the written file's identity.
  */
-const writePrivateFile = (file, data, f = fs) => {
+const writePrivateFile = (file, data, f = fs, mode = 0o600) => {
   const dir = path.dirname(file);
   const folder = ensurePrivateDir(dir, f);
   const tmp = path.join(dir, `.${path.basename(file)}.${crypto.randomBytes(8).toString("hex")}.tmp`);
-  const fd = openNoFollow(f, tmp, C.O_WRONLY | C.O_CREAT | C.O_EXCL, 0o600);
+  const fd = openNoFollow(f, tmp, C.O_WRONLY | C.O_CREAT | C.O_EXCL, mode);
   let stat = null;
   try {
     if (POSIX) {
       stat = checkFd(f, fd, tmp, path.basename(file));
-      f.fchmodSync(fd, 0o600);
+      f.fchmodSync(fd, mode);
     }
     f.writeSync(fd, data);
     if (POSIX) {
