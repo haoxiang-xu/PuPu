@@ -435,5 +435,111 @@ class PerformanceBudgetTests(_RegistryIsolation):
         self.assertLess(per_frame_ms, 5.0)
 
 
+class ClosedEnvelopeRedactionTests(_RegistryIsolation):
+    def test_request_option_redaction_is_confined_to_its_stream(self) -> None:
+        fixture_value = "synthetic-local-provider-fixture-250"
+        content = f"The sample is {fixture_value}"
+        first, _ = self._post_v4(_token_events([content]), json_body={
+            "attempt_id": "attempt-250-first",
+            "options": {"modelId": "openai:gpt-5", "openaiApiKey": fixture_value},
+        })
+        second, _ = self._post_v4(_token_events([content]), json_body={
+            "attempt_id": "attempt-250-next",
+        })
+
+        self.assertNotIn(fixture_value, first)
+        self.assertIn(f"The sample is {REDACTION_MARKER}", first)
+        self.assertIn(content, second)
+
+    def test_ac001_display_text_redacts_without_changing_the_wire_envelope(self) -> None:
+        fixture_value = "synthetic-fixture-content-250"
+        register_secret_values((fixture_value,), source="provider")
+        for event_name, metadata, content_path in (
+            (
+                "runtime_event",
+                {"type": "step.completed", "seq": 12, "event_id": "event-12",
+                 "run_id": "run-250", "payload": {"step_id": "step-1", "kind": "text"}},
+                ("payload", "final_text"),
+            ),
+            (
+                "frame",
+                {"type": "final_message", "seq": 6, "run_id": "run-250", "iteration": 1,
+                 "timestamp_ms": 1000, "payload": {}},
+                ("payload", "content"),
+            ),
+            (
+                "done",
+                {"execution_id": "thread-250", "attempt_id": "attempt-250",
+                 "finished_at": 1000, "error": {"code": "stream_failed"}},
+                ("error", "message"),
+            ),
+        ):
+            with self.subTest(event_name=event_name):
+                container, field = content_path
+                original = {
+                    **metadata,
+                    container: {**metadata[container], field: f"Notice {fixture_value}"},
+                }
+                expected = {
+                    **metadata,
+                    container: {**metadata[container], field: f"Notice {REDACTION_MARKER}"},
+                }
+                wire = route_chat._sse_event(event_name, original)
+                self.assertEqual(_parse_sse_blocks(wire), [(event_name, expected)])
+                self.assertEqual(original[container][field], f"Notice {fixture_value}")
+
+    def test_ac003_fragmented_display_uses_the_longer_registered_value(self) -> None:
+        short_value = "fixture-token-core-250"
+        suffix = "-regional"
+        register_secret_values((short_value, short_value + suffix), source="provider")
+        chunks = ["begin ", short_value, suffix, " end"]
+
+        for version, send in ((4, self._post_v4), (2, self._post_v2)):
+            with self.subTest(version=version):
+                _, events = send(_token_events(chunks))
+                if version == 4:
+                    frames = [frame for name, frame in events if name == "runtime_event"
+                              and frame["type"] == "step.delta"]
+                    self.assertEqual(len({frame["event_id"] for frame in frames}), len(chunks))
+                else:
+                    frames = [frame for name, frame in events if name == "frame"
+                              and frame["type"] == "token_delta"]
+                self.assertEqual(len(frames), len(chunks))
+                self.assertEqual([frame["seq"] for frame in frames],
+                                 sorted({frame["seq"] for frame in frames}))
+                self.assertEqual("".join(frame["payload"]["delta"] for frame in frames),
+                                 f"begin {REDACTION_MARKER} end")
+
+    def test_valid_v2_stream_keeps_public_options_and_filters_private_options(self) -> None:
+        observed = []
+
+        def run(**kwargs):
+            observed.append(kwargs["options"])
+            yield {"type": "final_message", "run_id": "run-250", "content": "hello"}
+
+        with mock.patch.object(miso_routes, "stream_chat_events", side_effect=run):
+            response = self.client.post(
+                "/chat/stream/v2",
+                json={"message": "hello", "threadId": "thread-250-valid",
+                      "options": {"modelId": "openai:gpt-5", "_client_note": "discard"}},
+            )
+            runtime_events = _parse_sse_blocks(response.get_data(as_text=True))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(observed, [{"modelId": "openai:gpt-5"}])
+        self.assertEqual(runtime_events[-1][1]["type"], "done")
+
+
+def test_v4_model_step_keeps_its_protocol_discriminator():
+    frame = {
+        "schema_version": "v4", "type": "step.delta", "seq": 8, "event_id": "event-8",
+        "payload": {"step_type": "model_response", "delta": "model_response"},
+    }
+    redactor = Redactor(("model_response",))
+    expected = {**frame, "payload": {**frame["payload"], "delta": REDACTION_MARKER}}
+    wire = route_chat._sse_event("runtime_event", frame, snapshot=lambda: redactor)
+    assert _parse_sse_blocks(wire) == [("runtime_event", expected)]
+
+
 if __name__ == "__main__":
     unittest.main()

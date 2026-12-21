@@ -73,7 +73,7 @@ export default function AgentsWorkspace({ active }) {
         flexDirection: "column",
         overflow: "hidden",
         color: "var(--pupu-text)",
-        visibility: active ? "visible" : "hidden",
+        visibility: active ? undefined : "hidden",
       }}
     >
       <AgentsModalContent

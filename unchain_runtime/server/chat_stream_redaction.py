@@ -26,7 +26,7 @@ import re
 from typing import Any, Callable, Dict, Hashable, List, Optional
 
 from secret_redaction import Redactor
-from secret_scrub_registry import get_secret_scrub_registry, register_secret_values
+from secret_scrub_registry import get_secret_scrub_registry
 
 # Exactly the credential option keys Electron strips from its replay state
 # (electron/main/services/unchain/service.js), plus the generic unchain key the
@@ -60,58 +60,121 @@ _AUTH_SCHEME_PATTERN = re.compile(
 )
 
 
+# Keep the identities and discriminators used for stream delivery and recovery.
+# The same field names inside open tool data carry ordinary content.
+_PROTOCOL_FIELDS = frozenset({
+    "active_attempt_id", "agent_id", "artifact_id", "attempt_id", "call_id", "caused_by_event_id",
+    "child_run_id", "code", "confirmation_id", "event_id", "execution_id",
+    "graph_coordinator_attempt_id", "graph_step_attempt_id", "id", "interaction_id",
+    "interact_type", "kind", "model", "node_id", "owner_chat_id", "parent_event_id", "parent_run_id", "preview_id",
+    "protocol", "provider", "receipt_digest", "receipt_id", "request_digest",
+    "request_id", "resume_kind", "run_id", "schema", "schema_version", "session_id",
+    "source_attempt_id", "source_run_id", "stage", "status", "step_id", "step_type", "subagent_id",
+    "thread_id", "timestamp", "tool_call_id", "tool_name", "toolkit_id", "trace_level", "turn_id", "type",
+    "visibility", "workflow_node_id",
+})
+Snapshot = Callable[[], Redactor]
+_Path = tuple[str, ...]
+_FieldPolicy = dict[_Path, frozenset[str]]
+_LINK_FIELDS = frozenset({
+    "parent_run_id", "parent_event_id", "caused_by_event_id", "step_id", "tool_call_id",
+    "interaction_id", "artifact_id", "workspace_change_set_id", "plan_id", "channel_id", "team_id",
+})
+
+# Reserved names retain their meaning only in known envelope and authority
+# maps. Metadata, tool arguments/results and other nested display data are open.
+_TRACE_FIELDS = {
+    (): _PROTOCOL_FIELDS, ("payload",): _PROTOCOL_FIELDS,
+    ("payload", "error"): frozenset({"code"}),
+}
+_RUNTIME_FIELDS = {**_TRACE_FIELDS, ("links",): _LINK_FIELDS, ("surface",): _PROTOCOL_FIELDS}
+_REQUEST_FIELDS = {
+    ("payload", "request"): _PROTOCOL_FIELDS,
+    ("payload", "request", "payload"): _PROTOCOL_FIELDS,
+    ("payload", "request", "subject"): _PROTOCOL_FIELDS,
+    ("payload", "request", "response_contract"): _PROTOCOL_FIELDS,
+}
+_DONE_FIELDS = {(): _PROTOCOL_FIELDS, ("error",): frozenset({"code"})}
+_PENDING_FIELDS = {
+    (): _PROTOCOL_FIELDS,
+    ("presentation", "tool_call"): _PROTOCOL_FIELDS,
+    ("presentation", "trace_frame"): _PROTOCOL_FIELDS,
+    ("presentation", "trace_frame", "payload"): _PROTOCOL_FIELDS,
+}
+
+
 def _snapshot() -> Redactor:
     return get_secret_scrub_registry().snapshot()
 
 
-def register_request_secret_values(options: object) -> None:
-    if not isinstance(options, dict):
-        return
-    values = [
-        options.get(key)
-        for key in REQUEST_SECRET_OPTION_KEYS
-        if isinstance(options.get(key), str)
-    ]
-    if values:
-        register_secret_values(values, source="provider")
+def _redact_display(
+    value: Any, redactor: Redactor, policy: _FieldPolicy, *, path: _Path = (),
+) -> Any:
+    if isinstance(value, str):
+        return redactor.redact_chat_text(value)
+    if isinstance(value, dict):
+        fields = policy.get(path)
+        updated: dict[str, Any] = {}
+        for key, item in value.items():
+            if fields is not None and key in fields and isinstance(item, str):
+                updated[key] = item
+                continue
+            display_key = key if fields is not None else redactor.redact_chat_text(key)
+            if display_key != key:
+                base = display_key
+                suffix = 2
+                while display_key in value or display_key in updated:
+                    display_key = f"{base} ({suffix})"
+                    suffix += 1
+            updated[display_key] = _redact_display(item, redactor, policy, path=(*path, key))
+        return updated
+    if isinstance(value, (list, tuple)):
+        return [_redact_display(item, redactor, policy, path=(*path, "")) for item in value]
+    return value
 
 
-def redact_serialized_frame(data: str, payload: object) -> str:
-    """Redact registered values from ``data``, the JSON text of ``payload``.
-
-    Variants are whole JSON-escaped strings, so a replacement stays inside a
-    JSON string. Should a pathological value ever make the result invalid, the
-    frame is rebuilt from a value-tree redaction rather than sent raw.
-    """
-    redactor = _snapshot()
+def redact_serialized_frame(data: str, *, event_name: str, snapshot: Snapshot = _snapshot) -> str:
+    """Redact the JSON value tree while preserving keys and protocol identities."""
+    redactor = snapshot()
     if redactor.empty:
         return data
-    redacted = redactor.redact_text(data)
-    if redacted is data or redacted == data:
-        return data
-    try:
-        json.loads(redacted)
-        return redacted
-    except ValueError:
-        return json.dumps(redactor.redact_value(payload), ensure_ascii=False, default=str)
+    # Read the serialized tree so `default=str` content is included too.
+    value = json.loads(data)
+    policy: _FieldPolicy = {}
+    if isinstance(value, dict):
+        has_frame_shape = (
+            type(value.get("seq")) is int
+            and isinstance(value.get("type"), str)
+            and isinstance(value.get("payload"), dict)
+        )
+        if event_name == "runtime_event" and has_frame_shape:
+            policy = _RUNTIME_FIELDS
+            if value["type"] in {"interaction.requested", "interaction.resolved"}:
+                policy = {**policy, **_REQUEST_FIELDS}
+        elif event_name == "frame" and has_frame_shape:
+            policy = _TRACE_FIELDS
+        elif event_name == "done" and type(value.get("finished_at")) is int:
+            policy = _DONE_FIELDS
+    redacted = _redact_display(value, redactor, policy)
+    return json.dumps(redacted, ensure_ascii=False)
 
 
-def redact_registered_value(value: Any) -> Any:
-    redactor = _snapshot()
+def redact_registered_value(value: Any, *, snapshot: Snapshot = _snapshot) -> Any:
+    redactor = snapshot()
     if redactor.empty:
         return value
-    return redactor.redact_value(value)
+    return _redact_display(value, redactor, _PENDING_FIELDS)
 
 
-def redact_stream_error_message(message: object) -> str:
+def redact_stream_error_message(message: object, *, snapshot: Snapshot = _snapshot) -> str:
     text = message if isinstance(message, str) else str(message)
     try:
         from custom_provider import redact_text as redact_credential_shapes
     except ImportError:  # pragma: no cover - the sidecar always ships it
         redact_credential_shapes = None
-    redactor = _snapshot()
+    redactor = snapshot()
     if not redactor.empty:
-        text = redactor.redact_text(text)
+        text = redactor.redact_chat_text(text)
     text = _AUTH_SCHEME_PATTERN.sub(
         lambda match: f"{match.group(0).split(None, 1)[0]} ***", text
     )
@@ -160,17 +223,19 @@ class StreamDeltaHoldback:
     empty registry frames pass straight through.
     """
 
-    def __init__(self, delta_key: DeltaKey) -> None:
+    def __init__(self, delta_key: DeltaKey, *, snapshot: Snapshot = _snapshot) -> None:
         self._delta_key = delta_key
+        self._snapshot = snapshot
         self._key: Optional[Hashable] = None
         self._frame: Optional[Dict[str, Any]] = None
         self._text = ""
+        self._covered_prefix = 0
 
     def push(self, frame: Dict[str, Any]) -> List[Dict[str, Any]]:
         key = self._delta_key(frame)
         if key is None:
             return [*self.flush(), frame]
-        redactor = _snapshot()
+        redactor = self._snapshot()
         if self._frame is None:
             if redactor.empty:
                 return [frame]
@@ -179,20 +244,23 @@ class StreamDeltaHoldback:
         if key != self._key:
             released = self.flush()
             return [*released, *self.push(frame)]
-        combined = redactor.redact_text(self._text + frame["payload"]["delta"])
-        # Keep at least one character for the newer frame so no frame is ever
-        # emptied by the boundary shift.
-        hold = max(redactor.partial_suffix_length(combined), 1 if combined else 0)
-        released = _with_delta(self._frame, combined[: len(combined) - hold])
-        self._frame, self._text = frame, combined[len(combined) - hold:]
+        text, self._text, self._covered_prefix = redactor.redact_chat_prefix(
+            self._text + frame["payload"]["delta"], covered_prefix=self._covered_prefix,
+        )
+        released = _with_delta(self._frame, text)
+        self._frame = frame
         return [released]
 
     def flush(self) -> List[Dict[str, Any]]:
         if self._frame is None:
             return []
-        frame, text = self._frame, self._text
+        text, _, _ = self._snapshot().redact_chat_prefix(
+            self._text, covered_prefix=self._covered_prefix, final=True,
+        )
+        frame = self._frame
         self._key, self._frame, self._text = None, None, ""
-        return [_with_delta(frame, _snapshot().redact_text(text))]
+        self._covered_prefix = 0
+        return [_with_delta(frame, text)]
 
 
 __all__ = [
@@ -201,7 +269,6 @@ __all__ = [
     "redact_registered_value",
     "redact_serialized_frame",
     "redact_stream_error_message",
-    "register_request_secret_values",
     "v2_delta_key",
     "v4_delta_key",
 ]

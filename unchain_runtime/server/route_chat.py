@@ -4,17 +4,18 @@ import logging
 import re
 import threading
 import time
+from functools import partial
 from typing import Any, Dict, Iterable, List
 
 from flask import Response, jsonify, request, stream_with_context
 
 from chat_latency_diagnostics import ChatLatencyTrace
 from chat_stream_redaction import (
+    REQUEST_SECRET_OPTION_KEYS,
     StreamDeltaHoldback,
     redact_registered_value,
     redact_serialized_frame,
     redact_stream_error_message,
-    register_request_secret_values,
     v2_delta_key,
     v4_delta_key,
 )
@@ -30,6 +31,7 @@ from context_composition_host import (
 from context_memory_v2_capability import resolve_context_memory_v2_capability
 from route_blueprint import api_blueprint
 from memory_v2_error_contract import safe_context_v2_error
+from secret_scrub_registry import get_secret_scrub_registry
 from pupu_tool_call_ref import (
     TOOL_CALL_DISPLAY_METADATA_SIDECAR_KEY,
     ToolCallDisplayMetadataSidecar,
@@ -60,6 +62,8 @@ _UNTRUSTED_MEMORY_V2_OPTION_KEYS = frozenset(
         "owner_chat_id",
     }
 )
+_MAX_STREAM_CREDENTIAL_BYTES = 8192
+_SHARED_STREAM_REDACTOR = get_secret_scrub_registry().snapshot
 
 
 def _root():
@@ -79,12 +83,30 @@ def _runtime_protocol_write_error(root):
     )
 
 
-def _sse_event(event_name: str, payload: Dict) -> str:
-    # Single egress for every chat SSE frame: registered secrets never reach
-    # Electron's relay, its replay buffer or the persisted transcript (#250).
+def _request_stream_redactor(options: dict):
+    values = []
+    bytes_left = _MAX_STREAM_CREDENTIAL_BYTES
+    for key in REQUEST_SECRET_OPTION_KEYS:
+        value = options.get(key)
+        if not isinstance(value, str):
+            continue
+        if len(value) > bytes_left:
+            return None
+        try:
+            bytes_left -= len(value.encode("utf-8"))
+        except UnicodeEncodeError:
+            return None
+        if bytes_left < 0:
+            return None
+        values.append(value)
+    return get_secret_scrub_registry().scoped_snapshot(values)
+
+
+def _sse_event(event_name: str, payload: Dict, *, snapshot=_SHARED_STREAM_REDACTOR) -> str:
     data = redact_serialized_frame(
         json.dumps(payload, ensure_ascii=False, default=str),
-        payload,
+        event_name=event_name,
+        snapshot=snapshot,
     )
     return f"event: {event_name}\ndata: {data}\n\n"
 
@@ -265,7 +287,9 @@ def _log_safe(value: object, *, limit: int = 200) -> str:
     return _LOG_UNSAFE_PATTERN.sub("_", text)[:limit]
 
 
-def _normalize_stream_error(stream_error: Exception) -> tuple[str, str]:
+def _normalize_stream_error(
+    stream_error: Exception, *, snapshot=_SHARED_STREAM_REDACTOR
+) -> tuple[str, str]:
     message = str(stream_error)
     explicit_code = getattr(stream_error, "code", "")
     code = (
@@ -301,7 +325,7 @@ def _normalize_stream_error(stream_error: Exception) -> tuple[str, str]:
                 "This model does not support the selected reasoning effort. "
                 "Choose Default or a supported effort level, then resend."
             )
-    return code, redact_stream_error_message(message)
+    return code, redact_stream_error_message(message, snapshot=snapshot)
 
 
 def _execution_attempt_cancelled(session_id: str, attempt_id: str) -> bool:
@@ -608,6 +632,19 @@ def _sanitize_memory_agent_config(raw_config: object) -> Dict[str, str]:
     }
 
 
+def _payload_message(payload: Dict[str, object]) -> str | None:
+    """Return the request message ("" when absent or null), None if not a string."""
+    message = payload.get("message")
+    if message is None:
+        return ""
+    return message if isinstance(message, str) else None
+
+
+def _drop_private_options(options: Dict[str, object]) -> Dict[str, object]:
+    """Drop "_"-prefixed keys: they are server-private and never come from a client."""
+    return {key: value for key, value in options.items() if not str(key).startswith("_")}
+
+
 def _sanitize_attachments(payload_attachments: object) -> List[Dict[str, object]]:
     if not isinstance(payload_attachments, list):
         return []
@@ -865,7 +902,10 @@ def chat_stream_v2() -> Response:
         return root._json_error("unauthorized", "Invalid auth token", 401)
 
     payload = request.get_json(silent=True) or {}
-    message = str(payload.get("message", "")).strip()
+    message = _payload_message(payload)
+    if message is None:
+        return root._json_error("invalid_request", "message must be a string", 400)
+    message = message.strip()
     attachments = _sanitize_attachments(payload.get("attachments"))
     if not message and not attachments:
         return root._json_error(
@@ -882,8 +922,14 @@ def chat_stream_v2() -> Response:
         thread_id = f"thread-{int(time.time() * 1000)}"
 
     history = _sanitize_history(payload.get("history"))
-    options = payload.get("options", {}) if isinstance(payload.get("options"), dict) else {}
-    register_request_secret_values(options)
+    options = (
+        _drop_private_options(payload["options"])
+        if isinstance(payload.get("options"), dict)
+        else {}
+    )
+    snapshot = _request_stream_redactor(options)
+    if snapshot is None:
+        return root._json_error("invalid_request", "Invalid stream credential option", 400)
     trace_level = _sanitize_trace_level(
         payload.get("trace_level")
         or options.get("trace_level")
@@ -892,7 +938,8 @@ def chat_stream_v2() -> Response:
 
     def stream_events() -> Iterable[str]:
         seq = 0
-        delta_holdback = StreamDeltaHoldback(v2_delta_key)
+        emit = partial(_sse_event, snapshot=snapshot)
+        delta_holdback = StreamDeltaHoldback(v2_delta_key, snapshot=snapshot)
         started_at = int(time.time() * 1000)
         last_iteration = 0
         final_bundle: Dict[str, object] | None = None
@@ -905,7 +952,7 @@ def chat_stream_v2() -> Response:
 
         try:
             seq += 1
-            yield _sse_event(
+            yield emit(
                 "frame",
                 _build_trace_frame(
                     seq=seq,
@@ -1000,10 +1047,10 @@ def chat_stream_v2() -> Response:
                         timestamp_ms=event_ts_ms,
                     )
                 ):
-                    yield _sse_event("frame", frame)
+                    yield emit("frame", frame)
 
             for frame in delta_holdback.flush():
-                yield _sse_event("frame", frame)
+                yield emit("frame", frame)
             seq += 1
             finished_at = int(time.time() * 1000)
             done_payload: Dict[str, object] = {"finished_at": finished_at}
@@ -1013,7 +1060,7 @@ def chat_stream_v2() -> Response:
                 done_payload["completion_diagnostics"] = (
                     final_completion_diagnostics
                 )
-            yield _sse_event(
+            yield emit(
                 "frame",
                 _build_trace_frame(
                     seq=seq,
@@ -1029,11 +1076,11 @@ def chat_stream_v2() -> Response:
         except Exception as stream_error:
             cancel_pending_confirmations()
             for frame in delta_holdback.flush():
-                yield _sse_event("frame", frame)
-            code, normalized_message = _normalize_stream_error(stream_error)
+                yield emit("frame", frame)
+            code, normalized_message = _normalize_stream_error(stream_error, snapshot=snapshot)
             seq += 1
             error_ts = int(time.time() * 1000)
-            yield _sse_event(
+            yield emit(
                 "frame",
                 _build_trace_frame(
                     seq=seq,
@@ -1129,7 +1176,9 @@ def chat_stream_v4() -> Response:
     admission_owner_chat_id = str(payload.get("owner_chat_id") or "").strip()
     if stopped_attempts and not _MEMORY_V2_OWNER_RE.fullmatch(admission_owner_chat_id):
         return root._json_error("invalid_request", "owner_chat_id is required for stopped_attempts", 400)
-    message = str(payload.get("message", ""))
+    message = _payload_message(payload)
+    if message is None:
+        return root._json_error("invalid_request", "message must be a string", 400)
     attachments = _sanitize_attachments(payload.get("attachments"))
     if not resume_interaction and not message.strip() and not attachments:
         return root._json_error(
@@ -1177,14 +1226,11 @@ def chat_stream_v4() -> Response:
     private_resume_declaration = options.get(
         _CONTEXT_COMPOSITION_PRIVATE_OPTION
     )
-    for key in list(options):
-        if (
-            key.startswith("_memory_v2_")
-            or key.startswith("_run_bundle_")
-            or key.startswith("_context_composition_")
-            or key in _UNTRUSTED_MEMORY_V2_OPTION_KEYS
-        ):
-            options.pop(key, None)
+    options = {
+        key: value
+        for key, value in _drop_private_options(options).items()
+        if key not in _UNTRUSTED_MEMORY_V2_OPTION_KEYS
+    }
     options = prepare_context_composition_options(
         options,
         public_hint=payload.get("context_composition_hint"),
@@ -1286,7 +1332,9 @@ def chat_stream_v4() -> Response:
     runtime_protocol_error = _runtime_protocol_write_error(root)
     if runtime_protocol_error is not None:
         return runtime_protocol_error
-    register_request_secret_values(options)
+    snapshot = _request_stream_redactor(options)
+    if snapshot is None:
+        return root._json_error("invalid_request", "Invalid stream credential option", 400)
     trace_level = _sanitize_trace_level(
         payload.get("trace_level")
         or options.get("trace_level")
@@ -1294,7 +1342,8 @@ def chat_stream_v4() -> Response:
     )
 
     def stream_events() -> Iterable[str]:
-        delta_holdback = StreamDeltaHoldback(v4_delta_key)
+        emit = partial(_sse_event, snapshot=snapshot)
+        delta_holdback = StreamDeltaHoldback(v4_delta_key, snapshot=snapshot)
         latency = ChatLatencyTrace(
             session_id=thread_id,
             attempt_id=attempt_id,
@@ -1334,7 +1383,7 @@ def chat_stream_v4() -> Response:
                     "resume_interaction": resume_interaction,
                 }
             )
-            yield _sse_event("runtime_event", session_event.to_dict())
+            yield emit("runtime_event", session_event.to_dict())
 
             if not resume_interaction:
                 from execution_admission import reconcile_stopped_attempts
@@ -1344,7 +1393,7 @@ def chat_stream_v4() -> Response:
                     attempt_id=attempt_id, stopped_attempts=stopped_attempts,
                 )
                 if _execution_attempt_cancelled(thread_id, attempt_id):
-                    yield _sse_event("done", {"finished_at": int(time.time() * 1000),
+                    yield emit("done", {"finished_at": int(time.time() * 1000),
                         "execution_id": thread_id, "attempt_id": attempt_id,
                         "cancelled": True, "diagnostics": bridge.diagnostics()})
                     return
@@ -1427,10 +1476,10 @@ def chat_stream_v4() -> Response:
                         if projected_payload is not None:
                             runtime_payload = projected_payload
                     for frame in delta_holdback.push(runtime_payload):
-                        yield _sse_event("runtime_event", frame)
+                        yield emit("runtime_event", frame)
 
             for frame in delta_holdback.flush():
-                yield _sse_event("runtime_event", frame)
+                yield emit("runtime_event", frame)
             cancelled = _execution_attempt_cancelled(thread_id, attempt_id)
             done_payload: Dict[str, object] = {
                 "finished_at": int(time.time() * 1000),
@@ -1450,7 +1499,7 @@ def chat_stream_v4() -> Response:
                     final_completion_diagnostics
                 )
             latency.finish("cancelled" if cancelled else "completed")
-            yield _sse_event(
+            yield emit(
                 "done",
                 done_payload,
             )
@@ -1461,12 +1510,12 @@ def chat_stream_v4() -> Response:
         except Exception as stream_error:
             cancel_pending_confirmations()
             for frame in delta_holdback.flush():
-                yield _sse_event("runtime_event", frame)
+                yield emit("runtime_event", frame)
             if _is_execution_cancelled_error(
                 stream_error
             ) or _execution_attempt_cancelled(thread_id, attempt_id):
                 latency.finish("cancelled")
-                yield _sse_event(
+                yield emit(
                     "done",
                     {
                         "finished_at": int(time.time() * 1000),
@@ -1478,13 +1527,13 @@ def chat_stream_v4() -> Response:
                 )
                 return
             latency.finish("failed")
-            code, normalized_message = _normalize_stream_error(stream_error)
+            code, normalized_message = _normalize_stream_error(stream_error, snapshot=snapshot)
             failure_event = bridge.emit_transport_failure(
                 normalized_message,
                 code=code,
             )
-            yield _sse_event("runtime_event", failure_event.to_dict())
-            yield _sse_event(
+            yield emit("runtime_event", failure_event.to_dict())
+            yield emit(
                 "done",
                 {
                     "finished_at": int(time.time() * 1000),

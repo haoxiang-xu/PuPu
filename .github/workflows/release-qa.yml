@@ -36,7 +36,7 @@ on:
         # #566 GPT-6.2/6.3 catalog on top of the #505 handoff contract; published
         # artifacts stay frozen.
         # Compatibility is admitted by the actual artifact manifest.
-        default: 8e9d25d4593fcf8d92a8f4ca8bd0e7dc6eb8ca54
+        default: 0292a2133438b99ed24d7a8b3ae6993a0e3beb00
 
 # Selected runtime source executes in reusable QA jobs. Cap their server-issued
 # cache tokens too: GITHUB_TOKEN permissions do not restrict cache writes.
@@ -55,7 +55,7 @@ jobs:
     uses: ./.github/workflows/_shared-release-deterministic.yml
     with:
       qa_mode: ${{ github.event_name == 'workflow_dispatch' && inputs.qa_scope == 'windows-playwright' && 'release' || (github.event_name == 'workflow_dispatch' && inputs.qa_mode) || (startsWith(github.ref, 'refs/tags/v') && 'release') || 'lite' }}
-      unchain_ref: ${{ github.event.inputs.unchain_ref || '8e9d25d4593fcf8d92a8f4ca8bd0e7dc6eb8ca54' }}
+      unchain_ref: ${{ github.event.inputs.unchain_ref || '0292a2133438b99ed24d7a8b3ae6993a0e3beb00' }}
       source_ref: ${{ github.ref }}
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
@@ -130,7 +130,7 @@ jobs:
       target_id: ${{ matrix.target_id }}
       platform_name: ${{ matrix.name }}
       signing_platform: ${{ matrix.signing_platform }}
-      unchain_ref: ${{ github.event.inputs.unchain_ref || '8e9d25d4593fcf8d92a8f4ca8bd0e7dc6eb8ca54' }}
+      unchain_ref: ${{ github.event.inputs.unchain_ref || '0292a2133438b99ed24d7a8b3ae6993a0e3beb00' }}
       source_ref: ${{ github.ref }}
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
@@ -151,7 +151,7 @@ jobs:
       target_id: linux-x64
       platform_name: linux
       signing_platform: linux
-      unchain_ref: ${{ github.event.inputs.unchain_ref || '8e9d25d4593fcf8d92a8f4ca8bd0e7dc6eb8ca54' }}
+      unchain_ref: ${{ github.event.inputs.unchain_ref || '0292a2133438b99ed24d7a8b3ae6993a0e3beb00' }}
       source_ref: ${{ github.ref }}
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
@@ -172,7 +172,7 @@ jobs:
       target_id: windows-x64
       platform_name: windows
       signing_platform: windows
-      unchain_ref: ${{ github.event.inputs.unchain_ref || '8e9d25d4593fcf8d92a8f4ca8bd0e7dc6eb8ca54' }}
+      unchain_ref: ${{ github.event.inputs.unchain_ref || '0292a2133438b99ed24d7a8b3ae6993a0e3beb00' }}
       source_ref: ${{ github.ref }}
       source_sha: ${{ github.sha }}
       release_tag: ${{ github.ref_name }}
