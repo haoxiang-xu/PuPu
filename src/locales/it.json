@@ -2904,8 +2904,7 @@
       "new_agent_body": "Un modello con i suoi strumenti, le sue skill e la sua memoria.",
       "new_workflow_body": "Passi eseguiti in ordine, ognuno passa il risultato al successivo.",
       "workflows": "Workflow",
-      "kind_agent": "Agente",
-      "kind_workflow": "Workflow"
+      "create": "Crea"
     }
   },
   "rooms": {

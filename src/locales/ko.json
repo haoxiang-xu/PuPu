@@ -2904,8 +2904,7 @@
       "new_agent_body": "도구, 스킬, 메모리를 갖춘 하나의 모델.",
       "new_workflow_body": "순서대로 실행되며 결과를 다음 단계로 넘기는 단계들.",
       "workflows": "워크플로",
-      "kind_agent": "에이전트",
-      "kind_workflow": "워크플로"
+      "create": "만들기"
     }
   },
   "rooms": {

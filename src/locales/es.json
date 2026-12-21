@@ -2904,8 +2904,7 @@
       "new_agent_body": "Un modelo con sus herramientas, habilidades y memoria.",
       "new_workflow_body": "Pasos que se ejecutan en orden y pasan su resultado al siguiente.",
       "workflows": "Flujos de trabajo",
-      "kind_agent": "Agente",
-      "kind_workflow": "Flujo de trabajo"
+      "create": "Crear"
     }
   },
   "rooms": {

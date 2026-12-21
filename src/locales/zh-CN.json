@@ -2904,8 +2904,7 @@
       "new_agent_body": "一个模型，加上它的工具、技能和记忆。",
       "new_workflow_body": "按顺序执行的步骤，每一步把结果交给下一步。",
       "workflows": "工作流",
-      "kind_agent": "智能体",
-      "kind_workflow": "工作流"
+      "create": "创建"
     }
   },
   "rooms": {

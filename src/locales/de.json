@@ -2904,8 +2904,7 @@
       "new_agent_body": "Ein Modell mit seinen Tools, Skills und seinem Gedächtnis.",
       "new_workflow_body": "Schritte, die der Reihe nach laufen und ihr Ergebnis weitergeben.",
       "workflows": "Workflows",
-      "kind_agent": "Agent",
-      "kind_workflow": "Workflow"
+      "create": "Erstellen"
     }
   },
   "rooms": {

@@ -407,7 +407,7 @@ export default function RecipesPage({
           </div>
         ) : (
         <>
-          <EmptyCanvas isDark={isDark} />
+          {!explorerDocked && <EmptyCanvas isDark={isDark} />}
           {explorerDocked && (
             <AgentBuilderHome
               items={homeLibrary.items}
