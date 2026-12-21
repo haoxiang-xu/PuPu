@@ -18,7 +18,11 @@
     "theme_dark": "深色",
     "theme_system": "跟随系统",
     "language": "语言",
-    "language_desc": "选择显示语言"
+    "language_desc": "选择显示语言",
+    "font": "字体",
+    "font_desc": "系统字体跟随你的电脑，其他是 PuPu 以前用的字体",
+    "font_system": "系统",
+    "font_classic": "经典（按语言）"
   },
   "model_providers": {
     "api_key": "API Key",

@@ -18,7 +18,11 @@
     "theme_dark": "Тёмная",
     "theme_system": "Системная",
     "language": "Язык",
-    "language_desc": "Выберите язык отображения"
+    "language_desc": "Выберите язык отображения",
+    "font": "Шрифт",
+    "font_desc": "Системный следует настройкам компьютера; остальные — прежние шрифты PuPu",
+    "font_system": "Системный",
+    "font_classic": "Классический (по языку)"
   },
   "model_providers": {
     "api_key": "API-ключ",

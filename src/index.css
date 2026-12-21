@@ -1,6 +1,6 @@
 :root {
-  --pupu-font-family: "Jost", sans-serif;
-  --pupu-title-font-family: "NunitoSans", sans-serif;
+  --pupu-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Inter, "PingFang SC", "Noto Sans SC", sans-serif;
+  --pupu-title-font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", Inter, "PingFang SC", "Noto Sans SC", sans-serif;
 }
 
 body {

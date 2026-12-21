@@ -284,6 +284,14 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
 
   const deepTier =
     mode === "light_mode" ? sidebar : mode === "dark_mode" ? surface : null;
+  /* #484 Apple style: code blocks and tables read as cards — the surface tier
+     lifted off the page. When a palette paints surface and background the
+     same (the Classic preset), a card would vanish, so it sinks to the deep
+     tier instead, as before. */
+  const cardTier =
+    surface && background && surface.toLowerCase() !== background.toLowerCase()
+      ? surface
+      : deepTier;
 
   return {
     ...base,
@@ -382,7 +390,7 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
     }),
     ...(deepTier
       ? {
-          code: merge(base.code, { backgroundColor: deepTier }),
+          code: merge(base.code, { backgroundColor: cardTier }),
           textfield: merge(base.textfield, {
             backgroundColor: withAlpha(surface, 0.95),
             /* one border source for input surfaces: the base JSON's
@@ -398,9 +406,10 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
           markdown: {
             ...(base.markdown || {}),
             color: "var(--pupu-markdown-body)",
-            pre: merge(base.markdown?.pre, { backgroundColor: deepTier }),
+            pre: merge(base.markdown?.pre, { backgroundColor: cardTier }),
             table: merge(base.markdown?.table, {
-              headerBackground: deepTier,
+              backgroundColor: cardTier,
+              headerBackground: cardTier,
               borderColor: "var(--pupu-border)",
             }),
             blockquote: merge(base.markdown?.blockquote, {

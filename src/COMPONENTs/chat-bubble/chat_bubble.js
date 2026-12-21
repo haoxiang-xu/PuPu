@@ -208,15 +208,17 @@ const ChatBubble = ({
             borderRadius: isUser ? (isEditing ? 0 : 16) : 0,
             ...(isUser && !isEditing
               ? {
-                  backgroundColor: isDark
-                    ? "rgba(255,255,255,0.08)"
-                    : "rgba(0,0,0,0.05)",
+                  backgroundColor: "var(--pupu-surface)",
+                  boxShadow: isDark
+                    ? "none"
+                    : "0 1px 2px rgba(0,0,0,0.05), 0 4px 14px rgba(0,0,0,0.04)",
                 }
               : {}),
-            fontSize: 14,
+            fontSize: 15,
             fontFamily: theme?.font?.paragraphFontFamily || "inherit",
             color: theme?.color || "#222",
-            lineHeight: 1.6,
+            lineHeight: 1.55,
+            letterSpacing: "-0.01em",
             wordBreak: "break-word",
           }}
         >

@@ -406,13 +406,27 @@ describe("applySemanticPaletteToTheme deep background family (phase 3)", () => {
     expect(out.markdown.hr.borderColor).toBe("var(--pupu-border)");
   });
 
-  test("light mode maps deep sinks to sidebar tier", () => {
+  test("light mode lifts code and tables onto the surface card tier", () => {
     const palette = resolveSemanticPalette("light_mode", {});
     const out = applySemanticPaletteToTheme(BASE, palette, "light_mode");
-    expect(out.code.backgroundColor).toBe("#ebebee");
-    expect(out.markdown.pre.backgroundColor).toBe("#ebebee");
-    expect(out.markdown.table.headerBackground).toBe("#ebebee");
+    expect(out.code.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.pre.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.table.backgroundColor).toBe("#ffffff");
+    expect(out.markdown.table.headerBackground).toBe("#ffffff");
     expect(out.textfield.backgroundColor).toBe("rgba(255,255,255, 0.95)");
+  });
+
+  test("a palette whose surface equals its background keeps cards on the deep tier", () => {
+    const palette = {
+      ...resolveSemanticPalette("light_mode", {}),
+      background: "#ffffff",
+      surface: "#FFFFFF",
+      sidebar: "#f5f5f5",
+    };
+    const out = applySemanticPaletteToTheme(BASE, palette, "light_mode");
+    expect(out.code.backgroundColor).toBe("#f5f5f5");
+    expect(out.markdown.pre.backgroundColor).toBe("#f5f5f5");
+    expect(out.markdown.table.headerBackground).toBe("#f5f5f5");
   });
 
   test("custom palette follows through deep sinks", () => {

@@ -275,7 +275,7 @@ const Markdown = ({
       [data-markdown-sid="__SID__"] blockquote {
         margin: ${blockquote.margin || "0 0 0.85em 0"};
         padding-left: ${toPx(blockquote.paddingLeft, "12px")};
-        border-left: 3px solid ${blockquote.borderColor || "#E0E0E0"};
+        border-left: 3px solid var(--pupu-accent, ${blockquote.borderColor || "#E0E0E0"});
         color: ${blockquote.color || "#555555"};
       }
       [data-markdown-sid="__SID__"] code {
@@ -283,7 +283,7 @@ const Markdown = ({
         font-size: ${toPx(code.fontSize || codeTheme.fontSize, "13px")};
         background: ${code.backgroundColor || codeTheme.backgroundColor || "#F2F2F2"};
         padding: ${code.padding || "2px 4px"};
-        border-radius: ${toPx(code.borderRadius || codeTheme.borderRadius, "4px")};
+        border-radius: ${toPx(code.borderRadius, "6px")};
         color: ${code.color || codeTheme.color || "inherit"};
       }
       [data-markdown-sid="__SID__"] pre {
@@ -311,14 +311,29 @@ const Markdown = ({
       }
       [data-markdown-sid="__SID__"] table {
         width: 100%;
-        border-collapse: collapse;
+        border-collapse: separate;
+        border-spacing: 0;
+        border: 1px solid ${table.borderColor || "#E0E0E0"};
+        border-radius: 12px;
+        overflow: hidden;
+        background: ${table.backgroundColor || "transparent"};
+        box-shadow: 0 1px 2px rgba(0,0,0,0.04);
         margin: ${table.margin || "0 0 0.85em 0"};
       }
       [data-markdown-sid="__SID__"] th,
       [data-markdown-sid="__SID__"] td {
-        border: 1px solid ${table.borderColor || "#E0E0E0"};
+        border: none;
+        border-bottom: 1px solid ${table.borderColor || "#E0E0E0"};
         padding: ${table.cellPadding || "6px 10px"};
         text-align: left;
+      }
+      [data-markdown-sid="__SID__"] tr:last-child td {
+        border-bottom: none;
+      }
+      [data-markdown-sid="__SID__"] th {
+        font-weight: 600;
+        font-size: 0.87em;
+        color: var(--pupu-text-muted);
       }
       [data-markdown-sid="__SID__"] thead th {
         background: ${table.headerBackground || "#F7F7F7"};
