@@ -764,3 +764,96 @@ class RehydrateUnitTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ── Anthropic computer_toolset_20260801 members (#272) ──────────────────────
+def _state_with_toolset_members():
+    """Native member blocks: ``name`` is the member, identity is ``toolset_name``.
+
+    Results come from the production builder with the folded host ToolCall, so
+    the fixture is the real producer shape rather than a hand-written guess.
+    """
+    from unchain.kernel.types import ToolCall
+    from unchain.tools.messages import AnthropicMessageBuilder
+
+    builder = AnthropicMessageBuilder()
+    shot = builder.build_tool_result_messages(
+        tool_call=ToolCall(
+            call_id="toolu-shot",
+            name="computer",
+            arguments={"action": "screenshot", "toolset_name": "computer"},
+        ),
+        tool_result={
+            "content_blocks": [
+                {"type": "text", "text": "screenshot 1512x982 px"},
+                _image_block(),
+            ],
+            "ok": True,
+        },
+    )
+    typed = builder.build_tool_result_messages(
+        tool_call=ToolCall(
+            call_id="toolu-type",
+            name="computer",
+            arguments={"action": "type", "text": "TOOLSET-SECRET", "toolset_name": "computer"},
+        ),
+        tool_result={"ok": True, "result": "OK"},
+    )
+    assistant = {
+        "role": "assistant",
+        "content": [
+            {"type": "tool_use", "id": "toolu-shot", "name": "screenshot",
+             "toolset_name": "computer", "input": {}},
+            {"type": "tool_use", "id": "toolu-type", "name": "type",
+             "toolset_name": "computer", "input": {"text": "TOOLSET-SECRET"}},
+        ],
+    }
+    messages = [{"role": "user", "content": "go"}, assistant, *shot, *typed]
+    return {
+        "messages": messages,
+        "execution_checkpoint": {"transcript": copy.deepcopy(messages)},
+    }
+
+
+class ToolsetMemberTests(_StoreHarness):
+    def test_toolset_screenshot_and_typed_text_never_reach_disk(self):
+        self.store.save("sess-toolset", _state_with_toolset_members())
+        text = self._raw_disk_text("sess-toolset")
+
+        self.assertNotIn(_BIG_B64, text)
+        self.assertNotIn("TOOLSET-SECRET", text)
+        self.assertIn("text_omitted", text)
+        self.assertIn('"toolset_name": "computer"', text)
+
+    def test_toolset_member_input_round_trips_exactly_within_ttl(self):
+        original = _state_with_toolset_members()
+        self.store.save("sess-toolset-rt", copy.deepcopy(original))
+        loaded = self.store.load("sess-toolset-rt")
+
+        self.assertEqual(loaded["messages"], original["messages"])
+        self.assertEqual(
+            loaded["execution_checkpoint"]["transcript"],
+            original["execution_checkpoint"]["transcript"],
+        )
+
+    def test_expired_toolset_typed_text_stays_fail_closed(self):
+        self.store.save("sess-toolset-exp", _state_with_toolset_members())
+        shutil.rmtree(Path(self.tmp) / "tool_media", ignore_errors=True)
+        loaded = self.store.load("sess-toolset-exp")
+        member = loaded["messages"][1]["content"][1]
+
+        self.assertNotIn("TOOLSET-SECRET", repr(loaded))
+        self.assertEqual(member["input"]["text"], "")
+        self.assertIs(member["input"]["text_omitted"], True)
+        self.assertNotIn("action", member["input"])
+
+    def test_other_toolset_name_is_not_treated_as_computer(self):
+        state = _state_with_toolset_members()
+        for block in state["messages"][1]["content"]:
+            block["toolset_name"] = "browser"
+        for message in state["messages"][2:]:
+            for block in message["content"]:
+                block["toolset_name"] = "browser"
+        self.store.save("sess-other-toolset", state)
+        text = self._raw_disk_text("sess-other-toolset")
+        self.assertIn("TOOLSET-SECRET", text)

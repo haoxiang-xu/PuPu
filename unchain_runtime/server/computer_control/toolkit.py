@@ -29,6 +29,7 @@ for all real coordinate actions (proof in ``_resolve_display_dims``).
 from __future__ import annotations
 
 import base64
+import copy
 import time
 from typing import Any, Dict, List, Optional
 
@@ -54,6 +55,16 @@ from .screenshot import DEFAULT_MAX_LONG_EDGE
 # ``actions.ACTIONS`` names — so ``_normalize_action`` below translates.
 _ANTHROPIC_COMPUTER_TOOL_TYPE = "computer_20251124"
 _ANTHROPIC_COMPUTER_BETA = "computer-use-2025-11-24"
+# Claude Opus/Sonnet/Haiku 5.5 and Fable 5.2 accept only the tool set on the
+# native Claude API. It is nameless, takes no display size (coordinates are
+# the returned screenshot's pixel space, which is already this toolkit's
+# contract) and needs no beta header. Zoom stays off: this release has no
+# zoom action.
+_ANTHROPIC_TOOLSET_PROTOCOL = "anthropic.computer_toolset_20260801"
+_ANTHROPIC_TOOLSET_SPEC = {
+    "type": "computer_toolset_20260801",
+    "configs": {"zoom": {"enabled": False}},
+}
 _OPENAI_COMPUTER_TOOL_TYPE = "computer"
 _TOOL_NAME = "computer"
 
@@ -200,13 +211,16 @@ class ComputerToolkit(Toolkit):
         # still registers, but as a generic schema that reports unavailability —
         # no wasted beta header, no misleading predefined tool.
         if self._caps.get("screenshot"):
-            native_specs["anthropic"] = {
-                "type": _ANTHROPIC_COMPUTER_TOOL_TYPE,
-                "name": _TOOL_NAME,
-                "display_width_px": display_w,
-                "display_height_px": display_h,
-            }
-            required_betas["anthropic"] = [_ANTHROPIC_COMPUTER_BETA]
+            if self._protocol == _ANTHROPIC_TOOLSET_PROTOCOL:
+                native_specs["anthropic"] = copy.deepcopy(_ANTHROPIC_TOOLSET_SPEC)
+            else:
+                native_specs["anthropic"] = {
+                    "type": _ANTHROPIC_COMPUTER_TOOL_TYPE,
+                    "name": _TOOL_NAME,
+                    "display_width_px": display_w,
+                    "display_height_px": display_h,
+                }
+                required_betas["anthropic"] = [_ANTHROPIC_COMPUTER_BETA]
             native_specs["openai"] = {"type": _OPENAI_COMPUTER_TOOL_TYPE}
             native_specs["ollama"] = local_computer_tool_schema()
 
@@ -230,6 +244,11 @@ class ComputerToolkit(Toolkit):
                 redact_sensitive_arguments(payload)
             ),
         )
+        # Tool inference treats optional arrays as arrays of strings. Hook
+        # preparation validates against this schema before dispatching members.
+        for parameter in tool.parameters:
+            if parameter.name in {"coordinate", "start_coordinate"}:
+                parameter.items = {"type": "number"}
         self.register(tool)
 
     # ── capability / geometry helpers ──────────────────────────────────────
@@ -365,6 +384,8 @@ class ComputerToolkit(Toolkit):
 
     def _describe_canonical_action(self, action: Dict[str, Any]) -> str:
         action_type = str(action.get("type") or "")
+        keys = action.get("keys") or []
+        held_keys = f" while holding {'+'.join(keys)}" if keys else ""
         point = action.get("coordinate")
         coordinate = (
             [point.get("x"), point.get("y")]
@@ -375,7 +396,7 @@ class ComputerToolkit(Toolkit):
             button = str(action.get("button") or "left")
             clicks = int(action.get("clicks") or 1)
             verb = "double click" if clicks == 2 else "triple click" if clicks == 3 else "click"
-            return f"Model wants to {button} {verb} at {_format_point(coordinate)}."
+            return f"Model wants to {button} {verb} at {_format_point(coordinate)}{held_keys}."
         if action_type == "move":
             return f"Model wants to move the cursor to {_format_point(coordinate)}."
         if action_type == "drag":
@@ -384,19 +405,26 @@ class ComputerToolkit(Toolkit):
             end = path[-1] if path else None
             start_pair = [start.get("x"), start.get("y")] if isinstance(start, dict) else None
             end_pair = [end.get("x"), end.get("y")] if isinstance(end, dict) else None
-            return f"Model wants to drag from {_format_point(start_pair)} to {_format_point(end_pair)}."
+            return (
+                f"Model wants to drag from {_format_point(start_pair)} "
+                f"to {_format_point(end_pair)}{held_keys}."
+            )
         if action_type == "type":
             text = str(action.get("text") or "")
             # Confirmation descriptions are emitted over SSE and can be stored
             # in execution checkpoints. Never place the typed payload in them.
             return f"Model wants to type {len(text)} characters."
-        if action_type in {"keypress", "hold_key"}:
-            return f"Model wants to {action_type.replace('_', ' ')} {action.get('keys')!r}."
+        if action_type == "keypress":
+            repeat = action.get("repeat", 1)
+            count = f" {repeat} times" if repeat != 1 else ""
+            return f"Model wants to press {'+'.join(keys)}{count}."
+        if action_type == "hold_key":
+            return f"Model wants to hold key {keys!r}."
         if action_type == "mouse_button":
             state = "hold" if action.get("pressed") else "release"
             return f"Model wants to {state} the {action.get('button', 'left')} mouse button."
         if action_type == "scroll":
-            return f"Model wants to scroll at {_format_point(coordinate)}."
+            return f"Model wants to scroll at {_format_point(coordinate)}{held_keys}."
         return f"Model wants to run the computer action {action_type!r}."
 
     def _describe_pending_action(self, normalized: str, arguments: Any) -> str:
@@ -435,11 +463,11 @@ class ComputerToolkit(Toolkit):
         actions: Optional[list] = None,
         provider: str = "",
         protocol: str = "",
-        coordinate: Optional[list] = None,
+        coordinate: Optional[list[float]] = None,
         text: Optional[str] = None,
         scroll_direction: Optional[str] = None,
         scroll_amount: Optional[int] = None,
-        start_coordinate: Optional[list] = None,
+        start_coordinate: Optional[list[float]] = None,
         duration: Optional[float] = None,
         keys: Optional[list] = None,
         path: Optional[list] = None,
@@ -448,6 +476,7 @@ class ComputerToolkit(Toolkit):
         scroll_x: Optional[float] = None,
         scroll_y: Optional[float] = None,
         query: Optional[str] = None,
+        repeat: Optional[int] = None,
         **_ignored: Any,
     ) -> Dict[str, Any]:
         """Execute a provider-neutral action batch or one legacy action.
@@ -460,6 +489,7 @@ class ComputerToolkit(Toolkit):
         :param scroll_amount: number of scroll units (for ``scroll``).
         :param start_coordinate: [x, y] drag start (for ``left_click_drag``).
         :param duration: seconds to wait for the ``wait`` action (capped).
+        :param repeat: number of times to press a key combination, from 1 to 100.
         """
         arguments = {
             "action": action,
@@ -479,6 +509,7 @@ class ComputerToolkit(Toolkit):
             "scroll_x": scroll_x,
             "scroll_y": scroll_y,
             "query": query,
+            "repeat": repeat,
             **_ignored,
         }
         if actions is None:
@@ -577,8 +608,20 @@ class ComputerToolkit(Toolkit):
         elif action_type == "type":
             params = {"text": action.get("text")}
         elif action_type == "keypress":
-            backend_action = "key"
-            params = {"text": "+".join(action.get("keys") or [])}
+            combo = "+".join(action.get("keys") or [])
+            result: Dict[str, Any] = {}
+            for _ in range(int(action.get("repeat") or 1)):
+                try:
+                    result = self._controller.act("key", text=combo)
+                except Exception as exc:
+                    message = getattr(exc, "message", None) or str(exc)
+                    code = getattr(exc, "code", None) or type(exc).__name__
+                    return self._text_result(
+                        action_type, message, ok=False, extra_caveats=[str(code)]
+                    )
+                if result.get("ok") is False:
+                    return result
+            return result
         elif action_type == "hold_key":
             params = {
                 "text": "+".join(action.get("keys") or []),

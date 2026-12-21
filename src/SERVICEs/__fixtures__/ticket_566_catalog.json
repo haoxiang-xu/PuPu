@@ -4,11 +4,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -38,11 +38,11 @@
       "model_capabilities": {
         "openai:gpt-6.2-astra": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -119,11 +119,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -153,11 +153,11 @@
       "model_capabilities": {
         "openai:gpt-6.2-sol": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -234,11 +234,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -268,11 +268,11 @@
       "model_capabilities": {
         "openai:gpt-6.3-astra": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [

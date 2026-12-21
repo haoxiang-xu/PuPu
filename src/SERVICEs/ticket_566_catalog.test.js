@@ -17,7 +17,13 @@ test.each(Object.entries(fixture))("%s reaches the existing model and effort con
   expect(cap.reasoning_efforts).toEqual(EFFORTS);
   expect(cap.default_reasoning_effort).toBe("medium");
   expect(cap.max_context_window_tokens).toBe(1050000);
-  expect(cap.computer_use.supported).toBe(false);
+  expect(cap.computer_use).toEqual({
+    supported: true,
+    mode: "native",
+    protocol: "openai.responses.computer.v1",
+    stability: "stable",
+    reason: "",
+  });
   for (const effort of EFFORTS) {
     expect(entry.payloads[effort]).toEqual({ reasoning: { effort } });
   }

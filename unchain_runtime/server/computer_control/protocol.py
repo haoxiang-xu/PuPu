@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import math
+from collections.abc import Iterator
 from typing import Any, Dict, Iterable, List
 
 from .errors import ComputerControlError
@@ -19,6 +20,7 @@ MAX_ACTIONS = 12
 MAX_TYPE_CHARS = 8192
 MAX_DRAG_POINTS = 64
 MAX_DURATION_SECONDS = 5.0
+MAX_KEY_REPEAT = 100
 
 READ_ONLY_ACTIONS = frozenset(
     {"screenshot", "wait", "cursor_position", "locate"}
@@ -41,6 +43,25 @@ SUPPORTED_ACTIONS = frozenset(
 )
 COORDINATE_ACTIONS = frozenset({"move", "click", "drag", "scroll"})
 MOUSE_BUTTONS = frozenset({"left", "middle", "right"})
+_TYPED_TEXT_ACTIONS = frozenset({"type", "type_text"})
+
+
+def typed_text_actions(arguments: Any) -> Iterator[dict]:
+    """Select typed-text arguments using the execution shape's action identity."""
+    if not isinstance(arguments, dict):
+        return
+    # Flat calls, including Anthropic members, dispatch on action. In a
+    # canonical batch each entry uses type and may have a legacy action alias.
+    action_name = str(arguments.get("action") or arguments.get("type") or "").strip()
+    if action_name in _TYPED_TEXT_ACTIONS:
+        yield arguments
+    actions = arguments.get("actions")
+    if isinstance(actions, (list, tuple)):
+        for action in actions:
+            if isinstance(action, dict) and str(
+                action.get("type") or action.get("action") or ""
+            ).strip() in _TYPED_TEXT_ACTIONS:
+                yield action
 
 
 def redact_sensitive_arguments(arguments: Any) -> Any:
@@ -49,23 +70,11 @@ def redact_sensitive_arguments(arguments: Any) -> Any:
     Execution always receives the original arguments; this helper is only for
     SSE, confirmation presentation, history compaction, and persistence.
     """
-    if not isinstance(arguments, dict):
-        return copy.deepcopy(arguments)
     redacted = copy.deepcopy(arguments)
-
-    def redact_action(action: Any) -> None:
-        if not isinstance(action, dict):
-            return
-        action_type = str(action.get("type") or action.get("action") or "").strip()
-        if action_type not in {"type", "type_text"}:
-            return
+    for action in typed_text_actions(redacted):
         text = action.get("text")
         if isinstance(text, str):
             action["text"] = f"[redacted {len(text)} chars]"
-
-    redact_action(redacted)
-    for action in redacted.get("actions") or []:
-        redact_action(action)
     return redacted
 
 
@@ -106,11 +115,28 @@ def _keys(value: Any) -> List[str]:
     return normalized
 
 
+# Anthropic click, drag and scroll members carry held modifier keys in
+# ``text`` (for example ``"shift"`` or ``"ctrl+shift"``).
+_MODIFIER_TEXT_ACTIONS = frozenset(
+    {
+        "left_click",
+        "right_click",
+        "middle_click",
+        "double_click",
+        "triple_click",
+        "left_click_drag",
+        "scroll",
+    }
+)
+
+
 def _legacy_action(arguments: Dict[str, Any]) -> Dict[str, Any]:
     action = str(arguments.get("action") or "").strip()
     coordinate = arguments.get("coordinate")
     start_coordinate = arguments.get("start_coordinate")
     keys = arguments.get("keys")
+    if keys is None and action in _MODIFIER_TEXT_ACTIONS:
+        keys = arguments.get("text") or None
     if action == "mouse_move":
         action = "move"
     if action in {"left_click", "right_click", "middle_click"}:
@@ -137,7 +163,10 @@ def _legacy_action(arguments: Dict[str, Any]) -> Dict[str, Any]:
             path.append(coordinate)
         return {"type": "drag", "path": path, "button": "left", "keys": keys}
     if action == "key":
-        return {"type": "keypress", "keys": arguments.get("text")}
+        keypress = {"type": "keypress", "keys": arguments.get("text")}
+        if arguments.get("repeat") is not None:
+            keypress["repeat"] = arguments.get("repeat")
+        return keypress
     if action == "left_mouse_down":
         return {"type": "mouse_button", "button": "left", "pressed": True}
     if action == "left_mouse_up":
@@ -152,6 +181,7 @@ def _legacy_action(arguments: Dict[str, Any]) -> Dict[str, Any]:
         "type": action,
         "coordinate": coordinate,
         "text": arguments.get("text"),
+        "text_omitted": arguments.get("text_omitted"),
         "scroll_direction": arguments.get("scroll_direction"),
         "scroll_amount": arguments.get("scroll_amount"),
         "duration": arguments.get("duration"),
@@ -167,7 +197,10 @@ def _normalize_action(raw: Any) -> Dict[str, Any]:
         action_type = "click"
         raw = {**raw, "clicks": 2}
     if action_type == "keypress":
-        return {"type": "keypress", "keys": _keys(raw.get("keys"))}
+        keypress = {"type": "keypress", "keys": _keys(raw.get("keys"))}
+        if raw.get("repeat") is not None:
+            keypress["repeat"] = raw.get("repeat")
+        return keypress
     if action_type == "hold_key":
         return {
             "type": "hold_key",
@@ -316,6 +349,18 @@ def validate_batch(
                 )
         if action_type in {"keypress", "hold_key"} and not action.get("keys"):
             raise ComputerControlError("invalid_keys", f"{action_type} requires keys", 400)
+        if action_type == "keypress" and "repeat" in action:
+            repeat = action.get("repeat")
+            if (
+                isinstance(repeat, bool)
+                or not isinstance(repeat, int)
+                or not 1 <= repeat <= MAX_KEY_REPEAT
+            ):
+                raise ComputerControlError(
+                    "invalid_repeat",
+                    f"repeat must be an integer from 1 to {MAX_KEY_REPEAT}",
+                    400,
+                )
         if action_type in {"wait", "hold_key"}:
             raw_duration = action.get("duration")
             duration = 1.0 if raw_duration is None else float(raw_duration)
@@ -344,11 +389,13 @@ def batch_requires_confirmation(batch: Dict[str, Any]) -> bool:
 
 __all__ = [
     "MAX_ACTIONS",
+    "MAX_KEY_REPEAT",
     "READ_ONLY_ACTIONS",
     "SCHEMA",
     "SUPPORTED_ACTIONS",
     "VERSION",
     "batch_requires_confirmation",
     "normalize_batch",
+    "typed_text_actions",
     "validate_batch",
 ]

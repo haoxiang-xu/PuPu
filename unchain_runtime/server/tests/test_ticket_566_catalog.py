@@ -61,7 +61,13 @@ def test_real_host_catalog_and_efforts_match_renderer_fixture():
         assert cap["max_context_window_tokens"] == 1_050_000
         # GPT-6.3 audio/video are not admitted by this ticket.
         assert cap["input_modalities"] == ["text", "image"]
-        assert cap["computer_use"]["supported"] is False
+        assert cap["computer_use"] == {
+            "supported": True,
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "stability": "stable",
+            "reason": "",
+        }
         assert adapter._parse_model_overrides({"model": model_id}) == {
             "provider": "openai", "model": model,
         }
