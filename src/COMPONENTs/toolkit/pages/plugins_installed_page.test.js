@@ -142,6 +142,15 @@ describe("PluginsInstalledPage", () => {
     expect(screen.getAllByTestId("switch")).toHaveLength(2);
   });
 
+  /* #207: searching is the side menu's job; the page carries no search
+     field of its own and renders under the store's large title. */
+  test("renders under the store's large title, with no search field of its own", async () => {
+    await renderPage();
+
+    expect(screen.getByTestId("store-installed-page")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+
   test("renders the plugin's first command as a chip", async () => {
     await renderPage();
 
@@ -306,46 +315,6 @@ describe("PluginsInstalledPage", () => {
     });
   });
 
-  describe("PluginsInstalledPage — search", () => {
-    test("renders a search input", async () => {
-      await renderPage();
-
-      expect(screen.getByPlaceholderText("Search plugins...")).toBeInTheDocument();
-    });
-
-    test("typing filters rows by name", async () => {
-      await renderPage();
-
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "Notion" },
-      });
-
-      expect(screen.getByText("Notion")).toBeInTheDocument();
-      expect(screen.queryByText("Plan")).not.toBeInTheDocument();
-    });
-
-    test("typing filters rows by description and by command/tool name", async () => {
-      await renderPage();
-
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "summarize" },
-      });
-      expect(screen.getByText("Notion")).toBeInTheDocument();
-      expect(screen.queryByText("Plan")).not.toBeInTheDocument();
-    });
-
-    test("a query with no matches shows no rows", async () => {
-      await renderPage();
-
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "zzz-no-match" },
-      });
-
-      expect(screen.queryByText("Plan")).not.toBeInTheDocument();
-      expect(screen.queryByText("Notion")).not.toBeInTheDocument();
-    });
-  });
-
   /* T5: the legacy "Custom MCP" store tab (toolkits_page.js's
      TOOLKIT_SUB_PAGES) is retired — its entry point now sits on the MCP
      section's own header row here (and stays a low-key footer link on
@@ -389,15 +358,6 @@ describe("PluginsInstalledPage", () => {
       expect(screen.queryByText(/No MCP plugins yet/)).toBeNull();
     });
 
-    test("a search matching no MCP plugin hides the section and its entry", async () => {
-      await renderPage({ onOpenCustomMcp: jest.fn() });
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "Plan" },
-      });
-      expect(screen.getByText("Plan")).toBeInTheDocument();
-      expect(screen.queryByText("mcp")).toBeNull();
-      expect(screen.queryByTestId("installed-add-custom-mcp")).toBeNull();
-    });
   });
 
   describe("PluginsInstalledPage — catalog-native Computer row", () => {
@@ -434,26 +394,6 @@ describe("PluginsInstalledPage", () => {
       expect(screen.queryByText("Computer")).not.toBeInTheDocument();
     });
 
-    test("participates in search — hidden when the query doesn't match", async () => {
-      await renderPage();
-
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "Notion" },
-      });
-
-      expect(screen.queryByText("Computer")).not.toBeInTheDocument();
-    });
-
-    test("participates in search — kept when the query matches its name", async () => {
-      await renderPage();
-
-      fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-        target: { value: "Comp" },
-      });
-
-      expect(screen.getByText("Computer")).toBeInTheDocument();
-      expect(screen.queryByText("Plan")).not.toBeInTheDocument();
-    });
   });
 
   describe("PluginsInstalledPage — trust badges", () => {
@@ -607,16 +547,4 @@ describe("PluginsInstalledPage — import skills entry", () => {
     expect(screen.queryByText(/No skill packs yet/)).toBeNull();
   });
 
-  test("a search that matches no pack hides the section like the others", async () => {
-    withSkillPack();
-    await renderPage({ onOpenImportSkills: jest.fn() });
-
-    fireEvent.change(screen.getByPlaceholderText("Search plugins..."), {
-      target: { value: "Notion" },
-    });
-
-    expect(screen.getByText("Notion")).toBeInTheDocument();
-    expect(screen.queryByText("Skill packs")).toBeNull();
-    expect(screen.queryByTestId("installed-import-skills")).toBeNull();
-  });
 });

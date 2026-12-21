@@ -11,6 +11,15 @@ import { DRILL_TRAIL_RELEASE_MS, clearAgentsDrillTrail, resetAgentsDrillTrail, s
 import { __resetRoomsStoreForTests, getRoomsState, openRoom, refreshRooms } from "../../SERVICEs/rooms_store";
 import { subscribeAgentsHome } from "../../SERVICEs/agents_home";
 import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
+import {
+  getStoreNavigation,
+  resetStoreNavigation,
+  setStoreDetail,
+  setStorePage,
+  setStoreQuery,
+  subscribeStoreDetailClose,
+} from "../../SERVICEs/store_navigation";
+import { subscribeStoreAction } from "../toolkit/store_actions";
 
 const originalWindowStateAPI = window.windowStateAPI;
 const originalRuntime = window.runtime;
@@ -220,7 +229,6 @@ describe("SideMenu", () => {
 
   test.each([
     ["Settings", null],
-    ["Plugins", null],
     ["Workspaces", null],
   ])(
     "renders %s lazy loading spinner inside a single modal shell",
@@ -263,7 +271,7 @@ describe("SideMenu", () => {
     const slot = screen.getByTestId("side-menu-agents-slot");
     expect(setAgentsSidebarSlot).toHaveBeenCalledWith(slot);
     expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
-      "translateX(-33.3333%)",
+      "translateX(-25%)",
     );
     /* The chat pane is the one slid away and hidden. */
     expect(slot.closest("[aria-hidden]")).toBeNull();
@@ -282,7 +290,7 @@ describe("SideMenu", () => {
   test("in Teams the panes slide to the Teams pane and the chat pane is hidden", () => {
     renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
     expect(screen.getByTestId("side-menu-panes").style.transform).toBe(
-      "translateX(-66.6667%)",
+      "translateX(-50%)",
     );
     const pane = screen.getByTestId("side-menu-teams-pane");
     expect(pane.closest("[aria-hidden]")).toBeNull();
@@ -293,10 +301,123 @@ describe("SideMenu", () => {
     expect(screen.getByTestId("side-menu-crumb-teams")).toBeInTheDocument();
   });
 
+  /* #207: the Plugins store is a mode like Teams and the Agent Builder —
+     the side menu drills into the store's own pane, and the store fills
+     the main area instead of a modal. */
+  describe("the Plugins store", () => {
+    beforeEach(() => resetStoreNavigation());
+    afterEach(() => resetStoreNavigation());
+
+    const storeRow = (testId) =>
+      within(screen.getByTestId(testId)).getByRole("button");
+
+    test("Plugins drills the side menu into the store instead of opening a modal", () => {
+      const setAppMode = jest.fn();
+      renderSideMenu({ appMode: "chat", setAppMode });
+
+      fireEvent.click(
+        within(screen.getByTestId("side-menu-store-entry")).getByRole("button", { name: "Plugins" }),
+      );
+
+      expect(setAppMode).toHaveBeenCalledWith("store");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    test("in the store the panes slide to the store pane and the chat pane is hidden", () => {
+      renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+
+      expect(screen.getByTestId("side-menu-panes").style.transform).toBe("translateX(-75%)");
+      const pane = screen.getByTestId("side-menu-store-pane");
+      expect(pane.closest("[aria-hidden]")).toBeNull();
+      expect(screen.getByTestId("side-menu-chats-title").closest("[aria-hidden]")).not.toBeNull();
+      expect(screen.getByTestId("side-menu-crumb-store")).toBeInTheDocument();
+      /* Discover, Installed, the categories and the two ways to add your own. */
+      for (const id of [
+        "store-nav-discover",
+        "store-nav-installed",
+        "store-nav-developer",
+        "store-nav-skills",
+        "store-nav-custom-mcp",
+        "store-nav-import-skills",
+      ]) {
+        expect(screen.getByTestId(id)).toBeInTheDocument();
+      }
+      expect(screen.getByTestId("store-nav-discover")).toHaveAttribute("data-active", "true");
+    });
+
+    test("a category row opens that category's page and marks itself active", () => {
+      renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+
+      act(() => {
+        fireEvent.click(storeRow("store-nav-developer"));
+      });
+
+      expect(getStoreNavigation().page).toBe("category:developer");
+      expect(screen.getByTestId("store-nav-developer")).toHaveAttribute("data-active", "true");
+      expect(screen.getByTestId("store-nav-discover")).not.toHaveAttribute("data-active");
+      expect(screen.getByTestId("side-menu-crumb-category-developer")).toBeInTheDocument();
+    });
+
+    test("picking a page clears a running search", () => {
+      renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+      act(() => setStoreQuery("notion"));
+
+      act(() => {
+        fireEvent.click(storeRow("store-nav-installed"));
+      });
+
+      expect(getStoreNavigation()).toEqual(
+        expect.objectContaining({ page: "installed", query: "" }),
+      );
+    });
+
+    test("the add-your-own rows ask the store to open its sub-pages", () => {
+      const actions = [];
+      const unsubscribe = subscribeStoreAction((kind) => actions.push(kind));
+      try {
+        renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+        fireEvent.click(storeRow("store-nav-custom-mcp"));
+        fireEvent.click(storeRow("store-nav-import-skills"));
+      } finally {
+        unsubscribe();
+      }
+      expect(actions).toEqual(["custom_mcp", "import_skills"]);
+    });
+
+    test("the side menu search drives the store's search while in the store", () => {
+      renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+
+      const input = within(screen.getByTestId("side-menu-search")).getByRole("textbox");
+      fireEvent.change(input, { target: { value: "github" } });
+
+      expect(getStoreNavigation().query).toBe("github");
+      expect(screen.getByTestId("side-menu-crumb-search")).toBeInTheDocument();
+    });
+
+    test("with a plugin open, the page crumb closes it and the detail crumb names it", () => {
+      const closes = jest.fn();
+      const unsubscribe = subscribeStoreDetailClose(closes);
+      try {
+        act(() => {
+          setStorePage("category:developer");
+          setStoreDetail({ label: "GitHub", icon: "github" });
+        });
+        renderSideMenu({ appMode: "store", setAppMode: jest.fn() });
+
+        expect(screen.getByTestId("side-menu-crumb-detail")).toHaveTextContent("GitHub");
+        fireEvent.click(screen.getByTestId("side-menu-crumb-category-developer"));
+      } finally {
+        unsubscribe();
+      }
+      expect(closes).toHaveBeenCalledTimes(1);
+    });
+  });
+
   test.each([
     ["chat", "side-menu-chats-title"],
     ["agents", "side-menu-agents-slot"],
     ["teams", "side-menu-teams-rooms-title"],
+    ["store", "side-menu-store-pane"],
   ])(
     "in %s mode the whole pane is one scroll, with no clipped region inside it",
     (appMode, insideTestId) => {

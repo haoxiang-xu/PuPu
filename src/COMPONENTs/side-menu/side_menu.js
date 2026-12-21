@@ -48,7 +48,6 @@ import {
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import SuspenseFallback from "../../BUILTIN_COMPONENTs/suspense/suspense_fallback";
 import { SettingsModal } from "../settings/settings_modal";
-import { ToolkitModal } from "../toolkit/toolkit_modal";
 import { WorkspaceModal } from "../workspace/workspace_modal";
 import PanelResizeHandle, {
   RESIZE_HANDLE_WIDTH as PANEL_RESIZE_HANDLE_WIDTH,
@@ -58,6 +57,8 @@ import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
 import SideMenuDrillButton from "./side_menu_drill_button";
 import SideMenuTeamsPane from "./side_menu_teams_pane";
+import SideMenuStorePane, { storeBreadcrumbCrumbs } from "./side_menu_store_pane";
+import { setStoreQuery, useStoreNavigation } from "../../SERVICEs/store_navigation";
 import useAgentAccounts from "../rooms/use_agent_accounts";
 import { useAgentsSidebarSearch } from "../../SERVICEs/agents_sidebar_search";
 import { drillTrailCrumbs, useAgentsDrillTrail } from "../../SERVICEs/agents_drill_trail";
@@ -273,8 +274,12 @@ const PANE_PADDING_RIGHT =
   SCROLLBAR_THICKNESS +
   PANE_SCROLLBAR_GAP -
   EXPLORER_ROW_WASH_INSET;
+/* Four panes side by side, slid as one: chats, the Agent Builder, Teams
+   and the Plugins store. */
+const PANE_COUNT = 4;
+const paneOffset = (index) => `translateX(-${(index * 100) / PANE_COUNT}%)`;
 const PANE_STYLE = {
-  width: "33.3333%",
+  width: `${100 / PANE_COUNT}%`,
   height: "100%",
   flexShrink: 0,
   boxSizing: "border-box",
@@ -316,6 +321,10 @@ const SideMenu = () => {
   /* Teams (#484): chat rooms and their agents, in a mode of their own like
      the Agent Builder, never mixed into the chat list. */
   const inTeams = appMode === "teams";
+  /* The Plugins store (#207): a mode of its own too; its sections take the
+     side menu and its pages the main area. */
+  const inStore = appMode === "store";
+  const storeNav = useStoreNavigation();
   const switchMode = useCallback(
     (mode) => {
       if (typeof setAppMode === "function") setAppMode(mode);
@@ -326,7 +335,6 @@ const SideMenu = () => {
   const { t } = useTranslation();
   const isDark = onThemeMode === "dark_mode";
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [toolkitOpen, setToolkitOpen] = useState(false);
   const [workspaceModalOpen, setWorkspaceModalOpen] = useState(false);
   const [modelProvidersOpen, setModelProvidersOpen] = useState(false);
   const [modelProvidersInitialEntry, setModelProvidersInitialEntry] = useState(null);
@@ -335,7 +343,6 @@ const SideMenu = () => {
      Once mounted, they stay in the tree so Modal's exit animation can play. */
   const lazyMountedRef = useRef({});
   if (settingsOpen) lazyMountedRef.current.settings = true;
-  if (toolkitOpen) lazyMountedRef.current.toolkit = true;
   if (workspaceModalOpen) lazyMountedRef.current.workspace = true;
   if (modelProvidersOpen) lazyMountedRef.current.modelProviders = true;
 
@@ -371,8 +378,20 @@ const SideMenu = () => {
      on a graph left behind goes back to it. */
   const agentsDrillTrail = useAgentsDrillTrail();
   const [teamsQuery, setTeamsQuery] = useState("");
-  const activeQuery = inAgents ? agentsQuery : inTeams ? teamsQuery : searchQuery;
-  const setActiveQuery = inAgents ? setAgentsQuery : inTeams ? setTeamsQuery : setSearchQuery;
+  const activeQuery = inAgents
+    ? agentsQuery
+    : inTeams
+      ? teamsQuery
+      : inStore
+        ? storeNav.query
+        : searchQuery;
+  const setActiveQuery = inAgents
+    ? setAgentsQuery
+    : inTeams
+      ? setTeamsQuery
+      : inStore
+        ? setStoreQuery
+        : setSearchQuery;
   const [memoryInspect, setMemoryInspect] = useState({
     open: false,
     sessionId: null,
@@ -931,6 +950,11 @@ const SideMenu = () => {
                   },
                   ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
                 ]
+              : inStore
+                ? [
+                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                    ...storeBreadcrumbCrumbs({ nav: storeNav, t }),
+                  ]
               : inTeams
                 ? [
                     { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
@@ -1040,24 +1064,26 @@ const SideMenu = () => {
           data-testid="side-menu-panes"
           style={{
             display: "flex",
-            width: "300%",
+            width: `${PANE_COUNT * 100}%`,
             height: "100%",
             transform: inAgents
-              ? "translateX(-33.3333%)"
+              ? paneOffset(1)
               : inTeams
-                ? "translateX(-66.6667%)"
-                : "translateX(0)",
+                ? paneOffset(2)
+                : inStore
+                  ? paneOffset(3)
+                  : "translateX(0)",
             transition: "transform 0.32s cubic-bezier(0.32,1,0.32,1)",
           }}
         >
           <div
-            aria-hidden={inAgents || inTeams ? true : undefined}
+            aria-hidden={inAgents || inTeams || inStore ? true : undefined}
             data-testid="side-menu-chat-pane"
             className="scrollable"
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inAgents || inTeams ? "hidden" : "visible",
+              visibility: inAgents || inTeams || inStore ? "hidden" : "visible",
             }}
           >
             <div style={PANE_COLUMN_STYLE}>
@@ -1070,11 +1096,12 @@ const SideMenu = () => {
               }}
               style={sideMenuNavButtonStyle}
             />
-            <Button
-              prefix_icon="tool"
+            <SideMenuDrillButton
+              icon="tool"
               label={t("side_menu.tools")}
-              onClick={() => setToolkitOpen(true)}
-              style={sideMenuNavButtonStyle}
+              onClick={() => switchMode("store")}
+              isDark={isDark}
+              testId="side-menu-store-entry"
             />
             <Button
               prefix_icon="folder_2"
@@ -1169,7 +1196,7 @@ const SideMenu = () => {
                 isDark={isDark}
                 t={t}
                 kind="chat"
-                query={inAgents || inTeams ? "" : searchQuery}
+                query={inAgents || inTeams || inStore ? "" : searchQuery}
                 describeHit={describeChatHit}
                 onPick={handlePickChatHit}
                 relativeNow={relativeNow}
@@ -1235,6 +1262,19 @@ const SideMenu = () => {
                 ) : null
               }
             />
+          </div>
+
+          <div
+            aria-hidden={inStore ? undefined : true}
+            data-testid="side-menu-store-scroll"
+            className="scrollable"
+            data-sb-wall={PANE_SCROLLBAR_WALL}
+            style={{
+              ...PANE_STYLE,
+              visibility: inStore ? "visible" : "hidden",
+            }}
+          >
+            <SideMenuStorePane theme={theme} isDark={isDark} t={t} />
           </div>
         </div>
       </div>
@@ -1319,10 +1359,6 @@ const SideMenu = () => {
               setModelProvidersOpen(true);
             }}
           />
-        )}
-
-        {lazyMountedRef.current.toolkit && (
-          <ToolkitModal open={toolkitOpen} onClose={() => setToolkitOpen(false)} />
         )}
 
         {lazyMountedRef.current.workspace && (

@@ -91,6 +91,8 @@ export const APP_ICONS = {
   gemini: { name: "Gemini", fill: "#ffffff", mark: geminiMark },
 };
 
+/* `cutout` off drops the page-colour ring, for an icon that never overlaps
+   another and may sit on a hovered or tinted row. */
 export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, cutout = true, shape = "squircle", style }) {
   const outline = SHAPES[shape] || SHAPES.squircle;
   const id = useId().replace(/:/g, "");

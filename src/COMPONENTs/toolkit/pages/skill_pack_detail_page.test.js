@@ -51,7 +51,11 @@ const PACK = {
 test.each([false, true])("renders a supplied skill icon in theme dark=%s", (isDark) => {
   const icon = { type: "file", mimeType: "image/png", content: "aWNvbg==" };
   const { container } = render(<SkillPackDetailPage pack={{ ...PACK, icon }} isDark={isDark} />);
-  expect(container.querySelector('img[src="data:image/png;base64,aWNvbg=="]')).toBeInTheDocument();
+  /* The store draws every app icon as a flat squircle (#207): the supplied
+     image sits inside the tile's SVG rather than as a bare <img>. */
+  expect(
+    container.querySelector('image[href="data:image/png;base64,aWNvbg=="]'),
+  ).toBeInTheDocument();
 });
 
 describe("SkillPackDetailPage — provenance-strip detail (option B)", () => {

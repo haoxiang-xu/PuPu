@@ -1,4 +1,4 @@
-import Button from "../../../BUILTIN_COMPONENTs/input/button";
+import StorePill from "./store_pill";
 import ArcSpinner from "../../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { usePluginInstallState } from "../hooks/use_plugin_install_state";
 
@@ -36,13 +36,9 @@ const PluginInstallPill = ({
 
   const isOpen = installMachine.installState === "installed";
   const pillEnabled = isOpen || installMachine.canInstall;
-  const chipColor = isDark ? "#9aa8ff" : "#2563eb";
-  const pillBg = isDark ? "rgba(124,140,248,0.12)" : "rgba(37,99,235,0.08)";
-  const pillOpenColor = isDark ? "rgba(var(--pupu-text-rgb),0.55)" : "rgba(var(--pupu-text-rgb),0.50)";
-  const pillOpenBg = isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.06)";
 
   const handleClick = (event) => {
-    event.stopPropagation();
+    event?.stopPropagation?.();
     if (isOpen) {
       onOpenDetail?.();
       return;
@@ -63,22 +59,11 @@ const PluginInstallPill = ({
           color={isDark ? "rgba(255,255,255,0.6)" : "rgba(0,0,0,0.55)"}
         />
       )}
-      <Button
+      <StorePill
         label={installMachine.stateLabel}
+        isDark={isDark}
         disabled={!pillEnabled}
         onClick={handleClick}
-        style={{
-          fontSize: 11,
-          fontWeight: 500,
-          paddingVertical: 3,
-          paddingHorizontal: 13,
-          borderRadius: 999,
-          color: isOpen ? pillOpenColor : chipColor,
-          root: { background: isOpen ? pillOpenBg : pillBg },
-          state: {
-            disabled: { root: { opacity: 0.6, cursor: "not-allowed" }, background: {} },
-          },
-        }}
       />
     </span>
   );

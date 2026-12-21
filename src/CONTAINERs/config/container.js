@@ -23,6 +23,7 @@ import SideMenu from "../../COMPONENTs/side-menu/side_menu";
 import InitSetupModal from "../../COMPONENTs/init-setup/init_setup_modal";
 import AgentsWorkspaceHost from "../../COMPONENTs/agents/agents_workspace_host";
 import AgentsDetailHost from "../../COMPONENTs/agents/agents_detail_host";
+import StoreWorkspaceHost from "../../COMPONENTs/toolkit/store_workspace_host";
 import RoomWorkspaceHost, {
   ChatSurface,
 } from "../../COMPONENTs/rooms/room_workspace_host";
@@ -596,6 +597,8 @@ const ConfigContainer = ({ children }) => {
               <ChatSurface appMode={appMode}>{children}</ChatSurface>
               {/* A chat room (#556) shows in the chat's place. */}
               <RoomWorkspaceHost />
+              {/* The Plugins store (#207) shows in the chat's place too. */}
+              <StoreWorkspaceHost />
               <AgentsWorkspaceHost />
             </div>
             <SideMenu />

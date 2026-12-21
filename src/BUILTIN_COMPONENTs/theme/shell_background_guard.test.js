@@ -33,7 +33,7 @@ const SHELL_FILES = [
   "src/COMPONENTs/agents/agents_workspace.js",
   // P5 — plugins/toolkit UI (was an exclusion zone during the theme waves;
   // concurrent owner shipped, now enrolled) (2026-07-17)
-  "src/COMPONENTs/toolkit/toolkit_modal.js",
+  "src/COMPONENTs/toolkit/store_workspace_host.js",
   "src/COMPONENTs/toolkit/plugins_shell.js",
   "src/COMPONENTs/toolkit/pages/plugin_detail_page.js",
   "src/COMPONENTs/toolkit/pages/plugins_installed_page.js",

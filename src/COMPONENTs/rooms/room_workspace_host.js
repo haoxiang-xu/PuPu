@@ -122,10 +122,10 @@ function TeamsEmptyState() {
 }
 
 /* The chat's box in the shell, hidden (not unmounted) while the Agent
-   Builder or Teams is showing, so a stream in flight and a draft survive a
-   visit there. */
+   Builder, Teams or the Plugins store is showing, so a stream in flight and
+   a draft survive a visit there. */
 export function ChatSurface({ appMode, children }) {
-  const hidden = appMode === "agents" || appMode === "teams";
+  const hidden = appMode === "agents" || appMode === "teams" || appMode === "store";
   return (
     <div
       aria-hidden={hidden ? true : undefined}
