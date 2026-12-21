@@ -8218,6 +8218,20 @@ def _build_developer_agent(
             memory_v2_admission,
             run_id=memory_v2_run_id,
         )
+    if provider == "anthropic" and (
+        official_context_v2_active
+        or (context_memory_v2_modules and getattr(memory_v2_admission, "is_shadow", False))
+    ):
+        from computer_use_capabilities import (
+            ANTHROPIC_TOOLSET_DURABILITY_MESSAGE,
+            uses_anthropic_computer_toolset,
+        )
+
+        if any(
+            uses_anthropic_computer_toolset(toolkit.get("computer"), provider)
+            for toolkit in toolkits
+        ):
+            raise RuntimeError(ANTHROPIC_TOOLSET_DURABILITY_MESSAGE)
     base_toolkits = toolkits
     if vault_runtime is not None:
         from vault_sink_runtime import (

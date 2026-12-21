@@ -27,20 +27,32 @@ MODELS = {
 }
 
 
-@pytest.mark.parametrize("model", list(MODELS)[2:])
+@pytest.mark.parametrize("model", [*list(MODELS)[2:], "claude-opus-5-5"])
 @pytest.mark.parametrize("suffix", ["", "-20261109", "@20261109"])
 def test_new_claude_never_inherits_legacy_computer_protocol(model, suffix):
+    # #272: these models get the native tool set, never computer_20251124.
     assert resolve_computer_use_capability("anthropic", model + suffix) == {
-        "supported": False, "mode": "unsupported", "protocol": "",
-        "stability": "stable", "reason": "unsupported_model",
+        "supported": True, "mode": "native",
+        "protocol": "anthropic.computer_toolset_20260801",
+        "stability": "stable", "reason": "",
     }
+    built = []
+
+    class _Toolkit:
+        def __init__(self, **kwargs):
+            built.append(kwargs)
+
     with (
         mock.patch.object(adapter, "_computer_use_enabled", return_value=True),
-        mock.patch("computer_control.toolkit.ComputerToolkit", side_effect=AssertionError("legacy toolkit must not be built")),
+        mock.patch("computer_control.toolkit.ComputerToolkit", _Toolkit),
     ):
-        assert adapter._build_selected_toolkits({
-            "provider": "anthropic", "model": model + suffix, "toolkits": ["builtin.computer"],
-        }) == []
+        adapter._build_builtin_toolkit(
+            "builtin.computer", provider="anthropic", model=model + suffix,
+        )
+    assert built == [{
+        "provider": "anthropic",
+        "protocol": "anthropic.computer_toolset_20260801",
+    }]
 
 
 @pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-sonnet-5-20260901", "claude-opus-4-8"])
@@ -79,7 +91,13 @@ def test_real_host_catalog_and_efforts_match_renderer_fixture():
         assert cap["default_reasoning_effort"] == default
         assert cap["max_context_window_tokens"] == (1_050_000 if provider == "openai" else 1_000_000)
         assert cap["input_modalities"] == (["text", "image"] if provider == "openai" else ["text", "image", "pdf"])
-        assert cap["computer_use"]["supported"] is False
+        # #272: every model here now has a native Computer route.
+        assert cap["computer_use"]["supported"] is True
+        assert cap["computer_use"]["protocol"] == (
+            "openai.responses.computer.v1"
+            if provider == "openai"
+            else "anthropic.computer_toolset_20260801"
+        )
         assert adapter._parse_model_overrides({"model": model_id}) == {"provider": provider, "model": model}
         key = "reasoning" if provider == "openai" else "output_config"
         payloads = {}
