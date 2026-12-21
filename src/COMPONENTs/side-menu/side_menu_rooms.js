@@ -75,24 +75,20 @@ export const buildRoomContextMenuItems = ({
   t = (k) => k,
 }) => [
   {
-    icon: "chat_room",
     label: t("rooms.open"),
     onClick: () => onOpen?.(node),
   },
   /* #606: a room's read state, like a mail client's. */
   {
-    icon: hasUnread ? "check" : "email",
     label: t(hasUnread ? "context_menu.mark_as_read" : "context_menu.mark_as_unread"),
     onClick: () => onToggleRead?.(node, hasUnread),
   },
   {
-    icon: "rename",
     label: t("context_menu.rename"),
     onClick: () => onRename?.(node),
   },
   { type: "separator" },
   {
-    icon: "delete",
     label: t("context_menu.delete"),
     danger: true,
     onClick: () => onDelete?.(node),

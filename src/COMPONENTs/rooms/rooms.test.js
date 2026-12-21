@@ -672,6 +672,14 @@ describe("rooms in the side menu", () => {
     expect(onOpen).toHaveBeenCalledWith(node);
   });
 
+  test("the room menu is text only: no item carries an icon", () => {
+    const node = { id: "room:room_a", roomId: "room_a" };
+    for (const hasUnread of [true, false]) {
+      const items = buildRoomContextMenuItems({ node, hasUnread, t: (k) => k });
+      expect(items.filter((i) => "icon" in i)).toEqual([]);
+    }
+  });
+
   test("#606 a room with unread offers Mark as Read, one without Mark as Unread", () => {
     const node = { id: "room:room_a", roomId: "room_a" };
     const onToggleRead = jest.fn();

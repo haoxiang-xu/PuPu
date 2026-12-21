@@ -111,6 +111,15 @@ describe("ContextMenu rows", () => {
     expect(screen.queryByText("⌫")).not.toBeInTheDocument();
   });
 
+  test("a row draws no leading icon: context menus are text only", () => {
+    const first = open([{ id: "a", label: "Rename", icon: "rename" }]);
+    const withIcon = screen.getByText("Rename").parentElement.innerHTML;
+    first.unmount();
+    open([{ id: "a", label: "Rename" }]);
+    const plain = screen.getByText("Rename").parentElement.innerHTML;
+    expect(withIcon).toBe(plain);
+  });
+
   test("Escape closes the menu and never reaches the window (the modal underneath)", () => {
     const onClose = jest.fn();
     const windowSpy = jest.fn();

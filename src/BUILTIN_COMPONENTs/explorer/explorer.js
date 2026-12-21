@@ -568,12 +568,13 @@ export const readUnreadBadgeCount = (node, isFolder, isExpanded) => {
 export const formatUnreadBadgeCount = (count) =>
   count > 99 ? "99+" : String(count);
 
-/* A small pill in the theme's highlight colour (green or blue) with the
-   number in it, styled like the composer's count badge (solid highlight,
-   white number, round ends). A badge is a pill, not a control, so it takes
-   half its height rather than a control radius. */
-const UnreadCountBadge = ({ count, color, fontSize }) => {
-  const height = Math.max(14, Math.round(fontSize * 1.15));
+/* The count sits on a soft tint of the theme's highlight colour (12% light,
+   24% dark) with the number in the highlight itself, the same tinted-pill
+   language as the Apple-style buttons, so it reads apart from the row's
+   timestamp without a solid block of colour. A badge is a pill, not a
+   control, so it takes half its height rather than a control radius. */
+const UnreadCountBadge = ({ count, color, fontSize, isDark }) => {
+  const height = Math.max(16, Math.round(fontSize * 1.3));
   return (
     <span
       data-explorer-unread-badge=""
@@ -585,12 +586,12 @@ const UnreadCountBadge = ({ count, color, fontSize }) => {
         boxSizing: "border-box",
         minWidth: height,
         height,
-        padding: "0 5px",
+        padding: "0 6px",
         borderRadius: height / 2,
-        backgroundColor: color,
-        color: "#fff",
-        fontSize: Math.max(9, fontSize - 3),
-        fontWeight: 700,
+        backgroundColor: colorWithAlpha(color, isDark ? 0.24 : 0.12),
+        color,
+        fontSize: Math.max(10, fontSize - 2),
+        fontWeight: 600,
         lineHeight: 1,
         fontVariantNumeric: "tabular-nums",
         flexShrink: 0,
@@ -918,6 +919,7 @@ const ExplorerRowBase = ({
         count={unreadCount}
         color={highlightColor}
         fontSize={fontSize}
+        isDark={isDark}
       />
     ) : null;
   const hasPrefixVisual = Boolean(

@@ -941,7 +941,7 @@ describe("unread count badge (#597)", () => {
       </ConfigContext.Provider>,
     );
 
-  test("a chat row shows its count in a pill of the theme's highlight colour", () => {
+  test("a chat row shows its count on a soft tint of the theme's highlight colour", () => {
     const { container } = renderRows(
       {
         chat: { type: "file", label: "Chat", unread_count: 3, has_unread_generated_reply: true, postfix: "2m" },
@@ -952,7 +952,19 @@ describe("unread count badge (#597)", () => {
     );
     const badges = container.querySelectorAll("[data-explorer-unread-badge]");
     expect(Array.from(badges).map((b) => b.textContent)).toEqual(["3", "99+"]);
-    expect(badges[0].style.backgroundColor).toBe("rgb(59, 130, 246)");
+    expect(badges[0].style.backgroundColor).toBe("rgba(59, 130, 246, 0.12)");
+    expect(badges[0].style.color).toBe("rgb(59, 130, 246)");
+  });
+
+  test("dark mode deepens the tint so the count still reads on a dark ground", () => {
+    const { container } = renderRows(
+      { chat: { type: "file", label: "Chat", unread_count: 2 } },
+      ["chat"],
+      { highlightColor: "#3b82f6" },
+      "dark_mode",
+    );
+    const badge = container.querySelector("[data-explorer-unread-badge]");
+    expect(badge.style.backgroundColor).toBe("rgba(59, 130, 246, 0.24)");
   });
 
   test("a collapsed folder shows its chats' total; an open one does not", () => {
