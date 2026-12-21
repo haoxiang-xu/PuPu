@@ -1646,6 +1646,7 @@ const BackgroundIndicator = React.memo(
       <div
         ref={elRef}
         aria-hidden="true"
+        data-testid="explorer-scope-indicator"
         style={{
           position: "absolute",
           left: 4,
@@ -1683,6 +1684,11 @@ const Explorer = ({
   context_menu_node_id,
   locked_expanded,
   row_hover = true,
+  /* The box drawn around a hovered row's folder scope, behind the row's
+     own wash. A one-level list (the side menu's chats and Teams, #484) has
+     no scope to show, so the box only doubled the row's highlight: pass
+     false and the row's wash is the one highlight. */
+  scope_highlight = true,
   /* ── external drag-in (issue #232) ───────────────────
      A drag that STARTED somewhere else — the skill organizer's unfiled
      column — and may land here. The source owns the pointer; this Explorer
@@ -2306,13 +2312,15 @@ const Explorer = ({
           hover-driven wash), and keeping it while killing the per-row
           hover leaves the odd state of "the row doesn't light up but a
           box around it does". */}
-      <BackgroundIndicator
-        top={indicator.top}
-        height={indicator.height}
-        left={indicator.left}
-        visible={row_hover && indicator.visible}
-        isDark={isDark}
-      />
+      {scope_highlight && (
+        <BackgroundIndicator
+          top={indicator.top}
+          height={indicator.height}
+          left={indicator.left}
+          visible={row_hover && indicator.visible}
+          isDark={isDark}
+        />
+      )}
 
       {/* ── consumer-supplied highlight ────────────────
           Sits where BackgroundIndicator does — behind the rows, inside the

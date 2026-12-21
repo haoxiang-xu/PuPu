@@ -308,6 +308,22 @@ describe("Explorer", () => {
     expect(onHoverRow).toHaveBeenLastCalledWith("folder");
   });
 
+  test("scope_highlight={false} leaves the row's own wash as the only hover highlight (#484)", () => {
+    const flat = {
+      data: {
+        a: { label: "Alpha", type: "file" },
+        b: { label: "Beta", type: "file" },
+      },
+      root: ["a", "b"],
+    };
+    const { unmount } = renderExplorer(flat);
+    expect(screen.getByTestId("explorer-scope-indicator")).toBeInTheDocument();
+    unmount();
+    renderExplorer({ ...flat, scope_highlight: false });
+    fireEvent.mouseEnter(screen.getByText("Alpha"));
+    expect(screen.queryByTestId("explorer-scope-indicator")).toBeNull();
+  });
+
   test("selection-less usage: no active_node_id renders rows without crashing or highlighting", () => {
     expect(() =>
       renderExplorer({

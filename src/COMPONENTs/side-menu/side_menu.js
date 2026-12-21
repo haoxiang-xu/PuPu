@@ -1127,6 +1127,7 @@ const SideMenu = () => {
                   data={filteredRoot ? filteredData : flatChats.data}
                   root={filteredRoot ?? flatChats.root}
                   draggable={false}
+                  scope_highlight={false}
                   row_height={SIDE_MENU_ROW_HEIGHT}
                   row_radius={SIDE_MENU_ROW_RADIUS}
                   style={{ width: "100%", fontSize: SIDE_MENU_FONT_SIZE }}

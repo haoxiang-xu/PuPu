@@ -197,6 +197,7 @@ export default function SideMenuTeamsPane({
           data={roomData}
           root={roomRoot}
           draggable={false}
+          scope_highlight={false}
           row_height={SIDE_MENU_ROW_HEIGHT}
           row_radius={SIDE_MENU_ROW_RADIUS}
           style={{ ...LIST_STYLE, marginBottom: 4 }}
@@ -222,6 +223,7 @@ export default function SideMenuTeamsPane({
           data={agentExplorer.data}
           root={agentExplorer.root}
           draggable={false}
+          scope_highlight={false}
           row_height={SIDE_MENU_ROW_HEIGHT}
           row_radius={SIDE_MENU_ROW_RADIUS}
           style={LIST_STYLE}
