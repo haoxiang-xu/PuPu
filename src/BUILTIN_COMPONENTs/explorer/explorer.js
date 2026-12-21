@@ -30,9 +30,6 @@ import ArcSpinner from "../spinner/arc_spinner";
 
 const ROW_HEIGHT = 30;
 const INDENT = 16;
-/* An open folder's panel (branch_background): the scope box's wash. */
-const BRANCH_BACKGROUND_LIGHT = "rgba(0,0,0,0.045)";
-const BRANCH_BACKGROUND_DARK = "rgba(255,255,255,0.045)";
 const LINE_LEFT = 9;
 const DRAG_THRESHOLD = 5;
 const AUTO_EXPAND_DELAY = 500;
@@ -1406,7 +1403,6 @@ const ExplorerBranch = ({
   rowRadius,
   rowHover,
   customHighlight,
-  branchBackground = false,
 }) => {
   return childKeys.map((key) => {
     const data = nodeMap[key];
@@ -1454,29 +1450,6 @@ const ExplorerBranch = ({
             unmountWhenClosed
           >
             <div style={{ position: "relative" }}>
-              {branchBackground && hasChildren && (
-                /* An open folder's children sit on a quiet panel from the
-                   folder's indent (#484), so what a folder holds reads at
-                   a glance, not only while a row is hovered. Nested open
-                   folders stack one more panel. */
-                <span
-                  aria-hidden="true"
-                  data-testid="explorer-branch-background"
-                  style={{
-                    position: "absolute",
-                    top: 0,
-                    bottom: 0,
-                    left: depth * INDENT + 4,
-                    right: 0,
-                    backgroundColor: isDark
-                      ? BRANCH_BACKGROUND_DARK
-                      : BRANCH_BACKGROUND_LIGHT,
-                    borderRadius: rowRadius,
-                    pointerEvents: "none",
-                    zIndex: 0,
-                  }}
-                />
-              )}
               {hasChildren && (
                 <span
                   aria-hidden="true"
@@ -1519,7 +1492,6 @@ const ExplorerBranch = ({
                   rowRadius={rowRadius}
                   rowHover={rowHover}
                   lockedExpandedIds={lockedExpandedIds}
-                  branchBackground={branchBackground}
                 />
               )}
             </div>
@@ -1718,9 +1690,6 @@ const Explorer = ({
      no scope to show, so the box only doubled the row's highlight: pass
      false and the row's wash is the one highlight. */
   scope_highlight = true,
-  /* A quiet panel behind an open folder's children, so the folder's
-     contents read as one block while it is open (#484). Off by default. */
-  branch_background = false,
   /* ── external drag-in (issue #232) ───────────────────
      A drag that STARTED somewhere else — the skill organizer's unfiled
      column — and may land here. The source owns the pointer; this Explorer
@@ -2385,7 +2354,6 @@ const Explorer = ({
         highlightColor={highlightColor}
         lockedExpandedIds={lockedExpandedIds}
         customHighlight={!!render_highlight}
-        branchBackground={branch_background}
       />
 
       {/* ── drop indicator ──────────────────────────── */}
