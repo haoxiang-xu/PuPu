@@ -1434,6 +1434,8 @@ const ChatInterface = () => {
                             size={22}
                             isDark={isDark}
                             cutout={false}
+                            shape="circle"
+                            markScale={0.54}
                             style={{ flexShrink: 0 }}
                           />
                         ) : (

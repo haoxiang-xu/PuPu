@@ -2059,11 +2059,13 @@ describe("ChatInterface stop flow", () => {
     /* The washes sit behind the composer, which is still there. */
     expect(screen.getByTestId("composer-glow")).toBeInTheDocument();
     expect(screen.getByTestId("chat-input")).toBeInTheDocument();
-    /* The model chip wears the flat Ollama app icon, with no cutout ring. */
+    /* The model chip wears the flat Ollama icon, round, with no cutout ring. */
     const chip = screen.getByText("llama3.2").closest("button");
     const icon = chip.querySelector('[data-testid="app-icon"]');
     expect(icon).not.toBeNull();
     expect(icon.getAttribute("data-app")).toBe("ollama");
+    /* Round, like the other small avatars; the squircle is for the guides. */
+    expect(icon.getAttribute("data-shape")).toBe("circle");
     expect(icon.querySelectorAll('path[style*="--pupu-background"]')).toHaveLength(0);
   });
 

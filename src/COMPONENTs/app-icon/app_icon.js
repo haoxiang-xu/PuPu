@@ -45,6 +45,19 @@ const HAIRLINE = `${BODY}${squirclePath(0.5, 0.5, 99)}`;
    it parts them without a shadow. */
 const CUTOUT = squirclePath(-3.5, -3.5, 107);
 
+/* The round version, for small inline marks such as the model chips (#625):
+   the same tile and mark, as a circle like the rest of PuPu's avatars. */
+const circlePath = (cx, cy, r) =>
+  `M${cx} ${cy - r}A${r} ${r} 0 1 1 ${cx} ${cy + r}A${r} ${r} 0 1 1 ${cx} ${cy - r}Z`;
+const SHAPES = {
+  squircle: { body: BODY, hairline: HAIRLINE, cutout: CUTOUT },
+  circle: {
+    body: circlePath(50, 50, 50),
+    hairline: `${circlePath(50, 50, 50)}${circlePath(50, 50, 49.5)}`,
+    cutout: circlePath(50, 50, 53.5),
+  },
+};
+
 /* Gemini's colour mark: a blue star washed with green, red and yellow. */
 const geminiMark = (id) => {
   const washes = [
@@ -78,7 +91,8 @@ export const APP_ICONS = {
   gemini: { name: "Gemini", fill: "#ffffff", mark: geminiMark },
 };
 
-export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, cutout = true, style }) {
+export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.56, cutout = true, shape = "squircle", style }) {
+  const outline = SHAPES[shape] || SHAPES.squircle;
   const id = useId().replace(/:/g, "");
   const spec = typeof app === "string" ? APP_ICONS[app] : app;
   const markOffset = (100 - markScale * 100) / 2;
@@ -90,11 +104,12 @@ export default function AppIcon({ app, size = 64, isDark = false, markScale = 0.
       aria-hidden="true"
       data-testid="app-icon"
       data-app={app}
+      data-shape={outline === SHAPES.circle ? "circle" : "squircle"}
       style={{ display: "block", overflow: "visible", ...style }}
     >
-      {cutout && <path d={CUTOUT} style={{ fill: "var(--pupu-background)" }} />}
-      <path d={BODY} fill={spec.fill} />
-      <path d={HAIRLINE} fill={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"} fillRule="evenodd" />
+      {cutout && <path d={outline.cutout} style={{ fill: "var(--pupu-background)" }} />}
+      <path d={outline.body} fill={spec.fill} />
+      <path d={outline.hairline} fill={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.08)"} fillRule="evenodd" />
       <svg
         x={markOffset}
         y={markOffset}
