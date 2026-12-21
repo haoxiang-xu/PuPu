@@ -364,15 +364,20 @@ class AnthropicToolsetTests(unittest.TestCase):
             self.assertEqual(tools, (toolkit,))
             raise ToolkitMountReached
 
-        for protocol, mode, expected in (
-            (self._PROTOCOL, "active", RuntimeError),
-            (self._PROTOCOL, "shadow", RuntimeError),
-            (self._PROTOCOL, "off", ToolkitMountReached),
-            ("anthropic.computer_20251124", "active", ToolkitMountReached),
-            ("anthropic.computer_20251124", "shadow", ToolkitMountReached),
+        for provider, model, protocol, mode, blocked in (
+            ("anthropic", "claude-opus-5-5", self._PROTOCOL, "active", True),
+            ("anthropic", "claude-opus-5-5", self._PROTOCOL, "shadow", True),
+            ("anthropic", "claude-opus-5-5", self._PROTOCOL, "off", False),
+            ("anthropic", "claude-sonnet-5", "anthropic.computer_20251124", "active", False),
+            ("anthropic", "claude-sonnet-5", "anthropic.computer_20251124", "shadow", False),
+            ("openai", "gpt-6.2-sol", "openai.responses.computer.v1", "active", True),
+            ("openai", "gpt-6-astra", "openai.responses.computer.v1", "shadow", True),
+            ("openai", "gpt-6.1-terra", "openai.responses.computer.v1", "off", False),
+            ("openai", "gpt-5.6", "openai.responses.computer.v1", "active", False),
         ):
-            with self.subTest(protocol=protocol, mode=mode):
-                toolkit, _ = _make_toolkit(_caps(), provider="anthropic", protocol=protocol)
+            with self.subTest(provider=provider, model=model, mode=mode):
+                toolkit, _ = _make_toolkit(_caps(), provider=provider, protocol=protocol)
+                expected = RuntimeError if blocked else ToolkitMountReached
                 with mock.patch.object(
                     unchain_adapter, "_memory_v2_admission_from_options",
                     return_value=SimpleNamespace(
@@ -384,8 +389,8 @@ class AnthropicToolsetTests(unittest.TestCase):
                         ToolsModule=mount_toolkit,
                         MemoryModule=mock.Mock(),
                         PoliciesModule=mock.Mock(),
-                        provider="anthropic",
-                        model="claude-opus-5-5",
+                        provider=provider,
+                        model=model,
                         api_key="fixture",
                         max_iterations=1,
                         toolkits=[toolkit],
@@ -393,7 +398,7 @@ class AnthropicToolsetTests(unittest.TestCase):
                         context_memory_v2_modules=(object(),) if mode != "off" else (),
                         official_context_v2_active=mode == "active",
                     )
-                if expected is RuntimeError:
+                if blocked:
                     self.assertIn("unavailable with Context V2 recording", str(raised.exception))
 
     def _call(self, tk, **arguments):

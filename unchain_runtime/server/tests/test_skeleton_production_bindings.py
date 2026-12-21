@@ -140,13 +140,19 @@ def test_same_kernel_node_id_in_child_uses_its_own_pool(tmp_path):
     assert [tool.name for tool in host.tools_for_node(_context("child"))] == ["glob"]
 
 
-@pytest.mark.parametrize("native_spec", ["computer_toolset_20260801", "computer_20251124"])
-def test_skeleton_mount_requires_temporary_storage_for_new_native_computer_toolset(
-    tmp_path, monkeypatch, native_spec,
+@pytest.mark.parametrize("provider,model,native_spec,blocked", [
+    ("anthropic", "claude-opus-5-5", "computer_toolset_20260801", True),
+    ("anthropic", "claude-sonnet-5", "computer_20251124", False),
+    ("openai", "gpt-6.2-sol", "computer", True),
+    ("openai", "gpt-5.6", "computer", False),
+    ("openai", "gpt-6.2-sol", None, False),
+])
+def test_skeleton_mount_requires_temporary_storage_for_new_native_computer_routes(
+    tmp_path, monkeypatch, provider, model, native_spec, blocked,
 ):
     tool = Tool.from_callable(
         lambda: None, name="computer",
-        provider_native_specs={"anthropic": {"type": native_spec}},
+        provider_native_specs={provider: {"type": native_spec}} if native_spec else None,
     )
     toolkit = Toolkit({"computer": tool})
     adapter._set_runtime_toolkit_metadata(
@@ -154,11 +160,15 @@ def test_skeleton_mount_requires_temporary_storage_for_new_native_computer_tools
     )
     monkeypatch.setattr(adapter, "_build_selected_toolkits", lambda *args, **kwargs: [toolkit])
     document = _pool(agent("root"), "builtin.computer")
+    protocol, endpoint = (
+        ("anthropic", "https://api.anthropic.com") if provider == "anthropic"
+        else ("openai-responses", "https://api.openai.com/v1")
+    )
     document["nodes"][1]["config"]["kernel"]["profile"].update(
-        provider="anthropic", protocol="anthropic", endpoint="https://api.anthropic.com",
+        provider=provider, model=model, protocol=protocol, endpoint=endpoint,
     )
 
-    if native_spec == "computer_toolset_20260801":
+    if blocked:
         with pytest.raises(SkeletonResourceError) as caught:
             _host(tmp_path, document)
         assert caught.value.code == "computer_toolset_active_context_unavailable"

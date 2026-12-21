@@ -18,8 +18,8 @@ from computer_use_flag import (
 
 ANTHROPIC_PROTOCOL = "anthropic.computer_20251124"
 ANTHROPIC_TOOLSET_PROTOCOL = "anthropic.computer_toolset_20260801"
-ANTHROPIC_TOOLSET_DURABILITY_MESSAGE = (
-    "The Anthropic Computer tool set is unavailable with Context V2 recording. "
+COMPUTER_RECORDING_UNAVAILABLE = (
+    "Computer Use for this model is unavailable with Context V2 recording. "
     "The recorded tool data does not yet use temporary Computer media storage."
 )
 OPENAI_PROTOCOL = "openai.responses.computer.v1"
@@ -81,6 +81,18 @@ def uses_anthropic_computer_toolset(tool: Any, provider: str) -> bool:
         provider == "anthropic"
         and getattr(tool, "name", None) == "computer"
         and tool.provider_native_specs.get(provider, {}).get("type") == "computer_toolset_20260801"
+    )
+
+
+def computer_tool_requires_temporary_storage(tool: Any, provider: str, model: str) -> bool:
+    """Match native declarations on the routes newly added to Computer Use."""
+    if provider == "anthropic":
+        return uses_anthropic_computer_toolset(tool, provider)
+    return (
+        provider == "openai"
+        and getattr(tool, "name", None) == "computer"
+        and tool.provider_native_specs.get(provider, {}).get("type") == "computer"
+        and _OPENAI_GPT6_COMPUTER_MODEL.match(model.strip().lower()) is not None
     )
 
 

@@ -26,8 +26,8 @@ from unchain.skills import SkillRegistry
 from unchain.tools import Toolkit, Tool
 
 from computer_use_capabilities import (
-    ANTHROPIC_TOOLSET_DURABILITY_MESSAGE,
-    uses_anthropic_computer_toolset,
+    COMPUTER_RECORDING_UNAVAILABLE,
+    computer_tool_requires_temporary_storage,
 )
 from secret_scrub_registry import register_secret_values
 from skeleton_chat_selection import FrozenSkeletonChatSelection, _check_preflight
@@ -340,12 +340,14 @@ class SkeletonProductionBindings:
                 values = tuple(selected.values())
                 key = (document_id, node["id"])
                 tools = self._flatten(values)
-                provider = node["config"]["kernel"]["profile"]["provider"]
-                if uses_anthropic_computer_toolset(tools.get("computer"), provider):
+                profile = node["config"]["kernel"]["profile"]
+                if computer_tool_requires_temporary_storage(
+                    tools.get("computer"), profile["provider"], profile["model"],
+                ):
                     # Skeleton runs only with active Context V2's durable provider records.
                     _fail("computer_toolset_active_context_unavailable",
                           ("document", "nodes", node["id"], "toolkits"),
-                          ANTHROPIC_TOOLSET_DURABILITY_MESSAGE)
+                          COMPUTER_RECORDING_UNAVAILABLE)
                 self._tools_by_scope[key] = tuple(tools.values())
                 workflow_tools = tuple(resolve_workflow_tool(pool_id, entry, self._workflows.resolve)
                     for pool_id, entry in workflow_scopes.get(node["id"], ()))

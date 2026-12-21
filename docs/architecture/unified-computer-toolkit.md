@@ -198,9 +198,10 @@ other Computer result, and typed text in a `type` member's `input` moves to the
 TTL media store; the stored member input never gains a host-only `action` key.
 
 Chat and graph runs with Context V2 recording (active or shadow) reject this
-tool-set selection until their recorded tool data can use temporary Computer
-media storage. The same restriction applies to Skeleton, which requires active
-Context V2. Qualification of those paths remains pending.
+tool set and native OpenAI Computer Use on the newly supported GPT-6 models
+until their recorded tool data can use temporary Computer media storage.
+Skeleton requires active Context V2 and applies the same restriction.
+Qualification of those paths remains pending.
 
 Confirmation is per member: each mutating member is one batch of one action
 and gets its own confirmation; `screenshot` and `cursor_position` are exempt.

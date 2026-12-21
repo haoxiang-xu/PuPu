@@ -8218,20 +8218,20 @@ def _build_developer_agent(
             memory_v2_admission,
             run_id=memory_v2_run_id,
         )
-    if provider == "anthropic" and (
+    if provider in {"anthropic", "openai"} and (
         official_context_v2_active
         or (context_memory_v2_modules and getattr(memory_v2_admission, "is_shadow", False))
     ):
         from computer_use_capabilities import (
-            ANTHROPIC_TOOLSET_DURABILITY_MESSAGE,
-            uses_anthropic_computer_toolset,
+            COMPUTER_RECORDING_UNAVAILABLE,
+            computer_tool_requires_temporary_storage,
         )
 
         if any(
-            uses_anthropic_computer_toolset(toolkit.get("computer"), provider)
+            computer_tool_requires_temporary_storage(toolkit.get("computer"), provider, model)
             for toolkit in toolkits
         ):
-            raise RuntimeError(ANTHROPIC_TOOLSET_DURABILITY_MESSAGE)
+            raise RuntimeError(COMPUTER_RECORDING_UNAVAILABLE)
     base_toolkits = toolkits
     if vault_runtime is not None:
         from vault_sink_runtime import (
