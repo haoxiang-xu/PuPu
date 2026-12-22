@@ -30,19 +30,18 @@ describe("Teams mode", () => {
        in with a pasted invite. */
     expect(screen.getByTestId("teams-guide-hero")).toHaveTextContent("Bring in the agents you already use");
     expect(screen.getByTestId("teams-guide-hero")).toHaveTextContent("Claude Code or Codex");
-    /* The picture guide: four numbered steps, in the order they are done. */
+    /* The picture guide: three numbered steps, in the order they are done. */
     const steps = screen.getAllByTestId("teams-guide-step");
-    expect(steps.map((s) => s.getAttribute("data-step"))).toEqual(["room", "agent", "invite", "mention"]);
+    expect(steps.map((s) => s.getAttribute("data-step"))).toEqual(["copy", "invite", "mention"]);
     /* The drawings are hidden from assistive tech; the words carry each step. */
     for (const drawing of screen.getAllByTestId("teams-guide-drawing")) {
       expect(drawing.getAttribute("aria-hidden")).toBe("true");
     }
     const words = screen.getAllByTestId("teams-guide-words").map((w) => w.textContent);
     expect(words).toEqual([
-      "1Make a room+ next to Rooms.",
-      "2Add an agent+ at the top, then copy the invite.",
-      "3Paste it to your agentIt joins on its own.",
-      "4@ itIt answers here.",
+      "1Copy the inviteName the agent and its room.",
+      "2Paste it to your agentIt joins on its own.",
+      "3@ itIt answers here.",
     ]);
     unmount();
     renderHost("chat");

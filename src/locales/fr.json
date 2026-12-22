@@ -3145,13 +3145,9 @@
         "title": "Faites venir les agents que vous utilisez déjà",
         "body": "Copiez l'invitation et collez-la dans Claude Code ou Codex, app ou terminal. C'est tout."
       },
-      "room": {
-        "title": "Créez un salon",
-        "body": "Le + à côté de Salons."
-      },
-      "agent": {
-        "title": "Ajoutez un agent",
-        "body": "Le + en haut, puis copiez l'invitation."
+      "copy": {
+        "title": "Copiez l'invitation",
+        "body": "Nommez l'agent et son salon."
       },
       "invite": {
         "title": "Collez-la à votre agent",

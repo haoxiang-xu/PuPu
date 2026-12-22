@@ -10,7 +10,7 @@ import TeamsInvite from "./teams_invite";
    One picture carries the point of rooms: copy a room's invite and paste
    it into the Claude Code or Codex someone already uses, nothing more. It
    sits on a soft glow of system colours, with one headline and one
-   sentence under it; the four steps follow as a quiet numbered row. Every
+   sentence under it; the three steps follow as a quiet numbered row. Every
    shape is filled, never a line drawing, and the words carry each step for
    assistive tech. Corners come from the shared tiers only. The Copy invite
    button in the picture is a real one (#637): it opens teams_invite.js.
@@ -20,12 +20,14 @@ import TeamsInvite from "./teams_invite";
    fills with this page's elements by name. While it plays (`live` false) the
    button takes no focus. On its own the guide is simply there. */
 
-export const TEAMS_GUIDE_STEPS = ["room", "agent", "invite", "mention"];
-/* The step the picture is about: pasting the invite into an agent. */
-const KEY_STEP = "invite";
+/* Copy invite makes the room and seats the agent (#638), so they are no steps
+   of their own. */
+export const TEAMS_GUIDE_STEPS = ["copy", "invite", "mention"];
+/* Where to start: its number is as blue as the button it means. */
+const KEY_STEP = "copy";
 
-/* Below this width the steps go two by two: never three and one. */
-const GUIDE_FOUR_UP = 600;
+/* Below this width the steps go one under another: never two and one. */
+const GUIDE_IN_A_ROW = 400;
 
 /* Apple system colours, flat: light then dark. */
 const SYSTEM = {
@@ -306,7 +308,7 @@ export default function TeamsGuide({ parts, live = true }) {
     },
     [parts],
   );
-  const [fourUp, setFourUp] = useState(true);
+  const [inARow, setInARow] = useState(true);
   const refs = useRef({});
   /* One stable callback per name, so a render never detaches a piece. */
   const part = useCallback(
@@ -320,7 +322,7 @@ export default function TeamsGuide({ parts, live = true }) {
   useEffect(() => {
     const node = rootRef.current;
     if (!node || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(([entry]) => setFourUp(entry.contentRect.width >= GUIDE_FOUR_UP));
+    const observer = new ResizeObserver(([entry]) => setInARow(entry.contentRect.width >= GUIDE_IN_A_ROW));
     observer.observe(node);
     return () => observer.disconnect();
   }, []);
@@ -357,9 +359,8 @@ export default function TeamsGuide({ parts, live = true }) {
           margin: "44px 0 0",
           padding: 0,
           display: "grid",
-          gridTemplateColumns: fourUp ? "repeat(4, minmax(0, 1fr))" : "repeat(2, minmax(0, 1fr))",
+          gridTemplateColumns: inARow ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)",
           gap: "22px 24px",
-          textAlign: "left",
         }}
       >
         {TEAMS_GUIDE_STEPS.map((step, i) => {
@@ -379,13 +380,13 @@ export default function TeamsGuide({ parts, live = true }) {
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
-                    marginBottom: 10,
+                    margin: "0 auto 10px",
                   }}
                 >
                   {i + 1}
                 </span>
                 <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 3 }}>{t(`teams.guide.${step}.title`)}</div>
-                <div style={{ fontSize: 12.5, lineHeight: 1.5, color: secondary }}>{t(`teams.guide.${step}.body`)}</div>
+                <div style={{ fontSize: 12.5, lineHeight: 1.5, color: secondary, textWrap: "balance" }}>{t(`teams.guide.${step}.body`)}</div>
               </div>
             </li>
           );

@@ -3145,13 +3145,9 @@
         "title": "你在用的 agent，貼上一下就進來",
         "body": "複製邀請，貼到 Claude Code 或 Codex 裡就行，桌面 app 或終端機都可以。"
       },
-      "room": {
-        "title": "建立房間",
-        "body": "點「房間」旁的 +。"
-      },
-      "agent": {
-        "title": "加一個 agent",
-        "body": "點頂部的 +，複製邀請。"
+      "copy": {
+        "title": "複製邀請",
+        "body": "取個名字就行。"
       },
       "invite": {
         "title": "貼給你的 agent",

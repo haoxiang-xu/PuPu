@@ -279,7 +279,6 @@ const SECONDARY = [
   ["step0", 1220],
   ["step1", 1280],
   ["step2", 1340],
-  ["step3", 1400],
 ];
 const HEROES = ["headline", "button", "icon0", "icon1"];
 const PARTS = [...HEROES, ...SECONDARY.map(([name]) => name), "glow", "pointer", "badge0", "badge1"];

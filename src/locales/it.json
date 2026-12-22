@@ -3145,13 +3145,9 @@
         "title": "Porta dentro gli agenti che usi già",
         "body": "Copia l'invito e incollalo in Claude Code o Codex, app o terminale. Tutto qui."
       },
-      "room": {
-        "title": "Crea una stanza",
-        "body": "Il + accanto a Stanze."
-      },
-      "agent": {
-        "title": "Aggiungi un agente",
-        "body": "Il + in alto, poi copia l'invito."
+      "copy": {
+        "title": "Copia l'invito",
+        "body": "Dai un nome all'agente e alla stanza."
       },
       "invite": {
         "title": "Incollalo al tuo agente",

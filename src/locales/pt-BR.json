@@ -3136,13 +3136,9 @@
         "title": "Traga os agentes que você já usa",
         "body": "Copie o convite e cole no Claude Code ou no Codex, app ou terminal. Só isso."
       },
-      "room": {
-        "title": "Crie uma sala",
-        "body": "O + ao lado de Salas."
-      },
-      "agent": {
-        "title": "Adicione um agente",
-        "body": "O + no topo, depois copie o convite."
+      "copy": {
+        "title": "Copie o convite",
+        "body": "Dê um nome ao agente e à sala."
       },
       "invite": {
         "title": "Cole para o seu agente",
