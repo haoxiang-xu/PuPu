@@ -6,7 +6,7 @@
 
 import { render } from "@testing-library/react";
 import { act } from "@testing-library/react";
-import Scrollable from "./scrollable";
+import Scrollable, { cornerClearance, parseCornerRadius } from "./scrollable";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 
 const renderScrollable = () =>
@@ -151,5 +151,141 @@ describe("scrollable observer 收敛", () => {
     const [vThumb, hThumb] = parent.lastElementChild.children;
     expect(vThumb.style.display).not.toBe("none"); // 纵向真能滚 → 有 thumb
     expect(hThumb.style.display).toBe("none"); // 横向被 clip → 没有 thumb
+  });
+});
+
+/* The thumb must stop before every rounded corner that frames it — a CSS
+   border-radius on the container or an ancestor, and the window's own corner
+   on hosts whose OS rounds it — instead of riding 2px from the rim. */
+describe("scrollable corner clearance", () => {
+  let originalRO;
+  let originalRaf;
+  let originalCancelRaf;
+  let rafQueue;
+
+  beforeEach(() => {
+    document.body.innerHTML = "";
+    originalRO = global.ResizeObserver;
+    global.ResizeObserver = jest.fn(function MockRO() {
+      this.observe = jest.fn();
+      this.unobserve = jest.fn();
+      this.disconnect = jest.fn();
+    });
+    window.ResizeObserver = global.ResizeObserver;
+    rafQueue = [];
+    originalRaf = window.requestAnimationFrame;
+    originalCancelRaf = window.cancelAnimationFrame;
+    window.requestAnimationFrame = (cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    };
+    window.cancelAnimationFrame = (id) => {
+      if (id >= 1 && id <= rafQueue.length) rafQueue[id - 1] = null;
+    };
+  });
+
+  afterEach(() => {
+    global.ResizeObserver = originalRO;
+    window.ResizeObserver = originalRO;
+    window.requestAnimationFrame = originalRaf;
+    window.cancelAnimationFrame = originalCancelRaf;
+    delete window.osInfo;
+    document.body.innerHTML = "";
+  });
+
+  const flushRaf = () => {
+    const q = rafQueue.splice(0);
+    q.forEach((cb) => cb && cb(performance.now()));
+  };
+
+  const rect = (left, top, width, height) => ({
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+  });
+
+  /* A scroll container filling a panel; both report the same rect. */
+  const mountPanel = (box, { panelRadius = "", metrics = {} } = {}) => {
+    const { parent, container } = makeContainer();
+    // longhands: jsdom does not expand the border-radius shorthand
+    for (const side of ["TopLeft", "TopRight", "BottomRight", "BottomLeft"]) {
+      parent.style[`border${side}Radius`] = panelRadius;
+    }
+    parent.getBoundingClientRect = () => box;
+    container.getBoundingClientRect = () => box;
+    stubScrollMetrics(container, {
+      scrollWidth: box.width,
+      clientWidth: box.width,
+      scrollHeight: box.height * 2,
+      clientHeight: box.height,
+      scrollTop: box.height,
+      ...metrics,
+    });
+    renderScrollable();
+    flushRaf();
+    const [vThumb] = parent.lastElementChild.children;
+    const top = parseFloat(vThumb.style.top);
+    const height = parseFloat(vThumb.style.height);
+    return { top, bottom: top + height };
+  };
+
+  test("an ancestor's border-radius pulls both track ends to where the straight side begins", () => {
+    // 200px-tall panel with 12px corners, scrolled to the bottom
+    const thumb = mountPanel(rect(0, 0, 300, 200), { panelRadius: "12px" });
+    expect(thumb.bottom).toBe(200 - 12 - 2);
+  });
+
+  test("a square panel in a web host keeps the declared 2px edge", () => {
+    const thumb = mountPanel(rect(0, 0, 300, 200));
+    expect(thumb.bottom).toBe(200 - 2);
+  });
+
+  test("on macOS a pane touching the window's bottom-right stops above the window corner", () => {
+    window.osInfo = { platform: "darwin" };
+    const box = rect(window.innerWidth - 300, window.innerHeight - 200, 300, 200);
+    const thumb = mountPanel(box);
+    expect(window.innerHeight - (box.top + thumb.bottom)).toBe(16 + 2);
+  });
+
+  test("a container too short for the clearance keeps its declared edges instead of losing the thumb", () => {
+    const thumb = mountPanel(rect(0, 0, 300, 40), { panelRadius: "12px" });
+    expect(thumb.bottom).toBe(40 - 2);
+  });
+
+  test("cornerClearance: a CSS corner only pulls a thumb that runs inside its columns", () => {
+    const frames = [
+      {
+        r: rect(0, 0, 300, 200),
+        corners: { tl: [12, 12], tr: [12, 12], br: [12, 12], bl: [12, 12] },
+      },
+    ];
+    // thumb column 270..276 — 24px in from the right edge, clear of the 12px corner
+    expect(cornerClearance(frames, "v", 270, 276, 2, 198)).toEqual({ start: 0, end: 0 });
+    // thumb column 292..298 — inside the corner's columns
+    expect(cornerClearance(frames, "v", 292, 298, 2, 198)).toEqual({ start: 12, end: 12 });
+  });
+
+  test("cornerClearance: the window frame pulls a thumb anywhere along its bottom edge", () => {
+    const frames = [
+      {
+        r: rect(0, 0, 1000, 600),
+        corners: { tl: [16, 16], tr: [16, 16], br: [16, 16], bl: [16, 16] },
+        wholeEdge: true,
+      },
+    ];
+    expect(cornerClearance(frames, "v", 970, 976, 200, 598)).toEqual({ start: 0, end: 16 });
+  });
+
+  test("parseCornerRadius reads elliptical and percentage radii and clamps like CSS", () => {
+    expect(parseCornerRadius("12px", 100, 100)).toEqual([12, 12]);
+    expect(parseCornerRadius("12px 6px", 100, 100)).toEqual([12, 6]);
+    expect(parseCornerRadius("50%", 100, 40)).toEqual([50, 20]);
+    expect(parseCornerRadius("999px", 100, 40)).toEqual([50, 20]);
+    expect(parseCornerRadius("0px", 100, 40)).toEqual([0, 0]);
   });
 });

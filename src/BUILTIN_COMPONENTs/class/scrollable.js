@@ -1,6 +1,7 @@
 import { useEffect, useContext } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import { Z } from "../layer/z_layers";
+import { getHostPlatform } from "../../SERVICEs/platform_presentation";
 
 /**
  * Pure-overlay custom scrollbar — sibling-overlay approach.
@@ -24,6 +25,128 @@ const isClipped = (value) => value === "hidden" || value === "clip";
    layout can keep its content clear of the thumb's column. */
 export const SCROLLBAR_THICKNESS = 6;
 
+/* ── Corner clearance ─────────────────────────────────────────────────────
+   A thumb must never slide into a rounded corner. The track of each end
+   stops where the straight side of the surface framing it begins, so a
+   container never has to hand-tune data-sb-edge to its parent's radius.
+   Two kinds of corner frame a scroll container:
+     1. a CSS border-radius on the container or any ancestor near it;
+     2. the native window's own corner, which the OS rounds outside the DOM
+        and getComputedStyle cannot see — declared per host here. macOS
+        rounds 10–16pt depending on version and chrome, Windows 11 rounds 8. */
+export const WINDOW_CORNER_RADIUS = Object.freeze({ darwin: 16, win32: 8 });
+/* Breathing room between the thumb's end and the start of a curve. */
+export const CORNER_GAP = 2;
+/* Ancestors farther than this from the container on every side cannot round
+   any corner the thumb reaches, so the walk stops there. */
+const CORNER_REACH = 48;
+const CORNER_WALK_DEPTH = 12;
+
+const radiusPart = (value, size) => {
+  if (!value) return 0;
+  const n = parseFloat(value);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return value.endsWith("%") ? (n / 100) * size : n;
+};
+
+/* "12px" | "12px 8px" | "50%" → [rx, ry], clamped like CSS does. */
+export const parseCornerRadius = (value, width, height) => {
+  const [a, b = a] = String(value || "").trim().split(/\s+/);
+  return [
+    Math.min(radiusPart(a, width), width / 2),
+    Math.min(radiusPart(b, height), height / 2),
+  ];
+};
+
+/* Every rounded rect that can frame the container: the container itself,
+   its nearby ancestors, and the window. Corners are [rx, ry] pairs. */
+const collectRoundedFrames = (container, windowRadius) => {
+  const frames = [];
+  const c = container.getBoundingClientRect();
+  let el = container;
+  for (
+    let depth = 0;
+    el && el !== document.documentElement && depth < CORNER_WALK_DEPTH;
+    depth += 1, el = el.parentElement
+  ) {
+    const r = el.getBoundingClientRect();
+    if (
+      depth > 0 &&
+      r.top < c.top - CORNER_REACH &&
+      r.bottom > c.bottom + CORNER_REACH &&
+      r.left < c.left - CORNER_REACH &&
+      r.right > c.right + CORNER_REACH
+    ) {
+      break;
+    }
+    if (r.width <= 0 || r.height <= 0) continue;
+    const cs = getComputedStyle(el);
+    const corners = {
+      tl: parseCornerRadius(cs.borderTopLeftRadius, r.width, r.height),
+      tr: parseCornerRadius(cs.borderTopRightRadius, r.width, r.height),
+      br: parseCornerRadius(cs.borderBottomRightRadius, r.width, r.height),
+      bl: parseCornerRadius(cs.borderBottomLeftRadius, r.width, r.height),
+    };
+    if (Object.values(corners).some(([rx, ry]) => rx > 0 && ry > 0)) {
+      frames.push({ r, corners });
+    }
+  }
+  if (windowRadius > 0 && typeof window !== "undefined") {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const round = [windowRadius, windowRadius];
+    /* `wholeEdge`: a pane that runs to the window's bottom (or top) edge
+       stops its thumb at the corner's height across that entire edge, not
+       only in the corner's own columns — otherwise a thumb a few pixels in
+       from the side still sinks to the very rim the window rounds off, and
+       neighbouring panes end their thumbs at different heights. */
+    frames.push({
+      r: { left: 0, top: 0, right: w, bottom: h, width: w, height: h },
+      corners: { tl: round, tr: round, br: round, bl: round },
+      wholeEdge: true,
+    });
+  }
+  return frames;
+};
+
+/* For a thumb whose cross-axis band is [band0, band1] and whose track runs
+   [start, end] along the scroll axis (viewport coordinates), how far must
+   each end pull in so it stops before every rounded corner it would enter?
+   axis "v": band = x span, track = y span. axis "h": the transpose. */
+export const cornerClearance = (frames, axis, band0, band1, start, end) => {
+  let pullStart = 0;
+  let pullEnd = 0;
+  for (const { r, corners, wholeEdge } of frames) {
+    const lo = axis === "v" ? r.left : r.top;
+    const hi = axis === "v" ? r.right : r.bottom;
+    const near = axis === "v" ? r.top : r.left;
+    const far = axis === "v" ? r.bottom : r.right;
+    /* the thumb's band must lie inside this frame across the axis */
+    if (band0 < lo - 1 || band1 > hi + 1) continue;
+    /* corners at the start end (top for v, left for h) and the far end */
+    const startCorners = axis === "v" ? [corners.tl, corners.tr] : [corners.tl, corners.bl];
+    const endCorners = axis === "v" ? [corners.bl, corners.br] : [corners.tr, corners.br];
+    /* index 0 hugs `lo`, index 1 hugs `hi`; [along-band radius, along-axis radius] */
+    const reach = ([rx, ry], hugsLo) => {
+      const across = axis === "v" ? rx : ry;
+      const along = axis === "v" ? ry : rx;
+      if (across <= 0 || along <= 0) return 0;
+      const enters =
+        wholeEdge || (hugsLo ? band0 < lo + across : band1 > hi - across);
+      return enters ? along : 0;
+    };
+    const startReach = Math.max(reach(startCorners[0], true), reach(startCorners[1], false));
+    const endReach = Math.max(reach(endCorners[0], true), reach(endCorners[1], false));
+    if (startReach > 0 && start >= near - 1) {
+      pullStart = Math.max(pullStart, near + startReach + CORNER_GAP - start);
+    }
+    if (endReach > 0 && end <= far + 1) {
+      pullEnd = Math.max(pullEnd, end - (far - endReach - CORNER_GAP));
+    }
+  }
+  return { start: Math.max(0, pullStart), end: Math.max(0, pullEnd) };
+};
+
 const Scrollable = () => {
   const { theme, onThemeMode } = useContext(ConfigContext);
 
@@ -41,6 +164,7 @@ const Scrollable = () => {
     const THICK = SCROLLBAR_THICKNESS;
     const MIN_THUMB = 24;
     const FADE_DELAY = 1000;
+    const WINDOW_RADIUS = WINDOW_CORNER_RADIUS[getHostPlatform()] || 0;
 
     /* ---- 1. Hide native scrollbars ---- */
     const styleEl = document.createElement("style");
@@ -146,6 +270,13 @@ const Scrollable = () => {
       let edgeLeft = getEdgeSide(container, "left", edge);
       let edgeRight = getEdgeSide(container, "right", edge);
       let wall = getWall(container, edge);
+      /* Track ends actually used — the data-sb-* edges pulled in further
+         wherever a rounded corner would otherwise swallow the thumb. */
+      let vStart = edgeTop;
+      let vEnd = edgeBottom;
+      let hStart = edgeLeft;
+      let hEnd = edgeRight;
+      let cornerKey = "";
       /* data-sb-persist — keep the scrollbar permanently visible (never fade). */
       const persist = container.getAttribute("data-sb-persist") != null;
       const restOpacity = persist ? "1" : "0";
@@ -233,16 +364,57 @@ const Scrollable = () => {
         const vThick = THICK;
         const hThick = THICK;
 
+        /* Corner clearance depends only on where the container sits, never
+           on its scroll offset, so it is re-measured only when that moves. */
+        const key = [
+          cRect.left, cRect.top, cw, ch, window.innerWidth, window.innerHeight,
+          edgeTop, edgeBottom, edgeLeft, edgeRight, wall, hasV, hasH,
+        ].join(",");
+        if (key !== cornerKey) {
+          cornerKey = key;
+          vStart = edgeTop;
+          vEnd = edgeBottom;
+          hStart = edgeLeft;
+          hEnd = edgeRight;
+          if (hasV || hasH) {
+            const frames = collectRoundedFrames(container, WINDOW_RADIUS);
+            if (hasV) {
+              const x1 = cRect.left + cw - wall;
+              const pull = cornerClearance(
+                frames, "v", x1 - vThick, x1,
+                cRect.top + edgeTop, cRect.top + ch - edgeBottom,
+              );
+              /* never squeeze the track below one thumb — a short field
+                 keeps its declared edges rather than lose its thumb */
+              if (ch - edgeTop - edgeBottom - pull.start - pull.end >= MIN_THUMB) {
+                vStart = edgeTop + pull.start;
+                vEnd = edgeBottom + pull.end;
+              }
+            }
+            if (hasH) {
+              const y1 = cRect.top + ch - wall;
+              const pull = cornerClearance(
+                frames, "h", y1 - hThick, y1,
+                cRect.left + edgeLeft, cRect.left + cw - edgeRight,
+              );
+              if (cw - edgeLeft - edgeRight - pull.start - pull.end >= MIN_THUMB) {
+                hStart = edgeLeft + pull.start;
+                hEnd = edgeRight + pull.end;
+              }
+            }
+          }
+        }
+
         /* Vertical thumb */
         if (hasV) {
-          const trackH = ch - edgeTop - edgeBottom;
+          const trackH = ch - vStart - vEnd;
           const ratio = clientH / sh;
           const thumbH = Math.max(MIN_THUMB, ratio * trackH);
           const maxScroll = sh - clientH;
           const pct = maxScroll > 0 ? st / maxScroll : 0;
           Object.assign(vThumb.style, {
             display: "",
-            top: oy + edgeTop + pct * (trackH - thumbH) + "px",
+            top: oy + vStart + pct * (trackH - thumbH) + "px",
             left: ox + cw - wall - vThick + "px",
             height: thumbH + "px",
             width: vThick + "px",
@@ -253,7 +425,7 @@ const Scrollable = () => {
 
         /* Horizontal thumb */
         if (hasH) {
-          const trackW = cw - edgeLeft - edgeRight;
+          const trackW = cw - hStart - hEnd;
           const ratio = clientW / sw;
           const thumbW = Math.max(MIN_THUMB, ratio * trackW);
           const maxScroll = sw - clientW;
@@ -261,7 +433,7 @@ const Scrollable = () => {
           Object.assign(hThumb.style, {
             display: "",
             top: oy + ch - wall - hThick + "px",
-            left: ox + edgeLeft + pct * (trackW - thumbW) + "px",
+            left: ox + hStart + pct * (trackW - thumbW) + "px",
             width: thumbW + "px",
             height: hThick + "px",
           });
@@ -381,8 +553,8 @@ const Scrollable = () => {
             axis === "v" ? container.clientHeight : container.clientWidth;
           const sSize =
             axis === "v" ? container.scrollHeight : container.scrollWidth;
-          const startEdge = axis === "v" ? edgeTop : edgeLeft;
-          const endEdge = axis === "v" ? edgeBottom : edgeRight;
+          const startEdge = axis === "v" ? vStart : hStart;
+          const endEdge = axis === "v" ? vEnd : hEnd;
           const trackLen = cSize - startEdge - endEdge;
           const thumbLen = Math.max(MIN_THUMB, (cSize / sSize) * trackLen);
           const ratio = (sSize - cSize) / (trackLen - thumbLen);
