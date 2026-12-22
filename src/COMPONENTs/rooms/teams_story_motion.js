@@ -266,8 +266,8 @@ const HEADLINE_IN = START[1] + SCORE[1].sit - 60;
 const FLIGHT = {
   headline: [40, 860],
   codex: [360, 1100],
-  claude: [460, 1180],
-  you: [560, 1260],
+  claude: [540, 1220],
+  you: [660, 1320],
 };
 const SECONDARY = [
   ["hint", 820],
@@ -365,7 +365,7 @@ const drawEnding = ({ el, W, guide, to, fit }, T) => {
       const w = lerp(DISC, target.w, EASE.settle(span(u, FLIGHT.you[0] + 120, FLIGHT.you[1])));
       const h = lerp(DISC, target.h, p);
       const x = lerp(COL.avatar, target.x, p);
-      const y = lerp(rowY(2, T), target.y, p) - 26 * bump(p);
+      const y = lerp(rowY(2, T), target.y, p) + 12 * bump(p);
       size(el.key, w, h, lerp(DISC / 2, REGION_RADIUS / fit.k, inQuad(p)));
       place(el.key, x - w / 2, y - h / 2);
       css(el.key, "backgroundColor", `color-mix(in srgb, var(--story-blue) ${Math.round(100 * span(p, 0.1, 0.7))}%, var(--story-you))`);
@@ -386,11 +386,13 @@ const drawEnding = ({ el, W, guide, to, fit }, T) => {
     const done = u >= b;
     const tile = el[`tile${n}`];
     if (flying && !done && target) {
-      /* both swing in from below, so neither crosses the headline */
+      /* Both swing in from below, clear of the headline. Claude Code also has
+         to pass between the headline and your disc, so it drops first,
+         shrinks at once, and is edge-on when it goes through. */
       const x = lerp(COL.avatar, target.x, p);
-      const y = lerp(rowY(2 * n + 1, T), target.y, n ? p : EASE.settle(clamp(q * 1.5))) + 30 * bump(p);
-      const s = lerp(DISC, target.w, p);
-      const turn = span(p, 0.12, 0.88);
+      const y = lerp(rowY(2 * n + 1, T), target.y, n ? p : EASE.settle(clamp(q * 1.3))) + (n ? 30 : 22) * bump(p);
+      const s = lerp(DISC, target.w, n ? p : EASE.settle(clamp(q * 2)));
+      const turn = n ? span(p, 0.12, 0.88) : span(p, 0, 0.3);
       const face = Math.cos(Math.PI * turn);
       const crouch = 1 - 0.1 * bump(span(u, a - 110, a + 60));
       const edge = Math.max(0.02, Math.abs(face));

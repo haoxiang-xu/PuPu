@@ -258,6 +258,8 @@ export default function TeamsStory({ guide, onDone }) {
         draw();
       });
       observer.observe(rootRef.current);
+      /* The guide settles its own columns after it is first laid out. */
+      if (parts.root) observer.observe(parts.root);
     }
     return () => {
       cancelAnimationFrame(raf);

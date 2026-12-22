@@ -130,6 +130,32 @@ describe("the Teams story", () => {
     expect(held()).toEqual([]);
   });
 
+  test("aims again when the guide changes its own layout", () => {
+    const observed = [];
+    const before = window.ResizeObserver;
+    window.ResizeObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+      observe(node) {
+        observed.push([node, this.callback]);
+      }
+      disconnect() {}
+    };
+    try {
+      render(tree("teams"));
+      const guide = screen.getByTestId("teams-guide");
+      const measured = jest.spyOn(screen.getByText("Your agents, in one room", { selector: "[data-testid=teams-guide] > div" }), "getBoundingClientRect");
+      const story = observed.filter(([node]) => node === guide).map(([, callback]) => callback);
+      /* the guide's own column switch, and the story */
+      expect(story).toHaveLength(2);
+      act(() => story.forEach((callback) => callback([{ contentRect: { width: 500 } }])));
+      expect(measured).toHaveBeenCalled();
+    } finally {
+      window.ResizeObserver = before;
+    }
+  });
+
   test("with reduced motion there is only the guide", () => {
     window.matchMedia = () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} });
     render(tree("teams"));

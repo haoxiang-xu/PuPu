@@ -235,6 +235,13 @@ export default function TeamsGuide({ parts }) {
   const { t } = useTranslation();
   const isDark = c.isDark;
   const rootRef = useRef(null);
+  const root = useCallback(
+    (node) => {
+      rootRef.current = node;
+      if (parts) parts.current.root = node;
+    },
+    [parts],
+  );
   const [fourUp, setFourUp] = useState(true);
   const refs = useRef({});
   /* One stable callback per name, so a render never detaches a piece. */
@@ -258,7 +265,7 @@ export default function TeamsGuide({ parts }) {
 
   return (
     <div
-      ref={rootRef}
+      ref={root}
       data-testid="teams-guide"
       style={{ width: "100%", maxWidth: 760, margin: "auto", fontFamily: c.font, color: c.text, textAlign: "center" }}
     >
