@@ -1060,6 +1060,64 @@ describe("goose dev renderer-facing diagnostics (S4-SEC-03)", () => {
 });
 
 describe("goose dev error messages over IPC (S4-SEC-03)", () => {
+  test("a profile outside the home directory never crosses IPC by its path or its real path, in start errors or recovery refusals", async () => {
+    const fs = require("fs");
+    const os = require("os");
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-alias-")));
+    try {
+      const real = path.join(base, "real-profile");
+      fs.mkdirSync(real, { mode: 0o700 });
+      const viaLink = path.join(base, "linked-profile");
+      fs.symlinkSync(real, viaLink);
+      const kept = (root) => `${root}/host/children.json.unresolved`;
+      const config = { ...devConfig(), profile_root: viaLink };
+      const handlersFor = (service) => {
+        const handlers = new Map();
+        registerGooseDevHandlers({ ipcMain: { handle: (c, fn) => handlers.set(c, fn) }, gooseDevService: service,
+          readRuntimeToolCatalog: async () => ({ toolkits: [] }), isTrustedSender: () => true });
+        return (channel, command) => handlers.get(channel)({}, command);
+      };
+      const common = {
+        homeDir: "/Users/marker-home",
+        readSwitch: () => ({ enabled: true, config }),
+        createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
+        readSkeletonResource: async () => ({ id: "a1", kind: "agent", edit_token: "e", draft_digest: "b".repeat(64), document: {} }),
+      };
+      const cmd = { resource_id: "a1", expected_edit_token: "e", request_id: "r1", inputs: {} };
+      // 1. The Host refuses to start, naming the children record by its real path.
+      const failing = createGooseDevService({ ...common,
+        createHost: () => ({ start: async () => { throw Object.assign(new Error(`OpenBox Host stopped during start: Error: cannot keep a copy of the unreadable children record ${real}/host/children.json as ${kept(real)} (x). Manual step: confirm no process is running, then move ${real}/host/children.json away`), { code: "goose_dev_host_unavailable" }); },
+          endpoint: () => "", token: () => null, instance: () => 0, boot: () => null, onExit: () => {}, signalStop: () => "none", stop: async () => "exited" }),
+        fetchImpl: () => { throw new Error("no request expected"); },
+      });
+      const startReply = await handlersFor(failing)(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, cmd);
+      expect(startReply.ok).toBe(false);
+      expect(startReply.message).not.toContain(base);
+      expect(startReply.message).toContain("<Goose dev profile folder>/host/children.json.unresolved");
+      expect(startReply.message).toContain("Manual step");
+      // 2. A recovery refusal in a run snapshot names the kept copy by the configured (linked) path.
+      const refusedSample = samples.runs.find((r) => r.status === "refused");
+      const working = createGooseDevService({ ...common,
+        createHost: () => ({ start: async () => ({}), endpoint: () => "http://127.0.0.1:5555", token: () => "t".repeat(32), instance: () => 1,
+          boot: () => ({ recovered_unknown: [] }), onExit: () => {}, signalStop: () => "signalled", stop: async () => "exited" }),
+        fetchImpl: async (url, init) => {
+          const body = JSON.parse(init.body);
+          const reply = url.endsWith("/capabilities") ? samples.capabilities[0]
+            : { ...clone(refusedSample), profile_id: body.profile_id, session_id: body.session_id, run_id: body.run_id, request_id: body.request_id,
+              refusal: { code: "goose_unavailable", detail: `The previous children record could not be read and was kept as ${kept(viaLink)}. Manual step: delete ${kept(real)}; Goose dev runs are refused until then.` } };
+          return withJson({ ok: true, status: 200, text: async () => JSON.stringify(reply) });
+        },
+      });
+      const run = await handlersFor(working)(CHANNELS.GOOSE_DEV.START_BUILDER_RUN, cmd);
+      expect(run.ok).toBe(true);
+      expect(JSON.stringify(run)).not.toContain(base);
+      expect(run.value.refusal.detail).toBe("The previous children record could not be read and was kept as <Goose dev profile folder>/host/children.json.unresolved. " +
+        "Manual step: delete <Goose dev profile folder>/host/children.json.unresolved; Goose dev runs are refused until then.");
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
+
   test("a start failure naming the log path and the Host's stderr line is redacted in the envelope message", async () => {
     const handlers = new Map();
     const { createRedactor } = require("../../main/services/goose_dev/redact");
@@ -1245,6 +1303,26 @@ describe("goose dev private profile files (S4-SEC-02)", () => {
       });
       await expect(host2.start()).rejects.toMatchObject({ code: "goose_dev_profile_unsafe" });
       expect(spawned).toHaveLength(1);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  test("a private file is written to its last byte: short writes continue, a stalled write is refused before the rename", () => {
+    if (process.platform === "win32") return;
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-short-")));
+    try {
+      const data = Buffer.from("0123456789abcdef".repeat(64));
+      // At most 7 bytes per call.
+      const short = { ...fs, writeSync: (fd, buf, off, len) => fs.writeSync(fd, buf, off, Math.min(len, 7)) };
+      writePrivateFile(path.join(base, "bin", "host"), data, short, 0o700);
+      expect(fs.readFileSync(path.join(base, "bin", "host")).equals(data)).toBe(true);
+      // A write that stops making progress never leaves a partial file in place.
+      let calls = 0;
+      const stalled = { ...fs, writeSync: (fd, buf, off, len) => (calls++ === 0 ? fs.writeSync(fd, buf, off, Math.min(len, 5)) : 0) };
+      expect(() => writePrivateFile(path.join(base, "bin", "host2"), data, stalled, 0o700)).toThrow(expect.objectContaining({ code: "goose_dev_profile_unsafe" }));
+      expect(fs.existsSync(path.join(base, "bin", "host2"))).toBe(false);
+      expect(fs.readdirSync(path.join(base, "bin")).filter((n) => n.endsWith(".tmp"))).toEqual([]);
     } finally {
       fs.rmSync(base, { recursive: true, force: true });
     }

@@ -15,6 +15,7 @@
 // The Host's dev-API token and endpoint never leave Main.
 
 const crypto = require("crypto");
+const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { DEV_PROFILE_ID, readDevSwitch } = require("./config");
@@ -70,7 +71,28 @@ const createGooseDevService = (deps = {}) => {
   const usedTokens = new Set(); // every dev-API token Main used, for redaction
   // Every value and message bound for the renderer goes through this.
   const homeDir = deps.homeDir === undefined ? os.homedir() : deps.homeDir;
+  // The dev profile folder (configured anywhere, home or not) and its real
+  // path: the Host writes these into start errors and recovery refusals
+  // (children record, its kept copy). Shown as a label; the raw text stays
+  // in the private Host log.
+  const PROFILE_LABEL = "<Goose dev profile folder>";
+  const profileAliases = new Map();
+  const profileFolders = () => {
+    const root = devSwitch.config && devSwitch.config.profile_root;
+    if (typeof root !== "string" || !root) return [];
+    if (!profileAliases.has(root)) {
+      const aliases = new Set([root, path.resolve(root)]);
+      try {
+        aliases.add((deps.realpath || fs.realpathSync.native)(root));
+        profileAliases.set(root, [...aliases]);
+      } catch {
+        return [...aliases].map((a) => [a, PROFILE_LABEL]); // not created yet: try again next time
+      }
+    }
+    return profileAliases.get(root).map((a) => [a, PROFILE_LABEL]);
+  };
   const redactor = createRedactor({
+    folders: profileFolders,
     homeDir,
     secrets: () => {
       const provider = devSwitch.config && devSwitch.config.provider;

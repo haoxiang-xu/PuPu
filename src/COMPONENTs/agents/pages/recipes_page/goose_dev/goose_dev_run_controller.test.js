@@ -254,6 +254,44 @@ describe("S4 guardian review of 9f528b93: a run is bound to the Agent shown when
     expect(a.start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "agent-a", expected_edit_token: "tok-a1" }));
   });
 
+  test("a save that comes back for a new sitting of the same Agent (reopened while saving) never starts", async () => {
+    const a = api();
+    const save = deferred();
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    const started = c.start({ session: { ...dirtyA, open_id: 3 }, onSave: () => save.promise, text: "x", isOpen: () => true });
+    save.resolve({ ...savedA, open_id: 4 });
+    await act(() => started);
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_target_changed");
+  });
+
+  test("through the panel: reopening the same Agent during a slow save sends nothing; a started run still shows when reopened", async () => {
+    const save = deferred();
+    const start = jest.fn(async () => snap("run-x", "running"));
+    const deps = { status: jest.fn(async () => ({ enabled: true })), start, poll: jest.fn(async (id) => snap(id, "running")), respond: jest.fn(), cancel: jest.fn() };
+    const doc = { schema_version: 1, kind: "agent", id: "agent-a", name: "a", nodes: [
+      { id: "start", type: "start", config: { execution: { outputs: [{ name: "text", source: { kind: "result", path: ["text"] } }] } } },
+      { id: "end", type: "end", config: { execution: { inputs: [], outputs: [{ name: "message", source: { kind: "input", path: ["message"] } }] } } },
+    ], edges: [] };
+    const onSave = jest.fn(() => save.promise);
+    const view = render(<GooseDevRunPanel session={{ document: doc, open_id: 1, edit_token: "tok-a0", dirty: true }} onSave={onSave} isDark={false} deps={deps} />);
+    fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+    fireEvent.click(screen.getByTestId("goose-dev-run"));
+    // The same Agent opened again (breadcrumb back, or reopened): a new sitting.
+    view.rerender(<GooseDevRunPanel session={{ document: doc, open_id: 2, edit_token: "tok-a1", dirty: false }} onSave={onSave} isDark={false} deps={deps} />);
+    // The save answers for the old sitting (its token), or for the new one.
+    save.resolve({ document: doc, open_id: 1, edit_token: "tok-a1", dirty: false });
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+    // In the new sitting a run starts normally, and reopening shows it again.
+    fireEvent.change(screen.getByTestId("goose-dev-task"), { target: { value: "y" } });
+    fireEvent.click(screen.getByTestId("goose-dev-run"));
+    await flush();
+    expect(start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "agent-a", expected_edit_token: "tok-a1" }));
+    view.rerender(<GooseDevRunPanel session={{ document: doc, open_id: 3, edit_token: "tok-a1", dirty: false }} onSave={onSave} isDark={false} deps={deps} />);
+    expect(screen.getByTestId("goose-dev-status").textContent).toMatch(/running/);
+  });
+
   test.each(["a", "b"])("through the panel: switching from A to B during a slow save sends nothing (save returns %s)", async (saveResult) => {
     const save = deferred();
     const start = jest.fn(async () => snap("run-x", "running"));

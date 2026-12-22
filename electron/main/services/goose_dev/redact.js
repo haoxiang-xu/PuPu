@@ -17,11 +17,24 @@ const APPROVAL_KEEP = ["approval_id", "arguments_sha256", "decision"];
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 
-const createRedactor = ({ homeDir = "", secrets = () => [] } = {}) => {
+const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// `folders()` lists [path, label] pairs: each path (a configured folder and
+// its real-path aliases) is shown as its label wherever it appears as a
+// whole path component, before the home directory is shortened. Longest
+// first, so an alias inside another path is not cut in half.
+const createRedactor = ({ homeDir = "", secrets = () => [], folders = () => [] } = {}) => {
   const text = (value) => {
     let out = String(value).replace(CONTROL, "");
     for (const secret of secrets()) {
       if (typeof secret === "string" && secret.length >= MIN_SECRET) out = out.split(secret).join("[redacted]");
+    }
+    const pairs = folders()
+      .filter((p) => Array.isArray(p) && typeof p[0] === "string" && p[0].length > 1)
+      .map(([from, label]) => [from.replace(/[\\/]+$/, ""), label])
+      .sort((a, b) => b[0].length - a[0].length);
+    for (const [from, label] of pairs) {
+      out = out.replace(new RegExp(`${escape(from)}(?=$|[\\\\/\\s"'),;:\\]])`, "g"), label);
     }
     if (typeof homeDir === "string" && homeDir.length > 1) {
       const home = homeDir.replace(/[\\/]+$/, "");

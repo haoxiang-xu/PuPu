@@ -111,10 +111,12 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
 
   const live = () => Boolean(state.runId) && !terminal(state.run);
 
-  // `isOpen(id)` says whether the Agent `id` is still the one open in the
-  // editor. The run is bound to the Agent shown when Run was pressed; if the
-  // author switches to another Agent while it saves, this start is dropped
-  // (never sent with the other Agent's ID and edit token).
+  // `isOpen(id, openId)` says whether that editing sitting (the Agent `id`
+  // opened as `openId`, the Builder's open_id) is still the one on screen.
+  // The run is bound to the sitting shown when Run was pressed; if the
+  // author opens another Agent, or reopens the same one (a new sitting),
+  // while it saves, this start is dropped: nothing is sent with another
+  // sitting's ID and edit token.
   const start = async ({ session, onSave, text, isOpen = () => true }) => {
     if (live() || state.busy) return;
     stopTimer();
@@ -123,6 +125,7 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
     set({ runId: null, run: null, error: null, busy: true, failures: 0, stalled: false });
     const seq = ++sent;
     const agentId = session?.document?.id || null;
+    const openId = session && session.open_id !== undefined ? session.open_id : null;
     try {
       let target = session;
       if (!target || target.dirty || !target.edit_token) target = await onSave();
@@ -130,7 +133,9 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
       if (!target || target.dirty || !target.edit_token || !target.document?.id) {
         throw Object.assign(new Error("Save the Agent first"), { code: "goose_dev_unsaved" });
       }
-      if ((agentId !== null && target.document.id !== agentId) || !isOpen(target.document.id)) {
+      if ((agentId !== null && target.document.id !== agentId)
+        || (openId !== null && target.open_id !== openId)
+        || !isOpen(target.document.id, openId)) {
         throw Object.assign(new Error("Another Agent was opened while this one saved; the run was not started"), {
           code: "goose_dev_target_changed",
         });

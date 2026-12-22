@@ -108,7 +108,16 @@ const writePrivateFile = (file, data, f = fs, mode = 0o600) => {
       stat = checkFd(f, fd, tmp, path.basename(file));
       f.fchmodSync(fd, mode);
     }
-    f.writeSync(fd, data);
+    // Every byte, then checked on the descriptor: what was verified is
+    // exactly what is handed over (a short write is retried, never renamed).
+    const bytes = Buffer.isBuffer(data) ? data : Buffer.from(String(data), "utf8");
+    let done = 0;
+    while (done < bytes.length) {
+      const n = f.writeSync(fd, bytes, done, bytes.length - done);
+      if (!(n > 0)) throw unsafe(`${path.basename(file)} could not be written completely`);
+      done += n;
+    }
+    if (f.fstatSync(fd).size !== bytes.length) throw unsafe(`${path.basename(file)} was not written completely`);
     if (POSIX) {
       // Same folder as verified, then the same file after the rename.
       if (!sameFile(f.lstatSync(dir), folder)) throw unsafe("The Goose dev profile folder changed while writing");

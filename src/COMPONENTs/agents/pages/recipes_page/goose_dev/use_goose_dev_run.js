@@ -37,9 +37,12 @@ export default function useGooseDevRun({ session, onSave, deps = {} }) {
 
   // The Agent open in the editor now (not when Run was pressed): a start
   // whose save finishes after the author opened another Agent is dropped.
-  const openRef = useRef(resourceId);
-  openRef.current = resourceId;
-  const isOpen = useCallback((id) => mountedRef.current && openRef.current === id, []);
+  const openRef = useRef(null);
+  openRef.current = { id: resourceId, openId: session && session.open_id !== undefined ? session.open_id : null };
+  const isOpen = useCallback(
+    (id, openId) => mountedRef.current && openRef.current.id === id && (openId === null || openRef.current.openId === openId),
+    [],
+  );
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
