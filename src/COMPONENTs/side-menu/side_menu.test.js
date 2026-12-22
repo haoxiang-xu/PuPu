@@ -502,18 +502,23 @@ describe("SideMenu", () => {
 
     fireEvent.click(roomsToggle);
     expect(roomsToggle).toHaveAttribute("aria-expanded", "false");
-    expect(lists()).toBe(1);
+    /* It eases shut, then leaves: hidden from assistive tech at once. */
+    expect(screen.getByTestId("side-menu-teams-rooms-list")).toHaveAttribute("aria-hidden", "true");
+    await waitFor(() => expect(lists()).toBe(1));
     /* Rooms' + still works while its list is folded. */
-    expect(within(pane).getByRole("button", { name: "New chat room" })).toBeInTheDocument();
+    expect(within(pane).getByRole("button", { name: "New" })).toBeInTheDocument();
 
     fireEvent.click(agentsToggle);
     expect(agentsToggle).toHaveAttribute("aria-expanded", "false");
-    expect(lists()).toBe(0);
+    await waitFor(() => expect(lists()).toBe(0));
     expect(screen.getByTestId("side-menu-teams-agents-title")).toBeInTheDocument();
 
     fireEvent.click(roomsToggle);
     fireEvent.click(agentsToggle);
     expect(lists()).toBe(2);
+    await waitFor(() =>
+      expect(screen.getByTestId("side-menu-teams-rooms-list").style.gridTemplateRows).toBe("1fr"),
+    );
     delete window.roomAPI;
     __resetRoomsStoreForTests();
   });
@@ -690,6 +695,39 @@ describe("SideMenu", () => {
     fireEvent.click(plus);
     expect(screen.getByText("New Chat")).toBeInTheDocument();
     expect(screen.getByText("New Folder")).toBeInTheDocument();
+  });
+
+  test("Teams' + opens a menu that makes a room or adds an agent, as a right-click on its empty space does (#484)", async () => {
+    window.roomAPI = {
+      listRooms: async () => ({ rooms: [] }),
+      listMembers: async () => ({ members: [] }),
+      listAgents: async () => ({ agents: [{ agent_id: "ag_1", display_name: "Scout", rooms: [] }] }),
+    };
+    __resetRoomsStoreForTests();
+    renderSideMenu({ appMode: "teams", setAppMode: jest.fn() });
+    await act(async () => {
+      await refreshRooms();
+    });
+    const title = screen.getByTestId("side-menu-teams-rooms-title");
+    fireEvent.click(within(title).getByLabelText("New"));
+    expect(screen.getByText("New Chat Room")).toBeInTheDocument();
+    expect(screen.getByText("Add Agent")).toBeInTheDocument();
+    /* Never the chat list's menu. */
+    expect(screen.queryByText("New Folder")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Add Agent")).toBeNull());
+
+    fireEvent.contextMenu(screen.getByTestId("side-menu-teams-scroll"), { clientX: 40, clientY: 400 });
+    expect(screen.getByText("New Chat Room")).toBeInTheDocument();
+    expect(screen.getByText("Add Agent")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Add Agent")).toBeNull());
+
+    /* A section title has no menu. */
+    fireEvent.contextMenu(screen.getByTestId("side-menu-teams-agents-title"));
+    expect(screen.queryByText("Add Agent")).toBeNull();
+    delete window.roomAPI;
+    __resetRoomsStoreForTests();
   });
 
   test("the breadcrumb's blocks nest: Home is pointed, Agents is notched and squared off", () => {

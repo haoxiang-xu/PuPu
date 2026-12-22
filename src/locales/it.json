@@ -616,7 +616,9 @@
     "inspect_memory": "Ispeziona memoria",
     "mark_as_unread": "Segna come non letto",
     "mark_as_read": "Segna come letto",
-    "new_chat_room": "Nuova chat room"
+    "new_chat_room": "Nuova chat room",
+    "add_agent": "Aggiungi agente",
+    "add_to_room": "Aggiungi a {room}"
   },
   "common": {
     "cancel": "Annulla",

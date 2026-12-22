@@ -56,7 +56,7 @@ import PanelResizeHandle, {
 import SideMenuBreadcrumb from "./side_menu_breadcrumb";
 import { SCROLLBAR_THICKNESS } from "../../BUILTIN_COMPONENTs/class/scrollable";
 import SideMenuDrillButton from "./side_menu_drill_button";
-import SideMenuTeamsPane from "./side_menu_teams_pane";
+import SideMenuTeamsPane, { buildTeamsContextMenuItems } from "./side_menu_teams_pane";
 import SideMenuStorePane, { storeBreadcrumbCrumbs } from "./side_menu_store_pane";
 import { setStoreQuery, useStoreNavigation } from "../../SERVICEs/store_navigation";
 import useAgentAccounts from "../rooms/use_agent_accounts";
@@ -78,9 +78,12 @@ import {
   closeRoom,
   createRoom,
   deleteRoom,
+  openAgent,
   openRoom,
   refreshRooms,
   renameRoom,
+  requestAddAgent,
+  roomsClient,
   setRoomRead,
   useRoomsState,
 } from "../../SERVICEs/rooms_store";
@@ -362,6 +365,8 @@ const SideMenu = () => {
     x: 0,
     y: 0,
     node: null,
+    /* Whose menu it is with no row under it: "chats" or "teams" (#484). */
+    scope: "chats",
   });
   const [clipboard, setClipboard] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState({
@@ -410,6 +415,7 @@ const SideMenu = () => {
     : null;
   /* Paired agents, listed in Teams; read only while Teams shows. */
   const teamsAccounts = useAgentAccounts(inTeams && roomsState.available);
+  const reloadTeamsAccounts = teamsAccounts.reload;
   const teamsAgent = roomsState.activeAgentId
     ? teamsAccounts.agents.find((agent) => agent.agent_id === roomsState.activeAgentId) || null
     : null;
@@ -567,6 +573,7 @@ const SideMenu = () => {
       x: event.clientX,
       y: event.clientY,
       node: null,
+      scope: "chats",
     });
   }, []);
 
@@ -577,6 +584,31 @@ const SideMenu = () => {
       x: rect.left,
       y: rect.bottom + 4,
       node: null,
+      scope: "chats",
+    });
+  }, []);
+
+  /* Teams (#484): a right-click on the pane's empty space, or its +, opens
+     the menu of what Teams can make, the way the chat list does. */
+  const handleTeamsBackgroundContextMenu = useCallback((event) => {
+    event.preventDefault();
+    setContextMenu({
+      visible: true,
+      x: event.clientX,
+      y: event.clientY,
+      node: null,
+      scope: "teams",
+    });
+  }, []);
+
+  const handleTeamsNewMenu = useCallback((event) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setContextMenu({
+      visible: true,
+      x: rect.left,
+      y: rect.bottom + 4,
+      node: null,
+      scope: "teams",
     });
   }, []);
 
@@ -647,6 +679,15 @@ const SideMenu = () => {
       }
     } catch (error) {
       console.error("[side-menu] could not create a chat room:", error);
+    }
+  }, [closeContextMenu, t]);
+
+  const handleAddAgent = useCallback(async () => {
+    closeContextMenu();
+    try {
+      await requestAddAgent({ newRoomName: t("rooms.default_name") });
+    } catch (error) {
+      console.error("[side-menu] could not open Add agent:", error);
     }
   }, [closeContextMenu, t]);
 
@@ -721,9 +762,40 @@ const SideMenu = () => {
     };
   }, [roomExplorer.data, roomRenaming, isDark]);
 
+  const activeTeamsRoom = activeRoomId
+    ? roomsState.rooms.find((room) => room.room_id === activeRoomId) || null
+    : null;
+
   const contextMenuItems = useMemo(
     () =>
-      contextMenu.node?.entity === "room"
+      contextMenu.node?.entity === "agent" ||
+      (!contextMenu.node && contextMenu.scope === "teams")
+        ? buildTeamsContextMenuItems({
+            node: contextMenu.node,
+            roomsAvailable: roomsState.available,
+            activeRoom: activeTeamsRoom,
+            onNewRoom: handleNewRoom,
+            onAddAgent: handleAddAgent,
+            onOpenAgent: (node) => {
+              closeContextMenu();
+              openAgent(node.agentId);
+            },
+            onEditAgent: (node, field) => {
+              closeContextMenu();
+              openAgent(node.agentId, { edit: field });
+            },
+            onAddAgentToRoom: (node, room) => {
+              closeContextMenu();
+              roomsClient
+                .addAgentToRoom(room.room_id, node.agentId)
+                .then(() => reloadTeamsAccounts())
+                .catch((error) =>
+                  console.error("[side-menu] could not add the agent to the room:", error),
+                );
+            },
+            t,
+          })
+        : contextMenu.node?.entity === "room"
         ? buildRoomContextMenuItems({
             node: contextMenu.node,
             onOpen: (node) => {
@@ -762,9 +834,15 @@ const SideMenu = () => {
       }),
     [
       contextMenu.node,
+      contextMenu.scope,
       closeContextMenu,
       handleStartRoomRename,
+      roomsState.available,
       roomsState.rooms,
+      activeTeamsRoom,
+      handleNewRoom,
+      handleAddAgent,
+      reloadTeamsAccounts,
       clipboard,
       chatStore,
       handleStartRename,
@@ -1233,6 +1311,7 @@ const SideMenu = () => {
               ...PANE_STYLE,
               visibility: inTeams ? "visible" : "hidden",
             }}
+            onContextMenu={handleTeamsBackgroundContextMenu}
           >
             <SideMenuTeamsPane
               theme={theme}
@@ -1246,7 +1325,8 @@ const SideMenu = () => {
               activeAgentId={roomsState.activeAgentId}
               agents={teamsAccounts.agents}
               contextMenuNodeId={contextMenu.visible ? contextMenu.node?.id : undefined}
-              onNewRoom={handleNewRoom}
+              onNewMenu={handleTeamsNewMenu}
+              onAgentContextMenu={handleContextMenu}
               messageResults={
                 roomsState.available ? (
                   <SideMenuMessageResults

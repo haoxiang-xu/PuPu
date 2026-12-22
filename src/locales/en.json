@@ -616,7 +616,9 @@
     "inspect_memory": "Inspect Memory",
     "mark_as_unread": "Mark as Unread",
     "mark_as_read": "Mark as Read",
-    "new_chat_room": "New Chat Room"
+    "new_chat_room": "New Chat Room",
+    "add_agent": "Add Agent",
+    "add_to_room": "Add to {room}"
   },
   "common": {
     "cancel": "Cancel",

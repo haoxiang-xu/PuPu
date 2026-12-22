@@ -616,7 +616,9 @@
     "inspect_memory": "檢視記憶",
     "mark_as_unread": "標為未讀",
     "mark_as_read": "標為已讀",
-    "new_chat_room": "新增聊天室"
+    "new_chat_room": "新增聊天室",
+    "add_agent": "新增 agent",
+    "add_to_room": "新增到 {room}"
   },
   "common": {
     "cancel": "取消",

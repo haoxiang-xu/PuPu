@@ -161,14 +161,14 @@ describe("Teams side menu lists (#484)", () => {
           roomData={{ "room:r1": { type: "file", label: "Board" } }}
           roomRoot={["room:r1"]}
           agents={[{ agent_id: "agt_a", display_name: "Codex", rooms: [] }]}
-          onNewRoom={jest.fn()}
+          onNewMenu={jest.fn()}
         />
       </ConfigContext.Provider>,
     );
-    // The Explorer root has no test id; the pane's children are its blocks.
-    // eslint-disable-next-line testing-library/no-node-access
-    const lists = [...screen.getByTestId("side-menu-teams-pane").children].filter(
-      (node) => !node.dataset.testid,
+    // Each list sits in its fold; the Explorer root is the fold's content.
+    const lists = ["side-menu-teams-rooms-list", "side-menu-teams-agents-list"].map(
+      // eslint-disable-next-line testing-library/no-node-access
+      (id) => screen.getByTestId(id).firstChild.firstChild,
     );
     expect(lists).toHaveLength(2);
     lists.forEach((list) => expect(list).toHaveStyle({ paddingTop: "4px", paddingBottom: "4px" }));
