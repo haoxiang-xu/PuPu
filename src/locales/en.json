@@ -3178,6 +3178,11 @@
       "more": "Want {name} too?",
       "again": "Same thing. Paste it.",
       "skip": "Skip"
+    },
+    "invite": {
+      "agent_name": "Agent name",
+      "room_name": "Room name",
+      "open_room": "Open the room"
     }
   },
   "voice_input": {

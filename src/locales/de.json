@@ -3178,6 +3178,11 @@
       "more": "{name} auch dazu?",
       "again": "Genauso. Einfügen.",
       "skip": "Überspringen"
+    },
+    "invite": {
+      "agent_name": "Name des Agenten",
+      "room_name": "Name des Raums",
+      "open_room": "Raum öffnen"
     }
   },
   "voice_input": {

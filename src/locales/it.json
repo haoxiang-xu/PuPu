@@ -3178,6 +3178,11 @@
       "more": "Vuoi anche {name}?",
       "again": "Uguale. Incollalo.",
       "skip": "Salta"
+    },
+    "invite": {
+      "agent_name": "Nome dell'agente",
+      "room_name": "Nome della stanza",
+      "open_room": "Apri la stanza"
     }
   },
   "voice_input": {

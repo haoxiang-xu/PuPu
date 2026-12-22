@@ -3178,6 +3178,11 @@
       "more": "{name}도 부를까요?",
       "again": "똑같이, 붙여 넣기만",
       "skip": "건너뛰기"
+    },
+    "invite": {
+      "agent_name": "에이전트 이름",
+      "room_name": "방 이름",
+      "open_room": "방 열기"
     }
   },
   "voice_input": {

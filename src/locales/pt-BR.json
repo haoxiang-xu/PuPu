@@ -3169,6 +3169,11 @@
       "more": "Quer o {name} também?",
       "again": "Igual. É só colar.",
       "skip": "Pular"
+    },
+    "invite": {
+      "agent_name": "Nome do agente",
+      "room_name": "Nome da sala",
+      "open_room": "Abrir a sala"
     }
   },
   "voice_input": {

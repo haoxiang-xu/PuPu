@@ -3178,6 +3178,11 @@
       "more": "{name} も呼びますか？",
       "again": "同じく、貼り付けるだけ",
       "skip": "スキップ"
+    },
+    "invite": {
+      "agent_name": "エージェント名",
+      "room_name": "ルーム名",
+      "open_room": "ルームを開く"
     }
   },
   "voice_input": {

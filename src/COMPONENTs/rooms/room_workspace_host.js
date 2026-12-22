@@ -126,7 +126,7 @@ function TeamsEmptyState() {
           userSelect: "none",
         }}
       >
-        <TeamsGuide parts={parts} />
+        <TeamsGuide parts={parts} live={!telling} />
       </TeamsSurface>
       {telling && (
         <TeamsSurface bleed>

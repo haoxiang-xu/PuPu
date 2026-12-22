@@ -3178,6 +3178,11 @@
       "more": "Et {name} aussi ?",
       "again": "Pareil. Collez-la.",
       "skip": "Passer"
+    },
+    "invite": {
+      "agent_name": "Nom de l'agent",
+      "room_name": "Nom du salon",
+      "open_room": "Ouvrir le salon"
     }
   },
   "voice_input": {

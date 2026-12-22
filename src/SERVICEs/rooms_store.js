@@ -319,7 +319,8 @@ export const consumeRoomsIntent = (intent) => {
   if (intent && state.intent === intent) setState({ intent: null });
 };
 
-export const createRoom = async ({ name, ownerDisplayName } = {}) => {
+/* Makes a room and goes to it; with `open: false` it only joins the list. */
+export const createRoom = async ({ name, ownerDisplayName, open = true } = {}) => {
   const api = roomAPI();
   if (!api) throw Object.assign(new Error("Rooms are not available"), { code: "rooms_unavailable" });
   const created = await api.createRoom({
@@ -327,7 +328,7 @@ export const createRoom = async ({ name, ownerDisplayName } = {}) => {
     ...(ownerDisplayName ? { owner_display_name: ownerDisplayName } : {}),
   });
   await refreshRooms();
-  if (created?.room?.room_id) openRoom(created.room.room_id);
+  if (open && created?.room?.room_id) openRoom(created.room.room_id);
   return created;
 };
 

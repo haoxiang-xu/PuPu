@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { REGION_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { isRoomsAvailable } from "../../SERVICEs/rooms_store";
 import AppIcon from "../app-icon/app_icon";
 import { PILL, useRoomPalette } from "./room_atoms";
+import TeamsInvite from "./teams_invite";
 
 /* Teams with no room open (#484, #621): a short guide in the Apple manner.
    One picture carries the point of rooms: copy a room's invite and paste
@@ -10,12 +12,13 @@ import { PILL, useRoomPalette } from "./room_atoms";
    sits on a soft glow of system colours, with one headline and one
    sentence under it; the four steps follow as a quiet numbered row. Every
    shape is filled, never a line drawing, and the words carry each step for
-   assistive tech. Corners come from the shared tiers only.
+   assistive tech. Corners come from the shared tiers only. The Copy invite
+   button in the picture is a real one (#637): it opens teams_invite.js.
 
    The Teams story (teams_story.js) plays over this page and turns into it,
    so the pieces it moves are handed out through `parts`: a ref whose map
-   fills with this page's elements by name. On its own the guide is simply
-   there. */
+   fills with this page's elements by name. While it plays (`live` false) the
+   button takes no focus. On its own the guide is simply there. */
 
 export const TEAMS_GUIDE_STEPS = ["room", "agent", "invite", "mention"];
 /* The step the picture is about: pasting the invite into an agent. */
@@ -151,14 +154,79 @@ export const Glow = ({ color, left, top, size, opacity }) => (
   />
 );
 
+/* Copy invite, the picture's one real control. Where rooms are not available
+   (the web build) it is only a picture. */
+const CopyInviteButton = ({ isDark, t, part, live, open, held, onHold, onPress }) => {
+  const [down, setDown] = useState(false);
+  const works = isRoomsAvailable();
+  const look = {
+    ...COPY_BUTTON_INK,
+    borderRadius: REGION_RADIUS,
+    /* Flat, like the app icons: one solid system blue. */
+    background: solid("blue", isDark),
+  };
+  const ink = (
+    <>
+      <Glyph name="invite" size={19} ink={solid("blue", isDark)} />
+      {t("rooms.members.copy_invite")}
+    </>
+  );
+  if (!works) {
+    return (
+      <div ref={part("button")} aria-hidden="true" style={look}>
+        {ink}
+      </div>
+    );
+  }
+  return (
+    <button
+      ref={part("button")}
+      type="button"
+      data-testid="teams-guide-copy-invite"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      tabIndex={live ? undefined : -1}
+      onClick={onPress}
+      onPointerEnter={() => onHold(true)}
+      onPointerLeave={() => {
+        onHold(false);
+        setDown(false);
+      }}
+      onPointerDown={() => setDown(true)}
+      onPointerUp={() => setDown(false)}
+      style={{
+        ...look,
+        margin: 0,
+        border: "none",
+        fontFamily: "inherit",
+        cursor: "pointer",
+        filter: held || open ? "brightness(1.08)" : "none",
+        transform: down ? "scale(0.97)" : "none",
+        transition: "filter 0.15s ease, transform 0.15s ease",
+      }}
+    >
+      {ink}
+    </button>
+  );
+};
+
 /* The picture: Copy invite, then the invite landing in the agent apps
    people already use, each wearing it as a badge. */
-const CopyPastePicture = ({ isDark, t, part }) => {
+const CopyPastePicture = ({ isDark, t, part, live }) => {
+  const [held, setHeld] = useState(false);
+  const [open, setOpen] = useState(false);
+  /* Made on the first press, then kept, so closing it loses nothing. */
+  const [made, setMade] = useState(false);
+  const anchorRef = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const press = (event) => {
+    anchorRef.current = event.currentTarget;
+    setMade(true);
+    setOpen((now) => !now);
+  };
   const ring = isDark ? "var(--pupu-background, #1c1c1e)" : "var(--pupu-background, #f5f5f7)";
   return (
     <div
-      data-testid="teams-guide-drawing"
-      aria-hidden="true"
       style={{
         position: "relative",
         display: "flex",
@@ -170,32 +238,28 @@ const CopyPastePicture = ({ isDark, t, part }) => {
         userSelect: "none",
       }}
     >
-      <div ref={part("glow")} style={{ position: "absolute", inset: 0 }}>
+      <div ref={part("glow")} data-testid="teams-guide-drawing" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
         <Glow color={solid("blue", isDark)} left="30%" top="50%" size={260} opacity={isDark ? 0.4 : 0.26} />
         <Glow color={solid("orange", isDark)} left="58%" top="56%" size={220} opacity={isDark ? 0.3 : 0.22} />
         <Glow color={solid("purple", isDark)} left="76%" top="42%" size={240} opacity={isDark ? 0.36 : 0.22} />
       </div>
       <div style={{ position: "relative" }}>
+        <CopyInviteButton isDark={isDark} t={t} part={part} live={live} open={open} held={held} onHold={setHeld} onPress={press} />
+        {made && <TeamsInvite open={open} anchor={anchorRef} apps={AGENT_APPS} onClose={close} />}
+        {/* The drawn pointer makes way for the real one. */}
         <div
-          ref={part("button")}
-          style={{
-            ...COPY_BUTTON_INK,
-            borderRadius: REGION_RADIUS,
-            /* Flat, like the app icons: one solid system blue. */
-            background: solid("blue", isDark),
-          }}
+          ref={part("pointer")}
+          data-testid="teams-guide-drawing"
+          aria-hidden="true"
+          style={{ position: "absolute", right: 8, bottom: -16, width: 17, height: 24, pointerEvents: "none" }}
         >
-          <Glyph name="invite" size={19} ink={solid("blue", isDark)} />
-          {t("rooms.members.copy_invite")}
-        </div>
-        <div ref={part("pointer")} style={{ position: "absolute", right: 8, bottom: -16, width: 17, height: 24 }}>
-          <Pointer style={{ left: 0, top: 0 }} />
+          <Pointer style={{ left: 0, top: 0, opacity: held || open ? 0 : 1, transition: "opacity 0.15s ease" }} />
         </div>
       </div>
-      <div ref={part("chevron")} style={{ position: "relative", color: isDark ? "rgba(235,235,245,0.45)" : "rgba(60,60,67,0.4)" }}>
+      <div ref={part("chevron")} data-testid="teams-guide-drawing" aria-hidden="true" style={{ position: "relative", color: isDark ? "rgba(235,235,245,0.45)" : "rgba(60,60,67,0.4)" }}>
         <Glyph name="chevron" size={22} />
       </div>
-      <div style={{ position: "relative", display: "flex", gap: 26 }}>
+      <div data-testid="teams-guide-drawing" aria-hidden="true" style={{ position: "relative", display: "flex", gap: 26 }}>
         {AGENT_APPS.map((app, n) => (
           <div key={app.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
             <div style={{ position: "relative" }}>
@@ -230,7 +294,7 @@ const CopyPastePicture = ({ isDark, t, part }) => {
   );
 };
 
-export default function TeamsGuide({ parts }) {
+export default function TeamsGuide({ parts, live = true }) {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const isDark = c.isDark;
@@ -279,7 +343,7 @@ export default function TeamsGuide({ parts }) {
       {/* The point of rooms: the agents people already use, brought in by
           pasting one invite. */}
       <div data-testid="teams-guide-hero" style={{ marginTop: 8 }}>
-        <CopyPastePicture isDark={isDark} t={t} part={part} />
+        <CopyPastePicture isDark={isDark} t={t} part={part} live={live} />
         <div ref={part("heroTitle")} style={{ position: "relative", fontSize: 21, fontWeight: 600, letterSpacing: -0.3, lineHeight: 1.3, marginBottom: 6 }}>
           {t("teams.guide.hero.title")}
         </div>

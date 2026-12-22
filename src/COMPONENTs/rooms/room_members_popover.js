@@ -7,6 +7,7 @@ import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_mo
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import AppIcon from "../app-icon/app_icon";
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { openAgent, roomsClient } from "../../SERVICEs/rooms_store";
 import useAgentAccounts from "./use_agent_accounts";
@@ -306,18 +307,59 @@ const PageHeader = ({ title, onBack }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 4, padding: "2px 0 10px" }}>
-      <button
-        type="button"
-        data-testid="room-members-back"
-        aria-label={t("rooms.members.back")}
-        onClick={onBack}
-        style={{ width: 24, height: 24, padding: 0, border: "none", background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: CONTROL_RADIUS, cursor: "pointer" }}
-      >
-        <Icon src="arrow_left" style={{ width: 15, height: 15 }} color={c.muted} />
-      </button>
+    <div style={{ display: "flex", alignItems: "center", gap: 4, padding: onBack ? "2px 0 10px" : "5px 8px 12px" }}>
+      {onBack && (
+        <button
+          type="button"
+          data-testid="room-members-back"
+          aria-label={t("rooms.members.back")}
+          onClick={onBack}
+          style={{ width: 24, height: 24, padding: 0, border: "none", background: "transparent", display: "flex", alignItems: "center", justifyContent: "center", borderRadius: CONTROL_RADIUS, cursor: "pointer" }}
+        >
+          <Icon src="arrow_left" style={{ width: 15, height: 15 }} color={c.muted} />
+        </button>
+      )}
       <span style={{ fontSize: 13.5, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{title}</span>
     </div>
+  );
+};
+
+export const FieldLabel = ({ children }) => {
+  const c = useRoomPalette();
+  return <div style={{ fontSize: 11.5, color: c.muted, marginBottom: 4 }}>{children}</div>;
+};
+
+/* A usual agent's name in one press, with its app icon. */
+const NameChip = ({ app, picked, disabled, onPick }) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  return (
+    <button
+      type="button"
+      data-testid="room-member-name-chip"
+      aria-pressed={picked}
+      disabled={disabled}
+      onClick={onPick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        height: 26,
+        padding: "0 9px 0 5px",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        border: `1px solid ${picked ? c.accent : c.border}`,
+        borderRadius: CONTROL_RADIUS,
+        background: hover && !disabled ? c.region : "transparent",
+        color: c.text,
+        fontFamily: c.font,
+        fontSize: 12,
+        cursor: disabled ? "default" : "pointer",
+      }}
+    >
+      <AppIcon app={app.icon} size={17} isDark={c.isDark} />
+      {app.name}
+    </button>
   );
 };
 
@@ -395,7 +437,30 @@ const ListPage = ({ members, invites, bridge, onOpen, onAdd, progressOf = () => 
   );
 };
 
-const PairPage = ({ roomId, members, bridge, run, busy, onBack, onDone, title }) => {
+/* Pairing a new agent. The Teams guide's Copy invite window (#637) is this
+   page too, with a room of its own to make first: `ensureRoom` then answers
+   with the room's id, `renderRoomField` draws its name field, and `apps`
+   offers the usual agents' names in one press. `active` is false while that
+   window is closed. */
+export const PairPage = ({
+  roomId,
+  ensureRoom,
+  renderRoomField,
+  apps = null,
+  active = true,
+  members,
+  bridge,
+  run,
+  busy,
+  onBack,
+  onCreated,
+  onDone,
+  title,
+  nameLabel,
+  createLabel,
+  doneLabel,
+  children,
+}) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   // Seeds for a member that does not exist yet: a key of this page's own.
@@ -404,35 +469,56 @@ const PairPage = ({ roomId, members, bridge, run, busy, onBack, onDone, title })
   const [face, setFace] = useState(draftKey);
   const nameRef = useRef(null);
   useEffect(() => {
+    if (!active) return undefined;
     const timer = setTimeout(() => nameRef.current?.focus?.(), 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [active]);
   const [created, setCreated] = useState(null);
+  /* The seat already made, when only its invite failed: a retry reuses it. */
+  const seatRef = useRef(null);
   const member = created ? members.find((m) => m.member_id === created.memberId) : null;
   const joined = Boolean(member?.last_seen_at);
   const now = useNow(Boolean(created) && !joined);
   const bridgeOn = Boolean(bridge?.running);
+  /* Not down until Main has said so: it is started as this page opens. */
+  const bridgeDown = Boolean(bridge) && !bridgeOn;
+  const expired = Boolean(created) && !joined && now >= created.expiresAt;
+
+  const issue = async (room, seat) => {
+    const invite = await roomsClient.issueInvite(room, seat.memberId);
+    const copied = await copyText(invite.instruction);
+    setCreated({ ...seat, roomId: room, instruction: invite.instruction, expiresAt: invite.invite?.expires_at, copied });
+  };
 
   const create = () =>
     run(async () => {
       const display = name.trim();
       if (!display) throw new Error(t("rooms.members.name_required"));
-      // The tag stays "other" until the agent names its client at pairing.
-      const { member: made } = await roomsClient.addMember(roomId, {
-        kind: "agent",
-        display_name: display,
-        platform: "other",
-        management: "external",
-        avatar: `${AVATAR_PREFIX}${face}`,
-      });
-      const invite = await roomsClient.issueInvite(roomId, made.member_id);
-      const copied = await copyText(invite.instruction);
-      setCreated({ memberId: made.member_id, name: display, instruction: invite.instruction, expiresAt: invite.invite?.expires_at, copied });
+      const room = ensureRoom ? await ensureRoom() : roomId;
+      if (seatRef.current?.name !== display) {
+        // The tag stays "other" until the agent names its client at pairing.
+        const { member: made } = await roomsClient.addMember(room, {
+          kind: "agent",
+          display_name: display,
+          platform: "other",
+          management: "external",
+          avatar: `${AVATAR_PREFIX}${face}`,
+        });
+        seatRef.current = { memberId: made.member_id, name: display };
+      }
+      await issue(room, seatRef.current);
+      onCreated?.({ roomId: room, memberId: seatRef.current.memberId });
     });
+  const submitOnEnter = (e) => {
+    /* Enter that only ends an input method's composition is not a send. */
+    if (e.key !== "Enter" || e.nativeEvent?.isComposing) return;
+    if (name.trim() && bridgeOn && !busy) create();
+  };
 
-  const copyAgain = async () => {
-    const copied = await copyText(created.instruction);
-    setCreated((prev) => ({ ...prev, copied }));
+  /* The same invite again, or a new one once it has run out. */
+  const copyAgain = () => {
+    if (expired) return run(() => issue(created.roomId, { memberId: created.memberId, name: created.name }));
+    return copyText(created.instruction).then((copied) => setCreated((prev) => ({ ...prev, copied })));
   };
 
   return (
@@ -449,25 +535,32 @@ const PairPage = ({ roomId, members, bridge, run, busy, onBack, onDone, title })
               disabled={busy}
             />
             <div style={{ marginTop: 10 }}>
+              {nameLabel && <FieldLabel>{nameLabel}</FieldLabel>}
               <PanelInput
                 value={name}
                 set_value={setName}
                 placeholder={t("rooms.members.name_placeholder")}
                 max_length={80}
                 input_ref={nameRef}
-                on_key_down={(e) => {
-                  if (e.key === "Enter" && name.trim() && bridgeOn && !busy) create();
-                }}
+                on_key_down={submitOnEnter}
                 style={{ width: "100%", fontSize: 13, border: `1px solid ${c.border}` }}
               />
+              {apps && (
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                  {apps.map((app) => (
+                    <NameChip key={app.name} app={app} picked={name.trim() === app.name} disabled={busy} onPick={() => setName(app.name)} />
+                  ))}
+                </div>
+              )}
             </div>
-            <div style={{ fontSize: 11.5, color: bridgeOn ? c.muted : statusColor("wait", c.isDark), lineHeight: 1.5, margin: "10px 0" }}>
-              {bridgeOn ? t("rooms.members.invite_hint") : t("rooms.members.agent_hint_bridge_off")}
+            {renderRoomField?.({ onKeyDown: submitOnEnter })}
+            <div style={{ fontSize: 11.5, color: bridgeDown ? statusColor("wait", c.isDark) : c.muted, lineHeight: 1.5, margin: "10px 0" }}>
+              {bridgeDown ? t("rooms.members.agent_hint_bridge_off") : t("rooms.members.invite_hint")}
             </div>
             <PrimaryButton
               testId="room-member-create"
               icon="copy"
-              label={t("rooms.members.create_invite")}
+              label={createLabel || t("rooms.members.create_invite")}
               disabled={busy || !name.trim() || !bridgeOn}
               onClick={create}
             />
@@ -484,18 +577,22 @@ const PairPage = ({ roomId, members, bridge, run, busy, onBack, onDone, title })
                   <span style={{ color: statusColor("good", c.isDark) }}>{t("rooms.members.joined")}</span>
                   {platformLabel(member.platform) ? ` · ${platformLabel(member.platform)}` : ""}
                 </div>
-                <PrimaryButton testId="room-member-done" label={t("rooms.members.done")} onClick={onDone} />
+                <PrimaryButton testId="room-member-done" label={doneLabel || t("rooms.members.done")} onClick={onDone} />
               </>
             ) : (
               <>
                 <div style={{ fontSize: 11.5, color: c.muted, lineHeight: 1.5, marginBottom: 10 }}>{t("rooms.members.invite_hint")}</div>
                 <PrimaryButton
                   testId="room-member-copy"
-                  icon={created.copied ? "check" : "copy"}
-                  label={created.copied ? t("rooms.members.invite_copied") : t("rooms.members.copy_invite")}
+                  icon={created.copied && !expired ? "check" : "copy"}
+                  label={t(`rooms.members.${expired ? "copy_new_invite" : created.copied ? "invite_copied" : "copy_invite"}`)}
+                  disabled={busy}
                   onClick={copyAgain}
                 />
-                <Waiting text={t("rooms.members.waiting", { name: created.name, minutes: minutesLeft(created.expiresAt, now) })} />
+                {!expired && (
+                  <Waiting text={t("rooms.members.waiting", { name: created.name, minutes: minutesLeft(created.expiresAt, now) })} />
+                )}
+                {children}
               </>
             )}
           </>

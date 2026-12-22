@@ -3178,6 +3178,11 @@
       "more": "¿Quieres también a {name}?",
       "again": "Igual. Solo pégala.",
       "skip": "Omitir"
+    },
+    "invite": {
+      "agent_name": "Nombre del agente",
+      "room_name": "Nombre de la sala",
+      "open_room": "Abrir la sala"
     }
   },
   "voice_input": {

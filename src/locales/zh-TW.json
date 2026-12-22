@@ -3178,6 +3178,11 @@
       "more": "還想叫上 {name}？",
       "again": "一樣，貼上一下",
       "skip": "略過"
+    },
+    "invite": {
+      "agent_name": "Agent 名稱",
+      "room_name": "房間名稱",
+      "open_room": "開啟房間"
     }
   },
   "voice_input": {
