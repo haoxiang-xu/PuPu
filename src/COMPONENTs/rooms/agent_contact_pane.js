@@ -2,7 +2,7 @@ import { Children, Fragment, useCallback, useEffect, useRef, useState } from "re
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { REGION_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
-import { refreshRooms, roomsClient, useRoomsState } from "../../SERVICEs/rooms_store";
+import { consumeRoomsIntent, refreshRooms, roomsClient, useRoomsState } from "../../SERVICEs/rooms_store";
 import {
   AVATAR_PREFIX,
   PILL,
@@ -218,6 +218,17 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
     setCopied(false);
     setError("");
   }, [agent.agent_id]);
+
+  /* Rename or Change Face picked on the agent's row in the side menu
+     (#484): the page opens with that edit started. After the reset above,
+     so a newly opened agent keeps it. */
+  const roomsIntent = rooms.intent;
+  useEffect(() => {
+    if (roomsIntent?.kind !== "edit_agent" || roomsIntent.agentId !== agent.agent_id) return;
+    consumeRoomsIntent(roomsIntent);
+    if (roomsIntent.field === "face") setFaces(true);
+    else setNaming(agent.display_name || "");
+  }, [roomsIntent, agent.agent_id, agent.display_name]);
 
   const run = useCallback(
     async (fn) => {

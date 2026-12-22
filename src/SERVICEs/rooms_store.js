@@ -31,6 +31,12 @@ const EMPTY = Object.freeze({
   /* #606: rooms the owner marked unread by hand, this session. While one is
      open it stays unread (its badge shows) until it is opened again. */
   markedUnread: Object.freeze({}),
+  /* A one-shot ask from the side menu (#484) to whatever shows the room or
+     the agent: { kind: "add_agent", roomId } opens that room's Add agent
+     page; { kind: "edit_agent", agentId, field: "name" | "face" } starts
+     that edit on the agent's page. The page that acts on it clears it with
+     consumeRoomsIntent; opening anything else drops it. */
+  intent: null,
 });
 
 let state = EMPTY;
@@ -68,7 +74,8 @@ const setState = (patch) => {
     next.activeAgentId === state.activeAgentId &&
     next.error === state.error &&
     next.memberPreviews === state.memberPreviews &&
-    next.markedUnread === state.markedUnread
+    next.markedUnread === state.markedUnread &&
+    next.intent === state.intent
   ) {
     return;
   }
@@ -263,6 +270,7 @@ export const openRoom = (roomId) => {
   setState({
     activeRoomId: typeof roomId === "string" && roomId ? roomId : null,
     activeAgentId: null,
+    intent: null,
   });
 };
 
@@ -288,14 +296,27 @@ export const setRoomRead = async (roomId, read) => {
   return reply;
 };
 
-export const closeRoom = () => setState({ activeRoomId: null, activeAgentId: null });
+export const closeRoom = () =>
+  setState({ activeRoomId: null, activeAgentId: null, intent: null });
 
-/* An agent's contact page, in Teams' place of the room (#484). */
-export const openAgent = (agentId) => {
+const AGENT_EDIT_FIELDS = new Set(["name", "face"]);
+
+/* An agent's contact page, in Teams' place of the room (#484). With
+   `edit` ("name" or "face"), the page opens with that edit started: the
+   side menu's Rename and Change Face land on the one place either is
+   edited. */
+export const openAgent = (agentId, { edit } = {}) => {
+  const id = typeof agentId === "string" && agentId ? agentId : null;
   setState({
-    activeAgentId: typeof agentId === "string" && agentId ? agentId : null,
+    activeAgentId: id,
     activeRoomId: null,
+    intent: id && AGENT_EDIT_FIELDS.has(edit) ? { kind: "edit_agent", agentId: id, field: edit } : null,
   });
+};
+
+/* The page that acted on the intent drops it, so it runs once. */
+export const consumeRoomsIntent = (intent) => {
+  if (intent && state.intent === intent) setState({ intent: null });
 };
 
 export const createRoom = async ({ name, ownerDisplayName } = {}) => {
@@ -308,6 +329,24 @@ export const createRoom = async ({ name, ownerDisplayName } = {}) => {
   await refreshRooms();
   if (created?.room?.room_id) openRoom(created.room.room_id);
   return created;
+};
+
+/* Add an agent from the side menu (#484). An agent always joins through a
+   room (its invite is a room seat), so this opens the open room's Add agent
+   page; with no room open it makes a new room first. Resolves to the
+   room's id, or null when rooms are unavailable or the room could not be
+   made. */
+export const requestAddAgent = async ({ newRoomName } = {}) => {
+  if (!roomAPI()) return null;
+  let roomId = state.activeRoomId;
+  if (!roomId || !state.rooms.some((room) => room.room_id === roomId)) {
+    const created = await createRoom({ name: newRoomName });
+    roomId = created?.room?.room_id || null;
+    if (!roomId) return null;
+  }
+  if (state.activeRoomId !== roomId) openRoom(roomId);
+  setState({ intent: { kind: "add_agent", roomId } });
+  return roomId;
 };
 
 export const renameRoom = async (roomId, name) => {

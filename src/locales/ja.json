@@ -616,7 +616,9 @@
     "inspect_memory": "メモリを確認",
     "mark_as_unread": "未読にする",
     "mark_as_read": "既読にする",
-    "new_chat_room": "新しいチャットルーム"
+    "new_chat_room": "新しいチャットルーム",
+    "add_agent": "エージェントを追加",
+    "add_to_room": "{room} に追加"
   },
   "common": {
     "cancel": "キャンセル",

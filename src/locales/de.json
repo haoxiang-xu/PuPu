@@ -616,7 +616,9 @@
     "inspect_memory": "Speicher prüfen",
     "mark_as_unread": "Als ungelesen markieren",
     "mark_as_read": "Als gelesen markieren",
-    "new_chat_room": "Neuer Chatraum"
+    "new_chat_room": "Neuer Chatraum",
+    "add_agent": "Agent hinzufügen",
+    "add_to_room": "Zu {room} hinzufügen"
   },
   "common": {
     "cancel": "Abbrechen",

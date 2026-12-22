@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import {
   SIDE_MENU_FONT_SIZE,
   SIDE_MENU_ROW_HEIGHT,
@@ -20,7 +21,7 @@ import { openAgent } from "../../SERVICEs/rooms_store";
 
 export const AGENT_NODE_PREFIX = "agent:";
 
-export const buildAgentExplorer = ({ agents = [], query = "", onOpen } = {}) => {
+export const buildAgentExplorer = ({ agents = [], query = "", onOpen, onContextMenu } = {}) => {
   const q = typeof query === "string" ? query.trim().toLowerCase() : "";
   const data = {};
   const root = [];
@@ -55,10 +56,150 @@ export const buildAgentExplorer = ({ agents = [], query = "", onOpen } = {}) => 
       prefix_icon: "user",
       prefix_render: (size) => <RoomAvatar member={face} size={size} />,
       on_click: () => onOpen?.(agent.agent_id),
+      /* The row's own menu (#484): what the side menu offers for it. */
+      on_context_menu: (_node, event) =>
+        onContextMenu?.(
+          {
+            id,
+            entity: "agent",
+            agentId: agent.agent_id,
+            label,
+            roomIds: rooms.map((r) => r?.room_id).filter(Boolean),
+          },
+          event,
+        ),
     };
     root.push(id);
   }
   return { data, root };
+};
+
+/* The Teams menus (#484), one surface like the chat list's. With no row
+   (the + by Rooms, or a right-click on the pane's empty space) it offers
+   what Teams can make: a room, or an agent. On an agent's row: open its
+   page, rename it or change its face there, and seat it in the open room
+   when it is not in it yet. Rooms keep their own menu (side_menu_rooms). */
+export const buildTeamsContextMenuItems = ({
+  node = null,
+  roomsAvailable = true,
+  activeRoom = null,
+  onNewRoom,
+  onAddAgent,
+  onOpenAgent,
+  onEditAgent,
+  onAddAgentToRoom,
+  t = (k) => k,
+} = {}) => {
+  if (node?.entity === "agent") {
+    const items = [
+      {
+        icon: "user",
+        label: t("rooms.open"),
+        onClick: () => onOpenAgent?.(node),
+      },
+      {
+        icon: "rename",
+        label: t("context_menu.rename"),
+        onClick: () => onEditAgent?.(node, "name"),
+      },
+      {
+        label: t("rooms.members.change_face"),
+        onClick: () => onEditAgent?.(node, "face"),
+      },
+    ];
+    const seated = Array.isArray(node.roomIds) && node.roomIds.includes(activeRoom?.room_id);
+    if (activeRoom && !seated) {
+      items.push({ type: "separator" });
+      items.push({
+        icon: "add",
+        label: t("context_menu.add_to_room", { room: activeRoom.name || "" }),
+        onClick: () => onAddAgentToRoom?.(node, activeRoom),
+      });
+    }
+    return items;
+  }
+  return [
+    {
+      icon: "chat_room",
+      label: t("context_menu.new_chat_room"),
+      disabled: !roomsAvailable,
+      onClick: () => onNewRoom?.(),
+    },
+    {
+      icon: "user",
+      label: t("context_menu.add_agent"),
+      disabled: !roomsAvailable,
+      onClick: () => onAddAgent?.(),
+    },
+  ];
+};
+
+/* A section's list folds into its title (#484): the height eases to
+   nothing and back (grid rows 0fr <-> 1fr, so no measuring), the rows fade
+   with it, and the folded list leaves the DOM once it is out of sight. It
+   only clips while it moves, so a still list never cuts its rows' hover
+   wash. Reduced motion: it just shows or goes. */
+const FOLD_MS = 240;
+const FOLD_EASE = "cubic-bezier(0.32,1,0.32,1)";
+
+const Fold = ({ open, testId, children }) => {
+  const reducedMotion = useReducedMotion();
+  const [mounted, setMounted] = useState(open);
+  const [expanded, setExpanded] = useState(open);
+  const [settled, setSettled] = useState(open);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      if (reducedMotion) {
+        setExpanded(true);
+        setSettled(true);
+        return undefined;
+      }
+      /* Two frames: the folded list paints once at 0fr before it eases open. */
+      let second = 0;
+      const first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => setExpanded(true));
+      });
+      const timer = setTimeout(() => setSettled(true), FOLD_MS + 34);
+      return () => {
+        cancelAnimationFrame(first);
+        cancelAnimationFrame(second);
+        clearTimeout(timer);
+      };
+    }
+    setExpanded(false);
+    setSettled(false);
+    if (reducedMotion) {
+      setMounted(false);
+      return undefined;
+    }
+    const timer = setTimeout(() => setMounted(false), FOLD_MS);
+    return () => clearTimeout(timer);
+  }, [open, reducedMotion]);
+
+  if (!mounted) return null;
+  return (
+    <div
+      data-testid={testId}
+      data-open={open ? "true" : "false"}
+      aria-hidden={open ? undefined : true}
+      inert={open ? undefined : true}
+      style={{
+        display: "grid",
+        gridTemplateRows: expanded ? "1fr" : "0fr",
+        opacity: expanded ? 1 : 0,
+        transition: reducedMotion
+          ? "none"
+          : `grid-template-rows ${FOLD_MS}ms ${FOLD_EASE}, opacity ${FOLD_MS}ms ease`,
+        flexShrink: 0,
+      }}
+    >
+      <div style={{ minHeight: 0, overflow: expanded && settled ? "visible" : "hidden" }}>
+        {children}
+      </div>
+    </div>
+  );
 };
 
 /* The Explorer clips at its own edge, and a row's hover wash reaches a few
@@ -72,6 +213,11 @@ const LIST_STYLE = { width: "100%", fontSize: SIDE_MENU_FONT_SIZE, minHeight: 0,
 const SectionTitle = ({ theme, isDark, testId, label, action, open, onToggle }) => (
   <div
     data-testid={testId}
+    /* A title has no menu of its own, and does not take the pane's. */
+    onContextMenu={(event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    }}
     style={{
       display: "flex",
       alignItems: "center",
@@ -143,7 +289,10 @@ export default function SideMenuTeamsPane({
   activeAgentId,
   agents = [],
   contextMenuNodeId,
-  onNewRoom,
+  /* The + by Rooms: opens the Teams menu (new room, add agent) under it. */
+  onNewMenu,
+  /* A right-click on an agent's row. */
+  onAgentContextMenu,
   /* Messages that match the search (#592), under rooms and agents. */
   messageResults = null,
 }) {
@@ -153,8 +302,9 @@ export default function SideMenuTeamsPane({
         agents,
         query,
         onOpen: openAgent,
+        onContextMenu: onAgentContextMenu,
       }),
-    [agents, query],
+    [agents, query, onAgentContextMenu],
   );
   const searching = typeof query === "string" && query.trim() !== "";
   const [roomsOpen, setRoomsOpen] = useState(true);
@@ -185,14 +335,15 @@ export default function SideMenuTeamsPane({
           roomsAvailable ? (
             <Button
               prefix_icon="add"
-              ariaLabel={t("rooms.default_name")}
+              ariaLabel={t("side_menu.new")}
               style={HEADER_ICON_BUTTON}
-              onClick={onNewRoom}
+              onClick={onNewMenu}
             />
           ) : null
         }
       />
-      {!showRooms ? null : roomRoot.length > 0 ? (
+      <Fold open={showRooms} testId="side-menu-teams-rooms-list">
+      {roomRoot.length > 0 ? (
         <Explorer
           data={roomData}
           root={roomRoot}
@@ -209,6 +360,7 @@ export default function SideMenuTeamsPane({
           {searching ? t("side_menu.no_rooms_found") : t("side_menu.teams_no_rooms")}
         </EmptyLine>
       )}
+      </Fold>
 
       <SectionTitle
         theme={theme}
@@ -218,7 +370,8 @@ export default function SideMenuTeamsPane({
         open={showAgents}
         onToggle={() => setAgentsOpen(!showAgents)}
       />
-      {!showAgents ? null : agentExplorer.root.length > 0 ? (
+      <Fold open={showAgents} testId="side-menu-teams-agents-list">
+      {agentExplorer.root.length > 0 ? (
         <Explorer
           data={agentExplorer.data}
           root={agentExplorer.root}
@@ -228,12 +381,14 @@ export default function SideMenuTeamsPane({
           row_radius={SIDE_MENU_ROW_RADIUS}
           style={LIST_STYLE}
           active_node_id={activeAgentId ? `${AGENT_NODE_PREFIX}${activeAgentId}` : null}
+          context_menu_node_id={contextMenuNodeId}
         />
       ) : (
         <EmptyLine theme={theme} isDark={isDark}>
           {searching ? t("side_menu.no_agents_found") : t("side_menu.teams_no_agents")}
         </EmptyLine>
       )}
+      </Fold>
       {messageResults}
     </div>
   );

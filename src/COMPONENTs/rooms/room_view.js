@@ -38,6 +38,8 @@ import {
   newClientMessageId,
   roomsClient,
   setRoomRead,
+  consumeRoomsIntent,
+  useRoomsState,
 } from "../../SERVICEs/rooms_store";
 import {
   readRoomDraftQuotes,
@@ -1387,6 +1389,15 @@ const RoomView = ({ room, active }) => {
     setMembersMounted(true);
     setMembersOpen(true);
   };
+  /* The side menu's Add agent (#484): this room's Add agent page. */
+  const { intent: roomsIntent } = useRoomsState();
+  useEffect(() => {
+    if (!active || roomsIntent?.kind !== "add_agent" || roomsIntent.roomId !== room?.room_id) return;
+    consumeRoomsIntent(roomsIntent);
+    setMembersIntent("add");
+    setMembersMounted(true);
+    setMembersOpen(true);
+  }, [active, roomsIntent, room?.room_id]);
   const closeMembers = useCallback(() => setMembersOpen(false), []);
   const membersExited = useCallback(() => setMembersMounted(false), []);
 
