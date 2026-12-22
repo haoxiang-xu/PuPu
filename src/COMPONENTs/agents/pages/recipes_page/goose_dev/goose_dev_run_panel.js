@@ -28,11 +28,11 @@ const button = (isDark, disabled) => ({
   border: "none",
 });
 
-export default function GooseDevRunPanel({ session, onSave, isDark, deps }) {
+export default function GooseDevRunPanel({ session, onSave, currentSession, isDark, deps }) {
   const {
     devStatus, run, runId, error, busy, live, stalled, unknownAcknowledged,
     start, answer, stop, refresh, acknowledgeUnknown,
-  } = useGooseDevRun({ session, onSave, deps });
+  } = useGooseDevRun({ session, onSave, currentSession, deps });
   const [text, setText] = useState("");
   // After an unknown outcome the author confirms they checked before the next
   // run (the Host has already stopped that Goose process). The confirmation is

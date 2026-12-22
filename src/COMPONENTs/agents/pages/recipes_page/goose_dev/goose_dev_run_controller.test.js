@@ -311,3 +311,74 @@ describe("S4 guardian review of 9f528b93: a run is bound to the Agent shown when
     expect(start).not.toHaveBeenCalled();
   });
 });
+
+describe("S4 guardian review of b451126e: Run reads the editor's session as it is now", () => {
+  const sittingA = (over = {}) => ({ document: { id: "agent-a", kind: "agent" }, open_id: 1, version: 5, edit_token: "tok-a0", dirty: false, ...over });
+  const api = () => ({ start: jest.fn(async () => snap("run-x", "running")), poll: jest.fn(), respond: jest.fn(), cancel: jest.fn() });
+
+  test("a stale button (its view not re-rendered) for a sitting the editor already replaced saves nothing and sends nothing", async () => {
+    const a = api();
+    const onSave = jest.fn();
+    let editor = sittingA({ open_id: 2, edit_token: "tok-a9" }); // reopened; the panel still shows open_id 1
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: sittingA({ dirty: true }), onSave, text: "x", current: () => editor }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_target_changed");
+    void editor;
+  });
+
+  test("the editor's own state decides the save: edits newer than the rendered view are saved before the run", async () => {
+    const a = api();
+    let editor = sittingA({ dirty: true, version: 6 }); // typed after the last render, which showed a clean v5
+    const onSave = jest.fn(async () => { editor = sittingA({ version: 7, edit_token: "tok-a1" }); return editor; });
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: sittingA(), onSave, text: "x", current: () => editor }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(a.start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "agent-a", expected_edit_token: "tok-a1" }));
+  });
+
+  test("a new edit in the same sitting after the save finished drops the start (no run of the older draft)", async () => {
+    const a = api();
+    const save = deferred();
+    let editor = sittingA({ dirty: true });
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    const started = c.start({ session: editor, onSave: () => save.promise, text: "x", current: () => editor });
+    const saved = sittingA({ version: 6, edit_token: "tok-a1" });
+    editor = { ...saved, version: 7, dirty: true }; // the author typed again right after the save landed
+    save.resolve(saved);
+    await act(() => started);
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_draft_changed");
+  });
+
+  test("a save answer with a token the editor no longer holds drops the start", async () => {
+    const a = api();
+    let editor = sittingA({ dirty: true });
+    const onSave = jest.fn(async () => { editor = sittingA({ version: 6, edit_token: "tok-a2" }); return sittingA({ version: 6, edit_token: "tok-a1" }); });
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: editor, onSave, text: "x", current: () => editor }));
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_draft_changed");
+  });
+
+  test("through the panel: the editor's getter is what the Run button checks, even before the panel re-renders", async () => {
+    const start = jest.fn(async () => snap("run-x", "running"));
+    const deps = { status: jest.fn(async () => ({ enabled: true })), start, poll: jest.fn(async (id) => snap(id, "running")), respond: jest.fn(), cancel: jest.fn() };
+    const doc = { schema_version: 1, kind: "agent", id: "agent-a", name: "a", nodes: [
+      { id: "start", type: "start", config: { execution: { outputs: [{ name: "text", source: { kind: "result", path: ["text"] } }] } } },
+      { id: "end", type: "end", config: { execution: { inputs: [], outputs: [{ name: "message", source: { kind: "input", path: ["message"] } }] } } },
+    ], edges: [] };
+    const rendered = { document: doc, open_id: 1, version: 5, edit_token: "tok-a0", dirty: false };
+    let editor = { ...rendered, open_id: 2, edit_token: "tok-a3" }; // the editor moved on; this panel has not re-rendered
+    const onSave = jest.fn();
+    render(<GooseDevRunPanel session={rendered} onSave={onSave} currentSession={() => editor} isDark={false} deps={deps} />);
+    fireEvent.change(await screen.findByTestId("goose-dev-task"), { target: { value: "x" } });
+    fireEvent.click(screen.getByTestId("goose-dev-run"));
+    await flush();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(start).not.toHaveBeenCalled();
+    editor = rendered;
+    void editor;
+  });
+});

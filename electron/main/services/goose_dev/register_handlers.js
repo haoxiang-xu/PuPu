@@ -1,4 +1,5 @@
 const { CHANNELS } = require("../../../shared/channels");
+const { limit } = require("./redact");
 
 // PuPu#522 S4 — Goose dev mode IPC. Invoke/handle only. Every reply is an
 // envelope, so the renderer gets a stable code (Electron drops custom error
@@ -26,7 +27,8 @@ const envelope = async (operation, fn, redact = (v) => v) => {
     return {
       ok: false,
       code,
-      message: error && typeof error.message === "string" ? redact(error.message).slice(0, 300) : "Goose dev request failed",
+      // Redacted whole first (a cut could split a path), then limited.
+      message: error && typeof error.message === "string" ? limit(redact(error.message)) : "Goose dev request failed",
       // A start whose outcome is unknown names the run to read (Main owns it).
       ...(error && typeof error.run_id === "string" && /^run-[a-f0-9]{24}$/.test(error.run_id) ? { run_id: error.run_id } : {}),
     };

@@ -22,7 +22,7 @@ const { DEV_PROFILE_ID, readDevSwitch } = require("./config");
 const { createHostProcess } = require("./host_process");
 const { createBindingStore } = require("./bindings");
 const { checkCapabilities, checkRun } = require("./validate");
-const { createRedactor, logLabel } = require("./redact");
+const { createRedactor, limit, logLabel } = require("./redact");
 
 const TERMINAL = new Set(["completed", "failed", "cancelled", "refused", "outcome_unknown"]);
 
@@ -113,7 +113,8 @@ const createGooseDevService = (deps = {}) => {
         "the run may or may not have finished, and a tool may or may not have taken effect. " +
         "Check the dev workspace before running again.",
       // Redacted when it is recorded, while Main still knows every token.
-      detail: redactor.text(info.reason ? `${info.reason} (log: ${logLabel(info.log, homeDir)})` : `log: ${logLabel(info.log, homeDir)}`),
+      // Redacted whole, then limited.
+      detail: limit(redactor.text(info.reason ? `${info.reason} (log: ${logLabel(info.log, homeDir)})` : `log: ${logLabel(info.log, homeDir)}`)),
     };
   };
 

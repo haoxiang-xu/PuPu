@@ -103,4 +103,8 @@ const logLabel = (file, homeDir = "") => {
   return `${name} in the Goose dev profile folder`;
 };
 
-module.exports = { createRedactor, logLabel };
+/** Display length limit, applied only to text that was already redacted. */
+const DISPLAY_LIMIT = 2000;
+const limit = (redacted, max = DISPLAY_LIMIT) => (redacted.length > max ? `${redacted.slice(0, max - 1)}…` : redacted);
+
+module.exports = { DISPLAY_LIMIT, createRedactor, limit, logLabel };

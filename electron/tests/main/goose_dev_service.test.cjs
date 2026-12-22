@@ -1060,6 +1060,49 @@ describe("goose dev renderer-facing diagnostics (S4-SEC-03)", () => {
 });
 
 describe("goose dev error messages over IPC (S4-SEC-03)", () => {
+  test("a long Host start error is redacted whole before any limit: a path at the old cut point never leaks a prefix (real log read)", async () => {
+    if (process.platform === "win32") return;
+    const fs = require("fs");
+    const os = require("os");
+    const crypto = require("crypto");
+    const { EventEmitter } = require("events");
+    const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-cut-")));
+    try {
+      const profile = path.join(base, "profile");
+      fs.mkdirSync(profile, { mode: 0o700 });
+      const record = `${profile}/host/children.json`;
+      // The old 600-character cut falls inside the first absolute path.
+      const lead = "Error: Custom { kind: Other, error: \"cannot keep a copy of the unreadable children record ";
+      const pad = "p".repeat(600 - lead.length - 10);
+      const line = `${lead}${pad} ${record} as ${record}.unresolved (x). Manual step: confirm that no OpenBox Goose or worker process of this dev profile is still running, then move ${record} away; the Host starts again after that." }`;
+      // Older lines first, so the tail read (not a whole-file read) is what finds it.
+      fs.writeFileSync(path.join(profile, "host.stderr.log"), `${"old line\n".repeat(130000)}${line}\n`, { mode: 0o600 });
+      const binary = Buffer.from("host");
+      const config = { ...devConfig(), profile_root: profile, host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+      const service = createGooseDevService({
+        homeDir: "/Users/marker-home",
+        readSwitch: () => ({ enabled: true, config }),
+        createHost: (cfg, opts) => createHostProcess(cfg, { ...opts, readFile: () => binary,
+          spawn: () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {}; child.pid = 999998; setImmediate(() => child.emit("exit", 1)); return child; } }),
+        createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
+        readSkeletonResource: async () => ({ id: "a1", kind: "agent", edit_token: "e", draft_digest: "b".repeat(64), document: {} }),
+        fetchImpl: () => { throw new Error("no request expected"); },
+      });
+      const handlers = new Map();
+      registerGooseDevHandlers({ ipcMain: { handle: (c, fn) => handlers.set(c, fn) }, gooseDevService: service,
+        readRuntimeToolCatalog: async () => ({ toolkits: [] }), isTrustedSender: () => true });
+      const reply = await handlers.get(CHANNELS.GOOSE_DEV.START_BUILDER_RUN)({}, { resource_id: "a1", expected_edit_token: "e", request_id: "r1", inputs: {} });
+      expect(reply.ok).toBe(false);
+      expect(reply.message).not.toContain(base);
+      expect(reply.message).not.toContain(base.slice(0, 12)); // no path prefix either
+      expect(reply.message).toContain("<Goose dev profile folder>/host/children.json.unresolved");
+      expect(reply.message).toMatch(/Manual step: .*then move <Goose dev profile folder>\/host\/children\.json away/);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
+
   test("a profile outside the home directory never crosses IPC by its path or its real path, in start errors or recovery refusals", async () => {
     const fs = require("fs");
     const os = require("os");

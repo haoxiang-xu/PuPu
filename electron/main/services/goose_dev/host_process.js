@@ -19,7 +19,7 @@ const fs = require("fs");
 const path = require("path");
 const { checkBootstrap } = require("./validate");
 const { hostConfigFor } = require("./config");
-const { checkPrivateFile, ensurePrivateDir, openPrivateLog, readPrivateFile, writePrivateFile } = require("./private_files");
+const { checkPrivateFile, ensurePrivateDir, openPrivateLog, readPrivateTail, writePrivateFile } = require("./private_files");
 const { logLabel } = require("./redact");
 
 const BOOT_TIMEOUT_MS = 60000;
@@ -30,12 +30,13 @@ const refusal = (code, message) => Object.assign(new Error(message), { code });
 
 /* The Host's own reason when it stops during start (it prints `Error: ...` to
  * stderr, e.g. a startup refusal naming a file and the manual step to take).
- * Only the last line is used, capped, so the message stays readable. */
+ * Only the last line is used, whole: it can name absolute paths, and a cut
+ * here could split one so that redaction no longer recognises it. Main
+ * redacts it first and only then limits its length. */
 const lastStartError = (logFile, readFile) => {
   try {
     const lines = String(readFile(logFile, "utf8")).trim().split("\n").filter(Boolean);
-    const last = lines.length ? lines[lines.length - 1] : "";
-    return last.slice(0, 600);
+    return lines.length ? lines[lines.length - 1] : "";
   } catch {
     return "";
   }
@@ -60,7 +61,7 @@ const createHostProcess = (config, deps = {}) => {
   const checkHandoff = deps.checkHandoff || ((file, identity) => checkPrivateFile(file, identity));
   // The log tail is read the same guarded way (never through a link or a FIFO).
   const readLog = deps.readLog || ((file) => {
-    const read = readPrivateFile(file);
+    const read = readPrivateTail(file);
     if (read.problem) throw new Error(read.problem);
     return read.text;
   });

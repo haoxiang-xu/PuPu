@@ -195,4 +195,41 @@ const readPrivateFile = (file, f = fs) => {
   }
 };
 
-module.exports = { checkPrivateFile, checkSecureChain, ensurePrivateDir, openPrivateLog, readPrivateFile, writePrivateFile };
+/**
+ * The last `maxBytes` of a private file (the Host log), with the same checks
+ * as readPrivateFile except its size limit; a first line cut by the window
+ * is dropped. Returns {text} or {problem}.
+ */
+const readPrivateTail = (file, maxBytes = 64 * 1024, f = fs) => {
+  let fd;
+  try {
+    fd = openNoFollow(f, file, C.O_RDONLY);
+  } catch (error) {
+    if (error && error.code === "goose_dev_profile_unsafe") return { problem: "config_is_a_link" };
+    throw error;
+  }
+  try {
+    const stat = f.fstatSync(fd);
+    if (POSIX) {
+      if (!stat.isFile() || stat.nlink !== 1) return { problem: "config_not_a_file" };
+      if (!ownedByMe(stat)) return { problem: "config_not_owned" };
+      if ((stat.mode & 0o077) !== 0) return { problem: "config_permissions_too_open" };
+      try {
+        checkSecureChain(path.dirname(file), f);
+        stillNamed(f, file, stat, path.basename(file));
+      } catch {
+        return { problem: "config_path_unsafe" };
+      }
+    }
+    const from = Math.max(0, stat.size - maxBytes);
+    const buffer = Buffer.alloc(Math.min(maxBytes, stat.size));
+    const n = f.readSync(fd, buffer, 0, buffer.length, from);
+    let text = buffer.subarray(0, n).toString("utf8");
+    if (from > 0) text = text.slice(text.indexOf("\n") + 1);
+    return { text };
+  } finally {
+    f.closeSync(fd);
+  }
+};
+
+module.exports = { readPrivateTail, checkPrivateFile, checkSecureChain, ensurePrivateDir, openPrivateLog, readPrivateFile, writePrivateFile };

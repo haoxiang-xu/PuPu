@@ -6,7 +6,7 @@ import { createGooseDevRunController, gooseDevRunController } from "./goose_dev_
  * itself (identity, last snapshot, polling, the "I checked" acknowledgement)
  * lives in a controller outside the panel, so hiding and reopening the panel
  * shows the same run with its approval and Stop. Status comes from Main. */
-export default function useGooseDevRun({ session, onSave, deps = {} }) {
+export default function useGooseDevRun({ session, onSave, currentSession, deps = {} }) {
   const resourceId = session?.document?.id || null;
   // Tests inject the Main calls: they get a controller of their own.
   const injected = Boolean(deps.start || deps.poll || deps.respond || deps.cancel);
@@ -50,9 +50,17 @@ export default function useGooseDevRun({ session, onSave, deps = {} }) {
       mountedRef.current = false;
     };
   }, []);
+  // The editor's session as it is now (it moves before this view renders);
+  // without the editor's getter, the latest rendered one.
+  const renderedRef = useRef(session);
+  renderedRef.current = session;
+  const current = useCallback(
+    () => (mountedRef.current ? (currentSession ? currentSession() : renderedRef.current) : null),
+    [currentSession],
+  );
   const start = useCallback(
-    (text) => controller && controller.start({ session, onSave, text, isOpen }),
-    [controller, session, onSave, isOpen],
+    (text) => controller && controller.start({ session, onSave, text, current, isOpen }),
+    [controller, session, onSave, current, isOpen],
   );
   const answer = useCallback((decision) => controller && controller.answer(decision), [controller]);
   const stop = useCallback(() => controller && controller.stop(), [controller]);

@@ -185,6 +185,7 @@ export default function SkeletonResourcePage({
     takeTheirs,
     preflight,
     convertLegacyPools,
+    current: currentSession,
   } = useSkeletonResource();
   const [selectedNodeId, setSelectedNodeId] = useState(null);
   /* The node the detail panel last showed, so its toggle can bring it back. */
@@ -1100,7 +1101,7 @@ export default function SkeletonResourcePage({
  />
           {/* PuPu#522 S4: draws nothing unless Main reports Goose dev mode on. */}
           {showRun && steps.length === 0 && (
-            <GooseDevRunPanel session={session} onSave={handleSave} isDark={isDark} />
+            <GooseDevRunPanel session={session} onSave={handleSave} currentSession={currentSession} isDark={isDark} />
           )}
         </FloatingDetailShell>
         </div>

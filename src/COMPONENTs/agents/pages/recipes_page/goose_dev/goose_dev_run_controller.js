@@ -111,13 +111,22 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
 
   const live = () => Boolean(state.runId) && !terminal(state.run);
 
-  // `isOpen(id, openId)` says whether that editing sitting (the Agent `id`
-  // opened as `openId`, the Builder's open_id) is still the one on screen.
-  // The run is bound to the sitting shown when Run was pressed; if the
-  // author opens another Agent, or reopens the same one (a new sitting),
-  // while it saves, this start is dropped: nothing is sent with another
-  // sitting's ID and edit token.
-  const start = async ({ session, onSave, text, isOpen = () => true }) => {
+  // A run is bound to the editing sitting whose Run button was pressed (the
+  // Agent's resource ID and the Builder's open_id). `current()` reads the
+  // editor's session as it is NOW, synchronously (the editor updates it
+  // before React renders, so the clicked view may already be stale):
+  //   - before saving: the sitting on screen must still be the clicked one,
+  //     and it is the current session (not the rendered one) that decides
+  //     whether a save is needed;
+  //   - after saving, right before sending: the save must answer for that
+  //     sitting, with nothing typed since (same version, saved, not dirty),
+  //     and the editor must still hold exactly that saved state. Otherwise
+  //     the start is dropped: nothing is sent with another sitting's ID, a
+  //     stale token, or a draft the author has since changed.
+  // A run already started keeps its own ID and is read back as before.
+  // (Without `current`, as in a bare controller: the clicked session before
+  // saving and the save's answer after it.)
+  const start = async ({ session, onSave, text, current = null, isOpen = () => true }) => {
     if (live() || state.busy) return;
     stopTimer();
     generation += 1;
@@ -126,19 +135,32 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
     const seq = ++sent;
     const agentId = session?.document?.id || null;
     const openId = session && session.open_id !== undefined ? session.open_id : null;
+    const sameSitting = (s) => Boolean(s && s.document && s.document.id)
+      && (agentId === null || s.document.id === agentId)
+      && (openId === null || s.open_id === openId)
+      && isOpen(s.document.id, openId);
+    const changed = (message, code) => Object.assign(new Error(message), { code });
     try {
-      let target = session;
-      if (!target || target.dirty || !target.edit_token) target = await onSave();
+      const before = current ? current() : session;
+      if (!sameSitting(before)) {
+        throw changed("Another Agent is open now; the run was not started", "goose_dev_target_changed");
+      }
+      let target = before;
+      if (target.dirty || !target.edit_token) target = await onSave();
       if (gen !== generation) return;
       if (!target || target.dirty || !target.edit_token || !target.document?.id) {
         throw Object.assign(new Error("Save the Agent first"), { code: "goose_dev_unsaved" });
       }
-      if ((agentId !== null && target.document.id !== agentId)
-        || (openId !== null && target.open_id !== openId)
-        || !isOpen(target.document.id, openId)) {
-        throw Object.assign(new Error("Another Agent was opened while this one saved; the run was not started"), {
-          code: "goose_dev_target_changed",
-        });
+      if (!sameSitting(target)) {
+        throw changed("Another Agent was opened while this one saved; the run was not started", "goose_dev_target_changed");
+      }
+      const now = current ? current() : target;
+      if (!sameSitting(now)) {
+        throw changed("Another Agent was opened while this one saved; the run was not started", "goose_dev_target_changed");
+      }
+      if (now.dirty || now.edit_token !== target.edit_token
+        || (target.version !== undefined && now.version !== target.version)) {
+        throw changed("The Agent changed after it was saved; save and run again", "goose_dev_draft_changed");
       }
       const first = await api.start({
         resource_id: target.document.id,
