@@ -3161,6 +3161,23 @@
         "title": "Chiamalo con @",
         "body": "Risponde qui."
       }
+    },
+    "story": {
+      "room": "Stanza chat",
+      "you": "Tu",
+      "invite": "invito",
+      "joined": "è entrato",
+      "ask_fix": "{name} il login non va",
+      "answer_fix": "Risolto. Prova ora.",
+      "ask_review": "{name} lo rivedi tu?",
+      "answer_review": "Tutto a posto. Pubblica.",
+      "away": "{name} non è ancora nella tua stanza.",
+      "copy": "Copia il suo invito.",
+      "paste": "Incollalo nel tuo {name}.",
+      "joins": "Entra e ti risponde.",
+      "more": "Vuoi anche {name}?",
+      "again": "Uguale. Incollalo.",
+      "skip": "Salta"
     }
   },
   "voice_input": {

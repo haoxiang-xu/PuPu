@@ -1,12 +1,15 @@
-import { useContext, useEffect } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ConfigContext, NavigationContext } from "../../CONTAINERs/config/context";
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
+import { SHELL_INSET } from "../../CONTAINERs/config/shell_inset";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
 import { closeRoom, useRoomsState } from "../../SERVICEs/rooms_store";
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
 import TeamsGuide from "./teams_guide";
+import TeamsStory from "./teams_story";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 
 /* The Teams workspace (#484): the open chat room, shown only in Teams mode.
@@ -35,13 +38,16 @@ export default function RoomWorkspaceHost() {
 }
 
 /* Teams' own surface: the part of the window right of the side menu, the
-   way the room view places itself. */
-function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
+   way the room view places itself. With `bleed` it goes on over the shell's
+   margin to the window's edge, and is all picture. */
+function TeamsSurface({ testId, className, scrollbarTop, bleed = false, style, children }) {
   const {
     onFragment,
     sideMenuWidth = SIDE_MENU_WIDTH.DEFAULT,
     sideMenuResizing = false,
   } = useContext(ConfigContext) || {};
+  const over = bleed ? SHELL_INSET : { top: 0, side: 0 };
+  const menu = onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : "0px";
   return (
     <div
       data-testid={testId}
@@ -49,10 +55,10 @@ function TeamsSurface({ testId, className, scrollbarTop, style, children }) {
       data-sb-edge-top={scrollbarTop}
       style={{
         position: "absolute",
-        top: 0,
+        top: -over.top,
         bottom: 0,
-        right: 0,
-        left: onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : 0,
+        right: -over.side,
+        left: `calc(${menu} - ${over.side}px)`,
         transition: sideMenuResizing ? "none" : "left 0.3s ease",
         ...style,
       }}
@@ -98,23 +104,36 @@ function TeamsAgentPage({ agentId }) {
 }
 
 /* No room open: the picture guide to rooms, scrolling if the window is
-   short. */
+   short. Every visit first plays the story of an agent coming in, which
+   ends as the guide; with reduced motion the guide is simply there. */
 function TeamsEmptyState() {
+  const parts = useRef({});
+  const reduced = useReducedMotion();
+  const [told, setTold] = useState(false);
+  const onDone = useCallback(() => setTold(true), []);
+  const telling = !told && !reduced;
   return (
-    <TeamsSurface
-      testId="teams-empty-state"
-      className="scrollable"
-      scrollbarTop={TOP_BAR_HEIGHT}
-      style={{
-        display: "flex",
-        overflow: "auto",
-        padding: `${TOP_BAR_HEIGHT + 16}px 32px 32px`,
-        boxSizing: "border-box",
-        userSelect: "none",
-      }}
-    >
-      <TeamsGuide />
-    </TeamsSurface>
+    <>
+      <TeamsSurface
+        testId="teams-empty-state"
+        className="scrollable"
+        scrollbarTop={TOP_BAR_HEIGHT}
+        style={{
+          display: "flex",
+          overflow: telling ? "hidden" : "auto",
+          padding: `${TOP_BAR_HEIGHT + 16}px 32px 32px`,
+          boxSizing: "border-box",
+          userSelect: "none",
+        }}
+      >
+        <TeamsGuide parts={parts} />
+      </TeamsSurface>
+      {telling && (
+        <TeamsSurface bleed>
+          <TeamsStory guide={parts} onDone={onDone} />
+        </TeamsSurface>
+      )}
+    </>
   );
 }
 

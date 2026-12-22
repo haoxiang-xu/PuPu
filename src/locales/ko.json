@@ -3161,6 +3161,23 @@
         "title": "@로 부르기",
         "body": "여기서 답합니다."
       }
+    },
+    "story": {
+      "room": "채팅방",
+      "you": "나",
+      "invite": "초대",
+      "joined": "참여함",
+      "ask_fix": "{name} 로그인이 안 돼요",
+      "answer_fix": "고쳤어요. 확인해 보세요.",
+      "ask_review": "{name} 리뷰해 줄래요?",
+      "answer_review": "좋아요. 배포하세요.",
+      "away": "{name}: 아직 방에 없어요",
+      "copy": "초대를 복사하고",
+      "paste": "내 {name}에 붙여 넣으면",
+      "joins": "들어와서 바로 답해요",
+      "more": "{name}도 부를까요?",
+      "again": "똑같이, 붙여 넣기만",
+      "skip": "건너뛰기"
     }
   },
   "voice_input": {

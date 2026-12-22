@@ -3161,6 +3161,23 @@
         "title": "Mentionnez-le avec @",
         "body": "Il répond ici."
       }
+    },
+    "story": {
+      "room": "Salon de discussion",
+      "you": "Vous",
+      "invite": "invitation",
+      "joined": "a rejoint",
+      "ask_fix": "{name} le login a planté",
+      "answer_fix": "Corrigé. Essayez.",
+      "ask_review": "{name} tu peux relire ?",
+      "answer_review": "Tout est bon. On publie.",
+      "away": "{name} n'est pas encore dans votre salon.",
+      "copy": "Copiez son invitation.",
+      "paste": "Collez-la dans votre {name}.",
+      "joins": "Il rejoint et vous répond.",
+      "more": "Et {name} aussi ?",
+      "again": "Pareil. Collez-la.",
+      "skip": "Passer"
     }
   },
   "voice_input": {

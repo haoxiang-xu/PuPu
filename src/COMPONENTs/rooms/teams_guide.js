@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
-import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { REGION_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import AppIcon from "../app-icon/app_icon";
 import { PILL, useRoomPalette } from "./room_atoms";
@@ -11,7 +10,12 @@ import { PILL, useRoomPalette } from "./room_atoms";
    sits on a soft glow of system colours, with one headline and one
    sentence under it; the four steps follow as a quiet numbered row. Every
    shape is filled, never a line drawing, and the words carry each step for
-   assistive tech. Corners come from the shared tiers only. */
+   assistive tech. Corners come from the shared tiers only.
+
+   The Teams story (teams_story.js) plays over this page and turns into it,
+   so the pieces it moves are handed out through `parts`: a ref whose map
+   fills with this page's elements by name. On its own the guide is simply
+   there. */
 
 export const TEAMS_GUIDE_STEPS = ["room", "agent", "invite", "mention"];
 /* The step the picture is about: pasting the invite into an agent. */
@@ -26,8 +30,30 @@ const SYSTEM = {
   orange: { light: "#ff8a00", dark: "#ff9f0a" },
   purple: { light: "#a24bd6", dark: "#bf5af2" },
 };
-const solid = (name, isDark) => SYSTEM[name][isDark ? "dark" : "light"];
+export const solid = (name, isDark) => SYSTEM[name][isDark ? "dark" : "light"];
 
+/* The headline, shared with the story's last line, which becomes it. */
+export const HEADLINE_STYLE = { fontSize: 32, fontWeight: 700, letterSpacing: -0.6, lineHeight: 1.2 };
+export const headlineGradient = (isDark) => ({
+  backgroundImage: isDark
+    ? "linear-gradient(90deg, #5eb0ff, #b98cff 55%, #ff9f6b)"
+    : "linear-gradient(90deg, #007aff, #8e4bd6 55%, #e8743b)",
+  WebkitBackgroundClip: "text",
+  backgroundClip: "text",
+  color: "transparent",
+});
+
+/* What is inside the Copy invite button; the story widens into it. */
+export const COPY_BUTTON_INK = {
+  display: "flex",
+  alignItems: "center",
+  gap: 9,
+  padding: "13px 22px 13px 16px",
+  color: "#fff",
+  fontSize: 15,
+  fontWeight: 600,
+  whiteSpace: "nowrap",
+};
 
 /* Filled glyphs on a 24 box; `ink` is a mark's colour, or the colour under
    a white glyph for the shapes cut out of it. */
@@ -44,7 +70,7 @@ const GLYPHS = {
   chevron: () => <path d="M8.6 5.6L10.6 3.6L19 12L10.6 20.4L8.6 18.4L15 12Z" fill="currentColor" />,
 };
 
-const Glyph = ({ name, size, ink }) => (
+export const Glyph = ({ name, size, ink }) => (
   <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" style={{ display: "block", flexShrink: 0 }}>
     {GLYPHS[name](ink)}
   </svg>
@@ -127,14 +153,7 @@ export const Glow = ({ color, left, top, size, opacity }) => (
 
 /* The picture: Copy invite, then the invite landing in the agent apps
    people already use, each wearing it as a badge. */
-const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
-  const settle = (delay) => ({
-    opacity: shown ? 1 : 0,
-    transform: shown ? "none" : "translateY(8px)",
-    transition: reduced
-      ? "none"
-      : `opacity 480ms ease ${delay}ms, transform 620ms cubic-bezier(0.2, 0.8, 0.2, 1) ${delay}ms`,
-  });
+const CopyPastePicture = ({ isDark, t, part }) => {
   const ring = isDark ? "var(--pupu-background, #1c1c1e)" : "var(--pupu-background, #f5f5f7)";
   return (
     <div
@@ -151,40 +170,41 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
         userSelect: "none",
       }}
     >
-      <Glow color={solid("blue", isDark)} left="30%" top="50%" size={260} opacity={isDark ? 0.4 : 0.26} />
-      <Glow color={solid("orange", isDark)} left="58%" top="56%" size={220} opacity={isDark ? 0.3 : 0.22} />
-      <Glow color={solid("purple", isDark)} left="76%" top="42%" size={240} opacity={isDark ? 0.36 : 0.22} />
-      <div style={{ position: "relative", ...settle(80) }}>
+      <div ref={part("glow")} style={{ position: "absolute", inset: 0 }}>
+        <Glow color={solid("blue", isDark)} left="30%" top="50%" size={260} opacity={isDark ? 0.4 : 0.26} />
+        <Glow color={solid("orange", isDark)} left="58%" top="56%" size={220} opacity={isDark ? 0.3 : 0.22} />
+        <Glow color={solid("purple", isDark)} left="76%" top="42%" size={240} opacity={isDark ? 0.36 : 0.22} />
+      </div>
+      <div style={{ position: "relative" }}>
         <div
+          ref={part("button")}
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 9,
-            padding: "13px 22px 13px 16px",
+            ...COPY_BUTTON_INK,
             borderRadius: REGION_RADIUS,
             /* Flat, like the app icons: one solid system blue. */
             background: solid("blue", isDark),
-            color: "#fff",
-            fontSize: 15,
-            fontWeight: 600,
-            whiteSpace: "nowrap",
           }}
         >
           <Glyph name="invite" size={19} ink={solid("blue", isDark)} />
           {t("rooms.members.copy_invite")}
         </div>
-        <Pointer style={{ right: 8, bottom: -16 }} />
+        <div ref={part("pointer")} style={{ position: "absolute", right: 8, bottom: -16, width: 17, height: 24 }}>
+          <Pointer style={{ left: 0, top: 0 }} />
+        </div>
       </div>
-      <div style={{ position: "relative", color: isDark ? "rgba(235,235,245,0.45)" : "rgba(60,60,67,0.4)", ...settle(200) }}>
+      <div ref={part("chevron")} style={{ position: "relative", color: isDark ? "rgba(235,235,245,0.45)" : "rgba(60,60,67,0.4)" }}>
         <Glyph name="chevron" size={22} />
       </div>
-      <div style={{ position: "relative", display: "flex", gap: 26, ...settle(320) }}>
-        {AGENT_APPS.map((app) => (
+      <div style={{ position: "relative", display: "flex", gap: 26 }}>
+        {AGENT_APPS.map((app, n) => (
           <div key={app.name} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 10 }}>
             <div style={{ position: "relative" }}>
-              <AppIcon app={app.icon} size={68} isDark={isDark} />
+              <div ref={part(`icon${n}`)}>
+                <AppIcon app={app.icon} size={68} isDark={isDark} />
+              </div>
               {/* The invite, pasted in. */}
               <div
+                ref={part(`badge${n}`)}
                 style={{
                   position: "absolute",
                   right: -8,
@@ -202,7 +222,7 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
                 <Glyph name="invite" size={15} ink={solid("orange", isDark)} />
               </div>
             </div>
-            <div style={{ fontSize: 12.5, fontWeight: 600 }}>{app.name}</div>
+            <div ref={part(`label${n}`)} style={{ fontSize: 12.5, fontWeight: 600 }}>{app.name}</div>
           </div>
         ))}
       </div>
@@ -210,14 +230,21 @@ const CopyPastePicture = ({ isDark, t, shown, reduced }) => {
   );
 };
 
-export default function TeamsGuide() {
+export default function TeamsGuide({ parts }) {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  const reduced = useReducedMotion();
   const isDark = c.isDark;
   const rootRef = useRef(null);
   const [fourUp, setFourUp] = useState(true);
-  const [shown, setShown] = useState(reduced);
+  const refs = useRef({});
+  /* One stable callback per name, so a render never detaches a piece. */
+  const part = useCallback(
+    (name) =>
+      (refs.current[name] ||= (node) => {
+        if (parts) parts.current[name] = node;
+      }),
+    [parts],
+  );
 
   useEffect(() => {
     const node = rootRef.current;
@@ -227,27 +254,7 @@ export default function TeamsGuide() {
     return () => observer.disconnect();
   }, []);
 
-  /* The picture settles in once, on the frame after the first paint; with
-     reduced motion it is simply there. */
-  useEffect(() => {
-    if (reduced) {
-      setShown(true);
-      return undefined;
-    }
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => setShown(true));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
-  }, [reduced]);
-
   const secondary = isDark ? "rgba(235,235,245,0.6)" : "rgba(60,60,67,0.6)";
-  const headline = isDark
-    ? "linear-gradient(90deg, #5eb0ff, #b98cff 55%, #ff9f6b)"
-    : "linear-gradient(90deg, #007aff, #8e4bd6 55%, #e8743b)";
 
   return (
     <div
@@ -256,30 +263,20 @@ export default function TeamsGuide() {
       style={{ width: "100%", maxWidth: 760, margin: "auto", fontFamily: c.font, color: c.text, textAlign: "center" }}
     >
       <div
-        style={{
-          display: "inline-block",
-          fontSize: 32,
-          fontWeight: 700,
-          letterSpacing: -0.6,
-          lineHeight: 1.2,
-          backgroundImage: headline,
-          WebkitBackgroundClip: "text",
-          backgroundClip: "text",
-          color: "transparent",
-          marginBottom: 8,
-        }}
+        ref={part("headline")}
+        style={{ display: "inline-block", ...HEADLINE_STYLE, ...headlineGradient(isDark), marginBottom: 8 }}
       >
         {t("teams.empty_title")}
       </div>
-      <div style={{ fontSize: 14, color: secondary }}>{t("teams.empty_hint")}</div>
+      <div ref={part("hint")} style={{ fontSize: 14, color: secondary }}>{t("teams.empty_hint")}</div>
       {/* The point of rooms: the agents people already use, brought in by
           pasting one invite. */}
       <div data-testid="teams-guide-hero" style={{ marginTop: 8 }}>
-        <CopyPastePicture isDark={isDark} t={t} shown={shown} reduced={reduced} />
-        <div style={{ position: "relative", fontSize: 21, fontWeight: 600, letterSpacing: -0.3, lineHeight: 1.3, marginBottom: 6 }}>
+        <CopyPastePicture isDark={isDark} t={t} part={part} />
+        <div ref={part("heroTitle")} style={{ position: "relative", fontSize: 21, fontWeight: 600, letterSpacing: -0.3, lineHeight: 1.3, marginBottom: 6 }}>
           {t("teams.guide.hero.title")}
         </div>
-        <div style={{ position: "relative", fontSize: 15, lineHeight: 1.5, color: secondary, maxWidth: 520, margin: "0 auto", textWrap: "balance" }}>
+        <div ref={part("heroBody")} style={{ position: "relative", fontSize: 15, lineHeight: 1.5, color: secondary, maxWidth: 520, margin: "0 auto", textWrap: "balance" }}>
           {t("teams.guide.hero.body")}
         </div>
       </div>
@@ -298,7 +295,7 @@ export default function TeamsGuide() {
           const key = step === KEY_STEP;
           return (
             <li key={step} data-testid="teams-guide-step" data-step={step} style={{ minWidth: 0 }}>
-              <div data-testid="teams-guide-words">
+              <div ref={part(`step${i}`)} data-testid="teams-guide-words">
                 <span
                   style={{
                     width: 22,

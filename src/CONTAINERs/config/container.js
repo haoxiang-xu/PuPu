@@ -74,6 +74,7 @@ import {
 } from "../../SERVICEs/settings_repository";
 import * as bootProgress from "../../SERVICEs/boot_progress";
 import { normalizeAppFont, resolveAppFont } from "./app_fonts";
+import { SHELL_INSET } from "./shell_inset";
 
 /* { Helpers } ----------------------------------------------------------------------------------------------------------- */
 const loadSettingsStorage = () => {
@@ -585,9 +586,9 @@ const ConfigContainer = ({ children }) => {
             <div
               style={{
                 position: "absolute",
-                top: 18,
-                left: 4,
-                right: 4,
+                top: SHELL_INSET.top,
+                left: SHELL_INSET.side,
+                right: SHELL_INSET.side,
                 bottom: 0,
               }}
             >

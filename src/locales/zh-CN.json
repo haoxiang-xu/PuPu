@@ -3161,6 +3161,23 @@
         "title": "@ 它",
         "body": "它在这里回复。"
       }
+    },
+    "story": {
+      "room": "聊天室",
+      "you": "你",
+      "invite": "邀请",
+      "joined": "加入了",
+      "ask_fix": "{name} 登录坏了",
+      "answer_fix": "修好了，你试试。",
+      "ask_review": "{name} 帮忙 review 一下？",
+      "answer_review": "看过了，没问题。",
+      "away": "{name} 还不在你的房间里",
+      "copy": "复制它的邀请",
+      "paste": "粘贴到你的 {name} 里",
+      "joins": "它进来了，直接回答你",
+      "more": "还想叫上 {name}？",
+      "again": "一样，粘贴一下",
+      "skip": "跳过"
     }
   },
   "voice_input": {

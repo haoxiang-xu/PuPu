@@ -3152,6 +3152,23 @@
         "title": "Chame com @",
         "body": "Ele responde aqui."
       }
+    },
+    "story": {
+      "room": "Sala de chat",
+      "you": "Você",
+      "invite": "convite",
+      "joined": "entrou",
+      "ask_fix": "{name} o login quebrou",
+      "answer_fix": "Corrigido. Pode testar.",
+      "ask_review": "{name} você revisa?",
+      "answer_review": "Tudo certo. Pode publicar.",
+      "away": "{name} ainda não está na sua sala.",
+      "copy": "Copie o convite.",
+      "paste": "Cole no seu {name}.",
+      "joins": "Ele entra e responde você.",
+      "more": "Quer o {name} também?",
+      "again": "Igual. É só colar.",
+      "skip": "Pular"
     }
   },
   "voice_input": {

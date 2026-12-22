@@ -3161,6 +3161,23 @@
         "title": "Mit @ ansprechen",
         "body": "Er antwortet hier."
       }
+    },
+    "story": {
+      "room": "Chatraum",
+      "you": "Du",
+      "invite": "Einladung",
+      "joined": "ist da",
+      "ask_fix": "{name} Login ist kaputt",
+      "answer_fix": "Behoben. Probier's aus.",
+      "ask_review": "{name} schaust du drüber?",
+      "answer_review": "Passt. Kann raus.",
+      "away": "{name} ist noch nicht in deinem Raum.",
+      "copy": "Kopier die Einladung.",
+      "paste": "Füg sie in dein {name} ein.",
+      "joins": "Er tritt bei und antwortet dir.",
+      "more": "{name} auch dazu?",
+      "again": "Genauso. Einfügen.",
+      "skip": "Überspringen"
     }
   },
   "voice_input": {

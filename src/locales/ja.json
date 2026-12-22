@@ -3161,6 +3161,23 @@
         "title": "@ で呼ぶ",
         "body": "ここで返信します。"
       }
+    },
+    "story": {
+      "room": "チャットルーム",
+      "you": "自分",
+      "invite": "招待",
+      "joined": "が参加",
+      "ask_fix": "{name} ログインできない",
+      "answer_fix": "直しました。試してみて。",
+      "ask_review": "{name} レビューお願い",
+      "answer_review": "問題なし。出せます。",
+      "away": "{name} はまだルームにいません",
+      "copy": "招待をコピー",
+      "paste": "自分の {name} に貼り付け",
+      "joins": "参加して、答えてくれます",
+      "more": "{name} も呼びますか？",
+      "again": "同じく、貼り付けるだけ",
+      "skip": "スキップ"
     }
   },
   "voice_input": {

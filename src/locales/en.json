@@ -3161,6 +3161,23 @@
         "title": "@ it",
         "body": "It answers here."
       }
+    },
+    "story": {
+      "room": "Chat Room",
+      "you": "You",
+      "invite": "invite",
+      "joined": "joined",
+      "ask_fix": "{name} login is broken",
+      "answer_fix": "Fixed. Try it now.",
+      "ask_review": "{name} can you review it?",
+      "answer_review": "Looks good. Ship it.",
+      "away": "{name} isn't in your room yet.",
+      "copy": "Copy its invite.",
+      "paste": "Paste it into your {name}.",
+      "joins": "It joins, and answers you.",
+      "more": "Want {name} too?",
+      "again": "Same thing. Paste it.",
+      "skip": "Skip"
     }
   },
   "voice_input": {

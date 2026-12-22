@@ -3161,6 +3161,23 @@
         "title": "Menciónalo con @",
         "body": "Responde aquí."
       }
+    },
+    "story": {
+      "room": "Sala de chat",
+      "you": "Tú",
+      "invite": "invitación",
+      "joined": "se unió",
+      "ask_fix": "{name} el login no va",
+      "answer_fix": "Arreglado. Pruébalo.",
+      "ask_review": "{name} ¿lo revisas?",
+      "answer_review": "Todo bien. Publícalo.",
+      "away": "{name} aún no está en tu sala.",
+      "copy": "Copia su invitación.",
+      "paste": "Pégala en tu {name}.",
+      "joins": "Se une y te responde.",
+      "more": "¿Quieres también a {name}?",
+      "again": "Igual. Solo pégala.",
+      "skip": "Omitir"
     }
   },
   "voice_input": {
