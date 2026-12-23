@@ -41,7 +41,21 @@ const DEFAULT_INVITE_TTL_MS = 10 * 60 * 1000;
 const MAX_INVITE_TTL_MS = 60 * 60 * 1000;
 const PRESENCE_STALE_MS = 90 * 1000;
 const AGENT_OPERATIONS = Object.freeze(["read", "post", "ack", "presence"]);
-const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status"]);
+const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status", "waiting"]);
+
+/* A "waiting" message (#644, BC-03) is an agent saying it stopped in its
+   own app: it carries exactly one wait block, and only it may carry one.
+   The same rule holds for its edits, so the card never loses its state. */
+const checkWaitBlocks = (kind, blocks) => {
+  const waits = Array.isArray(blocks) ? blocks.filter((b) => b.type === "wait").length : 0;
+  if (kind === "waiting") {
+    if (!Array.isArray(blocks) || blocks.length !== 1 || waits !== 1) {
+      throw invalid("invalid_field", 'a "waiting" message needs blocks: exactly one wait block');
+    }
+  } else if (waits) {
+    throw invalid("invalid_field", 'only a "waiting" message may carry a wait block');
+  }
+};
 const MEMBER_KINDS = Object.freeze(["human", "agent"]);
 const AGENT_MANAGEMENT = Object.freeze(["external", "managed"]);
 /* Agent clients a member's platform tag can name. At pairing the agent says
@@ -256,6 +270,20 @@ CREATE TABLE IF NOT EXISTS agent_wake (
   cwd           TEXT NOT NULL,
   registered_at INTEGER NOT NULL,
   last_attempt  TEXT
+);
+
+-- The script that brings an agent's own window forward (#644, BC-01),
+-- registered by the agent. PuPu runs it only while approved_sha256, set by
+-- the owner after reading it, equals sha256. One per account; additive.
+CREATE TABLE IF NOT EXISTS agent_focus (
+  agent_id        TEXT PRIMARY KEY,
+  host            TEXT NOT NULL,
+  label           TEXT NOT NULL,
+  script          TEXT NOT NULL,
+  sha256          TEXT NOT NULL,
+  registered_at   INTEGER NOT NULL,
+  approved_sha256 TEXT,
+  last_run        TEXT
 );
 `;
 
@@ -1073,6 +1101,8 @@ const createRoomStore = ({
       );
       // A revoked agent is never woken (#601 AC-08).
       db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agent.agent_id);
+      // Nor is its script run again (#644 SEQ-01).
+      db.prepare("DELETE FROM agent_focus WHERE agent_id = ?").run(agent.agent_id);
     });
     for (const seat of activeSeats(agent.agent_id)) {
       writeTx(seat.room_id, () => {
@@ -1500,6 +1530,8 @@ const createRoomStore = ({
         ).run(at, member.agent_id);
         // Pairing again usually means another session: it registers anew (#601).
         db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(member.agent_id);
+        // Another session lives in another window, too (#644).
+        db.prepare("DELETE FROM agent_focus WHERE agent_id = ?").run(member.agent_id);
       }
       // The agent names its own client; the owner no longer picks one.
       const platform = member.kind === "agent" ? reportedPlatform(normalizedConnector) : null;
@@ -1749,6 +1781,7 @@ const createRoomStore = ({
     if (quotedMemberId !== null) payload.quoted_author_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
+    checkWaitBlocks(kind, payload.blocks);
     // Files only when sent, so a plain message keeps its shape and digest.
     if (attachments.length) payload.attachments = attachments;
     const digest = sha256(canonicalJson(payload));
@@ -1885,6 +1918,7 @@ const createRoomStore = ({
         )
         .all(room.room_id, targetSeq);
       const posted = JSON.parse(target.payload);
+      if (nextBlocks !== undefined) checkWaitBlocks(posted.kind || "message", nextBlocks);
       const current = edits.length
         ? JSON.parse(edits[0].payload)
         : { text: posted.text, blocks: posted.blocks || null };
@@ -2640,6 +2674,68 @@ const createRoomStore = ({
     );
   };
 
+  /* ---------- focus scripts (#644) ---------- */
+
+  const focusProjection = (row, { withScript = true } = {}) =>
+    row
+      ? {
+          host: row.host,
+          label: row.label,
+          sha256: row.sha256,
+          registered_at: row.registered_at,
+          approved: row.approved_sha256 === row.sha256,
+          last_run: row.last_run ? JSON.parse(row.last_run) : null,
+          ...(withScript ? { script: row.script } : {}),
+        }
+      : null;
+
+  const focusRow = (agentId) =>
+    db
+      .prepare(
+        `SELECT f.* FROM agent_focus f JOIN agents a ON a.agent_id = f.agent_id
+          WHERE f.agent_id = ? AND a.status = 'active'`,
+      )
+      .get(agentId);
+
+  /* The agent's own script (BC-01, closed). Registering the same content
+     again keeps the owner's approval; any change needs a new one, because
+     the approval is of a hash, not of the agent. */
+  const setFocusScript = (agentId, input) => {
+    const agent = requireAgent(agentId);
+    if (agent.status !== "active") throw unauthorized();
+    const focus = v.focusRegistration(input);
+    const digest = sha256(focus.script);
+    db.prepare(
+      `INSERT INTO agent_focus(agent_id, host, label, script, sha256, registered_at, approved_sha256, last_run)
+       VALUES (?, ?, ?, ?, ?, ?, NULL, NULL)
+       ON CONFLICT(agent_id) DO UPDATE SET host = excluded.host, label = excluded.label,
+         script = excluded.script, sha256 = excluded.sha256, registered_at = excluded.registered_at`,
+    ).run(agent.agent_id, focus.host, focus.label, focus.script, digest, now());
+    return focusProjection(focusRow(agent.agent_id));
+  };
+
+  const getFocusScript = (agentId, options) => focusProjection(focusRow(agentId), options);
+
+  const clearFocusScript = (agentId) => ({
+    cleared: db.prepare("DELETE FROM agent_focus WHERE agent_id = ?").run(agentId).changes > 0,
+  });
+
+  /* The owner read this exact content (BC-02). A hash that is no longer
+     the registered one approves nothing: the script changed meanwhile. */
+  const approveFocusScript = (agentId, digest) => {
+    const row = focusRow(agentId);
+    if (!row) throw notFound("no_focus", "This agent has registered no focus script");
+    if (typeof digest !== "string" || digest !== row.sha256) {
+      throw conflict("focus_changed", "The agent changed its focus script; read it again");
+    }
+    db.prepare("UPDATE agent_focus SET approved_sha256 = ? WHERE agent_id = ?").run(row.sha256, row.agent_id);
+    return focusProjection(focusRow(agentId));
+  };
+
+  const noteFocusRun = (agentId, run) => {
+    db.prepare("UPDATE agent_focus SET last_run = ? WHERE agent_id = ?").run(JSON.stringify(run), agentId);
+  };
+
   /* Who a posted message asks to act, for PuPu's wake (#601 AC-02): the
      agent seats it @mentions, other than its sender. An owner's @all is
      settled by a claim, so it names nobody here. */
@@ -2765,6 +2861,11 @@ const createRoomStore = ({
     setWakeRecipe,
     getWakeRecipe,
     clearWakeRecipe,
+    setFocusScript,
+    getFocusScript,
+    clearFocusScript,
+    approveFocusScript,
+    noteFocusRun,
     noteWakeAttempt,
     wakeTargets,
     reportUnanswered,

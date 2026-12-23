@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "提問",
       "handoff": "交接",
-      "status": "開工"
+      "status": "開工",
+      "waiting": "等待中"
     },
     "composer": {
       "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
@@ -3110,6 +3111,29 @@
       "empty": "還沒有回覆",
       "placeholder": "在話題中回覆… 輸入 @ 提及成員",
       "close": "關閉話題"
+    },
+    "waiting": {
+      "about": {
+        "permission": "在它的 App 裡等你批准",
+        "question": "在它的 App 裡等你回答",
+        "plan": "在它的 App 裡有個計畫等你批准",
+        "input": "在它的 App 裡等你填寫"
+      },
+      "answered": "已處理",
+      "jump": "跳到它的視窗",
+      "result": {
+        "app": "只把 App 切到了前景，沒能定位到那個視窗",
+        "not_found": "那個視窗已經不在了，請讓 agent 重新登記視窗",
+        "failed": "沒能跳到那個視窗",
+        "busy": "正在跳轉"
+      },
+      "no_focus": "這個 agent 還沒有登記跳到它視窗的方式"
+    },
+    "focus": {
+      "review_title": "執行這個 agent 的跳轉腳本？",
+      "review_body": "{name} 登記了這個腳本，用來把它的視窗切到前景。之後你每次按「跳轉」，PuPu 都會在這台電腦上執行它。請先讀一遍，確認它只做這件事再批准。",
+      "review_changed": "這個腳本在你上次執行之後改過。",
+      "approve": "信任並跳轉"
     }
   },
   "emoji": {

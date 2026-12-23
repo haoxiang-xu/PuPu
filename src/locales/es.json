@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "Pregunta",
       "handoff": "Traspaso",
-      "status": "Inicio"
+      "status": "Inicio",
+      "waiting": "Esperando"
     },
     "composer": {
       "placeholder": "Escribe a la sala… usa @ para mencionar",
@@ -3110,6 +3111,29 @@
       "empty": "Aún no hay respuestas",
       "placeholder": "Responder en el hilo… escribe @ para mencionar",
       "close": "Cerrar hilo"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Espera tu aprobación en su app",
+        "question": "Espera tu respuesta en su app",
+        "plan": "Un plan espera tu aprobación en su app",
+        "input": "Espera tus datos en su app"
+      },
+      "answered": "Resuelto",
+      "jump": "Ir a su ventana",
+      "result": {
+        "app": "Solo la app pasó al frente, no la ventana exacta",
+        "not_found": "Esa ventana ya no existe. Pide al agente que registre su ventana otra vez",
+        "failed": "No se pudo ir a la ventana",
+        "busy": "Ya se está yendo"
+      },
+      "no_focus": "Este agente aún no registró cómo ir a su ventana"
+    },
+    "focus": {
+      "review_title": "¿Ejecutar el script de salto de este agente?",
+      "review_body": "{name} registró este script para traer su ventana al frente. PuPu lo ejecuta en este ordenador cada vez que pulsas Ir. Léelo primero y apruébalo solo si no hace nada más.",
+      "review_changed": "El script cambió desde la última vez que se ejecutó.",
+      "approve": "Confiar e ir"
     }
   },
   "emoji": {

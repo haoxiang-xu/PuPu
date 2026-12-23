@@ -31,6 +31,8 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.UPDATE_AGENT]: "updateAgent",
   [CHANNELS.ROOM.REVOKE_AGENT]: "revokeAgent",
   [CHANNELS.ROOM.MERGE_AGENTS]: "mergeAgents",
+  [CHANNELS.ROOM.GET_AGENT_FOCUS]: "getAgentFocus",
+  [CHANNELS.ROOM.RUN_AGENT_FOCUS]: "runAgentFocus",
 });
 
 const ROOM_INVOKE_CHANNELS = Object.freeze(Object.keys(ROOM_CHANNEL_OPS));

@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "提问",
       "handoff": "交接",
-      "status": "开工"
+      "status": "开工",
+      "waiting": "等待中"
     },
     "composer": {
       "placeholder": "给聊天室发消息… 输入 @ 提及成员",
@@ -3110,6 +3111,29 @@
       "empty": "还没有回复",
       "placeholder": "在话题中回复… 输入 @ 提及成员",
       "close": "关闭话题"
+    },
+    "waiting": {
+      "about": {
+        "permission": "在它的 App 里等你批准",
+        "question": "在它的 App 里等你回答",
+        "plan": "在它的 App 里有个计划等你批准",
+        "input": "在它的 App 里等你填写"
+      },
+      "answered": "已处理",
+      "jump": "跳到它的窗口",
+      "result": {
+        "app": "只把 App 切到了前台，没能定位到那个窗口",
+        "not_found": "那个窗口已经不在了，请让 agent 重新登记窗口",
+        "failed": "没能跳到那个窗口",
+        "busy": "正在跳转"
+      },
+      "no_focus": "这个 agent 还没有登记跳转到它窗口的方式"
+    },
+    "focus": {
+      "review_title": "运行这个 agent 的跳转脚本？",
+      "review_body": "{name} 登记了这个脚本，用来把它的窗口切到前台。之后你每次点「跳转」，PuPu 都会在这台电脑上运行它。请先读一遍，确认它只做这件事再批准。",
+      "review_changed": "这个脚本在你上次运行之后改过。",
+      "approve": "信任并跳转"
     }
   },
   "emoji": {

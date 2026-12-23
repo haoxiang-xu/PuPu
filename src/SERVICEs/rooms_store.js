@@ -404,6 +404,10 @@ export const roomsClient = {
   updateAgent: (agentId, changes) => requireApi().updateAgent(agentId, changes),
   revokeAgent: (agentId) => requireApi().revokeAgent(agentId),
   mergeAgents: (keepId, dropId) => requireApi().mergeAgents(keepId, dropId),
+  /* #644: an agent's focus script (read it), and running it once the owner
+     approved that exact content (approve: true approves what was read). */
+  getAgentFocus: (agentId) => requireApi().getAgentFocus(agentId),
+  runAgentFocus: (agentId, sha256, options) => requireApi().runAgentFocus(agentId, sha256, options),
   /* A room is only usable with the Agent Bridge running, so there is no
      switch: opening a room turns it on (and Main remembers that for the
      next launch). Resolves to the bridge status either way. */

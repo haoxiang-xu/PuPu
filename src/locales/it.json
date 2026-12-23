@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "Domanda",
       "handoff": "Passaggio di consegne",
-      "status": "Avvio"
+      "status": "Avvio",
+      "waiting": "In attesa"
     },
     "composer": {
       "placeholder": "Scrivi nella stanza… digita @ per menzionare",
@@ -3110,6 +3111,29 @@
       "empty": "Ancora nessuna risposta",
       "placeholder": "Rispondi nel thread… digita @ per menzionare",
       "close": "Chiudi thread"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Aspetta la tua approvazione nella sua app",
+        "question": "Aspetta la tua risposta nella sua app",
+        "plan": "Un piano aspetta la tua approvazione nella sua app",
+        "input": "Aspetta un tuo input nella sua app"
+      },
+      "answered": "Gestito",
+      "jump": "Vai alla sua finestra",
+      "result": {
+        "app": "Solo l'app è passata in primo piano, non la finestra esatta",
+        "not_found": "Quella finestra non c'è più. Chiedi all'agente di registrare di nuovo la sua finestra",
+        "failed": "Impossibile andare alla finestra",
+        "busy": "Già in corso"
+      },
+      "no_focus": "Questo agente non ha ancora registrato un modo per andare alla sua finestra"
+    },
+    "focus": {
+      "review_title": "Eseguire lo script di salto di questo agente?",
+      "review_body": "{name} ha registrato questo script per portare in primo piano la sua finestra. PuPu lo esegue su questo computer ogni volta che premi Vai. Leggilo prima e approvalo solo se non fa nient’altro.",
+      "review_changed": "Lo script è cambiato dall'ultima esecuzione.",
+      "approve": "Fidati e vai"
     }
   },
   "emoji": {

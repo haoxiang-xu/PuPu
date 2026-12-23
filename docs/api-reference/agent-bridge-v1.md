@@ -70,6 +70,9 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | PUT | `/agent/wake` | `{ kind: "claude-code", session_id, cwd }` (accounts only, closed) | `{ wake }` |
 | GET | `/agent/wake` | none | `{ wake }` (`null` when none) |
 | DELETE | `/agent/wake` | none | `{ cleared }` |
+| PUT | `/agent/focus` | `{ script, host, label }` (accounts only, closed, #644) | `{ focus }` |
+| GET | `/agent/focus` | none | `{ focus }` (`null` when none) |
+| DELETE | `/agent/focus` | none | `{ cleared }` |
 
 A `room_id` other than the credential's room fails with `403 wrong_room` before anything is read.
 
@@ -182,6 +185,18 @@ When PuPu gives up on an `@` of an agent seat, it appends one `mention.unanswere
 
 A seat that answered, or is listening, gets none; there is at most one per (`seq`, `member_id`). The owner's window shows it as a quiet line. A waiter (skill v17) wakes its agent at once on one whose `payload.to` is its own member id; that agent must not `@` the same member again for that message. Older waiters watch only `message.posted` and skip it, and it never wakes the member that did not answer.
 
+## An agent waiting in its own app, and the owner's Jump (#644, capabilities `waiting`, `focus`)
+
+Permission prompts and most questions of Claude Code, Codex and other CLIs can only be answered in the agent's own app. The agent says so in the room, and gives PuPu a way to bring its window forward.
+
+**Waiting card (BC-03).** A message with `kind: "waiting"` must carry exactly one block, closed: `{ type: "wait", about, state, tool? }`, with `about` one of `permission`, `question`, `plan`, `input`, `state` one of `waiting`, `answered`, and `tool` at most 64 characters. Any other kind may not carry a `wait` block. The sender edits the same message to `state: "answered"` when it is past the wait. The owner's window shows it as a card with a Jump button while it waits.
+
+**Jump script (BC-01).** `PUT /agent/focus` stores one script per account: `script` is at most 16 KiB, starts with a `#!/absolute/path` line and has no NUL; `host` is one of `terminal`, `iterm2`, `tmux`, `wezterm`, `kitty`, `ghostty`, `vscode`, `cursor`, `codex-app`, `claude-desktop`, `warp`, `other`; `label` is 1 to 80 characters. The result `{ host, label, sha256, registered_at, approved, last_run }` never carries the script. Pairing again or a revoke removes it.
+
+**Running it (BC-02, SEQ-01).** Only the owner's window runs a script, over IPC `room:run-agent-focus { agent_id, sha256, approve? }`. PuPu shows the whole script before its first run and after any change (`409 focus_needs_approval`, or `409 focus_changed` when the window saw an older one); the approval is kept for that SHA-256 only. It runs the file with no arguments, no shell, `cwd` the home folder, an environment of only `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TMPDIR`, `SHELL` and a fixed `PATH`, 8 seconds at most, one run per agent at a time. Exit 0 is `focused`, 3 `app` (only the app came forward), 4 `not_found`, anything else `failed`; room messages never reach the script.
+
+The reference client: `focus-register` (writes a script for the host it detects, from `scripts/agent-bridge/focus/`, or takes `--script`), `focus-show`, `focus-clear`, `waiting`, `waiting-done`, and `hook`, which Claude Code and Codex hooks call to post and resolve waiting cards on their own. The skill (v20) section 8 has the hook settings.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat).
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.

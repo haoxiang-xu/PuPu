@@ -57,6 +57,14 @@ Commands:
   wake-register --profile NAME [--kind claude-code|codex] [--session ID] [--cwd DIR]
   wake-show  --profile NAME
   wake-clear --profile NAME
+  focus-register --profile NAME [--script PATH] [--host H] [--label TEXT]
+             [--dry-run true]
+  focus-show --profile NAME
+  focus-clear --profile NAME
+  waiting    --profile NAME --about permission|question|plan|input
+             (--text TEXT | --file PATH) [--tool NAME] [--room ROOM_ID]
+  waiting-done --profile NAME
+  hook       --profile NAME [--session ID] [--room ROOM_ID]
 
 An agent is one account in every room it sits in (#556). Room commands act
 in the room you paired in unless you pass --room ROOM_ID (members, read,
@@ -120,6 +128,24 @@ the folder is the current one); PuPu then continues the thread with
 "codex exec ... resume <id>". wake-show prints what PuPu
 holds and its latest attempt; wake-clear removes it. Pairing again or
 being revoked removes it too.
+
+focus-register gives PuPu the script that brings your own window, tab or
+pane to the front when the owner presses Jump on your waiting card (#644).
+Without --script it detects where you run (Terminal, iTerm2, tmux, WezTerm,
+kitty, Ghostty, VS Code / Cursor, the Codex or Claude desktop app) and fills
+in a template from scripts/agent-bridge/focus; --dry-run true prints the
+script without registering it. With --script PATH it registers your own
+(see scripts/agent-bridge/focus/README.md for the rules), with --host and
+--label (detected when left out). The owner reads a new or changed script
+before PuPu runs it the first time. focus-show prints what PuPu holds;
+focus-clear removes it. Pairing again or being revoked removes it too.
+
+waiting posts a waiting card in the room you last sent to (or --room):
+you stopped in your own app on a permission prompt, a question, a plan to
+approve or a form, and the owner can press Jump to reach you. It @s the
+owner. waiting-done marks your open waiting cards answered. hook does both
+from a Claude Code or Codex hook: it reads the hook's JSON on stdin, prints
+nothing and always exits 0; with --session ID it ignores other sessions.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -412,6 +438,342 @@ const detectClaudeSession = () => {
   return null;
 };
 
+
+/* ---------- waiting cards and focus scripts (#644) ---------- */
+
+/* What this profile remembers between commands, beside the profile (which
+   holds the credential and is rewritten only on pairing): the room it last
+   sent to, and its waiting cards not yet marked answered. */
+const statePath = (name) => profilePath(name).replace(/\.json$/, ".state.json");
+
+const loadState = (name) => {
+  try {
+    const state = JSON.parse(fs.readFileSync(statePath(name), "utf8"));
+    return {
+      active_room: typeof state.active_room === "string" ? state.active_room : null,
+      open_waits: Array.isArray(state.open_waits) ? state.open_waits.filter((w) => w && Number.isInteger(w.seq)) : [],
+    };
+  } catch (_error) {
+    return { active_room: null, open_waits: [] };
+  }
+};
+
+const saveState = (name, state) => {
+  const file = statePath(name);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, file);
+};
+
+const noteActiveRoom = (name, roomId) => {
+  try {
+    const state = loadState(name);
+    if (state.active_room !== roomId) saveState(name, { ...state, active_room: roomId });
+  } catch (_error) {
+    // A convenience for waiting cards: never fails a send.
+  }
+};
+
+const WAIT_ABOUT = ["permission", "question", "plan", "input"];
+const WAIT_TEXT_CHARS = 600;
+
+const clip = (value, max) => {
+  const chars = [...String(value || "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, " ").trim()];
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("");
+};
+
+const FOCUS_DIR = path.join(__dirname, "focus");
+const FOCUS_HOSTS = [
+  "terminal",
+  "iterm2",
+  "tmux",
+  "wezterm",
+  "kitty",
+  "ghostty",
+  "vscode",
+  "cursor",
+  "codex-app",
+  "claude-desktop",
+  "warp",
+  "other",
+];
+
+// A value for a sh script, in single quotes: nothing in it is expanded.
+const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
+
+const fillTemplate = (name, values) => {
+  let script = fs.readFileSync(path.join(FOCUS_DIR, `${name}.sh`), "utf8");
+  for (const [key, value] of Object.entries(values)) {
+    if (/[\0\r\n]/.test(String(value))) throw new CliError("usage", `${key} has a line break`);
+    script = script.split(`@@${key}@@`).join(shellQuote(value));
+  }
+  const left = /@@[A-Z_]+@@/.exec(script);
+  if (left) throw new CliError("usage", `Template ${name}.sh still has ${left[0]}`);
+  return script;
+};
+
+const ps = (pid, field) => {
+  try {
+    return require("child_process")
+      .execFileSync("ps", ["-o", `${field}=`, "-p", String(pid)], { encoding: "utf8" })
+      .trim();
+  } catch (_error) {
+    return "";
+  }
+};
+
+/* This process's ancestors: pid, tty and command path, nearest first. */
+const ancestors = (start = process.ppid, limit = 24) => {
+  const out = [];
+  let pid = start;
+  for (let i = 0; pid > 1 && i < limit; i += 1) {
+    out.push({ pid, tty: ps(pid, "tty"), comm: ps(pid, "comm") });
+    pid = Number(ps(pid, "ppid")) || 0;
+  }
+  return out;
+};
+
+const ttyOf = (chain) => {
+  const hit = chain.find((p) => p.tty && p.tty !== "??" && p.tty !== "?");
+  if (!hit) return null;
+  const tty = hit.tty.startsWith("/dev/") ? hit.tty : `/dev/${hit.tty}`;
+  return /^\/dev\/(ttys\d{1,4}|pts\/\d{1,5})$/.test(tty) ? tty : null;
+};
+
+// The first macOS app among the ancestors, by its bundle folder's name.
+const appOf = (chain) => {
+  for (const p of chain) {
+    const match = /\/([^/]+)\.app\//.exec(p.comm || "");
+    if (match) return match[1];
+  }
+  return null;
+};
+
+const which = (bin) => {
+  try {
+    return require("child_process").execFileSync("/usr/bin/which", [bin], { encoding: "utf8" }).trim() || null;
+  } catch (_error) {
+    return null;
+  }
+};
+
+const OUTER_BY_APP = { Terminal: "terminal", iTerm: "iterm2", iTerm2: "iterm2" };
+
+/* Where this agent runs, and the script that brings it forward. */
+const detectFocus = (env = process.env) => {
+  const chain = ancestors();
+  const folder = process.cwd();
+  if (env.TMUX && env.TMUX_PANE) {
+    const socket = env.TMUX.split(",")[0];
+    const tmuxBin = which("tmux") || "/opt/homebrew/bin/tmux";
+    let clientTty = "";
+    let clientPid = 0;
+    try {
+      const out = require("child_process")
+        .execFileSync(tmuxBin, ["-S", socket, "display-message", "-p", "-t", env.TMUX_PANE, "#{client_tty} #{client_pid}"], {
+          encoding: "utf8",
+        })
+        .trim()
+        .split(" ");
+      clientTty = /^\/dev\/(ttys\d{1,4}|pts\/\d{1,5})$/.test(out[0]) ? out[0] : "";
+      clientPid = Number(out[1]) || 0;
+    } catch (_error) {
+      // No attached client: the pane alone.
+    }
+    const app = clientPid ? appOf(ancestors(clientPid)) : null;
+    const outer = app ? OUTER_BY_APP[app] || app : "";
+    return {
+      host: "tmux",
+      label: `tmux pane ${env.TMUX_PANE}${app ? ` in ${app}` : ""}`,
+      script: fillTemplate("tmux", {
+        TMUX_BIN: tmuxBin,
+        SOCKET: socket,
+        PANE: env.TMUX_PANE,
+        CLIENT_TTY: clientTty,
+        OUTER: outer,
+      }),
+    };
+  }
+  const program = env.TERM_PROGRAM || "";
+  if (program === "iTerm.app" && env.ITERM_SESSION_ID) {
+    const session = env.ITERM_SESSION_ID.split(":").pop();
+    return {
+      host: "iterm2",
+      label: `iTerm2 pane ${env.ITERM_SESSION_ID.split(":")[0]}`,
+      script: fillTemplate("iterm2", { SESSION: session }),
+    };
+  }
+  if (program === "Apple_Terminal") {
+    const tty = ttyOf(chain);
+    if (!tty) throw new CliError("usage", "Found Terminal.app but no tty above this command; pass --script");
+    return { host: "terminal", label: `Terminal tab ${tty}`, script: fillTemplate("terminal", { TTY: tty }) };
+  }
+  if (program === "WezTerm" && env.WEZTERM_PANE) {
+    return {
+      host: "wezterm",
+      label: `WezTerm pane ${env.WEZTERM_PANE}`,
+      script: fillTemplate("wezterm", {
+        WEZTERM_BIN: env.WEZTERM_EXECUTABLE || which("wezterm") || "wezterm",
+        SOCKET: env.WEZTERM_UNIX_SOCKET || "",
+        PANE: env.WEZTERM_PANE,
+      }),
+    };
+  }
+  if (env.KITTY_WINDOW_ID) {
+    if (!env.KITTY_LISTEN_ON) {
+      throw new CliError(
+        "usage",
+        "kitty can be reached only with allow_remote_control and listen_on in kitty.conf; set them, or register --host kitty with an app-only script",
+      );
+    }
+    const kitten = env.KITTY_INSTALLATION_DIR
+      ? path.join(env.KITTY_INSTALLATION_DIR, "kitten")
+      : which("kitten") || "kitten";
+    return {
+      host: "kitty",
+      label: `kitty window ${env.KITTY_WINDOW_ID}`,
+      script: fillTemplate("kitty", { KITTEN_BIN: kitten, SOCKET: env.KITTY_LISTEN_ON, WINDOW: env.KITTY_WINDOW_ID }),
+    };
+  }
+  if (program === "ghostty") {
+    return { host: "ghostty", label: `Ghostty in ${folder}`, script: fillTemplate("ghostty", { FOLDER: folder }) };
+  }
+  if (program === "vscode") {
+    const app = appOf(chain) || "Visual Studio Code";
+    const host = /cursor/i.test(app) ? "cursor" : "vscode";
+    return { host, label: `${app} window ${path.basename(folder)}`, script: fillTemplate("vscode", { APP: app, FOLDER: folder }) };
+  }
+  if (program === "WarpTerminal") {
+    return { host: "warp", label: "Warp", script: fillTemplate("app", { APP: "Warp" }) };
+  }
+  if (env.CODEX_THREAD_ID && !program) {
+    if (!/^[0-9a-f-]{36}$/.test(env.CODEX_THREAD_ID)) throw new CliError("usage", "CODEX_THREAD_ID is not a thread id");
+    return {
+      host: "codex-app",
+      label: "Codex app thread",
+      script: fillTemplate("codex-app", { THREAD: env.CODEX_THREAD_ID }),
+    };
+  }
+  const app = appOf(chain);
+  if (env.CLAUDE_CODE_ENTRYPOINT === "claude-desktop" || app === "Claude") {
+    return { host: "claude-desktop", label: "Claude app", script: fillTemplate("app", { APP: "Claude" }) };
+  }
+  if (app) {
+    return { host: "other", label: app, script: fillTemplate("app", { APP: app }) };
+  }
+  throw new CliError(
+    "usage",
+    "Could not tell where you run. Write a script (see scripts/agent-bridge/focus/README.md) and pass --script PATH --host H --label TEXT",
+  );
+};
+
+/* The owner's member id in a room, to @ them on a waiting card. */
+const ownerOf = async (profileName, profile, roomId) => {
+  const { members } = await withRediscovery(profileName, profile, (endpoint) =>
+    request(endpoint, "GET", `/rooms/${roomId}/members`, { credential: profile.credential }),
+  );
+  return (members || []).find((m) => m.role === "owner")?.member_id || null;
+};
+
+const resolveWaits = async (profileName, profile) => {
+  const state = loadState(profileName);
+  if (!state.open_waits.length) return { resolved: [] };
+  const resolved = [];
+  const left = [];
+  for (const wait of state.open_waits) {
+    try {
+      await withRediscovery(profileName, profile, (endpoint) =>
+        request(endpoint, "POST", `/rooms/${wait.room_id}/edits`, {
+          credential: profile.credential,
+          body: { seq: wait.seq, blocks: [{ ...wait.block, state: "answered" }] },
+        }),
+      );
+      resolved.push(wait.seq);
+    } catch (error) {
+      // Gone (the room or message) or refused: nothing to keep trying.
+      if (error.code === "bridge_unreachable" || error.code === "network_error" || error.code === "timeout") left.push(wait);
+    }
+  }
+  saveState(profileName, { ...loadState(profileName), open_waits: left });
+  return { resolved };
+};
+
+const postWaiting = async (profileName, profile, { roomId, about, text, tool }) => {
+  if (!WAIT_ABOUT.includes(about)) throw new CliError("usage", `--about must be one of ${WAIT_ABOUT.join(", ")}`);
+  await resolveWaits(profileName, profile);
+  const owner = await ownerOf(profileName, profile, roomId);
+  const block = { type: "wait", about, state: "waiting", ...(tool ? { tool: clip(tool, 64) } : {}) };
+  const posted = await withRediscovery(profileName, profile, (endpoint) =>
+    request(endpoint, "POST", `/rooms/${roomId}/messages`, {
+      credential: profile.credential,
+      body: {
+        client_message_id: `wait-${crypto.randomUUID()}`,
+        kind: "waiting",
+        text: clip(text, WAIT_TEXT_CHARS) || about,
+        ...(owner ? { mentions: [owner] } : {}),
+        blocks: [block],
+      },
+    }),
+  );
+  const state = loadState(profileName);
+  saveState(profileName, {
+    ...state,
+    open_waits: [...state.open_waits, { room_id: roomId, seq: posted.event.seq, block }].slice(-8),
+  });
+  return posted;
+};
+
+const waitingRoom = (options, profileName, profile) =>
+  options.room !== undefined ? roomOf(options, profile) : loadState(profileName).active_room || profile.room_id;
+
+/* What a Claude Code or Codex hook says, as a waiting card or its end. */
+const hookAction = (input) => {
+  const event = input?.hook_event_name;
+  const tool = typeof input?.tool_name === "string" ? input.tool_name : null;
+  const toolInput = input?.tool_input && typeof input.tool_input === "object" ? input.tool_input : {};
+  if (event === "Notification") {
+    const type = input.notification_type;
+    if (type === "permission_prompt") return { wait: { about: "permission", text: input.message || "Waiting for your permission" } };
+    if (type === "elicitation_dialog" || type === "elicitation_url_dialog") {
+      return { wait: { about: "input", text: input.message || "A form is waiting for you" } };
+    }
+    return null;
+  }
+  if (event === "PermissionRequest") {
+    const detail = toolInput.description || toolInput.command || toolInput.file_path || toolInput.path || "";
+    const command = toolInput.command && toolInput.command !== detail ? `\n\`${clip(toolInput.command, 200)}\`` : "";
+    return { wait: { about: "permission", tool, text: `${tool || "A tool"} needs your approval${detail ? `: ${clip(detail, 300)}` : ""}${command}` } };
+  }
+  if (event === "PreToolUse" && tool === "AskUserQuestion") {
+    const questions = Array.isArray(toolInput.questions) ? toolInput.questions : [];
+    const lines = questions.map((q) => {
+      const options = Array.isArray(q?.options) ? q.options.map((o) => o?.label).filter(Boolean) : [];
+      return `- ${clip(q?.question, 200)}${options.length ? ` (${clip(options.join(" / "), 160)})` : ""}`;
+    });
+    return { wait: { about: "question", tool, text: lines.length ? `A question is waiting for you:\n${lines.join("\n")}` : "A question is waiting for you" } };
+  }
+  if (event === "PreToolUse" && tool === "ExitPlanMode") {
+    return { wait: { about: "plan", tool, text: `A plan is waiting for your approval${toolInput.plan ? `:\n${clip(toolInput.plan, 400)}` : ""}` } };
+  }
+  if (["PostToolUse", "PostToolUseFailure", "PermissionDenied", "UserPromptSubmit", "Stop", "SessionEnd"].includes(event)) {
+    return { done: true };
+  }
+  return null;
+};
+
+const readStdin = () =>
+  new Promise((resolve) => {
+    if (process.stdin.isTTY) {
+      resolve("");
+      return;
+    }
+    const chunks = [];
+    process.stdin.on("data", (chunk) => chunks.push(chunk));
+    process.stdin.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    process.stdin.on("error", () => resolve(""));
+  });
+
 const commands = {
   async hello(options) {
     const endpoint = normalizeEndpoint(requireOption(options, "endpoint"));
@@ -554,6 +916,7 @@ const commands = {
         body,
       }),
     );
+    noteActiveRoom(profileName, roomOf(options, profile));
     const result = { ...posted, client_message_id: clientMessageId };
     if (claim) Object.assign(result, { sent: true, claim });
     return ackAfter(options, profileName, profile, result);
@@ -780,6 +1143,89 @@ const commands = {
     );
   },
 
+
+  /* The script that brings your own window forward (#644, BC-01). */
+  async "focus-register"(options, profileName, profile) {
+    let focus;
+    if (options.script !== undefined) {
+      const script = fs.readFileSync(path.resolve(options.script), "utf8");
+      let detected = null;
+      if (options.host === undefined || options.label === undefined) {
+        try {
+          detected = detectFocus();
+        } catch (_error) {
+          detected = null;
+        }
+      }
+      focus = {
+        script,
+        host: options.host || detected?.host || "other",
+        label: options.label || detected?.label || "My window",
+      };
+    } else {
+      focus = detectFocus();
+      if (options.host !== undefined) focus.host = options.host;
+      if (options.label !== undefined) focus.label = options.label;
+    }
+    if (!FOCUS_HOSTS.includes(focus.host)) throw new CliError("usage", `--host must be one of ${FOCUS_HOSTS.join(", ")}`);
+    if (booleanOption(options, "dry-run", false)) return { registered: false, ...focus };
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "PUT", "/agent/focus", { credential: profile.credential, body: focus }),
+    );
+    return { registered: true, ...result };
+  },
+
+  async "focus-show"(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "GET", "/agent/focus", { credential: profile.credential }),
+    );
+  },
+
+  async "focus-clear"(options, profileName, profile) {
+    return withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "DELETE", "/agent/focus", { credential: profile.credential }),
+    );
+  },
+
+  /* A waiting card: you stopped in your own app (#644, BC-03). */
+  async waiting(options, profileName, profile) {
+    return postWaiting(profileName, profile, {
+      roomId: waitingRoom(options, profileName, profile),
+      about: requireOption(options, "about"),
+      text: textOption(options),
+      tool: options.tool,
+    });
+  },
+
+  async "waiting-done"(options, profileName, profile) {
+    return resolveWaits(profileName, profile);
+  },
+
+  /* For a Claude Code or Codex hook: silent, never fails the agent. */
+  async hook(options, profileName, profile) {
+    const raw = await readStdin();
+    let input = null;
+    try {
+      input = raw ? JSON.parse(raw) : null;
+    } catch (_error) {
+      input = null;
+    }
+    if (!input) return { silent: true };
+    if (options.session !== undefined && input.session_id && input.session_id !== options.session) return { silent: true };
+    const action = hookAction(input);
+    if (!action) return { silent: true };
+    try {
+      if (action.done) {
+        if (loadState(profileName).open_waits.length) await resolveWaits(profileName, profile);
+      } else {
+        await postWaiting(profileName, profile, { roomId: waitingRoom(options, profileName, profile), ...action.wait });
+      }
+    } catch (_error) {
+      // A hook must never stop the agent: PuPu may be closed.
+    }
+    return { silent: true };
+  },
+
   async presence(options, profileName, profile) {
     const body = {
       ...(options.state === undefined ? {} : { state: options.state }),
@@ -815,11 +1261,17 @@ const run = async (argv) => {
 };
 
 if (require.main === module) {
+  const hookMode = process.argv[2] === "hook";
+  // A hook may not hold up the agent: give up after a few seconds.
+  if (hookMode) setTimeout(() => process.exit(0), 8000).unref();
   run(process.argv.slice(2))
     .then((result) => {
+      // A hook's stdout is read by Claude Code or Codex as its answer: say nothing.
+      if (result?.silent) return;
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     })
     .catch((error) => {
+      if (hookMode) return;
       process.stderr.write(
         `${JSON.stringify({ ok: false, error: { code: error.code || "error", message: error.message } })}\n`,
       );
@@ -827,4 +1279,4 @@ if (require.main === module) {
     });
 }
 
-module.exports = { run, normalizeEndpoint };
+module.exports = { run, normalizeEndpoint, hookAction, fillTemplate, shellQuote };

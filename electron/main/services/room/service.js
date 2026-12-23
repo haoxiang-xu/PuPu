@@ -9,6 +9,7 @@
 const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
 const { createWakeService } = require("./wake_service");
+const { createFocusService } = require("./focus_service");
 const { SKILL_VERSION, WAKE_RULES } = require("./agent_skill");
 const { RoomError, invalid } = require("./errors");
 const v = require("./validate");
@@ -33,7 +34,7 @@ const unavailable = (cause) =>
     503,
   );
 
-const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wakeDeps } = {}) => {
+const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wakeDeps, focusDeps } = {}) => {
   if (!app || !fs || !path || !sqlite || !http) {
     throw new Error("createRoomService: missing dependencies");
   }
@@ -41,7 +42,20 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
   let store = null;
   let bridge = null;
   let waker = null;
+  let focuser = null;
   let initError = null;
+
+  /* Runs an agent's approved focus script (#644). Made on first use: most
+     sessions never jump. */
+  const focusService = () => {
+    if (!focuser) {
+      focuser = createFocusService({
+        dir: path.join(app.getPath("userData"), DISCOVERY_DIR, "focus"),
+        ...(focusDeps || {}),
+      });
+    }
+    return focuser;
+  };
 
   const discoveryPath = () =>
     path.join(app.getPath("userData"), DISCOVERY_DIR, DISCOVERY_FILE);
@@ -362,6 +376,38 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
     mergeAgents: (payload) => {
       const p = envelope(payload, ["keep_agent_id", "drop_agent_id"], ["keep_agent_id", "drop_agent_id"]);
       return { agent: requireStore().mergeAgents(p.keep_agent_id, p.drop_agent_id) };
+    },
+    /* An agent's focus script, for the owner to read (#644, BC-02). */
+    getAgentFocus: (payload) => {
+      const p = envelope(payload, ["agent_id"], ["agent_id"]);
+      return { focus: requireStore().getFocusScript(p.agent_id) };
+    },
+    /* Bring the agent's own window forward. Runs only the script whose
+       hash the owner approved; approve: true approves the hash the owner
+       was shown (sha256) and runs it. A script that changed in between is
+       refused with focus_changed, so what runs is what was read. */
+    runAgentFocus: async (payload) => {
+      const p = envelope(payload, ["agent_id", "sha256", "approve"], ["agent_id", "sha256"]);
+      if (p.approve !== undefined && typeof p.approve !== "boolean") {
+        throw invalid("invalid_field", "approve must be a boolean");
+      }
+      const s = requireStore();
+      let focus = s.getFocusScript(p.agent_id);
+      if (!focus) throw new RoomError("no_focus", "This agent has registered no focus script", 404);
+      if (p.sha256 !== focus.sha256) {
+        throw new RoomError("focus_changed", "The agent changed its focus script; read it again", 409);
+      }
+      if (p.approve === true) focus = s.approveFocusScript(p.agent_id, p.sha256);
+      if (!focus.approved) {
+        throw new RoomError("focus_needs_approval", "Read and approve this focus script before it runs", 409);
+      }
+      const run = await focusService().run(p.agent_id, { script: focus.script, sha256: focus.sha256 });
+      try {
+        s.noteFocusRun(p.agent_id, run);
+      } catch (_error) {
+        // The note is a display aid; the jump already happened.
+      }
+      return { run, focus: s.getFocusScript(p.agent_id, { withScript: false }) };
     },
     revokeMemberAccess: (payload) => {
       const p = envelope(payload, ["room_id", "member_id"], ["room_id", "member_id"]);

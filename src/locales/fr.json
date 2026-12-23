@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "Question",
       "handoff": "Passation",
-      "status": "Démarrage"
+      "status": "Démarrage",
+      "waiting": "En attente"
     },
     "composer": {
       "placeholder": "Écrire au salon… tapez @ pour mentionner",
@@ -3110,6 +3111,29 @@
       "empty": "Pas encore de réponse",
       "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
       "close": "Fermer le fil"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Attend votre accord dans son app",
+        "question": "Attend votre réponse dans son app",
+        "plan": "Un plan attend votre accord dans son app",
+        "input": "Attend votre saisie dans son app"
+      },
+      "answered": "Traité",
+      "jump": "Aller à sa fenêtre",
+      "result": {
+        "app": "Seule l'app est passée au premier plan, pas la fenêtre exacte",
+        "not_found": "Cette fenêtre n'existe plus. Demandez à l'agent d'enregistrer à nouveau sa fenêtre",
+        "failed": "Impossible d'aller à la fenêtre",
+        "busy": "Déjà en cours"
+      },
+      "no_focus": "Cet agent n'a pas encore enregistré de moyen d'aller à sa fenêtre"
+    },
+    "focus": {
+      "review_title": "Lancer le script de saut de cet agent ?",
+      "review_body": "{name} a enregistré ce script pour mettre sa fenêtre au premier plan. PuPu le lance sur cet ordinateur chaque fois que vous appuyez sur Aller. Lisez-le d’abord et approuvez-le seulement s’il ne fait rien d’autre.",
+      "review_changed": "Le script a changé depuis son dernier lancement.",
+      "approve": "Faire confiance et y aller"
     }
   },
   "emoji": {

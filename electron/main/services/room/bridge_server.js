@@ -56,6 +56,11 @@ const CAPABILITIES = Object.freeze([
   /* #601: an account registers how PuPu may wake it (PUT /agent/wake);
      PuPu does so only when an @ of it finds no long poll of its open. */
   "wake",
+  /* #644: a message of kind "waiting" (one wait block) says the agent
+     stopped in its own app; an account registers the script that brings
+     that app's window forward (PUT /agent/focus), run only by the owner. */
+  "waiting",
+  "focus",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "delete"]);
 /* A waiter re-polls at once after each answer; this long after its last
@@ -464,6 +469,19 @@ const createAgentBridgeServer = ({
       parseQuery(url, []);
       const body = await readBody(req);
       return { wake: store.setWakeRecipe(actor.agent_id, body) };
+    }
+
+    /* The script PuPu runs to bring this account's own window forward
+       (#644, BC-01). PUT sets it (closed body), GET shows it with whether
+       the owner approved this content, DELETE removes it. Accounts only.
+       Nothing here runs it: only the owner, from PuPu's window. */
+    if (route === "/agent/focus" && ["GET", "PUT", "DELETE"].includes(method)) {
+      if (!actor.agent_id) throw forbidden("no_account", "This credential has no agent account");
+      parseQuery(url, []);
+      if (method === "GET") return { focus: store.getFocusScript(actor.agent_id) };
+      if (method === "DELETE") return store.clearFocusScript(actor.agent_id);
+      const body = await readBody(req);
+      return { focus: store.setFocusScript(actor.agent_id, body) };
     }
 
     /* One long poll over all the agent's rooms. `after` is room_id:seq,...

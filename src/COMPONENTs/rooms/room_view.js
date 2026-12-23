@@ -69,6 +69,7 @@ import {
 } from "./room_quote";
 import { MessageActionMenu } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
+import { WaitingCard } from "./room_waiting";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -139,7 +140,9 @@ const SystemLine = memo(({ item }) => {
 
 const KindTag = ({ kind }) => {
   const { t } = useTranslation();
-  if (!kind || kind === "message") return null;
+  /* A waiting card says what it waits on and whether it was answered, so a
+     header tag would only repeat it, and say "Waiting" after the answer (#644). */
+  if (!kind || kind === "message" || kind === "waiting") return null;
   const tone = kind === "handoff" || kind === "status" ? "busy" : kind === "question" ? "wait" : null;
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
@@ -421,6 +424,8 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
         <QuoteCards item={item} reacting={reacting} />
         {item.kind === "status" ? (
           <StatusText item={item} />
+        ) : item.kind === "waiting" ? (
+          <WaitingCard item={item} />
         ) : (
           <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
         )}

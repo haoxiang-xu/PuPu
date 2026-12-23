@@ -2948,7 +2948,8 @@
     "kind": {
       "question": "Pergunta",
       "handoff": "Passagem",
-      "status": "Início"
+      "status": "Início",
+      "waiting": "Aguardando"
     },
     "composer": {
       "placeholder": "Escreva para a sala… digite @ para mencionar",
@@ -3101,6 +3102,29 @@
       "add": "Citar",
       "add_part": "Citar isto",
       "limit": "Uma mensagem pode citar no máximo {count} mensagens"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Aguarda sua aprovação no app dele",
+        "question": "Aguarda sua resposta no app dele",
+        "plan": "Um plano aguarda sua aprovação no app dele",
+        "input": "Aguarda sua entrada no app dele"
+      },
+      "answered": "Resolvido",
+      "jump": "Ir para a janela",
+      "result": {
+        "app": "Só o app veio para frente, não a janela exata",
+        "not_found": "Essa janela não existe mais. Peça ao agente para registrar a janela de novo",
+        "failed": "Não foi possível ir para a janela",
+        "busy": "Já indo"
+      },
+      "no_focus": "Este agente ainda não registrou como ir para a janela dele"
+    },
+    "focus": {
+      "review_title": "Executar o script de salto deste agente?",
+      "review_body": "{name} registrou este script para trazer a janela dele para frente. O PuPu o executa neste computador toda vez que você clica em Ir. Leia primeiro e aprove só se ele não fizer mais nada.",
+      "review_changed": "O script mudou desde a última execução.",
+      "approve": "Confiar e ir"
     }
   },
   "emoji": {

@@ -174,8 +174,14 @@ const oneOf = (value, name, values) => {
    that the sender updates in place by editing the message. CLOSED, like the
    message itself: an unknown block type or field is rejected here, so the
    renderer only ever draws what it understands. */
-const BLOCK_TYPES = Object.freeze(["progress", "checklist"]);
+const BLOCK_TYPES = Object.freeze(["progress", "checklist", "wait"]);
 const CHECK_STATES = Object.freeze(["todo", "doing", "done", "failed", "skipped"]);
+/* What a "waiting" message waits on in the agent's own app (#644, BC-03),
+   and whether it still does. Only a message of kind "waiting" carries one,
+   and the store checks that. */
+const WAIT_ABOUT = Object.freeze(["permission", "question", "plan", "input"]);
+const WAIT_STATES = Object.freeze(["waiting", "answered"]);
+const WAIT_TOOL_CHARS = 64;
 
 const label = (value, name) =>
   value === undefined ? undefined : text(value, name, { maxChars: LIMITS.BLOCK_LABEL_CHARS });
@@ -190,6 +196,16 @@ const messageBlock = (block, name) => {
     const out = { type: "progress", done, total };
     const l = label(block.label, `${name}.label`);
     if (l !== undefined) out.label = l;
+    return out;
+  }
+  if (block.type === "wait") {
+    closedObject(block, name, ["type", "about", "state", "tool"], ["type", "about", "state"]);
+    const out = {
+      type: "wait",
+      about: oneOf(block.about, `${name}.about`, WAIT_ABOUT),
+      state: oneOf(block.state, `${name}.state`, WAIT_STATES),
+    };
+    if (block.tool !== undefined) out.tool = text(block.tool, `${name}.tool`, { maxChars: WAIT_TOOL_CHARS }).trim();
     return out;
   }
   closedObject(block, name, ["type", "title", "items"], ["type", "items"]);
@@ -294,9 +310,53 @@ const attachmentIds = (value) => {
   return ids;
 };
 
+/* An agent's focus script (#644, BC-01): what PuPu runs, after the owner
+   approved exactly this content, to bring the agent's own window forward.
+   CLOSED. The script is a whole executable file: it must start with a
+   "#!/" line naming its interpreter, holds no NUL and stays small; host
+   and label are what the owner reads, never run. */
+const FOCUS_HOSTS = Object.freeze([
+  "terminal",
+  "iterm2",
+  "tmux",
+  "wezterm",
+  "kitty",
+  "ghostty",
+  "vscode",
+  "cursor",
+  "codex-app",
+  "claude-desktop",
+  "warp",
+  "other",
+]);
+const FOCUS_SCRIPT_BYTES = 16 * 1024;
+const FOCUS_LABEL_CHARS = 80;
+
+const focusRegistration = (input) => {
+  closedObject(input, "focus", ["script", "host", "label"], ["script", "host", "label"]);
+  const host = oneOf(input.host, "host", FOCUS_HOSTS);
+  const label = text(input.label, "label", { maxChars: FOCUS_LABEL_CHARS }).trim();
+  if (typeof input.script !== "string") throw invalid("invalid_field", "script must be a string");
+  const script = input.script;
+  if (utf8Bytes(script) > FOCUS_SCRIPT_BYTES) {
+    throw invalid("payload_too_large", `script exceeds ${FOCUS_SCRIPT_BYTES} bytes`);
+  }
+  if (script.includes("\0")) throw invalid("invalid_field", "script contains NUL");
+  const firstLine = script.split("\n", 1)[0];
+  if (!/^#!\/[^\s]+( [^\r]*)?$/.test(firstLine)) {
+    throw invalid("invalid_field", "script must start with a #!/ line naming its interpreter by absolute path");
+  }
+  return { script, host, label };
+};
+
 module.exports = {
   BLOCK_TYPES,
   CHECK_STATES,
+  WAIT_ABOUT,
+  WAIT_STATES,
+  FOCUS_HOSTS,
+  FOCUS_SCRIPT_BYTES,
+  focusRegistration,
   messageBlocks,
   LIMITS,
   isPlainObject,

@@ -291,7 +291,10 @@ describeIfSqlite("room IPC against the real service", () => {
       "## 0. Ask in the room, not in your session",
       "do not\nrely on an answer there",
       "post it in\n  the room that asked for the work, @ the owner",
-      "first post in the room, @ the owner, what\n  is waiting",
+      // v20 (#644): a prompt in the agent's own app shows as a waiting card.
+      "the room must\n  show a waiting card",
+      "## 8. Waiting in your own app, and the owner's Jump",
+      "focus-register --profile P --dry-run true",
       // v5: who is on it is a reaction, not a line under the message.
       "TAKING IT ON GETS 🛠️.",
       "react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
