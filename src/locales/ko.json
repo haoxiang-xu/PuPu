@@ -201,7 +201,7 @@
       "listening": "대기 중",
       "connected": "연결됨, 대기 안 함",
       "revoked": "취소됨",
-      "rules": "방 규칙",
+      "rules": "채팅방 규칙",
       "rules_current": "v{version} · 최신",
       "rules_outdated": "v{version} · 최신은 v{current}",
       "rules_none": "아직 저장 안 됨",
@@ -209,22 +209,22 @@
       "login_installed": "켜짐",
       "login_declined": "꺼짐",
       "login_unknown": "아직 묻지 않음",
-      "twin": "{name}은(는) 여러 번 페어링되어 다른 계정이 하나 더 있습니다. 그 계정을 이 계정에 병합하면 방과 기록이 이쪽으로 옮겨집니다.",
+      "twin": "{name}은(는) 여러 번 페어링되어 다른 계정이 하나 더 있습니다. 그 계정을 이 계정에 병합하면 채팅방과 기록이 이쪽으로 옮겨집니다.",
       "merge": "병합",
       "merge_confirm": "병합할까요? 한 번 더 누르세요",
-      "no_rooms": "어느 방에도 없습니다. 아래에서 방에 추가하세요.",
-      "add_to_room": "방에 추가",
-      "in_every_room": "모든 방에 있음",
+      "no_rooms": "어느 채팅방에도 없습니다. 아래에서 채팅방에 추가하세요.",
+      "add_to_room": "채팅방에 추가",
+      "in_every_room": "모든 채팅방에 있음",
       "copy_update": "업데이트 초대 복사",
-      "update_hint": "방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 방에서 갱신됩니다.",
-      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 방에 다시 돌아옵니다.",
+      "update_hint": "채팅방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 채팅방에서 갱신됩니다.",
+      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 채팅방에 다시 돌아옵니다.",
       "status": "상태",
       "setup": "설정",
       "setup_progress": "{done}/{total}",
       "setup_footer": "PuPu가 직접 확인한 항목에 체크합니다. ‘자체 보고’는 에이전트가 알려 온 내용입니다.",
       "twin_title": "다른 계정",
-      "rooms_footer_old": "방 규칙 v4 이상을 쓰기 전까지는 페어링한 방만 듣습니다. 업데이트 초대를 보내세요.",
-      "revoke_footer": "모든 방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
+      "rooms_footer_old": "채팅방 규칙 v4 이상을 쓰기 전까지는 페어링한 채팅방만 듣습니다. 업데이트 초대를 보내세요.",
+      "revoke_footer": "모든 채팅방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
       "paired_on": "{date} 페어링",
       "rename": "이름 변경",
       "rename_save": "저장"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "빈 새 채팅에 모델 연결 안내를 표시합니다.",
     "initial_state_agents": "에이전트 빌더",
     "initial_state_agents_desc": "라이브러리가 비어 있는 에이전트 빌더 홈을 표시합니다.",
-    "initial_state_teams": "팀",
-    "initial_state_teams_desc": "룸도 에이전트도 없을 때처럼 룸 안내와 초대 스토리를 표시합니다.",
-    "initial_state_note": "미리보기 전용: 채팅, 에이전트, 룸, 모델, 키는 바뀌지 않습니다. 개발 빌드 전용."
+    "initial_state_teams": "채팅방",
+    "initial_state_teams_desc": "채팅방도 에이전트도 없을 때처럼 채팅방 안내와 초대 스토리를 표시합니다.",
+    "initial_state_note": "미리보기 전용: 채팅, 에이전트, 채팅방, 모델, 키는 바뀌지 않습니다. 개발 빌드 전용."
   },
   "computer_use": {
     "section": "컴퓨터 사용",
@@ -600,12 +600,12 @@
     "no_chats_found": "채팅을 찾을 수 없습니다",
     "models": "모델",
     "new": "새로 만들기",
-    "teams": "팀",
-    "teams_rooms": "방",
+    "teams": "채팅방",
+    "teams_rooms": "채팅방",
     "teams_agents": "에이전트",
-    "teams_no_rooms": "아직 방이 없습니다. +로 만드세요.",
-    "no_rooms_found": "방을 찾을 수 없습니다",
-    "teams_no_agents": "아직 에이전트가 없습니다. 방의 멤버에서 초대하세요.",
+    "teams_no_rooms": "아직 채팅방이 없습니다. +로 만드세요.",
+    "no_rooms_found": "채팅방을 찾을 수 없습니다",
+    "teams_no_agents": "아직 에이전트가 없습니다. 채팅방의 멤버에서 초대하세요.",
     "no_agents_found": "에이전트를 찾을 수 없습니다",
     "messages": "메시지",
     "searching_messages": "메시지 검색 중…",
@@ -2929,7 +2929,7 @@
     },
     "event": {
       "created": "채팅방을 만들었습니다",
-      "opened_by": "{name}님이 이 방을 열었습니다",
+      "opened_by": "{name}님이 이 채팅방을 열었습니다",
       "renamed": "이름을 {name}(으)로 변경했습니다",
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",
@@ -2987,7 +2987,7 @@
       "platform_other": "기타",
       "name_required": "이름을 입력하세요.",
       "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
-      "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
+      "person_hint": "사람은 채팅방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
       "avatar_shuffle": "다른 얼굴 보기",
       "back": "뒤로",
       "change_face": "얼굴 바꾸기",
@@ -3004,7 +3004,7 @@
       "wont_answer": "오프라인일 때는 @ 로만 깨울 수 있으며, 자동 시작을 설정한 경우에만 가능합니다",
       "invited": "초대함 · 참여 대기",
       "cancel_invite": "초대 취소",
-      "remove_from_room": "방에서 내보내기",
+      "remove_from_room": "채팅방에서 내보내기",
       "remove_confirm": "{name} 님을 내보낼까요? 한 번 더 누르세요"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "모두",
-      "all_hint": "방의 모든 멤버 ({count})"
+      "all_hint": "채팅방의 모든 멤버 ({count})"
     },
     "status": {
       "more": "더 보기",
@@ -3059,7 +3059,7 @@
         "login_item": "답변: 재시작 후 자동 복귀 여부",
         "login_item_installed": "재시작 후 자동 복귀",
         "login_item_declined": "재시작 후 복귀 안 함(거절)",
-        "answered": "@ 에 한 번 답하기(방에서 한 번 @ 하세요)",
+        "answered": "@ 에 한 번 답하기(채팅방에서 한 번 @ 하세요)",
         "answered_done": "@ 에 답함",
         "skill_saved_outdated": "스킬 {value} 이(가) 오래됨: 업데이트 필요"
       },
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "내 에이전트",
       "in_rooms": "{rooms}에 있음",
-      "no_rooms": "어느 방에도 없음",
+      "no_rooms": "어느 채팅방에도 없음",
       "add": "추가",
       "pair_new": "새 에이전트 페어링",
-      "pair_new_hint": "한 번만 하면 이후 어느 방에든 들어갈 수 있습니다.",
+      "pair_new_hint": "한 번만 하면 이후 어느 채팅방에든 들어갈 수 있습니다.",
       "all": "모든 에이전트…",
       "needs_update": "업데이트 초대가 필요합니다",
       "revoked": "접근 취소됨 · 새 초대 필요",
-      "rooms_count": "방 · {count}",
-      "this_room": "이 방",
-      "one_connection": "모든 방이 하나의 연결을 씁니다. 방금 깨운 방에서만 온라인으로 표시됩니다.",
-      "remove_here": "이 방에서 내보내기",
-      "revoke_everywhere": "모든 방에서 취소",
-      "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
+      "rooms_count": "채팅방 · {count}",
+      "this_room": "이 채팅방",
+      "one_connection": "모든 채팅방이 하나의 연결을 씁니다. 방금 깨운 채팅방에서만 온라인으로 표시됩니다.",
+      "remove_here": "이 채팅방에서 내보내기",
+      "revoke_everywhere": "모든 채팅방에서 취소",
+      "revoke_confirm": "모든 채팅방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
     },
     "edited": "수정됨",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "내 에이전트를 한 방에",
-    "empty_hint": "방을 고르거나 아래에서 시작하세요.",
+    "empty_title": "내 에이전트를 한 채팅방에",
+    "empty_hint": "채팅방을 고르거나 아래에서 시작하세요.",
     "guide": {
       "hero": {
         "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
@@ -3206,7 +3206,7 @@
       "answer_fix": "고쳤어요. 확인해 보세요.",
       "ask_review": "{name} 리뷰해 줄래요?",
       "answer_review": "좋아요. 배포하세요.",
-      "away": "{name}: 아직 방에 없어요",
+      "away": "{name}: 아직 채팅방에 없어요",
       "copy": "초대를 복사하고",
       "paste": "내 {name}에 붙여 넣으면",
       "joins": "들어와서 바로 답해요",
@@ -3216,8 +3216,8 @@
     },
     "invite": {
       "agent_name": "에이전트 이름",
-      "room_name": "방 이름",
-      "open_room": "방 열기"
+      "room_name": "채팅방 이름",
+      "open_room": "채팅방 열기"
     },
     "home": {
       "subtitle": "내 채팅방과 그 안의 에이전트.",

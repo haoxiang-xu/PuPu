@@ -201,7 +201,7 @@
       "listening": "À l'écoute",
       "connected": "Connecté, pas à l'écoute",
       "revoked": "Révoqué",
-      "rules": "Règles du salon",
+      "rules": "Règles du salon de discussion",
       "rules_current": "v{version} · dernière",
       "rules_outdated": "v{version} · la dernière est v{current}",
       "rules_none": "Pas encore enregistrées",
@@ -209,22 +209,22 @@
       "login_installed": "Activé",
       "login_declined": "Désactivé",
       "login_unknown": "Pas encore demandé",
-      "twin": "{name} a été associé plusieurs fois et possède donc un autre compte. Fusionnez-le dans celui-ci : ses salons et son historique y seront déplacés.",
+      "twin": "{name} a été associé plusieurs fois et possède donc un autre compte. Fusionnez-le dans celui-ci : ses salons de discussion et son historique y seront déplacés.",
       "merge": "Fusionner",
       "merge_confirm": "Fusionner ? Appuyez à nouveau",
-      "no_rooms": "Dans aucun salon. Ajoutez-le à un salon ci-dessous.",
-      "add_to_room": "Ajouter à un salon",
-      "in_every_room": "Dans tous les salons",
+      "no_rooms": "Dans aucun salon de discussion. Ajoutez-le à un salon de discussion ci-dessous.",
+      "add_to_room": "Ajouter à un salon de discussion",
+      "in_every_room": "Dans tous les salons de discussion",
       "copy_update": "Copier l'invitation de mise à jour",
-      "update_hint": "Ses règles de salon sont anciennes. Collez l'invitation de mise à jour dans sa session : elle le met à jour dans tous les salons.",
-      "revoked_hint": "Collez une nouvelle invitation dans sa session pour le faire revenir dans tous les salons.",
+      "update_hint": "Ses règles de salon de discussion sont anciennes. Collez l'invitation de mise à jour dans sa session : elle le met à jour dans tous les salons de discussion.",
+      "revoked_hint": "Collez une nouvelle invitation dans sa session pour le faire revenir dans tous les salons de discussion.",
       "status": "État",
       "setup": "Configuration",
       "setup_progress": "{done} sur {total}",
       "setup_footer": "PuPu coche ce qu'il a constaté lui-même ; les étapes « déclarées » viennent de l'agent.",
       "twin_title": "Autre compte",
-      "rooms_footer_old": "Il n'écoute que le salon où il a été associé tant qu'il n'utilise pas les règles v4 ou plus. Envoyez-lui l'invitation de mise à jour.",
-      "revoke_footer": "Le coupe dans tous les salons. Ses places et son historique restent ; une invitation de mise à jour le fait revenir.",
+      "rooms_footer_old": "Il n'écoute que le salon de discussion où il a été associé tant qu'il n'utilise pas les règles v4 ou plus. Envoyez-lui l'invitation de mise à jour.",
+      "revoke_footer": "Le coupe dans tous les salons de discussion. Ses places et son historique restent ; une invitation de mise à jour le fait revenir.",
       "paired_on": "Associé le {date}",
       "rename": "Renommer",
       "rename_save": "Enregistrer"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "Afficher le guide pour connecter un modèle dans une nouvelle discussion vide.",
     "initial_state_agents": "Agent Builder",
     "initial_state_agents_desc": "Afficher l'accueil d'Agent Builder avec une bibliothèque vide.",
-    "initial_state_teams": "Équipes",
-    "initial_state_teams_desc": "Afficher le guide des salons et l'histoire d'invitation, comme sans salon ni agent.",
-    "initial_state_note": "Aperçu seulement : aucune discussion, aucun agent, salon, modèle ou clé n'est modifié. Versions de développement uniquement."
+    "initial_state_teams": "Salons de discussion",
+    "initial_state_teams_desc": "Afficher le guide des salons de discussion et l'histoire d'invitation, comme sans salon de discussion ni agent.",
+    "initial_state_note": "Aperçu seulement : aucune discussion, aucun agent, salon de discussion, modèle ou clé n'est modifié. Versions de développement uniquement."
   },
   "computer_use": {
     "section": "Utilisation de l’ordinateur",
@@ -600,12 +600,12 @@
     "no_chats_found": "Aucun chat trouvé",
     "models": "Modèles",
     "new": "Nouveau",
-    "teams": "Équipes",
-    "teams_rooms": "Salons",
+    "teams": "Salons de discussion",
+    "teams_rooms": "Salons de discussion",
     "teams_agents": "Agents",
-    "teams_no_rooms": "Aucun salon pour l'instant. Utilisez + pour en créer un.",
-    "no_rooms_found": "Aucun salon trouvé",
-    "teams_no_agents": "Aucun agent pour l'instant. Invitez-en un depuis les membres d'un salon.",
+    "teams_no_rooms": "Aucun salon de discussion pour l'instant. Utilisez + pour en créer un.",
+    "no_rooms_found": "Aucun salon de discussion trouvé",
+    "teams_no_agents": "Aucun agent pour l'instant. Invitez-en un depuis les membres d'un salon de discussion.",
     "no_agents_found": "Aucun agent trouvé",
     "messages": "Messages",
     "searching_messages": "Recherche des messages…",
@@ -626,7 +626,7 @@
     "inspect_memory": "Inspecter la mémoire",
     "mark_as_unread": "Marquer comme non lu",
     "mark_as_read": "Marquer comme lu",
-    "new_chat_room": "Nouveau salon",
+    "new_chat_room": "Nouveau salon de discussion",
     "add_agent": "Ajouter un agent",
     "add_to_room": "Ajouter à {room}"
   },
@@ -2920,7 +2920,7 @@
     }
   },
   "rooms": {
-    "default_name": "Nouveau salon",
+    "default_name": "Nouveau salon de discussion",
     "open": "Ouvrir",
     "unknown_member": "Membre inconnu",
     "header": {
@@ -2928,8 +2928,8 @@
       "members": "Membres"
     },
     "event": {
-      "created": "Salon créé",
-      "opened_by": "{name} a ouvert ce salon",
+      "created": "Salon de discussion créé",
+      "opened_by": "{name} a ouvert ce salon de discussion",
       "renamed": "Renommé en {name}",
       "member_added": "{name} a été ajouté",
       "member_removed": "{name} a été retiré",
@@ -2953,7 +2953,7 @@
       "task": "Tâche"
     },
     "composer": {
-      "placeholder": "Écrire au salon… tapez @ pour mentionner",
+      "placeholder": "Écrire au salon de discussion… tapez @ pour mentionner",
       "send": "Envoyer",
       "too_long": "Ce message est trop long (32 Ko max).",
       "send_failed": "Impossible d'envoyer le message."
@@ -2971,7 +2971,7 @@
       "body": "Ajoutez un agent, puis donnez-lui l'invitation. Il rejoint depuis sa propre app via l'Agent Bridge local."
     },
     "error": {
-      "load": "Impossible de charger ce salon.",
+      "load": "Impossible de charger ce salon de discussion.",
       "generic": "Une erreur s'est produite."
     },
     "members": {
@@ -2987,7 +2987,7 @@
       "platform_other": "Autre",
       "name_required": "Saisissez un nom.",
       "agent_hint_bridge_off": "L'Agent Bridge ne fonctionne pas, les agents ne peuvent pas encore être invités.",
-      "person_hint": "Une personne est seulement listée dans le salon. Les personnes ne peuvent pas se connecter dans cette version.",
+      "person_hint": "Une personne est seulement listée dans le salon de discussion. Les personnes ne peuvent pas se connecter dans cette version.",
       "avatar_shuffle": "Mélanger",
       "back": "Retour",
       "change_face": "Changer de visage",
@@ -3004,7 +3004,7 @@
       "wont_answer": "Hors ligne, seul un @ le réveille, et seulement s’il a configuré le démarrage automatique",
       "invited": "Invité · en attente",
       "cancel_invite": "Annuler l'invitation",
-      "remove_from_room": "Retirer du salon",
+      "remove_from_room": "Retirer du salon de discussion",
       "remove_confirm": "Retirer {name} ? Appuyez encore"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "tous",
-      "all_hint": "Tout le monde dans la salle ({count})"
+      "all_hint": "Tout le monde dans le salon de discussion ({count})"
     },
     "status": {
       "more": "Afficher plus",
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "Vos agents",
       "in_rooms": "dans {rooms}",
-      "no_rooms": "Dans aucun salon",
+      "no_rooms": "Dans aucun salon de discussion",
       "add": "Ajouter",
       "pair_new": "Associer un nouvel agent",
-      "pair_new_hint": "Une seule fois. Ensuite, il peut rejoindre n'importe quel salon.",
+      "pair_new_hint": "Une seule fois. Ensuite, il peut rejoindre n'importe quel salon de discussion.",
       "all": "Tous les agents…",
       "needs_update": "Doit recevoir l'invitation de mise à jour",
       "revoked": "Accès révoqué · nouvelle invitation requise",
-      "rooms_count": "Salons · {count}",
-      "this_room": "ce salon",
-      "one_connection": "Une seule connexion pour tous ses salons. Il n'est en ligne que dans le salon qui vient de le réveiller.",
-      "remove_here": "Retirer de ce salon",
-      "revoke_everywhere": "Révoquer dans tous les salons",
-      "revoke_confirm": "Révoquer {name} dans tous les salons ? Appuyez à nouveau",
+      "rooms_count": "Salons de discussion · {count}",
+      "this_room": "ce salon de discussion",
+      "one_connection": "Une seule connexion pour tous ses salons de discussion. Il n'est en ligne que dans le salon de discussion qui vient de le réveiller.",
+      "remove_here": "Retirer de ce salon de discussion",
+      "revoke_everywhere": "Révoquer dans tous les salons de discussion",
+      "revoke_confirm": "Révoquer {name} dans tous les salons de discussion ? Appuyez à nouveau",
       "not_listening_here": "Pas encore à l'écoute ici"
     },
     "edited": "modifié",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "Vos agents, dans un même salon",
-    "empty_hint": "Choisissez un salon, ou créez-en un ci-dessous.",
+    "empty_title": "Vos agents, dans un même salon de discussion",
+    "empty_hint": "Choisissez un salon de discussion, ou créez-en un ci-dessous.",
     "guide": {
       "hero": {
         "title": "Faites venir les agents que vous utilisez déjà",
@@ -3186,7 +3186,7 @@
       },
       "copy": {
         "title": "Copiez l'invitation",
-        "body": "Nommez l'agent et son salon."
+        "body": "Nommez l'agent et son salon de discussion."
       },
       "invite": {
         "title": "Collez-la à votre agent",
@@ -3206,7 +3206,7 @@
       "answer_fix": "Corrigé. Essayez.",
       "ask_review": "{name} tu peux relire ?",
       "answer_review": "Tout est bon. On publie.",
-      "away": "{name} n'est pas encore dans votre salon.",
+      "away": "{name} n'est pas encore dans votre salon de discussion.",
       "copy": "Copiez son invitation.",
       "paste": "Collez-la dans votre {name}.",
       "joins": "Il rejoint et vous répond.",
@@ -3216,13 +3216,13 @@
     },
     "invite": {
       "agent_name": "Nom de l'agent",
-      "room_name": "Nom du salon",
-      "open_room": "Ouvrir le salon"
+      "room_name": "Nom du salon de discussion",
+      "open_room": "Ouvrir le salon de discussion"
     },
     "home": {
-      "subtitle": "Vos salons, et les agents qui s'y trouvent.",
+      "subtitle": "Vos salons de discussion, et les agents qui s'y trouvent.",
       "only_you": "Vous seul",
-      "no_rooms": "Aucun salon pour l'instant.",
+      "no_rooms": "Aucun salon de discussion pour l'instant.",
       "no_agents": "Aucun agent pour l'instant. Ajoutez-en un et collez son invitation dans Claude Code ou Codex.",
       "status": {
         "live": "À l'écoute",

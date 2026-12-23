@@ -24,8 +24,8 @@ describe("Teams mode", () => {
   test("with no room open, Teams shows its hint and chat mode shows nothing", () => {
     const { unmount } = renderHost("teams");
     const empty = screen.getByTestId("teams-empty-state");
-    expect(empty).toHaveTextContent("Your agents, in one room");
-    expect(empty).toHaveTextContent("Pick a room, or start one below.");
+    expect(empty).toHaveTextContent("Your agents, in one Chat Room");
+    expect(empty).toHaveTextContent("Pick a Chat Room, or start one below.");
     /* The headline is the point of rooms: agents people already use, pulled
        in with a pasted invite. */
     expect(screen.getByTestId("teams-guide-hero")).toHaveTextContent("Bring in the agents you already use");
@@ -39,7 +39,7 @@ describe("Teams mode", () => {
     }
     const words = screen.getAllByTestId("teams-guide-words").map((w) => w.textContent);
     expect(words).toEqual([
-      "1Copy the inviteName the agent and its room.",
+      "1Copy the inviteName the agent and its Chat Room.",
       "2Paste it to your agentIt joins on its own.",
       "3@ itIt answers here.",
     ]);

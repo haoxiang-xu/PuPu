@@ -38,7 +38,7 @@ test("rooms with someone listening are lit, and show their unread and members", 
   expect(screen.getByTestId("teams-home-room-r_live")).toHaveTextContent("3");
   /* Nobody else in it: "Just you", the default name for a blank one. */
   expect(screen.getByTestId("teams-home-room-r_alone")).toHaveTextContent("Just you");
-  expect(screen.getByTestId("teams-home-room-r_alone")).toHaveTextContent("New chat room");
+  expect(screen.getByTestId("teams-home-room-r_alone")).toHaveTextContent("New Chat Room");
 });
 
 test("agents: listening ones lit and first, each with its client and a short status", () => {
@@ -66,7 +66,7 @@ test("a tile opens; the shelf actions make a room or add an agent", () => {
   expect(onOpenRoom).toHaveBeenCalledWith("r_quiet");
   fireEvent.keyDown(screen.getByTestId("teams-home-agent-a_on"), { key: "Enter" });
   expect(onOpenAgent).toHaveBeenCalledWith("a_on");
-  fireEvent.click(screen.getByText("New Chat Room"));
+  fireEvent.click(screen.getByRole("button", { name: "New Chat Room" }));
   fireEvent.click(screen.getByText("Add Agent"));
   expect(onNewRoom).toHaveBeenCalledTimes(1);
   expect(onAddAgent).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ test("a tile opens; the shelf actions make a room or add an agent", () => {
 
 test("an empty shelf says so in a line", () => {
   renderHome({ rooms: [], agents: AGENTS });
-  expect(screen.getByTestId("teams-home-rooms")).toHaveTextContent("No rooms yet.");
+  expect(screen.getByTestId("teams-home-rooms")).toHaveTextContent("No Chat Rooms yet.");
 });
 
 test("an agent reads as reachable when any of its seats is", () => {

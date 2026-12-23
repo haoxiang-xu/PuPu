@@ -281,7 +281,7 @@ describe("SideMenu", () => {
     const setAppMode = jest.fn();
     renderSideMenu({ appMode: "chat", setAppMode });
     fireEvent.click(
-      within(screen.getByTestId("side-menu-teams-entry")).getByRole("button", { name: "Teams" }),
+      within(screen.getByTestId("side-menu-teams-entry")).getByRole("button", { name: "Chat Rooms" }),
     );
     expect(setAppMode).toHaveBeenCalledWith("teams");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

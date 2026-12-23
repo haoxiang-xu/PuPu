@@ -145,7 +145,7 @@ describe("the Teams story", () => {
     try {
       render(tree("teams"));
       const guide = screen.getByTestId("teams-guide");
-      const measured = jest.spyOn(screen.getByText("Your agents, in one room", { selector: "[data-testid=teams-guide] > div" }), "getBoundingClientRect");
+      const measured = jest.spyOn(screen.getByText("Your agents, in one Chat Room", { selector: "[data-testid=teams-guide] > div" }), "getBoundingClientRect");
       const story = observed.filter(([node]) => node === guide).map(([, callback]) => callback);
       /* the guide's own column switch, and the story */
       expect(story).toHaveLength(2);

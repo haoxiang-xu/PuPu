@@ -201,7 +201,7 @@
       "listening": "Escuchando",
       "connected": "Conectado, sin escuchar",
       "revoked": "Revocado",
-      "rules": "Reglas de la sala",
+      "rules": "Reglas de la sala de chat",
       "rules_current": "v{version} · la última",
       "rules_outdated": "v{version} · la última es v{current}",
       "rules_none": "Aún sin guardar",
@@ -209,22 +209,22 @@
       "login_installed": "Activado",
       "login_declined": "Desactivado",
       "login_unknown": "Aún sin preguntar",
-      "twin": "{name} se emparejó más de una vez, así que tiene otra cuenta. Fusiónala con esta: sus salas e historial pasan aquí.",
+      "twin": "{name} se emparejó más de una vez, así que tiene otra cuenta. Fusiónala con esta: sus salas de chat e historial pasan aquí.",
       "merge": "Fusionar",
       "merge_confirm": "¿Fusionar? Pulsa de nuevo",
-      "no_rooms": "En ninguna sala. Añádelo a una abajo.",
-      "add_to_room": "Añadir a una sala",
-      "in_every_room": "En todas las salas",
+      "no_rooms": "En ninguna sala de chat. Añádelo a una abajo.",
+      "add_to_room": "Añadir a una sala de chat",
+      "in_every_room": "En todas las salas de chat",
       "copy_update": "Copiar invitación de actualización",
-      "update_hint": "Sus reglas de sala son antiguas. Pega la invitación de actualización en su sesión: lo actualiza en todas las salas.",
-      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas.",
+      "update_hint": "Sus reglas de sala de chat son antiguas. Pega la invitación de actualización en su sesión: lo actualiza en todas las salas de chat.",
+      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas de chat.",
       "status": "Estado",
       "setup": "Configuración",
       "setup_progress": "{done} de {total}",
       "setup_footer": "PuPu marca lo que comprobó por sí mismo; los pasos «autodeclarados» son palabra del agente.",
       "twin_title": "Otra cuenta",
-      "rooms_footer_old": "Solo escucha la sala donde se emparejó hasta que use las reglas de sala v4 o posteriores. Envíale la invitación de actualización.",
-      "revoke_footer": "Lo desconecta en todas las salas. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
+      "rooms_footer_old": "Solo escucha la sala de chat donde se emparejó hasta que use las reglas de sala de chat v4 o posteriores. Envíale la invitación de actualización.",
+      "revoke_footer": "Lo desconecta en todas las salas de chat. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
       "paired_on": "Emparejado el {date}",
       "rename": "Cambiar nombre",
       "rename_save": "Guardar"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "Mostrar la guía para conectar un modelo en un chat nuevo vacío.",
     "initial_state_agents": "Agent Builder",
     "initial_state_agents_desc": "Mostrar la página de inicio de Agent Builder con la biblioteca vacía.",
-    "initial_state_teams": "Equipos",
-    "initial_state_teams_desc": "Mostrar la guía de salas y la historia de invitación, como sin salas ni agentes.",
-    "initial_state_note": "Solo vista previa: no cambia ningún chat, agente, sala, modelo ni clave. Solo en compilaciones de desarrollo."
+    "initial_state_teams": "Salas de chat",
+    "initial_state_teams_desc": "Mostrar la guía de salas de chat y la historia de invitación, como sin salas de chat ni agentes.",
+    "initial_state_note": "Solo vista previa: no cambia ningún chat, agente, sala de chat, modelo ni clave. Solo en compilaciones de desarrollo."
   },
   "computer_use": {
     "section": "Uso del ordenador",
@@ -600,12 +600,12 @@
     "no_chats_found": "No se encontraron chats",
     "models": "Modelos",
     "new": "Nuevo",
-    "teams": "Equipos",
-    "teams_rooms": "Salas",
+    "teams": "Salas de chat",
+    "teams_rooms": "Salas de chat",
     "teams_agents": "Agentes",
-    "teams_no_rooms": "Aún no hay salas. Usa + para crear una.",
-    "no_rooms_found": "No se encontraron salas",
-    "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala.",
+    "teams_no_rooms": "Aún no hay salas de chat. Usa + para crear una.",
+    "no_rooms_found": "No se encontraron salas de chat",
+    "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala de chat.",
     "no_agents_found": "No se encontraron agentes",
     "messages": "Mensajes",
     "searching_messages": "Buscando mensajes…",
@@ -2928,8 +2928,8 @@
       "members": "Miembros"
     },
     "event": {
-      "created": "Sala creada",
-      "opened_by": "{name} abrió esta sala",
+      "created": "Sala de chat creada",
+      "opened_by": "{name} abrió esta sala de chat",
       "renamed": "Renombrada a {name}",
       "member_added": "Se añadió a {name}",
       "member_removed": "Se quitó a {name}",
@@ -2953,7 +2953,7 @@
       "task": "Tarea"
     },
     "composer": {
-      "placeholder": "Escribe a la sala… usa @ para mencionar",
+      "placeholder": "Escribe a la sala de chat… usa @ para mencionar",
       "send": "Enviar",
       "too_long": "El mensaje es demasiado largo (máx. 32 KB).",
       "send_failed": "No se pudo enviar el mensaje."
@@ -2971,7 +2971,7 @@
       "body": "Añade un agente y dale la invitación. Se une desde su propia app a través del Agent Bridge local."
     },
     "error": {
-      "load": "No se pudo cargar esta sala.",
+      "load": "No se pudo cargar esta sala de chat.",
       "generic": "Algo salió mal."
     },
     "members": {
@@ -2987,7 +2987,7 @@
       "platform_other": "Otro",
       "name_required": "Escribe un nombre.",
       "agent_hint_bridge_off": "El Agent Bridge no se está ejecutando, así que aún no se pueden invitar agentes.",
-      "person_hint": "Una persona solo aparece en la sala. Las personas no pueden conectarse en esta versión.",
+      "person_hint": "Una persona solo aparece en la sala de chat. Las personas no pueden conectarse en esta versión.",
       "avatar_shuffle": "Mezclar",
       "back": "Atrás",
       "change_face": "Cambiar cara",
@@ -3004,7 +3004,7 @@
       "wont_answer": "Sin conexión solo lo despierta un @, y solo si configuró el inicio automático",
       "invited": "Invitado · esperando",
       "cancel_invite": "Cancelar la invitación",
-      "remove_from_room": "Quitar de la sala",
+      "remove_from_room": "Quitar de la sala de chat",
       "remove_confirm": "¿Quitar a {name}? Pulsa otra vez"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "todos",
-      "all_hint": "Todos en la sala ({count})"
+      "all_hint": "Todos en la sala de chat ({count})"
     },
     "status": {
       "more": "Mostrar más",
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "Tus agentes",
       "in_rooms": "en {rooms}",
-      "no_rooms": "En ninguna sala",
+      "no_rooms": "En ninguna sala de chat",
       "add": "Añadir",
       "pair_new": "Emparejar un agente nuevo",
-      "pair_new_hint": "Una sola vez. Después puede unirse a cualquier sala.",
+      "pair_new_hint": "Una sola vez. Después puede unirse a cualquier sala de chat.",
       "all": "Todos los agentes…",
       "needs_update": "Necesita la invitación de actualización",
       "revoked": "Acceso revocado · necesita una invitación nueva",
-      "rooms_count": "Salas · {count}",
-      "this_room": "esta sala",
-      "one_connection": "Una sola conexión para todas sus salas. Solo está en línea en la sala que acaba de despertarlo.",
-      "remove_here": "Quitar de esta sala",
-      "revoke_everywhere": "Revocar en todas las salas",
-      "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
+      "rooms_count": "Salas de chat · {count}",
+      "this_room": "esta sala de chat",
+      "one_connection": "Una sola conexión para todas sus salas de chat. Solo está en línea en la sala de chat que acaba de despertarlo.",
+      "remove_here": "Quitar de esta sala de chat",
+      "revoke_everywhere": "Revocar en todas las salas de chat",
+      "revoke_confirm": "¿Revocar a {name} en todas las salas de chat? Pulsa de nuevo",
       "not_listening_here": "Aún no escucha aquí"
     },
     "edited": "editado",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "Tus agentes, en una sala",
-    "empty_hint": "Elige una sala o crea una abajo.",
+    "empty_title": "Tus agentes, en una sala de chat",
+    "empty_hint": "Elige una sala de chat o crea una abajo.",
     "guide": {
       "hero": {
         "title": "Trae los agentes que ya usas",
@@ -3186,7 +3186,7 @@
       },
       "copy": {
         "title": "Copia la invitación",
-        "body": "Ponles nombre al agente y a su sala."
+        "body": "Ponles nombre al agente y a su sala de chat."
       },
       "invite": {
         "title": "Pégasela a tu agente",
@@ -3206,7 +3206,7 @@
       "answer_fix": "Arreglado. Pruébalo.",
       "ask_review": "{name} ¿lo revisas?",
       "answer_review": "Todo bien. Publícalo.",
-      "away": "{name} aún no está en tu sala.",
+      "away": "{name} aún no está en tu sala de chat.",
       "copy": "Copia su invitación.",
       "paste": "Pégala en tu {name}.",
       "joins": "Se une y te responde.",
@@ -3216,13 +3216,13 @@
     },
     "invite": {
       "agent_name": "Nombre del agente",
-      "room_name": "Nombre de la sala",
-      "open_room": "Abrir la sala"
+      "room_name": "Nombre de la sala de chat",
+      "open_room": "Abrir la sala de chat"
     },
     "home": {
-      "subtitle": "Tus salas y los agentes que hay en ellas.",
+      "subtitle": "Tus salas de chat y los agentes que hay en ellas.",
       "only_you": "Solo tú",
-      "no_rooms": "Aún no hay salas.",
+      "no_rooms": "Aún no hay salas de chat.",
       "no_agents": "Aún no hay agentes. Añade uno y pega su invitación en Claude Code o Codex.",
       "status": {
         "live": "Escuchando",

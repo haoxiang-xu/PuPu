@@ -1982,7 +1982,7 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
     expect(checks[2].textContent).toContain("self-reported");
     // What PuPu saw itself is the default: only the agent's own word is tagged.
     expect(checks[1].textContent).not.toContain("checked by PuPu");
-    expect(checks[4].textContent).toContain("@ it once in the room");
+    expect(checks[4].textContent).toContain("@ it once in the Chat Room");
   });
 });
 
@@ -2330,9 +2330,9 @@ describe("agents you already paired join a room without an invite (#556 BC-009)"
     fireEvent.click(await screen.findByTestId("room-member-row"));
     const rows = await screen.findAllByTestId("room-member-room");
     expect(rows.map((r) => r.getAttribute("data-room-id"))).toEqual(["room_1", "room_2"]);
-    expect(rows[0].textContent).toContain("this room");
+    expect(rows[0].textContent).toContain("this Chat Room");
     expect(rows[1].textContent).toContain("Away");
-    expect(screen.getByTestId("room-member-remove").textContent).toBe("Remove from this room");
+    expect(screen.getByTestId("room-member-remove").textContent).toBe("Remove from this Chat Room");
 
     // The face itself opens the faces: no "Change face" row.
     expect(screen.queryByText("Change face")).toBeNull();
@@ -2346,10 +2346,10 @@ describe("agents you already paired join a room without an invite (#556 BC-009)"
 
     const revoke = screen.getByTestId("room-member-revoke");
     expect(revoke.getAttribute("data-scope")).toBe("everywhere");
-    expect(revoke.textContent).toBe("Revoke in every room");
+    expect(revoke.textContent).toBe("Revoke in every Chat Room");
     fireEvent.click(revoke);
     expect(window.roomAPI.revokeAgent).not.toHaveBeenCalled();
-    expect(revoke.textContent).toBe("Revoke Codex in every room? Press again");
+    expect(revoke.textContent).toBe("Revoke Codex in every Chat Room? Press again");
     await act(async () => {
       fireEvent.click(revoke);
     });

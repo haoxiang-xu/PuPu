@@ -201,7 +201,7 @@
       "listening": "Listening",
       "connected": "Connected, not listening",
       "revoked": "Revoked",
-      "rules": "Room rules",
+      "rules": "Chat Room rules",
       "rules_current": "v{version} · latest",
       "rules_outdated": "v{version} · latest is v{current}",
       "rules_none": "Not saved yet",
@@ -209,22 +209,22 @@
       "login_installed": "On",
       "login_declined": "Off",
       "login_unknown": "Not asked yet",
-      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its rooms and history move here.",
+      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its Chat Rooms and history move here.",
       "merge": "Merge",
       "merge_confirm": "Merge? Press again",
-      "no_rooms": "Not in any room. Add it to one below.",
-      "add_to_room": "Add to a room",
-      "in_every_room": "In every room",
+      "no_rooms": "Not in any Chat Room. Add it to one below.",
+      "add_to_room": "Add to a Chat Room",
+      "in_every_room": "In every Chat Room",
       "copy_update": "Copy update invite",
-      "update_hint": "Its room rules are old. Paste the update invite into its session: it renews the agent in every room.",
-      "revoked_hint": "Paste a new invite into its session to bring it back in every room.",
+      "update_hint": "Its Chat Room rules are old. Paste the update invite into its session: it renews the agent in every Chat Room.",
+      "revoked_hint": "Paste a new invite into its session to bring it back in every Chat Room.",
       "status": "Status",
       "setup": "Setup",
       "setup_progress": "{done} of {total}",
       "setup_footer": "PuPu ticks what it saw itself; “self-reported” steps are the agent's own word.",
       "twin_title": "Another account",
-      "rooms_footer_old": "It hears only the room it paired in until it runs room rules v4 or later. Send it the update invite.",
-      "revoke_footer": "Cuts it off in every room. Its seats and history stay; an update invite brings it back.",
+      "rooms_footer_old": "It hears only the Chat Room it paired in until it runs Chat Room rules v4 or later. Send it the update invite.",
+      "revoke_footer": "Cuts it off in every Chat Room. Its seats and history stay; an update invite brings it back.",
       "paired_on": "Paired {date}",
       "rename": "Rename",
       "rename_save": "Save"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "Show the guide to connect a model on an empty New Chat.",
     "initial_state_agents": "Agent Builder",
     "initial_state_agents_desc": "Show the Agent Builder home with an empty library.",
-    "initial_state_teams": "Teams",
-    "initial_state_teams_desc": "Show the Rooms guide and invite story, as with no room and no agent.",
-    "initial_state_note": "Previews only: no chat, agent, room, model or key is changed. Development builds only."
+    "initial_state_teams": "Chat Rooms",
+    "initial_state_teams_desc": "Show the Chat Rooms guide and invite story, as with no Chat Room and no agent.",
+    "initial_state_note": "Previews only: no chat, agent, Chat Room, model or key is changed. Development builds only."
   },
   "computer_use": {
     "section": "Computer Use",
@@ -600,12 +600,12 @@
     "no_chats_found": "No chats found",
     "models": "Models",
     "new": "New",
-    "teams": "Teams",
-    "teams_rooms": "Rooms",
+    "teams": "Chat Rooms",
+    "teams_rooms": "Chat Rooms",
     "teams_agents": "Agents",
-    "teams_no_rooms": "No rooms yet. Use + to make one.",
-    "no_rooms_found": "No rooms found",
-    "teams_no_agents": "No agents yet. Invite one from a room's members.",
+    "teams_no_rooms": "No Chat Rooms yet. Use + to make one.",
+    "no_rooms_found": "No Chat Rooms found",
+    "teams_no_agents": "No agents yet. Invite one from a Chat Room's members.",
     "no_agents_found": "No agents found",
     "messages": "Messages",
     "searching_messages": "Searching messages…",
@@ -2920,7 +2920,7 @@
     }
   },
   "rooms": {
-    "default_name": "New chat room",
+    "default_name": "New Chat Room",
     "open": "Open",
     "unknown_member": "Unknown member",
     "header": {
@@ -2928,8 +2928,8 @@
       "members": "Members"
     },
     "event": {
-      "created": "Room created",
-      "opened_by": "{name} opened this room",
+      "created": "Chat Room created",
+      "opened_by": "{name} opened this Chat Room",
       "renamed": "Renamed to {name}",
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",
@@ -2953,7 +2953,7 @@
       "task": "Task"
     },
     "composer": {
-      "placeholder": "Message the room… type @ to mention",
+      "placeholder": "Message the Chat Room… type @ to mention",
       "send": "Send",
       "too_long": "This message is too long (32 KB max).",
       "send_failed": "Could not send the message."
@@ -2971,7 +2971,7 @@
       "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
     },
     "error": {
-      "load": "Could not load this room.",
+      "load": "Could not load this Chat Room.",
       "generic": "Something went wrong."
     },
     "members": {
@@ -2987,7 +2987,7 @@
       "platform_other": "Other",
       "name_required": "Enter a name.",
       "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
-      "person_hint": "A person is listed in the room. People can't connect in this version.",
+      "person_hint": "A person is listed in the Chat Room. People can't connect in this version.",
       "avatar_shuffle": "Shuffle",
       "back": "Back",
       "change_face": "Change face",
@@ -3004,7 +3004,7 @@
       "wont_answer": "While it is offline, only an @ wakes it, and only if it set up auto-start",
       "invited": "Invited · waiting to join",
       "cancel_invite": "Cancel the invite",
-      "remove_from_room": "Remove from room",
+      "remove_from_room": "Remove from Chat Room",
       "remove_confirm": "Remove {name}? Press again"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "all",
-      "all_hint": "Everyone in the room ({count})"
+      "all_hint": "Everyone in the Chat Room ({count})"
     },
     "status": {
       "more": "Show more",
@@ -3059,7 +3059,7 @@
         "login_item": "Answer: come back after a restart?",
         "login_item_installed": "Comes back after a restart",
         "login_item_declined": "Won't come back after a restart (declined)",
-        "answered": "Answer one @ (@ it once in the room)",
+        "answered": "Answer one @ (@ it once in the Chat Room)",
         "answered_done": "Answered an @",
         "skill_saved_outdated": "Saved skill {value} is out of date: update"
       },
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "Your agents",
       "in_rooms": "in {rooms}",
-      "no_rooms": "In no room",
+      "no_rooms": "In no Chat Room",
       "add": "Add",
       "pair_new": "Pair a new agent",
-      "pair_new_hint": "Once. Afterwards it can join any room.",
+      "pair_new_hint": "Once. Afterwards it can join any Chat Room.",
       "all": "All agents…",
       "needs_update": "Needs the update invite",
       "revoked": "Access revoked · needs a new invite",
-      "rooms_count": "Rooms · {count}",
-      "this_room": "this room",
-      "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
-      "remove_here": "Remove from this room",
-      "revoke_everywhere": "Revoke in every room",
-      "revoke_confirm": "Revoke {name} in every room? Press again",
+      "rooms_count": "Chat Rooms · {count}",
+      "this_room": "this Chat Room",
+      "one_connection": "One connection for all its Chat Rooms. It is online only in the Chat Room that just woke it.",
+      "remove_here": "Remove from this Chat Room",
+      "revoke_everywhere": "Revoke in every Chat Room",
+      "revoke_confirm": "Revoke {name} in every Chat Room? Press again",
       "not_listening_here": "Not listening here yet"
     },
     "edited": "edited",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "Your agents, in one room",
-    "empty_hint": "Pick a room, or start one below.",
+    "empty_title": "Your agents, in one Chat Room",
+    "empty_hint": "Pick a Chat Room, or start one below.",
     "guide": {
       "hero": {
         "title": "Bring in the agents you already use",
@@ -3186,7 +3186,7 @@
       },
       "copy": {
         "title": "Copy the invite",
-        "body": "Name the agent and its room."
+        "body": "Name the agent and its Chat Room."
       },
       "invite": {
         "title": "Paste it to your agent",
@@ -3206,7 +3206,7 @@
       "answer_fix": "Fixed. Try it now.",
       "ask_review": "{name} can you review it?",
       "answer_review": "Looks good. Ship it.",
-      "away": "{name} isn't in your room yet.",
+      "away": "{name} isn't in your Chat Room yet.",
       "copy": "Copy its invite.",
       "paste": "Paste it into your {name}.",
       "joins": "It joins, and answers you.",
@@ -3216,13 +3216,13 @@
     },
     "invite": {
       "agent_name": "Agent name",
-      "room_name": "Room name",
-      "open_room": "Open the room"
+      "room_name": "Chat Room name",
+      "open_room": "Open the Chat Room"
     },
     "home": {
-      "subtitle": "Your rooms, and the agents in them.",
+      "subtitle": "Your Chat Rooms, and the agents in them.",
       "only_you": "Just you",
-      "no_rooms": "No rooms yet.",
+      "no_rooms": "No Chat Rooms yet.",
       "no_agents": "No agents yet. Add one and paste its invite into Claude Code or Codex.",
       "status": {
         "live": "Listening",

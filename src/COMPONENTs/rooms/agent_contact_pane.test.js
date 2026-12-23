@@ -187,7 +187,7 @@ describe("AgentPane (#556)", () => {
     await act(async () => {});
     expect(screen.queryByTestId("agent-revoke")).toBeNull();
     expect(screen.getByTestId("agent-connection").textContent).toContain("Revoked");
-    expect(screen.getByText("Paste a new invite into its session to bring it back in every room.")).toBeTruthy();
+    expect(screen.getByText("Paste a new invite into its session to bring it back in every Chat Room.")).toBeTruthy();
   });
 });
 
@@ -245,6 +245,6 @@ describe("AgentPane groups and the verified setup (#556)", () => {
     const rows = screen.getAllByTestId("agent-room");
     expect(rows[1].textContent).toContain("Not listening here yet");
     expect(rows[1].textContent).not.toContain("Not joined yet");
-    expect(screen.getByTestId("agent-rooms").textContent).toContain("room rules v4 or later");
+    expect(screen.getByTestId("agent-rooms").textContent).toContain("Chat Room rules v4 or later");
   });
 });

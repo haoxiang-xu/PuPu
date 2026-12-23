@@ -201,7 +201,7 @@
       "listening": "待機中",
       "connected": "接続済み・待機していません",
       "revoked": "取り消し済み",
-      "rules": "ルームのルール",
+      "rules": "チャットルームのルール",
       "rules_current": "v{version} · 最新",
       "rules_outdated": "v{version} · 最新は v{current}",
       "rules_none": "まだ保存されていません",
@@ -209,22 +209,22 @@
       "login_installed": "オン",
       "login_declined": "オフ",
       "login_unknown": "まだ聞いていません",
-      "twin": "{name} は複数回ペアリングされたため、別のアカウントがあります。そちらをこのアカウントに統合すると、ルームと履歴がこちらに移ります。",
+      "twin": "{name} は複数回ペアリングされたため、別のアカウントがあります。そちらをこのアカウントに統合すると、チャットルームと履歴がこちらに移ります。",
       "merge": "統合",
       "merge_confirm": "統合しますか？もう一度押してください",
-      "no_rooms": "どのルームにもいません。下からルームに追加してください。",
-      "add_to_room": "ルームに追加",
-      "in_every_room": "すべてのルームに参加中",
+      "no_rooms": "どのチャットルームにもいません。下からチャットルームに追加してください。",
+      "add_to_room": "チャットルームに追加",
+      "in_every_room": "すべてのチャットルームに参加中",
       "copy_update": "更新の招待をコピー",
-      "update_hint": "ルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのルームで更新されます。",
-      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのルームに戻ります。",
+      "update_hint": "チャットルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのチャットルームで更新されます。",
+      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのチャットルームに戻ります。",
       "status": "状態",
       "setup": "セットアップ",
       "setup_progress": "{done}/{total}",
       "setup_footer": "PuPu が自分で確認した項目にチェックが付きます。「自己申告」はエージェントの報告です。",
       "twin_title": "別のアカウント",
-      "rooms_footer_old": "ルームのルール v4 以降になるまで、ペアリングしたルームしか聞きません。更新の招待を送ってください。",
-      "revoke_footer": "すべてのルームで切断します。席と履歴は残り、更新の招待で戻せます。",
+      "rooms_footer_old": "チャットルームのルール v4 以降になるまで、ペアリングしたチャットルームしか聞きません。更新の招待を送ってください。",
+      "revoke_footer": "すべてのチャットルームで切断します。席と履歴は残り、更新の招待で戻せます。",
       "paired_on": "{date} にペアリング",
       "rename": "名前を変更",
       "rename_save": "保存"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "空の新しいチャットに、モデル接続のガイドを表示します。",
     "initial_state_agents": "エージェントビルダー",
     "initial_state_agents_desc": "ライブラリが空のエージェントビルダーのホームを表示します。",
-    "initial_state_teams": "チーム",
-    "initial_state_teams_desc": "ルームもエージェントもないときのように、ルームのガイドと招待ストーリーを表示します。",
-    "initial_state_note": "プレビューのみ：チャット、エージェント、ルーム、モデル、キーは一切変更されません。開発ビルドのみ。"
+    "initial_state_teams": "チャットルーム",
+    "initial_state_teams_desc": "チャットルームもエージェントもないときのように、チャットルームのガイドと招待ストーリーを表示します。",
+    "initial_state_note": "プレビューのみ：チャット、エージェント、チャットルーム、モデル、キーは一切変更されません。開発ビルドのみ。"
   },
   "computer_use": {
     "section": "コンピュータの使用",
@@ -600,12 +600,12 @@
     "no_chats_found": "チャットが見つかりません",
     "models": "モデル",
     "new": "新規作成",
-    "teams": "チーム",
-    "teams_rooms": "ルーム",
+    "teams": "チャットルーム",
+    "teams_rooms": "チャットルーム",
     "teams_agents": "エージェント",
-    "teams_no_rooms": "ルームはまだありません。+ で作成できます。",
-    "no_rooms_found": "ルームが見つかりません",
-    "teams_no_agents": "エージェントはまだいません。ルームのメンバーから招待できます。",
+    "teams_no_rooms": "チャットルームはまだありません。+ で作成できます。",
+    "no_rooms_found": "チャットルームが見つかりません",
+    "teams_no_agents": "エージェントはまだいません。チャットルームのメンバーから招待できます。",
     "no_agents_found": "エージェントが見つかりません",
     "messages": "メッセージ",
     "searching_messages": "メッセージを検索中…",
@@ -2928,8 +2928,8 @@
       "members": "メンバー"
     },
     "event": {
-      "created": "ルームを作成しました",
-      "opened_by": "{name} がこのルームを開きました",
+      "created": "チャットルームを作成しました",
+      "opened_by": "{name} がこのチャットルームを開きました",
       "renamed": "{name} に名前を変更しました",
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",
@@ -2953,7 +2953,7 @@
       "task": "タスク"
     },
     "composer": {
-      "placeholder": "ルームにメッセージ… @ でメンション",
+      "placeholder": "チャットルームにメッセージ… @ でメンション",
       "send": "送信",
       "too_long": "メッセージが長すぎます（最大 32 KB）。",
       "send_failed": "メッセージを送信できませんでした。"
@@ -2971,7 +2971,7 @@
       "body": "エージェントを追加して招待を渡してください。エージェントは自分のアプリからローカルの Agent Bridge 経由で参加します。"
     },
     "error": {
-      "load": "このルームを読み込めませんでした。",
+      "load": "このチャットルームを読み込めませんでした。",
       "generic": "問題が発生しました。"
     },
     "members": {
@@ -2987,7 +2987,7 @@
       "platform_other": "その他",
       "name_required": "名前を入力してください。",
       "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
-      "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
+      "person_hint": "人はチャットルームに表示されるだけで、このバージョンでは接続できません。",
       "avatar_shuffle": "シャッフル",
       "back": "戻る",
       "change_face": "顔を変える",
@@ -3004,7 +3004,7 @@
       "wont_answer": "オフライン中は @ だけが起こせます。自動起動を設定している場合のみ",
       "invited": "招待済み · 参加待ち",
       "cancel_invite": "招待を取り消す",
-      "remove_from_room": "ルームから外す",
+      "remove_from_room": "チャットルームから外す",
       "remove_confirm": "{name} を外しますか？もう一度押してください"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "全員",
-      "all_hint": "ルームの全員（{count}）"
+      "all_hint": "チャットルームの全員（{count}）"
     },
     "status": {
       "more": "もっと見る",
@@ -3059,7 +3059,7 @@
         "login_item": "回答：再起動後に自動で戻るか",
         "login_item_installed": "再起動後に自動で戻る",
         "login_item_declined": "再起動後は戻らない（辞退）",
-        "answered": "@ に一度返信（ルームで一度 @ してください）",
+        "answered": "@ に一度返信（チャットルームで一度 @ してください）",
         "answered_done": "@ に返信済み",
         "skill_saved_outdated": "スキル {value} は古くなっています：要更新"
       },
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "あなたのエージェント",
       "in_rooms": "{rooms} に参加中",
-      "no_rooms": "どのルームにもいません",
+      "no_rooms": "どのチャットルームにもいません",
       "add": "追加",
       "pair_new": "新しいエージェントをペアリング",
-      "pair_new_hint": "一度だけ。その後はどのルームにも参加できます。",
+      "pair_new_hint": "一度だけ。その後はどのチャットルームにも参加できます。",
       "all": "すべてのエージェント…",
       "needs_update": "更新の招待が必要です",
       "revoked": "アクセス取り消し済み · 新しい招待が必要",
-      "rooms_count": "ルーム · {count}",
-      "this_room": "このルーム",
-      "one_connection": "すべてのルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたルームだけです。",
-      "remove_here": "このルームから外す",
-      "revoke_everywhere": "すべてのルームで取り消す",
-      "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
+      "rooms_count": "チャットルーム · {count}",
+      "this_room": "このチャットルーム",
+      "one_connection": "すべてのチャットルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたチャットルームだけです。",
+      "remove_here": "このチャットルームから外す",
+      "revoke_everywhere": "すべてのチャットルームで取り消す",
+      "revoke_confirm": "すべてのチャットルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
     },
     "edited": "編集済み",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "あなたのエージェントを、ひとつのルームに",
-    "empty_hint": "ルームを選ぶか、下から始めます。",
+    "empty_title": "あなたのエージェントを、ひとつのチャットルームに",
+    "empty_hint": "チャットルームを選ぶか、下から始めます。",
     "guide": {
       "hero": {
         "title": "いつものエージェントを、貼り付けるだけで招待",
@@ -3206,7 +3206,7 @@
       "answer_fix": "直しました。試してみて。",
       "ask_review": "{name} レビューお願い",
       "answer_review": "問題なし。出せます。",
-      "away": "{name} はまだルームにいません",
+      "away": "{name} はまだチャットルームにいません",
       "copy": "招待をコピー",
       "paste": "自分の {name} に貼り付け",
       "joins": "参加して、答えてくれます",
@@ -3216,13 +3216,13 @@
     },
     "invite": {
       "agent_name": "エージェント名",
-      "room_name": "ルーム名",
-      "open_room": "ルームを開く"
+      "room_name": "チャットルーム名",
+      "open_room": "チャットルームを開く"
     },
     "home": {
-      "subtitle": "あなたのルームと、そこにいるエージェント。",
+      "subtitle": "あなたのチャットルームと、そこにいるエージェント。",
       "only_you": "あなただけ",
-      "no_rooms": "まだルームはありません。",
+      "no_rooms": "まだチャットルームはありません。",
       "no_agents": "まだエージェントはいません。追加して、招待を Claude Code か Codex に貼り付けます。",
       "status": {
         "live": "オンライン",

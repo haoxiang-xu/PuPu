@@ -201,7 +201,7 @@
       "listening": "In ascolto",
       "connected": "Connesso, non in ascolto",
       "revoked": "Revocato",
-      "rules": "Regole della stanza",
+      "rules": "Regole della chat room",
       "rules_current": "v{version} · ultima",
       "rules_outdated": "v{version} · l'ultima è v{current}",
       "rules_none": "Non ancora salvate",
@@ -209,22 +209,22 @@
       "login_installed": "Attivo",
       "login_declined": "Disattivo",
       "login_unknown": "Non ancora chiesto",
-      "twin": "{name} è stato abbinato più volte, quindi ha un altro account. Uniscilo a questo: stanze e cronologia si spostano qui.",
+      "twin": "{name} è stato abbinato più volte, quindi ha un altro account. Uniscilo a questo: chat room e cronologia si spostano qui.",
       "merge": "Unisci",
       "merge_confirm": "Unire? Premi di nuovo",
-      "no_rooms": "In nessuna stanza. Aggiungilo a una qui sotto.",
-      "add_to_room": "Aggiungi a una stanza",
-      "in_every_room": "In tutte le stanze",
+      "no_rooms": "In nessuna chat room. Aggiungilo a una qui sotto.",
+      "add_to_room": "Aggiungi a una chat room",
+      "in_every_room": "In tutte le chat room",
       "copy_update": "Copia l'invito di aggiornamento",
-      "update_hint": "Le sue regole della stanza sono vecchie. Incolla l'invito di aggiornamento nella sua sessione: lo aggiorna in tutte le stanze.",
-      "revoked_hint": "Incolla un nuovo invito nella sua sessione per riportarlo in tutte le stanze.",
+      "update_hint": "Le sue regole della chat room sono vecchie. Incolla l'invito di aggiornamento nella sua sessione: lo aggiorna in tutte le chat room.",
+      "revoked_hint": "Incolla un nuovo invito nella sua sessione per riportarlo in tutte le chat room.",
       "status": "Stato",
       "setup": "Configurazione",
       "setup_progress": "{done} di {total}",
       "setup_footer": "PuPu spunta ciò che ha visto da sé; i passi «dichiarati» sono parola dell'agente.",
       "twin_title": "Un altro account",
-      "rooms_footer_old": "Ascolta solo la stanza in cui è stato abbinato finché non usa le regole v4 o successive. Mandagli l'invito di aggiornamento.",
-      "revoke_footer": "Lo scollega in tutte le stanze. Posti e cronologia restano; un invito di aggiornamento lo riporta.",
+      "rooms_footer_old": "Ascolta solo la chat room in cui è stato abbinato finché non usa le regole v4 o successive. Mandagli l'invito di aggiornamento.",
+      "revoke_footer": "Lo scollega in tutte le chat room. Posti e cronologia restano; un invito di aggiornamento lo riporta.",
       "paired_on": "Abbinato il {date}",
       "rename": "Rinomina",
       "rename_save": "Salva"
@@ -516,9 +516,9 @@
     "initial_state_chat_desc": "Mostra la guida per collegare un modello in una nuova chat vuota.",
     "initial_state_agents": "Agent Builder",
     "initial_state_agents_desc": "Mostra la home di Agent Builder con la libreria vuota.",
-    "initial_state_teams": "Team",
-    "initial_state_teams_desc": "Mostra la guida alle stanze e la storia dell'invito, come senza stanze né agenti.",
-    "initial_state_note": "Solo anteprima: nessuna chat, agente, stanza, modello o chiave viene modificato. Solo nelle build di sviluppo."
+    "initial_state_teams": "Chat room",
+    "initial_state_teams_desc": "Mostra la guida alle chat room e la storia dell'invito, come senza chat room né agenti.",
+    "initial_state_note": "Solo anteprima: nessuna chat, agente, chat room, modello o chiave viene modificato. Solo nelle build di sviluppo."
   },
   "computer_use": {
     "section": "Uso del computer",
@@ -600,12 +600,12 @@
     "no_chats_found": "Nessuna chat trovata",
     "models": "Modelli",
     "new": "Nuovo",
-    "teams": "Team",
-    "teams_rooms": "Stanze",
+    "teams": "Chat room",
+    "teams_rooms": "Chat room",
     "teams_agents": "Agenti",
-    "teams_no_rooms": "Ancora nessuna stanza. Usa + per crearne una.",
-    "no_rooms_found": "Nessuna stanza trovata",
-    "teams_no_agents": "Ancora nessun agente. Invitane uno dai membri di una stanza.",
+    "teams_no_rooms": "Ancora nessuna chat room. Usa + per crearne una.",
+    "no_rooms_found": "Nessuna chat room trovata",
+    "teams_no_agents": "Ancora nessun agente. Invitane uno dai membri di una chat room.",
     "no_agents_found": "Nessun agente trovato",
     "messages": "Messaggi",
     "searching_messages": "Ricerca dei messaggi…",
@@ -2928,8 +2928,8 @@
       "members": "Membri"
     },
     "event": {
-      "created": "Stanza creata",
-      "opened_by": "{name} ha aperto questa stanza",
+      "created": "Chat room creata",
+      "opened_by": "{name} ha aperto questa chat room",
       "renamed": "Rinominata in {name}",
       "member_added": "{name} è stato aggiunto",
       "member_removed": "{name} è stato rimosso",
@@ -2953,7 +2953,7 @@
       "task": "Attività"
     },
     "composer": {
-      "placeholder": "Scrivi nella stanza… digita @ per menzionare",
+      "placeholder": "Scrivi nella chat room… digita @ per menzionare",
       "send": "Invia",
       "too_long": "Il messaggio è troppo lungo (max 32 KB).",
       "send_failed": "Impossibile inviare il messaggio."
@@ -2971,7 +2971,7 @@
       "body": "Aggiungi un agente, poi dagli l'invito. Si unisce dalla sua app tramite l'Agent Bridge locale."
     },
     "error": {
-      "load": "Impossibile caricare questa stanza.",
+      "load": "Impossibile caricare questa chat room.",
       "generic": "Qualcosa è andato storto."
     },
     "members": {
@@ -2987,7 +2987,7 @@
       "platform_other": "Altro",
       "name_required": "Inserisci un nome.",
       "agent_hint_bridge_off": "L'Agent Bridge non è in esecuzione, quindi non è ancora possibile invitare agenti.",
-      "person_hint": "Una persona è solo elencata nella stanza. Le persone non possono connettersi in questa versione.",
+      "person_hint": "Una persona è solo elencata nella chat room. Le persone non possono connettersi in questa versione.",
       "avatar_shuffle": "Mescola",
       "back": "Indietro",
       "change_face": "Cambia faccia",
@@ -3004,7 +3004,7 @@
       "wont_answer": "Offline lo sveglia solo un @, e solo se ha impostato l’avvio automatico",
       "invited": "Invitato · in attesa",
       "cancel_invite": "Annulla l'invito",
-      "remove_from_room": "Rimuovi dalla stanza",
+      "remove_from_room": "Rimuovi dalla chat room",
       "remove_confirm": "Rimuovere {name}? Premi di nuovo"
     },
     "reach": {
@@ -3041,7 +3041,7 @@
     },
     "mention": {
       "all": "tutti",
-      "all_hint": "Tutti nella stanza ({count})"
+      "all_hint": "Tutti nella chat room ({count})"
     },
     "status": {
       "more": "Mostra altro",
@@ -3078,19 +3078,19 @@
     "agents": {
       "yours": "I tuoi agenti",
       "in_rooms": "in {rooms}",
-      "no_rooms": "In nessuna stanza",
+      "no_rooms": "In nessuna chat room",
       "add": "Aggiungi",
       "pair_new": "Abbina un nuovo agente",
-      "pair_new_hint": "Una volta sola. Poi può entrare in qualsiasi stanza.",
+      "pair_new_hint": "Una volta sola. Poi può entrare in qualsiasi chat room.",
       "all": "Tutti gli agenti…",
       "needs_update": "Serve l'invito di aggiornamento",
       "revoked": "Accesso revocato · serve un nuovo invito",
-      "rooms_count": "Stanze · {count}",
-      "this_room": "questa stanza",
-      "one_connection": "Una sola connessione per tutte le sue stanze. È online solo nella stanza che l'ha appena svegliato.",
-      "remove_here": "Rimuovi da questa stanza",
-      "revoke_everywhere": "Revoca in tutte le stanze",
-      "revoke_confirm": "Revocare {name} in tutte le stanze? Premi di nuovo",
+      "rooms_count": "Chat room · {count}",
+      "this_room": "questa chat room",
+      "one_connection": "Una sola connessione per tutte le sue chat room. È online solo nella chat room che l'ha appena svegliato.",
+      "remove_here": "Rimuovi da questa chat room",
+      "revoke_everywhere": "Revoca in tutte le chat room",
+      "revoke_confirm": "Revocare {name} in tutte le chat room? Premi di nuovo",
       "not_listening_here": "Non ancora in ascolto qui"
     },
     "edited": "modificato",
@@ -3177,8 +3177,8 @@
     }
   },
   "teams": {
-    "empty_title": "I tuoi agenti, in una stanza",
-    "empty_hint": "Scegli una stanza o creane una qui sotto.",
+    "empty_title": "I tuoi agenti, in una chat room",
+    "empty_hint": "Scegli una chat room o creane una qui sotto.",
     "guide": {
       "hero": {
         "title": "Porta dentro gli agenti che usi già",
@@ -3186,7 +3186,7 @@
       },
       "copy": {
         "title": "Copia l'invito",
-        "body": "Dai un nome all'agente e alla stanza."
+        "body": "Dai un nome all'agente e alla chat room."
       },
       "invite": {
         "title": "Incollalo al tuo agente",
@@ -3198,7 +3198,7 @@
       }
     },
     "story": {
-      "room": "Stanza chat",
+      "room": "Chat room",
       "you": "Tu",
       "invite": "invito",
       "joined": "è entrato",
@@ -3206,7 +3206,7 @@
       "answer_fix": "Risolto. Prova ora.",
       "ask_review": "{name} lo rivedi tu?",
       "answer_review": "Tutto a posto. Pubblica.",
-      "away": "{name} non è ancora nella tua stanza.",
+      "away": "{name} non è ancora nella tua chat room.",
       "copy": "Copia il suo invito.",
       "paste": "Incollalo nel tuo {name}.",
       "joins": "Entra e ti risponde.",
@@ -3216,13 +3216,13 @@
     },
     "invite": {
       "agent_name": "Nome dell'agente",
-      "room_name": "Nome della stanza",
-      "open_room": "Apri la stanza"
+      "room_name": "Nome della chat room",
+      "open_room": "Apri la chat room"
     },
     "home": {
-      "subtitle": "Le tue stanze e gli agenti che ci sono.",
+      "subtitle": "Le tue chat room e gli agenti che ci sono.",
       "only_you": "Solo tu",
-      "no_rooms": "Ancora nessuna stanza.",
+      "no_rooms": "Ancora nessuna chat room.",
       "no_agents": "Ancora nessun agente. Aggiungine uno e incolla il suo invito in Claude Code o Codex.",
       "status": {
         "live": "In ascolto",

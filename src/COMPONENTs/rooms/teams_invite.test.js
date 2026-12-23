@@ -102,7 +102,7 @@ describe("the guide's Copy invite button", () => {
     expect(guideButton()).toHaveAttribute("aria-expanded", "false");
     await openWindow();
     expect(guideButton()).toHaveAttribute("aria-expanded", "true");
-    expect(fields().map((field) => field.value)).toEqual(["", "New chat room"]);
+    expect(fields().map((field) => field.value)).toEqual(["", "New Chat Room"]);
     expect(copyButton()).toBeDisabled();
     fireEvent.click(within(panel()).getByRole("button", { name: "Claude Code" }));
     expect(fields()[0]).toHaveValue("Claude Code");
