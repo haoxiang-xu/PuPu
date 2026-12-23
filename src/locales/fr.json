@@ -21,6 +21,9 @@
     "language_desc": "Choisissez la langue d'affichage",
     "font": "Police",
     "font_desc": "Système suit votre ordinateur ; les autres sont les anciennes polices de PuPu",
+    "chat_section": "Discussion",
+    "reply_pacing": "Réponses conversationnelles",
+    "reply_pacing_desc": "Les échanges informels arrivent en quelques messages courts ; les réponses détaillées restent en un seul message",
     "font_system": "Système"
   },
   "model_providers": {

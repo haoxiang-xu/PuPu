@@ -21,6 +21,9 @@
     "language_desc": "表示言語を選択",
     "font": "フォント",
     "font_desc": "システムはお使いのコンピューターに合わせます。ほかは PuPu の以前のフォントです",
+    "chat_section": "チャット",
+    "reply_pacing": "会話のように返信",
+    "reply_pacing_desc": "雑談や短い質問には短いメッセージを数回に分けて返し、詳しい回答は1通にまとめます",
     "font_system": "システム"
   },
   "model_providers": {

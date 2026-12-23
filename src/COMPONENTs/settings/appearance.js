@@ -1,9 +1,15 @@
-import { useContext } from "react";
+import { useContext, useEffect, useState } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Select from "../../BUILTIN_COMPONENTs/select/select";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import ThemeEditor from "./appearance/theme_editor";
+import { SemiSwitch } from "../../BUILTIN_COMPONENTs/input/switch";
+import {
+  readReplyPacingSettings,
+  subscribeReplyPacingSettings,
+  writeReplyPacingEnabled,
+} from "../../SERVICEs/reply_pacing";
 import { appFontOptionsFor, effectiveAppFont } from "../../CONTAINERs/config/app_fonts";
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
@@ -154,6 +160,16 @@ export const AppearanceSettings = () => {
      menus stay pixel-identical to the attach panel's dropdowns. */
   const selectDropdownStyle = { width: 224, maxHeight: 220 };
   const selectOptionStyle = { height: 24, borderRadius: 14 };
+  const [replyPacingOn, setReplyPacingOn] = useState(
+    () => readReplyPacingSettings().enabled,
+  );
+  useEffect(
+    () =>
+      subscribeReplyPacingSettings((settings) =>
+        setReplyPacingOn(settings.enabled),
+      ),
+    [],
+  );
 
   return (
     <div>
@@ -231,6 +247,26 @@ export const AppearanceSettings = () => {
             style={selectStyle}
             dropdown_style={selectDropdownStyle}
             option_style={selectOptionStyle}
+          />
+        </SettingsRow>
+      </SettingsSection>
+
+      {/* #642: conversational replies (agent pacing + split rendering). */}
+      <SettingsSection title={t("appearance.chat_section")}>
+        <SettingsRow
+          label={t("appearance.reply_pacing")}
+          description={t("appearance.reply_pacing_desc")}
+        >
+          <SemiSwitch
+            on={replyPacingOn}
+            set_on={(value) => {
+              const next = value === true;
+              setReplyPacingOn(next);
+              writeReplyPacingEnabled(next).catch(() => {
+                setReplyPacingOn(readReplyPacingSettings().enabled);
+              });
+            }}
+            style={{ width: 56, height: 28 }}
           />
         </SettingsRow>
       </SettingsSection>

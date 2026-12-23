@@ -21,6 +21,9 @@
     "language_desc": "Escolha o idioma de exibição",
     "font": "Fonte",
     "font_desc": "Sistema segue o seu computador; as outras são as fontes anteriores do PuPu",
+    "chat_section": "Chat",
+    "reply_pacing": "Respostas conversacionais",
+    "reply_pacing_desc": "Conversas casuais chegam em algumas mensagens curtas; respostas detalhadas ficam em uma única mensagem",
     "font_system": "Sistema"
   },
   "model_providers": {

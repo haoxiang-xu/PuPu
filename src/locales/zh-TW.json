@@ -21,6 +21,9 @@
     "language_desc": "選擇顯示語言",
     "font": "字體",
     "font_desc": "系統字體跟隨你的電腦，其他是 PuPu 以前用的字體",
+    "chat_section": "聊天",
+    "reply_pacing": "像聊天一樣回覆",
+    "reply_pacing_desc": "閒聊和簡短問題會分成幾則短訊息，詳細的回答仍是一整則",
     "font_system": "系統"
   },
   "model_providers": {

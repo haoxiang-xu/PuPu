@@ -225,6 +225,10 @@ _STABLE_RESUME_OPTION_KEYS = frozenset(
         "optimizer",
         "provider",
         "recipe_name",
+        # #642: a resumed run must rebuild the same instructions, so the
+        # conversational-pacing switch rides the resume record (a bare bool).
+        "replyPacing",
+        "reply_pacing",
         "systemPromptV2",
         "system_prompt_v2",
         "temperature",

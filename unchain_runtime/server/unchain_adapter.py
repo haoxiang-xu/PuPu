@@ -41,6 +41,7 @@ from custom_provider import (
 )
 from durable_job_runtime import get_durable_jobs_runtime
 from secret_scrub_registry import register_secret_values
+from reply_pacing import REPLY_PACING_PROMPT, reply_pacing_enabled
 from chat_latency_diagnostics import emit_latency_phase
 _subagent_logger = logging.getLogger(__name__ + ".subagent")
 _artifact_kind_logger = logging.getLogger(__name__ + ".artifact_kinds")
@@ -8198,6 +8199,7 @@ def _build_developer_agent(
     vault_runtime: Any | None = None,
     context_memory_v2_modules: tuple[Any, ...] = (),
     official_context_v2_active: bool = False,
+    reply_pacing: bool = False,
 ):
     if recipe is not None:
         toolkits = _resolve_recipe_toolkits(toolkits, recipe, options=options)
@@ -8429,6 +8431,13 @@ def _build_developer_agent(
     if _toolkits_include_computer(toolkits):
         instructions = _compose_runtime_instructions(
             instructions, _COMPUTER_USE_SECURITY_PROMPT
+        )
+    # #642: opt-in conversational pacing. Only the user-facing chat agent sets
+    # reply_pacing; workflow step agents and subagents never do, so their
+    # instructions stay byte-identical.
+    if reply_pacing:
+        instructions = _compose_runtime_instructions(
+            instructions, REPLY_PACING_PROMPT
         )
     agent_kwargs: Dict[str, Any] = {
         "name": _DEVELOPER_AGENT_NAME,
@@ -8786,6 +8795,7 @@ def _create_agent(
             )
         ),
         official_context_v2_active=official_context_v2_active,
+        reply_pacing=reply_pacing_enabled(agent_options),
     )
     agent._orchestration_role = "developer"
     agent._orchestration_mode = _AGENT_ORCHESTRATION_DEFAULT
