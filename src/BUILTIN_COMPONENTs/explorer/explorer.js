@@ -22,6 +22,7 @@ import {
 /* { Components } ------------------------------------------------------------------------------------------------------------ */
 import Icon from "../icon/icon";
 import ArcSpinner from "../spinner/arc_spinner";
+import { relativeLuminance } from "../theme/contrast_window";
 /* { Components } ------------------------------------------------------------------------------------------------------------ */
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
@@ -568,12 +569,22 @@ export const readUnreadBadgeCount = (node, isFolder, isExpanded) => {
 export const formatUnreadBadgeCount = (count) =>
   count > 99 ? "99+" : String(count);
 
-/* The count sits on a soft tint of the theme's highlight colour (12% light,
-   24% dark) with the number in the highlight itself, the same tinted-pill
-   language as the Apple-style buttons, so it reads apart from the row's
-   timestamp without a solid block of colour. A badge is a pill, not a
-   control, so it takes half its height rather than a control radius. */
-const UnreadCountBadge = ({ count, color, fontSize, isDark }) => {
+/* The unread mark takes the timestamp's place at the row's end: a solid
+   capsule of the theme's highlight colour with the count in white, or, for
+   a chat marked unread by hand (no count), a solid dot of the same colour.
+   One signal per slot, so "3 2m" no longer reads as one run of numbers.
+   A badge is a pill, not a control, so it takes half its height rather than
+   a control radius. The number sits in a cap-trimmed box so flex centring
+   centres the digits themselves, not a line box padded by the font's
+   descender, which left them riding high. */
+const unreadBadgeTextColor = (color) => {
+  const hex = String(color || "").trim();
+  return /^#([0-9a-f]{6})$/i.test(hex) && relativeLuminance(hex) > 0.55
+    ? "rgba(0,0,0,0.86)"
+    : "#ffffff";
+};
+
+const UnreadCountBadge = ({ count, color, fontSize }) => {
   const height = Math.max(16, Math.round(fontSize * 1.3));
   return (
     <span
@@ -588,19 +599,44 @@ const UnreadCountBadge = ({ count, color, fontSize, isDark }) => {
         height,
         padding: "0 6px",
         borderRadius: height / 2,
-        backgroundColor: colorWithAlpha(color, isDark ? 0.24 : 0.12),
-        color,
-        fontSize: Math.max(10, fontSize - 2),
+        backgroundColor: color,
+        color: unreadBadgeTextColor(color),
+        fontSize: Math.max(10, fontSize - 2.5),
         fontWeight: 600,
         lineHeight: 1,
         fontVariantNumeric: "tabular-nums",
         flexShrink: 0,
       }}
     >
-      {formatUnreadBadgeCount(count)}
+      <span
+        style={{
+          display: "block",
+          lineHeight: 1,
+          textBoxTrim: "trim-both",
+          textBoxEdge: "cap alphabetic",
+        }}
+      >
+        {formatUnreadBadgeCount(count)}
+      </span>
     </span>
   );
 };
+
+const UnreadDot = ({ color }) => (
+  <span
+    data-explorer-unread-dot=""
+    aria-label="unread"
+    style={{
+      display: "inline-block",
+      width: 9,
+      height: 9,
+      margin: "0 4px",
+      borderRadius: "50%",
+      backgroundColor: color,
+      flexShrink: 0,
+    }}
+  />
+);
 
 const ExplorerRowBase = ({
   node,
@@ -900,31 +936,31 @@ const ExplorerRowBase = ({
     node.is_generating ||
     (isFolder && node.has_generating_chat_descendant && !isExpanded),
   );
-  /* #597: a row that knows how many replies are unread shows the number in
-     a small pill of the theme's highlight colour; a collapsed folder shows
-     its chats' total. A row with only the flag keeps the corner dot. */
+  /* #597 / #484: an unread row trades its timestamp for the mark: the
+     count in a solid capsule of the theme's highlight colour, or a solid
+     dot when only the flag is known. A collapsed folder shows its chats'
+     total. The title steps up to medium weight so the row reads unread
+     even before the eye reaches its end. */
   const unreadCount = readUnreadBadgeCount(node, isFolder, isExpanded);
   const showUnreadDot = Boolean(
-    !showPrefixSpinner &&
     unreadCount === 0 &&
     (node.has_unread_generated_reply ||
       (isFolder && node.has_unread_generated_descendant && !isExpanded)),
   );
-  const unreadDotColor = isDark
-    ? colorWithAlpha(highlightColor, 0.92)
-    : colorWithAlpha(highlightColor, 0.85);
+  const isUnread = unreadCount > 0 || showUnreadDot;
   const unreadBadge =
     unreadCount > 0 ? (
       <UnreadCountBadge
         count={unreadCount}
         color={highlightColor}
         fontSize={fontSize}
-        isDark={isDark}
       />
+    ) : showUnreadDot ? (
+      <UnreadDot color={highlightColor} />
     ) : null;
-  const hasPrefixVisual = Boolean(
-    showPrefixSpinner || showUnreadDot || node.prefix_icon,
-  );
+  const showPostfix = Boolean(node.postfix) && !isUnread;
+  const labelWeight = isUnread ? 500 : undefined;
+  const hasPrefixVisual = Boolean(showPrefixSpinner || node.prefix_icon);
 
   return (
     <div
@@ -1063,24 +1099,6 @@ const ExplorerRowBase = ({
               }}
             />
           )}
-          {showUnreadDot && (
-            <ShadowSurface as="span"
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                backgroundColor: unreadDotColor,
-                boxShadow: isDark
-                  ? "0 0 0 1px rgba(25,25,25,0.95)"
-                  : "0 0 0 1px rgba(255,255,255,0.98)",
-                transform: "translate(18%, -18%)",
-              }}
-            />
-          )}
         </span>
       )}
 
@@ -1125,6 +1143,7 @@ const ExplorerRowBase = ({
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
+            fontWeight: labelWeight,
             opacity: showFull ? 0 : 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1133,7 +1152,7 @@ const ExplorerRowBase = ({
         </span>
       )}
 
-      {/* ── unread count (#597) ──────────────────────── */}
+      {/* ── unread mark (#597, #484) ──────────────────── */}
       {unreadBadge && (
         <span
           style={{
@@ -1151,7 +1170,7 @@ const ExplorerRowBase = ({
       )}
 
       {/* ── postfix text ─────────────────────────────── */}
-      {node.postfix && (
+      {showPostfix && (
         <span
           style={{
             position: "relative",
@@ -1304,24 +1323,6 @@ const ExplorerRowBase = ({
                     }}
                   />
                 )}
-                {showUnreadDot && (
-                  <ShadowSurface as="span"
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      right: 0,
-                      width: 7,
-                      height: 7,
-                      borderRadius: "50%",
-                      backgroundColor: unreadDotColor,
-                      boxShadow: isDark
-                        ? "0 0 0 1px rgba(25,25,25,0.95)"
-                        : "0 0 0 1px rgba(255,255,255,0.98)",
-                      transform: "translate(18%, -18%)",
-                    }}
-                  />
-                )}
               </span>
             )}
             {node.prefix && (
@@ -1335,11 +1336,18 @@ const ExplorerRowBase = ({
                 {node.prefix}
               </span>
             )}
-            <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span
+              style={{
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                fontWeight: labelWeight,
+              }}
+            >
               {node.label}
             </span>
             {unreadBadge}
-            {node.postfix && (
+            {showPostfix && (
               <span
                 style={{
                   flexShrink: 0,
