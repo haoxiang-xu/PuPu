@@ -43,27 +43,35 @@ export function StoreLargeTitle({ children, subtitle, isDark, trailing }) {
   );
 }
 
+/* A shelf's blue text action ("See All", "New Chat Room"); also a large
+   title's `trailing`, when the title already names the shelf below it. */
+export function StoreTextAction({ label, onAction, isDark, style }) {
+  return (
+    <button
+      type="button"
+      onClick={onAction}
+      style={{
+        border: "none",
+        background: "none",
+        padding: 0,
+        fontSize: 14,
+        fontFamily: "inherit",
+        color: storeBlue(isDark),
+        cursor: "pointer",
+        ...style,
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 export function StoreShelfHeader({ title, actionLabel, onAction, isDark }) {
   return (
     <div style={{ display: "flex", alignItems: "baseline", margin: "34px 0 6px" }}>
       <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: -0.3 }}>{title}</div>
       {actionLabel && onAction && (
-        <button
-          type="button"
-          onClick={onAction}
-          style={{
-            marginLeft: "auto",
-            border: "none",
-            background: "none",
-            padding: 0,
-            fontSize: 14,
-            fontFamily: "inherit",
-            color: storeBlue(isDark),
-            cursor: "pointer",
-          }}
-        >
-          {actionLabel}
-        </button>
+        <StoreTextAction label={actionLabel} onAction={onAction} isDark={isDark} style={{ marginLeft: "auto" }} />
       )}
     </div>
   );

@@ -9,6 +9,7 @@ import {
   STORE_PAGE_MAX_WIDTH,
   StoreLargeTitle,
   StoreShelfHeader,
+  StoreTextAction,
 } from "../toolkit/components/store_layout";
 import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { PILL, RoomAvatar, agentReach, isListening, platformLabel } from "./room_atoms";
@@ -300,17 +301,17 @@ export default function TeamsHome({
         userSelect: "none",
       }}
     >
-      <StoreLargeTitle isDark={isDark} subtitle={t("teams.home.subtitle")}>
+      {/* The page is named Chat Rooms, so its first shelf needs no header
+         of its own: New Chat Room sits at the title's right instead. */}
+      <StoreLargeTitle
+        isDark={isDark}
+        subtitle={t("teams.home.subtitle")}
+        trailing={<StoreTextAction label={t("context_menu.new_chat_room")} onAction={onNewRoom} isDark={isDark} style={{ marginBottom: 2 }} />}
+      >
         {t("side_menu.teams")}
       </StoreLargeTitle>
 
       <div data-testid="teams-home-rooms">
-        <StoreShelfHeader
-          title={t("side_menu.teams_rooms")}
-          actionLabel={t("context_menu.new_chat_room")}
-          onAction={onNewRoom}
-          isDark={isDark}
-        />
         {rooms.length === 0 ? (
           <EmptyShelf isDark={isDark}>{t("teams.home.no_rooms")}</EmptyShelf>
         ) : (
