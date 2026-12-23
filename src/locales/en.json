@@ -2950,7 +2950,8 @@
       "handoff": "Handoff",
       "status": "Starting",
       "waiting": "Waiting",
-      "task": "Task"
+      "task": "Task",
+      "poll": "Poll"
     },
     "composer": {
       "placeholder": "Message the Chat Room… type @ to mention",
@@ -3139,6 +3140,17 @@
       "review_body": "{name} registered this script to bring its window to the front. PuPu runs it on this computer each time you press Jump. Read it first and approve it only if it does nothing else.",
       "review_changed": "The script changed since you last ran it.",
       "approve": "Trust and jump"
+    },
+    "poll": {
+      "pick_one": "Poll · pick one",
+      "pick_any": "Poll · pick any",
+      "closed": "Closed",
+      "close": "Close poll",
+      "voted": "{count} voted",
+      "waiting_on": "waiting on {names}",
+      "closed_by": "closed by {name}",
+      "failed": "Could not save that",
+      "you": "you"
     }
   },
   "emoji": {

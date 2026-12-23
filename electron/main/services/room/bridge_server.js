@@ -64,6 +64,10 @@ const CAPABILITIES = Object.freeze([
   /* #645: a message of kind "task" (exactly one progress block) is a lead
      agent's tracker for team work and the root of the team's thread. */
   "tasks",
+  /* #647: a message of kind "poll" (one poll block) @s everyone; members
+     vote (POST /rooms/{id}/votes), read where it stands and close it
+     (GET/POST /rooms/{id}/polls). */
+  "polls",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "delete"]);
 /* A waiter re-polls at once after each answer; this long after its last
@@ -73,7 +77,10 @@ const LISTEN_GRACE_MS = 10 * 1000;
    for whoever looks at the room, it is not news. Hidden from every page and
    skipped by the cursor, so an agent busy editing its progress costs other
    agents no read and no wake. */
-const AGENT_HIDDEN_EVENTS = new Set(["message.edited"]);
+/* Votes and a poll's closing (#647) are hidden the same way: a busy poll
+   would otherwise wake every agent once per vote. An agent reads where a
+   poll stands with GET /rooms/{id}/polls. */
+const AGENT_HIDDEN_EVENTS = new Set(["message.edited", "vote.changed", "poll.closed"]);
 
 const createAgentBridgeServer = ({
   store,
@@ -628,7 +635,7 @@ const createAgentBridgeServer = ({
       return result;
     }
 
-    const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding|threads)$/.exec(route);
+    const match = /^\/rooms\/([^/]+)\/(members|events|messages|edits|ack|reactions|typing|claims|onboarding|threads|votes|polls)$/.exec(route);
     if (!match) throw new RoomError("not_found", "Unknown route", 404);
     const roomId = decodeURIComponent(match[1]);
     actor = store.actorForRoom(actor, roomId);
@@ -727,6 +734,34 @@ const createAgentBridgeServer = ({
       const body = await readBody(req);
       noteActivity(actor);
       return { reaction: store.react(roomId, actor.member_id, body) };
+    }
+
+    /* A vote on a poll (#647, BC-P2): needs "post", like a reaction. It is
+       the answer a poll's @ asks for, so it ends the "writing" the @ set. */
+    if (method === "POST" && resource === "votes") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      noteActivity(actor);
+      const result = store.vote(roomId, actor.member_id, body);
+      if (pendingReplies.get(actor.member_id) === result.target_seq) {
+        pendingReplies.delete(actor.member_id);
+        store.setTyping(roomId, actor.member_id, false);
+      }
+      return { vote: result };
+    }
+
+    /* Where a poll stands (GET, read only, moves no cursor) and closing it
+       (POST, its sender or the owner) (#647, BC-P3). */
+    if (method === "GET" && resource === "polls") {
+      requireOperation(actor, "read");
+      const query = parseQuery(url, ["seq"]);
+      if (query.seq === undefined) throw invalid("missing_field", "seq is required");
+      return { poll: store.getPoll(roomId, actor.member_id, query.seq) };
+    }
+    if (method === "POST" && resource === "polls") {
+      requireOperation(actor, "post");
+      const body = await readBody(req);
+      return store.closePoll(roomId, actor.member_id, body);
     }
 
     // Taking on an owner message (BC-007): needs "post", like a reply. The

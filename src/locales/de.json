@@ -2950,7 +2950,8 @@
       "handoff": "Übergabe",
       "status": "Start",
       "waiting": "Wartet",
-      "task": "Aufgabe"
+      "task": "Aufgabe",
+      "poll": "Umfrage"
     },
     "composer": {
       "placeholder": "Nachricht an den Chatraum… @ zum Erwähnen",
@@ -3139,6 +3140,17 @@
       "review_body": "{name} hat dieses Skript registriert, um sein Fenster nach vorn zu holen. PuPu führt es jedes Mal auf diesem Computer aus, wenn du auf Springen drückst. Lies es zuerst und gib es nur frei, wenn es nichts anderes tut.",
       "review_changed": "Das Skript hat sich seit dem letzten Lauf geändert.",
       "approve": "Vertrauen und springen"
+    },
+    "poll": {
+      "pick_one": "Umfrage · eine Wahl",
+      "pick_any": "Umfrage · mehrere möglich",
+      "closed": "Beendet",
+      "close": "Umfrage beenden",
+      "voted": "{count} abgestimmt",
+      "waiting_on": "wartet auf {names}",
+      "closed_by": "beendet von {name}",
+      "failed": "Konnte nicht gespeichert werden",
+      "you": "dich"
     }
   },
   "emoji": {

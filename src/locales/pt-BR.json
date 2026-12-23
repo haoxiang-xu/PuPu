@@ -2950,7 +2950,8 @@
       "handoff": "Passagem",
       "status": "Início",
       "waiting": "Aguardando",
-      "task": "Tarefa"
+      "task": "Tarefa",
+      "poll": "Enquete"
     },
     "composer": {
       "placeholder": "Escreva para a sala de chat… digite @ para mencionar",
@@ -3130,6 +3131,17 @@
     "task": {
       "open_thread": "Abrir a conversa",
       "more": "Mais {count} na conversa"
+    },
+    "poll": {
+      "pick_one": "Enquete · escolha uma",
+      "pick_any": "Enquete · escolha várias",
+      "closed": "Encerrada",
+      "close": "Encerrar enquete",
+      "voted": "{count} votaram",
+      "waiting_on": "aguardando {names}",
+      "closed_by": "encerrada por {name}",
+      "failed": "Não foi possível salvar",
+      "you": "você"
     }
   },
   "emoji": {

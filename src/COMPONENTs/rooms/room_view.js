@@ -71,6 +71,7 @@ import { MessageActionMenu } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 import { WaitingCard } from "./room_waiting";
 import { TaskLanes } from "./room_task";
+import { PollCard } from "./room_poll";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -143,7 +144,7 @@ const KindTag = ({ kind }) => {
   const { t } = useTranslation();
   /* A waiting card says what it waits on and whether it was answered, so a
      header tag would only repeat it, and say "Waiting" after the answer (#644). */
-  if (!kind || kind === "message" || kind === "waiting") return null;
+  if (!kind || kind === "message" || kind === "waiting" || kind === "poll") return null;
   const tone = kind === "handoff" || kind === "status" || kind === "task" ? "busy" : kind === "question" ? "wait" : null;
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
@@ -402,7 +403,7 @@ const QuoteCards = ({ item, reacting, inBubble = false }) => {
   ));
 };
 
-const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen = false }) => {
+const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threadOpen = false }) => {
   const c = useRoomPalette();
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
@@ -427,6 +428,15 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
           <StatusText item={item} />
         ) : item.kind === "waiting" ? (
           <WaitingCard item={item} />
+        ) : item.kind === "poll" ? (
+          <PollCard
+            item={item}
+            state={poll}
+            ownerId={reacting?.ownerId}
+            membersById={reacting?.membersById}
+            onVote={reacting?.onVote}
+            onClose={reacting?.onClosePoll}
+          />
         ) : (
           <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
         )}
@@ -1112,6 +1122,7 @@ const RoomView = ({ room, active }) => {
     ),
   );
   const reactionsBySeq = useStableBySeq(feed.reactions);
+  const pollsBySeq = useStableBySeq(feed.polls);
   const activeMembers = feed.members.filter((m) => m.status === "active");
   const agents = activeMembers.filter((m) => m.kind === "agent");
   const agentsOnline = agents.filter((m) => m.presence === "online" || m.presence === "idle").length;
@@ -1713,8 +1724,11 @@ const RoomView = ({ room, active }) => {
     return { start, end: end === undefined || end < start ? railMessages.length - 1 : end };
   }, [readLanding, room?.room_id, railIndexByKey, railMessages.length]);
   const reacting = useMemo(
-    () => (ownerId ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread } : null),
-    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread],
+    () =>
+      ownerId
+        ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onVote: feed.vote, onClosePoll: feed.closePoll }
+        : null,
+    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, feed.vote, feed.closePoll],
   );
   /* The thread panel has a quote of its own: quoting an agent there
      answers it in the thread and wakes it (#484). A quote card there jumps
@@ -1772,6 +1786,7 @@ const RoomView = ({ room, active }) => {
       item,
       reacting: rowReacting,
       reactions: item.seq != null ? reactionsBySeq[item.seq] : undefined,
+      poll: item.kind === "poll" && item.seq != null ? pollsBySeq[item.seq] : undefined,
       pickerOpen: item.seq != null && pickerSeq === item.seq,
       threadOpen: item.seq != null && item.seq === threadSeq,
     };

@@ -2950,7 +2950,8 @@
       "handoff": "인계",
       "status": "착수",
       "waiting": "대기 중",
-      "task": "작업"
+      "task": "작업",
+      "poll": "투표"
     },
     "composer": {
       "placeholder": "채팅방에 메시지… @로 멘션",
@@ -3139,6 +3140,17 @@
       "review_body": "{name}이(가) 창을 앞으로 가져오려고 이 스크립트를 등록했어요. 이동을 누를 때마다 PuPu가 이 컴퓨터에서 실행해요. 먼저 읽어 보고 다른 일을 하지 않을 때만 승인하세요.",
       "review_changed": "지난번 실행 이후 스크립트가 바뀌었어요.",
       "approve": "신뢰하고 이동"
+    },
+    "poll": {
+      "pick_one": "투표 · 하나 선택",
+      "pick_any": "투표 · 여러 개 선택",
+      "closed": "종료됨",
+      "close": "투표 종료",
+      "voted": "{count}명 투표함",
+      "waiting_on": "{names} 기다리는 중",
+      "closed_by": "{name} 님이 종료",
+      "failed": "저장하지 못했습니다",
+      "you": "나"
     }
   },
   "emoji": {

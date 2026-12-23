@@ -140,6 +140,9 @@ const CHANNELS = Object.freeze({
     // { room_id, unread_count, first_unread_seq, before }.
     SET_ROOM_READ: "room:set-room-read",
     REACT: "room:react",
+    // Polls (#647): the owner's vote, and closing a poll.
+    VOTE: "room:vote",
+    CLOSE_POLL: "room:close-poll",
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
     SET_BRIDGE_ENABLED: "room:set-bridge-enabled",

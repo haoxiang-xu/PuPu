@@ -2950,7 +2950,8 @@
       "handoff": "Traspaso",
       "status": "Inicio",
       "waiting": "Esperando",
-      "task": "Tarea"
+      "task": "Tarea",
+      "poll": "Encuesta"
     },
     "composer": {
       "placeholder": "Escribe a la sala de chat… usa @ para mencionar",
@@ -3139,6 +3140,17 @@
       "review_body": "{name} registró este script para traer su ventana al frente. PuPu lo ejecuta en este ordenador cada vez que pulsas Ir. Léelo primero y apruébalo solo si no hace nada más.",
       "review_changed": "El script cambió desde la última vez que se ejecutó.",
       "approve": "Confiar e ir"
+    },
+    "poll": {
+      "pick_one": "Encuesta · elige una",
+      "pick_any": "Encuesta · elige varias",
+      "closed": "Cerrada",
+      "close": "Cerrar encuesta",
+      "voted": "{count} votaron",
+      "waiting_on": "esperando a {names}",
+      "closed_by": "cerrada por {name}",
+      "failed": "No se pudo guardar",
+      "you": "ti"
     }
   },
   "emoji": {

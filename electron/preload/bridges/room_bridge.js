@@ -67,6 +67,9 @@ const createRoomBridge = (ipcRenderer) => {
     setRoomRead: (room_id, read) => call(R.SET_ROOM_READ, { room_id, read }),
     react: (room_id, { seq, emoji, on = true } = {}) =>
       call(R.REACT, { room_id, reaction: { seq, emoji, on } }),
+    // #647: the owner's vote on a poll ([] takes it back), and closing one.
+    vote: (room_id, { seq, choices } = {}) => call(R.VOTE, { room_id, vote: { seq, choices } }),
+    closePoll: (room_id, seq) => call(R.CLOSE_POLL, { room_id, seq }),
     listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
     getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
     setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),

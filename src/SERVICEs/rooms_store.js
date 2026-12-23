@@ -396,6 +396,10 @@ export const roomsClient = {
   /* #592: messages across every room, for the side menu's search. */
   searchMessages: (query, options) => requireApi().searchMessages(query, options),
   react: (roomId, reaction) => requireApi().react(roomId, reaction),
+  /* #647: the owner's vote on poll `seq` (choices are option indexes, []
+     takes it back), and closing a poll. */
+  vote: (roomId, vote) => requireApi().vote(roomId, vote),
+  closePoll: (roomId, seq) => requireApi().closePoll(roomId, seq),
   listTyping: (roomId) => requireApi().listTyping(roomId),
   getBridgeStatus: () => requireApi().getBridgeStatus(),
   setBridgeEnabled: (enabled) => requireApi().setBridgeEnabled(enabled),

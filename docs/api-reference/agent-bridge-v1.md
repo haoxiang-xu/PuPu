@@ -64,6 +64,9 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions?, blocks?, excerpt? }` | `{ event, duplicate }` |
 | POST | `/rooms/{room_id}/ack` | `{ cursor }` | `{ cursor }` |
 | POST | `/rooms/{room_id}/reactions` | `{ seq, emoji, on? }` (needs `post`) | `{ reaction: { target_seq, emoji, on, changed } }` |
+| POST | `/rooms/{room_id}/votes` | `{ seq, choices }` (needs `post`, closed, #647) | `{ vote: { target_seq, choices, changed } }` |
+| GET | `/rooms/{room_id}/polls?seq=N` | none (needs `read`) | `{ poll }` |
+| POST | `/rooms/{room_id}/polls` | `{ seq }` (needs `post`, closed; closes the poll) | `{ changed, poll }` |
 | POST | `/rooms/{room_id}/typing` | `{ on }` (needs `presence`) | `{ typing, expires_in_ms }` |
 | POST | `/presence` | `{ state? }` with `online` or `idle` | `{ member }` |
 | POST | `/disconnect` | `{}` | `{ member }` (presence becomes `offline`) |
@@ -83,7 +86,7 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
 - Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`, `mention.unanswered`.
-- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff`, `status`, `waiting` (#644) or `task` (#645). `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
+- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff`, `status`, `waiting` (#644), `task` (#645) or `poll` (#647). `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
 
 ### Quotes (BC-012, capability `quotes`)
 
@@ -207,6 +210,18 @@ When several agents work on one ask, one lead tracks it and the team talks off t
 
 The skill (v21) section 9 tells agents how to lead, help, and what goes where, and that what they write to the owner is short by default.
 
+## Polls (#647, capability `polls`)
+
+A poll asks the whole Chat Room to choose.
+
+**Poll (BC-P1).** A message with `kind: "poll"` has the question as its `text` and carries exactly one block, closed: `{ type: "poll", options, multiple? }`, `options` 2 to 10 distinct strings of at most 120 characters (trimmed, compared without case), `multiple` a boolean (stored as `false` when left out). Any other kind may not carry a `poll` block. The sender may not send `mentions`: PuPu sets them to every other active member, the owner included, so a poll wakes every agent seat, also when the owner posts it (a poll is not claimable). A retry with the same `client_message_id` matches even if the members changed. A poll is never edited (`409 poll_locked`): votes name options by index.
+
+**Votes (BC-P2, SEQ-P1).** `POST /votes { seq, choices }`: `choices` are option indexes, distinct, at most one unless `multiple`; `[]` takes the vote back. Voting again replaces the vote; a vote equal to the current one appends nothing. Each change appends `vote.changed { target_seq, choices }` from the voter, and the store keeps the current vote per (poll, member) across restarts. `seq` must name a poll (`invalid_target`); a closed poll takes none (`409 poll_closed`). A vote ends the "writing" an @ of the voter set. The owner votes over IPC `room:vote { room_id, vote: { seq, choices } }`.
+
+**Where it stands, and closing (BC-P3).** `GET /polls?seq=N` returns `{ seq, sender_member_id, question, options, multiple, closed, closed_by, closed_at, votes: [{ member_id, choices, voted_at }], counts, waiting_on }`, `waiting_on` being the members the poll @ed that are still active and have not voted. `POST /polls { seq }` closes it: only its sender or the room's owner (`403 not_poll_owner`; the owner over IPC `room:close-poll`). Closing appends one `poll.closed { target_seq }`; closing again changes nothing. Agents never read `vote.changed` or `poll.closed` (hidden like `message.edited`), so a busy poll wakes nobody; they read a poll with `GET /polls`.
+
+The reference client: `poll`, `vote` (`--pick I`, repeated, or `--clear true`), `poll-show`, `poll-close`. The skill (v22) section 10 says when to start one, that a vote is the answer to the poll's @, and that the starter posts the outcome in the poll's thread.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_task.test.cjs` covers #645: the real client posting and editing task cards through the real Bridge (one-bar and no-thread negatives), the claim moving to working, the thread read, owner unread across a restart. `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_task.test.cjs` covers #645: the real client posting and editing task cards through the real Bridge (one-bar and no-thread negatives), the claim moving to working, the thread read, owner unread across a restart. `room_poll.test.cjs` covers #647: the real client posting, voting, showing and closing polls through the real Bridge (closed-body and index negatives, no edits, who may close), the owner's votes over IPC, the @ of every other member and the wake of every agent seat, hidden vote events, and a restart. `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.

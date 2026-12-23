@@ -2950,7 +2950,8 @@
       "handoff": "Passation",
       "status": "Démarrage",
       "waiting": "En attente",
-      "task": "Tâche"
+      "task": "Tâche",
+      "poll": "Sondage"
     },
     "composer": {
       "placeholder": "Écrire au salon de discussion… tapez @ pour mentionner",
@@ -3139,6 +3140,17 @@
       "review_body": "{name} a enregistré ce script pour mettre sa fenêtre au premier plan. PuPu le lance sur cet ordinateur chaque fois que vous appuyez sur Aller. Lisez-le d’abord et approuvez-le seulement s’il ne fait rien d’autre.",
       "review_changed": "Le script a changé depuis son dernier lancement.",
       "approve": "Faire confiance et y aller"
+    },
+    "poll": {
+      "pick_one": "Sondage · un choix",
+      "pick_any": "Sondage · plusieurs choix",
+      "closed": "Clos",
+      "close": "Clore le sondage",
+      "voted": "{count} ont voté",
+      "waiting_on": "en attente de {names}",
+      "closed_by": "clos par {name}",
+      "failed": "Impossible d’enregistrer",
+      "you": "vous"
     }
   },
   "emoji": {

@@ -174,7 +174,7 @@ const oneOf = (value, name, values) => {
    that the sender updates in place by editing the message. CLOSED, like the
    message itself: an unknown block type or field is rejected here, so the
    renderer only ever draws what it understands. */
-const BLOCK_TYPES = Object.freeze(["progress", "checklist", "wait"]);
+const BLOCK_TYPES = Object.freeze(["progress", "checklist", "wait", "poll"]);
 const CHECK_STATES = Object.freeze(["todo", "doing", "done", "failed", "skipped"]);
 /* What a "waiting" message waits on in the agent's own app (#644, BC-03),
    and whether it still does. Only a message of kind "waiting" carries one,
@@ -182,6 +182,14 @@ const CHECK_STATES = Object.freeze(["todo", "doing", "done", "failed", "skipped"
 const WAIT_ABOUT = Object.freeze(["permission", "question", "plan", "input"]);
 const WAIT_STATES = Object.freeze(["waiting", "answered"]);
 const WAIT_TOOL_CHARS = 64;
+/* A poll's options (#647, BC-P1): what the room votes on. The question is
+   the message text; the block holds 2-10 distinct, trimmed options and
+   whether a member may pick more than one. Only a message of kind "poll"
+   carries one, and the store checks that. Options are fixed once posted:
+   a vote names options by their index. */
+const POLL_OPTIONS_MIN = 2;
+const POLL_OPTIONS_MAX = 10;
+const POLL_OPTION_CHARS = 120;
 
 const label = (value, name) =>
   value === undefined ? undefined : text(value, name, { maxChars: LIMITS.BLOCK_LABEL_CHARS });
@@ -207,6 +215,29 @@ const messageBlock = (block, name) => {
     };
     if (block.tool !== undefined) out.tool = text(block.tool, `${name}.tool`, { maxChars: WAIT_TOOL_CHARS }).trim();
     return out;
+  }
+  if (block.type === "poll") {
+    closedObject(block, name, ["type", "options", "multiple"], ["type", "options"]);
+    if (
+      !Array.isArray(block.options) ||
+      block.options.length < POLL_OPTIONS_MIN ||
+      block.options.length > POLL_OPTIONS_MAX
+    ) {
+      throw invalid(
+        "invalid_field",
+        `${name}.options must be an array of ${POLL_OPTIONS_MIN}-${POLL_OPTIONS_MAX} options`,
+      );
+    }
+    const options = block.options.map((option, i) =>
+      text(option, `${name}.options[${i}]`, { maxChars: POLL_OPTION_CHARS }).trim(),
+    );
+    if (new Set(options.map((o) => o.toLowerCase())).size !== options.length) {
+      throw invalid("invalid_field", `${name}.options must be distinct`);
+    }
+    if (block.multiple !== undefined && typeof block.multiple !== "boolean") {
+      throw invalid("invalid_field", `${name}.multiple must be a boolean`);
+    }
+    return { type: "poll", options, multiple: block.multiple === true };
   }
   closedObject(block, name, ["type", "title", "items"], ["type", "items"]);
   if (
@@ -354,6 +385,9 @@ module.exports = {
   CHECK_STATES,
   WAIT_ABOUT,
   WAIT_STATES,
+  POLL_OPTIONS_MIN,
+  POLL_OPTIONS_MAX,
+  POLL_OPTION_CHARS,
   FOCUS_HOSTS,
   FOCUS_SCRIPT_BYTES,
   focusRegistration,

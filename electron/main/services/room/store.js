@@ -41,7 +41,7 @@ const DEFAULT_INVITE_TTL_MS = 10 * 60 * 1000;
 const MAX_INVITE_TTL_MS = 60 * 60 * 1000;
 const PRESENCE_STALE_MS = 90 * 1000;
 const AGENT_OPERATIONS = Object.freeze(["read", "post", "ack", "presence"]);
-const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status", "waiting", "task"]);
+const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status", "waiting", "task", "poll"]);
 
 /* A "waiting" message (#644, BC-03) is an agent saying it stopped in its
    own app: it carries exactly one wait block, and only it may carry one.
@@ -67,6 +67,19 @@ const checkTaskBlocks = (kind, blocks) => {
   const bars = Array.isArray(blocks) ? blocks.filter((b) => b.type === "progress").length : 0;
   if (bars !== 1) {
     throw invalid("invalid_field", 'a "task" message needs blocks with exactly one progress block');
+  }
+};
+/* A "poll" message (#647, BC-P1) carries exactly one poll block, and only
+   it may carry one. A poll is not edited: votes name its options by index,
+   so its question and options stay as posted. */
+const checkPollBlocks = (kind, blocks) => {
+  const polls = Array.isArray(blocks) ? blocks.filter((b) => b.type === "poll").length : 0;
+  if (kind === "poll") {
+    if (!Array.isArray(blocks) || blocks.length !== 1 || polls !== 1) {
+      throw invalid("invalid_field", 'a "poll" message needs blocks: exactly one poll block');
+    }
+  } else if (polls) {
+    throw invalid("invalid_field", 'only a "poll" message may carry a poll block');
   }
 };
 const MEMBER_KINDS = Object.freeze(["human", "agent"]);
@@ -283,6 +296,18 @@ CREATE TABLE IF NOT EXISTS agent_wake (
   cwd           TEXT NOT NULL,
   registered_at INTEGER NOT NULL,
   last_attempt  TEXT
+);
+
+-- Each member's current vote on a poll (#647, BC-P2): choices is a JSON
+-- array of option indexes, never empty (taking a vote back deletes the row).
+-- Every change is also a vote.changed event; additive.
+CREATE TABLE IF NOT EXISTS poll_votes (
+  room_id    TEXT NOT NULL,
+  target_seq INTEGER NOT NULL,
+  member_id  TEXT NOT NULL,
+  choices    TEXT NOT NULL,
+  voted_at   INTEGER NOT NULL,
+  PRIMARY KEY (room_id, target_seq, member_id)
 );
 
 -- The script that brings an agent's own window forward (#644, BC-01),
@@ -1713,6 +1738,19 @@ const createRoomStore = ({
         ? null
         : v.integer(input.reply_to, "reply_to", { min: 1 });
     let mentions = [];
+    /* A poll @s everyone (#647, BC-P1): every other active member of the
+       room, set here. A sender may not name its own list. */
+    if (kind === "poll" && input.mentions !== undefined) {
+      throw invalid("invalid_field", "a poll @s everyone itself: leave mentions out");
+    }
+    if (kind === "poll") {
+      mentions = db
+        .prepare(
+          "SELECT member_id FROM members WHERE room_id = ? AND status = 'active' AND member_id != ? ORDER BY created_at, member_id",
+        )
+        .all(room.room_id, sender.member_id)
+        .map((r) => r.member_id);
+    }
     if (input.mentions !== undefined) {
       if (!Array.isArray(input.mentions) || input.mentions.length > v.LIMITS.MENTIONS) {
         throw invalid(
@@ -1801,9 +1839,12 @@ const createRoomStore = ({
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     checkWaitBlocks(kind, payload.blocks);
     checkTaskBlocks(kind, payload.blocks);
+    checkPollBlocks(kind, payload.blocks);
     // Files only when sent, so a plain message keeps its shape and digest.
     if (attachments.length) payload.attachments = attachments;
-    const digest = sha256(canonicalJson(payload));
+    /* A poll's @s are the room's, not the sender's: a retry after someone
+       joined is still the same poll. */
+    const digest = sha256(canonicalJson(kind === "poll" ? { ...payload, mentions: "everyone" } : payload));
 
     const existing = db
       .prepare(
@@ -1937,9 +1978,13 @@ const createRoomStore = ({
         )
         .all(room.room_id, targetSeq);
       const posted = JSON.parse(target.payload);
+      if (posted.kind === "poll") {
+        throw conflict("poll_locked", "A poll is not edited: close it and start another");
+      }
       if (nextBlocks !== undefined) {
         checkWaitBlocks(posted.kind || "message", nextBlocks);
         checkTaskBlocks(posted.kind || "message", nextBlocks);
+        checkPollBlocks(posted.kind || "message", nextBlocks);
       }
       const current = edits.length
         ? JSON.parse(edits[0].payload)
@@ -2389,6 +2434,156 @@ const createRoomStore = ({
       changed = true;
     });
     return { target_seq: targetSeq, emoji, on, changed };
+  };
+
+  /* ---------- polls (#647) ---------- */
+
+  /* The poll message at seq, as posted (a poll is never edited), and
+     whether it was closed. Null when seq names no poll of the room. */
+  const pollAt = (roomId, seq) => {
+    const row = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ?")
+      .get(roomId, seq);
+    if (!row || row.type !== "message.posted") return null;
+    const payload = JSON.parse(row.payload);
+    if (payload.kind !== "poll") return null;
+    const block = (payload.blocks || []).find((b) => b.type === "poll");
+    if (!block) return null;
+    const closed = db
+      .prepare(
+        `SELECT sender_member_id, created_at FROM room_events
+          WHERE room_id = ? AND type = 'poll.closed'
+            AND json_extract(payload, '$.target_seq') = ?
+          ORDER BY seq LIMIT 1`,
+      )
+      .get(roomId, seq);
+    return { row, payload, block, closed: closed || null };
+  };
+
+  const requirePoll = (roomId, seq) => {
+    const poll = pollAt(roomId, seq);
+    if (!poll) throw invalid("invalid_target", "seq must name a poll in this room");
+    return poll;
+  };
+
+  /* What a poll stands at (BC-P3), for agents, which never see vote
+     events: the question, options, every current vote, counts per option,
+     and who it @ed that is still in the room and has not voted. */
+  const pollProjection = (roomId, seq) => {
+    const { row, payload, block, closed } = requirePoll(roomId, seq);
+    const votes = db
+      .prepare(
+        `SELECT member_id, choices, voted_at FROM poll_votes
+          WHERE room_id = ? AND target_seq = ? ORDER BY voted_at, member_id`,
+      )
+      .all(roomId, seq)
+      .map((r) => ({ member_id: r.member_id, choices: JSON.parse(r.choices), voted_at: r.voted_at }));
+    const counts = block.options.map((_, i) => votes.filter((vote) => vote.choices.includes(i)).length);
+    const voted = new Set(votes.map((vote) => vote.member_id));
+    const active = new Set(
+      db
+        .prepare("SELECT member_id FROM members WHERE room_id = ? AND status = 'active'")
+        .all(roomId)
+        .map((r) => r.member_id),
+    );
+    const asked = (payload.mentions || []).filter((id) => active.has(id) && !voted.has(id));
+    return {
+      seq,
+      sender_member_id: row.sender_member_id,
+      question: payload.text,
+      options: block.options,
+      multiple: block.multiple === true,
+      closed: Boolean(closed),
+      closed_by: closed ? closed.sender_member_id : null,
+      closed_at: closed ? closed.created_at : null,
+      votes,
+      counts,
+      waiting_on: asked,
+    };
+  };
+
+  const getPoll = (roomId, memberId, seq) => {
+    const room = requireRoom(roomId);
+    requireActiveMember(room.room_id, memberId);
+    return pollProjection(room.room_id, v.integer(seq, "seq", { min: 1 }));
+  };
+
+  /* A member's vote (BC-P2): choices are option indexes; [] takes the vote
+     back. One choice unless the poll allows several. A vote may change
+     while the poll is open; a closed poll takes none. A vote that says
+     what the member already said appends nothing. */
+  const vote = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "vote", ["seq", "choices"], ["seq", "choices"]);
+    const targetSeq = v.integer(input.seq, "seq", { min: 1 });
+    if (!Array.isArray(input.choices)) throw invalid("invalid_field", "choices must be an array of option indexes");
+    let result = null;
+    writeTx(room.room_id, () => {
+      const { block, closed } = requirePoll(room.room_id, targetSeq);
+      if (closed) throw conflict("poll_closed", "This poll is closed");
+      const choices = input.choices.map((c, i) =>
+        v.integer(c, `choices[${i}]`, { min: 0, max: block.options.length - 1 }),
+      );
+      if (new Set(choices).size !== choices.length) throw invalid("invalid_field", "choices must be distinct");
+      if (!block.multiple && choices.length > 1) {
+        throw invalid("invalid_field", "This poll takes one choice");
+      }
+      choices.sort((a, b) => a - b);
+      const held = db
+        .prepare("SELECT choices FROM poll_votes WHERE room_id = ? AND target_seq = ? AND member_id = ?")
+        .get(room.room_id, targetSeq, member.member_id);
+      const before = held ? JSON.parse(held.choices) : [];
+      if (canonicalJson(before) === canonicalJson(choices)) {
+        result = { target_seq: targetSeq, choices, changed: false };
+        return;
+      }
+      if (choices.length) {
+        db.prepare(
+          `INSERT INTO poll_votes(room_id, target_seq, member_id, choices, voted_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(room_id, target_seq, member_id) DO UPDATE SET choices = excluded.choices,
+             voted_at = excluded.voted_at`,
+        ).run(room.room_id, targetSeq, member.member_id, JSON.stringify(choices), now());
+      } else {
+        db.prepare("DELETE FROM poll_votes WHERE room_id = ? AND target_seq = ? AND member_id = ?").run(
+          room.room_id,
+          targetSeq,
+          member.member_id,
+        );
+      }
+      appendEvent(room.room_id, {
+        type: "vote.changed",
+        sender: member.member_id,
+        payload: { target_seq: targetSeq, choices },
+      });
+      result = { target_seq: targetSeq, choices, changed: true };
+    });
+    return result;
+  };
+
+  /* Ending a poll (BC-P3): its sender or the room's owner. Closing a
+     closed poll changes nothing. The votes stay as they were. */
+  const closePoll = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    v.closedObject(input, "poll", ["seq"], ["seq"]);
+    const targetSeq = v.integer(input.seq, "seq", { min: 1 });
+    let changed = false;
+    writeTx(room.room_id, () => {
+      const { row, closed } = requirePoll(room.room_id, targetSeq);
+      if (row.sender_member_id !== member.member_id && room.owner_member_id !== member.member_id) {
+        throw forbidden("not_poll_owner", "Only who started a poll, or the room's owner, can close it");
+      }
+      if (closed) return;
+      appendEvent(room.room_id, {
+        type: "poll.closed",
+        sender: member.member_id,
+        payload: { target_seq: targetSeq },
+      });
+      changed = true;
+    });
+    return { changed, poll: pollProjection(room.room_id, targetSeq) };
   };
 
   /* ---------- claims (#556, BC-007) ---------- */
@@ -2906,6 +3101,9 @@ const createRoomStore = ({
     setWakeRecipe,
     getWakeRecipe,
     clearWakeRecipe,
+    getPoll,
+    vote,
+    closePoll,
     setFocusScript,
     getFocusScript,
     clearFocusScript,
