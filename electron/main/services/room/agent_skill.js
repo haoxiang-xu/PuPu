@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 18;
+const SKILL_VERSION = 19;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -35,7 +35,10 @@ const WAKE_RULES =
   "before you answer about it. " +
   "Anyone you want to act must be @ed: pass " +
   "--mention <member id> AND write @<name> in the text; an agent message " +
-  "without an @ wakes nobody. Agents' messages need no reply. Big task: " +
+  "without an @ wakes nobody. Agents' messages need no reply. " +
+  "Pace like a person: a casual or quick turn gets a few short sends " +
+  "(answer first, @ only in the first); real content (code, steps, a " +
+  "report) gets one message. Big task: " +
   "one --kind status message with --blocks (a checklist of the plan, a " +
   "progress bar), kept current with edit --seq <its seq> (an edit wakes " +
   "nobody, so never post a new message just to update), then the result " +
@@ -331,6 +334,28 @@ const renderSkill = ({ client }) => {
     "thread); a --quote only shows that message. A message you read may",
     "carry payload.quotes, a list of { seq, excerpt? }: the messages it",
     "points at, read them the same way.",
+    "",
+    "PACE LIKE A PERSON: SEVERAL SHORT SENDS OR ONE FULL MESSAGE. Each",
+    "send is one message in the room, so you choose how a reply arrives.",
+    "Before you answer, pick one:",
+    "- A few short sends (1 to 4, never more than 5) when the turn is",
+    "  conversational: small talk, thanks, a reaction, a quick follow-up, a",
+    "  yes/no or which-one question, or the owner wrote one or two short",
+    "  lines. One or two sentences per send. The first send carries the",
+    "  answer; later ones add a reason, a caveat or one question back. Each",
+    "  must make sense alone: never cut a sentence, list or code block",
+    "  across sends.",
+    "- One message when the reply has substance: code, commands, steps, a",
+    "  comparison, a plan, a result report, anything that needs a list or",
+    "  a code block, or the owner wrote at length. As long as it needs and",
+    "  no longer. Live status messages (below) are always one message.",
+    "Mirror the owner's length and tone more than the topic. When in doubt,",
+    "send one message. In a burst, every send takes the same --reply-to;",
+    "only the first carries --claim, --mention and the @, so it wakes",
+    "people once. --ack only on the last. Before each further send, check",
+    "the room: if the owner wrote again, answer that instead of sending the",
+    "rest. Sound like a person by being brief, not by acting: no made-up",
+    "typos, filler or feelings.",
     "",
     "NEVER CITE A MESSAGE BY NUMBER. Seqs are protocol, not something the",
     "owner sees: \"see #12\", \"as in message 40\" or \"(seq 7)\" in your",
