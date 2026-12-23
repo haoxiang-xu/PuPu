@@ -38,7 +38,6 @@ import { isShippedSlug } from "./shipped_provider_registry";
 import { readNamespace } from "./settings_repository";
 import { validateDurablePresentationMetadata } from "./durable_interaction_presentation";
 import { getLastSkillInventoryRevision } from "./skill_inventory_store";
-import { injectReplyPacingIntoPayload } from "./reply_pacing";
 import { readProviderSecret } from "./settings_secret_adapter";
 import {
   providerSecretConfigured,
@@ -980,9 +979,8 @@ const normalizeUnchainV2Payload = (payload) => {
     payloadWithSkillsOptions,
   );
   const payloadWithMemory = injectMemoryIntoPayload(payloadWithSystemPromptV2);
-  const payloadWithReplyPacing = injectReplyPacingIntoPayload(payloadWithMemory);
   const payloadWithProviderKey =
-    injectProviderApiKeyIntoPayload(payloadWithReplyPacing);
+    injectProviderApiKeyIntoPayload(payloadWithMemory);
   return injectCustomProviderForRun(payloadWithProviderKey);
 };
 

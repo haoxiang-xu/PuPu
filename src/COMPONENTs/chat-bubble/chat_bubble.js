@@ -5,7 +5,6 @@ import UserMessageBody from "./components/user_message_body";
 import AssistantMessageBody from "./components/assistant_message_body";
 import MessageActionBar from "./components/message_action_bar";
 import { useEditableMessage } from "./hooks/use_editable_message";
-import { useReplySegmentMessages } from "./hooks/use_reply_segments";
 import { mergePendingConfirmationTraceState } from "./pending_confirmation_trace_frames";
 import { userBubbleSurface } from "./user_bubble_style";
 import ArtifactSummarySections from "./artifact-summary/artifact_summary_sections";
@@ -37,7 +36,6 @@ const ChatBubble = ({
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
   const isRawTextMode = assistantRenderMode === "raw_text";
-  const replySegmentMessages = useReplySegmentMessages(message, isRawTextMode);
   const hasAssistantText =
     isAssistant &&
     typeof message.content === "string" &&
@@ -235,22 +233,6 @@ const ChatBubble = ({
               disableActionButtons={disableActionButtons}
               color={color}
             />
-          ) : replySegmentMessages ? (
-            /* #642: a burst reply reads as separate short messages. */
-            <div
-              data-reply-segments={replySegmentMessages.length}
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              {replySegmentMessages.map((segmentMessage) => (
-                <AssistantMessageBody
-                  key={segmentMessage.id}
-                  message={segmentMessage}
-                  isRawTextMode={false}
-                  theme={theme}
-                  hasTraceFrames={hasToolActivity}
-                />
-              ))}
-            </div>
           ) : (
             <AssistantMessageBody
               message={message}

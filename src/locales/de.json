@@ -21,9 +21,6 @@
     "language_desc": "Anzeigesprache wählen",
     "font": "Schrift",
     "font_desc": "System folgt deinem Computer; die anderen sind PuPus frühere Schriften",
-    "chat_section": "Chat",
-    "reply_pacing": "Gesprächsartige Antworten",
-    "reply_pacing_desc": "Lockere Nachrichten kommen als mehrere kurze Nachrichten; ausführliche Antworten bleiben eine Nachricht",
     "font_system": "System"
   },
   "model_providers": {

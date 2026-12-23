@@ -21,9 +21,6 @@
     "language_desc": "표시 언어 선택",
     "font": "글꼴",
     "font_desc": "시스템은 컴퓨터 설정을 따르고, 나머지는 PuPu의 이전 글꼴입니다",
-    "chat_section": "채팅",
-    "reply_pacing": "대화하듯 답장",
-    "reply_pacing_desc": "가벼운 대화와 짧은 질문에는 짧은 메시지 몇 개로 답하고, 자세한 답변은 한 메시지로 보냅니다",
     "font_system": "시스템"
   },
   "model_providers": {

@@ -21,9 +21,6 @@
     "language_desc": "Scegli la lingua di visualizzazione",
     "font": "Carattere",
     "font_desc": "Sistema segue il tuo computer; gli altri sono i caratteri precedenti di PuPu",
-    "chat_section": "Chat",
-    "reply_pacing": "Risposte colloquiali",
-    "reply_pacing_desc": "Le chiacchiere arrivano in alcuni messaggi brevi; le risposte dettagliate restano in un unico messaggio",
     "font_system": "Sistema"
   },
   "model_providers": {

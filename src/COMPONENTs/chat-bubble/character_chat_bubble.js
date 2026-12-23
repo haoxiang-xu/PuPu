@@ -5,7 +5,6 @@ import UserMessageBody from "./components/user_message_body";
 import AssistantMessageBody from "./components/assistant_message_body";
 import MessageActionBar from "./components/message_action_bar";
 import { useEditableMessage } from "./hooks/use_editable_message";
-import { useReplySegmentMessages } from "./hooks/use_reply_segments";
 import { mergePendingConfirmationTraceState } from "./pending_confirmation_trace_frames";
 import ArtifactSummarySections from "./artifact-summary/artifact_summary_sections";
 import { isMemoryV2TraceBundle } from "../../SERVICEs/runtime_events/memory_v2_trace_presenter";
@@ -68,7 +67,6 @@ const CharacterChatBubble = ({
   const isUser = message.role === "user";
   const isAssistant = message.role === "assistant";
   const isRawTextMode = assistantRenderMode === "raw_text";
-  const replySegmentMessages = useReplySegmentMessages(message, isRawTextMode);
   const hasAssistantText =
     isAssistant &&
     typeof message.content === "string" &&
@@ -152,40 +150,6 @@ const CharacterChatBubble = ({
   const showImage = Boolean(avatarSrc) && !imageBroken;
   const fallbackInitial = (characterName || "C").charAt(0).toUpperCase();
   const timestamp = formatTimestamp(message.createdAt);
-
-  const bubbleStyle = (borderRadius) => ({
-    position: "relative",
-    padding: isUser ? (isEditing ? 0 : "10px 16px") : "10px 14px",
-    borderRadius,
-    ...(isUser && !isEditing
-      ? {
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.08)"
-            : "rgba(0,0,0,0.05)",
-        }
-      : {}),
-    ...(isAssistant
-      ? {
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.04)"
-            : "rgba(0,0,0,0.02)",
-        }
-      : {}),
-    fontSize: 14,
-    fontFamily: theme?.font?.paragraphFontFamily || "inherit",
-    color: theme?.color || "#222",
-    lineHeight: 1.6,
-    wordBreak: "break-word",
-    minWidth: 0,
-  });
-  const artifactSummary =
-    message?.runArtifactSummary || message?.artifactSummariesByTurnId ? (
-      <ArtifactSummarySections
-        runArtifactSummary={message.runArtifactSummary}
-        artifactSummariesByTurnId={message.artifactSummariesByTurnId}
-        isDark={isDark}
-      />
-    ) : null;
 
   /* The message's actions float over it on hover, as in a room (#484). */
   const actionBar = (side) => (
@@ -334,71 +298,70 @@ const CharacterChatBubble = ({
             </div>
           )}
 
-          {isAssistant && replySegmentMessages ? (
-            /* #642: a burst reply arrives as a stack of short bubbles; only
-               the last keeps the tail corner, as in a texting thread. */
-            <div
-              data-reply-segments={replySegmentMessages.length}
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "flex-start",
-                gap: 4,
-                minWidth: 0,
-              }}
-            >
-              {replySegmentMessages.map((segmentMessage, index) => {
-                const isLast = index === replySegmentMessages.length - 1;
-                return (
-                  <div
-                    key={segmentMessage.id}
-                    style={bubbleStyle(isLast ? "16px 16px 16px 4px" : 16)}
-                  >
-                    <AssistantMessageBody
-                      message={segmentMessage}
-                      isRawTextMode={false}
-                      theme={theme}
-                      hasTraceFrames={hasToolActivity}
-                    />
-                    {isLast && artifactSummary}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div
-              style={bubbleStyle(
-                isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
-              )}
-            >
-              {isUser ? (
-                <UserMessageBody
-                  message={message}
-                  isDark={isDark}
-                  isEditing={isEditing}
-                  userAttachments={userAttachments}
-                  editTextareaRef={editTextareaRef}
-                  editDraft={editDraft}
-                  setEditDraft={setEditDraft}
-                  handleEditKeyDown={handleEditKeyDown}
-                  handleCancelEdit={handleCancelEdit}
-                  handleSubmitEdit={handleSubmitEdit}
-                  isSubmitDisabled={isSubmitDisabled}
-                  disableActionButtons={disableActionButtons}
-                  color={color}
-                />
-              ) : (
-                <AssistantMessageBody
-                  message={message}
-                  isRawTextMode={isRawTextMode}
-                  theme={theme}
-                  hasTraceFrames={hasToolActivity}
-                />
-              )}
-              {isAssistant && artifactSummary}
-              {isUser && actionBar("start")}
-            </div>
-          )}
+          <div
+            style={{
+              position: "relative",
+              padding: isUser ? (isEditing ? 0 : "10px 16px") : "10px 14px",
+              borderRadius: isUser
+                ? "16px 16px 4px 16px"
+                : "16px 16px 16px 4px",
+              ...(isUser && !isEditing
+                ? {
+                    backgroundColor: isDark
+                      ? "rgba(255,255,255,0.08)"
+                      : "rgba(0,0,0,0.05)",
+                  }
+                : {}),
+              ...(isAssistant
+                ? {
+                    backgroundColor: isDark
+                      ? "rgba(255,255,255,0.04)"
+                      : "rgba(0,0,0,0.02)",
+                  }
+                : {}),
+              fontSize: 14,
+              fontFamily: theme?.font?.paragraphFontFamily || "inherit",
+              color: theme?.color || "#222",
+              lineHeight: 1.6,
+              wordBreak: "break-word",
+              minWidth: 0,
+            }}
+          >
+            {isUser ? (
+              <UserMessageBody
+                message={message}
+                isDark={isDark}
+                isEditing={isEditing}
+                userAttachments={userAttachments}
+                editTextareaRef={editTextareaRef}
+                editDraft={editDraft}
+                setEditDraft={setEditDraft}
+                handleEditKeyDown={handleEditKeyDown}
+                handleCancelEdit={handleCancelEdit}
+                handleSubmitEdit={handleSubmitEdit}
+                isSubmitDisabled={isSubmitDisabled}
+                disableActionButtons={disableActionButtons}
+                color={color}
+              />
+            ) : (
+              <AssistantMessageBody
+                message={message}
+                isRawTextMode={isRawTextMode}
+                theme={theme}
+                hasTraceFrames={hasToolActivity}
+              />
+            )}
+            {isAssistant &&
+              (message?.runArtifactSummary ||
+                message?.artifactSummariesByTurnId) && (
+              <ArtifactSummarySections
+                runArtifactSummary={message.runArtifactSummary}
+                artifactSummariesByTurnId={message.artifactSummariesByTurnId}
+                isDark={isDark}
+              />
+            )}
+            {isUser && actionBar("start")}
+          </div>
 
           {timestamp && (
             <span

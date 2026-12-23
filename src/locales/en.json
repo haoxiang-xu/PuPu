@@ -21,9 +21,6 @@
     "language_desc": "Choose display language",
     "font": "Font",
     "font_desc": "System follows your computer; the others are PuPu's earlier fonts",
-    "chat_section": "Chat",
-    "reply_pacing": "Conversational replies",
-    "reply_pacing_desc": "Casual turns arrive as a few short messages; detailed answers stay in one message",
     "font_system": "System"
   },
   "model_providers": {
