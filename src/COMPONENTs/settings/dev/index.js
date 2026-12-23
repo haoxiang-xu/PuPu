@@ -17,10 +17,12 @@ import {
 } from "../../../SERVICEs/feature_flags";
 import { SettingsRow, SettingsSection } from "../appearance";
 import {
-  readConnectGuidePreview,
+  INITIAL_STATE_PAGES,
+  INITIAL_STATE_PREVIEW_EVENT,
   readDevSettings,
-  writeConnectGuidePreview,
+  readInitialStatePreviews,
   writeDevSettings,
+  writeInitialStatePreviews,
 } from "./storage";
 import { useTranslation } from "../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import UITestingModal from "../../ui-testing/ui_testing_modal";
@@ -34,8 +36,8 @@ export const DevSettings = () => {
   const [chromeTerminalEnabled, setChromeTerminalEnabled] = useState(
     () => readDevSettings().chrome_terminal_enabled,
   );
-  const [connectGuidePreview, setConnectGuidePreview] = useState(() =>
-    readConnectGuidePreview(),
+  const [initialState, setInitialState] = useState(() =>
+    readInitialStatePreviews(),
   );
   const [featureFlags, setFeatureFlags] = useState(() => readFeatureFlags());
   const [error, setError] = useState("");
@@ -65,6 +67,12 @@ export const DevSettings = () => {
   const errorColor = isDark ? "#ff7f7f" : "#c62828";
   const successColor = isDark ? "#86efac" : "#2e7d32";
   const mutedColor = isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.35)";
+
+  useEffect(() => {
+    const sync = () => setInitialState(readInitialStatePreviews());
+    window.addEventListener(INITIAL_STATE_PREVIEW_EVENT, sync);
+    return () => window.removeEventListener(INITIAL_STATE_PREVIEW_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     setFeatureFlags(readFeatureFlags());
@@ -162,17 +170,6 @@ export const DevSettings = () => {
               height: 28,
               opacity: isUpdating ? 0.6 : 1,
             }}
-          />
-        </SettingsRow>
-
-        <SettingsRow
-          label={t("dev.connect_guide_preview")}
-          description={t("dev.connect_guide_preview_desc")}
-        >
-          <SemiSwitch
-            on={connectGuidePreview}
-            set_on={(next) => setConnectGuidePreview(writeConnectGuidePreview(next))}
-            style={{ width: 56, height: 28 }}
           />
         </SettingsRow>
 
@@ -301,6 +298,53 @@ export const DevSettings = () => {
         onClose={() => setShowMcpRegistries(false)}
         isDark={isDark}
       />
+
+      {/* Initial state (#484): every page a new user sees in a first-run
+          state of its own, one switch each, and one for all of them. */}
+      <SettingsSection title={t("dev.initial_state")} icon="screenshot">
+        <SettingsRow
+          label={t("dev.initial_state_all")}
+          description={t("dev.initial_state_all_desc")}
+        >
+          <SemiSwitch
+            on={INITIAL_STATE_PAGES.every((page) => initialState[page])}
+            set_on={(next) =>
+              setInitialState(
+                writeInitialStatePreviews(
+                  Object.fromEntries(INITIAL_STATE_PAGES.map((page) => [page, next])),
+                ),
+              )
+            }
+            style={{ width: 56, height: 28 }}
+          />
+        </SettingsRow>
+        {INITIAL_STATE_PAGES.map((page) => (
+          <SettingsRow
+            key={page}
+            label={t(`dev.initial_state_${page}`)}
+            description={t(`dev.initial_state_${page}_desc`)}
+          >
+            <SemiSwitch
+              on={initialState[page] === true}
+              set_on={(next) =>
+                setInitialState(writeInitialStatePreviews({ [page]: next }))
+              }
+              style={{ width: 56, height: 28 }}
+            />
+          </SettingsRow>
+        ))}
+        <div
+          style={{
+            fontSize: 11,
+            fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
+            color: mutedColor,
+            lineHeight: 1.5,
+            paddingBottom: 10,
+          }}
+        >
+          {t("dev.initial_state_note")}
+        </div>
+      </SettingsSection>
 
       <SettingsSection title="Feature Flags" icon="flag">
         {Object.entries(FEATURE_FLAG_DEFINITIONS).map(([flagKey, definition]) => (

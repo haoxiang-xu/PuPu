@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "Previsualizar la guía para conectar un modelo",
-    "connect_guide_preview_desc": "Muestra la página que ve en un chat nuevo vacío quien no tiene ningún modelo. Tus modelos y claves no cambian."
+    "initial_state": "Estado inicial",
+    "initial_state_all": "Todas las páginas",
+    "initial_state_all_desc": "Mostrar cada página de abajo como la ve un usuario nuevo por primera vez.",
+    "initial_state_setup": "Configuración inicial",
+    "initial_state_setup_desc": "Mostrar la configuración con la que abre una instalación nueva, ahora y en cada inicio.",
+    "initial_state_chat": "Chats",
+    "initial_state_chat_desc": "Mostrar la guía para conectar un modelo en un chat nuevo vacío.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Mostrar la página de inicio de Agent Builder con la biblioteca vacía.",
+    "initial_state_teams": "Equipos",
+    "initial_state_teams_desc": "Mostrar la guía de salas y la historia de invitación, como sin salas ni agentes.",
+    "initial_state_note": "Solo vista previa: no cambia ningún chat, agente, sala, modelo ni clave. Solo en compilaciones de desarrollo."
   },
   "computer_use": {
     "section": "Uso del ordenador",

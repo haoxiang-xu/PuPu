@@ -167,3 +167,36 @@ test("docked, the way back stays small, and the title carries its own colour", (
   expect(sideMenuSectionTitleStyle().color).toBe("var(--pupu-text-muted)");
   slot.remove();
 });
+
+test("Initial state preview: the home shows an empty library, and the library itself stays (#484)", async () => {
+  const { writeInitialStatePreview } = require("../../settings/dev/storage");
+  const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+  process.env.NODE_ENV = "development";
+  window.runtime = { isElectron: true };
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  try {
+    showDocked(slot);
+    const home = await screen.findByTestId("agent-builder-home");
+    await within(home).findByTestId(`agent-builder-home-card-${ID}`);
+
+    act(() => {
+      writeInitialStatePreview("agents", true);
+    });
+    expect(within(home).queryByTestId(`agent-builder-home-card-${ID}`)).toBeNull();
+    expect(within(home).getByTestId("agent-builder-home-new-agent")).toBeInTheDocument();
+    expect(within(home).getByTestId("agent-builder-home-new-workflow")).toBeInTheDocument();
+    /* Only the home is a preview: the side menu's list is still the library. */
+    expect(within(slot).getByText("Planner")).toBeInTheDocument();
+
+    act(() => {
+      writeInitialStatePreview("agents", false);
+    });
+    expect(within(home).getByTestId(`agent-builder-home-card-${ID}`)).toBeInTheDocument();
+  } finally {
+    slot.remove();
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    delete window.runtime;
+  }
+});
+

@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "Prévisualiser le guide de connexion d’un modèle",
-    "connect_guide_preview_desc": "Affiche la page qu’un utilisateur sans modèle voit dans une nouvelle conversation vide. Vos modèles et clés restent inchangés."
+    "initial_state": "État initial",
+    "initial_state_all": "Toutes les pages",
+    "initial_state_all_desc": "Afficher chaque page ci-dessous comme un nouvel utilisateur la voit la première fois.",
+    "initial_state_setup": "Configuration du premier lancement",
+    "initial_state_setup_desc": "Afficher la configuration d'une nouvelle installation, maintenant et à chaque lancement.",
+    "initial_state_chat": "Discussions",
+    "initial_state_chat_desc": "Afficher le guide pour connecter un modèle dans une nouvelle discussion vide.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Afficher l'accueil d'Agent Builder avec une bibliothèque vide.",
+    "initial_state_teams": "Équipes",
+    "initial_state_teams_desc": "Afficher le guide des salons et l'histoire d'invitation, comme sans salon ni agent.",
+    "initial_state_note": "Aperçu seulement : aucune discussion, aucun agent, salon, modèle ou clé n'est modifié. Versions de développement uniquement."
   },
   "computer_use": {
     "section": "Utilisation de l’ordinateur",

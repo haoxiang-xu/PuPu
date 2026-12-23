@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "预览新对话的接模型引导",
-    "connect_guide_preview_desc": "在空白新对话里显示没接模型的用户看到的页面。你的模型和密钥都不受影响。"
+    "initial_state": "初始状态",
+    "initial_state_all": "所有页面",
+    "initial_state_all_desc": "下面每个页面都显示成新用户第一次看到的样子。",
+    "initial_state_setup": "首次启动设置",
+    "initial_state_setup_desc": "显示新安装时弹出的设置，现在和每次启动都显示。",
+    "initial_state_chat": "聊天",
+    "initial_state_chat_desc": "在空的新对话里显示接入模型的引导。",
+    "initial_state_agents": "智能体构建器",
+    "initial_state_agents_desc": "显示资料库为空时的智能体构建器首页。",
+    "initial_state_teams": "团队",
+    "initial_state_teams_desc": "像没有房间也没有智能体时一样，显示房间引导和邀请动画。",
+    "initial_state_note": "只是预览：不会改动任何聊天、智能体、房间、模型或密钥。仅开发版可用。"
   },
   "computer_use": {
     "section": "电脑使用",

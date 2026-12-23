@@ -23,6 +23,7 @@ import { RECIPE_PANEL_HEADER } from "./recipes_page/recipe_list";
 import SkeletonResourcePage from "./skeleton_resource_page";
 import AgentBuilderHome from "./recipes_page/agent_builder_home";
 import { subscribeAgentsHome } from "../../../SERVICEs/agents_home";
+import useInitialStatePreview from "../../settings/dev/use_initial_state_preview";
 import { FlowEditor } from "../../../BUILTIN_COMPONENTs/flow_editor";
 import PanelResizeHandle from "./recipes_page/panel_resize_handle";
 import {
@@ -135,6 +136,9 @@ export default function RecipesPage({
      unsaved-changes check as switching to another resource. */
   const [homeLibrary, setHomeLibrary] = useState({ status: "loading", items: [], canCreate: false });
   const [createRequest, setCreateRequest] = useState(null);
+  /* Settings > Developer > Initial state: the home as a new user sees it,
+     with nothing in the library yet. The library itself is untouched. */
+  const homePreview = useInitialStatePreview("agents");
   useEffect(
     () => subscribeAgentsHome(() => {
       if (skeletonResourceIdRef.current) requestSkeletonResource(null);
@@ -410,7 +414,7 @@ export default function RecipesPage({
           {!explorerDocked && <EmptyCanvas isDark={isDark} />}
           {explorerDocked && (
             <AgentBuilderHome
-              items={homeLibrary.items}
+              items={homePreview ? [] : homeLibrary.items}
               canCreate={homeLibrary.canCreate}
               onOpen={(id) => requestSkeletonResource(id)}
               onCreate={(kind) =>

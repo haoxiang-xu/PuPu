@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "預覽新對話的連接模型引導",
-    "connect_guide_preview_desc": "在空白新對話裡顯示尚未連接模型的使用者看到的頁面。你的模型和金鑰都不受影響。"
+    "initial_state": "初始狀態",
+    "initial_state_all": "所有頁面",
+    "initial_state_all_desc": "下面每個頁面都顯示成新使用者第一次看到的樣子。",
+    "initial_state_setup": "首次啟動設定",
+    "initial_state_setup_desc": "顯示新安裝時跳出的設定，現在和每次啟動都顯示。",
+    "initial_state_chat": "聊天",
+    "initial_state_chat_desc": "在空的新對話裡顯示接入模型的引導。",
+    "initial_state_agents": "智慧體建構器",
+    "initial_state_agents_desc": "顯示資料庫為空時的智慧體建構器首頁。",
+    "initial_state_teams": "團隊",
+    "initial_state_teams_desc": "像沒有房間也沒有智慧體時一樣，顯示房間引導和邀請動畫。",
+    "initial_state_note": "只是預覽：不會改動任何聊天、智慧體、房間、模型或金鑰。僅開發版可用。"
   },
   "computer_use": {
     "section": "電腦使用",

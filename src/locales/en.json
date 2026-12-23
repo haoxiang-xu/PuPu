@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "Preview New Chat connect guide",
-    "connect_guide_preview_desc": "Show the page a user with no model sees on an empty New Chat. Your models and keys stay as they are."
+    "initial_state": "Initial state",
+    "initial_state_all": "All pages",
+    "initial_state_all_desc": "Show every page below as a new user first sees it.",
+    "initial_state_setup": "First-launch setup",
+    "initial_state_setup_desc": "Show the setup a new install opens with, now and at every launch.",
+    "initial_state_chat": "Chats",
+    "initial_state_chat_desc": "Show the guide to connect a model on an empty New Chat.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Show the Agent Builder home with an empty library.",
+    "initial_state_teams": "Teams",
+    "initial_state_teams_desc": "Show the Rooms guide and invite story, as with no room and no agent.",
+    "initial_state_note": "Previews only: no chat, agent, room, model or key is changed. Development builds only."
   },
   "computer_use": {
     "section": "Computer Use",

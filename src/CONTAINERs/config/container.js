@@ -45,6 +45,10 @@ import {
 
 /* { Init Setup } ------------------------------------------------------------------------------------------------------------ */
 import { isSetupComplete } from "../../COMPONENTs/init-setup/init_setup_storage";
+import {
+  INITIAL_STATE_PREVIEW_EVENT,
+  readInitialStatePreview,
+} from "../../COMPONENTs/settings/dev/storage";
 /* { Init Setup } ------------------------------------------------------------------------------------------------------------ */
 
 /* { Data } ------------------------------------------------------------------------------------------------------------------ */
@@ -475,7 +479,21 @@ const ConfigContainer = ({ children }) => {
   ]);
 
   /* { Init Setup } ============================================ */
-  const [showInitSetup, setShowInitSetup] = useState(() => !isSetupComplete());
+  const [showInitSetup, setShowInitSetup] = useState(
+    () => !isSetupComplete() || readInitialStatePreview("setup"),
+  );
+  /* Settings > Developer > Initial state (#484): while its Setup switch is
+     on, the first-launch setup shows at every launch, and at once when the
+     switch is turned on. Nothing set up before is undone. */
+  useEffect(() => {
+    const onPreview = (event) => {
+      if (event?.detail?.changed?.includes("setup") && readInitialStatePreview("setup")) {
+        setShowInitSetup(true);
+      }
+    };
+    window.addEventListener(INITIAL_STATE_PREVIEW_EVENT, onPreview);
+    return () => window.removeEventListener(INITIAL_STATE_PREVIEW_EVENT, onPreview);
+  }, []);
   /* { Init Setup } ============================================ */
 
   /* Memoized sub-context values — components subscribing to a granular

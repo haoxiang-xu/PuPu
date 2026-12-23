@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "Anteprima della guida per collegare un modello",
-    "connect_guide_preview_desc": "Mostra la pagina che vede in una nuova chat vuota chi non ha alcun modello. I tuoi modelli e le chiavi restano invariati."
+    "initial_state": "Stato iniziale",
+    "initial_state_all": "Tutte le pagine",
+    "initial_state_all_desc": "Mostra ogni pagina qui sotto come la vede un nuovo utente la prima volta.",
+    "initial_state_setup": "Configurazione al primo avvio",
+    "initial_state_setup_desc": "Mostra la configurazione di una nuova installazione, ora e a ogni avvio.",
+    "initial_state_chat": "Chat",
+    "initial_state_chat_desc": "Mostra la guida per collegare un modello in una nuova chat vuota.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Mostra la home di Agent Builder con la libreria vuota.",
+    "initial_state_teams": "Team",
+    "initial_state_teams_desc": "Mostra la guida alle stanze e la storia dell'invito, come senza stanze né agenti.",
+    "initial_state_note": "Solo anteprima: nessuna chat, agente, stanza, modello o chiave viene modificato. Solo nelle build di sviluppo."
   },
   "computer_use": {
     "section": "Uso del computer",

@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "새 채팅 모델 연결 안내 미리보기",
-    "connect_guide_preview_desc": "모델이 없는 사용자가 빈 새 채팅에서 보는 화면을 표시합니다. 모델과 키는 그대로 유지됩니다."
+    "initial_state": "초기 상태",
+    "initial_state_all": "모든 페이지",
+    "initial_state_all_desc": "아래 각 페이지를 새 사용자가 처음 보는 모습으로 표시합니다.",
+    "initial_state_setup": "첫 실행 설정",
+    "initial_state_setup_desc": "새로 설치할 때 열리는 설정을 지금, 그리고 실행할 때마다 표시합니다.",
+    "initial_state_chat": "채팅",
+    "initial_state_chat_desc": "빈 새 채팅에 모델 연결 안내를 표시합니다.",
+    "initial_state_agents": "에이전트 빌더",
+    "initial_state_agents_desc": "라이브러리가 비어 있는 에이전트 빌더 홈을 표시합니다.",
+    "initial_state_teams": "팀",
+    "initial_state_teams_desc": "룸도 에이전트도 없을 때처럼 룸 안내와 초대 스토리를 표시합니다.",
+    "initial_state_note": "미리보기 전용: 채팅, 에이전트, 룸, 모델, 키는 바뀌지 않습니다. 개발 빌드 전용."
   },
   "computer_use": {
     "section": "컴퓨터 사용",

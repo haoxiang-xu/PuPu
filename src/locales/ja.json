@@ -507,8 +507,18 @@
     "platform_macos": "macOS",
     "platform_windows": "Windows",
     "platform_linux": "Linux",
-    "connect_guide_preview": "新規チャットのモデル接続ガイドをプレビュー",
-    "connect_guide_preview_desc": "モデル未接続のユーザーが空の新規チャットで見る画面を表示します。モデルとキーはそのままです。"
+    "initial_state": "初期状態",
+    "initial_state_all": "すべてのページ",
+    "initial_state_all_desc": "下の各ページを、新しいユーザーが最初に見る状態で表示します。",
+    "initial_state_setup": "初回起動の設定",
+    "initial_state_setup_desc": "新規インストール時の設定を、今すぐ、そして起動のたびに表示します。",
+    "initial_state_chat": "チャット",
+    "initial_state_chat_desc": "空の新しいチャットに、モデル接続のガイドを表示します。",
+    "initial_state_agents": "エージェントビルダー",
+    "initial_state_agents_desc": "ライブラリが空のエージェントビルダーのホームを表示します。",
+    "initial_state_teams": "チーム",
+    "initial_state_teams_desc": "ルームもエージェントもないときのように、ルームのガイドと招待ストーリーを表示します。",
+    "initial_state_note": "プレビューのみ：チャット、エージェント、ルーム、モデル、キーは一切変更されません。開発ビルドのみ。"
   },
   "computer_use": {
     "section": "コンピュータの使用",

@@ -3,7 +3,14 @@ import { ConfigContext, NavigationContext } from "../../CONTAINERs/config/contex
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { SHELL_INSET } from "../../CONTAINERs/config/shell_inset";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
-import { closeRoom, useRoomsState } from "../../SERVICEs/rooms_store";
+import {
+  closeRoom,
+  isRoomsAvailable,
+  openAgent,
+  openRoom,
+  refreshRooms,
+  useRoomsState,
+} from "../../SERVICEs/rooms_store";
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
@@ -11,30 +18,86 @@ import TeamsGuide from "./teams_guide";
 import TeamsStory from "./teams_story";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
+import useInitialStatePreview from "../settings/dev/use_initial_state_preview";
 
 /* The Teams workspace (#484): the open chat room, shown only in Teams mode.
    Rooms are not chats and never share the chat list, so picking a chat does
-   not close a room: going back to Teams returns to the same room. With no
-   room open, Teams shows a short hint instead of the chat. */
+   not close a room: going back to Teams returns to the same room.
+
+   The guide and its story are for a first visit only: Teams shows them
+   while there is no room and no agent. With a room or an agent and nothing
+   open, Teams opens the newest room, or else the first agent, so it never
+   stands empty. Settings > Developer > Initial state can show the first
+   visit over whatever exists, without touching it. */
 export default function RoomWorkspaceHost() {
   const { appMode } = useContext(NavigationContext) || {};
-  const { activeRoomId, activeAgentId, rooms } = useRoomsState();
+  const { activeRoomId, activeAgentId, rooms, loaded } = useRoomsState();
   const room = activeRoomId ? rooms.find((r) => r.room_id === activeRoomId) || null : null;
   const active = appMode === "teams";
+  const preview = useInitialStatePreview("teams");
+  const firstRun = useTeamsFirstRun(active && !room && !preview);
 
-  if (!room) {
+  /* Something to open instead of the guide. An agent is opened for this
+     reason once: one that turns out to be gone closes its page, and must
+     not be opened again from a list read before it went. */
+  const autoOpenedAgents = useRef(new Set());
+  const fallbackAgentId =
+    firstRun.agents.find((agent) => !autoOpenedAgents.current.has(agent.agent_id))?.agent_id ||
+    null;
+  const fallbackRoomId = rooms[0]?.room_id || null;
+  useEffect(() => {
+    if (!active || preview || room || activeAgentId || !loaded) return;
+    if (fallbackRoomId) {
+      openRoom(fallbackRoomId);
+    } else if (firstRun.loaded && fallbackAgentId) {
+      autoOpenedAgents.current.add(fallbackAgentId);
+      openAgent(fallbackAgentId);
+    }
+  }, [active, preview, room, activeAgentId, loaded, fallbackRoomId, firstRun.loaded, fallbackAgentId]);
+
+  const emptyState = () => {
     if (!active) return null;
-    return activeAgentId ? <TeamsAgentPage agentId={activeAgentId} /> : <TeamsEmptyState />;
-  }
+    if (preview) return <TeamsEmptyState />;
+    if (activeAgentId) return <TeamsAgentPage agentId={activeAgentId} />;
+    /* Until it is known that nothing exists, and while a room or an agent
+       is being opened, the page stays blank rather than start the story. */
+    return firstRun.empty ? <TeamsEmptyState /> : null;
+  };
+
+  if (!room) return emptyState();
+  const shown = active && !preview;
   return (
-    <div
-      aria-hidden={active ? undefined : true}
-      inert={active ? undefined : true}
-      style={{ position: "absolute", inset: 0, ...keptAliveSurfaceStyle(!active) }}
-    >
-      <RoomView room={room} active={active} />
-    </div>
+    <>
+      <div
+        aria-hidden={shown ? undefined : true}
+        inert={shown ? undefined : true}
+        style={{ position: "absolute", inset: 0, ...keptAliveSurfaceStyle(!shown) }}
+      >
+        <RoomView room={room} active={shown} />
+      </div>
+      {active && preview && <TeamsEmptyState />}
+    </>
   );
+}
+
+/* Whether Teams is on its first visit: rooms are read, the agents are read,
+   and there are none of either. Where rooms are not available (the web
+   build, an older bridge) none can exist, so it is the first visit at once.
+   The agents are only read while `enabled`. */
+export function useTeamsFirstRun(enabled) {
+  const { loaded: roomsLoaded, rooms } = useRoomsState();
+  const accounts = useAgentAccounts(enabled);
+  const available = isRoomsAvailable();
+  useEffect(() => {
+    if (enabled && available && !roomsLoaded) refreshRooms();
+  }, [enabled, available, roomsLoaded]);
+  if (!available) return { loaded: true, empty: true, agents: [] };
+  const loaded = roomsLoaded && accounts.loaded;
+  return {
+    loaded,
+    empty: loaded && rooms.length === 0 && accounts.agents.length === 0,
+    agents: accounts.agents,
+  };
 }
 
 /* Teams' own surface: the part of the window right of the side menu, the
