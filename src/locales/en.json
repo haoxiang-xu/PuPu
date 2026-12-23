@@ -3189,6 +3189,18 @@
       "agent_name": "Agent name",
       "room_name": "Room name",
       "open_room": "Open the room"
+    },
+    "home": {
+      "subtitle": "Your rooms, and the agents in them.",
+      "only_you": "Just you",
+      "no_rooms": "No rooms yet.",
+      "no_agents": "No agents yet. Add one and paste its invite into Claude Code or Codex.",
+      "status": {
+        "live": "Listening",
+        "idle": "Away",
+        "away": "Offline",
+        "unjoined": "Not joined yet"
+      }
     }
   },
   "voice_input": {

@@ -3189,6 +3189,18 @@
       "agent_name": "Agent 名稱",
       "room_name": "房間名稱",
       "open_room": "開啟房間"
+    },
+    "home": {
+      "subtitle": "你的聊天室，和裡面的 agent。",
+      "only_you": "只有你",
+      "no_rooms": "還沒有聊天室。",
+      "no_agents": "還沒有 agent。新增一個，把邀請貼到 Claude Code 或 Codex。",
+      "status": {
+        "live": "在線",
+        "idle": "離開",
+        "away": "離線",
+        "unjoined": "還沒加入"
+      }
     }
   },
   "voice_input": {

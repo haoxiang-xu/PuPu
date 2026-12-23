@@ -5,7 +5,7 @@ import { __resetRoomsStoreForTests, getRoomsState, openRoom } from "../../SERVIC
 import { writeInitialStatePreview } from "../settings/dev/storage";
 
 /* Teams' first visit (#484): the guide and its story are for a user with no
-   room and no agent. With either, Teams opens one instead; the developer's
+   room and no agent. With either, Teams shows its home; the developer's
    Initial state switch shows the first visit over whatever exists. */
 
 jest.mock("./room_view", () => ({
@@ -73,43 +73,46 @@ describe("Teams first visit (#484)", () => {
     expect(window.roomAPI.listAgents).toHaveBeenCalled();
   });
 
-  test("with rooms, Teams opens the newest one instead of the guide", async () => {
+  test("with rooms, Teams shows its home instead of the guide, and opens nothing", async () => {
     withRoomAPI({ rooms: ROOMS, agents: [AGENT] });
     renderHost();
-    expect(await screen.findByTestId("room-view")).toHaveAttribute("data-room-id", "room_new");
+    expect(await screen.findByTestId("teams-home")).toBeInTheDocument();
+    expect(await screen.findByTestId("teams-home-room-room_new")).toBeInTheDocument();
+    expect(screen.getByTestId("teams-home-agent-agt_a")).toBeInTheDocument();
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
+    expect(screen.queryByTestId("room-view")).toBeNull();
+    expect(getRoomsState().activeRoomId).toBeNull();
   });
 
-  test("with an agent and no room, Teams opens the agent's page", async () => {
+  test("with an agent and no room, Teams shows its home with the agent", async () => {
     withRoomAPI({ agents: [AGENT] });
     renderHost();
-    expect(await screen.findByTestId("agent-pane")).toHaveAttribute("data-agent-id", "agt_a");
+    expect(await screen.findByTestId("teams-home-agent-agt_a")).toBeInTheDocument();
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
+    expect(screen.queryByTestId("agent-pane")).toBeNull();
+    expect(getRoomsState().activeAgentId).toBeNull();
   });
 
-  test("an agent opened this way that turns out gone is not opened again", async () => {
-    /* Teams reads the agent; by the time its page reads, it is gone. */
-    let reads = 0;
-    window.roomAPI = {
-      listRooms: jest.fn(async () => ({ rooms: [] })),
-      listMembers: jest.fn(async () => ({ members: [] })),
-      listAgents: jest.fn(async () => {
-        reads += 1;
-        return { agents: reads === 1 ? [AGENT] : [], twins: [], skill_version: 1 };
-      }),
-    };
-    const { subscribeRooms } = require("../../SERVICEs/rooms_store");
-    const opened = [];
-    const unsubscribe = subscribeRooms(() => {
-      const id = getRoomsState().activeAgentId;
-      if (id) opened.push(id);
-    });
+  test("a tile on the home opens its room, and the Teams crumb comes back home", async () => {
+    withRoomAPI({ rooms: ROOMS });
     renderHost();
-    await waitFor(() => expect(reads).toBeGreaterThanOrEqual(2));
-    await waitFor(() => expect(getRoomsState().activeAgentId).toBeNull());
+    (await screen.findByTestId("teams-home-room-room_old")).click();
+    expect(await screen.findByTestId("room-view")).toHaveAttribute("data-room-id", "room_old");
+    const { closeRoom } = require("../../SERVICEs/rooms_store");
+    act(() => closeRoom());
+    /* Back home it stays home: nothing reopens the room. */
+    expect(await screen.findByTestId("teams-home")).toBeInTheDocument();
     await act(async () => {});
-    unsubscribe();
-    expect(opened).toEqual(["agt_a"]);
+    expect(getRoomsState().activeRoomId).toBeNull();
+  });
+
+  test("an agent's page whose agent is gone falls back to the home", async () => {
+    withRoomAPI({ rooms: ROOMS });
+    const { openAgent } = require("../../SERVICEs/rooms_store");
+    act(() => openAgent("agt_gone"));
+    renderHost();
+    expect(await screen.findByTestId("teams-home")).toBeInTheDocument();
+    expect(getRoomsState().activeAgentId).toBeNull();
   });
 
   test("where rooms are not available, it is the first visit at once", () => {
@@ -131,6 +134,7 @@ describe("Teams initial state preview (#484)", () => {
     devElectron();
     withRoomAPI({ rooms: ROOMS, agents: [AGENT] });
     renderHost();
+    act(() => openRoom("room_new"));
     expect(await screen.findByTestId("room-view")).toHaveAttribute("data-active", "true");
 
     act(() => {
@@ -164,7 +168,7 @@ describe("Teams initial state preview (#484)", () => {
     writeInitialStatePreview("teams", true);
     withRoomAPI({ rooms: ROOMS });
     renderHost();
-    expect(await screen.findByTestId("room-view")).toBeInTheDocument();
+    expect(await screen.findByTestId("teams-home")).toBeInTheDocument();
     expect(screen.queryByTestId("teams-empty-state")).toBeNull();
   });
 });

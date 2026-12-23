@@ -1038,7 +1038,7 @@ const SideMenu = () => {
                     { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
                     /* Teams, then the open room by name, the way the Agent
                        Builder names the agent it has open; Teams goes back
-                       to the room list's hint. */
+                       to Teams' home. */
                     {
                       key: "teams",
                       icon: "chat_room",

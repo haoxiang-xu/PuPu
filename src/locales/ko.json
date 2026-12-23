@@ -3189,6 +3189,18 @@
       "agent_name": "에이전트 이름",
       "room_name": "방 이름",
       "open_room": "방 열기"
+    },
+    "home": {
+      "subtitle": "내 채팅방과 그 안의 에이전트.",
+      "only_you": "나만 있음",
+      "no_rooms": "아직 채팅방이 없습니다.",
+      "no_agents": "아직 에이전트가 없습니다. 추가한 뒤 초대를 Claude Code나 Codex에 붙여 넣으세요.",
+      "status": {
+        "live": "온라인",
+        "idle": "자리 비움",
+        "away": "오프라인",
+        "unjoined": "아직 참여 안 함"
+      }
     }
   },
   "voice_input": {

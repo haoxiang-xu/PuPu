@@ -3189,6 +3189,18 @@
       "agent_name": "エージェント名",
       "room_name": "ルーム名",
       "open_room": "ルームを開く"
+    },
+    "home": {
+      "subtitle": "あなたのルームと、そこにいるエージェント。",
+      "only_you": "あなただけ",
+      "no_rooms": "まだルームはありません。",
+      "no_agents": "まだエージェントはいません。追加して、招待を Claude Code か Codex に貼り付けます。",
+      "status": {
+        "live": "オンライン",
+        "idle": "離席中",
+        "away": "オフライン",
+        "unjoined": "未参加"
+      }
     }
   },
   "voice_input": {

@@ -3189,6 +3189,18 @@
       "agent_name": "Agent 名称",
       "room_name": "房间名称",
       "open_room": "打开房间"
+    },
+    "home": {
+      "subtitle": "你的聊天室，和里面的 agent。",
+      "only_you": "只有你",
+      "no_rooms": "还没有聊天室。",
+      "no_agents": "还没有 agent。添加一个，把邀请粘贴到 Claude Code 或 Codex。",
+      "status": {
+        "live": "在线",
+        "idle": "离开",
+        "away": "离线",
+        "unjoined": "还没加入"
+      }
     }
   },
   "voice_input": {

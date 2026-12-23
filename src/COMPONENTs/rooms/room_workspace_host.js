@@ -5,17 +5,21 @@ import { SHELL_INSET } from "../../CONTAINERs/config/shell_inset";
 import { SIDE_MENU_WIDTH, sideMenuWidthCss } from "../../SERVICEs/side_menu_width";
 import {
   closeRoom,
+  createRoom,
   isRoomsAvailable,
   openAgent,
   openRoom,
   refreshRooms,
+  requestAddAgent,
   useRoomsState,
 } from "../../SERVICEs/rooms_store";
+import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import RoomView from "./room_view";
 import { AgentPane } from "./agent_contact_pane";
 import useAgentAccounts from "./use_agent_accounts";
 import TeamsGuide from "./teams_guide";
 import TeamsStory from "./teams_story";
+import TeamsHome from "./teams_home";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { keptAliveSurfaceStyle } from "../../BUILTIN_COMPONENTs/layer/kept_alive_surface";
 import useInitialStatePreview from "../settings/dev/use_initial_state_preview";
@@ -26,42 +30,25 @@ import useInitialStatePreview from "../settings/dev/use_initial_state_preview";
 
    The guide and its story are for a first visit only: Teams shows them
    while there is no room and no agent. With a room or an agent and nothing
-   open, Teams opens the newest room, or else the first agent, so it never
-   stands empty. Settings > Developer > Initial state can show the first
-   visit over whatever exists, without touching it. */
+   open, Teams shows its home: the rooms and agents as tiles. Settings >
+   Developer > Initial state can show the first visit over whatever exists,
+   without touching it. */
 export default function RoomWorkspaceHost() {
   const { appMode } = useContext(NavigationContext) || {};
-  const { activeRoomId, activeAgentId, rooms, loaded } = useRoomsState();
+  const { activeRoomId, activeAgentId, rooms } = useRoomsState();
   const room = activeRoomId ? rooms.find((r) => r.room_id === activeRoomId) || null : null;
   const active = appMode === "teams";
   const preview = useInitialStatePreview("teams");
   const firstRun = useTeamsFirstRun(active && !room && !preview);
 
-  /* Something to open instead of the guide. An agent is opened for this
-     reason once: one that turns out to be gone closes its page, and must
-     not be opened again from a list read before it went. */
-  const autoOpenedAgents = useRef(new Set());
-  const fallbackAgentId =
-    firstRun.agents.find((agent) => !autoOpenedAgents.current.has(agent.agent_id))?.agent_id ||
-    null;
-  const fallbackRoomId = rooms[0]?.room_id || null;
-  useEffect(() => {
-    if (!active || preview || room || activeAgentId || !loaded) return;
-    if (fallbackRoomId) {
-      openRoom(fallbackRoomId);
-    } else if (firstRun.loaded && fallbackAgentId) {
-      autoOpenedAgents.current.add(fallbackAgentId);
-      openAgent(fallbackAgentId);
-    }
-  }, [active, preview, room, activeAgentId, loaded, fallbackRoomId, firstRun.loaded, fallbackAgentId]);
-
   const emptyState = () => {
     if (!active) return null;
     if (preview) return <TeamsEmptyState />;
     if (activeAgentId) return <TeamsAgentPage agentId={activeAgentId} />;
-    /* Until it is known that nothing exists, and while a room or an agent
-       is being opened, the page stays blank rather than start the story. */
-    return firstRun.empty ? <TeamsEmptyState /> : null;
+    if (firstRun.empty) return <TeamsEmptyState />;
+    /* Until both lists are read the page stays blank, so neither the
+       guide nor a half-filled home flashes. */
+    return firstRun.loaded ? <TeamsHomePage agents={firstRun.agents} /> : null;
   };
 
   if (!room) return emptyState();
@@ -137,7 +124,7 @@ function TeamsSurface({ testId, className, scrollbarTop, bleed = false, style, c
 function TeamsAgentPage({ agentId }) {
   const accounts = useAgentAccounts(true);
   const agent = accounts.agents.find((a) => a.agent_id === agentId) || null;
-  /* Revoked, merged into its twin or gone: back to the hint. */
+  /* Revoked, merged into its twin or gone: back to Teams' home. */
   const gone = accounts.loaded && !agent;
   useEffect(() => {
     if (gone) closeRoom();
@@ -162,6 +149,50 @@ function TeamsAgentPage({ agentId }) {
           />
         </div>
       )}
+    </TeamsSurface>
+  );
+}
+
+/* Rooms or agents exist and nothing is open: Teams' home (#484). A tile
+   opens its room or agent; the shelf actions make a room or add an agent
+   the way the side menu's + does. */
+function TeamsHomePage({ agents }) {
+  const { t } = useTranslation();
+  const { rooms, memberPreviews, markedUnread } = useRoomsState();
+  const onNewRoom = useCallback(async () => {
+    try {
+      await createRoom({ name: t("rooms.default_name") });
+    } catch (error) {
+      console.error("[teams] could not create a chat room:", error);
+    }
+  }, [t]);
+  const onAddAgent = useCallback(async () => {
+    try {
+      await requestAddAgent({ newRoomName: t("rooms.default_name") });
+    } catch (error) {
+      console.error("[teams] could not open Add agent:", error);
+    }
+  }, [t]);
+  return (
+    <TeamsSurface
+      testId="teams-home-page"
+      className="scrollable"
+      scrollbarTop={TOP_BAR_HEIGHT}
+      /* The large title sits where the Agent Builder and store homes put
+         theirs: they measure from the window's top, this surface from
+         inside the shell's margin. */
+      style={{ overflow: "auto", paddingTop: TOP_BAR_HEIGHT - SHELL_INSET.top }}
+    >
+      <TeamsHome
+        rooms={rooms}
+        memberPreviews={memberPreviews}
+        markedUnread={markedUnread}
+        agents={agents}
+        onOpenRoom={openRoom}
+        onOpenAgent={openAgent}
+        onNewRoom={onNewRoom}
+        onAddAgent={onAddAgent}
+      />
     </TeamsSurface>
   );
 }

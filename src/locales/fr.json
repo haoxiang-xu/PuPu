@@ -3189,6 +3189,18 @@
       "agent_name": "Nom de l'agent",
       "room_name": "Nom du salon",
       "open_room": "Ouvrir le salon"
+    },
+    "home": {
+      "subtitle": "Vos salons, et les agents qui s'y trouvent.",
+      "only_you": "Vous seul",
+      "no_rooms": "Aucun salon pour l'instant.",
+      "no_agents": "Aucun agent pour l'instant. Ajoutez-en un et collez son invitation dans Claude Code ou Codex.",
+      "status": {
+        "live": "À l'écoute",
+        "idle": "Absent",
+        "away": "Hors ligne",
+        "unjoined": "Pas encore rejoint"
+      }
     }
   },
   "voice_input": {
