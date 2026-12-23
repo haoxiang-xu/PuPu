@@ -61,6 +61,9 @@ const CAPABILITIES = Object.freeze([
      that app's window forward (PUT /agent/focus), run only by the owner. */
   "waiting",
   "focus",
+  /* #645: a message of kind "task" (exactly one progress block) is a lead
+     agent's tracker for team work and the root of the team's thread. */
+  "tasks",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "delete"]);
 /* A waiter re-polls at once after each answer; this long after its last

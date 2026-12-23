@@ -2949,7 +2949,8 @@
       "question": "Question",
       "handoff": "Passation",
       "status": "Démarrage",
-      "waiting": "En attente"
+      "waiting": "En attente",
+      "task": "Tâche"
     },
     "composer": {
       "placeholder": "Écrire au salon… tapez @ pour mentionner",
@@ -3111,6 +3112,10 @@
       "empty": "Pas encore de réponse",
       "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
       "close": "Fermer le fil"
+    },
+    "task": {
+      "open_thread": "Ouvrir le fil",
+      "more": "{count} de plus dans le fil"
     },
     "waiting": {
       "about": {

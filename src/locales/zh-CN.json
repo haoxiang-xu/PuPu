@@ -2949,7 +2949,8 @@
       "question": "提问",
       "handoff": "交接",
       "status": "开工",
-      "waiting": "等待中"
+      "waiting": "等待中",
+      "task": "任务"
     },
     "composer": {
       "placeholder": "给聊天室发消息… 输入 @ 提及成员",
@@ -3111,6 +3112,10 @@
       "empty": "还没有回复",
       "placeholder": "在话题中回复… 输入 @ 提及成员",
       "close": "关闭话题"
+    },
+    "task": {
+      "open_thread": "打开话题",
+      "more": "话题里还有 {count} 个"
     },
     "waiting": {
       "about": {

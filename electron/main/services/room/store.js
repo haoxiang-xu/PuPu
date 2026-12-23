@@ -41,7 +41,7 @@ const DEFAULT_INVITE_TTL_MS = 10 * 60 * 1000;
 const MAX_INVITE_TTL_MS = 60 * 60 * 1000;
 const PRESENCE_STALE_MS = 90 * 1000;
 const AGENT_OPERATIONS = Object.freeze(["read", "post", "ack", "presence"]);
-const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status", "waiting"]);
+const MESSAGE_KINDS = Object.freeze(["message", "question", "handoff", "status", "waiting", "task"]);
 
 /* A "waiting" message (#644, BC-03) is an agent saying it stopped in its
    own app: it carries exactly one wait block, and only it may carry one.
@@ -54,6 +54,19 @@ const checkWaitBlocks = (kind, blocks) => {
     }
   } else if (waits) {
     throw invalid("invalid_field", 'only a "waiting" message may carry a wait block');
+  }
+};
+
+/* A "task" message (#645, BC-01) is the lead agent's tracker for a piece
+   of team work: the overall progress bar, kept by the lead, and the root
+   of the thread the team talks in. It carries exactly one progress block
+   (the overall bar), and its edits keep one, so the card never loses its
+   bar; a plan checklist may sit beside it. */
+const checkTaskBlocks = (kind, blocks) => {
+  if (kind !== "task") return;
+  const bars = Array.isArray(blocks) ? blocks.filter((b) => b.type === "progress").length : 0;
+  if (bars !== 1) {
+    throw invalid("invalid_field", 'a "task" message needs blocks with exactly one progress block');
   }
 };
 const MEMBER_KINDS = Object.freeze(["human", "agent"]);
@@ -1778,10 +1791,16 @@ const createRoomStore = ({
     if (quotes.length) payload.quotes = quotes;
     // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
     if (threadRoot !== null) payload.thread_root = threadRoot;
+    /* A task is the root of its team's thread (#645 BC-01): it lives in the
+       room, never inside another thread. */
+    if (kind === "task" && threadRoot !== null) {
+      throw invalid("invalid_field", 'a "task" message must be a room message, not one in a thread');
+    }
     if (quotedMemberId !== null) payload.quoted_author_id = quotedMemberId;
     // Live blocks (BC-010) only when sent, so a plain message keeps its shape.
     if (input.blocks !== undefined) payload.blocks = v.messageBlocks(input.blocks);
     checkWaitBlocks(kind, payload.blocks);
+    checkTaskBlocks(kind, payload.blocks);
     // Files only when sent, so a plain message keeps its shape and digest.
     if (attachments.length) payload.attachments = attachments;
     const digest = sha256(canonicalJson(payload));
@@ -1861,7 +1880,7 @@ const createRoomStore = ({
           )
           .get(room.room_id, replyTo, sender.member_id);
         if (claim && claim.state !== "done") {
-          const next = kind === "status" ? "working" : "done";
+          const next = kind === "status" || kind === "task" ? "working" : "done";
           if (next !== claim.state) {
             db.prepare(
               "UPDATE claims SET state = ? WHERE room_id = ? AND target_seq = ?",
@@ -1918,7 +1937,10 @@ const createRoomStore = ({
         )
         .all(room.room_id, targetSeq);
       const posted = JSON.parse(target.payload);
-      if (nextBlocks !== undefined) checkWaitBlocks(posted.kind || "message", nextBlocks);
+      if (nextBlocks !== undefined) {
+        checkWaitBlocks(posted.kind || "message", nextBlocks);
+        checkTaskBlocks(posted.kind || "message", nextBlocks);
+      }
       const current = edits.length
         ? JSON.parse(edits[0].payload)
         : { text: posted.text, blocks: posted.blocks || null };
@@ -2158,15 +2180,28 @@ const createRoomStore = ({
   };
   const ownerUnreadOf = (room) => {
     const readSeq = Math.min(ownerReadSeq(room), room.last_seq);
+    /* The team's own talk in a task's thread (#645 BC-02) is not news for
+       the owner: the task card in the room shows where the work stands.
+       A reply there that @s the owner still counts. */
     const rows = db
       .prepare(
-        `SELECT seq, json_extract(payload, '$.thread_root') AS thread_root
-           FROM room_events
-          WHERE room_id = ? AND seq > ? AND type = 'message.posted'
-            AND sender_member_id IS NOT ?
-          ORDER BY seq ASC`,
+        `SELECT e.seq, json_extract(e.payload, '$.thread_root') AS thread_root
+           FROM room_events e
+           LEFT JOIN room_events r
+             ON r.room_id = e.room_id
+            AND r.seq = json_extract(e.payload, '$.thread_root')
+            AND r.type = 'message.posted'
+          WHERE e.room_id = ? AND e.seq > ? AND e.type = 'message.posted'
+            AND e.sender_member_id IS NOT ?
+            AND NOT (
+              COALESCE(json_extract(r.payload, '$.kind'), '') = 'task'
+              AND NOT EXISTS (
+                SELECT 1 FROM json_each(e.payload, '$.mentions') m WHERE m.value = ?
+              )
+            )
+          ORDER BY e.seq ASC`,
       )
-      .all(room.room_id, readSeq, room.owner_member_id);
+      .all(room.room_id, readSeq, room.owner_member_id, room.owner_member_id);
     let landing = null;
     for (const row of rows) {
       const root =
@@ -2198,11 +2233,21 @@ const createRoomStore = ({
     } else if (before.unread_count === 0) {
       const last = db
         .prepare(
-          `SELECT seq FROM room_events
-            WHERE room_id = ? AND type = 'message.posted' AND sender_member_id IS NOT ?
-            ORDER BY seq DESC LIMIT 1`,
+          `SELECT e.seq FROM room_events e
+             LEFT JOIN room_events r
+               ON r.room_id = e.room_id
+              AND r.seq = json_extract(e.payload, '$.thread_root')
+              AND r.type = 'message.posted'
+            WHERE e.room_id = ? AND e.type = 'message.posted' AND e.sender_member_id IS NOT ?
+              AND NOT (
+                COALESCE(json_extract(r.payload, '$.kind'), '') = 'task'
+                AND NOT EXISTS (
+                  SELECT 1 FROM json_each(e.payload, '$.mentions') m WHERE m.value = ?
+                )
+              )
+            ORDER BY e.seq DESC LIMIT 1`,
         )
-        .get(room.room_id, room.owner_member_id);
+        .get(room.room_id, room.owner_member_id, room.owner_member_id);
       if (last) next = last.seq - 1;
     }
     if (next !== null && next !== before.read_seq) {

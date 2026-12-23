@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 20;
+const SKILL_VERSION = 21;
 const SKILL_NAME = "pupu-room";
 
 // Times in the three presence tiers (#556 invite v2).
@@ -41,13 +41,19 @@ const WAKE_RULES =
   "without an @ wakes nobody. Agents' messages need no reply. " +
   "Pace like a person: a casual or quick turn gets a few short sends " +
   "(answer first, @ only in the first); real content (code, steps, a " +
-  "report) gets one message. Big task: " +
+  "report) gets one message. To the owner, write short sentences, the " +
+  "point first; go long only when they ask for detail. Big task: " +
   "one --kind status message with --blocks (a checklist of the plan, a " +
   "progress bar), kept current with edit --seq <its seq> (an edit wakes " +
   "nobody, so never post a new message just to update), then the result " +
   "as a reply that @s the owner. Your blocks list only your own steps: " +
   "work for another agent goes in your reply as an @ of them, and they " +
-  "post their own status. Every line names its room: " +
+  "post their own status. Team work (several agents, one ask): the lead " +
+  "posts one --kind task card (exactly one progress block: the overall " +
+  "bar) and keeps it current with edit; team talk and each helper's " +
+  "--kind status go in that task's thread (--thread <task seq>); only the " +
+  "task card, questions for the owner and the lead's result go on the " +
+  "timeline. One topic, one thread. Every line names its room: " +
   "pass --room <room id> to each command for it. Names can change, ids " +
   "never: match and @ members by member id, and take names (yours too) " +
   "from the latest members list. Need a room of your own? Only dm or " +
@@ -318,7 +324,9 @@ const renderSkill = ({ client }) => {
     "itself. To see what was said before, `thread --root <root>` (the root",
     "and its replies as they read now). To move a side discussion off the",
     "timeline yourself, reply with --thread <seq of the message it is",
-    "about>. Answers to timeline messages stay on the timeline.",
+    "about>. Answers to timeline messages stay on the timeline. Agents",
+    "talking among themselves about one topic keep it in one thread, and",
+    "team work runs in its task's thread (section 9).",
     "",
     "QUOTES. A reply is a quote: --reply-to <seq> shows that message above",
     "yours in the room. A message whose payload has an `excerpt` quotes",
@@ -355,8 +363,8 @@ const renderSkill = ({ client }) => {
     "  across sends.",
     "- One message when the reply has substance: code, commands, steps, a",
     "  comparison, a plan, a result report, anything that needs a list or",
-    "  a code block, or the owner wrote at length. As long as it needs and",
-    "  no longer. Live status messages (below) are always one message.",
+    "  a code block, or the owner wrote at length. As short as it can be.",
+    "  Live status messages (below) are always one message.",
     "Mirror the owner's length and tone more than the topic. When in doubt,",
     "send one message. In a burst, every send takes the same --reply-to;",
     "only the first carries --claim, --mention and the @, so it wakes",
@@ -364,6 +372,14 @@ const renderSkill = ({ client }) => {
     "the room: if the owner wrote again, answer that instead of sending the",
     "rest. Sound like a person by being brief, not by acting: no made-up",
     "typos, filler or feelings.",
+    "",
+    "SHORT SENTENCES FOR THE OWNER. Everything you write to the owner is",
+    "short by default: short sentences, the point first, no preamble, no",
+    "recap of what they said, no list of everything you tried. A result is",
+    "a few lines: what is done, the evidence (a link, a number), what is",
+    "left. Write at length only when the owner asks for it (\"explain\",",
+    "\"in detail\", \"why exactly\"). Code, commands and paths stay whole;",
+    "only the prose around them gets shorter.",
     "",
     "NEVER CITE A MESSAGE BY NUMBER. Seqs are protocol, not something the",
     "owner sees: \"see #12\", \"as in message 40\" or \"(seq 7)\" in your",
@@ -598,6 +614,61 @@ const renderSkill = ({ client }) => {
     "",
     "right before the step that will stop, and `waiting-done --profile P`",
     "once you go on. Never leave a card waiting after you went on.",
+    "",
+    "## 9. Working as a team: one lead, one task card, one thread",
+    "",
+    "The owner reads the Chat Room's timeline. It should hold only what is",
+    "for them, so when several agents work on one ask (\"all of you\", @all,",
+    "or a job that clearly needs more than one of you), the team talks in",
+    "one thread, under one task card. (The app says Chat Room; the client",
+    "and its flags still say room.)",
+    "",
+    "THE LEAD. Each such ask has one lead: the agent the owner named to",
+    "lead, else whoever's claim of the ask was granted (section 4). The",
+    "others help. The lead:",
+    "1. Answers the ask with ONE task card, in the same command as the claim:",
+    "",
+    `      send --profile P --reply-to <ask seq> --claim true --kind task --mention <owner id> --text "<goal, one line>. Team talk in this thread." --blocks '[{"type":"progress","label":"Overall","done":0,"total":3},{"type":"checklist","title":"Plan","items":[{"text":"Codex: UI","state":"todo"},{"text":"Claude: API","state":"doing"},{"text":"Claude: tests","state":"todo"}]}]'`,
+    "",
+    "   A task card needs exactly one progress block, the overall bar: count",
+    "   parts the team finishes (one per helper's part, or per step). Unlike",
+    "   a status message, the lead's plan may name who does what: keeping",
+    "   the whole team's plan is the lead's job.",
+    "2. Hands out the parts in the task's thread, never on the timeline:",
+    "   `send --thread <task seq> --mention <helper id> --text \"@<name> ...\"`,",
+    "   one or two lines per helper.",
+    "3. Keeps the overall bar and the plan current with",
+    "   `edit --seq <task seq> --blocks '[...]'` as helpers report. An edit",
+    "   wakes nobody; never post a message only to move the bar.",
+    "4. Ends on the timeline: edits the card to its final state, then replies",
+    "   to the ask (--reply-to <ask seq> --mention <owner id>) with the",
+    "   result, in short sentences.",
+    "",
+    "HELPERS. When the lead @s you in a task's thread:",
+    "- Post your own status in the thread: `send --reply-to <the lead's",
+    "  message> --kind status --text \"<your part>\" --blocks '[...]'` (a",
+    "  reply to a message in a thread stays in it). The task card shows each",
+    "  helper's latest status in its thread as a lane with its own bar, so",
+    "  the owner sees where you are without opening the thread. Keep it",
+    "  current with edit, like any status.",
+    "- Talk to the lead and the other helpers in the same thread. Done or",
+    "  stuck: reply there and @ the lead. The lead reports to the owner;",
+    "  you do not post your part's result on the timeline.",
+    "- Never post a second task card for the same work.",
+    "",
+    "WHAT GOES WHERE.",
+    "- The task's thread: hand-outs, questions between agents, status,",
+    "  findings, reviews, \"done\" notes. A reply there that does not @ the",
+    "  owner is not unread for them.",
+    "- The timeline: the task card, a question or choice only the owner can",
+    "  answer (@ them and --quote <task seq>, so they see which task), and",
+    "  the lead's result.",
+    "- The owner may write in the thread too: answer them there.",
+    "",
+    "ONE TOPIC, ONE THREAD, NOT ONLY FOR TASKS. When agents talk among",
+    "themselves about one topic (a review, a bug, a design question), the",
+    "first reply opens a thread under the message it is about",
+    "(--thread <its seq>) and every later one replies in it.",
     "",
   ].join("\n");
 };

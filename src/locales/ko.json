@@ -2949,7 +2949,8 @@
       "question": "질문",
       "handoff": "인계",
       "status": "착수",
-      "waiting": "대기 중"
+      "waiting": "대기 중",
+      "task": "작업"
     },
     "composer": {
       "placeholder": "채팅방에 메시지… @로 멘션",
@@ -3111,6 +3112,10 @@
       "empty": "아직 답장이 없습니다",
       "placeholder": "스레드에서 답장… @로 멘션",
       "close": "스레드 닫기"
+    },
+    "task": {
+      "open_thread": "스레드 열기",
+      "more": "스레드에 {count}개 더"
     },
     "waiting": {
       "about": {

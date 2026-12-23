@@ -2949,7 +2949,8 @@
       "question": "質問",
       "handoff": "引き継ぎ",
       "status": "着手",
-      "waiting": "待機中"
+      "waiting": "待機中",
+      "task": "タスク"
     },
     "composer": {
       "placeholder": "ルームにメッセージ… @ でメンション",
@@ -3111,6 +3112,10 @@
       "empty": "まだ返信はありません",
       "placeholder": "スレッドで返信… @ でメンション",
       "close": "スレッドを閉じる"
+    },
+    "task": {
+      "open_thread": "スレッドを開く",
+      "more": "スレッドにあと {count} 件"
     },
     "waiting": {
       "about": {

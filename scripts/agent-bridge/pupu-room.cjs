@@ -111,6 +111,12 @@ in a thread lands in that thread by itself; --thread N starts or joins the
 thread under message N. thread --root N prints that thread (root and
 replies, as they read now) for context.
 
+Team tasks: the lead posts send --kind task with --blocks holding exactly
+one progress block (the overall bar) and, if useful, the plan as a
+checklist. The task stays in the room; the team talks and posts its own
+--kind status messages with --thread <task seq>, and the lead keeps the
+overall bar current with edit.
+
 Quotes: --reply-to N shows message N above yours (--excerpt picks words of
 it). To point at other messages too, add --quote N for each (at most 5);
 --quote "N:exact words" quotes only those words of message N. Never write a

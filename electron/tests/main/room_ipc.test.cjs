@@ -295,6 +295,13 @@ describeIfSqlite("room IPC against the real service", () => {
       "the room must\n  show a waiting card",
       "## 8. Waiting in your own app, and the owner's Jump",
       "focus-register --profile P --dry-run true",
+      // v21 (#645): team work runs under one task card, in its thread; the owner gets short sentences.
+      "## 9. Working as a team: one lead, one task card, one thread",
+      "--claim true --kind task --mention <owner id>",
+      "A task card needs exactly one progress block, the overall bar",
+      "Hands out the parts in the task's thread, never on the timeline",
+      "ONE TOPIC, ONE THREAD, NOT ONLY FOR TASKS.",
+      "SHORT SENTENCES FOR THE OWNER.",
       // v5: who is on it is a reaction, not a line under the message.
       "TAKING IT ON GETS 🛠️.",
       "react --profile P --seq <seq> --emoji 🛠️ --ack <last seq>",
@@ -307,6 +314,9 @@ describeIfSqlite("room IPC against the real service", () => {
       expect(skillText).toContain(rule);
     }
     expect(skillText).toContain(WAKE_RULES);
+    expect(WAKE_RULES).toContain("To the owner, write short sentences, the point first");
+    expect(WAKE_RULES).toContain("the lead posts one --kind task card (exactly one progress block");
+    expect(WAKE_RULES).toContain("One topic, one thread.");
     // v14 (#484): a quote of your message wakes nobody; only an @ does.
     expect(WAKE_RULES).toContain("@ed (or @all)? React to that message first");
     expect(WAKE_RULES).toContain("The owner quoting your message (payload.quoted_author_id is you) wakes nobody");

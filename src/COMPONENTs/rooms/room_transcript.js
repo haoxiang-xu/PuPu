@@ -97,6 +97,19 @@ const messagesBySeq = (events) => {
   return bySeq;
 };
 
+/* A task with one helper's lane put in (#645). A newer status message
+   replaces the helper's lane; an edit counts only for the message the lane
+   shows now, and keeps its text when it changed only the blocks. */
+const withLane = (task, { memberId, seq, blocks, text, at, edit }) => {
+  const lanes = task.lanes || [];
+  const i = lanes.findIndex((lane) => lane.memberId === memberId);
+  const prior = i < 0 ? null : lanes[i];
+  if (edit && (!prior || prior.seq !== seq)) return task;
+  if (!edit && prior && prior.seq > seq) return task;
+  const lane = { memberId, seq, blocks, text: text === null ? prior?.text ?? "" : text, at };
+  return { ...task, lanes: i < 0 ? [...lanes, lane] : lanes.map((l, k) => (k === i ? lane : l)) };
+};
+
 export const buildTranscript = ({
   events = [],
   pending = [],
@@ -120,6 +133,9 @@ export const buildTranscript = ({
   for (const m of members) if (m?.agent_id) agentNames[m.agent_id] = m.member_id;
   const items = [];
   const indexBySeq = new Map();
+  /* Status messages in a task's thread (#645): seq → the task's index, so
+     an edit of one moves that helper's lane on the task card. */
+  const laneSeqs = new Map();
   let previous = null;
 
   for (const event of [...events, ...pendingEvents(pending, events, members)]) {
@@ -128,6 +144,18 @@ export const buildTranscript = ({
        the latest one is what the row shows, marked as edited. It takes no
        row of its own. */
     if (event.type === "message.edited") {
+      const laneAt = laneSeqs.get(p.target_seq);
+      if (laneAt !== undefined) {
+        items[laneAt] = withLane(items[laneAt], {
+          memberId: event.sender_member_id,
+          seq: p.target_seq,
+          blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+          text: typeof p.text === "string" ? p.text : null,
+          at: event.created_at,
+          edit: true,
+        });
+        continue;
+      }
       const at = indexBySeq.get(p.target_seq);
       const target = at === undefined ? null : items[at];
       if (!target || target.senderId !== event.sender_member_id) continue;
@@ -159,6 +187,25 @@ export const buildTranscript = ({
               : [...prior.participantIds, senderId],
           },
         };
+        /* A helper's status in a task's thread (#645) is its lane on the
+           task card: the latest one per helper, as last edited. The lead's
+           own bar is the task itself. */
+        if (
+          root.kind === "task" &&
+          p.kind === "status" &&
+          senderId !== root.senderId &&
+          Number.isInteger(event.seq)
+        ) {
+          laneSeqs.set(event.seq, rootAt);
+          items[rootAt] = withLane(items[rootAt], {
+            memberId: senderId,
+            seq: event.seq,
+            blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+            text: String(p.text ?? ""),
+            at: event.created_at,
+            edit: false,
+          });
+        }
         continue;
       }
       const grouped =
@@ -203,6 +250,9 @@ export const buildTranscript = ({
         editedAt: null,
         /* Replies in this message's thread: { count, lastAt, participantIds }. */
         thread: null,
+        /* On a task (#645): each helper's latest status in its thread, as
+           [{ memberId, seq, blocks, text, at }], in the order they joined. */
+        lanes: null,
         /* The reader is the owner: an @ of them needs no "@Name" in front. */
         quietNames: ownerId ? [nameOf(ownerId)] : [],
         createdAt: event.created_at,

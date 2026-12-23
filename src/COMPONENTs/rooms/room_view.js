@@ -70,6 +70,7 @@ import {
 import { MessageActionMenu } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 import { WaitingCard } from "./room_waiting";
+import { TaskLanes } from "./room_task";
 
 /* A chat room (#556), layout A "conversation": the owner's messages on the
    right, everyone else's on the left with avatar, name and platform; who is
@@ -143,7 +144,7 @@ const KindTag = ({ kind }) => {
   /* A waiting card says what it waits on and whether it was answered, so a
      header tag would only repeat it, and say "Waiting" after the answer (#644). */
   if (!kind || kind === "message" || kind === "waiting") return null;
-  const tone = kind === "handoff" || kind === "status" ? "busy" : kind === "question" ? "wait" : null;
+  const tone = kind === "handoff" || kind === "status" || kind === "task" ? "busy" : kind === "question" ? "wait" : null;
   return <RoomTag tone={tone}>{t(`rooms.kind.${kind}`)}</RoomTag>;
 };
 
@@ -431,6 +432,13 @@ const MemberMessage = memo(({ item, reacting, reactions, pickerOpen, threadOpen 
         )}
         {item.attachments && <RoomFiles files={item.attachments} style={{ marginTop: item.text ? 6 : 0 }} />}
         {item.blocks && <MessageBlocks blocks={item.blocks} style={{ marginTop: 6 }} />}
+        {item.kind === "task" && item.lanes && (
+          <TaskLanes
+            lanes={item.lanes}
+            membersById={reacting?.membersById}
+            onOpen={reacting?.onOpenThread ? () => reacting.onOpenThread(item.seq) : undefined}
+          />
+        )}
         {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
         {item.thread && reacting?.onOpenThread && (

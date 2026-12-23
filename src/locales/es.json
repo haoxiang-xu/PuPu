@@ -2949,7 +2949,8 @@
       "question": "Pregunta",
       "handoff": "Traspaso",
       "status": "Inicio",
-      "waiting": "Esperando"
+      "waiting": "Esperando",
+      "task": "Tarea"
     },
     "composer": {
       "placeholder": "Escribe a la sala… usa @ para mencionar",
@@ -3111,6 +3112,10 @@
       "empty": "Aún no hay respuestas",
       "placeholder": "Responder en el hilo… escribe @ para mencionar",
       "close": "Cerrar hilo"
+    },
+    "task": {
+      "open_thread": "Abrir el hilo",
+      "more": "{count} más en el hilo"
     },
     "waiting": {
       "about": {

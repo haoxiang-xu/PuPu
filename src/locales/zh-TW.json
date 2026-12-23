@@ -2949,7 +2949,8 @@
       "question": "提問",
       "handoff": "交接",
       "status": "開工",
-      "waiting": "等待中"
+      "waiting": "等待中",
+      "task": "任務"
     },
     "composer": {
       "placeholder": "傳訊息到聊天室… 輸入 @ 提及成員",
@@ -3111,6 +3112,10 @@
       "empty": "還沒有回覆",
       "placeholder": "在話題中回覆… 輸入 @ 提及成員",
       "close": "關閉話題"
+    },
+    "task": {
+      "open_thread": "打開話題",
+      "more": "話題裡還有 {count} 個"
     },
     "waiting": {
       "about": {

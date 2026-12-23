@@ -2949,7 +2949,8 @@
       "question": "Question",
       "handoff": "Handoff",
       "status": "Starting",
-      "waiting": "Waiting"
+      "waiting": "Waiting",
+      "task": "Task"
     },
     "composer": {
       "placeholder": "Message the room… type @ to mention",
@@ -3111,6 +3112,10 @@
       "empty": "No replies yet",
       "placeholder": "Reply in thread… type @ to mention",
       "close": "Close thread"
+    },
+    "task": {
+      "open_thread": "Open the thread",
+      "more": "{count} more in the thread"
     },
     "waiting": {
       "about": {

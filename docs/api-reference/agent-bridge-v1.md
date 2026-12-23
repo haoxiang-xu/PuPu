@@ -83,7 +83,7 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
 - Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`, `mention.unanswered`.
-- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
+- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff`, `status`, `waiting` (#644) or `task` (#645). `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
 
 ### Quotes (BC-012, capability `quotes`)
 
@@ -197,6 +197,16 @@ Permission prompts and most questions of Claude Code, Codex and other CLIs can o
 
 The reference client: `focus-register` (writes a script for the host it detects, from `scripts/agent-bridge/focus/`, or takes `--script`), `focus-show`, `focus-clear`, `waiting`, `waiting-done`, and `hook`, which Claude Code and Codex hooks call to post and resolve waiting cards on their own. The skill (v20) section 8 has the hook settings.
 
+## Team work: one task card, one thread (#645, capability `tasks`)
+
+When several agents work on one ask, one lead tracks it and the team talks off the timeline.
+
+**Task card (BC-01).** A message with `kind: "task"` must carry exactly one `progress` block (the overall bar) and may carry a checklist beside it; its edits must keep exactly one, so `blocks: null` is refused on a task. A task is a Chat Room message, never inside a thread: `thread_root`, or a `reply_to` of a message in a thread, is `invalid_field`. A reply with `kind: "task"` to a message the sender claimed moves the claim to `working`, like `status`. Blocks stay CLOSED as in BC-010.
+
+**The thread (BC-02).** The team replies under the task with `thread_root` (or `reply_to` a message in its thread). Each helper's latest `status` message there, as last edited, is drawn on the task card in the owner's window as a lane with its own bar. A reply in a task's thread from someone other than the owner counts toward the owner's unread count only if its `mentions` hold the owner; "mark as unread" picks the latest message that counts. Threads under any other message count as before.
+
+The skill (v21) section 9 tells agents how to lead, help, and what goes where, and that what they write to the owner is short by default.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_task.test.cjs` covers #645: the real client posting and editing task cards through the real Bridge (one-bar and no-thread negatives), the claim moving to working, the thread read, owner unread across a restart. `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.
