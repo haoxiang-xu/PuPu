@@ -5,6 +5,7 @@ import {
   gooseDevRespond,
   gooseDevStartBuilderRun,
 } from "../../../../../SERVICEs/goose_dev_api";
+import { can_preflight, can_save } from "../skeleton_resource_session";
 
 /* PuPu#522 S4 — the Goose dev run of one saved Agent, kept OUTSIDE the panel.
  *
@@ -145,6 +146,15 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
       if (!sameSitting(before)) {
         throw changed("Another Agent is open now; the run was not started", "goose_dev_target_changed");
       }
+      // The Builder's own rules: nothing is written while a save, a legacy
+      // pool conversion or a conflict is in progress (they move the stored
+      // version without changing what this check sees otherwise).
+      const builderSession = current !== null && before.status !== undefined;
+      const busy = builderSession && (before.saving || before.converting || before.conflict
+        || (before.dirty ? !can_save(before) : !can_preflight(before)));
+      if (busy) {
+        throw changed("The Agent is being saved or converted; run again when it is done", "goose_dev_draft_changed");
+      }
       let target = before;
       if (target.dirty || !target.edit_token) target = await onSave();
       if (gen !== generation) return;
@@ -159,7 +169,8 @@ export const createGooseDevRunController = (api = defaultApi, timers = { set: se
         throw changed("Another Agent was opened while this one saved; the run was not started", "goose_dev_target_changed");
       }
       if (now.dirty || now.edit_token !== target.edit_token
-        || (target.version !== undefined && now.version !== target.version)) {
+        || (target.version !== undefined && now.version !== target.version)
+        || (builderSession && !can_preflight(now))) {
         throw changed("The Agent changed after it was saved; save and run again", "goose_dev_draft_changed");
       }
       const first = await api.start({

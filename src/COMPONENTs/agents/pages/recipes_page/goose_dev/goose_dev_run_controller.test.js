@@ -382,3 +382,47 @@ describe("S4 guardian review of b451126e: Run reads the editor's session as it i
     void editor;
   });
 });
+
+describe("S4 guardian review of d02789c9: Run follows the Builder's own write rules", () => {
+  const ready = (over = {}) => ({ status: "ready", document: { id: "agent-a", kind: "agent" }, open_id: 1, version: 5,
+    edit_token: "tok-a0", dirty: false, saving: false, converting: false, conflict: null, ...over });
+  const api = () => ({ start: jest.fn(async () => snap("run-x", "running")), poll: jest.fn(), respond: jest.fn(), cancel: jest.fn() });
+
+  test.each([
+    ["a legacy pool conversion in progress (same version and token)", { converting: true }],
+    ["a save in progress", { saving: true }],
+    ["an edit conflict", { conflict: { saved_elsewhere: true } }],
+    ["a dirty draft that cannot be saved now (conversion running)", { dirty: true, converting: true }],
+  ])("%s: nothing is saved or sent", async (_, over) => {
+    const a = api();
+    const onSave = jest.fn();
+    const editor = ready(over);
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: editor, onSave, text: "x", current: () => editor }));
+    expect(onSave).not.toHaveBeenCalled();
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_draft_changed");
+  });
+
+  test("a conversion that starts after the save, before sending, also drops the start", async () => {
+    const a = api();
+    let editor = ready({ dirty: true });
+    const onSave = jest.fn(async () => {
+      const saved = ready({ version: 6, edit_token: "tok-a1" });
+      editor = { ...saved, converting: true }; // same version and token, now converting
+      return saved;
+    });
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: editor, onSave, text: "x", current: () => editor }));
+    expect(a.start).not.toHaveBeenCalled();
+    expect(c.getState().error.code).toBe("goose_dev_draft_changed");
+  });
+
+  test("a clean, settled Builder session runs with its token", async () => {
+    const a = api();
+    const editor = ready();
+    const c = createGooseDevRunController(a, manualTimers().timers);
+    await act(() => c.start({ session: editor, onSave: jest.fn(), text: "x", current: () => editor }));
+    expect(a.start).toHaveBeenCalledWith(expect.objectContaining({ resource_id: "agent-a", expected_edit_token: "tok-a0" }));
+  });
+});
