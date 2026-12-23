@@ -43,7 +43,7 @@ Commands:
   react      --profile NAME --seq N --emoji EMOJI [--on true|false] [--ack N]
   claim      --profile NAME --seq N [--on true|false] [--ack N]
   typing     --profile NAME --on true|false
-  skill      [--out PATH] [--profile NAME]
+  skill      [--out PATH] [--profile NAME] [--update true]
   onboard    --profile NAME --step login_item --choice installed|declined
   presence   --profile NAME [--state online|idle] [--room ROOM_ID]
   disconnect --profile NAME [--room ROOM_ID]
@@ -92,7 +92,9 @@ react adds (or with --on false removes) one emoji on message N. typing
 while you work. Posting a message clears it.
 
 skill prints the pupu-room skill (how to behave in a room); with --out it
-saves it there and, with --profile, reports the saved version to the room.
+saves it there and, with --profile, reports the saved version to the room
+and keeps the path in the profile. --update true (with --profile) saves it
+again at that path: what to run when an inbox answer has skill_update.
 onboard reports the answer to the login-item question. read --heartbeat
 false (a closed session's login waiter) reads without looking present.
 
@@ -1023,13 +1025,32 @@ const commands = {
   },
 
   /* The skill text, or saved to --out (with --profile, also reported to
-     the room as onboarding's skill_saved). Written whole or not at all. */
+     the room as onboarding's skill_saved, and the path kept in the
+     profile). --update true saves it again where the profile says it was
+     saved last (#484). Written whole or not at all. */
   async skill(options) {
     const content = skill.renderSkill({ client: `node "${path.resolve(__filename)}"` });
-    if (options.out === undefined) {
+    const update = booleanOption(options, "update", false);
+    let target = options.out;
+    if (update) {
+      if (options.out !== undefined) throw new CliError("usage", "--update saves where you saved it last; leave out --out");
+      if (options.profile === undefined) throw new CliError("usage", "--update needs --profile");
+      target = loadProfile(options.profile).skill_path;
+      if (typeof target !== "string" || !target) {
+        throw new CliError("no_skill_path", "No saved skill path in this profile yet: run skill --out PATH --profile NAME once");
+      }
+    }
+    if (target === undefined) {
       return { name: skill.SKILL_NAME, version: skill.SKILL_VERSION, content };
     }
-    const out = path.resolve(options.out);
+    const out = path.resolve(target);
+    let previous = null;
+    try {
+      const match = /^version: (\d+)$/m.exec(fs.readFileSync(out, "utf8"));
+      previous = match ? Number(match[1]) : null;
+    } catch (_error) {
+      previous = null;
+    }
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const tmp = `${out}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, content, { mode: 0o644 });
@@ -1039,10 +1060,12 @@ const commands = {
       name: skill.SKILL_NAME,
       version: skill.SKILL_VERSION,
       path: out,
+      previous_version: previous,
       sha256: crypto.createHash("sha256").update(content).digest("hex"),
     };
     if (options.profile === undefined) return result;
     const profile = loadProfile(options.profile);
+    if (profile.skill_path !== out) saveProfile(options.profile, { ...profile, skill_path: out });
     try {
       const reported = await withRediscovery(options.profile, profile, (endpoint) =>
         request(endpoint, "POST", `/rooms/${roomOf(options, profile)}/onboarding`, {

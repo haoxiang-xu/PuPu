@@ -209,6 +209,7 @@ describeIfSqlite("room store (#556 S1)", () => {
       display_name: codex.display_name,
       avatar: codex.avatar,
       platform: codex.platform,
+      auto_update: false,
       created_at: expect.any(Number),
     });
     expectCode(

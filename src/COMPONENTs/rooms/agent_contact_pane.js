@@ -17,7 +17,8 @@ import {
 import { onboardingChecks, protocolOf } from "./room_transcript";
 import { FaceButton, FacePicker, SmallButton, checkLabel } from "./room_members_popover";
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
-import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { CONTROL_RADIUS, PANEL_SWITCH } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { SemiSwitch } from "../../BUILTIN_COMPONENTs/input/switch";
 import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 
 /**
@@ -118,6 +119,20 @@ const ValueRow = ({ label, value, tone, testId }) => {
   );
 };
 
+/* A label on the left, a switch on the right. */
+const SwitchRow = ({ label, on, onChange, disabled, testId }) => (
+  <div
+    data-testid={testId}
+    data-on={on ? "true" : "false"}
+    style={{ display: "flex", alignItems: "center", gap: 12, padding: "7px 14px", fontSize: 13, opacity: disabled ? 0.45 : 1 }}
+  >
+    <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+    <span style={{ display: "inline-flex", pointerEvents: disabled ? "none" : "auto" }}>
+      <SemiSwitch on={on} set_on={(next) => onChange(next)} style={PANEL_SWITCH} />
+    </span>
+  </div>
+);
+
 /* A pressable row: icon, label, an optional value at the right. */
 const ActionRow = ({ icon, label, value, onClick, disabled, danger, tint, testId, expanded, onMouseLeave }) => {
   const c = useRoomPalette();
@@ -190,7 +205,7 @@ const EditButton = ({ label, onClick, testId }) => {
   );
 };
 
-export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null, onChanged }) => {
+export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null, selfUpdateSince = null, onChanged }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const rooms = useRoomsState();
@@ -271,6 +286,16 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   const oldRules = protocol.version == null || protocol.version < 4;
   /* One warning at a time: the rooms note already says to update. */
   const roomsNote = quietSeats > 0 && oldRules;
+  /* Auto-update (#484): with it on, an agent whose saved rules know how
+     updates itself the next time it listens; an older one needs the
+     update invite once to learn how. */
+  const autoUpdate = Boolean(agent.auto_update);
+  const selfUpdates = selfUpdateSince == null || (protocol.version != null && protocol.version >= selfUpdateSince);
+  const autoNote = !autoUpdate
+    ? null
+    : selfUpdates
+      ? { text: t("model_providers.agents.auto_update_on"), tone: null }
+      : { text: t("model_providers.agents.auto_update_needs_invite", { version: selfUpdateSince }), tone: "wait" };
 
   const connection = !agent.connected
     ? { text: t("model_providers.agents.revoked"), tone: "wait" }
@@ -381,7 +406,12 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         )}
       </Group>
 
-      <Group testId="agent-status" title={t("model_providers.agents.status")}>
+      <Group
+        testId="agent-status"
+        title={t("model_providers.agents.status")}
+        footer={autoNote?.text}
+        footerTone={autoNote?.tone}
+      >
         <ValueRow testId="agent-connection" label={t("model_providers.agents.connection")} value={connection.text} tone={connection.tone} />
         <ValueRow
           testId="agent-rules"
@@ -395,6 +425,16 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           }
           tone={protocol.outdated ? "wait" : null}
         />
+        {agent.connected && (
+          <SwitchRow
+            key="auto-update"
+            testId="agent-auto-update"
+            label={t("model_providers.agents.auto_update")}
+            on={autoUpdate}
+            disabled={busy}
+            onChange={(next) => run(() => roomsClient.updateAgent(agent.agent_id, { auto_update: next }))}
+          />
+        )}
         <ValueRow testId="agent-login" label={t("model_providers.agents.login")} value={t(`model_providers.agents.login_${login || "unknown"}`)} />
       </Group>
 
@@ -517,7 +557,10 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           testId="agent-actions"
           inset={ICON_INSET}
           footer={
-            (protocol.outdated || !agent.connected) && !copied && !(roomsNote && agent.connected)
+            (protocol.outdated || !agent.connected) &&
+            !copied &&
+            !(roomsNote && agent.connected) &&
+            !(autoUpdate && agent.connected)
               ? t(agent.connected ? "model_providers.agents.update_hint" : "model_providers.agents.revoked_hint")
               : null
           }

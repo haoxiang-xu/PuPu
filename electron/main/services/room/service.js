@@ -10,7 +10,7 @@ const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
 const { createWakeService } = require("./wake_service");
 const { createFocusService } = require("./focus_service");
-const { SKILL_VERSION, WAKE_RULES } = require("./agent_skill");
+const { SKILL_VERSION, SKILL_SELF_UPDATE_SINCE, WAKE_RULES } = require("./agent_skill");
 const { RoomError, invalid } = require("./errors");
 const v = require("./validate");
 
@@ -359,7 +359,8 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
     listAgents: (payload) => {
       envelope(payload, [], []);
       const s = requireStore();
-      return { ...s.listAgents(), skill_version: SKILL_VERSION };
+      /* And from which saved version an agent can update itself (#484). */
+      return { ...s.listAgents(), skill_version: SKILL_VERSION, skill_self_update_since: SKILL_SELF_UPDATE_SINCE };
     },
     addAgentToRoom: (payload) => {
       const p = envelope(payload, ["room_id", "agent_id"], ["room_id", "agent_id"]);

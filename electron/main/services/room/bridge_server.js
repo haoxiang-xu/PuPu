@@ -13,6 +13,7 @@
 
 const { RoomError, invalid, forbidden } = require("./errors");
 const v = require("./validate");
+const { SKILL_VERSION } = require("./agent_skill");
 
 // Throttle for presence heartbeats implied by ordinary Bridge calls.
 const ACTIVITY_HEARTBEAT_MS = 15 * 1000;
@@ -68,6 +69,11 @@ const CAPABILITIES = Object.freeze([
      vote (POST /rooms/{id}/votes), read where it stands and close it
      (GET/POST /rooms/{id}/polls). */
   "polls",
+  /* #484: with the owner's auto-update switch on, an inbox answer carries
+     skill_update { saved, current } once per version when the account's
+     saved skill is older. Only the number travels: the agent saves the
+     text from its own reference client (skill --update true). */
+  "skill_updates",
 ]);
 const UNSUPPORTED = Object.freeze(["push", "steer", "delete"]);
 /* A waiter re-polls at once after each answer; this long after its last
@@ -92,6 +98,7 @@ const createAgentBridgeServer = ({
   host = "127.0.0.1",
   logger = console,
   ownerQuietMs = OWNER_QUIET_MS,
+  skillVersion = SKILL_VERSION,
 } = {}) => {
   if (!store || !http || !fs || !path || !discoveryPath) {
     throw new Error("createAgentBridgeServer: missing dependencies");
@@ -537,11 +544,14 @@ const createAgentBridgeServer = ({
           }
         }
       }
+      /* A live waiter (not a login waiter's quiet read) hears of a newer
+         skill at once, before any wait (#484). */
+      const skillUpdate = heartbeat ? store.pendingSkillUpdate(actor.agent_id, skillVersion) : null;
       const deadline = Date.now() + wait * 1000;
       const any = () => current.some(({ page }) => page.events.length > 0);
-      const release = wait > 0 ? holdPoll(actor) : () => {};
+      const release = wait > 0 && !skillUpdate ? holdPoll(actor) : () => {};
       try {
-        while (!any() && Date.now() < deadline && !res.destroyed) {
+        while (!skillUpdate && !any() && Date.now() < deadline && !res.destroyed) {
           const remaining = deadline - Date.now();
           const releaseAt = current.map(({ page }) => page.releaseAt).filter(Boolean);
           const rooms = new Map(current.map(({ room, page }) => [room.room_id, page.next_after]));
@@ -554,7 +564,7 @@ const createAgentBridgeServer = ({
       } finally {
         release();
       }
-      return {
+      const answer = {
         rooms: current.map(({ room, here, page }) => {
           delete page.releaseAt;
           if (!res.destroyed) markRead(room.room_id, here.member_id, page.events);
@@ -562,6 +572,11 @@ const createAgentBridgeServer = ({
           return { ...room, ...page };
         }),
       };
+      if (skillUpdate && !res.destroyed) {
+        store.markSkillOffered(actor.agent_id, skillUpdate.current);
+        answer.skill_update = skillUpdate;
+      }
+      return answer;
     }
 
     if (method === "GET" && route === "/me") {

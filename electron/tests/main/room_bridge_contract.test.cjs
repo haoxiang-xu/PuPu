@@ -180,6 +180,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "focus",
       "tasks",
       "polls",
+      "skill_updates",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["steer", "push"]));
     // #601: PuPu wakes an agent that registered how (PUT /agent/wake).
@@ -1060,6 +1061,76 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(latest);
   });
 
+  test("auto-update (#484 BC-AU1 / SEQ-AU1): an outdated account hears skill_update once per version and saves the new skill itself", async () => {
+    const { SKILL_VERSION, SKILL_SELF_UPDATE_SINCE } = require("../../main/services/room/agent_skill");
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const profileFile = path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json");
+    const headers = () => ({
+      "Agent-Bridge-Version": "1",
+      Authorization: `Bearer ${JSON.parse(fs.readFileSync(profileFile, "utf8")).credential}`,
+    });
+    const out = path.join(dir, "skills", "pupu-room", "SKILL.md");
+    // The agent once saved the skill there; then PuPu moved on (it says v12).
+    await cli("skill", "--profile", "codex", "--out", out);
+    expect(JSON.parse(fs.readFileSync(profileFile, "utf8")).skill_path).toBe(out);
+    fs.writeFileSync(out, "---\nname: pupu-room\nversion: 12\n---\nold\n");
+    const old = await rawRequest(port, {
+      method: "POST",
+      route: `/rooms/${room.room_id}/onboarding`,
+      headers: headers(),
+      body: { step: "skill_saved", version: 12 },
+    });
+    expect(old.status).toBe(200);
+    const agentId = ops.listAgents({ schema: SCHEMA }).agents[0].agent_id;
+    const after = `${room.room_id}:${ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq}`;
+
+    // Off (the default): nothing extra, the answer's keys are exactly rooms.
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].auto_update).toBe(false);
+    const quiet = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(quiet)).toEqual(["rooms"]);
+
+    // On: a quiet read (a login waiter) is still not told.
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: true } });
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].auto_update).toBe(true);
+    const login = await cli("inbox", "--profile", "codex", "--after", after, "--heartbeat", "false");
+    expect(Object.keys(login)).toEqual(["rooms"]);
+
+    // A live waiter is told at once, without waiting out its long poll.
+    const started = Date.now();
+    const told = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "20");
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Object.keys(told).sort()).toEqual(["rooms", "skill_update"]);
+    expect(told.skill_update).toEqual({ saved: 12, current: SKILL_VERSION });
+    // Once per version: the next answer does not repeat it.
+    const again = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(again)).toEqual(["rooms"]);
+
+    // The agent updates itself where it saved last; only its own client's text is written.
+    const updated = await cli("skill", "--profile", "codex", "--update", "true");
+    expect(updated).toMatchObject({ saved: true, version: SKILL_VERSION, previous_version: 12, path: out });
+    expect(updated.reported.ok).toBe(true);
+    expect(fs.readFileSync(out, "utf8")).toBe((await cli("skill")).content);
+    expect(fs.readFileSync(out, "utf8")).toMatch(/## 11\. Keeping this skill current/);
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].onboarding.skill_saved.value).toBe(`v${SKILL_VERSION}`);
+    expect(SKILL_VERSION).toBeGreaterThanOrEqual(SKILL_SELF_UPDATE_SINCE);
+
+    // Off and on again: told afresh only while it is still outdated.
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: false } });
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: true } });
+    const current = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(current)).toEqual(["rooms"]);
+
+    // The switch is the owner's: closed input, a boolean only.
+    expect(() => ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: "yes" } })).toThrow();
+    // --update needs a profile, a saved path, and no --out.
+    expect((await cliError("skill", "--update", "true")).code).toBe("usage");
+    expect((await cliError("skill", "--profile", "codex", "--update", "true", "--out", out)).code).toBe("usage");
+    const bare = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+    delete bare.skill_path;
+    fs.writeFileSync(profileFile, JSON.stringify(bare));
+    expect((await cliError("skill", "--profile", "codex", "--update", "true")).code).toBe("no_skill_path");
+  });
+
   test("a quiet read (a closed session's login waiter) leaves the agent offline (#556)", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
     await cli("disconnect", "--profile", "codex");
@@ -1314,11 +1385,11 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
     }).member;
     const listed = ops.listAgents({ schema: SCHEMA });
-    expect(Object.keys(listed).sort()).toEqual(["agents", "skill_version", "twins"]);
+    expect(Object.keys(listed).sort()).toEqual(["agents", "skill_self_update_since", "skill_version", "twins"]);
     expect(listed.twins).toEqual([[codex.agent_id, twin.agent_id]]);
     const entry = listed.agents.find((a) => a.agent_id === codex.agent_id);
     expect(Object.keys(entry).sort()).toEqual(
-      ["agent_id", "answered", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
+      ["agent_id", "answered", "auto_update", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
     );
     expect(entry.connected).toBe(true);
     // Set up once: the skill this account saved, from whichever room.

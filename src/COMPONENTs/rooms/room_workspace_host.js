@@ -145,6 +145,7 @@ function TeamsAgentPage({ agentId }) {
             agents={accounts.agents}
             twins={accounts.twins}
             skillVersion={accounts.skillVersion}
+            selfUpdateSince={accounts.selfUpdateSince}
             onChanged={accounts.reload}
           />
         </div>

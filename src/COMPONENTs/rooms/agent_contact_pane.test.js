@@ -116,6 +116,46 @@ describe("AgentPane (#556)", () => {
     expect(screen.queryByTestId("agent-rename-input")).toBeNull();
   });
 
+  test("auto-update is the owner's switch per agent, off by default; old rules are told to take the invite once (#484)", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+    };
+    const onChanged = jest.fn();
+    const { rerender } = render(<AgentPane agent={agent()} skillVersion={24} selfUpdateSince={23} onChanged={onChanged} />);
+    await act(async () => {});
+    const row = screen.getByTestId("agent-auto-update");
+    expect(row.getAttribute("data-on")).toBe("false");
+    expect(row.textContent).toContain("Auto-update");
+    // Off: the usual update hint stands, and the status group has no note.
+    expect(screen.getByTestId("agent-actions").textContent).toContain("Paste the update invite");
+    await act(async () => {
+      fireEvent.click(row.querySelector(".mini-ui-switch-track"));
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { auto_update: true });
+    expect(onChanged).toHaveBeenCalled();
+
+    // On, rules too old to know how: one invite first, said once.
+    rerender(<AgentPane agent={agent({ auto_update: true })} skillVersion={24} selfUpdateSince={23} onChanged={onChanged} />);
+    expect(screen.getByTestId("agent-auto-update").getAttribute("data-on")).toBe("true");
+    expect(screen.getByTestId("agent-status").textContent).toContain("Rules older than v23 can't update themselves");
+    expect(screen.getByTestId("agent-actions").textContent).not.toContain("Paste the update invite");
+
+    // On, rules that know how: it updates itself, no invite asked for.
+    const recent = agent({ auto_update: true, onboarding: { skill_saved: { value: "v23", by: "agent", at: 1 } } });
+    rerender(<AgentPane agent={recent} skillVersion={24} selfUpdateSince={23} onChanged={onChanged} />);
+    expect(screen.getByTestId("agent-status").textContent).toContain("Updates itself to newer Chat Room rules");
+    expect(screen.getByTestId("agent-actions").textContent).not.toContain("Paste the update invite");
+    await act(async () => {
+      fireEvent.click(screen.getByTestId("agent-auto-update").querySelector(".mini-ui-switch-track"));
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenLastCalledWith("agt_c", { auto_update: false });
+
+    // A revoked agent has nothing to update.
+    rerender(<AgentPane agent={agent({ connected: false })} skillVersion={24} selfUpdateSince={23} />);
+    expect(screen.queryByTestId("agent-auto-update")).toBeNull();
+  });
+
   test("the pencils by the name and the face edit them in place, at the top (#484)", async () => {
     window.roomAPI = {
       listRooms: jest.fn(async () => ({ rooms })),

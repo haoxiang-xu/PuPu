@@ -415,6 +415,10 @@ const createRoomStore = ({
     ["credentials", "agent_id"],
     ["rooms", "opened_by"],
     ["rooms", "direct_agent_id"],
+    /* The owner's auto-update switch (#484): "1" on, anything else off. */
+    ["agents", "auto_update"],
+    /* The skill version it was last told about, so it is told once. */
+    ["agents", "skill_offered"],
   ]) {
     if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
   }
@@ -778,9 +782,40 @@ const createRoomStore = ({
           display_name: row.display_name,
           avatar: agentFace(row),
           platform: row.platform ?? null,
+          auto_update: row.auto_update === "1",
           created_at: row.created_at,
         }
       : null;
+
+  /* The skill version an account last said it saved, in any of its rooms
+     (the latest report wins), or null. */
+  const savedSkillVersion = (agentId) => {
+    const row = db
+      .prepare(
+        `SELECT o.value FROM onboarding o JOIN members m ON m.member_id = o.member_id
+          WHERE m.agent_id = ? AND o.step = 'skill_saved' ORDER BY o.at DESC LIMIT 1`,
+      )
+      .get(agentId);
+    const match = /^v(\d+)$/.exec(row?.value || "");
+    return match ? Number(match[1]) : null;
+  };
+
+  /* With the owner's auto-update switch on (#484), an account whose saved
+     skill is older than `current` is told so, once per version: the
+     answer is { saved, current } until markSkillOffered records it. Only
+     the version travels; the agent reads the text from its own client. */
+  const pendingSkillUpdate = (agentId, current) => {
+    const row = agentRow(agentId);
+    if (!row || row.status !== "active" || row.auto_update !== "1") return null;
+    if (row.skill_offered === String(current)) return null;
+    const saved = savedSkillVersion(agentId);
+    if (saved != null && saved >= current) return null;
+    return { saved, current };
+  };
+
+  const markSkillOffered = (agentId, version) => {
+    db.prepare("UPDATE agents SET skill_offered = ? WHERE agent_id = ?").run(String(version), agentId);
+  };
 
   /* The rooms an agent sits in, as it may know them. */
   const agentRooms = (agentId) =>
@@ -1080,9 +1115,12 @@ const createRoomStore = ({
      Each room logs member.updated, so agents read the new name there. */
   const updateAgent = (agentId, input) => {
     const agent = requireAgent(agentId);
-    v.closedObject(input, "agent update", ["avatar", "display_name"]);
-    if (input.avatar === undefined && input.display_name === undefined) {
+    v.closedObject(input, "agent update", ["avatar", "display_name", "auto_update"]);
+    if (input.avatar === undefined && input.display_name === undefined && input.auto_update === undefined) {
       throw invalid("missing_field", "Nothing to update");
+    }
+    if (input.auto_update !== undefined && typeof input.auto_update !== "boolean") {
+      throw invalid("invalid_field", "auto_update must be a boolean");
     }
     const avatar =
       input.avatar === undefined || input.avatar === null
@@ -1106,6 +1144,14 @@ const createRoomStore = ({
     }
     const at = now();
     db.tx(() => {
+      if (input.auto_update !== undefined) {
+        /* Turning it on (again) tells the agent afresh. */
+        db.prepare("UPDATE agents SET auto_update = ?, skill_offered = NULL, updated_at = ? WHERE agent_id = ?").run(
+          input.auto_update ? "1" : null,
+          at,
+          agent.agent_id,
+        );
+      }
       if (avatar !== undefined) {
         db.prepare("UPDATE agents SET avatar = ?, updated_at = ? WHERE agent_id = ?").run(avatar, at, agent.agent_id);
       }
@@ -1121,8 +1167,10 @@ const createRoomStore = ({
     const changes = {};
     if (avatar !== undefined) changes.avatar = avatar;
     if (name !== undefined) changes.display_name = name;
-    for (const seat of seats) {
-      updateMember(seat.room_id, seat.member_id, changes);
+    if (Object.keys(changes).length) {
+      for (const seat of seats) {
+        updateMember(seat.room_id, seat.member_id, changes);
+      }
     }
     return agentProjection(agentRow(agent.agent_id));
   };
@@ -3070,6 +3118,9 @@ const createRoomStore = ({
     actorForRoom,
     agentRooms,
     listAgents,
+    savedSkillVersion,
+    pendingSkillUpdate,
+    markSkillOffered,
     addAgentToRoom,
     openDirectRoom,
     openRoom,
