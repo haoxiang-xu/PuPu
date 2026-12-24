@@ -235,8 +235,10 @@ const MessageMinimap = ({
       ...base,
       aOn: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85), // 点亮才着色,直接用强色
       wait: statusColor("wait", isDark), // waits on the owner (Chat Rooms, #484)
-      group: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.045)", // an open thread's card
-      groupOn: colorWithAlpha(highlightColor, isDark ? 0.12 : 0.07),
+      /* An open thread's card. Light mode gets the stronger step: a faint
+         grey on the light page all but vanishes. */
+      group: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
+      groupOn: colorWithAlpha(highlightColor, isDark ? 0.26 : 0.22),
       live: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85),
       liveHalo: colorWithAlpha(highlightColor, 0.16),
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
