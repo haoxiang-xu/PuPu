@@ -3108,6 +3108,30 @@
       "add_part": "Citar isto",
       "limit": "Uma mensagem pode citar no máximo {count} mensagens"
     },
+    "thread": {
+      "reply": "Responder no tópico",
+      "count": "{count} respostas",
+      "count_one": "{count} resposta",
+      "placeholder": "Responder no tópico… digite @ para mencionar"
+    },
+    "thread_inline": {
+      "updated": "atualizou",
+      "poll": "Enquete",
+      "waiting": "está esperando você",
+      "collapse": "Recolher",
+      "expand": "Expandir",
+      "now": "agora",
+      "min_ago": "há {count} min",
+      "more": "mais {count} respostas",
+      "go": "Abrir",
+      "wait": {
+        "permission": "precisa da sua aprovação",
+        "question": "tem uma pergunta para você",
+        "plan": "tem um plano para você",
+        "input": "precisa da sua resposta",
+        "poll": "pede o seu voto"
+      }
+    },
     "waiting": {
       "about": {
         "permission": "Aguarda sua aprovação no app dele",

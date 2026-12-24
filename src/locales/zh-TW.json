@@ -3109,13 +3109,28 @@
       "limit": "一則訊息最多引用 {count} 則訊息"
     },
     "thread": {
-      "title": "話題",
       "reply": "在話題中回覆",
       "count": "{count} 則回覆",
-      "last": "最後回覆 {time}",
-      "empty": "還沒有回覆",
-      "placeholder": "在話題中回覆… 輸入 @ 提及成員",
-      "close": "關閉話題"
+      "count_one": "{count} 則回覆",
+      "placeholder": "在話題中回覆… 輸入 @ 提及成員"
+    },
+    "thread_inline": {
+      "updated": "更新了進度",
+      "poll": "投票",
+      "waiting": "在等你",
+      "collapse": "收合",
+      "expand": "展開",
+      "now": "剛剛",
+      "min_ago": "{count} 分鐘前",
+      "more": "另外 {count} 則回覆",
+      "go": "去處理",
+      "wait": {
+        "permission": "在等你核准",
+        "question": "有問題問你",
+        "plan": "有個計畫等你核准",
+        "input": "在等你填寫",
+        "poll": "在等你投票"
+      }
     },
     "task": {
       "open_thread": "打開話題",

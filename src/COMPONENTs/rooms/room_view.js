@@ -25,12 +25,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { buildThread, buildTranscript, mentionsInText } from "./room_transcript";
-import RoomThreadPanel, {
-  THREAD_PANEL_DOCK_MIN,
-  THREAD_PANEL_WIDTH,
-  ThreadReplyButton,
-  ThreadSummary,
-} from "./room_thread_panel";
+import InlineThread, { RootToggle, ThreadReplyButton } from "./room_thread_inline";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import {
@@ -259,7 +254,28 @@ const EditedMark = ({ at }) => {
   );
 };
 
-const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, threadOpen = false }) => {
+/* A root's thread, in place under it (#484). `thread` is the room's view of
+   it: open or not, its replies, and its field. */
+const RowThread = ({ item, thread, reacting, railTop }) =>
+  thread && reacting?.onToggleThread ? (
+    <InlineThread
+      rootSeq={item.seq}
+      replies={thread.replies}
+      membersById={reacting.membersById}
+      ownerId={reacting.ownerId}
+      pollsBySeq={thread.pollsBySeq}
+      open={thread.open}
+      all={thread.all}
+      onToggle={(node) => reacting.onToggleThread(item.seq, node)}
+      onShowAll={() => reacting.onShowAllThread(item.seq)}
+      onOpenAt={(seq) => reacting.onJump(seq, item.seq)}
+      renderReply={thread.renderReply}
+      composer={thread.composer}
+      railTop={railTop}
+    />
+  ) : null;
+
+const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
   const reducedMotion = useReducedMotion();
@@ -338,15 +354,6 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         </div>
       )}
       {slot.chips}
-      {item.thread && reacting?.onOpenThread && (
-        <ThreadSummary
-          thread={item.thread}
-          membersById={membersById}
-          align="end"
-          open={threadOpen}
-          onOpen={() => reacting.onOpenThread(item.seq)}
-        />
-      )}
       <div
         ref={footerRef}
         style={{
@@ -377,7 +384,22 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         >
           <span>{formatTime(item.createdAt)}</span>
         </div>
+        {item.thread && thread && reacting?.onToggleThread && (
+          <RootToggle
+            count={item.thread.count}
+            open={thread.open}
+            hover={slot.active}
+            onToggle={(node) => reacting.onToggleThread(item.seq, node)}
+          />
+        )}
       </div>
+      {/* Your own message's thread hangs under it from the right, where
+          the message is; the rail starts at the thread's top. */}
+      {thread && (
+        <div style={{ position: "relative", alignSelf: "flex-end", width: "min(100%, 600px)" }}>
+          <RowThread item={item} thread={thread} reacting={reacting} railTop={0} />
+        </div>
+      )}
     </div>
   );
 });
@@ -408,7 +430,7 @@ const QuoteCards = ({ item, reacting, inBubble = false }) => {
   ));
 };
 
-const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threadOpen = false }) => {
+const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
   const sender = item.sender;
   const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
@@ -426,6 +448,14 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
             {sender?.kind === "agent" && platformLabel(sender.platform) && <RoomTag>{platformLabel(sender.platform)}</RoomTag>}
             <KindTag kind={item.kind} />
             <span style={{ fontSize: 11, color: c.muted }}>{formatTime(item.createdAt)}</span>
+            {item.thread && thread && reacting?.onToggleThread && (
+              <RootToggle
+                count={item.thread.count}
+                open={thread.open}
+                hover={slot.active}
+                onToggle={(node) => reacting.onToggleThread(item.seq, node)}
+              />
+            )}
           </div>
         )}
         <QuoteCards item={item} reacting={reacting} />
@@ -451,23 +481,14 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
           <TaskLanes
             lanes={item.lanes}
             membersById={reacting?.membersById}
-            onOpen={reacting?.onOpenThread ? () => reacting.onOpenThread(item.seq) : undefined}
+            onOpen={reacting?.onToggleThread ? () => reacting.onToggleThread(item.seq, null, true) : undefined}
           />
         )}
         {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
-        {item.thread && reacting?.onOpenThread && (
-          <div style={{ display: "flex" }}>
-            <ThreadSummary
-              thread={item.thread}
-              membersById={reacting.membersById}
-              open={threadOpen}
-              onOpen={() => reacting.onOpenThread(item.seq)}
-            />
-          </div>
-        )}
       </div>
       </div>
+      <RowThread item={item} thread={thread} reacting={reacting} />
     </div>
   );
 });
@@ -505,6 +526,8 @@ const RoomComposer = ({
   notice = "",
   placeholder = null,
   threadRoot = null,
+  /* One line with no room under it: a thread's field, inline (#484). */
+  compact = false,
 }) => {
   const { t } = useTranslation();
   /* Each room, and each thread in it, keeps its own draft (#600): another
@@ -805,7 +828,8 @@ const RoomComposer = ({
         showCommands={false}
         mentionItems={mentionItems}
         singleLine
-        reserveDisclaimerLine
+        compact={compact}
+        reserveDisclaimerLine={!compact}
         fluentEmoji
       />
     </div>
@@ -1065,6 +1089,41 @@ const ROOM_FOCUS_SETTLE_MS = 200;
 /* #606: a landing whose messages have not come in by then is given up. */
 const ROOM_LANDING_STALE_MS = 3000;
 
+/* A thread's own field, inline under it (#484): the room's composer on one
+   line, with the thread's own draft and quotes. It tells the room where
+   its quotes go, so quoting a row in the thread lands here. */
+const ThreadField = ({ roomId, rootSeq, members, onSend, disabled, notice, onQuotesEdited, register }) => {
+  const { t } = useTranslation();
+  const [quotes, setQuotes] = useDraftQuotes(roomDraftKey(roomId, rootSeq));
+  const quotesRef = useRef(quotes);
+  quotesRef.current = quotes;
+  const boxRef = useRef(null);
+  useEffect(() => register(rootSeq, { quotesRef, setQuotes, boxRef }), [register, rootSeq, setQuotes]);
+  const onQuotesChange = useCallback(
+    (next) => {
+      setQuotes(next);
+      onQuotesEdited?.();
+    },
+    [setQuotes, onQuotesEdited],
+  );
+  return (
+    <div ref={boxRef}>
+      <RoomComposer
+        compact
+        roomId={roomId}
+        members={members}
+        onSend={onSend}
+        disabled={disabled}
+        quotes={quotes}
+        onQuotesChange={onQuotesChange}
+        notice={notice}
+        placeholder={t("rooms.thread.placeholder")}
+        threadRoot={rootSeq}
+      />
+    </div>
+  );
+};
+
 const RoomView = ({ room, active }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -1078,19 +1137,12 @@ const RoomView = ({ room, active }) => {
   // Kept mounted through the popover's closing animation.
   const [membersMounted, setMembersMounted] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
-  /* The open thread: its root's seq, or null. */
-  const [threadSeq, setThreadSeq] = useState(null);
+  /* Threads open in place, under their roots (#484): which are open, and
+     which of those show their folded middle too ({ all }). */
+  const [openThreads, setOpenThreads] = useState(() => new Map());
+  const openThreadsRef = useRef(openThreads);
+  openThreadsRef.current = openThreads;
   const viewRef = useRef(null);
-  const [viewWidth, setViewWidth] = useState(1200);
-  useEffect(() => {
-    const el = viewRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) setViewWidth(entry.contentRect.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [room?.room_id]);
   const scrollRef = useRef(null);
   const scrollHostId = useId();
   const columnRef = useRef(null);
@@ -1378,7 +1430,7 @@ const RoomView = ({ room, active }) => {
     cancelSettle();
     setMembersOpen(false);
     setMembersMounted(false);
-    setThreadSeq(null);
+    setOpenThreads(new Map());
   }, [room?.room_id, cancelSettle]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
@@ -1481,6 +1533,8 @@ const RoomView = ({ room, active }) => {
   const [quotes, setQuotes] = useDraftQuotes(roomDraftKey(room?.room_id));
   const [selection, setSelection] = useState(null);
   const [quoteNotice, setQuoteNotice] = useState("");
+  /* Which field the notice is for: the room's (null) or a thread's root. */
+  const [quoteNoticeAt, setQuoteNoticeAt] = useState(null);
   useEffect(() => {
     setSelection(null);
   }, [room?.room_id]);
@@ -1511,6 +1565,7 @@ const RoomView = ({ room, active }) => {
     setQuoteNotice("");
   }, [setQuotes]);
   const onQuote = useCallback((item, excerpt = null) => {
+    setQuoteNoticeAt(null);
     addQuote(quotesRef, setQuotes, item, excerpt);
     setSelection(null);
     // The composer's text field takes the focus, ready for the answer.
@@ -1531,12 +1586,55 @@ const RoomView = ({ room, active }) => {
     },
     [],
   );
+  /* A message in a thread lands in its thread: the thread opens under its
+     root with its middle unfolded, the root is brought into the window,
+     and the message, once drawn, is centred with the same landing line. */
+  const threadLookRef = useRef(null);
+  threadLookRef.current = { mark: c.mark, reducedMotion };
+  const threadFrameRef = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(threadFrameRef.current), []);
+  const landInThread = useCallback(
+    (rootSeq, seq) => {
+      const root = itemsRef.current.find((i) => i.seq === rootSeq);
+      const index = root ? railIndexRef.current.get(root.key) : undefined;
+      if (index === undefined) return;
+      if (!openThreadsRef.current.get(rootSeq)?.all) {
+        setOpenThreads((prev) => new Map(prev).set(rootSeq, { all: true }));
+      }
+      stickRef.current = false;
+      setAtBottom(false);
+      if (!rowNode(root.key)) scrollToMessageIndex(index, "auto", { align: "top", settle: false });
+      let frames = 0;
+      const look = () => {
+        const el = scrollRef.current;
+        const node =
+          seq === rootSeq
+            ? rowNode(root.key)
+            : el?.querySelector(`[data-thread-root="${rootSeq}"] [data-seq="${seq}"]`);
+        if (!el || !node) {
+          if ((frames += 1) < 90) threadFrameRef.current = requestAnimationFrame(look);
+          return;
+        }
+        const { mark, reducedMotion: still } = threadLookRef.current;
+        const box = el.getBoundingClientRect();
+        const rect = node.getBoundingClientRect();
+        const view = el.clientHeight - composerHeightRef.current;
+        const top = Math.max(0, el.scrollTop + rect.top - box.top - Math.max(48, (view - rect.height) / 2));
+        if (typeof el.scrollTo === "function") el.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+        else el.scrollTop = top;
+        if (!still) markMessageNode(node, { color: mark });
+      };
+      cancelAnimationFrame(threadFrameRef.current);
+      threadFrameRef.current = requestAnimationFrame(look);
+    },
+    [rowNode, scrollToMessageIndex],
+  );
   const onJump = useCallback((seq, threadRoot = null) => {
     const target = itemsRef.current.find((i) => i.seq === seq);
     const index = target ? railIndexRef.current.get(target.key) : undefined;
     if (index === undefined) {
-      // A message in a thread has no row here: its thread opens instead.
-      if (Number.isInteger(threadRoot)) setThreadSeq(threadRoot);
+      // A message in a thread has no row of its own: it lands in its thread.
+      if (Number.isInteger(threadRoot)) landInThread(threadRoot, seq);
       return;
     }
     stickRef.current = false;
@@ -1554,7 +1652,7 @@ const RoomView = ({ room, active }) => {
       }
     };
     flashRef.current = requestAnimationFrame(flash);
-  }, [scrollToMessageIndex, rowNode, reducedMotion, c.mark]);
+  }, [scrollToMessageIndex, rowNode, reducedMotion, c.mark, landInThread]);
   /* A selection inside one message offers to quote just that part. */
   useEffect(() => {
     const onUp = () => {
@@ -1579,44 +1677,78 @@ const RoomView = ({ room, active }) => {
     document.addEventListener("mouseup", onUp);
     return () => document.removeEventListener("mouseup", onUp);
   }, []);
-  const onOpenThread = useCallback((seq) => setThreadSeq(seq), []);
-  const closeThread = useCallback(() => setThreadSeq(null), []);
+  /* Open or fold a thread. Folding keeps the control that was pressed
+     where it was: pressed at the thread's end, its line comes up under the
+     pointer instead of the room jumping. `onlyOpen` never folds. */
+  const foldAnchorRef = useRef(null);
+  const onToggleThread = useCallback((seq, node = null, onlyOpen = false) => {
+    const isOpen = openThreadsRef.current.has(seq);
+    if (isOpen && onlyOpen) return;
+    foldAnchorRef.current = isOpen && node ? { seq, node, top: node.getBoundingClientRect().top } : null;
+    setOpenThreads((prev) => {
+      const next = new Map(prev);
+      if (isOpen) next.delete(seq);
+      else next.set(seq, { all: false });
+      return next;
+    });
+  }, []);
+  useLayoutEffect(() => {
+    const anchor = foldAnchorRef.current;
+    foldAnchorRef.current = null;
+    const el = scrollRef.current;
+    if (!anchor || !el) return;
+    const node = anchor.node.isConnected
+      ? anchor.node
+      : el.querySelector(`[data-thread-root="${anchor.seq}"] [data-testid=room-thread-inline-fold]`) ||
+        el.querySelector(`[data-seq="${anchor.seq}"]`);
+    if (!node) return;
+    const drift = node.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
+  }, [openThreads]);
+  const onShowAllThread = useCallback(
+    (seq) => setOpenThreads((prev) => new Map(prev).set(seq, { all: true })),
+    [],
+  );
+  /* "Reply in thread": the thread opens and its field takes the keys. */
+  const focusThreadRef = useRef(null);
+  const onOpenThread = useCallback((seq) => {
+    focusThreadRef.current = seq;
+    if (openThreadsRef.current.has(seq)) setOpenThreads((prev) => new Map(prev));
+    else setOpenThreads((prev) => new Map(prev).set(seq, { all: false }));
+  }, []);
+  useEffect(() => {
+    const seq = focusThreadRef.current;
+    if (seq == null) return undefined;
+    let frames = 0;
+    let raf = 0;
+    const look = () => {
+      const el = scrollRef.current;
+      const field = el?.querySelector(`[data-thread-root="${seq}"] [data-testid=room-thread-inline-reply]`);
+      const box = field?.querySelector("textarea");
+      if (!el || !box) {
+        if ((frames += 1) < 30) raf = requestAnimationFrame(look);
+        return;
+      }
+      focusThreadRef.current = null;
+      box.focus({ preventScroll: true });
+      // Into view above the room's own composer, which floats over the foot.
+      const bottom = el.getBoundingClientRect().bottom - composerHeightRef.current - 16;
+      const over = field.getBoundingClientRect().bottom - bottom;
+      if (over > 0) el.scrollTop += over;
+    };
+    raf = requestAnimationFrame(look);
+    return () => cancelAnimationFrame(raf);
+  }, [openThreads]);
   /* #592: a search result opened this room at one message. Once the feed
      holds it, the room jumps there the way a quote does (a reply in a
-     thread: its thread opens and the room jumps to the thread's root). The
+     thread lands in its thread, opened under its root). The
      room first settles at its bottom, so the jump waits a moment. */
   const focusRequest = useMessageFocusRequest();
   const focusHandledRef = useRef(0);
   const focusTimerRef = useRef(0);
   const onJumpRef = useRef(onJump);
   onJumpRef.current = onJump;
-  const focusFrameRef = useRef(0);
-  const focusLookRef = useRef(null);
-  focusLookRef.current = { mark: c.mark, reducedMotion };
-  useEffect(
-    () => () => {
-      clearTimeout(focusTimerRef.current);
-      cancelAnimationFrame(focusFrameRef.current);
-    },
-    [],
-  );
-  /* A reply lands in its thread panel once the panel has drawn it. */
-  const landInThread = useCallback((seq) => {
-    let frames = 0;
-    const look = () => {
-      const node = document.querySelector(`[data-testid=room-thread-panel] [data-seq="${seq}"]`);
-      if (!node) {
-        if ((frames += 1) < 90) focusFrameRef.current = requestAnimationFrame(look);
-        return;
-      }
-      const { mark, reducedMotion: still } = focusLookRef.current;
-      node.scrollIntoView?.({ block: "center", behavior: "auto" });
-      if (still) return;
-      markMessageNode(node, { color: mark });
-    };
-    cancelAnimationFrame(focusFrameRef.current);
-    focusFrameRef.current = requestAnimationFrame(look);
-  }, []);
+  useEffect(() => () => clearTimeout(focusTimerRef.current), []);
   useEffect(() => {
     const request = focusRequest;
     if (!active || request?.scope !== "room" || request.roomId !== room?.room_id) return;
@@ -1627,11 +1759,8 @@ const RoomView = ({ room, active }) => {
     clearTimeout(focusTimerRef.current);
     focusTimerRef.current = setTimeout(() => {
       clearMessageFocus(request.nonce);
-      onJumpRef.current(target);
-      if (Number.isInteger(request.threadRoot)) {
-        setThreadSeq(request.threadRoot);
-        if (request.seq !== request.threadRoot) landInThread(request.seq);
-      }
+      if (Number.isInteger(request.threadRoot)) landInThread(request.threadRoot, request.seq);
+      else onJumpRef.current(target);
     }, ROOM_FOCUS_SETTLE_MS);
   }, [focusRequest, active, room?.room_id, items, landInThread]);
 
@@ -1725,61 +1854,120 @@ const RoomView = ({ room, active }) => {
   const reacting = useMemo(
     () =>
       ownerId
-        ? { ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onVote: feed.vote, onClosePoll: feed.closePoll }
+        ? {
+            ownerId,
+            membersById,
+            onReact,
+            onOpenPicker,
+            onQuote,
+            onJump,
+            onOpenThread,
+            onToggleThread,
+            onShowAllThread,
+            onVote: feed.vote,
+            onClosePoll: feed.closePoll,
+          }
         : null,
-    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, feed.vote, feed.closePoll],
+    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, onShowAllThread, feed.vote, feed.closePoll],
   );
-  /* The thread panel has a quote of its own: quoting an agent there
-     answers it in the thread and wakes it (#484). A quote card there jumps
-     within the panel. */
-  const [threadQuotes, setThreadQuotes] = useDraftQuotes(
-    Number.isInteger(threadSeq) ? roomDraftKey(room?.room_id, threadSeq) : "",
+  /* Each open thread has a field of its own, with its own quotes: quoting
+     an agent in a thread answers it there and wakes it (#484). A field
+     says where its quotes go; a quote card in a thread jumps within it. */
+  const threadFieldsRef = useRef(new Map());
+  const registerThreadField = useCallback((seq, field) => {
+    const fields = threadFieldsRef.current;
+    fields.set(seq, field);
+    return () => {
+      if (fields.get(seq) === field) fields.delete(seq);
+    };
+  }, []);
+  const onThreadQuote = useCallback(
+    (rootSeq, item) => {
+      const field = threadFieldsRef.current.get(rootSeq);
+      if (!field) return;
+      setQuoteNoticeAt(rootSeq);
+      addQuote(field.quotesRef, field.setQuotes, item);
+      requestAnimationFrame(() => field.boxRef.current?.querySelector("textarea")?.focus());
+    },
+    [addQuote],
   );
-  const threadComposerRef = useRef(null);
-  const threadQuotesRef = useRef(threadQuotes);
-  threadQuotesRef.current = threadQuotes;
-  const onThreadQuote = useCallback((item) => {
-    addQuote(threadQuotesRef, setThreadQuotes, item);
-    requestAnimationFrame(() => threadComposerRef.current?.querySelector("textarea")?.focus());
-  }, [addQuote, setThreadQuotes]);
-  const onThreadQuotesChange = useCallback((next) => {
-    setThreadQuotes(next);
-    setQuoteNotice("");
-  }, [setThreadQuotes]);
-  /* A quote card in the panel jumps within it; one that quotes a message
-     outside this thread jumps in the room. */
+  const clearQuoteNotice = useCallback(() => setQuoteNotice(""), []);
   const onThreadJump = useCallback(
-    (seq, threadRoot = null) => {
-      const node = threadComposerRef.current
-        ?.closest?.("[data-testid=room-thread-panel]")
-        ?.querySelector?.(`[data-seq="${seq}"]`);
-      if (node) node.scrollIntoView?.({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+    (rootSeq, seq, threadRoot = null) => {
+      if (seq === rootSeq || threadRoot === rootSeq) landInThread(rootSeq, seq);
       else onJump(seq, threadRoot);
     },
-    [reducedMotion, onJump],
+    [landInThread, onJump],
   );
-  /* Rows in the thread panel react the same way but open no thread. */
-  const threadReacting = useMemo(
-    () => (reacting ? { ...reacting, onOpenThread: null, onQuote: onThreadQuote, onJump: onThreadJump } : null),
-    [reacting, onThreadQuote, onThreadJump],
-  );
-  const threadItems = useMemo(
-    () =>
-      threadSeq == null
-        ? []
-        : buildThread({ rootSeq: threadSeq, events: feed.events, pending: feed.pending, members: rowMembers, t }),
-    [threadSeq, feed.events, feed.pending, rowMembers, t],
-  );
-  const threadShown = threadItems.length > 0;
-  const threadDocked = viewWidth >= THREAD_PANEL_DOCK_MIN;
-  const rightInset = threadShown && threadDocked ? THREAD_PANEL_WIDTH : 0;
+  /* Rows in a thread react the same way but open no thread. One set of
+     handlers per thread, kept while the room's are, so its rows stay
+     drawn as they are. */
+  const threadReactingCacheRef = useRef({ base: null, byRoot: new Map() });
+  if (threadReactingCacheRef.current.base !== reacting) {
+    threadReactingCacheRef.current = { base: reacting, byRoot: new Map() };
+  }
+  const threadReactingCache = threadReactingCacheRef.current.byRoot;
+  const threadReactingFor = (rootSeq) => {
+    if (!reacting) return null;
+    let rowReacting = threadReactingCache.get(rootSeq);
+    if (!rowReacting) {
+      rowReacting = {
+        ...reacting,
+        onOpenThread: null,
+        onToggleThread: null,
+        onQuote: (item) => onThreadQuote(rootSeq, item),
+        onJump: (seq, threadRoot) => onThreadJump(rootSeq, seq, threadRoot),
+      };
+      threadReactingCache.set(rootSeq, rowReacting);
+    }
+    return rowReacting;
+  };
+  /* The replies of each thread in the window that has any, or is open. */
+  const threadReplies = useMemo(() => {
+    const out = new Map();
+    for (const item of shownItems) {
+      if (item.type !== "message" || item.seq == null) continue;
+      if (!item.thread && !openThreads.has(item.seq)) continue;
+      out.set(
+        item.seq,
+        buildThread({ rootSeq: item.seq, events: feed.events, pending: feed.pending, members: rowMembers, t }).slice(1),
+      );
+    }
+    return out;
+  }, [shownItems, openThreads, feed.events, feed.pending, rowMembers, t]);
   const pickerSeq = picker?.open ? picker.seq : null;
   const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
   const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);
 
   if (!room) return null;
 
-  const renderRow = (item, rowReacting) => {
+  /* A root's thread as its row draws it. Rows in a thread have none. */
+  const threadView = (item) => {
+    const replies = threadReplies.get(item.seq);
+    if (!replies || !reacting) return null;
+    const state = openThreads.get(item.seq);
+    return {
+      open: Boolean(state),
+      all: Boolean(state?.all),
+      replies,
+      pollsBySeq,
+      renderReply: (reply) => renderRow(reply, threadReactingFor(item.seq), false),
+      composer: state ? (
+        <ThreadField
+          roomId={room?.room_id}
+          rootSeq={item.seq}
+          members={feed.members}
+          onSend={(draft) => feed.send(draft)}
+          disabled={!feed.loaded}
+          notice={quoteNoticeAt === item.seq ? quoteNotice : ""}
+          onQuotesEdited={clearQuoteNotice}
+          register={registerThreadField}
+        />
+      ) : null,
+    };
+  };
+
+  const renderRow = (item, rowReacting, withThread = true) => {
     if (item.type === "system") return <SystemLine key={item.key} item={item} />;
     const shared = {
       item,
@@ -1787,7 +1975,7 @@ const RoomView = ({ room, active }) => {
       reactions: item.seq != null ? reactionsBySeq[item.seq] : undefined,
       poll: item.kind === "poll" && item.seq != null ? pollsBySeq[item.seq] : undefined,
       pickerOpen: item.seq != null && pickerSeq === item.seq,
-      threadOpen: item.seq != null && item.seq === threadSeq,
+      thread: withThread ? threadView(item) : null,
     };
     if (item.isOwner) return <OwnerMessage key={item.key} {...shared} membersById={membersById} />;
     return <MemberMessage key={item.key} {...shared} />;
@@ -1834,7 +2022,7 @@ const RoomView = ({ room, active }) => {
 
       {/* Own stacking context, as the chat's list has: the overlay
           scrollbar must not paint over the composer or the members button. */}
-      <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, right: rightInset, isolation: "isolate" }}>
+      <div style={{ position: "absolute", top: 0, left: 0, bottom: 0, right: 0, isolation: "isolate" }}>
         <div
           id={scrollHostId}
           ref={scrollRef}
@@ -1898,7 +2086,7 @@ const RoomView = ({ room, active }) => {
           fades out across its band. */}
       <div
         ref={composerRef}
-        style={{ position: "absolute", left: 0, right: rightInset, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
       >
         <div
           aria-hidden
@@ -1933,7 +2121,7 @@ const RoomView = ({ room, active }) => {
             disabled={!feed.loaded}
             quotes={quotes}
             onQuotesChange={onQuotesChange}
-            notice={quoteNotice}
+            notice={quoteNoticeAt == null ? quoteNotice : ""}
           />
         </div>
       </div>
@@ -1946,33 +2134,6 @@ const RoomView = ({ room, active }) => {
             if (item) onQuote(item, selection.text);
           }}
         />
-      )}
-
-      {threadShown && (
-        <div style={{ position: "absolute", inset: 0, left: "auto", width: threadDocked ? THREAD_PANEL_WIDTH : "100%", zIndex: Z.CONTENT_RAISED }}>
-          <RoomThreadPanel
-            roomName={room.name}
-            items={threadItems}
-            docked={threadDocked}
-            renderItem={(item) => renderRow(item, threadReacting)}
-            onClose={closeThread}
-            composer={
-              <div ref={threadComposerRef}>
-                <RoomComposer
-                  roomId={room?.room_id}
-                  members={feed.members}
-                  onSend={(draft) => feed.send(draft)}
-                  disabled={!feed.loaded}
-                  quotes={threadQuotes}
-                  onQuotesChange={onThreadQuotesChange}
-                  notice={quoteNotice}
-                  placeholder={t("rooms.thread.placeholder")}
-                  threadRoot={threadSeq}
-                />
-              </div>
-            }
-          />
-        </div>
       )}
 
       {picker && (

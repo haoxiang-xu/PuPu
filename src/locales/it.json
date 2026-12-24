@@ -3109,13 +3109,28 @@
       "limit": "Un messaggio può citare al massimo {count} messaggi"
     },
     "thread": {
-      "title": "Thread",
       "reply": "Rispondi nel thread",
       "count": "{count} risposte",
-      "last": "Ultima risposta {time}",
-      "empty": "Ancora nessuna risposta",
-      "placeholder": "Rispondi nel thread… digita @ per menzionare",
-      "close": "Chiudi thread"
+      "count_one": "{count} risposta",
+      "placeholder": "Rispondi nel thread… digita @ per menzionare"
+    },
+    "thread_inline": {
+      "updated": "ha aggiornato",
+      "poll": "Sondaggio",
+      "waiting": "ti sta aspettando",
+      "collapse": "Comprimi",
+      "expand": "Espandi",
+      "now": "ora",
+      "min_ago": "{count} min fa",
+      "more": "altre {count} risposte",
+      "go": "Apri",
+      "wait": {
+        "permission": "attende la tua approvazione",
+        "question": "ha una domanda per te",
+        "plan": "ha un piano per te",
+        "input": "attende un tuo input",
+        "poll": "chiede il tuo voto"
+      }
     },
     "task": {
       "open_thread": "Apri il thread",

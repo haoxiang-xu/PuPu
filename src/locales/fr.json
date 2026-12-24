@@ -3109,13 +3109,28 @@
       "limit": "Un message peut citer au plus {count} messages"
     },
     "thread": {
-      "title": "Fil",
       "reply": "Répondre dans le fil",
       "count": "{count} réponses",
-      "last": "Dernière réponse {time}",
-      "empty": "Pas encore de réponse",
-      "placeholder": "Répondre dans le fil… tapez @ pour mentionner",
-      "close": "Fermer le fil"
+      "count_one": "{count} réponse",
+      "placeholder": "Répondre dans le fil… tapez @ pour mentionner"
+    },
+    "thread_inline": {
+      "updated": "a mis à jour",
+      "poll": "Sondage",
+      "waiting": "vous attend",
+      "collapse": "Réduire",
+      "expand": "Développer",
+      "now": "à l’instant",
+      "min_ago": "il y a {count} min",
+      "more": "{count} réponses de plus",
+      "go": "Ouvrir",
+      "wait": {
+        "permission": "attend votre approbation",
+        "question": "a une question pour vous",
+        "plan": "a un plan pour vous",
+        "input": "attend votre réponse",
+        "poll": "attend votre vote"
+      }
     },
     "task": {
       "open_thread": "Ouvrir le fil",

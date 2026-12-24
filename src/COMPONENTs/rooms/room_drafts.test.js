@@ -138,18 +138,19 @@ describe("room composer drafts (#600)", () => {
     mockApi();
     const { default: RoomView } = await import("./room_view");
     render(<RoomView room={{ room_id: "room_t", name: "T" }} active />);
-    fireEvent.click(await screen.findByTestId("room-thread-summary"));
-    let panel = screen.getByTestId("room-thread-panel");
-    fireEvent.change(composerText(panel), { target: { value: "in the thread" } });
-    fireEvent.click(within(panel).getByTestId("room-thread-close"));
-    expect(screen.queryByTestId("room-thread-panel")).toBeNull();
+    fireEvent.click(await screen.findByTestId("room-thread-inline-fold"));
+    let thread = screen.getByTestId("room-thread-inline");
+    fireEvent.change(composerText(thread), { target: { value: "in the thread" } });
+    fireEvent.click(within(thread).getByTestId("room-thread-inline-collapse-end"));
+    expect(screen.getByTestId("room-thread-inline").querySelector("textarea")).toBeNull();
     expect(composerText().value).toBe("");
     fireEvent.change(composerText(), { target: { value: "in the room" } });
 
-    fireEvent.click(screen.getByTestId("room-thread-summary"));
-    panel = screen.getByTestId("room-thread-panel");
-    expect(composerText(panel).value).toBe("in the thread");
+    fireEvent.click(screen.getByTestId("room-thread-inline-fold"));
+    thread = screen.getByTestId("room-thread-inline");
+    expect(composerText(thread).value).toBe("in the thread");
     expect(readRoomDraftText("room_t")).toBe("in the room");
     expect(readRoomDraftText("room_t#t2")).toBe("in the thread");
   });
+
 });

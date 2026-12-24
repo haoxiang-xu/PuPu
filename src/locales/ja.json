@@ -3109,13 +3109,28 @@
       "limit": "1 つのメッセージで引用できるのは {count} 件までです"
     },
     "thread": {
-      "title": "スレッド",
       "reply": "スレッドで返信",
       "count": "{count} 件の返信",
-      "last": "最終返信 {time}",
-      "empty": "まだ返信はありません",
-      "placeholder": "スレッドで返信… @ でメンション",
-      "close": "スレッドを閉じる"
+      "count_one": "{count} 件の返信",
+      "placeholder": "スレッドで返信… @ でメンション"
+    },
+    "thread_inline": {
+      "updated": "が進捗を更新",
+      "poll": "投票",
+      "waiting": "があなたを待っています",
+      "collapse": "折りたたむ",
+      "expand": "展開",
+      "now": "たった今",
+      "min_ago": "{count}分前",
+      "more": "ほか {count} 件の返信",
+      "go": "開く",
+      "wait": {
+        "permission": "があなたの承認を待っています",
+        "question": "から質問があります",
+        "plan": "からプランの確認依頼があります",
+        "input": "があなたの入力を待っています",
+        "poll": "があなたの投票を待っています"
+      }
     },
     "task": {
       "open_thread": "スレッドを開く",

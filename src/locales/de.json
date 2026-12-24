@@ -3109,13 +3109,28 @@
       "limit": "Eine Nachricht kann höchstens {count} Nachrichten zitieren"
     },
     "thread": {
-      "title": "Thread",
       "reply": "Im Thread antworten",
       "count": "{count} Antworten",
-      "last": "Letzte Antwort {time}",
-      "empty": "Noch keine Antworten",
-      "placeholder": "Im Thread antworten … @ zum Erwähnen",
-      "close": "Thread schließen"
+      "count_one": "{count} Antwort",
+      "placeholder": "Im Thread antworten … @ zum Erwähnen"
+    },
+    "thread_inline": {
+      "updated": "hat aktualisiert",
+      "poll": "Umfrage",
+      "waiting": "wartet auf dich",
+      "collapse": "Einklappen",
+      "expand": "Ausklappen",
+      "now": "jetzt",
+      "min_ago": "vor {count} Min.",
+      "more": "{count} weitere Antworten",
+      "go": "Öffnen",
+      "wait": {
+        "permission": "braucht deine Freigabe",
+        "question": "hat eine Frage an dich",
+        "plan": "hat einen Plan für dich",
+        "input": "braucht deine Eingabe",
+        "poll": "bittet um deine Stimme"
+      }
     },
     "task": {
       "open_thread": "Thread öffnen",

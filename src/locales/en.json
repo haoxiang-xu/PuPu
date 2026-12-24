@@ -3109,13 +3109,28 @@
       "limit": "A message can quote at most {count} messages"
     },
     "thread": {
-      "title": "Thread",
       "reply": "Reply in thread",
       "count": "{count} replies",
-      "last": "Last reply {time}",
-      "empty": "No replies yet",
-      "placeholder": "Reply in thread… type @ to mention",
-      "close": "Close thread"
+      "count_one": "{count} reply",
+      "placeholder": "Reply in thread… type @ to mention"
+    },
+    "thread_inline": {
+      "updated": "updated",
+      "poll": "Poll",
+      "waiting": "is waiting on you",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "now": "now",
+      "min_ago": "{count}m ago",
+      "more": "{count} more replies",
+      "go": "Open",
+      "wait": {
+        "permission": "needs your approval",
+        "question": "has a question for you",
+        "plan": "has a plan for you",
+        "input": "needs your input",
+        "poll": "asks for your vote"
+      }
     },
     "task": {
       "open_thread": "Open the thread",

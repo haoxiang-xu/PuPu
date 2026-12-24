@@ -3109,13 +3109,28 @@
       "limit": "一条消息最多引用 {count} 条消息"
     },
     "thread": {
-      "title": "话题",
       "reply": "在话题中回复",
       "count": "{count} 条回复",
-      "last": "最后回复 {time}",
-      "empty": "还没有回复",
-      "placeholder": "在话题中回复… 输入 @ 提及成员",
-      "close": "关闭话题"
+      "count_one": "{count} 条回复",
+      "placeholder": "在话题中回复… 输入 @ 提及成员"
+    },
+    "thread_inline": {
+      "updated": "更新了进度",
+      "poll": "投票",
+      "waiting": "在等你",
+      "collapse": "收起",
+      "expand": "展开",
+      "now": "刚刚",
+      "min_ago": "{count} 分钟前",
+      "more": "另外 {count} 条回复",
+      "go": "去处理",
+      "wait": {
+        "permission": "在等你批准",
+        "question": "有问题问你",
+        "plan": "有个计划等你批准",
+        "input": "在等你填写",
+        "poll": "在等你投票"
+      }
     },
     "task": {
       "open_thread": "打开话题",

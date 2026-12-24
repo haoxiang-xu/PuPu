@@ -521,7 +521,7 @@ describe("room threads (#484 BC-013)", () => {
     expect(buildThread({ rootSeq: null, t, members: [owner, codex], events: log })).toEqual([]);
   });
 
-  test("the summary opens the panel; a send there carries thread_root; a quote there wakes its agent", async () => {
+  const mountRoom = async (events) => {
     if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
     window.roomAPI = {
       listRooms: jest.fn(async () => ({ rooms: [] })),
@@ -529,56 +529,127 @@ describe("room threads (#484 BC-013)", () => {
       listInvites: jest.fn(async () => ({ invites: [] })),
       getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })),
       readEvents: jest.fn(async (_room, { after }) => {
-        const events = log.filter((e) => e.seq > after);
-        return { events, next_after: events.length ? events[events.length - 1].seq : after, has_more: false };
+        const list = events.filter((e) => e.seq > after);
+        return { events: list, next_after: list.length ? list[list.length - 1].seq : after, has_more: false };
       }),
       postMessage: jest.fn(async () => ({})),
     };
-    try {
-      const { default: RoomView } = await import("./room_view");
-      render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
-      const summary = await screen.findByTestId("room-thread-summary");
-      expect(summary.textContent).toContain("2 replies");
-      expect(screen.queryByText("which line?")).toBeNull();
-      fireEvent.click(summary);
-      const panel = screen.getByTestId("room-thread-panel");
-      expect(panel.getAttribute("data-root-seq")).toBe("2");
-      expect(within(panel).getByText("which line?")).toBeTruthy();
-      expect(within(panel).queryByTestId("room-thread-open")).toBeNull();
+    const { default: RoomView } = await import("./room_view");
+    return render(<RoomView room={{ room_id: "room_1", name: "R" }} active />);
+  };
+  const threadOf = (rootSeq) => document.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${rootSeq}"]`);
+  afterEach(() => {
+    delete window.roomAPI;
+  });
 
-      const textarea = panel.querySelector('[data-testid="room-composer"] textarea');
-      fireEvent.change(textarea, { target: { value: "ok" } });
-      await act(async () => {
-        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
-      });
-      expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
-        "room_1",
-        expect.objectContaining({ text: "ok", thread_root: 2 }),
-      );
-      expect(window.roomAPI.postMessage.mock.calls[0][1]).not.toHaveProperty("reply_to");
+  test("a thread opens in place under its root; a send there carries thread_root; a quote there wakes its agent", async () => {
+    await mountRoom(log);
+    const fold = await screen.findByTestId("room-thread-inline-fold");
+    // Closed: one line under the root, with the count and the latest reply.
+    expect(fold.textContent).toContain("2 replies");
+    expect(fold.textContent).toContain("line 142, pane.js");
+    expect(threadOf(2).getAttribute("data-open")).toBe("false");
+    expect(screen.queryByText("which line?")).toBeNull();
+    expect(threadOf(2).querySelector("textarea")).toBeNull();
 
-      // Quoting the agent's reply in the panel answers it there.
-      const reply = within(panel).getAllByTestId("room-message").find((r) => r.textContent.includes("line 142"));
-      fireEvent.mouseEnter(reply);
-      fireEvent.click(within(reply).getByTestId("room-quote-add"));
-      expect(within(panel).getByTestId("room-composer-quote").textContent).toContain("line 142");
-      fireEvent.change(textarea, { target: { value: "why?" } });
-      await act(async () => {
-        fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
-      });
-      expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
-        "room_1",
-        expect.objectContaining({ text: "why?", thread_root: 2, reply_to: 4 }),
-      );
-      // The room's own composer has no quote.
-      const roomComposer = screen.getByTestId("room-view").querySelectorAll('[data-testid="room-composer"]')[0];
-      expect(within(roomComposer).queryByTestId("room-composer-quote")).toBeNull();
+    fireEvent.click(fold);
+    const thread = threadOf(2);
+    expect(thread.getAttribute("data-open")).toBe("true");
+    expect(within(thread).getByText("which line?")).toBeTruthy();
+    // No thread of a thread.
+    expect(within(thread).queryByTestId("room-thread-open")).toBeNull();
+    // The root's header says how many and folds it again.
+    const toggle = screen.getByTestId("room-thread-inline-root-toggle");
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("2 replies");
 
-      fireEvent.click(within(panel).getByTestId("room-thread-close"));
-      expect(screen.queryByTestId("room-thread-panel")).toBeNull();
-    } finally {
-      delete window.roomAPI;
-    }
+    const textarea = within(thread).getByTestId("room-thread-inline-reply").querySelector('[data-testid="room-composer"] textarea');
+    fireEvent.change(textarea, { target: { value: "ok" } });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
+    expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+      "room_1",
+      expect.objectContaining({ text: "ok", thread_root: 2 }),
+    );
+    expect(window.roomAPI.postMessage.mock.calls[0][1]).not.toHaveProperty("reply_to");
+
+    // Quoting the agent's reply in the thread answers it there.
+    const reply = within(thread).getAllByTestId("room-message").find((r) => r.textContent.includes("line 142"));
+    fireEvent.mouseEnter(reply);
+    fireEvent.click(within(reply).getByTestId("room-quote-add"));
+    expect(within(thread).getByTestId("room-composer-quote").textContent).toContain("line 142");
+    fireEvent.change(textarea, { target: { value: "why?" } });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
+    expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+      "room_1",
+      expect.objectContaining({ text: "why?", thread_root: 2, reply_to: 4 }),
+    );
+    // The room's own composer (the last one) has no quote.
+    const composers = screen.getByTestId("room-view").querySelectorAll('[data-testid="room-composer"]');
+    expect(within(composers[composers.length - 1]).queryByTestId("room-composer-quote")).toBeNull();
+
+    // The end of the thread folds it; so does the rail, and the root's header.
+    fireEvent.click(within(thread).getByTestId("room-thread-inline-collapse-end"));
+    expect(threadOf(2).getAttribute("data-open")).toBe("false");
+    expect(threadOf(2).querySelector("textarea")).toBeNull();
+    fireEvent.click(screen.getByTestId("room-thread-inline-root-toggle"));
+    expect(threadOf(2).getAttribute("data-open")).toBe("true");
+    fireEvent.click(within(threadOf(2)).getByTestId("room-thread-inline-rail"));
+    expect(threadOf(2).getAttribute("data-open")).toBe("false");
+  });
+
+  test("“Reply in thread” on a message with no replies opens just its field", async () => {
+    await mountRoom(log);
+    await screen.findByText("merge it");
+    expect(threadOf(6)).toBeNull();
+    const row = screen.getAllByTestId("room-message-owner").find((r) => r.textContent.includes("merge it"));
+    fireEvent.mouseEnter(row);
+    fireEvent.click(within(row).getByTestId("room-thread-open"));
+    // Folded with nothing in it, it leaves no line behind.
+    fireEvent.click(within(threadOf(6)).getByTestId("room-thread-inline-collapse-end"));
+    expect(threadOf(6)).toBeNull();
+    fireEvent.click(within(row).getByTestId("room-thread-open"));
+    const thread = threadOf(6);
+    expect(thread.getAttribute("data-open")).toBe("true");
+    expect(within(thread).queryByTestId("room-thread-inline-fold")).toBeNull();
+    const textarea = thread.querySelector('[data-testid="room-composer"] textarea');
+    fireEvent.change(textarea, { target: { value: "first" } });
+    await act(async () => {
+      fireEvent.keyDown(textarea, { key: "Enter", code: "Enter" });
+    });
+    expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+      "room_1",
+      expect.objectContaining({ text: "first", thread_root: 6 }),
+    );
+    // With the send in it, it folds into its line.
+    fireEvent.click(within(thread).getByTestId("room-thread-inline-collapse-end"));
+    expect(within(threadOf(6)).getByTestId("room-thread-inline-fold").textContent).toContain("1 reply");
+  });
+
+  test("a long thread folds its middle, never what waits on the owner; closed, that wait stays in view", async () => {
+    const steps = [11, 12, 13, 15, 16, 17, 18, 19].map((seq) => msg(seq, "mem_c", `step ${seq}`, { thread_root: 10 }));
+    // A poll in the middle the owner has not voted on.
+    const poll = ev(14, "message.posted", { kind: "poll", text: "Which way?", mentions: [], reply_to: null, thread_root: 10, blocks: [{ type: "poll", options: ["A", "B"] }] }, "mem_c");
+    const events = [ev(1, "room.created", { name: "R" }), msg(10, "mem_c", "Plan"), ...steps, poll].sort((x, y) => x.seq - y.seq);
+    await mountRoom(events);
+    await screen.findByTestId("room-thread-inline-fold");
+    // Closed: the poll that waits on the owner is a row of its own.
+    const wait = within(threadOf(10)).getByTestId("room-thread-inline-wait");
+    expect(wait.textContent).toContain("Which way?");
+
+    fireEvent.click(screen.getByTestId("room-thread-inline-fold"));
+    const thread = threadOf(10);
+    const shown = () => within(thread).queryAllByText(/^step \d+$/).map((n) => n.textContent);
+    // First, then the fold, then the last three; the poll is not folded away.
+    expect(shown()).toEqual(["step 11", "step 17", "step 18", "step 19"]);
+    expect(within(thread).getByText("Which way?")).toBeTruthy();
+    const more = within(thread).getByTestId("room-thread-inline-more");
+    expect(more.textContent).toContain("4 more replies");
+    fireEvent.click(more);
+    expect(shown()).toHaveLength(8);
   });
 });
 
@@ -1389,7 +1460,7 @@ describe("room reactions and typing", () => {
 
   test("hover actions name themselves in the app's tooltip, only while they are shown", () => {
     const { QuoteButton } = require("./room_quote");
-    const { ThreadReplyButton } = require("./room_thread_panel");
+    const { ThreadReplyButton } = require("./room_thread_inline");
     const { ReactionAddButton } = require("./room_reactions");
     jest.useFakeTimers();
     try {

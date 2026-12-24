@@ -3109,13 +3109,28 @@
       "limit": "Un mensaje puede citar como máximo {count} mensajes"
     },
     "thread": {
-      "title": "Hilo",
       "reply": "Responder en el hilo",
       "count": "{count} respuestas",
-      "last": "Última respuesta {time}",
-      "empty": "Aún no hay respuestas",
-      "placeholder": "Responder en el hilo… escribe @ para mencionar",
-      "close": "Cerrar hilo"
+      "count_one": "{count} respuesta",
+      "placeholder": "Responder en el hilo… escribe @ para mencionar"
+    },
+    "thread_inline": {
+      "updated": "actualizó",
+      "poll": "Encuesta",
+      "waiting": "te está esperando",
+      "collapse": "Contraer",
+      "expand": "Expandir",
+      "now": "ahora",
+      "min_ago": "hace {count} min",
+      "more": "{count} respuestas más",
+      "go": "Abrir",
+      "wait": {
+        "permission": "necesita tu aprobación",
+        "question": "tiene una pregunta para ti",
+        "plan": "tiene un plan para ti",
+        "input": "necesita tu respuesta",
+        "poll": "te pide tu voto"
+      }
     },
     "task": {
       "open_thread": "Abrir el hilo",
