@@ -609,3 +609,77 @@ describe("unread mark (#597)", () => {
     expect(container.querySelector("[data-mm-unread-start]").style.display).toBe("none");
   });
 });
+
+describe("PREV / NEXT pill 的落点", () => {
+  // 四条消息,列间距 20:顶 28/248/868/1188
+  const layout = () => {
+    const nodeRefs = { current: new Map() };
+    nodeRefs.current.set(0, makeMessageNode(28, 200));
+    nodeRefs.current.set(1, makeMessageNode(248, 600));
+    nodeRefs.current.set(2, makeMessageNode(868, 300));
+    nodeRefs.current.set(3, makeMessageNode(1188, 300));
+    return nodeRefs;
+  };
+  const four = () => [
+    msg("a", "user"),
+    msg("b", "assistant"),
+    msg("c", "user"),
+    msg("d", "assistant"),
+  ];
+  const setup = (scrollTop) => {
+    const props = baseProps({
+      messages: four(),
+      messageNodeRefs: layout(),
+      scrollViewportByPage: jest.fn(),
+    });
+    props.messagesRef.current.scrollTop = scrollTop;
+    const { container } = render(<MessageMinimap {...props} />);
+    const pills = container.querySelectorAll("[data-mm-pill]");
+    return { props, prev: pills[1], next: pills[2] };
+  };
+
+  test("视口顶只露上一条的尾巴时,PREV 回到紧邻的上一条,不跳过它", () => {
+    // 第 1 条只剩底部 20px 露在视口顶,读者正在看第 2 条
+    const { props, prev } = setup(828);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("读到一条长消息中间时,PREV 回到这条的开头", () => {
+    const { props, prev } = setup(500);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("停在某条的落位处时,PREV / NEXT 各走一条", () => {
+    // 第 2 条的标准落位:offsetTop - 12
+    const { props, prev, next } = setup(856);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(3, "smooth");
+  });
+
+  test("在顶部时 NEXT 去第 2 条,不原地对齐第 1 条", () => {
+    const { props, next } = setup(0);
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("平滑滚动途中连点 NEXT 会继续前进,不重复同一目标", () => {
+    const { props, next } = setup(856 - 620); // 第 1 条落位处
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(2, "smooth");
+    // 动画刚走一小段,视口仍停在第 1 条里
+    props.messagesRef.current.scrollTop = 300;
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(3, "smooth");
+  });
+
+  test("最后一条超屏、下面没有消息时,NEXT 退化为翻页", () => {
+    const { props, next } = setup(1300);
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).not.toHaveBeenCalled();
+    expect(props.scrollViewportByPage).toHaveBeenCalledWith(1);
+  });
+});

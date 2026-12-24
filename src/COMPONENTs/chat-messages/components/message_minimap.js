@@ -43,8 +43,14 @@ import {
   clamp01,
   readingPct,
 } from "../minimap_rail_geometry";
+import {
+  computeLandingTop,
+  stepTargetIndex,
+} from "../message_viewport_geometry";
 
 const EASE = "cubic-bezier(.22,.61,.36,1)";
+/* 连点 PREV/NEXT 时,上一跳仍在飞的最长认定时间 */
+const PILL_CHAIN_MS = 1200;
 const TOP_INSET = 38; // 避开窗口顶部可拖拽标题栏(否则 to-top 按钮点不到)
 const INSET_BASE = 74; // 轨道上/下内边距:给两颗 pill 让位
 const STACK_W = 36; // 轨道整体内收:贴窗口边会被 overflow:hidden 祖先裁掉透镜/够不着 hover
@@ -262,6 +268,7 @@ const MessageMinimap = ({
   const hoverIdxRef = useRef(-1);
   const viewSetRef = useRef(new Set());
   const viewFirstRef = useRef(-1);
+  const pillChainRef = useRef(null);
   const viewLastRef = useRef(-1);
   const crawlTimerRef = useRef(null);
   const crawlDirRef = useRef(0);
@@ -979,15 +986,58 @@ const MessageMinimap = ({
   if (!messages.length) return null;
   const tickCount = Math.min(messages.length, Math.max(poolSize, 1));
 
-  // 导航 pill 处理器(index 语义:当前首条可见消息 ±1)
+  // 导航 pill 处理器:以落位线判定当前条(见 stepTargetIndex)。此前用"首条可见"
+  // (露出 >8px 即算)当基准,视口顶只露上一条尾巴时 PREV 会跳过紧邻那条;
+  // 读到长消息中间时 PREV 也直接越过本条开头。
   const jumpRelative = (delta) => {
-    const cur = viewFirstRef.current >= 0 ? viewFirstRef.current : safeVisibleStart;
-    const next = Math.max(0, Math.min(messages.length - 1, cur + delta));
-    if (next !== cur) {
+    const el = messagesRef.current;
+    const entries = [];
+    messageNodeRefs.current.forEach((node, idx) => {
+      if (node) entries.push([idx, node.offsetTop]);
+    });
+    let next =
+      el && entries.length
+        ? stepTargetIndex({
+            entries,
+            scrollTop: el.scrollTop,
+            direction: delta,
+            count: messages.length,
+          })
+        : (() => {
+            const cur = viewFirstRef.current >= 0 ? viewFirstRef.current : safeVisibleStart;
+            const n = cur + delta;
+            return n >= 0 && n < messages.length && n !== cur ? n : -1;
+          })();
+    // 连点:上一跳的 smooth 还在飞时视口仍停在原条,按几何会重复同一目标
+    // ("连点 NEXT 不前进")→ 从上一跳的目标继续走。
+    const chain = pillChainRef.current;
+    if (chain && el && chain.dir === Math.sign(delta) && Date.now() - chain.at < PILL_CHAIN_MS) {
+      const node = messageNodeRefs.current.get(chain.index);
+      const landing = node
+        ? Math.min(
+            computeLandingTop({
+              offsetTop: node.offsetTop,
+              viewportHeight: el.clientHeight,
+              bottomInset: bottomViewportInset,
+            }),
+            Math.max(0, el.scrollHeight - el.clientHeight),
+          )
+        : null;
+      const arrived = landing != null && Math.abs(el.scrollTop - landing) <= 2;
+      if (!arrived) {
+        const chained = chain.index + Math.sign(delta);
+        if (chained >= 0 && chained < messages.length) {
+          next = next < 0 ? chained : delta > 0 ? Math.max(next, chained) : Math.min(next, chained);
+        }
+      }
+    }
+    if (next >= 0) {
+      pillChainRef.current = { index: next, dir: Math.sign(delta), at: Date.now() };
       scrollToMessageIndex(next, "smooth");
       return;
     }
-    // 死区退化:±1 已到消息边界但视口未到内容边界(深读超屏首/末消息时 pill
+    pillChainRef.current = null;
+    // 死区退化:已无上/下一条但视口未到内容边界(深读超屏首/末消息时 pill
     // 仍可见可点,此前静默 no-op = "点了没反应")→ 退化为视口页步进,
     // 与位置针旁的超屏进度 % 指示天然配套;到真实边界后 pill 显隐自然收口。
     if (typeof scrollViewportByPage === "function") {
