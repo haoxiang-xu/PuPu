@@ -30,7 +30,6 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.5",
-    "react-scripts": "5.0.1",
     "tar": "8.1.2",
     "three": "^0.183.0",
     "vanilla-tilt": "^1.8.1",
@@ -209,6 +208,7 @@
     "concurrently": "^9.2.1",
     "electron": "43.8.3",
     "electron-builder": "26.15.3",
+    "react-scripts": "5.0.1",
     "yaml": "2.9.1"
   },
   "overrides": {
