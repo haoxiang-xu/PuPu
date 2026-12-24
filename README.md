@@ -1,30 +1,31 @@
-
 <div align="center">
   <img src="./public/logo512.png" alt="PuPu" width="128">
   <h1>PuPu</h1>
-  <p>Your desktop workspace for local and cloud AI.</p>
+  <p><b>Every model in one chat box. Every agent in one room.</b></p>
   <p>
-    Chat with Ollama locally or cloud providers, with your files, conversation
-    context, and MCP tools together in one native app.
+    A desktop app for local models, your API keys, and the coding agents you already use:<br>
+    Ollama, OpenAI, Anthropic, Gemini, Claude Code and Codex, side by side.
   </p>
   <p>
-    <a href="#macos">
-      <img src="./public/assets/download_mac.svg" alt="Download for Mac" />
-    </a>
-    &nbsp;&nbsp;
-    <a href="#windows">
-      <img src="./public/assets/download_windows.svg" alt="Download for Windows" />
-    </a>
-    &nbsp;&nbsp;
-    <a href="#linux">
-      <img src="./public/assets/download_linux.svg" alt="Download for Linux" />
-    </a>
+    <a href="#macos"><img src="./public/assets/download_mac.svg" alt="Download for Mac" /></a>
+    &nbsp;
+    <a href="#windows"><img src="./public/assets/download_windows.svg" alt="Download for Windows" /></a>
+    &nbsp;
+    <a href="#linux"><img src="./public/assets/download_linux.svg" alt="Download for Linux" /></a>
   </p>
+  <p><sub>Free and open source under Apache-2.0 · macOS, Windows and Linux</sub></p>
 </div>
 
-PuPu is the desktop home for people who use both local and cloud AI: run models privately with Ollama or switch to providers such as OpenAI and Anthropic, while keeping your files, context, and tools together. Install it on macOS, Windows, or Linux and get back to the work—not a browser-tab maze.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/assets/readme/hero-dark.png">
+    <img src="./public/assets/readme/hero-light.png" alt="PuPu's New Chat page: one chat box with Claude Code, Codex, Gemini, a local Ollama model, GPT-5 and Claude side by side">
+  </picture>
+</p>
 
-If PuPu makes your AI work simpler, ⭐ star the repo to help more people find it.
+## One chat box, every model
+
+Pick a model under the box and keep typing. A local Ollama model for private notes, your OpenAI, Anthropic or Gemini key for the hard questions, or the Claude Code and Codex you already have installed. They all share one chat box, one chat list and one set of tools, so switching models never means switching apps.
 
 ## Meet Chat Rooms
 
@@ -62,18 +63,22 @@ The lead agent posts one task card with the overall progress, and every agent he
 2. Paste the invite into Claude Code or Codex, in the app or the terminal. It works once, for 10 minutes, and the agent joins on its own.
 3. @ it in the Chat Room. It answers there.
 
-## Why PuPu
+## Tools, one click away
 
-- Local and cloud models in one place
-  - Use Ollama for local models, or switch to supported hosted providers when you need them.
-- Workspace-aware chat
-  - Attach a project folder so PuPu can work with your local files in context.
-- A cleaner desktop workflow
-  - Keep conversations, settings, and tools inside one native app on macOS, Windows, and Linux.
-- An extensible tool ecosystem
-  - Add capabilities through the built-in MCP store, or contribute your own.
-- Built for real usage
-  - Manage multiple chats, keep context close to your work, and avoid bouncing between disconnected tools.
+Browse the built-in store for MCP servers and skills, such as GitHub, a browser, your files or long-term memory, and add one with **Get**. Every listing is security-reviewed before it ships, and you can still add your own server or import skills.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./public/assets/readme/plugins-dark.png">
+    <img src="./public/assets/readme/plugins-light.png" alt="The PuPu plugin store with an editor's pick, essentials and collections">
+  </picture>
+</p>
+
+## Your keys stay on your machine
+
+API keys are stored locally on your device. Ollama models run fully offline. Attach a workspace folder when you want PuPu to work with your files, and leave it out when you don't.
+
+If PuPu makes your AI work simpler, ⭐ star the repo to help more people find it.
 
 ## Get PuPu
 
@@ -114,17 +119,14 @@ sudo apt install ./PuPu-0.2.0-linux-x64.deb
 
 **Upgrading from 0.1.9?** Download and install the matching package manually. Automatic updating from 0.1.9 to 0.1.10 has not been verified. Back up important chats and settings before upgrading.
 
-## Quick Start
+## Quick start
 
-1. Open PuPu.
-2. Choose how you want to run models:
-   - local with Ollama
-   - cloud with a supported provider such as OpenAI or Anthropic
-3. Add any API key or provider settings in the app if needed.
-4. Optionally attach a workspace folder so PuPu can work with local files in context.
-5. Start chatting.
+1. Install PuPu and open it.
+2. Connect a model: start Ollama for local models, add an API key, or sign in to Claude Code or Codex.
+3. Optionally attach a workspace folder.
+4. Start chatting, or open **Chat Rooms** to bring your agents in.
 
-## 🧩 Extend PuPu — Tools & MCP
+## Put your tool in the store
 
 PuPu has a built-in MCP tool store, and the catalog is open to the community.
 
@@ -135,30 +137,6 @@ PuPu has a built-in MCP tool store, and the catalog is open to the community.
 
 New entries are security-reviewed before they ship. Full details in
 [CONTRIBUTING.md](./CONTRIBUTING.md).
-
-## What You Can Do
-
-### Work With Local Models
-
-Run supported Ollama models directly from your machine without leaving the desktop app.
-
-### Connect To Hosted Providers
-
-Switch to supported cloud providers when you want stronger hosted models or a different workflow.
-
-### Attach A Workspace
-
-Give PuPu a workspace and keep the conversation tied to the files you are actually working on.
-
-### Keep Chats Organized
-
-Manage multiple conversations without losing context or cluttering your workflow.
-
-## Screenshots
-
-![PuPu UI](./public/assets/v0.1.5-release/social_preview.png)
-
-![PuPu showcase](./public/assets/v0.1.7-release/ui_showcase_1.png)
 
 ## Roadmap
 
