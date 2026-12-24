@@ -22,6 +22,7 @@ import {
 } from "../../../SERVICEs/message_focus";
 import {
   TICK_H,
+  TICK_W_MAX,
   SLOT,
   TRACK_W,
   PADV,
@@ -67,14 +68,17 @@ const LAST_READ_PASS_PX = 48;
 const LAST_READ_GAP = 6; // 文字右缘到 rail 左缘
 const LAST_READ_LINE_H = 12;
 /* Chat Rooms threads open in place (#484): an open thread's replies are
-   ticks set in from the edge, thinner and shorter, on a card (a rounded
-   rectangle, not a pill) fitted to them. Pools: open threads in reach,
-   and what waits on the owner. */
-const THREAD_TICK_RIGHT = 6;
+   shorter ticks on the same edge as every other, and a rail runs from
+   the root's tick down beside them, bending into the last reply: the
+   shape of the thread's own line in the room. One stroke, one corner,
+   the ticks' own colours. Pools: open threads in reach, and what waits
+   on the owner. */
 const THREAD_TICK_SCALE = 0.6;
-const THREAD_TICK_H = 2;
-const GROUP_PAD = 4.5;
-const GROUP_RADIUS = 4;
+const THREAD_TICK_MAX = TICK_W_MAX * THREAD_TICK_SCALE;
+// Fixed, left of the longest a reply can be: a hover that lengthens ticks cannot move it.
+const THREAD_RAIL_X = THREAD_TICK_MAX + 3.5;
+const THREAD_RAIL_STROKE = 1.5;
+const THREAD_RAIL_RADIUS = 4;
 const GROUP_POOL = 4;
 const WAIT_DOT = 4;
 const WAIT_DOT_POOL = 6;
@@ -234,10 +238,6 @@ const MessageMinimap = ({
       ...base,
       aOn: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85), // 点亮才着色,直接用强色
       wait: statusColor("wait", isDark), // waits on the owner (Chat Rooms, #484)
-      /* An open thread's card. Light mode gets the stronger step: a faint
-         grey on the light page all but vanishes. */
-      group: isDark ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.1)",
-      groupOn: colorWithAlpha(highlightColor, isDark ? 0.26 : 0.22),
       live: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85),
       liveHalo: colorWithAlpha(highlightColor, 0.16),
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
@@ -311,6 +311,7 @@ const MessageMinimap = ({
      above the line, dismissed once the reader then scrolls below it. */
   const lastReadStateRef = useRef({ key: null, armed: false, dismissed: false });
   const groupRefs = useRef([]);
+  const armRefs = useRef([]);
   const waitDotRefs = useRef([]);
   const latestRef = useRef({
     messages,
@@ -436,16 +437,11 @@ const MessageMinimap = ({
           w = Math.min(HOVER_MAX_W, w + g * FISHEYE_W_BONUS); // hover 只变长,不加粗
         }
         if (idx === viewFirstRef.current) w = NEEDLE_W; // 位置针:视口顶部所在的刻度最长
-        /* A reply in a Chat Rooms thread that is open in place (#484):
-           a shorter, thinner tick set in from the edge, inside its
-           thread's card. */
-        let h = TICK_H;
-        let right = 0;
-        if (it.thread) {
-          right = THREAD_TICK_RIGHT;
-          w = Math.max(4, Math.min(w, TRACK_W - right - 4) * THREAD_TICK_SCALE);
-          h = THREAD_TICK_H;
-        }
+        /* A reply in a Chat Rooms thread that is open in place (#484): a
+           shorter tick on the same edge, never reaching its rail. */
+        const h = TICK_H;
+        const right = 0;
+        if (it.thread) w = Math.max(4, Math.min(w, TICK_W_MAX) * THREAD_TICK_SCALE);
         tk.style.right = `${right}px`;
         tk.style.width = `${w}px`;
         tk.style.height = `${h}px`;
@@ -472,43 +468,62 @@ const MessageMinimap = ({
         if (unread) tk.setAttribute("data-mm-unread", "");
         else tk.removeAttribute("data-mm-unread");
       });
-      /* An open thread's replies sit on one card, a rounded rectangle
-         fitted to them, tinted while you read them. What waits on the
-         owner outside a card (a closed thread's root, a waiting message)
-         has an amber dot left of its tick. */
+      /* An open thread's rail, lit while you read it. What waits on the
+         owner outside a thread (a closed thread's root, a waiting
+         message) has an amber dot left of its tick. */
       const runs = [];
       for (let i = 0; i < count; i += 1) {
         if (!model[i].thread) continue;
         let a = -1;
         let b = -1;
         let inV = false;
-        let widest = 0;
         while (i < count && model[i].thread) {
           const g = geo[i];
           if (g) {
             if (a < 0) a = i;
             b = i;
             inV = inV || g.inV;
-            widest = Math.max(widest, g.w);
           }
           i += 1;
         }
-        if (a >= 0) runs.push({ a, b, inV, widest });
+        if (a >= 0) runs.push({ a, b, inV });
       }
-      groupRefs.current.forEach((card, k) => {
-        if (!card) return;
+      groupRefs.current.forEach((rail, k) => {
+        if (!rail) return;
+        const arm = armRefs.current[k];
         const run = runs[k];
         if (!run) {
-          card.style.display = "none";
+          rail.style.display = "none";
+          if (arm) arm.style.display = "none";
           return;
         }
-        const top = geo[run.a].cy - GROUP_PAD;
-        card.style.display = "";
-        card.style.top = `${top}px`;
-        card.style.height = `${geo[run.b].cy - top + GROUP_PAD}px`;
-        card.style.right = `${THREAD_TICK_RIGHT - 4}px`;
-        card.style.width = `${run.widest + 8}px`;
-        card.style.background = run.inV ? C.groupOn : C.group;
+        const S = THREAD_RAIL_STROKE;
+        const R = THREAD_RAIL_RADIUS;
+        const line = run.inV ? C.aOn : C.tickDim;
+        const root = geo[run.a - 1];
+        const last = geo[run.b];
+        const rootY = root ? root.cy : geo[run.a].cy - SLOT / 2;
+        /* A root whose tick reaches past the rail hangs it; a shorter one
+           reaches it with an arm that turns the same corner. */
+        const reaches = !root || root.w >= THREAD_RAIL_X + S;
+        let top = rootY + TICK_H / 2 + 1;
+        if (arm) {
+          arm.style.display = reaches ? "none" : "";
+          if (!reaches) {
+            arm.style.top = `${rootY - S / 2}px`;
+            arm.style.height = `${R + S / 2}px`;
+            arm.style.right = `${root.w - 0.5}px`;
+            arm.style.width = `${THREAD_RAIL_X - root.w + 0.5 + S}px`;
+            arm.style.borderColor = line;
+            top = rootY + R;
+          }
+        }
+        rail.style.display = "";
+        rail.style.top = `${top}px`;
+        rail.style.height = `${last.cy + S / 2 - top}px`;
+        rail.style.right = `${last.w - 0.5}px`;
+        rail.style.width = `${THREAD_RAIL_X - last.w + 0.5 + S}px`;
+        rail.style.borderColor = line;
       });
       const waits = [];
       for (let i = slotBase; i < count; i += 1) if (model[i].wait && !model[i].thread && geo[i]) waits.push(i);
@@ -1292,17 +1307,39 @@ const MessageMinimap = ({
       >
         {Array.from({ length: GROUP_POOL }).map((_, k) => (
           <div
-            key={`group-${k}`}
-            data-mm-thread-group
+            key={`arm-${k}`}
+            data-mm-thread-arm
+            ref={(n) => {
+              armRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              boxSizing: "border-box",
+              borderStyle: "solid",
+              borderWidth: `${THREAD_RAIL_STROKE}px 0 0 ${THREAD_RAIL_STROKE}px`,
+              borderTopLeftRadius: THREAD_RAIL_RADIUS,
+              pointerEvents: "none",
+              transition: "border-color .18s ease",
+            }}
+          />
+        ))}
+        {Array.from({ length: GROUP_POOL }).map((_, k) => (
+          <div
+            key={`rail-${k}`}
+            data-mm-thread-rail
             ref={(n) => {
               groupRefs.current[k] = n;
             }}
             style={{
               display: "none",
               position: "absolute",
-              borderRadius: GROUP_RADIUS,
+              boxSizing: "border-box",
+              borderStyle: "solid",
+              borderWidth: `0 0 ${THREAD_RAIL_STROKE}px ${THREAD_RAIL_STROKE}px`,
+              borderBottomLeftRadius: THREAD_RAIL_RADIUS,
               pointerEvents: "none",
-              transition: "background .18s ease",
+              transition: "border-color .18s ease",
             }}
           />
         ))}

@@ -761,17 +761,32 @@ describe("Chat Rooms threads open in place (#484)", () => {
   ];
   const nodes = (n) => new Map(Array.from({ length: n }, (_, i) => [i, makeMessageNode(i * 100, 80)]));
 
-  test("an open thread's replies are set-in ticks on one rounded card", () => {
+  test("an open thread's replies are shorter ticks on the same edge, with one rail from the root", () => {
     const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) } })} />);
     const ticks = container.querySelectorAll("[data-mm-tick]");
-    expect(ticks[0].style.right).toBe("0px");
-    expect(ticks[1].style.right).toBe("6px");
-    expect(parseFloat(ticks[1].style.height)).toBeLessThan(parseFloat(ticks[0].style.height));
-    expect(ticks[2].style.right).toBe("6px");
-    const cards = [...container.querySelectorAll("[data-mm-thread-group]")].filter((n) => n.style.display !== "none");
-    expect(cards).toHaveLength(1);
-    // A rounded rectangle, not a pill.
-    expect(cards[0].style.borderRadius).toBe("4px");
+    // Same edge, same weight: no set-in, no thinner line.
+    for (const i of [1, 2, 3]) {
+      expect(ticks[i].style.right).toBe("0px");
+      expect(ticks[i].style.height).toBe(ticks[0].style.height);
+      expect(parseFloat(ticks[i].style.width)).toBeLessThanOrEqual(18 * 0.6);
+    }
+    const rails = [...container.querySelectorAll("[data-mm-thread-rail]")].filter((n) => n.style.display !== "none");
+    expect(rails).toHaveLength(1);
+    // From the root's line down to the last reply's, bending into it.
+    const cy = (tk) => parseFloat(tk.style.top) + parseFloat(tk.style.height) / 2;
+    const rail = rails[0];
+    expect(parseFloat(rail.style.top)).toBeGreaterThan(cy(ticks[0]));
+    expect(parseFloat(rail.style.top)).toBeLessThan(cy(ticks[1]));
+    expect(parseFloat(rail.style.top) + parseFloat(rail.style.height)).toBeCloseTo(cy(ticks[3]) + 0.75, 1);
+    expect(rail.style.borderBottomLeftRadius).toBe("4px");
+    expect(parseFloat(rail.style.right)).toBeCloseTo(parseFloat(ticks[3].style.width) - 0.5, 1);
+    // The rail stays put when the ticks grow under a hover.
+    const x = parseFloat(rail.style.right) + parseFloat(rail.style.width);
+    expect(x).toBeCloseTo(18 * 0.6 + 3.5 + 1.5, 1);
+    // A root whose tick does not reach the rail reaches it with an arm.
+    const arms = [...container.querySelectorAll("[data-mm-thread-arm]")].filter((n) => n.style.display !== "none");
+    const rootReaches = parseFloat(ticks[0].style.width) >= 18 * 0.6 + 3.5 + 1.5;
+    expect(arms).toHaveLength(rootReaches ? 0 : 1);
   });
 
   test("what waits on the owner: an amber tick in a card, an amber dot outside one", () => {
@@ -785,9 +800,9 @@ describe("Chat Rooms threads open in place (#484)", () => {
     expect(dots).toHaveLength(1);
   });
 
-  test("a chat's messages have neither cards nor dots", () => {
+  test("a chat's messages have neither rails nor dots", () => {
     const { container } = render(<MessageMinimap {...baseProps()} />);
-    const shown = [...container.querySelectorAll("[data-mm-thread-group], [data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
+    const shown = [...container.querySelectorAll("[data-mm-thread-rail], [data-mm-thread-arm], [data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
     expect(shown).toHaveLength(0);
   });
 });
