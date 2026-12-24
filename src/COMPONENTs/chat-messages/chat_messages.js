@@ -10,20 +10,20 @@ import {
 import ChatBubble from "../chat-bubble/chat_bubble";
 import CharacterChatBubble from "../chat-bubble/character_chat_bubble";
 import { ConfigContext } from "../../CONTAINERs/config/context";
+import { messageMarkColor } from "../../CONTAINERs/config/theme_highlight";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "./components/message_minimap";
 import { useMessageWindowScroll } from "./hooks/use_message_window_scroll";
 import { StreamingMessageStoreContext } from "../chat-bubble/components/streaming_message_store_context";
 import { useSendMorph } from "./send_morph/use_send_morph";
 import {
   clearMessageFocus,
-  flashMessageNode,
+  markMessageNode,
   useMessageFocusRequest,
 } from "../../SERVICEs/message_focus";
 import {
   resolveChatOpenLanding,
   useChatOpenLanding,
 } from "../../SERVICEs/chat_open_landing";
-import { DETAIL_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 
 const EMPTY_CONFIRMATION_STATE = Object.freeze({});
@@ -71,7 +71,7 @@ const ChatMessages = ({
   /* A host that cannot remember "Always allow" (the Builder's Test panel). */
   allowSessionApprovals = true,
 }) => {
-  const { onThemeMode } = useContext(ConfigContext);
+  const { onThemeMode, theme } = useContext(ConfigContext);
   const isDark = onThemeMode === "dark_mode";
   const scrollHostId = useId();
   const safeBottomViewportInset =
@@ -118,7 +118,7 @@ const ChatMessages = ({
   /* The landing runs on timers of its own: a list that changes meanwhile
      (the chat loading, a stream) must not cancel it. */
   const focusLatestRef = useRef(null);
-  focusLatestRef.current = { messages, scrollToMessageIndex, isDark, reducedMotion };
+  focusLatestRef.current = { messages, scrollToMessageIndex, isDark, theme, reducedMotion };
   const focusHandledRef = useRef(0);
   const focusTimersRef = useRef({ timer: 0, frame: 0 });
   useEffect(() => {
@@ -155,7 +155,9 @@ const ChatMessages = ({
             )
           : null;
         if (node) {
-          flashMessageNode(node, { isDark: latest.isDark, radius: DETAIL_RADIUS });
+          /* The minimap's landing line, not a wash (one jump look). */
+          const role = latest.messages.find((m) => m?.id === request.messageId)?.role;
+          markMessageNode(node, { color: messageMarkColor(latest.theme, latest.isDark), role });
         } else if ((frames += 1) < FOCUS_FLASH_FRAMES) {
           timers.frame = requestAnimationFrame(flash);
         }

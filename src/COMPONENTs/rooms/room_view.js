@@ -48,7 +48,12 @@ import {
   writeRoomDraftQuotes,
   writeRoomDraftText,
 } from "../../SERVICEs/room_drafts";
-import { clearMessageFocus, useMessageFocusRequest } from "../../SERVICEs/message_focus";
+import {
+  cancelMessageMark,
+  clearMessageFocus,
+  markMessageNode,
+  useMessageFocusRequest,
+} from "../../SERVICEs/message_focus";
 import RoomMembersPopover from "./room_members_popover";
 import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { userBubbleSurface } from "../chat-bubble/user_bubble_style";
@@ -1513,12 +1518,19 @@ const RoomView = ({ room, active }) => {
   }, [addQuote, setQuotes]);
   /* Pressing a quote takes the reader to the message it quotes, through
      the scrollbar's own jump (an old message is brought into the window
-     first), and the message flashes once where it lands. */
+     first), and the message gets the minimap's landing line where it
+     lands, the same look as a minimap jump. */
   const reducedMotion = useReducedMotion();
   const itemsRef = useRef(items);
   itemsRef.current = items;
   const flashRef = useRef(null);
-  useEffect(() => () => cancelAnimationFrame(flashRef.current), []);
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(flashRef.current);
+      cancelMessageMark();
+    },
+    [],
+  );
   const onJump = useCallback((seq, threadRoot = null) => {
     const target = itemsRef.current.find((i) => i.seq === seq);
     const index = target ? railIndexRef.current.get(target.key) : undefined;
@@ -1536,20 +1548,13 @@ const RoomView = ({ room, active }) => {
     const flash = () => {
       const node = rowNode(target.key);
       if (node) {
-        node.animate?.(
-          /* The bubble's radius tier, so the wash is not a hard box. */
-          [
-            { backgroundColor: c.mention, borderRadius: `${DETAIL_RADIUS}px` },
-            { backgroundColor: "transparent", borderRadius: `${DETAIL_RADIUS}px` },
-          ],
-          { duration: 1400, easing: "ease-out" },
-        );
+        markMessageNode(node, { color: c.mark });
       } else if ((frames += 1) < 60) {
         flashRef.current = requestAnimationFrame(flash);
       }
     };
     flashRef.current = requestAnimationFrame(flash);
-  }, [scrollToMessageIndex, rowNode, reducedMotion, c.mention]);
+  }, [scrollToMessageIndex, rowNode, reducedMotion, c.mark]);
   /* A selection inside one message offers to quote just that part. */
   useEffect(() => {
     const onUp = () => {
@@ -1587,7 +1592,7 @@ const RoomView = ({ room, active }) => {
   onJumpRef.current = onJump;
   const focusFrameRef = useRef(0);
   const focusLookRef = useRef(null);
-  focusLookRef.current = { wash: c.mention, reducedMotion };
+  focusLookRef.current = { mark: c.mark, reducedMotion };
   useEffect(
     () => () => {
       clearTimeout(focusTimerRef.current);
@@ -1604,16 +1609,10 @@ const RoomView = ({ room, active }) => {
         if ((frames += 1) < 90) focusFrameRef.current = requestAnimationFrame(look);
         return;
       }
-      const { wash, reducedMotion: still } = focusLookRef.current;
+      const { mark, reducedMotion: still } = focusLookRef.current;
       node.scrollIntoView?.({ block: "center", behavior: "auto" });
       if (still) return;
-      node.animate?.(
-        [
-          { backgroundColor: wash, borderRadius: `${DETAIL_RADIUS}px` },
-          { backgroundColor: "transparent", borderRadius: `${DETAIL_RADIUS}px` },
-        ],
-        { duration: 1400, easing: "ease-out" },
-      );
+      markMessageNode(node, { color: mark });
     };
     cancelAnimationFrame(focusFrameRef.current);
     focusFrameRef.current = requestAnimationFrame(look);

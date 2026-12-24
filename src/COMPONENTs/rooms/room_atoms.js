@@ -1,6 +1,7 @@
 import { useContext, useMemo } from "react";
 import Markdown from "../../BUILTIN_COMPONENTs/markdown/markdown";
 import { ConfigContext } from "../../CONTAINERs/config/context";
+import { messageMarkColor } from "../../CONTAINERs/config/theme_highlight";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { LocalFileLink } from "../local-file-link/local_file_link";
 import {
@@ -34,10 +35,12 @@ export const useRoomPalette = () => {
     card: isDark ? "var(--pupu-surface, #2c2c2e)" : "var(--pupu-surface, #ffffff)",
     border: isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.06)",
     shadow: isDark ? "0 8px 28px rgba(0,0,0,0.45)" : "0 8px 28px rgba(0,0,0,0.06)",
-    /* The system blue of the default palette (#484); literal, as the
-       message focus wash animates it through the Web Animations API. */
+    /* The system blue of the default palette (#484). */
     accent: isDark ? "#0a84ff" : "#007aff",
     mention: isDark ? "rgba(10,132,255,0.18)" : "rgba(0,122,255,0.10)",
+    /* Where a jump lands (a quote, a search result): the minimap's own
+       landing line, in the theme's highlight. */
+    mark: messageMarkColor(theme, isDark),
     /* The room's own ground, so a cut-out ring vanishes into it. */
     ring: isDark ? "var(--pupu-background, #1c1c1e)" : "var(--pupu-background, #f5f5f7)",
   };

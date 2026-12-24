@@ -15,6 +15,11 @@ import {
   themeHighlightColor,
 } from "../../../CONTAINERs/config/theme_highlight";
 import {
+  messageMarkTarget,
+  startMessageMark,
+  stopMessageMark,
+} from "../../../SERVICEs/message_focus";
+import {
   TICK_H,
   TRACK_W,
   PADV,
@@ -127,15 +132,9 @@ const ensureStyle = () => {
     "@keyframes pupuMmBreathe{0%,100%{opacity:.25;transform:scale(.9);}50%{opacity:1;transform:scale(1.25);}}" +
     "[data-mm-tick].pupu-mm-pop{animation:pupuMmPop .34s cubic-bezier(.34,1.56,.64,1) 1;}" +
     "@keyframes pupuMmPop{0%{transform:scaleX(.2);opacity:0;}100%{transform:scaleX(1);opacity:1;}}" +
-    // 落点回声:侧标线(CEO 选定方案 C)—— 3px 竖线在消息侧边展开→停→淡出
-    ".pupu-mm-flash{position:relative;}" +
-    // assistant(默认,线在左):只标消息开头一小段;user(right,气泡小):整高
-    ".pupu-mm-flash::before{content:'';position:absolute;left:4px;top:4px;width:3px;height:20px;border-radius:100px;background:var(--pupu-mm-flash);animation:pupuMmFlashBar 1.8s cubic-bezier(0.22,1,0.36,1) 1;pointer-events:none;}" +
-    '.pupu-mm-flash[data-mm-flash-side="right"]::before{left:auto;right:-12px;top:8%;height:84%;}' +
-    // gutter:线落在头像与正文之间的空隙(聊天室的成员消息)
-    '.pupu-mm-flash[data-mm-flash-side="gutter"]::before{left:-7px;top:2px;}' +
-    "@keyframes pupuMmFlashBar{0%{transform:scaleY(0);opacity:0;}12%{transform:scaleY(1);opacity:1;}70%{transform:scaleY(1);opacity:1;}100%{transform:scaleY(1);opacity:0;}}" +
-    "@media (prefers-reduced-motion: reduce){[data-mm-tick].pupu-mm-live::after,[data-mm-tick].pupu-mm-pop{animation:none !important;}.pupu-mm-flash::before{animation:none !important;content:none;}[data-mm-pill] svg,[data-mm-lbl]{transition:none !important;}}";
+    // 落点回声:侧标线(CEO 选定方案 C)—— 样式与目标规则在 SERVICEs/message_focus,
+    // 引用跳转、搜索落点共用同一条线
+    "@media (prefers-reduced-motion: reduce){[data-mm-tick].pupu-mm-live::after,[data-mm-tick].pupu-mm-pop{animation:none !important;}[data-mm-pill] svg,[data-mm-lbl]{transition:none !important;}}";
   document.head.appendChild(el);
   styleInjected = true;
 };
@@ -150,7 +149,7 @@ const cancelFlashWork = (work) => {
     window.clearTimeout(work.timeout);
   }
   if (work.target) {
-    work.target.classList.remove("pupu-mm-flash");
+    stopMessageMark(work.target);
   }
   work.raf = null;
   work.timeout = null;
@@ -712,29 +711,16 @@ const MessageMinimap = ({
         if (node) {
           // 侧标线:user 打在气泡本体右侧,assistant 打在整行左侧(padding 带内,
           // 不越出 wrapper 以免触发聊天区横向溢出)
-          const role = (latestRef.current.messages[idx] || {}).role;
-          let target = node;
           /* A row may name its own target and side (a room's rows have an
              avatar where the default line would land). */
-          const named = node.querySelector("[data-mm-flash-side]");
-          if (named) {
-            target = named;
-          } else if (role === "user") {
-            const bubble = node.querySelector('div[style*="border-radius"]');
-            if (bubble) target = bubble;
-            target.setAttribute("data-mm-flash-side", "right");
-          } else {
-            target.removeAttribute("data-mm-flash-side");
-          }
-          target.style.setProperty("--pupu-mm-flash", C.aOn); // 实色标线,非淡染
-          target.classList.remove("pupu-mm-flash");
-          void target.offsetWidth; // 重启动画
-          target.classList.add("pupu-mm-flash");
+          const role = (latestRef.current.messages[idx] || {}).role;
+          const target = messageMarkTarget(node, role);
+          startMessageMark(target, C.aOn); // 实色标线,非淡染
           work.target = target;
           work.timeout = window.setTimeout(() => {
             const latest = flashTimersRef.current;
             if (latest.generation !== generation) return;
-            target.classList.remove("pupu-mm-flash");
+            stopMessageMark(target);
             latest.timeout = null;
             latest.target = null;
           }, 1900);

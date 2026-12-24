@@ -38,3 +38,8 @@ export const themeHighlightColor = (theme) =>
 
 export const themeHighlightRgba = (theme, alpha = 1) =>
   colorWithAlpha(themeHighlightColor(theme), alpha);
+
+/* The line a message gets where a jump lands (minimap, quote, search):
+   the highlight, solid, as on the minimap's lit tick. */
+export const messageMarkColor = (theme, isDark) =>
+  themeHighlightRgba(theme, isDark ? 0.9 : 0.85);
