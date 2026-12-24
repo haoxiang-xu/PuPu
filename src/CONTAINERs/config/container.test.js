@@ -285,7 +285,7 @@ describe("ConfigContainer side menu persistence", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("highlight-color")).toHaveTextContent(
-        "#007aff",
+        "#383e92",
       );
     });
   });
@@ -337,8 +337,8 @@ describe("ConfigContainer semantic palette", () => {
       </ConfigContainer>,
     );
     await waitFor(() => {
-      expect(screen.getByTestId("sem-accent")).toHaveTextContent("#007aff");
-      expect(screen.getByTestId("sem-bg")).toHaveTextContent("#f5f5f7");
+      expect(screen.getByTestId("sem-accent")).toHaveTextContent("#383e92");
+      expect(screen.getByTestId("sem-bg")).toHaveTextContent("#f2f3f6");
     });
     expect(screen.getByTestId("sem-keys")).toHaveTextContent(
       SEMANTIC_KEYS.join(","),
@@ -374,7 +374,7 @@ describe("ConfigContainer semantic palette", () => {
     await waitFor(() => {
       expect(
         document.documentElement.style.getPropertyValue("--pupu-accent"),
-      ).toBe("#007aff");
+      ).toBe("#383e92");
     });
   });
 
@@ -457,10 +457,10 @@ describe("ConfigContainer boot-loading-gate integration", () => {
     });
     const cached = JSON.parse(window.localStorage.getItem("pupu_boot_palette"));
     expect(cached).toEqual({
-      background: "#f5f5f7",
-      text: "#1d1d1f",
-      textMuted: "#6e6e73",
-      accent: "#007aff",
+      background: "#f2f3f6",
+      text: "#12131a",
+      textMuted: "#525564",
+      accent: "#383e92",
     });
   });
 

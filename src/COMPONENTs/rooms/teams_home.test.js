@@ -30,6 +30,14 @@ const AGENTS = [
   { agent_id: "a_new", display_name: "Docs writer", platform: "other", rooms: [] },
 ];
 
+test.each(["dark_mode", "light_mode"])("%s separates lit and quiet tiles by fill without an inset outline", (mode) => {
+  renderHome({ rooms: ROOMS, memberPreviews: PREVIEWS, agents: AGENTS }, mode);
+  const room = screen.getByTestId("teams-home-room-r_live");
+  expect(room.style.boxShadow).toBe("none");
+  expect(room.style.getPropertyValue("--tile-fill")).toBe("var(--pupu-surface)");
+  expect(screen.getByTestId("teams-home-agent-a_off").style.getPropertyValue("--tile-fill")).toContain("var(--pupu-background)");
+});
+
 test("rooms with someone listening are lit, and show their unread and members", () => {
   renderHome({ rooms: ROOMS, memberPreviews: PREVIEWS, agents: AGENTS });
   expect(screen.getByTestId("teams-home-room-r_live")).toHaveAttribute("data-lit", "true");

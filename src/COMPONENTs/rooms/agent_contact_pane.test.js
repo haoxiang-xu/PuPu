@@ -32,6 +32,19 @@ describe("AgentPane (#556)", () => {
     delete window.roomAPI;
   });
 
+  test("the identity header keeps the name, pairing details and live connection together", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    const created_at = Date.UTC(2026, 11, 6);
+    const { rerender } = render(<AgentPane agent={agent({ display_name: "Reviewer", created_at })} skillVersion={4} />);
+    const identity = within(screen.getByTestId("agent-identity"));
+    expect(await identity.findByRole("heading", { name: "Reviewer" })).toBeTruthy();
+    expect(identity.getByText(/Codex/).textContent).toContain(new Date(created_at).toLocaleDateString());
+    expect(identity.getByTestId("agent-connection").textContent).toContain("Listening");
+    rerender(<AgentPane agent={agent({ connected: false })} skillVersion={4} />);
+    expect(identity.getByTestId("agent-connection").textContent).toContain("Revoked");
+    expect(screen.getAllByTestId("agent-connection")).toHaveLength(1);
+  });
+
   test("shows how it stands, its rooms, and adds it to a room it is not in", async () => {
     const writeText = jest.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
@@ -237,6 +250,36 @@ describe("AgentPane groups and the verified setup (#556)", () => {
   });
   afterEach(() => {
     delete window.roomAPI;
+  });
+
+  test("borderless cards have full-width dividers only between visible rows", async () => {
+    window.roomAPI = { listRooms: jest.fn(async () => ({ rooms })) };
+    const { rerender } = render(<AgentPane agent={agent()} skillVersion={4} />);
+    for (const card of await screen.findAllByTestId("agent-section-card")) {
+      expect(card.style.border).toBe("");
+      expect(card.style.outline).toBe("");
+      expect(card.style.boxShadow).toBe("");
+    }
+    const statusRows = () => within(screen.getByTestId("agent-status"))
+      .getAllByTestId(/^agent-(rules|row-divider|auto-update|login)$/)
+      .map((row) => row.getAttribute("data-testid"));
+    expect(statusRows()).toEqual(["agent-rules", "agent-row-divider", "agent-auto-update", "agent-row-divider", "agent-login"]);
+    const setupLines = within(screen.getByTestId("agent-setup")).getAllByTestId("agent-row-divider");
+    expect(setupLines).toHaveLength(4);
+    for (const line of screen.getAllByTestId("agent-row-divider")) {
+      expect(line.style.height).toBe("1px");
+      expect(line.style.width).toBe("100%");
+      expect(line.style.marginInlineStart).toBe("");
+      expect(line.style.marginInlineEnd).toBe("");
+    }
+    expect(screen.getAllByTestId("agent-check")[0].style.paddingLeft).toBe("16px");
+    expect(within(screen.getByTestId("agent-actions")).queryByTestId("agent-row-divider")).toBeNull();
+    const roomGroup = within(screen.getByTestId("agent-rooms"));
+    expect(roomGroup.getAllByTestId("agent-row-divider")).toHaveLength(2);
+    fireEvent.click(roomGroup.getByTestId("agent-add-to-room"));
+    expect(await roomGroup.findAllByTestId("agent-row-divider")).toHaveLength(3);
+    rerender(<AgentPane agent={agent({ connected: false })} skillVersion={4} />);
+    expect(statusRows()).toEqual(["agent-rules", "agent-row-divider", "agent-login"]);
   });
 
   test("the setup checklist tells PuPu's own checks from the agent's reports, account-wide", async () => {

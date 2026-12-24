@@ -167,6 +167,7 @@ const TimelineNode = ({
     index === total - 1 ? "transparent" : resolveLineColor(status, tl);
 
   const hasDetails = details != null;
+  const detailsInset = compact ? "8px" : "10px";
 
   return (
     <div
@@ -384,7 +385,8 @@ const TimelineNode = ({
                 style={{
                   marginTop: compact ? 4 : 5,
                   width: "100%",
-                  padding: compact ? "6px 8px" : "8px 10px",
+                  padding: `${compact ? 6 : 8}px ${detailsInset}`,
+                  "--pupu-timeline-details-inset": detailsInset,
                   borderRadius: tl.detailsRadius ?? (compact ? 6 : 8),
                   background: tl.detailsBackground ?? "rgba(0,0,0,0.025)",
                   border: tl.detailsBorder ?? "1px solid var(--pupu-card-border, transparent)",

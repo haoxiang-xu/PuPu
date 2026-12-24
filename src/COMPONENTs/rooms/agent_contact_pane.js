@@ -1,7 +1,6 @@
 import { Children, Fragment, useCallback, useEffect, useRef, useState } from "react";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
-import { REGION_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { consumeRoomsIntent, refreshRooms, roomsClient, useRoomsState } from "../../SERVICEs/rooms_store";
 import {
   AVATAR_PREFIX,
@@ -19,45 +18,39 @@ import { FaceButton, FacePicker, SmallButton, checkLabel } from "./room_members_
 import PanelInput from "../agents/pages/recipes_page/detail_panel/panel_input";
 import { CONTROL_RADIUS, PANEL_SWITCH } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { SemiSwitch } from "../../BUILTIN_COMPONENTs/input/switch";
-import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 
 /**
- * AgentPane — one paired agent's contact page (#556 BC-009), in the Model
- * Providers "Contacts" group. An agent is an account, not a provider: it
- * pairs once and the owner seats it in any room from here or from a room's
- * Members. It never appears in the model picker (project owner's choice).
+ * AgentPane — one paired agent's contact page (#556 BC-009) in Teams.
+ * Each agent pairs once. The owner can add the account to any room from
+ * this page or the room's Members. It stays out of the model picker.
  *
- * Laid out as inset groups, the way iOS Settings draws them: each section
- * is a rounded panel on its own fill, rows inside split by an inset
- * hairline, a small caption above and a note below. Top to bottom: its
- * name and who it is, each with a pencil that edits it in place, the only
- * place either is edited (#484); how it stands (connection, room rules,
- * auto-start); its setup, checked step by step (PuPu's own checks and the
- * agent's reports told apart); the rooms it sits in, with adding to another
- * as the group's last row; a merge offer for a twin account; the update
- * invite; revoking everywhere, alone at the bottom. Credentials never reach this
- * page: the list comes from the owner's IPC, which carries none.
+ * Name, face and live connection share a single header. Each group has
+ * its own surface, with full-width rules between rows. The setup checklist keeps
+ * PuPu's own checks distinct from the agent's reports. The rooms, merge
+ * offer, update invite and revoke action follow. Credentials never reach
+ * this page: the list comes from the owner's IPC, which carries none.
  */
 
-const ROW_PAD = "10px 14px";
-/* A row's hairline starts where its text does, past a leading icon. */
-const ICON_INSET = 14 + 16 + 12;
-
-/* A panel's fill: one quiet step off the page, not a slab. */
-const panelFill = (isDark) => (isDark ? "rgba(255,255,255,0.04)" : "rgba(0,0,0,0.028)");
-
-/* A state reads as a small dot beside plain muted text, not as coloured
-   words: the page stays calm and the dot still says good, waiting or off. */
-const ToneDot = ({ tone }) => {
-  const c = useRoomPalette();
-  if (!tone) return null;
-  return (
-    <span
-      aria-hidden="true"
-      style={{ width: 6, height: 6, borderRadius: PILL, background: statusColor(tone, c.isDark), flexShrink: 0, opacity: 0.85 }}
-    />
-  );
+const TEXT = "var(--pupu-text)";
+const MUTED = "var(--pupu-text-muted)";
+const WARNING = "var(--pupu-warning)";
+const DANGER = "var(--pupu-danger)";
+const ROW = {
+  boxSizing: "border-box",
+  display: "flex",
+  alignItems: "center",
+  gap: 11,
+  minHeight: 42,
+  padding: "6px 16px",
+  fontSize: 13.5,
+  lineHeight: 1.42,
+  overflowWrap: "anywhere",
 };
+const TONES = { good: "var(--pupu-success)", wait: WARNING, busy: "var(--pupu-info)", bad: DANGER };
+
+const ToneDot = ({ tone }) => tone ? (
+  <span aria-hidden="true" style={{ width: 7, height: 7, borderRadius: PILL, background: TONES[tone] || MUTED, flexShrink: 0 }} />
+) : null;
 
 const copyText = async (text) => {
   try {
@@ -69,62 +62,67 @@ const copyText = async (text) => {
 };
 
 /* One section: caption, the rounded panel, the note under it. */
-const Group = ({ title, aside, footer, footerTone, testId, inset = 14, children }) => {
-  const c = useRoomPalette();
-  const rows = Children.toArray(children).filter(Boolean);
-  return (
-    <section data-testid={testId} style={{ marginTop: 22 }}>
-      {(title || aside) && (
-        <div style={{ display: "flex", alignItems: "baseline", fontSize: 11.5, color: c.muted, padding: "0 14px 6px" }}>
-          <span style={{ flex: 1, minWidth: 0 }}>{title}</span>
-          {aside}
-        </div>
-      )}
-      {/* The panel's own fill, a quiet step apart from the page in both themes. */}
-      <div style={{ borderRadius: REGION_RADIUS, background: panelFill(c.isDark), overflow: "hidden" }}>
-        {rows.map((row, i) => (
-          <Fragment key={row.key ?? i}>
-            {i > 0 && <div aria-hidden="true" style={{ height: 1, background: c.hairline, marginLeft: inset }} />}
-            {row}
-          </Fragment>
-        ))}
+const Group = ({ title, aside, footer, footerTone, testId, children }) => (
+  <section data-testid={testId} style={{ marginTop: 22 }}>
+    {(title || aside) && (
+      <div style={{ display: "flex", alignItems: "baseline", gap: 8, fontSize: 12.5, fontWeight: 590, color: MUTED, margin: "0 1px 9px" }}>
+        <span style={{ flex: 1, minWidth: 0 }}>{title}</span>
+        {aside}
       </div>
-      {footer && (
-        <div
-          style={{
-            fontSize: 11.5,
-            lineHeight: 1.5,
-            padding: "6px 14px 0",
-            color: footerTone ? statusColor(footerTone, c.isDark) : c.muted,
-          }}
-        >
-          {footer}
-        </div>
-      )}
-    </section>
-  );
-};
+    )}
+    <div data-testid="agent-section-card" style={{ borderRadius: 13, background: "var(--pupu-surface)", padding: "6px 0", overflow: "hidden" }}>
+      {Children.toArray(children).map((row, index) => (
+        <Fragment key={row.key ?? index}>
+          {index > 0 && (
+            <div
+              aria-hidden="true"
+              data-testid="agent-row-divider"
+              style={{ width: "100%", height: 1, background: "var(--pupu-border-strong)" }}
+            />
+          )}
+          {row}
+        </Fragment>
+      ))}
+    </div>
+    {footer && (
+      <div style={{ fontSize: 12, lineHeight: 1.5, margin: "8px 3px 0", color: TONES[footerTone] || MUTED }}>
+        {footer}
+      </div>
+    )}
+  </section>
+);
 
 /* A label on the left, a value on the right. */
-const ValueRow = ({ label, value, tone, testId }) => {
-  const c = useRoomPalette();
-  return (
-    <div data-testid={testId} style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}>
-      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 7, textAlign: "right", color: c.muted }}>
-        <ToneDot tone={tone} />
-        {value}
-      </span>
-    </div>
-  );
-};
+const ValueRow = ({ label, value, tone, testId }) => (
+  <div data-testid={testId} style={ROW}>
+    <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
+    <span
+      style={{
+        maxWidth: "65%",
+        textAlign: "right",
+        color: MUTED,
+        fontSize: 13,
+        ...(tone === "wait" && {
+          background: "var(--pupu-warning-tint)",
+          color: WARNING,
+          padding: "4px 8px",
+          fontSize: 12,
+          fontWeight: 540,
+          borderRadius: CONTROL_RADIUS,
+        }),
+      }}
+    >
+      {value}
+    </span>
+  </div>
+);
 
 /* A label on the left, a switch on the right. */
 const SwitchRow = ({ label, on, onChange, disabled, testId }) => (
   <div
     data-testid={testId}
     data-on={on ? "true" : "false"}
-    style={{ display: "flex", alignItems: "center", gap: 12, padding: "7px 14px", fontSize: 13, opacity: disabled ? 0.45 : 1 }}
+    style={{ ...ROW, opacity: disabled ? 0.45 : 1 }}
   >
     <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
     <span style={{ display: "inline-flex", pointerEvents: disabled ? "none" : "auto" }}>
@@ -135,9 +133,8 @@ const SwitchRow = ({ label, on, onChange, disabled, testId }) => (
 
 /* A pressable row: icon, label, an optional value at the right. */
 const ActionRow = ({ icon, label, value, onClick, disabled, danger, tint, testId, expanded, onMouseLeave }) => {
-  const c = useRoomPalette();
   const [hover, setHover] = useState(false);
-  const ink = danger ? statusColor("bad", c.isDark) : tint || c.text;
+  const ink = danger ? DANGER : tint || TEXT;
   return (
     <button
       type="button"
@@ -151,31 +148,26 @@ const ActionRow = ({ icon, label, value, onClick, disabled, danger, tint, testId
         onMouseLeave?.();
       }}
       style={{
+        ...ROW,
         width: "100%",
-        display: "flex",
-        alignItems: "center",
-        gap: 12,
-        padding: ROW_PAD,
         border: "none",
         background: hover && !disabled ? "var(--pupu-overlay-hover)" : "transparent",
         color: ink,
         opacity: disabled ? 0.45 : 1,
-        fontFamily: c.font,
-        fontSize: 13,
+        fontFamily: "inherit",
         textAlign: "left",
         cursor: disabled ? "default" : "pointer",
       }}
     >
-      <Icon src={icon} style={{ width: 16, height: 16, flexShrink: 0 }} color={danger || tint ? ink : c.muted} />
+      <Icon src={icon} style={{ width: 16, height: 16, flexShrink: 0 }} color={danger || tint ? ink : MUTED} />
       <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
-      {value && <span style={{ fontSize: 12, color: c.muted }}>{value}</span>}
+      {value && <span style={{ fontSize: 12, color: MUTED }}>{value}</span>}
     </button>
   );
 };
 
 /* The pencil beside the name: quiet until pointed at. */
 const EditButton = ({ label, onClick, testId }) => {
-  const c = useRoomPalette();
   const [hover, setHover] = useState(false);
   return (
     <button
@@ -200,13 +192,13 @@ const EditButton = ({ label, onClick, testId }) => {
         cursor: "pointer",
       }}
     >
-      <Icon src="edit_pen" style={{ width: 15, height: 15 }} color={hover ? c.text : c.muted} />
+      <Icon src="edit_pen" style={{ width: 15, height: 15 }} color={hover ? TEXT : MUTED} />
     </button>
   );
 };
 
 export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null, selfUpdateSince = null, onChanged }) => {
-  const c = useRoomPalette();
+  const { font } = useRoomPalette();
   const { t } = useTranslation();
   const rooms = useRoomsState();
   const [busy, setBusy] = useState(false);
@@ -376,35 +368,50 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
   };
 
   return (
-    <div data-testid="agent-pane" data-agent-id={agent.agent_id} style={{ color: c.text, fontFamily: c.font, paddingBottom: 8 }}>
-      <div data-testid="agent-heading" style={{ paddingBottom: 12 }}>
-        <PaneHeading
-          title={agent.display_name}
-          titleAction={
-            <EditButton testId="agent-name-edit" label={t("model_providers.agents.rename")} onClick={() => setNaming(agent.display_name)} />
-          }
-          editor={renaming ? nameEditor() : null}
-        />
-      </div>
-
-      <Group testId="agent-identity">
-        <div key="who" style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 14px" }}>
+    <div data-testid="agent-pane" data-agent-id={agent.agent_id} style={{ color: TEXT, fontFamily: font, paddingBottom: 8 }}>
+      <section data-testid="agent-identity" style={{ padding: "1px 0 7px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
           <FaceButton face={face} label={t("rooms.members.change_face")} expanded={faces} onClick={() => setFaces((v) => !v)} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14 }}>{platformLabel(agent.platform) || t("model_providers.agents.kind")}</div>
-            {Number.isFinite(agent.created_at) && (
-              <div style={{ fontSize: 12, marginTop: 2, color: c.muted }}>
-                {t("model_providers.agents.paired_on", { date: new Date(agent.created_at).toLocaleDateString() })}
+          <div data-testid="agent-heading" style={{ flex: renaming ? "1 1 300px" : "1 1 160px", minWidth: 0 }}>
+            {renaming ? nameEditor() : (
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <h2
+                  title={agent.display_name}
+                  style={{
+                    margin: 0,
+                    fontSize: 23,
+                    fontWeight: 680,
+                    letterSpacing: "-0.45px",
+                    lineHeight: 1.33,
+                    minWidth: 0,
+                    whiteSpace: "nowrap",
+                    textOverflow: "ellipsis",
+                    overflow: "hidden",
+                  }}
+                >
+                  {agent.display_name}
+                </h2>
+                <EditButton testId="agent-name-edit" label={t("model_providers.agents.rename")} onClick={() => setNaming(agent.display_name)} />
               </div>
             )}
+            <div style={{ color: MUTED, fontSize: 12.5, marginTop: 4, overflowWrap: "anywhere" }}>
+              {platformLabel(agent.platform) || t("model_providers.agents.kind")}
+              {Number.isFinite(agent.created_at) && (
+                <> · {t("model_providers.agents.paired_on", { date: new Date(agent.created_at).toLocaleDateString() })}</>
+              )}
+            </div>
           </div>
+          <span
+            data-testid="agent-connection"
+            title={t("model_providers.agents.connection")}
+            style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 13, fontWeight: 510, marginLeft: "auto" }}
+          >
+            <ToneDot tone={connection.tone} />
+            {connection.text}
+          </span>
         </div>
-        {faces && (
-          <div key="faces-top" style={{ padding: "10px 14px 12px" }}>
-            {facePicker}
-          </div>
-        )}
-      </Group>
+        {faces && <div style={{ marginTop: 14 }}>{facePicker}</div>}
+      </section>
 
       <Group
         testId="agent-status"
@@ -412,7 +419,6 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         footer={autoNote?.text}
         footerTone={autoNote?.tone}
       >
-        <ValueRow testId="agent-connection" label={t("model_providers.agents.connection")} value={connection.text} tone={connection.tone} />
         <ValueRow
           testId="agent-rules"
           label={t("model_providers.agents.rules")}
@@ -441,13 +447,8 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       <Group
         testId="agent-setup"
         title={t("model_providers.agents.setup")}
-        aside={
-          <span style={{ color: c.muted }}>
-            {t("model_providers.agents.setup_progress", { done, total: checks.length })}
-          </span>
-        }
+        aside={t("model_providers.agents.setup_progress", { done, total: checks.length })}
         footer={t("model_providers.agents.setup_footer")}
-        inset={ICON_INSET}
       >
         {checks.map((k) => (
           <div
@@ -456,7 +457,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             data-check={k.id}
             data-done={k.done ? "true" : "false"}
             data-by={k.by}
-            style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13, color: k.done ? c.text : c.muted }}
+            style={{ ...ROW, color: k.outdated ? WARNING : k.done ? TEXT : MUTED }}
           >
             <span
               aria-hidden="true"
@@ -464,13 +465,13 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
                 width: 16,
                 textAlign: "center",
                 flexShrink: 0,
-                color: k.outdated ? statusColor("wait", c.isDark) : c.muted,
+                color: k.outdated ? WARNING : MUTED,
               }}
             >
               {k.done ? "✓" : "○"}
             </span>
             <span style={{ flex: 1, minWidth: 0 }}>{t(`rooms.onboarding.step.${checkLabel(k)}`, { value: k.value || "" })}</span>
-            {k.done && <span style={{ fontSize: 11.5, color: c.muted, flexShrink: 0 }}>{t(`rooms.onboarding.by.${k.by}`)}</span>}
+            {k.done && <span style={{ fontSize: 12, color: MUTED, maxWidth: "45%", textAlign: "right" }}>{t(`rooms.onboarding.by.${k.by}`)}</span>}
           </div>
         ))}
       </Group>
@@ -490,10 +491,10 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
               key={r.room_id}
               data-testid="agent-room"
               data-room-id={r.room_id}
-              style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD, fontSize: 13 }}
+              style={ROW}
             >
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.name}</span>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, color: c.muted }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 7, fontSize: 12, color: MUTED }}>
                 <ToneDot tone={tone} />
                 {quiet ? t("rooms.agents.not_listening_here") : t(`rooms.reach_short.${reach}`)}
               </span>
@@ -504,7 +505,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           key="add"
           testId="agent-add-to-room"
           icon="add"
-          tint={addable.length ? c.accent : null}
+          tint={addable.length ? "var(--pupu-accent)" : null}
           label={t("model_providers.agents.add_to_room")}
           value={addable.length === 0 ? t("model_providers.agents.in_every_room") : null}
           disabled={busy || addable.length === 0}
@@ -517,7 +518,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
               key={`add:${room.room_id}`}
               data-testid="agent-room-option"
               data-room-id={room.room_id}
-              style={{ display: "flex", alignItems: "center", gap: 12, padding: `8px 14px 8px ${ICON_INSET}px`, fontSize: 13 }}
+              style={{ ...ROW, paddingLeft: 43 }}
             >
               <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{room.name}</span>
               <SmallButton
@@ -532,13 +533,17 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       </Group>
 
       {twinAgents.length > 0 && (
-        <Group testId="agent-twin" title={t("model_providers.agents.twin_title")} footer={t("model_providers.agents.twin", { name: agent.display_name })}>
+        <Group
+          testId="agent-twin"
+          title={t("model_providers.agents.twin_title")}
+          footer={t("model_providers.agents.twin", { name: agent.display_name })}
+        >
           {twinAgents.map((other) => (
-            <div key={other.agent_id} style={{ display: "flex", alignItems: "center", gap: 12, padding: ROW_PAD }}>
+            <div key={other.agent_id} style={ROW}>
               <RoomAvatar member={{ kind: "agent", member_id: other.agent_id, avatar: other.avatar }} size={24} dot={false} />
               <span style={{ flex: 1, minWidth: 0, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {other.display_name}
-                <span style={{ color: c.muted }}>{` · ${other.rooms.map((r) => r.name).join(", ") || t("rooms.agents.no_rooms")}`}</span>
+                <span style={{ color: MUTED }}>{` · ${other.rooms.map((r) => r.name).join(", ") || t("rooms.agents.no_rooms")}`}</span>
               </span>
               <SmallButton
                 testId="agent-merge"
@@ -555,7 +560,6 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       {seat && (
         <Group
           testId="agent-actions"
-          inset={ICON_INSET}
           footer={
             (protocol.outdated || !agent.connected) &&
             !copied &&
@@ -591,7 +595,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
           />
         </Group>
       )}
-      {error && <div style={{ fontSize: 12, padding: "8px 14px 0", color: statusColor("bad", c.isDark) }}>{error}</div>}
+      {error && <div style={{ fontSize: 12, padding: "8px 14px 0", color: DANGER }}>{error}</div>}
     </div>
   );
 };

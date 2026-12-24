@@ -688,6 +688,12 @@ const ExplorerRowBase = ({
      ONE definition, used by both the default row and the custom-component
      row below. These two used to be duplicated verbatim, which is exactly
      how one of them silently drifts. */
+  const selectionBg = `var(--pupu-explorer-selection, ${isDark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.082)"})`;
+  const selected = isActive && !customHighlight;
+  /* Scope foreground overrides to the row with a selection fill. The label,
+     time and icons share that colour, while the overflow preview keeps its own. */
+  const rowInk = selected ? "var(--pupu-explorer-selection-text)" : undefined;
+  const iconInk = selected ? "currentColor" : undefined;
   const hoverBg = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.055)";
   const activeBg = isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.09)";
   /* When a context menu is open, only the targeted row shows hover bg */
@@ -878,6 +884,7 @@ const ExplorerRowBase = ({
           opacity: isSource ? 0 : 1,
           height: isSource ? 0 : undefined,
           overflow: isSource ? "hidden" : undefined,
+          "--pupu-explorer-row-ink": rowInk,
           transition: "opacity 0.15s ease, height 0.15s ease",
         }}
       >
@@ -891,10 +898,8 @@ const ExplorerRowBase = ({
             left: depth * INDENT + 3,
             right: 3,
             borderRadius: 5,
-            backgroundColor: isDark
-              ? "rgba(255,255,255,0.10)"
-              : "rgba(0,0,0,0.082)",
-            opacity: isActive && !customHighlight ? 1 : 0,
+            backgroundColor: selectionBg,
+            opacity: selected ? 1 : 0,
             transition: "opacity 0.15s ease",
             pointerEvents: "none",
             zIndex: 0,
@@ -956,7 +961,7 @@ const ExplorerRowBase = ({
         fontSize={fontSize}
       />
     ) : showUnreadDot ? (
-      <UnreadDot color={highlightColor} />
+      <UnreadDot color={selected ? `var(--pupu-explorer-row-ink, ${highlightColor})` : highlightColor} />
     ) : null;
   const showPostfix = Boolean(node.postfix) && !isUnread;
   const labelWeight = isUnread ? 500 : undefined;
@@ -992,7 +997,8 @@ const ExplorerRowBase = ({
         fontSize,
         fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
         fontWeight: 400,
-        color: colors.color,
+        "--pupu-explorer-row-ink": rowInk,
+        color: selected ? `var(--pupu-explorer-row-ink, ${colors.color})` : colors.color,
         cursor: "pointer",
         userSelect: "none",
         WebkitUserSelect: "none",
@@ -1011,10 +1017,8 @@ const ExplorerRowBase = ({
           left: depth * INDENT + 3,
           right: 3,
           borderRadius: rowRadius,
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.10)"
-            : "rgba(0,0,0,0.082)",
-          opacity: isActive && !customHighlight ? 1 : 0,
+          backgroundColor: selectionBg,
+          opacity: selected ? 1 : 0,
           transition: "opacity 0.15s ease",
           pointerEvents: "none",
           zIndex: 0,
@@ -1063,7 +1067,7 @@ const ExplorerRowBase = ({
         }}
       >
         {!(isFolder && isLockedExpanded) && (
-          <Icon src={expandIcon} style={{ width: 14, height: 14 }} />
+          <Icon src={expandIcon} color={iconInk} style={{ width: 14, height: 14 }} />
         )}
       </span>
 
@@ -1081,13 +1085,14 @@ const ExplorerRowBase = ({
           }}
         >
           {showPrefixSpinner ? (
-            <ArcSpinner size={iconSize} stroke_width={2} track_opacity={0.18} />
+            <ArcSpinner size={iconSize} color={iconInk} stroke_width={2} track_opacity={0.18} />
           ) : typeof node.prefix_render === "function" ? (
             /* A caller-drawn mark at the icon's size (an Agent's avatar). */
             node.prefix_render(iconSize)
           ) : node.prefix_icon ? (
             <Icon
               src={node.prefix_icon}
+              color={iconInk}
               style={{ width: iconSize, height: iconSize }}
             />
           ) : (
@@ -1201,6 +1206,7 @@ const ExplorerRowBase = ({
         >
           <Icon
             src={node.postfix_icon}
+            color={iconInk}
             style={{ width: iconSize, height: iconSize }}
           />
         </span>

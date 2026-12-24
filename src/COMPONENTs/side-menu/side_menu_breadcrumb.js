@@ -1,4 +1,5 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import BreadcrumbAncestors from "./breadcrumb_ancestors";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import AgentAvatar from "../agents/agent_avatar";
@@ -17,7 +18,7 @@ const depthFor = (height) => height / 2 / Math.tan(((TIP_ANGLE / 2) * Math.PI) /
 const DEPTH = depthFor(HEIGHT);
 const GAP = 3; // between a point and the notch it sits in
 const ICON = 16;
-/* A crumb that carries its name (a graph the Agents editor is drilled into):
+/* A crumb that carries its name:
    the gap between its icon and the name, and how wide the name may grow
    before it ends in an ellipsis. */
 const LABEL_GAP = 5;
@@ -25,10 +26,13 @@ const LABEL_MAX = 140;
 const HOVER_ONLY = ["hover"];
 /* Button's own pressed inset. */
 const PRESSED_INSET = 2;
-/* The resting block every crumb sits on, so the trail reads as one: a
-   crumb that leads somewhere a little stronger, where you are the quiet
-   one. The hover block grows in over it, like a Button's. */
-export const CRUMB_REST_ALPHA = Object.freeze({ link: 0.08, current: 0.035 });
+const OVERFLOW = "__breadcrumb-ancestors";
+const LABEL_STYLE = {
+  whiteSpace: "nowrap",
+  fontFamily: "inherit",
+  fontSize: 12.5,
+  fontWeight: 500,
+};
 
 /* Corner radii, per kind of corner, so they read alike: a square corner, the
    sharp corners on either side of a notch, and the blunt ones (the tip of a
@@ -260,20 +264,73 @@ const useTrailPresence = (crumbs, whereIs) => {
   return drawn;
 };
 
-/**
- * Where the side menu is, always on its first line, above the search field:
- * Home on the chat list, Home › Agents in the Agents pane, and then the
- * graphs the Agents editor is drilled into, each its icon and its name.
- * Every crumb names itself in a tooltip (on hover only: a click must not pin
- * it); only the ones that lead somewhere react to the pointer.
- *
- * A trail wider than the side menu scrolls sideways, with no scrollbar, and
- * keeps its end — where you are — in view.
- *
- * crumbs: [{ key, icon | presentation, label, onClick?, showLabel?,
- * ariaLabel?, hint? }] — the last one is where you are. `presentation` draws
- * an Agent's own icon; `hint` is a second line in the tooltip.
- */
+/* Measure unabridged names independently of the visible buttons. Measuring
+   only what's still visible makes a collapsed trail unable to expand. */
+function useTrailSize(navRef, rulerRef, crumbs) {
+  const labels = JSON.stringify(crumbs.map((crumb) => crumb.label));
+  const [widths, setWidths] = useState([]);
+  const [available, setAvailable] = useState(0);
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const ruler = rulerRef.current;
+    const names = JSON.parse(labels);
+    const measureLabels = () => {
+      const widths = names.map((name) => {
+        ruler.textContent = name;
+        return Math.min(LABEL_MAX, Math.ceil(ruler.getBoundingClientRect().width));
+      });
+      ruler.textContent = "";
+      setWidths(widths);
+    };
+    const resize = () => setAvailable(Math.floor(nav.getBoundingClientRect().width));
+    resize();
+    measureLabels();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+    observer?.observe(nav);
+    document.fonts?.addEventListener?.("loadingdone", measureLabels);
+    return () => {
+      observer?.disconnect();
+      document.fonts?.removeEventListener?.("loadingdone", measureLabels);
+    };
+  }, [labels, navRef, rulerRef]);
+  return { available, widths };
+}
+
+/* Each additional segment adds one point, one notch, and one negative
+   margin. Fit the settled geometry, independent of any in-flight points. */
+function fitTrail(crumbs, { available, widths }) {
+  const trail = crumbs.map((crumb, i) => ({
+    ...crumb,
+    showLabel: Boolean(crumb.label) && (crumb.key !== "home" || crumbs.length === 1),
+    labelWidth: widths[i] || 0,
+  }));
+  if (!available || trail.length < 2) return trail;
+  const current = trail[trail.length - 1];
+  const app = trail[1];
+  const hidden = [];
+  const more = { key: OVERFLOW, ancestors: hidden };
+  const overflow = () => ICON + 12 + (trail.length - 1) * (ICON + DEPTH + GAP + 8)
+    + trail.reduce((sum, item) => sum + (item.showLabel ? LABEL_GAP + item.labelWidth : 0), 0)
+    - available;
+
+  // Keep the nearest parent visible until even a compact app icon won't fit.
+  const foldNext = () => {
+    if (!hidden.length) trail.splice(2, 0, more);
+    hidden.push(...trail.splice(3, 1));
+  };
+  while (trail.length > (hidden.length ? 5 : 4) && overflow() > 0) foldNext();
+  if (overflow() > 0 && app !== current) app.showLabel = false;
+  if (overflow() > 0 && trail.length > 3) foldNext();
+  if (overflow() > 0 && hidden.length) hidden.unshift(...trail.splice(1, 1));
+  if (overflow() > 0) {
+    current.labelLimit = Math.max(0, current.labelWidth - Math.ceil(overflow()));
+    current.labelWidth = current.labelLimit;
+    current.showLabel = current.labelLimit >= 12;
+  }
+  more.label = hidden.map((crumb) => crumb.label).join(" › ");
+  return trail;
+}
+
 export default function SideMenuBreadcrumb({ crumbs, isDark }) {
   /* Each slot's node, by crumb key, to know where a leaving one sat. */
   const slots = useRef(new Map());
@@ -281,37 +338,14 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
     const node = slots.current.get(key);
     return node ? node.offsetLeft : 0;
   };
-  const drawn = useTrailPresence(crumbs, whereIs);
-  const lastKey = crumbs.length ? crumbs[crumbs.length - 1].key : null;
   const navRef = useRef(null);
-  const trail = crumbs.map((crumb) => `${crumb.key}:${crumb.label}`).join("/");
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return undefined;
-    /* The end of where you are, not of a leaving crumb lifted out past it:
-       scrolling to that one and losing it a moment later made the trail
-       jump back. */
-    const toEnd = () => {
-      const last = lastKey ? slots.current.get(lastKey) : null;
-      const end = last ? last.offsetLeft + last.offsetWidth : nav.scrollWidth;
-      nav.scrollLeft = Math.max(0, end - nav.clientWidth);
-    };
-    toEnd();
-    if (typeof requestAnimationFrame !== "function") return undefined;
-    /* Names are measured after the first paint, and a point grows over a
-       few frames: follow the end out until they have settled, rather than
-       jumping to where it was once and letting it slide out of view. */
-    let frame = 0;
-    let start = null;
-    const follow = (now) => {
-      if (start === null) start = now;
-      toEnd();
-      if (now - start < POINT_MORPH_MS + 120) frame = requestAnimationFrame(follow);
-    };
-    frame = requestAnimationFrame(follow);
-    return () => cancelAnimationFrame(frame);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `trail` covers `lastKey`
-  }, [trail]);
+  const rulerRef = useRef(null);
+  const size = useTrailSize(navRef, rulerRef, crumbs);
+  const visible = fitTrail(crumbs, size);
+  const lastKey = visible[visible.length - 1]?.key;
+  const drawn = useTrailPresence(visible, whereIs).filter(({ crumb, phase }) =>
+    phase !== "exit" || (crumb.key !== OVERFLOW && !crumbs.some((c) => c.key === crumb.key)),
+  );
   return (
     <nav
       ref={navRef}
@@ -323,15 +357,18 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
         height: HEIGHT,
         flexShrink: 0,
         minWidth: 0,
-        maxWidth: "100%",
-        overflowX: "auto",
-        overflowY: "hidden",
-        scrollbarWidth: "none",
+        width: "100%",
+        overflow: "hidden",
         /* What a leaving crumb is lifted out against. */
         position: "relative",
-        WebkitAppRegion: "no-drag",
       }}
     >
+      <span
+        ref={rulerRef}
+        aria-hidden="true"
+        data-crumb-ruler=""
+        style={{ ...LABEL_STYLE, position: "absolute", visibility: "hidden", width: "max-content" }}
+      />
       {drawn.map(({ crumb, phase, left, point: hadPoint }, index) => {
         const away = phase !== "idle";
         const leavingNow = phase === "exit";
@@ -368,7 +405,7 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
               opacity: away ? 0 : 1,
               transition:
                 phase === "enter" ? "none" : leavingNow ? CRUMB_MOTION.exit : CRUMB_MOTION.enter,
-              pointerEvents: leavingNow ? "none" : undefined,
+              pointerEvents: leavingNow ? "none" : "auto",
             }}
           >
             <Tooltip
@@ -391,15 +428,12 @@ export default function SideMenuBreadcrumb({ crumbs, isDark }) {
               style={{ whiteSpace: "nowrap" }}
             >
               <Crumb
+                key={crumb.ancestors ? JSON.stringify([size.available, crumb.label, lastKey]) : crumb.key}
                 crumb={crumb}
                 notch={index > 0}
                 /* Whether a crumb follows in the trail as it now is, so the
                    one before a leaving crumb squares off as it goes. */
-                point={
-                  leavingNow
-                    ? Boolean(hadPoint)
-                    : crumbs.findIndex((c) => c.key === crumb.key) < crumbs.length - 1
-                }
+                point={leavingNow ? Boolean(hadPoint) : crumb.key !== lastKey}
                 current={leavingNow || crumb.key === lastKey}
                 isDark={isDark}
               />
@@ -444,40 +478,28 @@ const usePointAmount = (point) => {
   return amount;
 };
 
-/* The name's drawn width, so the crumb's shape can be cut to fit it. */
-const useLabelWidth = (ref, label, shown) => {
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const node = ref.current;
-    if (!shown || !node) {
-      setWidth(0);
-      return undefined;
-    }
-    const measure = () => setWidth(Math.ceil(node.getBoundingClientRect().width));
-    measure();
-    if (typeof ResizeObserver !== "function") return undefined;
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [ref, label, shown]);
-  return width;
-};
-
 function Crumb({ crumb, notch, point: pointed, current, isDark }) {
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
   const point = usePointAmount(pointed);
-  const interactive = !current && typeof crumb.onClick === "function";
-  const fg = isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.85)";
-  const labelRef = useRef(null);
-  const showLabel = Boolean(crumb.showLabel) && Boolean(crumb.label);
-  const labelWidth = useLabelWidth(labelRef, crumb.label, showLabel);
+  const [menu, setMenu] = useState(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  const more = !!crumb.ancestors;
+  const interactive = !current && (more || typeof crumb.onClick === "function");
+  const fg = current || hovered
+    ? `var(--pupu-text, ${isDark ? "#F4F4F6" : "#12131A"})`
+    : `var(--pupu-text-muted, ${isDark ? "#ABABB3" : "#525564"})`;
+  const { showLabel, labelWidth } = crumb;
+  const sidebar = `var(--pupu-sidebar, ${isDark ? "#050505" : "#E5E6EA"})`;
+  const mix = (amount) => `color-mix(in srgb, var(--pupu-text, ${isDark ? "white" : "black"}) ${amount}%, ${sidebar})`;
+  const rest = current
+    ? `var(--pupu-crumb-current, ${isDark ? mix(21) : "var(--pupu-surface, white)"})`
+    : `var(--pupu-crumb, ${mix(isDark ? 12 : 8)})`;
   const padLeft = notch ? DEPTH + 4 : 6;
   const padRight = 6 + (DEPTH - 2) * point;
   const content = showLabel ? ICON + LABEL_GAP + labelWidth : ICON;
   const width = padLeft + content + padRight;
-  const iconOpacity = interactive ? (hovered ? 1 : 0.85) : 0.4;
-  return (
+  const button = (
     <button
       type="button"
       data-testid={`side-menu-crumb-${crumb.key}`}
@@ -489,7 +511,16 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
          tooltip. */
       aria-disabled={interactive ? undefined : true}
       tabIndex={interactive ? undefined : -1}
-      onClick={interactive ? crumb.onClick : undefined}
+      aria-haspopup={more ? "menu" : undefined}
+      aria-expanded={more ? !!menu : undefined}
+      onClick={more
+        ? (event) => setMenu(menu ? null : { anchor: event.currentTarget })
+        : interactive ? crumb.onClick : undefined}
+      onKeyDown={more ? (event) => {
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        setMenu({ anchor: event.currentTarget, startAtEnd: event.key === "ArrowUp" });
+      } : undefined}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {
         setHovered(false);
@@ -508,6 +539,8 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
         border: "none",
         background: "transparent",
         color: fg,
+        fontFamily: "inherit",
+        outlineOffset: -2,
         cursor: interactive ? "pointer" : "default",
         WebkitAppRegion: "no-drag",
       }}
@@ -521,9 +554,7 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
       >
         <path
           d={crumbPath(width, { notch, point })}
-          fill={`rgba(${isDark ? "255,255,255" : "0,0,0"},${
-            interactive ? CRUMB_REST_ALPHA.link : CRUMB_REST_ALPHA.current
-          })`}
+          fill={interactive && (hovered || menu) ? `var(--pupu-crumb-hover, ${mix(17)})` : rest}
         />
       </svg>
       {/* On top, like any button: only one that leads somewhere, and only
@@ -543,7 +574,9 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
       {/* What the tooltip points at: the crumb is wider than its icon on the
           side of a notch or a point, so its own middle is not the icon's. */}
       <span data-crumb-icon="" style={{ position: "relative", display: "flex", width: ICON, height: ICON, flexShrink: 0 }}>
-        {crumb.presentation !== undefined ? (
+        {more ? (
+          <span aria-hidden="true" style={{ fontSize: 13, lineHeight: "16px", letterSpacing: 1 }}>•••</span>
+        ) : crumb.presentation !== undefined ? (
           /* An Agent's own icon, bare, in the crumb's colour — as in the
              lists. */
           <AgentAvatar
@@ -554,8 +587,7 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
             testid={`side-menu-crumb-${crumb.key}-avatar`}
             style={{
               position: "relative",
-              opacity: iconOpacity,
-              transition: "opacity 0.15s ease",
+              color: fg,
             }}
           />
         ) : (
@@ -566,36 +598,35 @@ function Crumb({ crumb, notch, point: pointed, current, isDark }) {
               position: "relative",
               width: ICON,
               height: ICON,
-              /* Where you are is the quiet one. */
-              opacity: iconOpacity,
-              transition: "opacity 0.15s ease",
+              color: fg,
             }}
           />
         )}
       </span>
       {showLabel && (
         <span
-          ref={labelRef}
           data-testid={`side-menu-crumb-${crumb.key}-label`}
           style={{
             position: "relative",
             marginLeft: LABEL_GAP,
-            maxWidth: LABEL_MAX,
+            maxWidth: crumb.labelLimit ?? LABEL_MAX,
             overflow: "hidden",
             textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            fontSize: 12,
+            ...LABEL_STYLE,
             lineHeight: `${HEIGHT}px`,
             flexShrink: 0,
-            /* A graph left behind is a link; one that leads nowhere — where
-               you are — is grey, like its icon. */
-            opacity: interactive ? (hovered ? 1 : 0.85) : 0.45,
-            transition: "opacity 0.15s ease",
           }}
         >
           {crumb.label}
         </span>
       )}
     </button>
+  );
+  if (!menu) return button;
+  return (
+    <>
+      {button}
+      <BreadcrumbAncestors {...menu} ancestors={crumb.ancestors} onClose={closeMenu} />
+    </>
   );
 }

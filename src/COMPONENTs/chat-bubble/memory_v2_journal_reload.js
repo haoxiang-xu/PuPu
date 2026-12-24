@@ -559,7 +559,9 @@ export const MemoryV2CanonicalJournalReload = ({
       style={{
         marginTop: 8,
         paddingTop: 8,
-        borderTop: "1px solid var(--pupu-card-border, rgba(127,127,127,0.18))",
+        marginInline: "calc(0px - var(--pupu-timeline-details-inset, 0px))",
+        paddingInline: "var(--pupu-timeline-details-inset, 0px)",
+        borderTop: "1px solid var(--pupu-border-strong, rgba(127,127,127,0.18))",
         fontSize: 10.5,
         lineHeight: 1.5,
       }}

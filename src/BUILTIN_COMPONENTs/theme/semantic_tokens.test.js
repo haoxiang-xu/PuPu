@@ -52,9 +52,22 @@ describe("semantic_tokens", () => {
     }
   });
 
-  test("the default accent is the system blue (#484); the old green lives on as classic", () => {
-    expect(SEMANTIC_DEFAULTS.light_mode.accent).toBe("#007aff");
-    expect(SEMANTIC_DEFAULTS.dark_mode.accent).toBe("#0a84ff");
+  test("Silver and Onyx are the defaults and Classic keeps its original colors", () => {
+    expect(SEMANTIC_DEFAULTS.light_mode).toMatchObject({
+      accent: "#383e92",
+      sidebar: "#e5e6ea",
+      background: "#f2f3f6",
+      surface: "#ffffff",
+      text: "#12131a",
+      textMuted: "#525564",
+      border: "#d8dae2",
+    });
+    expect(SEMANTIC_DEFAULTS.dark_mode).toMatchObject({
+      accent: "#92b9ff",
+      sidebar: "#050505",
+      background: "#0b0b0c",
+      surface: "#19191b",
+    });
     expect(SEMANTIC_PRESETS.classic.light_mode.accent).toBe("#65c466");
     expect(SEMANTIC_PRESETS.classic.dark_mode.background).toBe("#121212");
   });
@@ -96,11 +109,11 @@ describe("semantic_tokens", () => {
         cardBorder: "rgba(138,138,138,0.28)",
       },
     });
-    /* #484: the default preset lifts its label ladder and gives cards a
-       hairline. */
-    expect(SEMANTIC_PRESETS.default.details.light_mode.textFaintAlpha).toBe(0.6);
-    expect(SEMANTIC_PRESETS.default.details.dark_mode.textFaintAlpha).toBe(0.6);
-    expect(SEMANTIC_PRESETS.default.details.light_mode.cardBorder).toBe("rgba(0,0,0,0.08)");
+    for (const mode of ["light_mode", "dark_mode"]) {
+      const details = SEMANTIC_PRESETS.default.details[mode];
+      expect(details.textFaintAlpha).toBe(0.6);
+      expect(details.cardBorder).toBe("transparent");
+    }
     for (const name of Object.keys(SEMANTIC_PRESETS)) {
       if (name === "high_contrast" || name === "default") continue;
       expect(SEMANTIC_PRESETS[name].details).toBeUndefined();
@@ -147,6 +160,16 @@ describe("phase-3 preset library", () => {
       for (const mode of ["light_mode", "dark_mode"]) {
         const p = SEMANTIC_PRESETS[name][mode];
         expect(contrast(p.text, p.background)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  test("default labels and accent text stay readable on all three fills", () => {
+    for (const p of Object.values(SEMANTIC_DEFAULTS)) {
+      for (const fill of [p.sidebar, p.background, p.surface]) {
+        for (const ink of [p.text, p.textMuted, p.accent]) {
+          expect(contrast(ink, fill)).toBeGreaterThanOrEqual(4.5);
+        }
       }
     }
   });

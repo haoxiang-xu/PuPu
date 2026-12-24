@@ -18,9 +18,13 @@ import { loadStoreCuration } from "../../SERVICEs/plugin_presentation";
    Installed, the categories, then the two ways to add your own. The pages
    themselves show in the main area. */
 
-const rowFill = (isDark) => (isDark ? "rgba(120,120,128,0.32)" : "rgba(120,120,128,0.16)");
+const rowFill = (isDark) => isDark
+  ? "rgba(120,120,128,0.32)"
+  : "var(--pupu-sidebar-selection, rgba(120,120,128,0.16))";
 
 function StoreNavRow({ icon, label, active, onClick, badge, testId, isDark }) {
+  const lightSelection = active && !isDark;
+  const ink = "var(--pupu-sidebar-selection-text, var(--pupu-text))";
   return (
     <div style={{ position: "relative", flexShrink: 0 }} data-testid={testId} data-active={active ? "true" : undefined}>
       <Button
@@ -32,6 +36,7 @@ function StoreNavRow({ icon, label, active, onClick, badge, testId, isDark }) {
           ...sideMenuNavButtonStyle,
           borderRadius: SIDE_MENU_ROW_RADIUS,
           ...(active ? { root: { backgroundColor: rowFill(isDark) } } : {}),
+          ...(lightSelection ? { color: ink, content: { icon: { color: ink } } } : {}),
         }}
       />
       {badge ? (
@@ -42,7 +47,9 @@ function StoreNavRow({ icon, label, active, onClick, badge, testId, isDark }) {
             top: "50%",
             transform: "translateY(-50%)",
             fontSize: 12.5,
-            color: "var(--pupu-text-muted)",
+            color: lightSelection
+              ? "var(--pupu-sidebar-selection-text, var(--pupu-text-muted))"
+              : "var(--pupu-text-muted)",
             fontVariantNumeric: "tabular-nums",
             pointerEvents: "none",
           }}

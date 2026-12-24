@@ -17,6 +17,8 @@ import Button from "../../BUILTIN_COMPONENTs/input/button";
 import { Input } from "../../BUILTIN_COMPONENTs/input/input";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Explorer from "../../BUILTIN_COMPONENTs/explorer/explorer";
+import { titleBarTrail } from "../../BUILTIN_COMPONENTs/electron/title_bar_trail";
+import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import { buildExplorerFromTree } from "../../SERVICEs/chat_storage";
 import {
@@ -193,7 +195,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
             border: isDark
               ? "1px solid rgba(255,255,255,0.10)"
               : "1px solid rgba(0,0,0,0.08)",
-            color: isDark ? "rgba(255,255,255,0.86)" : "rgba(0,0,0,0.72)",
+            color: "var(--pupu-explorer-row-ink, var(--pupu-text-secondary))",
             fontSize: 11,
             fontWeight: 700,
             fontFamily: theme?.font?.titleFontFamily || "NunitoSans, sans-serif",
@@ -233,7 +235,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
           flex: 1,
           fontSize: SIDE_MENU_FONT_SIZE,
           fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-          color: isDark ? "#fff" : "#171717",
+          color: "var(--pupu-explorer-row-ink, var(--pupu-text))",
           overflow: "hidden",
           textOverflow: "ellipsis",
           whiteSpace: "nowrap",
@@ -248,7 +250,7 @@ const CharacterChatRow = ({ node, depth, isDark, theme, characterAvailability })
             flexShrink: 0,
             fontSize: 12,
             fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-            color: "var(--pupu-text-muted)",
+            color: "var(--pupu-explorer-row-ink, var(--pupu-text-muted))",
           }}
         >
           {node.postfix}
@@ -438,7 +440,7 @@ const SideMenu = () => {
      the theme's sidebar colour: --pupu-sidebar-glass is solved for that
      (theme_semantic.calibratedGlass). */
   const resizingAgentsSidebar = inAgents && sideMenuResizing;
-  const sidebarFallback = isDark ? "#252527" : "#ebebee";
+  const sidebarFallback = isDark ? "#050505" : "#e5e6ea";
   const sideMenuBackgroundColor = resizingAgentsSidebar
     ? `var(--pupu-sidebar, ${sidebarFallback})`
     : `var(--pupu-sidebar-glass, ${sidebarFallback})`;
@@ -957,6 +959,67 @@ const SideMenu = () => {
     openRoom(hit.room_id);
   }, []);
 
+  const trail = titleBarTrail(reserveDarwinTrafficLights, inTeams && !!activeRoom);
+  const breadcrumb = (
+    <SideMenuBreadcrumb
+      isDark={isDark}
+      crumbs={
+        inAgents
+          ? [
+              { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+              /* Three levels, like Teams: Home › Agent Builder › the open
+                 Agent or Workflow (and any graph drilled into after it). */
+              {
+                key: "agents",
+                icon: "bot",
+                label: t("side_menu.agents"),
+                /* Back to the Agent Builder's home page (#484). */
+                onClick: agentsDrillTrail ? requestAgentsHome : undefined,
+              },
+              ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
+            ]
+          : inStore
+            ? [
+                { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                ...storeBreadcrumbCrumbs({ nav: storeNav, t }),
+              ]
+          : inTeams
+            ? [
+                { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
+                /* Teams, then the open room by name, the way the Agent
+                   Builder names the agent it has open; Teams goes back
+                   to Teams' home. */
+                {
+                  key: "teams",
+                  icon: "chat_room",
+                  label: t("side_menu.teams"),
+                  onClick: activeRoom || teamsAgent ? closeRoom : undefined,
+                },
+                ...(activeRoom
+                  ? [
+                      {
+                        key: "room",
+                        icon: "chat_room",
+                        label: activeRoom.name || t("rooms.default_name"),
+                        showLabel: true,
+                      },
+                    ]
+                  : teamsAgent
+                    ? [
+                        {
+                          key: "agent",
+                          icon: "user",
+                          label: teamsAgent.display_name || "",
+                          showLabel: true,
+                        },
+                      ]
+                    : []),
+              ]
+            : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
+      }
+    />
+  );
+
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: Z.APP_CHROME_TOP, pointerEvents: "none" }}>
       <Button
@@ -966,7 +1029,7 @@ const SideMenu = () => {
           position: "absolute",
           top: 25,
           transform: "translate(-50%, -50%)",
-          left: reserveDarwinTrafficLights ? 90 : 14,
+          left: trail.toggleLeft,
           fontSize: 14,
           marginLeft: 12,
           color: onFragment === "main" ? `var(--pupu-text, ${theme?.color || "rgba(255, 255, 255, 0.92)"})` : undefined,
@@ -976,6 +1039,24 @@ const SideMenu = () => {
         }}
         onClick={() => setOnFragment(onFragment === "main" ? "side_menu" : "main")}
       />
+      {/* Keep just one navigation landmark. Its buttons take clicks, leaving
+          the unused title-bar space draggable and the member chip clear. */}
+      {onFragment === "main" && (
+        <div
+          data-placement="title-bar"
+          style={{
+            position: "absolute",
+            top: TOP_BAR_HEIGHT / 2,
+            transform: "translateY(-50%)",
+            left: trail.left,
+            width: trail.width,
+            maxWidth: `calc(100% - ${trail.left + 180}px)`,
+            zIndex: Z.CONTENT_RAISED,
+          }}
+        >
+          {breadcrumb}
+        </div>
+      )}
     <div
       style={{
         transition: sideMenuResizing ? "none" : "width 0.3s ease",
@@ -987,6 +1068,8 @@ const SideMenu = () => {
           ? (inAgents ? agentsSidebarWidthCss(sideMenuWidth) : sideMenuWidthCss(sideMenuWidth))
           : 0,
         backgroundColor: sideMenuBackgroundColor,
+        "--pupu-explorer-selection": "var(--pupu-sidebar-selection, var(--pupu-accent-tint))",
+        "--pupu-explorer-selection-text": "var(--pupu-sidebar-selection-text, var(--pupu-text))",
         backdropFilter: sidebarFilter,
         WebkitBackdropFilter: sidebarFilter,
         ...(!resizingAgentsSidebar && SURFACE_DITHER_STYLE),
@@ -1002,73 +1085,11 @@ const SideMenu = () => {
       {surface.definition}
 
 
-      {/* Two panes side by side, slid as one: the chat list, and the Agents
-          pane it drills into. Like a navigation stack in a sidebar column —
-          "Agents ›" pushes, the breadcrumb's Home pops — so the side menu never shows
-          both and the window's centre follows the pane. */}
-      {/* Always the first line, above the search field: where the side
-          menu is, and the way home. */}
-      {/* Centred between the top row's icons (14px, centred on y=25, so
-          ending at 32) and the search field (y=88): 15px of air each side. */}
-      <div style={{ position: "absolute", top: 47, left: 12, right: 12 }}>
-        <SideMenuBreadcrumb
-          isDark={isDark}
-          crumbs={
-            inAgents
-              ? [
-                  { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                  /* Three levels, like Teams: Home › Agent Builder › the open
-                     Agent or Workflow (and any graph drilled into after it). */
-                  {
-                    key: "agents",
-                    icon: "bot",
-                    label: t("side_menu.agents"),
-                    /* Back to the Agent Builder's home page (#484). */
-                    onClick: agentsDrillTrail ? requestAgentsHome : undefined,
-                  },
-                  ...(agentsDrillTrail ? drillTrailCrumbs(agentsDrillTrail) : []),
-                ]
-              : inStore
-                ? [
-                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                    ...storeBreadcrumbCrumbs({ nav: storeNav, t }),
-                  ]
-              : inTeams
-                ? [
-                    { key: "home", icon: "home_door", label: t("side_menu.home"), onClick: () => switchMode("chat") },
-                    /* Teams, then the open room by name, the way the Agent
-                       Builder names the agent it has open; Teams goes back
-                       to Teams' home. */
-                    {
-                      key: "teams",
-                      icon: "chat_room",
-                      label: t("side_menu.teams"),
-                      onClick: activeRoom || teamsAgent ? closeRoom : undefined,
-                    },
-                    ...(activeRoom
-                      ? [
-                          {
-                            key: "room",
-                            icon: "chat_room",
-                            label: activeRoom.name || t("rooms.default_name"),
-                            showLabel: true,
-                          },
-                        ]
-                      : teamsAgent
-                        ? [
-                            {
-                              key: "agent",
-                              icon: "user",
-                              label: teamsAgent.display_name || "",
-                              showLabel: true,
-                            },
-                          ]
-                        : []),
-                  ]
-                : [{ key: "home", icon: "home_door", label: t("side_menu.home") }]
-          }
-        />
-      </div>
+      {onFragment === "side_menu" && (
+        <div data-placement="sidebar" style={{ position: "absolute", top: 47, left: PANE_PADDING_X, right: PANE_PADDING_X }}>
+          {breadcrumb}
+        </div>
+      )}
 
       {/* The search field stays put like the breadcrumb above it; only what
           is under it slides. It searches whichever pane is showing, and
@@ -1077,7 +1098,16 @@ const SideMenu = () => {
         data-testid="side-menu-search"
         /* Same edges as the pane's rows below it (#484): its right edge
            stops where theirs do, clear of the scrollbar's column. */
-        style={{ position: "absolute", top: 86, left: PANE_PADDING_X, right: PANE_PADDING_RIGHT, display: "block" }}
+        style={{
+          position: "absolute",
+          top: 86,
+          left: PANE_PADDING_X,
+          right: PANE_PADDING_RIGHT,
+          display: "block",
+          "--pupu-overlay-hover": "var(--pupu-sidebar-search, var(--pupu-surface))",
+          "--pupu-overlay-active": "color-mix(in srgb, var(--pupu-overlay-hover), var(--pupu-accent) 12%)",
+          "--pupu-text-faint": "var(--pupu-text-muted)",
+        }}
       >
         <Input
           prefix_icon="search"
@@ -1114,15 +1144,7 @@ const SideMenu = () => {
             boxSizing: "border-box",
             borderRadius: SIDE_MENU_ROW_RADIUS,
             WebkitAppRegion: "no-drag",
-            color: theme?.color || (isDark ? "#CCC" : "#222"),
-            outline: {
-              onFocus: isDark
-                ? "1px solid rgba(255,255,255,0.18)"
-                : "1px solid rgba(0,0,0,0.18)",
-              onBlur: isDark
-                ? "1px solid rgba(255,255,255,0.06)"
-                : "1px solid rgba(0,0,0,0.08)",
-            },
+            color: "var(--pupu-text)",
             boxShadow: "none",
           }}
         />

@@ -254,38 +254,34 @@ export const tokenTreeDepth = (key, tree = SEMANTIC_TOKEN_TREE) => {
   return depth;
 };
 
-/* Default palette (#484): Apple-style system colours. A cool light grey
-   ground with white surfaces, a darker grey sidebar, near-black labels and a
-   secondary label that still reads at 4.5:1; dark mode lifts the ground off
-   pure black so the sidebar and surfaces separate from it. The previous
-   default (green accent, #121212 dark ground) lives on as the "classic"
-   preset. */
+/* Silver and Onyx separate the sidebar, workspace and cards by fill. */
 export const SEMANTIC_DEFAULTS = {
   light_mode: {
-    accent: "#007aff",
-    background: "#f5f5f7",
-    sidebar: "#ebebee",
+    accent: "#383e92",
+    background: "#f2f3f6",
+    sidebar: "#e5e6ea",
     surface: "#ffffff",
-    text: "#1d1d1f",
-    textMuted: "#6e6e73",
-    border: "#d2d2d7",
-    success: "#248a3d",
-    warning: "#c93400",
-    danger: "#d70015",
-    info: "#0066cc",
+    text: "#12131a",
+    textMuted: "#525564",
+    /* At the standard 90% strength a rule on white reads as #dcdee5. */
+    border: "#d8dae2",
+    success: "#0a633d",
+    warning: "#854300",
+    danger: "#a12730",
+    info: "#174999",
   },
   dark_mode: {
-    accent: "#0a84ff",
-    background: "#1c1c1e",
-    sidebar: "#252527",
-    surface: "#2c2c2e",
-    text: "#f5f5f7",
-    textMuted: "#98989d",
-    border: "#38383a",
-    success: "#30d158",
-    warning: "#ff9f0a",
-    danger: "#ff453a",
-    info: "#409cff",
+    accent: "#92b9ff",
+    background: "#0b0b0c",
+    sidebar: "#050505",
+    surface: "#19191b",
+    text: "#f4f4f6",
+    textMuted: "#ababb3",
+    border: "#252528",
+    success: "#68d49d",
+    warning: "#f1bb69",
+    danger: "#ff918c",
+    info: "#92b9ff",
   },
 };
 
@@ -322,23 +318,22 @@ const CLASSIC_PALETTE = {
 /* #484: the default preset's label ladder sits higher than the rung
    defaults. On the old ladder faint text was 35% ink, and the places that
    faded it again with an opacity of their own (a trace step's detail panel)
-   landed near 20%, which the owner could not read. Faint now clears 4.5:1
-   on the default grounds; secondary and disabled move up with it. Cards get
-   a hairline, since a white card on #f5f5f7 barely separates by fill alone. */
+   landed near 20%, which the owner could not read. Keep the stronger ladder
+   for Silver and Onyx. */
 const DEFAULT_PRESET_DETAILS = {
   light_mode: {
     textStrongAlpha: 0.9,
     textSecondaryAlpha: 0.78,
     textFaintAlpha: 0.6,
     textDisabledAlpha: 0.3,
-    cardBorder: "rgba(0,0,0,0.08)",
+    cardBorder: "transparent",
   },
   dark_mode: {
     textStrongAlpha: 0.94,
     textSecondaryAlpha: 0.8,
     textFaintAlpha: 0.6,
     textDisabledAlpha: 0.32,
-    cardBorder: "rgba(255,255,255,0.08)",
+    cardBorder: "transparent",
   },
 };
 

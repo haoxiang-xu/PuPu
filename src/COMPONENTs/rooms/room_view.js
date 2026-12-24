@@ -5,6 +5,7 @@ import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import Button from "../../BUILTIN_COMPONENTs/input/button";
 import ChatInput from "../chat-input/chat_input";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { titleBarTrail } from "../../BUILTIN_COMPONENTs/electron/title_bar_trail";
 import { TOP_BAR_HEIGHT } from "../../BUILTIN_COMPONENTs/electron/title_bar";
 import usePresentationPlatform from "../../BUILTIN_COMPONENTs/mini_react/use_presentation_platform";
 import useWindowFullscreen from "../../BUILTIN_COMPONENTs/mini_react/use_window_fullscreen";
@@ -919,12 +920,6 @@ const EmptyRoom = ({ onInvite }) => {
   );
 };
 
-/* Where the chip starts when the side menu is closed: clear of the title
-   bar's side-menu button, which sits at the left edge, or after the macOS
-   traffic lights (the title bar's own 90 / 14 plus its 12px margin). */
-const TITLE_BAR_BUTTON_CENTER = (clearsTrafficLights) => (clearsTrafficLights ? 90 : 14) + 12;
-const TITLE_BAR_BUTTON_HALF = 15;
-const CHIP_GAP = 12;
 /* The app's content box starts 4px in from the window (container.js). */
 const CONTENT_INSET = 4;
 
@@ -955,11 +950,10 @@ const RoomMembersChip = ({
   if (typeof document === "undefined") return null;
   const others = members.filter((m) => m.role !== "owner");
   const onlineCount = others.filter(isOnline).length;
-  const closedLeft =
-    TITLE_BAR_BUTTON_CENTER(isDarwin && !isFullScreen) + TITLE_BAR_BUTTON_HALF + CHIP_GAP;
+  const { membersLeft } = titleBarTrail(isDarwin && !isFullScreen, true);
   const left = sideMenuOpen
     ? `calc(${sideMenuWidthCss(sideMenuWidth)} + ${CONTENT_INSET + 16}px)`
-    : `${closedLeft}px`;
+    : `${membersLeft}px`;
   return createPortal(
     <button
       type="button"

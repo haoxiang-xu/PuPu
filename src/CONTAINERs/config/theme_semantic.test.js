@@ -49,11 +49,30 @@ describe("resolveSemanticPalette", () => {
   });
   test("unknown preset falls back to defaults", () => {
     const p = resolveSemanticPalette("light_mode", { preset: "nope" });
-    expect(p.accent).toBe("#007aff");
+    expect(p.accent).toBe("#383e92");
   });
 });
 
 describe("semanticCssVars", () => {
+  test.each([
+    ["dark_mode", "#232326", "#39393f", "#202b40", "#d9e7ff", "#18181b"],
+    ["light_mode", "#d3d5dd", "#ffffff", "#262933", "#ffffff", "#f9fafc"],
+  ])("%s sets the sidebar tiers and releases them during a custom preview", (mode, base, current, selection, ink, search) => {
+    const el = document.createElement("div");
+    const palette = resolveSemanticPalette(mode);
+    applySemanticCssVars(palette, el);
+    const css = (key) => el.style.getPropertyValue("--pupu-" + key);
+    expect(css("crumb")).toBe(base);
+    expect(css("crumb-current")).toBe(current);
+    expect(css("sidebar-selection")).toBe(selection);
+    expect(css("sidebar-selection-text")).toBe(ink);
+    expect(css("sidebar-search")).toBe(search);
+    applySemanticCssVars({ ...palette, sidebar: "#554433" }, el);
+    expect(css("crumb")).toBe("");
+    expect(css("sidebar-selection")).toBe("");
+    expect(css("sidebar-selection-text")).toBe("");
+    expect(css("sidebar-search")).toBe("");
+  });
   test("maps each token to hex var + rgb var", () => {
     const vars = semanticCssVars({ accent: "#65c466" });
     expect(vars["--pupu-accent"]).toBe("#65c466");
@@ -326,17 +345,17 @@ describe("resolveSemanticPalette auto-derivation", () => {
       custom: { dark_mode: { background: "#202028" } },
     });
     // derived, not the static defaults
-    expect(p.surface).not.toBe("#2c2c2e");
-    expect(p.sidebar).not.toBe("#252527");
+    expect(p.surface).not.toBe("#19191b");
+    expect(p.sidebar).not.toBe("#050505");
     // surface sits above (lighter than) base in dark mode
     expect(p.surface).not.toBe(p.background);
   });
 
   test("default base reproduces default tiers (zero regression)", () => {
     const p = resolveSemanticPalette("dark_mode", { preset: "default", custom: {} });
-    expect(p.background).toBe("#1c1c1e");
-    expect(p.surface).toBe("#2c2c2e");
-    expect(p.sidebar).toBe("#252527");
+    expect(p.background).toBe("#0b0b0c");
+    expect(p.surface).toBe("#19191b");
+    expect(p.sidebar).toBe("#050505");
   });
 
   test("explicit override wins over derivation", () => {
@@ -381,10 +400,10 @@ describe("applySemanticPaletteToTheme deep background family (phase 3)", () => {
   test("dark mode maps deep sinks to surface tier", () => {
     const palette = resolveSemanticPalette("dark_mode", {});
     const out = applySemanticPaletteToTheme(BASE, palette, "dark_mode");
-    expect(out.code.backgroundColor).toBe("#2c2c2e");
-    expect(out.markdown.pre.backgroundColor).toBe("#2c2c2e");
-    expect(out.markdown.table.headerBackground).toBe("#2c2c2e");
-    expect(out.textfield.backgroundColor).toBe("rgba(44,44,46, 0.95)");
+    expect(out.code.backgroundColor).toBe("#19191b");
+    expect(out.markdown.pre.backgroundColor).toBe("#19191b");
+    expect(out.markdown.table.headerBackground).toBe("#19191b");
+    expect(out.textfield.backgroundColor).toBe("rgba(25,25,27, 0.95)");
     // non-color keys preserved
     expect(out.code.fontSize).toBe(12);
     expect(out.markdown.pre.padding).toBe(10);
@@ -545,6 +564,8 @@ describe("taxonomy v2 — emitted variable set (whitelist increment lock)", () =
       "--pupu-chip-border", "--pupu-menu-border", "--pupu-card-border",
       /* The see-through side menus, solved to land on --pupu-sidebar. */
       "--pupu-sidebar-glass",
+      "--pupu-crumb", "--pupu-crumb-hover", "--pupu-crumb-current",
+      "--pupu-sidebar-selection", "--pupu-sidebar-selection-text", "--pupu-sidebar-search",
     );
     for (const hue of ["accent", "success", "warning", "danger", "info"]) {
       expected.push(

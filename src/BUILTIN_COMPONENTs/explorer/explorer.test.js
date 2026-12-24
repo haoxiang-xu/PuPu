@@ -324,6 +324,24 @@ describe("Explorer", () => {
     expect(screen.queryByTestId("explorer-scope-indicator")).toBeNull();
   });
 
+  test("selection changes the row ink for the label and time without increasing weight", () => {
+    renderExplorer({
+      active_node_id: "current",
+      root: ["current", "other"],
+      data: {
+        current: { label: "Current", type: "file", postfix: "2m" },
+        other: { label: "Other", type: "file" },
+      },
+    });
+    const current = screen.getByText("Current");
+    const other = screen.getByText("Other");
+    expect(current.style.fontWeight).toBe(other.style.fontWeight);
+    expect(current.parentElement.style.fontWeight).toBe(other.parentElement.style.fontWeight);
+    expect(current.parentElement).toContainElement(screen.getByText("2m"));
+    expect(current.parentElement.style.getPropertyValue("--pupu-explorer-row-ink")).toBe("var(--pupu-explorer-selection-text)");
+    expect(other.parentElement.style.getPropertyValue("--pupu-explorer-row-ink")).toBe("");
+  });
+
   test("selection-less usage: no active_node_id renders rows without crashing or highlighting", () => {
     expect(() =>
       renderExplorer({

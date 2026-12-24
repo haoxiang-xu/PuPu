@@ -108,6 +108,30 @@ describe("sidebar toggle accessibility", () => {
     window.osInfo = originalOsInfo;
   });
 
+  test("one trail moves between the title bar and the sidebar without losing the current page", () => {
+    render(<SidebarControls />);
+    const assertPath = (placement) => {
+      expect(screen.getAllByTestId("side-menu-breadcrumb")).toHaveLength(1);
+      const path = screen.getByTestId("side-menu-breadcrumb");
+      expect(path.parentElement).toHaveAttribute("data-placement", placement);
+      expect(within(path).getByTestId("side-menu-crumb-home")).toHaveAttribute("aria-current", "page");
+    };
+    assertPath("title-bar");
+    fireEvent.click(screen.getByLabelText("Open sidebar"));
+    assertPath("sidebar");
+    fireEvent.click(screen.getByLabelText("Close sidebar"));
+    assertPath("title-bar");
+  });
+
+  test("the collapsed Agent Builder still has a working route home", () => {
+    const setAppMode = jest.fn();
+    renderSideMenu({ onFragment: "main", appMode: "agents", setAppMode });
+    expect(screen.getByTestId("side-menu-breadcrumb").parentElement).toHaveAttribute("data-placement", "title-bar");
+    expect(screen.getByTestId("side-menu-crumb-agents")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByTestId("side-menu-crumb-home"));
+    expect(setAppMode).toHaveBeenCalledWith("chat");
+  });
+
   test.each(["electron", "web"])("%s retains one focused toggle across both states", (mode) => {
     if (mode === "electron") {
       window.runtime = { isElectron: true, platform: "linux" };

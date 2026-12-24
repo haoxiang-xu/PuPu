@@ -69,7 +69,7 @@ test("like a button: no block at rest, it shows on hover and goes on leave; wher
   expect(screen.queryByTestId("side-menu-crumb-agents-shape")).toBeNull();
 });
 
-test("every crumb sits on a resting block; where you are on the fainter one", () => {
+test("the current page has the stronger block and a visible label", () => {
   render(
     <SideMenuBreadcrumb
       isDark
@@ -81,8 +81,9 @@ test("every crumb sits on a resting block; where you are on the fainter one", ()
   );
   const fill = (key) =>
     screen.getByTestId(`side-menu-crumb-${key}-rest`).querySelector("path").getAttribute("fill");
-  expect(fill("home")).toBe("rgba(255,255,255,0.08)");
-  expect(fill("agents")).toBe("rgba(255,255,255,0.035)");
+  expect(fill("home")).toContain("var(--pupu-crumb,");
+  expect(fill("agents")).toContain("var(--pupu-crumb-current,");
+  expect(screen.getByTestId("side-menu-crumb-agents-label")).toHaveTextContent("Agents");
 });
 
 describe("a crumb joining or leaving the trail", () => {
@@ -118,6 +119,7 @@ describe("a crumb joining or leaving the trail", () => {
     rerender(<SideMenuBreadcrumb crumbs={[home]} />);
     const slot = screen.getByTestId("side-menu-crumb-agents-slot");
     expect(slot.dataset.phase).toBe("exit");
+    expect(slot.style.pointerEvents).toBe("none");
     expect(slot.style.opacity).toBe("0");
     expect(slot).toHaveAttribute("aria-hidden", "true");
     act(() => {
@@ -130,20 +132,24 @@ describe("a crumb joining or leaving the trail", () => {
   test("the crumb before grows its point out of its square end, and squares off again", () => {
     const { rerender } = render(<SideMenuBreadcrumb crumbs={[home]} />);
     const homeButton = screen.getByTestId("side-menu-crumb-home");
-    const square = homeButton.style.width;
+    expect(homeButton).toHaveTextContent("Home");
+    /* Home sheds its label when it becomes a parent. Track just the
+       point's padding, independent of that content change. */
+    const square = homeButton.style.paddingRight;
     rerender(<SideMenuBreadcrumb crumbs={[home, agents]} />);
+    expect(homeButton).not.toHaveTextContent("Home");
     expect(homeButton.dataset.point).toBe("true");
     /* not there yet: it grows over a few frames */
-    expect(homeButton.style.width).toBe(square);
+    expect(homeButton.style.paddingRight).toBe(square);
     act(() => {
       jest.advanceTimersByTime(100);
     });
-    const mid = parseFloat(homeButton.style.width);
+    const mid = parseFloat(homeButton.style.paddingRight);
     expect(mid).toBeGreaterThan(parseFloat(square));
     act(() => {
       jest.advanceTimersByTime(400);
     });
-    const full = parseFloat(homeButton.style.width);
+    const full = parseFloat(homeButton.style.paddingRight);
     expect(full).toBeGreaterThan(mid);
     /* and back, together with the leaving crumb */
     rerender(<SideMenuBreadcrumb crumbs={[home]} />);
@@ -151,7 +157,7 @@ describe("a crumb joining or leaving the trail", () => {
     act(() => {
       jest.advanceTimersByTime(500);
     });
-    expect(homeButton.style.width).toBe(square);
+    expect(homeButton.style.paddingRight).toBe(square);
   });
 
   test("a fresh array with the same crumbs changes nothing", () => {
@@ -192,6 +198,8 @@ describe("the Agents editor's drill path, after Agents", () => {
     expect(screen.getByTestId("side-menu-crumb-drill-0-avatar")).toHaveAttribute("data-agent-variant", "glyph");
     expect(screen.getByTestId("side-menu-crumb-drill-0-label")).toHaveTextContent("Reviewer");
     const label = screen.getByTestId("side-menu-crumb-drill-1-label");
+    expect(label.style.fontWeight).toBe(screen.getByTestId("side-menu-crumb-drill-0-label").style.fontWeight);
+    expect(label.style.fontWeight).toBe(document.querySelector("[data-crumb-ruler]").style.fontWeight);
     expect(label).toHaveTextContent("A very long subagent name that will not fit");
     /* A long name ends in an ellipsis rather than pushing the trail out. */
     expect(label.style.textOverflow).toBe("ellipsis");
@@ -202,12 +210,84 @@ describe("the Agents editor's drill path, after Agents", () => {
     expect(here).toHaveAttribute("aria-current", "page");
     expect(here).toHaveAttribute("aria-disabled", "true");
   });
+});
 
-  test("the trail scrolls sideways, with no scrollbar, when it is wider than the menu", () => {
-    render(<SideMenuBreadcrumb crumbs={[home, agents]} />);
-    const nav = screen.getByTestId("side-menu-breadcrumb");
-    expect(nav.style.overflowX).toBe("auto");
-    expect(nav.style.scrollbarWidth).toBe("none");
+describe("a trail fitted to the available space", () => {
+  const original = global.ResizeObserver;
+  let width;
+  let resize;
+  beforeEach(() => {
+    width = 640;
+    const rect = HTMLElement.prototype.getBoundingClientRect;
+    jest.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function () {
+      if (this.tagName === "NAV") return { width };
+      if (this.hasAttribute("data-crumb-ruler")) return { width: this.textContent.length * 7 };
+      return rect.call(this);
+    });
+    global.ResizeObserver = class {
+      constructor(fn) { this.fn = fn; }
+      observe(node) { if (node.tagName === "NAV") resize = this.fn; }
+      disconnect() {}
+    };
+  });
+  afterEach(() => {
+    global.ResizeObserver = original;
+    jest.restoreAllMocks();
+  });
+  const makeTrail = () => ["Home", "Agent Builder", "Review", "Editor", "Child", "Leaf"].map(
+    (label, i) => ({ key: i === 0 ? "home" : String(i), label, icon: "bot", onClick: jest.fn() }),
+  );
+  const setWidth = (next) => act(() => { width = next; resize(); });
+
+  test("fold middle links first, then shorten the app, then fold it too", () => {
+    const trail = makeTrail();
+    render(<SideMenuBreadcrumb crumbs={trail} />);
+    expect(screen.getByTestId("side-menu-crumb-1-label")).toHaveTextContent("Agent Builder");
+    setWidth(345);
+    const nav = screen.getByRole("navigation");
+    expect(nav.style.webkitAppRegion).toBeFalsy();
+    expect(screen.getByTestId("side-menu-crumb-home-slot").style.pointerEvents).toBe("auto");
+    expect(nav).toHaveTextContent("Agent Builder");
+    expect(nav).toHaveTextContent("Child");
+    expect(nav).not.toHaveTextContent("Review");
+    setWidth(255);
+    expect(nav).toHaveTextContent("Child");
+    setWidth(180);
+    expect(screen.getByTestId("side-menu-crumb-1")).toHaveAccessibleName("Agent Builder");
+    expect(nav).not.toHaveTextContent("Agent Builder");
+    setWidth(144);
+    expect(nav).toHaveTextContent("Leaf");
+    expect(screen.getByTestId("side-menu-crumb-home")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(screen.getByRole("menu")).toHaveTextContent("Agent Builder");
+    setWidth(640);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(nav).toHaveTextContent("Editor");
+  });
+
+  test("portal keeps the original actions, keyboard focus and outside dismissal", () => {
+    width = 180;
+    const trail = makeTrail();
+    render(<SideMenuBreadcrumb crumbs={trail} />);
+    const trigger = screen.getByRole("button", { expanded: false });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("navigation")).not.toContainElement(screen.getByRole("menu"));
+    expect(screen.getByRole("menuitem", { name: "Review" })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Review" }), { key: "ArrowUp" });
+    expect(screen.getByRole("menuitem", { name: "Child" })).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Child" }), { key: "ArrowDown" });
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Review" }), { key: "Enter" });
+    expect(trail[2].onClick).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Review" }), { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Editor" }));
+    expect(trail[3].onClick).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -31,31 +31,11 @@ import { PILL, RoomAvatar, agentReach, isListening, platformLabel } from "./room
 
 const RELATIVE_REFRESH_MS = 60 * 1000;
 
-/* Tile fills. "Lit" is a solid card; "rest" a translucent step off the
-   page, as Home draws an accessory that is off. Both stay inside the shared
-   DETAIL_RADIUS tier the store and Agent Builder cards use. */
-const tileFill = (isDark, lit) =>
-  lit
-    ? isDark
-      ? "rgba(255,255,255,0.16)"
-      : "#ffffff"
-    : isDark
-      ? "rgba(255,255,255,0.045)"
-      : "rgba(120,120,128,0.09)";
-const tileHover = (isDark, lit) =>
-  lit
-    ? isDark
-      ? "rgba(255,255,255,0.2)"
-      : "rgba(255,255,255,0.72)"
-    : isDark
-      ? "rgba(255,255,255,0.085)"
-      : "rgba(120,120,128,0.14)";
-const tileShadow = (isDark, lit) =>
-  lit && !isDark
-    ? "0 0 0 1px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.05), 0 6px 18px rgba(0,0,0,0.05)"
-    : isDark
-      ? "inset 0 0 0 1px rgba(255,255,255,0.06)"
-      : "none";
+/* Let the page show through quiet cards. A lit card takes the full
+   surface colour, with the same hierarchy in light and dark mode. */
+const tileFill = (lit) => lit
+  ? "var(--pupu-surface)"
+  : "color-mix(in srgb, var(--pupu-surface) 46%, var(--pupu-background))";
 
 /* An agent account as the face its rows draw: reachable when any of its
    seats is, the reading the side menu and its page make. */
@@ -98,10 +78,13 @@ const Tile = ({ testId, lit = false, isDark, onOpen, style, children }) => {
         minWidth: 0,
         boxSizing: "border-box",
         borderRadius: DETAIL_RADIUS,
-        background: hover ? tileHover(isDark, lit) : tileFill(isDark, lit),
-        boxShadow: tileShadow(isDark, lit),
+        "--tile-fill": tileFill(lit),
+        background: hover
+          ? `color-mix(in srgb, var(--tile-fill), var(--pupu-accent) ${isDark ? 9 : 6}%)`
+          : "var(--tile-fill)",
+        boxShadow: "none",
         cursor: "pointer",
-        outline: "none",
+        outlineOffset: 2,
         transition: "background 0.15s ease",
         ...style,
       }}
@@ -210,9 +193,9 @@ const RoomTile = ({ room, members, marked, now, isDark, t, onOpen }) => {
           <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, letterSpacing: -0.1, ...oneLine }}>
             {room.name || t("rooms.default_name")}
           </span>
-          {age && <span style={{ fontSize: 12.5, color: storeSecondary(isDark), flexShrink: 0 }}>{age}</span>}
+          {age && <span style={{ fontSize: 12.5, color: `var(--pupu-text-muted, ${storeSecondary(isDark)})`, flexShrink: 0 }}>{age}</span>}
         </div>
-        <div style={{ fontSize: 13, color: storeSecondary(isDark), marginTop: 2, ...oneLine }}>
+        <div style={{ fontSize: 13, color: `var(--pupu-text-muted, ${storeSecondary(isDark)})`, marginTop: 2, ...oneLine }}>
           {names || t("teams.home.only_you")}
         </div>
       </div>
@@ -236,7 +219,7 @@ const AgentTile = ({ agent, isDark, t, onOpen }) => {
       <RoomAvatar member={face} size={36} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontSize: 14.5, fontWeight: 600, ...oneLine }}>{face.display_name}</div>
-        <div style={{ fontSize: 12.5, color: storeSecondary(isDark), marginTop: 1, ...oneLine }}>{status}</div>
+        <div style={{ fontSize: 12.5, color: `var(--pupu-text-muted, ${storeSecondary(isDark)})`, marginTop: 1, ...oneLine }}>{status}</div>
       </div>
     </Tile>
   );
@@ -259,7 +242,7 @@ const Grid = ({ testId, min, gap = 12, children }) => (
 /* A shelf with nothing on it yet: one quiet line, the shelf's action above
    it does the rest. */
 const EmptyShelf = ({ isDark, children }) => (
-  <div style={{ fontSize: 14, color: storeSecondary(isDark), padding: "6px 0 2px" }}>{children}</div>
+  <div style={{ fontSize: 14, color: `var(--pupu-text-muted, ${storeSecondary(isDark)})`, padding: "6px 0 2px" }}>{children}</div>
 );
 
 export default function TeamsHome({

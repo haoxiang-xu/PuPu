@@ -39,7 +39,7 @@ export const RenameRow = ({
         gap: 4,
         fontSize: 13,
         fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
-        color: isDark ? "#CCC" : "#222",
+        color: "var(--pupu-explorer-row-ink, var(--pupu-text))",
       }}
     >
       <span style={{ width: 18, height: 18, flexShrink: 0 }} />
@@ -55,6 +55,7 @@ export const RenameRow = ({
         >
           <Icon
             src={node.prefix_icon}
+            color="currentColor"
             style={{ width: ICON_SIZE, height: ICON_SIZE }}
           />
         </span>
@@ -83,7 +84,7 @@ export const RenameRow = ({
             isDark ? "rgba(255,255,255,0.35)" : "rgba(0,0,0,0.25)"
           }`,
           outline: "none",
-          color: isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.85)",
+          color: "inherit",
           fontSize: 13,
           fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
           padding: "2px 4px",
@@ -101,7 +102,7 @@ export const RenameRow = ({
           background: "none",
           border: "none",
           cursor: "pointer",
-          color: isDark ? "rgba(255,255,255,0.55)" : "rgba(0,0,0,0.45)",
+          color: "var(--pupu-explorer-row-ink, var(--pupu-text-muted))",
           padding: "2px",
           flexShrink: 0,
           display: "flex",
@@ -109,7 +110,7 @@ export const RenameRow = ({
           borderRadius: 3,
         }}
       >
-        <Icon src="check" style={{ width: 13, height: 13 }} />
+        <Icon src="check" color="currentColor" style={{ width: 13, height: 13 }} />
       </button>
     </div>
   );

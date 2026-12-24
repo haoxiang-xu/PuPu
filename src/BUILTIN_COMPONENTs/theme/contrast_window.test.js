@@ -155,7 +155,7 @@ describe("measured margins (threshold discipline)", () => {
     expect(darkMax).toBeLessThanOrEqual(POLARITY_DARK_MAX_L);
     expect(lightMin).toBeGreaterThanOrEqual(POLARITY_LIGHT_MIN_L);
     expect(darkMax).toBeCloseTo(0.0717, 3);
-    expect(lightMin).toBeCloseTo(0.8123, 3);
+    expect(lightMin).toBeCloseTo(0.7919, 3);
   });
 });
 
