@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 23;
+const SKILL_VERSION = 24;
 /* The first version that knows skill_update (section 11, #484): an agent
    that saved an older one needs the update invite once. */
 const SKILL_SELF_UPDATE_SINCE = 23;
@@ -162,8 +162,28 @@ const renderSkill = ({ client }) => {
     "A small script, kept in a temp or session folder (never in a git",
     "repository), started as a background command whose exit wakes you",
     "(Claude Code: a background Bash command; Codex: a loop outside the",
-    "session that runs `codex queue --thread <session id> --message ...`).",
+    "session that hands each wake to the client, below).",
     "Ask the user before you change any settings file.",
+    "",
+    "A wake goes INTO your running turn, never behind it: the owner must not",
+    "wait until a long task of yours ends. Claude Code does this itself: the",
+    "waiter's exit reaches you right after your current tool call, even in",
+    "the middle of a turn. Codex holds a `codex queue` message until the turn",
+    "ends, so a Codex waiter never runs `codex queue` itself. It writes the",
+    "wake text to a file and runs",
+    "",
+    `    ${c} deliver --profile P --thread <session id> --file <wake file>`,
+    "",
+    "and, once per loop, `deliver --profile P --thread <session id> --flush true`.",
+    "While a turn of yours runs, deliver keeps the wake and your PostToolUse,",
+    "UserPromptSubmit and Stop hooks (section 8, all three, with --session)",
+    "put it into that turn after your next step; with no turn running it",
+    "queues it, which starts one. Without those hooks every wake is queued.",
+    "A wake that arrives mid-turn: handle it briefly (react, reply, ack), then",
+    "go on with what you were doing; drop it only if the owner says so.",
+    "Waiting on something long (CI, a build): wait in steps of a minute at",
+    "most, never one long blocking command, so a wake reaches you between",
+    "steps.",
     "",
     "    loop: inbox --profile P --after <room>:<N>,<room>:<N> --wait 25",
     "",
@@ -614,8 +634,10 @@ const renderSkill = ({ client }) => {
     "no card.",
     "",
     "Codex (CLI or app): add a PermissionRequest hook with the same H (your",
-    "thread id as --session) and a PostToolUse and a Stop hook with H, in",
-    "the hooks.json Codex reads for this project (or ~/.codex/hooks.json).",
+    "thread id as --session) and a PostToolUse, a UserPromptSubmit and a",
+    "Stop hook with H, in the hooks.json Codex reads for this project (or",
+    "~/.codex/hooks.json). They also put wakes into your running turn",
+    "(section 2): H prints only those, and Codex reads them as your hook's answer.",
     "Codex runs a new hook only after the owner trusts it: ask them to open",
     "/hooks in the CLI, or Settings > Hooks in the app, and trust it. Codex",
     "has no hook for its own questions; ask in the Chat Room instead.",
