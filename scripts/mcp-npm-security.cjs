@@ -12,6 +12,7 @@ const SECURITY_PACKAGES = [
   { key: "minimatch", name: "minimatch", base: "10.2.5" },
   { key: "undici", name: "undici", base: "6.29.0" },
   { key: "path_scurry", name: "path-scurry", base: "2.0.2" },
+  { key: "postcss_selector_parser", name: "postcss-selector-parser", base: "7.1.6" },
   { key: "nonrecursive_glob_match", name: "@isaacs/nonrecursive-glob-match" },
 ];
 
@@ -24,7 +25,17 @@ const BASE_FILES = {
   "node_modules/pacote/lib/fetcher.js": "97dbf9a402ad3329c517aa35928da4c115a2e3a77b51f513729a8e253ee1144a",
   "node_modules/node-gyp/lib/install.js": "f0a0017fec48692a8eb8922b6eaff8d12f4a4eb1af4e42f23efa3e8797dff2c3",
   "node_modules/@npmcli/run-script/lib/make-spawn-args.js": "d1647624f0ce227e5cff1c4570f3e754e0eaaf08041db354102ec2bdbbd721df",
+  "node_modules/init-package-json/lib/init-package-json.js": "26c355f6c3b4fd938e470bf72f88a757d5c04a1f14ecfe7fcdc2fb1dd644ddb1",
 };
+
+// promzard (only used by the classic `npm init` questionnaire) has an
+// unpatched code-injection advisory (GHSA-fc4x-77cm-c82f, <=4.0.0, no fixed
+// release). MCP servers never run `npm init`, so the package is removed and
+// its single caller fails closed instead of loading it.
+const REMOVED_PACKAGES = [{ name: "promzard", version: "3.0.1", dependent: "init-package-json" }];
+const PROMZARD_STUB = "const promzard = async () => {\n" +
+  "  throw Object.assign(new Error('npm init questionnaire is not available in the PuPu MCP runtime'), { code: 'EPUPUNOINIT' })\n" +
+  "}\n";
 const digest = (bytes) => crypto.createHash("sha256").update(bytes).digest("hex");
 
 function replaceOne(text, before, after) {
@@ -164,6 +175,23 @@ async function adaptNpmToTar8(npmRoot) {
     replaceOne(text, "  const spawnOpts = {",
       "  const security = require('../../../../pupu/crypto-guard.cjs')\n" +
       "  spawnEnv.NODE_OPTIONS = security.nodeOptions(spawnEnv.NODE_OPTIONS)\n\n  const spawnOpts = {"));
+  await edit("node_modules/init-package-json/lib/init-package-json.js", (text) =>
+    replaceOne(text, "const promzard = require('promzard')\n", PROMZARD_STUB));
+  for (const item of REMOVED_PACKAGES) {
+    const root = path.join(npmRoot, "node_modules", item.name);
+    const metadata = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+    if (metadata.name !== item.name || metadata.version !== item.version) throw new Error("Unexpected npm package to remove: " + item.name);
+    const dependentFile = path.join(npmRoot, "node_modules", item.dependent, "package.json");
+    const dependentBefore = await fs.readFile(dependentFile);
+    const dependent = JSON.parse(dependentBefore.toString("utf8"));
+    if (!dependent.dependencies || !Object.hasOwn(dependent.dependencies, item.name)) throw new Error("Unexpected npm dependent of " + item.name);
+    delete dependent.dependencies[item.name];
+    const dependentAfter = JSON.stringify(dependent, null, 2) + "\n";
+    await fs.writeFile(dependentFile, dependentAfter);
+    changes.push({ path: path.posix.join("node_modules", item.dependent, "package.json"), before_sha256: digest(dependentBefore), after_sha256: digest(dependentAfter) });
+    await fs.rm(root, { recursive: true });
+    changes.push({ path: path.posix.join("node_modules", item.name), removed: item.version });
+  }
   return changes;
 }
 
@@ -185,4 +213,4 @@ async function updateDependencySelectors(npmRoot, versions, files) {
   }
 }
 
-module.exports = { NODE_SECURITY_POLICY, SECURITY_PACKAGES, adaptNpmToTar8, updateDependencySelectors };
+module.exports = { NODE_SECURITY_POLICY, REMOVED_PACKAGES, SECURITY_PACKAGES, adaptNpmToTar8, updateDependencySelectors };
