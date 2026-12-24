@@ -11,6 +11,10 @@ import { answeredMentionsFromEvents, claimsFromEvents } from "./room_transcript"
 export const EVENT_POLL_MS = 1500;
 export const MEMBER_POLL_MS = 5000;
 const MAX_PAGES_PER_TICK = 20;
+/* Opening a room reads its whole log before the transcript shows it
+   (#655): a long room drawn a few pages a tick showed its bottom over and
+   over as each tick landed (400, 800, 1200, then 1500 messages). Later
+   ticks only read what is new, a few pages at most. */
 
 const MEMBER_EVENT_TYPES = new Set([
   "member.added",
@@ -140,6 +144,7 @@ export const useRoomFeed = (roomId, active) => {
   const roomRef = useRef(roomId);
   const busyRef = useRef(false);
   const againRef = useRef(false);
+  const caughtUpRef = useRef(false);
 
   const loadMembers = useCallback(async () => {
     const id = roomRef.current;
@@ -197,7 +202,8 @@ export const useRoomFeed = (roomId, active) => {
     try {
       const fresh = [];
       let after = lastSeqRef.current;
-      for (let page = 0; page < MAX_PAGES_PER_TICK; page += 1) {
+      const pages = caughtUpRef.current ? MAX_PAGES_PER_TICK : Infinity;
+      for (let page = 0; page < pages; page += 1) {
         const result = await roomsClient.readEvents(id, { after, limit: 100 });
         if (roomRef.current !== id) return;
         fresh.push(...(result?.events || []));
@@ -205,6 +211,7 @@ export const useRoomFeed = (roomId, active) => {
         if (!result?.has_more) break;
       }
       lastSeqRef.current = after;
+      caughtUpRef.current = true;
       const touchesMembers = fresh.some((e) => MEMBER_EVENT_TYPES.has(e.type) || INVITE_EVENT_TYPES.has(e.type));
       const landed = new Set(fresh.map((e) => e.client_message_id).filter(Boolean));
       setFeed((prev) => {
@@ -242,6 +249,7 @@ export const useRoomFeed = (roomId, active) => {
   useEffect(() => {
     roomRef.current = roomId;
     lastSeqRef.current = 0;
+    caughtUpRef.current = false;
     busyRef.current = false;
     againRef.current = false;
     setFeed(initialFeed());

@@ -61,7 +61,11 @@ import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 import { userBubbleSurface } from "../chat-bubble/user_bubble_style";
 import { useSendMorph } from "../chat-messages/send_morph/use_send_morph";
 import MessageMinimap, { MINIMAP_STACK_WIDTH } from "../chat-messages/components/message_minimap";
-import { computeLandingTop } from "../chat-messages/message_viewport_geometry";
+import { computeLandingTop, TOP_LANDING_MARGIN } from "../chat-messages/message_viewport_geometry";
+import {
+  readChatReadingPosition,
+  writeChatReadingPosition,
+} from "../../SERVICEs/chat_reading_position";
 import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
@@ -1143,8 +1147,8 @@ const useStableBySeq = (record) => {
 /* How long an opened room settles at its bottom before a search result's
    jump (#592). */
 const ROOM_FOCUS_SETTLE_MS = 200;
-/* #606: a landing whose messages have not come in by then is given up. */
-const ROOM_LANDING_STALE_MS = 3000;
+/* #655: a room's place is kept with the chats', under its own key. */
+const roomPositionKey = (roomId) => `room:${roomId}`;
 
 /* A thread's own field, inline under it (#484): the room's composer on one
    line, with the thread's own draft and quotes. It tells the room where
@@ -1220,6 +1224,8 @@ const RoomView = ({ room, active }) => {
   const scrollHostId = useId();
   const columnRef = useRef(null);
   const stickRef = useRef(true);
+  /* #655: this room's opening has landed (its place may be kept now). */
+  const openedRef = useRef(false);
   /* stickRef as state, for the send morph, which only plays when the reader
      was at the bottom. */
   const [atBottom, setAtBottom] = useState(true);
@@ -1342,10 +1348,11 @@ const RoomView = ({ room, active }) => {
   const composerHeightRef = useRef(composerHeight);
   composerHeightRef.current = composerHeight;
 
-  const landingTop = useCallback((node, align) => {
+  const landingTop = useCallback((node, align, within = 0) => {
     const el = scrollRef.current;
     return computeLandingTop({
       offsetTop: node.offsetTop,
+      within,
       align,
       viewportHeight: el ? el.clientHeight : 0,
       bottomInset: composerHeightRef.current,
@@ -1365,7 +1372,7 @@ const RoomView = ({ room, active }) => {
     if (job?.raf != null && typeof cancelAnimationFrame === "function") cancelAnimationFrame(job.raf);
   }, []);
   const startSettle = useCallback(
-    (key, align) => {
+    (key, align, within = 0) => {
       cancelSettle();
       if (typeof requestAnimationFrame !== "function") return;
       const job = { frames: 0, stable: 0, raf: null };
@@ -1376,7 +1383,7 @@ const RoomView = ({ room, active }) => {
           if (settleRef.current === job) settleRef.current = null;
           return;
         }
-        const top = Math.min(landingTop(node, align), Math.max(0, el.scrollHeight - el.clientHeight));
+        const top = Math.min(landingTop(node, align, within), Math.max(0, el.scrollHeight - el.clientHeight));
         if (Math.abs(top - el.scrollTop) > 1) {
           el.scrollTop = top;
           job.stable = 0;
@@ -1398,21 +1405,22 @@ const RoomView = ({ room, active }) => {
   useEffect(() => cancelSettle, [cancelSettle]);
 
   const land = useCallback(
-    (key, node, { behavior = "auto", align = "top", settle = true } = {}) => {
+    (key, node, { behavior = "auto", align = "top", settle = true, within = 0 } = {}) => {
       const el = scrollRef.current;
       if (!el) return;
       const maxTop = Math.max(0, el.scrollHeight - el.clientHeight);
       /* The first message's top is the room's top: the lines above it
          (the room being opened) come into view with it. */
-      const roomTop = align === "top" && key === railRef.current[0]?.id && windowRef.current.start === 0;
-      const top = roomTop ? 0 : Math.min(landingTop(node, align), maxTop);
+      const roomTop =
+        align === "top" && !within && key === railRef.current[0]?.id && windowRef.current.start === 0;
+      const top = roomTop ? 0 : Math.min(landingTop(node, align, within), maxTop);
       /* A jump leaves the bottom unless it lands there; said now, so a
          resize before the scroll event does not pull the view back down. */
       stickRef.current = windowRef.current.follows && top >= maxTop - BOTTOM_SLACK;
       setAtBottom(stickRef.current);
       if (typeof el.scrollTo === "function") el.scrollTo({ top, behavior });
       else el.scrollTop = top;
-      if (settle && behavior !== "smooth" && !roomTop) startSettle(key, align);
+      if (settle && behavior !== "smooth" && !roomTop) startSettle(key, align, within);
     },
     [landingTop, startSettle],
   );
@@ -1421,7 +1429,7 @@ const RoomView = ({ room, active }) => {
      lands once the row is drawn (below, after the bottom-follow). */
   const pendingLandingRef = useRef(null);
   const scrollToMessageIndex = useCallback(
-    (index, behavior = "auto", { align = "top", settle = true } = {}) => {
+    (index, behavior = "auto", { align = "top", settle = true, within = 0 } = {}) => {
       const el = scrollRef.current;
       const list = railRef.current;
       if (!el || !list.length) return false;
@@ -1435,16 +1443,16 @@ const RoomView = ({ room, active }) => {
       const reachable =
         node &&
         (windowRef.current.follows ||
-          landingTop(node, align) <= el.scrollHeight - el.clientHeight);
+          landingTop(node, align, within) <= el.scrollHeight - el.clientHeight);
       if (reachable) {
-        land(key, node, { behavior, align, settle });
+        land(key, node, { behavior, align, settle, within });
         return true;
       }
-      pendingLandingRef.current = { key, align, settle };
+      pendingLandingRef.current = { key, align, settle, within };
       // A reply's row is its root's: the window moves to the root.
       if (windowRef.current.jumpTo(list[clamped].rootKey || key)) return false;
       pendingLandingRef.current = null;
-      if (node) land(key, node, { behavior, align, settle });
+      if (node) land(key, node, { behavior, align, settle, within });
       return Boolean(node);
     },
     [cancelSettle, land, landingTop],
@@ -1498,7 +1506,12 @@ const RoomView = ({ room, active }) => {
     const node = rowNode(pending.key);
     if (!node) return;
     pendingLandingRef.current = null;
-    land(pending.key, node, { behavior: "auto", align: pending.align, settle: pending.settle });
+    land(pending.key, node, {
+      behavior: "auto",
+      align: pending.align,
+      settle: pending.settle,
+      within: pending.within || 0,
+    });
   }, [roomWindow.start, roomWindow.end, rowNode, land, railMessages]);
 
   /* #561's send morph, as a chat plays it: the composer's box becomes the
@@ -1525,6 +1538,7 @@ const RoomView = ({ room, active }) => {
 
   useEffect(() => {
     stickRef.current = true;
+    openedRef.current = false;
     setAtBottom(true);
     pendingLandingRef.current = null;
     cancelSettle();
@@ -1539,6 +1553,29 @@ const RoomView = ({ room, active }) => {
     if (!active || !room?.room_id) return;
     roomsClient.ensureBridge().catch(() => {});
   }, [active, room?.room_id]);
+
+  /* #655: where the reader is, kept per room once its opening has landed:
+     the first row still showing at the top and how far its top sits from
+     the view's top, or the bottom. The room opens there next time. */
+  const roomIdRef = useRef(room?.room_id);
+  roomIdRef.current = room?.room_id;
+  const rememberPlace = useCallback((el) => {
+    const roomId = roomIdRef.current;
+    if (!openedRef.current || !roomId) return;
+    const top = el.getBoundingClientRect().top;
+    const rows = el.querySelectorAll("[data-message-id]");
+    for (let i = 0; i < rows.length; i += 1) {
+      const rect = rows[i].getBoundingClientRect();
+      if (rect.bottom > top + 1) {
+        writeChatReadingPosition(roomPositionKey(roomId), {
+          messageId: rows[i].getAttribute("data-message-id"),
+          offset: rect.top - top,
+          atBottom: stickRef.current,
+        });
+        return;
+      }
+    }
+  }, []);
 
   const viewSizeRef = useRef(null);
   const onScroll = useCallback(() => {
@@ -1557,13 +1594,14 @@ const RoomView = ({ room, active }) => {
     // stops short of them is history.
     stickRef.current = roomWindow.follows && el.scrollHeight - el.scrollTop - el.clientHeight < 40;
     setAtBottom(stickRef.current);
+    rememberPlace(el);
     roomWindow.update();
     roomWindow.settle();
     // The picker is pinned to where its bubble was; scrolling leaves it.
     setPicker((prev) => (prev?.open ? { ...prev, open: false } : prev));
     // So is the quote pill over a selection.
     setSelection(null);
-  }, [roomWindow]);
+  }, [roomWindow, rememberPlace]);
 
   const openMembers = (intent = null) => {
     setMembersIntent(intent);
@@ -1866,8 +1904,6 @@ const RoomView = ({ room, active }) => {
      unread by hand stays unread until it is opened again. */
   const [readLanding, setReadLanding] = useState(null);
   const landingSeqRef = useRef(0);
-  const readLandingTimerRef = useRef(0);
-  useEffect(() => () => clearTimeout(readLandingTimerRef.current), []);
   useEffect(() => {
     if (!active || !room?.room_id) return undefined;
     const roomId = room.room_id;
@@ -1886,7 +1922,11 @@ const RoomView = ({ room, active }) => {
           handled: false,
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        // Not marked read: the room still opens where it was left.
+        if (landingSeqRef.current !== nonce) return;
+        setReadLanding({ roomId, nonce, at: Date.now(), unreadCount: 0, firstSeq: null, handled: false });
+      });
     return () => {
       if (getRoomsState().markedUnread?.[roomId]) return;
       setRoomRead(roomId, true).catch(() => {});
@@ -1899,43 +1939,50 @@ const RoomView = ({ room, active }) => {
     if (!((room?.unread_count || 0) > 0)) return;
     setRoomRead(room.room_id, true).catch(() => {});
   }, [active, readingThisRoom, markedUnreadByHand, room?.room_id, room?.unread_count]);
-  useEffect(() => {
+  /* #655: the opening lands once, as soon as the whole log is in (the
+     feed reads all of it first) and before the room is drawn again: where
+     the reader left it (the same row on the same line), or its first
+     unread message at the top, or the bottom. A search result lands on its
+     own (above). */
+  useLayoutEffect(() => {
     const landing = readLanding;
     if (!active || !landing || landing.handled || landing.roomId !== room?.room_id) return;
+    if (!feed.loaded) return; // the whole log first
     const messages = items.filter((item) => item.type === "message" && !item.pending);
     if (!messages.length) {
-      if (feed.loaded && Date.now() - landing.at > ROOM_LANDING_STALE_MS) {
-        setReadLanding({ ...landing, handled: true });
-      }
+      openedRef.current = true;
+      setReadLanding({ ...landing, handled: true });
       return;
     }
-    let target = messages[messages.length - 1];
-    if (landing.unreadCount > 0 && Number.isInteger(landing.firstSeq)) {
-      const first = messages.find((item) => item.seq >= landing.firstSeq);
-      if (!first) {
-        // the feed has not reached it yet: wait, a while
-        if (Date.now() - landing.at <= ROOM_LANDING_STALE_MS) return;
-      } else {
-        target = first;
-      }
+    let unreadKey = null;
+    if (landing.unreadCount > 0) {
+      const first = Number.isInteger(landing.firstSeq)
+        ? messages.find((item) => item.seq >= landing.firstSeq)
+        : null;
+      unreadKey = (first || messages[messages.length - 1]).key;
     }
-    const unreadKey = landing.unreadCount > 0 ? target.key : null;
     setReadLanding({
       ...landing,
       handled: true,
       startKey: unreadKey,
       endKey: unreadKey ? messages[messages.length - 1].key : null,
     });
+    openedRef.current = true;
     const searched =
       focusRequest?.scope === "room" && focusRequest.roomId === room?.room_id;
     if (searched) return;
-    clearTimeout(readLandingTimerRef.current);
-    readLandingTimerRef.current = setTimeout(() => {
-      const index = railIndexRef.current.get(target.key);
-      if (index === undefined) return;
-      stickRef.current = false;
-      scrollToMessageIndex(index, "auto", { align: "top" });
-    }, ROOM_FOCUS_SETTLE_MS);
+    const saved = readChatReadingPosition(roomPositionKey(room.room_id));
+    let target = null;
+    if (saved && !saved.atBottom && railIndexRef.current.has(saved.messageId)) {
+      target = { key: saved.messageId, within: TOP_LANDING_MARGIN - saved.offset };
+    } else if (unreadKey) {
+      target = { key: unreadKey, within: 0 };
+    }
+    if (!target) return; // the bottom, where the window already is
+    const index = railIndexRef.current.get(target.key);
+    if (index === undefined) return;
+    stickRef.current = false;
+    scrollToMessageIndex(index, "auto", { align: "top", within: target.within });
   }, [readLanding, active, room?.room_id, items, feed.loaded, focusRequest, scrollToMessageIndex]);
   const unreadRange = useMemo(() => {
     if (!readLanding || readLanding.roomId !== room?.room_id || !readLanding.startKey) return null;
