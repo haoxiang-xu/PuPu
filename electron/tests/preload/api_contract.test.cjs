@@ -38,6 +38,7 @@ describe("preload API contract", () => {
         "bootReadinessAPI",
         "chatStorageAPI",
         "contextV2API",
+        "gooseDevAPI",
         "memoryVaultAPI",
         "unchainAPI",
         "ollamaAPI",

@@ -200,6 +200,8 @@ export default function useSkeletonResource() {
       : current;
   }), [apply, record]);
 
+  const current = useCallback(() => ref.current, []);
+
   const save = useCallback(async () => {
     const current = ref.current;
     if (!current.document || !can_save(current)) return current;
@@ -294,6 +296,9 @@ export default function useSkeletonResource() {
 
   return {
     session,
+    /* The session as it is now, read synchronously: a view that rendered an
+       older one (a Run button) checks against this before acting. */
+    current,
     create,
     load,
     openAnother: open_another,
