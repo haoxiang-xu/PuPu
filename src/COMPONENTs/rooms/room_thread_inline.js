@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
@@ -13,7 +13,7 @@ import { PILL, RoomAvatar, RoomRichText, useRoomPalette } from "./room_atoms";
 import { laneSummary } from "./room_task";
 import { waitOf } from "./room_waiting";
 import { pollOf } from "./room_poll";
-import { MessageActionButton } from "./room_message_actions";
+import { MESSAGE_MENU_HEIGHT, MessageActionButton } from "./room_message_actions";
 
 /* Threads in a chat room (#484). A thread is a side conversation under one
    message: its replies carry thread_root (the root's seq) and take no row in
@@ -120,9 +120,9 @@ const RailTip = ({ tip, label, c }) => {
    handle: anywhere along it, hovered, it turns the accent and says
    "Collapse" beside the pointer; pressed, the thread folds back into its
    line. The handle is wider than the line, so it is easy to hit. */
-const Rail = ({ c, top = 36, bottom, onCollapse, label }) => {
+const Rail = ({ c, top = 36, bottom, onCollapse, label, lit = false }) => {
   const [tip, setTip] = useState(null);
-  const hot = Boolean(tip);
+  const hot = Boolean(tip) || lit;
   const color = railColor(c, hot);
   const track = (e) => {
     const rail = e.currentTarget.getBoundingClientRect();
@@ -356,6 +356,60 @@ const StatusLine = ({ item, c, t }) => {
    `onToggle(node)` is told which control was pressed, so the room can keep
    that place under the pointer as the thread folds. `railTop` is where the
    rail starts, below the root's avatar. */
+/* Which open threads have their root above the view (#484), per room.
+   The root's menu floats over the root; once the root has gone up, a
+   reply's menu carries the thread's Collapse instead. */
+export const createThreadRootsOff = () => {
+  const off = new Set();
+  const subs = new Map();
+  return {
+    get: (seq) => off.has(seq),
+    set: (seq, gone) => {
+      if (off.has(seq) === gone) return;
+      if (gone) off.add(seq);
+      else off.delete(seq);
+      for (const fn of subs.get(seq) || []) fn();
+    },
+    subscribe: (seq, fn) => {
+      const list = subs.get(seq) || new Set();
+      list.add(fn);
+      subs.set(seq, list);
+      return () => list.delete(fn);
+    },
+  };
+};
+const noop = () => {};
+const noSubscribe = () => noop;
+export const useThreadRootOff = (store, seq) =>
+  useSyncExternalStore(
+    store && seq != null ? (fn) => store.subscribe(seq, fn) : noSubscribe,
+    () => Boolean(store && seq != null && store.get(seq)),
+  );
+/* A root with an open thread watches itself leave the view: gone once its
+   foot is above the band its menu would take at the top. */
+export const useWatchThreadRoot = (store, seq, ref, watching) => {
+  useEffect(() => {
+    const node = ref.current;
+    if (!watching || !store || seq == null || !node || typeof IntersectionObserver === "undefined") return undefined;
+    const host = node.closest("[data-testid=room-transcript]");
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        /* rootBounds is the view less that band; below it, out of view
+           is under the view, not gone up. */
+        const top = entry.rootBounds ? entry.rootBounds.top : MESSAGE_MENU_HEIGHT;
+        store.set(seq, !entry.isIntersecting && entry.boundingClientRect.bottom <= top);
+      },
+      { root: host || null, rootMargin: `-${MESSAGE_MENU_HEIGHT}px 0px 0px 0px` },
+    );
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      store.set(seq, false);
+    };
+  }, [store, seq, ref, watching]);
+};
+
 export const InlineThread = ({
   rootSeq,
   replies,
@@ -368,6 +422,7 @@ export const InlineThread = ({
   renderReply,
   composer,
   railTop = 36,
+  lit = false,
 }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -394,7 +449,7 @@ export const InlineThread = ({
 
   return (
     <div {...frame} style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 8, paddingLeft: THREAD_INDENT }}>
-      <Rail c={c} top={railTop} bottom={COMPOSER_H / 2} onCollapse={onToggle} label={t("rooms.thread_inline.collapse")} />
+      <Rail c={c} top={railTop} bottom={COMPOSER_H / 2} onCollapse={onToggle} label={t("rooms.thread_inline.collapse")} lit={lit} />
       {replies.map((item) =>
         item.kind === "status" ? (
           <StatusLine key={item.key} item={item} c={c} t={t} />

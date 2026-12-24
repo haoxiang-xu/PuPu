@@ -25,7 +25,14 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { buildThread, buildTranscript, mentionsInText, threadReplyStates } from "./room_transcript";
-import InlineThread, { RootToggle, ThreadReplyButton, waitsOnOwner } from "./room_thread_inline";
+import InlineThread, {
+  createThreadRootsOff,
+  RootToggle,
+  ThreadReplyButton,
+  useThreadRootOff,
+  useWatchThreadRoot,
+  waitsOnOwner,
+} from "./room_thread_inline";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import {
@@ -67,7 +74,7 @@ import {
   excerptOf,
   sameQuote,
 } from "./room_quote";
-import { MessageActionMenu, MessageActionTextButton } from "./room_message_actions";
+import { MessageActionMenu, MessageActionParentChip, MessageActionTextButton } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 import { WaitingCard } from "./room_waiting";
 import { TaskLanes } from "./room_task";
@@ -157,40 +164,49 @@ const KindTag = ({ kind }) => {
    message, and its hover actions, a floating card (#484) that takes no
    room between messages. `menu(side)` draws the card where the row wants
    it. A send Main has not logged yet has no seq, so it cannot be reacted to. */
-const useReactionSlot = ({ item, reacting, reactions, pickerOpen, threadOpen = false }) => {
+const useReactionSlot = ({ item, reacting, reactions, pickerOpen, threadOpen = false, threadHot = false }) => {
   const { t } = useTranslation();
   const { hover, rowProps } = useRowHover();
+  const rootOff = useThreadRootOff(reacting?.threadRootsOff, reacting?.onCollapseThread ? reacting.threadRoot : null);
   const canReact = item.seq != null && Boolean(reacting);
   const active = hover || pickerOpen;
   if (!canReact) return { rowProps, chips: null, menu: () => null, active: hover };
   /* A thread opens from any message in the room; inside a thread there is
      no thread of a thread. */
-  /* A message in an open thread folds it from its menu, first and in
-     words (#484): a reply, the thread it is in; a root, its own. */
-  const collapse = reacting.onCollapseThread
-    ? (node) => reacting.onCollapseThread(node)
-    : threadOpen && reacting.onToggleThread
-    ? (node) => reacting.onToggleThread(item.seq, node)
-    : null;
+  /* A thread's root and the reply you are on show their menus together
+     (#484): the root's, with the thread's Collapse first in words, the
+     reply's with what is its own. Once the root has gone above the view,
+     its Collapse comes down into the reply's card, under the root's face. */
+  const shown = active || (threadOpen && threadHot);
+  const collapse = threadOpen && reacting.onToggleThread ? (node) => reacting.onToggleThread(item.seq, node) : null;
+  const parentCollapse = rootOff && reacting.onCollapseThread ? (node) => reacting.onCollapseThread(node) : null;
   const menu = (side) => (
-    <MessageActionMenu shown={active} side={side}>
+    <MessageActionMenu shown={shown} side={side}>
+      {parentCollapse && (
+        <MessageActionParentChip
+          member={reacting.rootMember}
+          label={t("rooms.thread_inline.collapse")}
+          shown={shown}
+          onClick={(e) => parentCollapse(e.currentTarget)}
+        />
+      )}
       {collapse && (
         <MessageActionTextButton
           testId="room-thread-collapse"
           label={t("rooms.thread_inline.collapse")}
           icon="arrow_up"
-          shown={active}
+          shown={shown}
           onClick={(e) => collapse(e.currentTarget)}
         />
       )}
-      {reacting.onQuote && <QuoteButton visible={active} onQuote={() => reacting.onQuote(item)} />}
+      {reacting.onQuote && <QuoteButton visible={shown} onQuote={() => reacting.onQuote(item)} />}
       <ReactionAddButton
-        visible={hover}
+        visible={hover || (threadOpen && threadHot)}
         open={pickerOpen}
         onOpen={(rect) => reacting.onOpenPicker(item.seq, rect, item.isOwner ? "right" : "left")}
       />
       {reacting.onOpenThread && item.type === "message" && (
-        <ThreadReplyButton visible={active} onOpen={() => reacting.onOpenThread(item.seq)} />
+        <ThreadReplyButton visible={shown} onOpen={() => reacting.onOpenThread(item.seq)} />
       )}
     </MessageActionMenu>
   );
@@ -277,7 +293,7 @@ const EditedMark = ({ at }) => {
 
 /* A root's thread, in place under it (#484). `thread` is the room's view of
    it: open or not, its replies, and its field. */
-const RowThread = ({ item, thread, reacting, railTop }) =>
+const RowThread = ({ item, thread, reacting, railTop, lit = false }) =>
   thread && reacting?.onToggleThread ? (
     <InlineThread
       rootSeq={item.seq}
@@ -291,12 +307,16 @@ const RowThread = ({ item, thread, reacting, railTop }) =>
       renderReply={thread.renderReply}
       composer={thread.composer}
       railTop={railTop}
+      lit={lit}
     />
   ) : null;
 
 const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
-  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open) });
+  const threadArea = useRowHover();
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open), threadHot: threadArea.hover });
+  const hoverRef = useRef(null);
+  useWatchThreadRoot(reacting?.threadRootsOff, item.seq, hoverRef, Boolean(thread?.open));
   const reducedMotion = useReducedMotion();
   /* While the send morph flies into this bubble it hides the bubble; the
      time and read line under it waits too, then fades in where the shape
@@ -338,6 +358,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           whatever the time and read line under it says. Its thread is not:
           a reply there has a menu of its own (#484). */}
       <div
+        ref={hoverRef}
         data-testid="room-message-hover"
         {...slot.rowProps}
         style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", alignItems: "flex-end" }}
@@ -421,8 +442,8 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
       {/* Your own message's thread hangs under it from the right, where
           the message is; the rail starts at the thread's top. */}
       {thread && (
-        <div style={{ position: "relative", alignSelf: "flex-end", width: "min(100%, 600px)" }}>
-          <RowThread item={item} thread={thread} reacting={reacting} railTop={0} />
+        <div {...threadArea.rowProps} style={{ position: "relative", alignSelf: "flex-end", width: "min(100%, 600px)" }}>
+          <RowThread item={item} thread={thread} reacting={reacting} railTop={0} lit={Boolean(thread.open) && threadArea.hover} />
         </div>
       )}
     </div>
@@ -458,12 +479,15 @@ const QuoteCards = ({ item, reacting, inBubble = false }) => {
 const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
   const sender = item.sender;
-  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open) });
+  const threadArea = useRowHover();
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open), threadHot: threadArea.hover });
+  const hoverRef = useRef(null);
+  useWatchThreadRoot(reacting?.threadRootsOff, item.seq, hoverRef, Boolean(thread?.open));
   return (
     <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...rowVisibility(thread) }}>
       {/* The message is the hover area, not its thread: a reply there has
-          a menu of its own, so the root's never shows beside it (#484). */}
-      <div data-testid="room-message-hover" {...slot.rowProps} style={{ position: "relative" }}>
+          a menu of its own, shown beside the root's (#484). */}
+      <div ref={hoverRef} data-testid="room-message-hover" {...slot.rowProps} style={{ position: "relative" }}>
       {slot.menu("end")}
       <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
@@ -517,7 +541,11 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
       </div>
       </div>
       </div>
-      <RowThread item={item} thread={thread} reacting={reacting} />
+      {thread && (
+        <div {...threadArea.rowProps}>
+          <RowThread item={item} thread={thread} reacting={reacting} lit={Boolean(thread.open) && threadArea.hover} />
+        </div>
+      )}
     </div>
   );
 });
@@ -1916,11 +1944,13 @@ const RoomView = ({ room, active }) => {
     const end = railIndexByKey.get(readLanding.endKey);
     return { start, end: end === undefined || end < start ? railMessages.length - 1 : end };
   }, [readLanding, room?.room_id, railIndexByKey, railMessages.length]);
+  const [threadRootsOff] = useState(createThreadRootsOff);
   const reacting = useMemo(
     () =>
       ownerId
         ? {
             ownerId,
+            threadRootsOff,
             membersById,
             onReact,
             onOpenPicker,
@@ -1932,7 +1962,7 @@ const RoomView = ({ room, active }) => {
             onClosePoll: feed.closePoll,
           }
         : null,
-    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
+    [ownerId, threadRootsOff, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
   );
   /* Each open thread has a field of its own, with its own quotes: quoting
      an agent in a thread answers it there and wakes it (#484). A field
@@ -1982,6 +2012,8 @@ const RoomView = ({ room, active }) => {
         onCollapseThread: (node) => onToggleThread(rootSeq, node),
         onQuote: (item) => onThreadQuote(rootSeq, item),
         onJump: (seq, threadRoot) => onThreadJump(rootSeq, seq, threadRoot),
+        threadRoot: rootSeq,
+        rootMember: shownItems.find((x) => x.seq === rootSeq)?.sender,
       };
       threadReactingCache.set(rootSeq, rowReacting);
     }

@@ -558,6 +558,20 @@ describe("room threads (#484 BC-013)", () => {
   });
 
   test("a thread opens in place under its root; a send there carries thread_root; a quote there wakes its agent", async () => {
+    // A root watches itself leave the view; the test plays the observer.
+    const observers = [];
+    const realObserver = window.IntersectionObserver;
+    window.IntersectionObserver = class {
+      constructor(cb) {
+        this.cb = cb;
+        observers.push(this);
+      }
+      observe(node) {
+        this.node = node;
+      }
+      disconnect() {}
+    };
+    try {
     await mountRoom(log);
     const fold = await screen.findByTestId("room-thread-inline-fold");
     // Closed: one line under the root, with the count and the latest reply.
@@ -596,14 +610,32 @@ describe("room threads (#484 BC-013)", () => {
     // Quoting the agent's reply in the thread answers it there.
     const reply = within(thread).getAllByTestId("room-message").find((r) => r.textContent.includes("line 142"));
     fireEvent.mouseEnter(reply.querySelector('[data-testid="room-message-hover"]'));
-    // Only the reply's menu shows, not its root's beside it.
+    // The root's menu shows beside the reply's: the root's folds the
+    // thread, first and in words; the reply's keeps its own actions.
     const rootRow = screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
     const menus = (row) => row.querySelector('[data-testid="room-message-hover"] > [data-testid="room-message-actions-rail"] [data-testid="room-message-actions"]');
     expect(menus(reply).style.opacity).toBe("1");
-    expect(menus(rootRow).style.opacity).toBe("0");
-    // In an open thread, a message's menu folds it first, in words.
-    expect(menus(reply).firstElementChild.getAttribute("data-testid")).toBe("room-thread-collapse");
+    expect(menus(rootRow).style.opacity).toBe("1");
+    expect(menus(rootRow).firstElementChild.getAttribute("data-testid")).toBe("room-thread-collapse");
+    expect(menus(rootRow).firstElementChild.textContent).toBe("Collapse");
+    expect(within(menus(reply)).queryByTestId("room-thread-collapse")).toBeNull();
+    expect(within(menus(reply)).queryByTestId("room-thread-collapse-parent")).toBeNull();
+    // Once the root has gone above the view, its Collapse comes down into
+    // the reply's card.
+    const [watch] = observers.filter((o) => o.node === rootRow.querySelector('[data-testid="room-message-hover"]'));
+    act(() => {
+      watch.cb([{ isIntersecting: false, boundingClientRect: { bottom: 20 }, rootBounds: { top: 38 } }]);
+    });
+    expect(menus(reply).firstElementChild.getAttribute("data-testid")).toBe("room-thread-collapse-parent");
     expect(menus(reply).firstElementChild.textContent).toBe("Collapse");
+    // Below the view is not gone up.
+    act(() => {
+      watch.cb([{ isIntersecting: false, boundingClientRect: { bottom: 2000 }, rootBounds: { top: 38 } }]);
+    });
+    expect(within(menus(reply)).queryByTestId("room-thread-collapse-parent")).toBeNull();
+    act(() => {
+      watch.cb([{ isIntersecting: false, boundingClientRect: { bottom: 20 }, rootBounds: { top: 38 } }]);
+    });
     fireEvent.click(within(reply).getByTestId("room-quote-add"));
     expect(within(thread).getByTestId("room-composer-quote").textContent).toContain("line 142");
     fireEvent.change(textarea, { target: { value: "why?" } });
@@ -619,7 +651,7 @@ describe("room threads (#484 BC-013)", () => {
     expect(within(composers[composers.length - 1]).queryByTestId("room-composer-quote")).toBeNull();
 
     // A reply's menu folds its thread, and so does the root's.
-    fireEvent.click(within(reply).getByTestId("room-thread-collapse"));
+    fireEvent.click(within(reply).getByTestId("room-thread-collapse-parent"));
     expect(threadOf(2).getAttribute("data-open")).toBe("false");
     fireEvent.click(screen.getByTestId("room-thread-inline-root-toggle"));
     fireEvent.click(rootRow.querySelector('[data-testid="room-message-hover"] [data-testid="room-thread-collapse"]'));
@@ -634,6 +666,9 @@ describe("room threads (#484 BC-013)", () => {
     expect(threadOf(2).getAttribute("data-open")).toBe("true");
     fireEvent.click(within(threadOf(2)).getByTestId("room-thread-inline-rail"));
     expect(threadOf(2).getAttribute("data-open")).toBe("false");
+    } finally {
+      window.IntersectionObserver = realObserver;
+    }
   });
 
   test("“Reply in thread” on a message with no replies opens just its field", async () => {

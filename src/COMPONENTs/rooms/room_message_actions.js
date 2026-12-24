@@ -3,7 +3,7 @@ import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import { CHROME_BUTTON_RADIUS, CHROME_CARD_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
-import { useRoomPalette } from "./room_atoms";
+import { RoomAvatar, useRoomPalette } from "./room_atoms";
 import { RoomHint } from "./room_hints";
 
 /* A message's hover actions (#484): quote, react, reply in a thread, as one
@@ -17,6 +17,9 @@ const MENU_BORDER = 1;
    between them (border + padding), 12 - 1 - 4 = 7, so both stay on the
    chrome's own tiers and the two curves run side by side. */
 const MENU_PADDING = CHROME_CARD_RADIUS - MENU_BORDER - CHROME_BUTTON_RADIUS;
+/* How tall the card stands: a message whose top is within this of the
+   view's top has no room left for its own card. */
+export const MESSAGE_MENU_HEIGHT = ACTION_BUTTON_SIZE + 2 * (MENU_PADDING + MENU_BORDER);
 
 export const MessageActionButton = ({
   testId,
@@ -113,6 +116,49 @@ export const MessageActionTextButton = ({ testId, label, icon, shown, onClick })
       </button>
       <span aria-hidden style={{ width: 1, height: 16, margin: "0 3px", background: c.hairline, flexShrink: 0 }} />
     </>
+  );
+};
+
+/* A thread's root, gone above the view, lends a reply's card its Collapse
+   (#484): a tinted chip with the root's face, so it reads as the thread's
+   action and not this message's. */
+export const MessageActionParentChip = ({ member, label, shown, onClick }) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  const lit = hover && shown;
+  const tint = c.isDark ? (lit ? "rgba(90,150,255,0.26)" : "rgba(90,150,255,0.16)") : lit ? "rgba(10,110,255,0.15)" : "rgba(10,110,255,0.09)";
+  return (
+    <button
+      type="button"
+      data-testid="room-thread-collapse-parent"
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      tabIndex={shown ? 0 : -1}
+      style={{
+        height: ACTION_BUTTON_SIZE,
+        flexShrink: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 5,
+        padding: "0 8px 0 5px",
+        marginRight: 2,
+        boxSizing: "border-box",
+        border: "none",
+        borderRadius: CHROME_BUTTON_RADIUS,
+        background: tint,
+        color: c.accent,
+        fontFamily: c.font,
+        fontSize: 12.5,
+        cursor: "pointer",
+        pointerEvents: shown ? "auto" : "none",
+        transition: "background 120ms ease",
+      }}
+    >
+      {member && <RoomAvatar member={member} size={18} />}
+      {label}
+      <Icon src="arrow_up" style={{ width: 12, height: 12 }} color={c.accent} />
+    </button>
   );
 };
 
