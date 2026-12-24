@@ -3122,7 +3122,6 @@
       "expand": "Ausklappen",
       "now": "jetzt",
       "min_ago": "vor {count} Min.",
-      "more": "{count} weitere Antworten",
       "go": "Öffnen",
       "wait": {
         "permission": "braucht deine Freigabe",

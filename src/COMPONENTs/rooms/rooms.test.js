@@ -504,15 +504,6 @@ describe("room threads (#484 BC-013)", () => {
     expect(states[99].map((r) => r.seq)).toEqual([7]);
   });
 
-  test("a long open thread folds its middle the same way in the room and on the minimap", () => {
-    const { foldedReplies } = require("./room_thread_inline");
-    const replies = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}` }));
-    expect([...foldedReplies(replies)]).toEqual(["k1", "k2", "k3", "k4"]);
-    expect([...foldedReplies(replies, { waits: (r) => r.key === "k2" })]).toEqual(["k1", "k3", "k4"]);
-    expect(foldedReplies(replies, { all: true }).size).toBe(0);
-    expect(foldedReplies(replies.slice(0, 5)).size).toBe(0);
-  });
-
   test("a reply in a thread takes no row in the room; its root counts it", () => {
     const items = buildTranscript({ t, members: [owner, codex], events: log });
     expect(items.filter((i) => i.type === "message").map((i) => i.seq)).toEqual([2, 6, 7]);
@@ -657,7 +648,7 @@ describe("room threads (#484 BC-013)", () => {
     expect(within(threadOf(6)).getByTestId("room-thread-inline-fold").textContent).toContain("1 reply");
   });
 
-  test("a long thread folds its middle, never what waits on the owner; closed, that wait stays in view", async () => {
+  test("an open thread shows every reply at once; closed, what waits on the owner stays in view", async () => {
     const steps = [11, 12, 13, 15, 16, 17, 18, 19].map((seq) => msg(seq, "mem_c", `step ${seq}`, { thread_root: 10 }));
     // A poll in the middle the owner has not voted on.
     const poll = ev(14, "message.posted", { kind: "poll", text: "Which way?", mentions: [], reply_to: null, thread_root: 10, blocks: [{ type: "poll", options: ["A", "B"] }] }, "mem_c");
@@ -670,15 +661,15 @@ describe("room threads (#484 BC-013)", () => {
 
     fireEvent.click(screen.getByTestId("room-thread-inline-fold"));
     const thread = threadOf(10);
-    const shown = () => within(thread).queryAllByText(/^step \d+$/).map((n) => n.textContent);
-    // First, then the fold, then the last three; the poll is not folded away.
-    expect(shown()).toEqual(["step 11", "step 17", "step 18", "step 19"]);
+    expect(within(thread).queryAllByText(/^step \d+$/)).toHaveLength(8);
     expect(within(thread).getByText("Which way?")).toBeTruthy();
-    const more = within(thread).getByTestId("room-thread-inline-more");
-    expect(more.textContent).toContain("4 more replies");
-    fireEvent.click(more);
-    expect(shown()).toHaveLength(8);
+    expect(within(thread).queryByTestId("room-thread-inline-more")).toBeNull();
+    // Open, the thread has no line of its own riding along: the root's
+    // header and the thread's end fold it.
+    expect(within(thread).queryByTestId("room-thread-inline-fold")).toBeNull();
+    expect(screen.getByTestId("room-thread-inline-root-toggle").getAttribute("aria-expanded")).toBe("true");
   });
+
 });
 
 describe("rooms in the side menu", () => {

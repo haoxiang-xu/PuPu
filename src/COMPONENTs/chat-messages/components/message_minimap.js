@@ -71,12 +71,11 @@ const LAST_READ_DROP_PATH =
   "M16 7C13.8 5.6 11.6 3.6 9.6 2.2A6 6 0 1 0 9.6 11.8C11.6 10.4 13.8 8.4 16 7Z";
 /* Chat Rooms threads open in place (#484): an open thread's replies are
    ticks set in from the edge, thinner and shorter, on a card (a rounded
-   rectangle, not a pill) fitted to them. A reply folded away in the room
-   is a dot. Pools: open threads in reach, and what waits on the owner. */
+   rectangle, not a pill) fitted to them. Pools: open threads in reach,
+   and what waits on the owner. */
 const THREAD_TICK_RIGHT = 6;
 const THREAD_TICK_SCALE = 0.6;
 const THREAD_TICK_H = 2;
-const FOLDED_DOT = 2.5;
 const GROUP_PAD = 4.5;
 const GROUP_RADIUS = 4;
 const GROUP_POOL = 4;
@@ -432,17 +431,13 @@ const MessageMinimap = ({
         if (idx === viewFirstRef.current) w = NEEDLE_W; // 位置针:视口顶部所在的刻度最长
         /* A reply in a Chat Rooms thread that is open in place (#484):
            a shorter, thinner tick set in from the edge, inside its
-           thread's card. One folded into "N more replies" is a dot. */
+           thread's card. */
         let h = TICK_H;
         let right = 0;
         if (it.thread) {
           right = THREAD_TICK_RIGHT;
           w = Math.max(4, Math.min(w, TRACK_W - right - 4) * THREAD_TICK_SCALE);
           h = THREAD_TICK_H;
-          if (it.folded) {
-            w = FOLDED_DOT;
-            h = FOLDED_DOT;
-          }
         }
         tk.style.right = `${right}px`;
         tk.style.width = `${w}px`;

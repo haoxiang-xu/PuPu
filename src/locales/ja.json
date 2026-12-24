@@ -3122,7 +3122,6 @@
       "expand": "展開",
       "now": "たった今",
       "min_ago": "{count}分前",
-      "more": "ほか {count} 件の返信",
       "go": "開く",
       "wait": {
         "permission": "があなたの承認を待っています",

@@ -3122,7 +3122,6 @@
       "expand": "Expandir",
       "now": "agora",
       "min_ago": "há {count} min",
-      "more": "mais {count} respostas",
       "go": "Abrir",
       "wait": {
         "permission": "precisa da sua aprovação",

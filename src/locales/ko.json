@@ -3122,7 +3122,6 @@
       "expand": "펼치기",
       "now": "방금",
       "min_ago": "{count}분 전",
-      "more": "답글 {count}개 더 보기",
       "go": "열기",
       "wait": {
         "permission": "님이 승인을 기다리고 있어요",

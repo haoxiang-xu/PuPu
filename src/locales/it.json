@@ -3122,7 +3122,6 @@
       "expand": "Espandi",
       "now": "ora",
       "min_ago": "{count} min fa",
-      "more": "altre {count} risposte",
       "go": "Apri",
       "wait": {
         "permission": "attende la tua approvazione",

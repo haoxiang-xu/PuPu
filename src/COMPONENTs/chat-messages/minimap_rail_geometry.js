@@ -31,12 +31,10 @@ export function buildRailModel(messages) {
     len: messageLen(m),
     hasCode: typeof m.content === "string" && m.content.indexOf("```") !== -1,
     hasAttach: Array.isArray(m.attachments) && m.attachments.length > 0,
-    /* Chat Rooms (#484): a reply in a thread open in place (folded: in its
-       "N more replies"), and a message that waits on the owner (or a
-       closed thread's root that holds one). */
+    /* Chat Rooms (#484): a reply in a thread open in place, and a message
+       that waits on the owner (or a closed thread's root that holds one). */
     thread: m.thread === true,
     wait: m.wait === true,
-    folded: m.folded === true,
   }));
 }
 

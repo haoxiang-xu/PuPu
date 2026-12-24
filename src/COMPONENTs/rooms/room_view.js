@@ -25,7 +25,7 @@ import {
   useRoomPalette,
 } from "./room_atoms";
 import { buildThread, buildTranscript, mentionsInText, threadReplyStates } from "./room_transcript";
-import InlineThread, { RootToggle, ThreadReplyButton, foldedReplies, waitsOnOwner } from "./room_thread_inline";
+import InlineThread, { RootToggle, ThreadReplyButton, waitsOnOwner } from "./room_thread_inline";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import {
@@ -265,9 +265,7 @@ const RowThread = ({ item, thread, reacting, railTop }) =>
       ownerId={reacting.ownerId}
       pollsBySeq={thread.pollsBySeq}
       open={thread.open}
-      all={thread.all}
       onToggle={(node) => reacting.onToggleThread(item.seq, node)}
-      onShowAll={() => reacting.onShowAllThread(item.seq)}
       onOpenAt={(seq) => reacting.onJump(seq, item.seq)}
       renderReply={thread.renderReply}
       composer={thread.composer}
@@ -1153,9 +1151,9 @@ const RoomView = ({ room, active }) => {
   // Kept mounted through the popover's closing animation.
   const [membersMounted, setMembersMounted] = useState(false);
   const [membersIntent, setMembersIntent] = useState(null);
-  /* Threads open in place, under their roots (#484): which are open, and
-     which of those show their folded middle too ({ all }). */
-  const [openThreads, setOpenThreads] = useState(() => new Map());
+  /* Threads open in place, under their roots (#484): the roots of those
+     open. An open thread shows all its replies. */
+  const [openThreads, setOpenThreads] = useState(() => new Set());
   const openThreadsRef = useRef(openThreads);
   openThreadsRef.current = openThreads;
   const viewRef = useRef(null);
@@ -1214,7 +1212,7 @@ const RoomView = ({ room, active }) => {
      rows by their index among the messages; these are the room's answers
      to what it asks of a chat's scroll hook. */
   /* A thread open in place has a tick per reply too, after its root's
-     (#484): set in on its thread's card, a dot for one folded away. What
+     (#484): set in on its thread's card. What
      waits on the owner is marked, and a closed thread that holds such a
      reply marks its root. */
   const railOwnerId = useMemo(
@@ -1223,7 +1221,7 @@ const RoomView = ({ room, active }) => {
   );
   const openReplies = useMemo(() => {
     const out = new Map();
-    for (const seq of openThreads.keys()) {
+    for (const seq of openThreads) {
       out.set(seq, buildThread({ rootSeq: seq, events: feed.events, pending: feed.pending, members: rowMembers, t }).slice(1));
     }
     return out;
@@ -1245,13 +1243,10 @@ const RoomView = ({ room, active }) => {
       const closedWait = !replies && item.thread && (replyStates[item.seq] || []).some(waits);
       out.push(tick(item, { wait: waits(item) || Boolean(closedWait) }));
       if (!replies) continue;
-      const folded = foldedReplies(replies, { all: openThreads.get(item.seq)?.all, waits });
-      for (const reply of replies) {
-        out.push(tick(reply, { thread: true, rootKey: item.key, wait: waits(reply), folded: folded.has(reply.key) }));
-      }
+      for (const reply of replies) out.push(tick(reply, { thread: true, rootKey: item.key, wait: waits(reply) }));
     }
     return out;
-  }, [items, openReplies, openThreads, replyStates, railOwnerId, pollsBySeq]);
+  }, [items, openReplies, replyStates, railOwnerId, pollsBySeq]);
   const railIndexByKey = useMemo(
     () => new Map(railMessages.map((m, index) => [m.id, index])),
     [railMessages],
@@ -1376,16 +1371,6 @@ const RoomView = ({ room, active }) => {
       cancelSettle();
       pendingLandingRef.current = null;
       const node = messageNodeRefs.current.get(clamped);
-      /* A reply folded away in its thread: the thread unfolds and the jump
-         lands once the reply is drawn. */
-      if (!node && list[clamped].folded) {
-        pendingLandingRef.current = { key, align, settle };
-        const root = list.findIndex((m) => m.id === list[clamped].rootKey);
-        const seq = itemsRef.current.find((i) => i.key === list[clamped].rootKey)?.seq;
-        if (Number.isInteger(seq)) setOpenThreads((prev) => new Map(prev).set(seq, { all: true }));
-        if (root >= 0 && !messageNodeRefs.current.get(root)) windowRef.current.jumpTo(list[clamped].rootKey);
-        return false;
-      }
       /* A mounted row can still be out of reach: the window stops short of
          the rows under it, so the view cannot scroll far enough. */
       const reachable =
@@ -1486,7 +1471,7 @@ const RoomView = ({ room, active }) => {
     cancelSettle();
     setMembersOpen(false);
     setMembersMounted(false);
-    setOpenThreads(new Map());
+    setOpenThreads(new Set());
   }, [room?.room_id, cancelSettle]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
@@ -1643,7 +1628,7 @@ const RoomView = ({ room, active }) => {
     [],
   );
   /* A message in a thread lands in its thread: the thread opens under its
-     root with its middle unfolded, the root is brought into the window,
+     root, the root is brought into the window,
      and the message, once drawn, is centred with the same landing line. */
   const threadLookRef = useRef(null);
   threadLookRef.current = { mark: c.mark, reducedMotion };
@@ -1654,9 +1639,7 @@ const RoomView = ({ room, active }) => {
       const root = itemsRef.current.find((i) => i.seq === rootSeq);
       const index = root ? railIndexRef.current.get(root.key) : undefined;
       if (index === undefined) return;
-      if (!openThreadsRef.current.get(rootSeq)?.all) {
-        setOpenThreads((prev) => new Map(prev).set(rootSeq, { all: true }));
-      }
+      if (!openThreadsRef.current.has(rootSeq)) setOpenThreads((prev) => new Set(prev).add(rootSeq));
       stickRef.current = false;
       setAtBottom(false);
       if (!rowNode(root.key)) scrollToMessageIndex(index, "auto", { align: "top", settle: false });
@@ -1742,9 +1725,9 @@ const RoomView = ({ room, active }) => {
     if (isOpen && onlyOpen) return;
     foldAnchorRef.current = isOpen && node ? { seq, node, top: node.getBoundingClientRect().top } : null;
     setOpenThreads((prev) => {
-      const next = new Map(prev);
+      const next = new Set(prev);
       if (isOpen) next.delete(seq);
-      else next.set(seq, { all: false });
+      else next.add(seq);
       return next;
     });
   }, []);
@@ -1761,16 +1744,11 @@ const RoomView = ({ room, active }) => {
     const drift = node.getBoundingClientRect().top - anchor.top;
     if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
   }, [openThreads]);
-  const onShowAllThread = useCallback(
-    (seq) => setOpenThreads((prev) => new Map(prev).set(seq, { all: true })),
-    [],
-  );
   /* "Reply in thread": the thread opens and its field takes the keys. */
   const focusThreadRef = useRef(null);
   const onOpenThread = useCallback((seq) => {
     focusThreadRef.current = seq;
-    if (openThreadsRef.current.has(seq)) setOpenThreads((prev) => new Map(prev));
-    else setOpenThreads((prev) => new Map(prev).set(seq, { all: false }));
+    setOpenThreads((prev) => new Set(prev).add(seq));
   }, []);
   useEffect(() => {
     const seq = focusThreadRef.current;
@@ -1919,12 +1897,11 @@ const RoomView = ({ room, active }) => {
             onJump,
             onOpenThread,
             onToggleThread,
-            onShowAllThread,
             onVote: feed.vote,
             onClosePoll: feed.closePoll,
           }
         : null,
-    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, onShowAllThread, feed.vote, feed.closePoll],
+    [ownerId, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
   );
   /* Each open thread has a field of its own, with its own quotes: quoting
      an agent in a thread answers it there and wakes it (#484). A field
@@ -2002,14 +1979,13 @@ const RoomView = ({ room, active }) => {
   const threadView = (item) => {
     const replies = threadReplies.get(item.seq);
     if (!replies || !reacting) return null;
-    const state = openThreads.get(item.seq);
+    const open = openThreads.has(item.seq);
     return {
-      open: Boolean(state),
-      all: Boolean(state?.all),
+      open,
       replies,
       pollsBySeq,
       renderReply: (reply) => renderRow(reply, threadReactingFor(item.seq), false),
-      composer: state ? (
+      composer: open ? (
         <ThreadField
           roomId={room?.room_id}
           rootSeq={item.seq}

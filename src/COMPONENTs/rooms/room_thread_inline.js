@@ -29,13 +29,8 @@ import { MessageActionButton } from "./room_message_actions";
 export const THREAD_INDENT = 40;
 const RAIL_X = 15;
 const RAIL_W = 1.5;
-/* A longer thread shows its first reply (usually the lead's split of the
-   work), then a fold, then its last few. Nothing that waits on the owner is
-   ever folded away. */
-const FOLD_OVER = 5;
 /* The one-line composer's height (the chat input's pill). */
 const COMPOSER_H = 48;
-const TAIL = 3;
 
 /* Whether a reply waits on the owner: an agent stopped in its app, or an
    open poll the owner has not voted on. */
@@ -68,16 +63,6 @@ export const ThreadReplyButton = ({ visible, onOpen }) => {
       onClick={onOpen}
     />
   );
-};
-
-/* Which replies an open thread folds into "N more replies": with more
-   than FOLD_OVER, all but the first and the last TAIL, and never one that
-   waits on the owner. The minimap folds the same ones (#484). */
-export const foldedReplies = (replies, { all = false, waits = () => false } = {}) => {
-  const folded = new Set();
-  if (all || replies.length <= FOLD_OVER) return folded;
-  for (let i = 1; i < replies.length - TAIL; i += 1) if (!waits(replies[i])) folded.add(replies[i].key);
-  return folded;
 };
 
 const railColor = (c, hot) => (hot ? c.accent : c.isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.12)");
@@ -280,17 +265,17 @@ const WaitRow = ({ item, c, t, onOpen }) => {
   );
 };
 
-/* The line that stands for the whole thread while it is closed, and its
-   header (same place, same size) while it is open: the toggle never moves
-   out from under the pointer. */
-const FoldLine = ({ participantIds, replies, membersById, open, onToggle, c, t, sticky }) => {
+/* The line that stands for the whole thread while it is closed. Open, the
+   thread has no line of its own: its replies follow the root, and nothing
+   rides along as you scroll. */
+const FoldLine = ({ participantIds, replies, membersById, onToggle, c, t }) => {
   const last = replies[replies.length - 1];
   const [hover, setHover] = useState(false);
   return (
     <button
       type="button"
       data-testid="room-thread-inline-fold"
-      aria-expanded={open}
+      aria-expanded={false}
       onClick={(e) => onToggle(e.currentTarget)}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
@@ -299,40 +284,30 @@ const FoldLine = ({ participantIds, replies, membersById, open, onToggle, c, t, 
         alignItems: "center",
         gap: 8,
         width: "100%",
-        /* Open or closed, the same width: the chevron stays put. */
         maxWidth: 420,
         height: 30,
         padding: "0 10px 0 5px",
         boxSizing: "border-box",
         border: "none",
         borderRadius: CONTROL_RADIUS,
-        background: hover ? c.bubble : open ? "var(--pupu-background)" : "transparent",
+        background: hover ? c.bubble : "transparent",
         color: c.muted,
         fontFamily: c.font,
         fontSize: 12.5,
         textAlign: "left",
         cursor: "pointer",
-        ...(sticky ? { position: "sticky", top: 44, zIndex: 1 } : {}),
       }}
     >
       <Faces ids={participantIds} membersById={membersById} />
-      {/* Open, the root's header carries the count: the line does not
-          say it again. */}
-      {!open && (
-        <span style={{ color: c.accent, fontWeight: 500, flexShrink: 0 }}>{replyCount(t, replies.length)}</span>
-      )}
-      {open ? (
-        <span style={{ flex: 1 }} />
-      ) : (
-        <span style={{ flex: 1, minWidth: 0, display: "flex", gap: 5, overflow: "hidden", whiteSpace: "nowrap" }}>
-          <span style={{ color: c.text, fontWeight: 500, flexShrink: 0 }}>{last?.isOwner ? t("rooms.quote.you") : last?.senderName}</span>
-          <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-            <RoomRichText text={latestNote(last, t)} mentionNames={last?.mentionNames || []} quietNames={last?.quietNames || []} />
-          </span>
+      <span style={{ color: c.accent, fontWeight: 500, flexShrink: 0 }}>{replyCount(t, replies.length)}</span>
+      <span style={{ flex: 1, minWidth: 0, display: "flex", gap: 5, overflow: "hidden", whiteSpace: "nowrap" }}>
+        <span style={{ color: c.text, fontWeight: 500, flexShrink: 0 }}>{last?.isOwner ? t("rooms.quote.you") : last?.senderName}</span>
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+          <RoomRichText text={latestNote(last, t)} mentionNames={last?.mentionNames || []} quietNames={last?.quietNames || []} />
         </span>
-      )}
-      <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{open ? t("rooms.thread_inline.collapse") : formatAgo(last?.createdAt, t)}</span>
-      <Icon src={open ? "arrow_up" : "arrow_down"} style={{ width: 12, height: 12, flexShrink: 0 }} color={c.muted} />
+      </span>
+      <span style={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>{formatAgo(last?.createdAt, t)}</span>
+      <Icon src="arrow_down" style={{ width: 12, height: 12, flexShrink: 0 }} color={c.muted} />
     </button>
   );
 };
@@ -374,39 +349,10 @@ const StatusLine = ({ item, c, t }) => {
   );
 };
 
-/* "4 more replies": the folded middle, as a dashed stretch of the rail. */
-const MiddleFold = ({ hidden, membersById, onOpen, c, t }) => (
-  <button
-    type="button"
-    data-testid="room-thread-inline-more"
-    onClick={onOpen}
-    style={{
-      display: "flex",
-      alignItems: "center",
-      gap: 8,
-      height: 28,
-      padding: "0 10px 0 5px",
-      border: "none",
-      borderRadius: CONTROL_RADIUS,
-      background: "transparent",
-      color: c.accent,
-      fontFamily: c.font,
-      fontSize: 12.5,
-      cursor: "pointer",
-      alignSelf: "flex-start",
-    }}
-    onMouseEnter={(e) => (e.currentTarget.style.background = c.bubble)}
-    onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-  >
-    <Faces ids={[...new Set(hidden.map((i) => i.senderId))]} membersById={membersById} size={18} />
-    {t("rooms.thread_inline.more", { count: hidden.length })}
-  </button>
-);
-
 /* The thread under its root. `replies` are the thread's rows after the
    root (buildThread(...).slice(1)); `renderReply` draws one with the room's
    own row renderer. A thread with no replies yet (just opened from "Reply
-   in thread") is its field alone. `all` shows the folded middle too.
+   in thread") is its field alone. Open, it shows every reply.
    `onToggle(node)` is told which control was pressed, so the room can keep
    that place under the pointer as the thread folds. `railTop` is where the
    rail starts, below the root's avatar. */
@@ -417,9 +363,7 @@ export const InlineThread = ({
   ownerId,
   pollsBySeq,
   open,
-  all = false,
   onToggle,
-  onShowAll,
   onOpenAt,
   renderReply,
   composer,
@@ -443,30 +387,16 @@ export const InlineThread = ({
         {waits.map((item) => (
           <WaitRow key={item.key} item={item} c={c} t={t} onOpen={() => onOpenAt(item.seq)} />
         ))}
-        <FoldLine participantIds={participantIds} replies={replies} membersById={membersById} open={false} onToggle={onToggle} c={c} t={t} />
+        <FoldLine participantIds={participantIds} replies={replies} membersById={membersById} onToggle={onToggle} c={c} t={t} />
       </div>
     );
-  }
-
-  /* The long middle folds; whatever waits on the owner stays out. */
-  const folded = foldedReplies(replies, { all, waits: (r) => waits.includes(r) });
-  const hidden = replies.filter((r) => folded.has(r.key));
-  const shown = [];
-  for (const r of replies) {
-    if (!folded.has(r.key)) shown.push(r);
-    else if (r === hidden[0]) shown.push({ fold: true });
   }
 
   return (
     <div {...frame} style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 8, paddingLeft: THREAD_INDENT }}>
       <Rail c={c} top={railTop} bottom={COMPOSER_H / 2} onCollapse={onToggle} label={t("rooms.thread_inline.collapse")} />
-      {replies.length > 0 && (
-        <FoldLine participantIds={participantIds} replies={replies} membersById={membersById} open onToggle={onToggle} c={c} t={t} sticky />
-      )}
-      {shown.map((item) =>
-        item.fold ? (
-          hidden.length ? <MiddleFold key="fold" hidden={hidden} membersById={membersById} onOpen={onShowAll} c={c} t={t} /> : null
-        ) : item.kind === "status" ? (
+      {replies.map((item) =>
+        item.kind === "status" ? (
           <StatusLine key={item.key} item={item} c={c} t={t} />
         ) : (
           <div key={item.key}>{renderReply(item)}</div>

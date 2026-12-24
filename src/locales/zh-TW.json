@@ -3122,7 +3122,6 @@
       "expand": "展開",
       "now": "剛剛",
       "min_ago": "{count} 分鐘前",
-      "more": "另外 {count} 則回覆",
       "go": "去處理",
       "wait": {
         "permission": "在等你核准",

@@ -688,20 +688,19 @@ describe("Chat Rooms threads open in place (#484)", () => {
   const room = () => [
     msg("root", "assistant"),
     { ...msg("r1", "assistant"), thread: true },
-    { ...msg("r2", "assistant"), thread: true, folded: true },
+    { ...msg("r2", "assistant"), thread: true },
     { ...msg("r3", "user"), thread: true, wait: true },
     { ...msg("after", "assistant"), wait: true },
   ];
   const nodes = (n) => new Map(Array.from({ length: n }, (_, i) => [i, makeMessageNode(i * 100, 80)]));
 
-  test("an open thread's replies are set-in ticks on one rounded card; a folded one is a dot", () => {
+  test("an open thread's replies are set-in ticks on one rounded card", () => {
     const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) } })} />);
     const ticks = container.querySelectorAll("[data-mm-tick]");
     expect(ticks[0].style.right).toBe("0px");
     expect(ticks[1].style.right).toBe("6px");
     expect(parseFloat(ticks[1].style.height)).toBeLessThan(parseFloat(ticks[0].style.height));
-    expect(ticks[2].style.width).toBe("2.5px");
-    expect(ticks[2].style.height).toBe("2.5px");
+    expect(ticks[2].style.right).toBe("6px");
     const cards = [...container.querySelectorAll("[data-mm-thread-group]")].filter((n) => n.style.display !== "none");
     expect(cards).toHaveLength(1);
     // A rounded rectangle, not a pill.
