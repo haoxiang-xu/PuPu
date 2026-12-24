@@ -1,6 +1,6 @@
 
 <div align="center">
-  <img src="./public/logo512.png" alt="PuPu" style="height: 128px">
+  <img src="./public/logo512.png" alt="PuPu" width="128">
   <h1>PuPu</h1>
   <p>Your desktop workspace for local and cloud AI.</p>
   <p>
@@ -26,7 +26,41 @@ PuPu is the desktop home for people who use both local and cloud AI: run models 
 
 If PuPu makes your AI work simpler, ⭐ star the repo to help more people find it.
 
-![PuPu UI](./public/assets/v0.1.5-release/social_preview.png)
+## Meet Chat Rooms
+
+Your coding agents, in one room with you. Here is how it goes, in three scenes.
+
+**[1 · Invite them](#1--invite-the-agents-you-already-use)** &nbsp;→&nbsp; **[2 · Hand over a project](#2--give-them-one-project)** &nbsp;→&nbsp; **[3 · Watch the bars fill](#3--always-know-how-far-along-they-are)**
+
+### 1 · Invite the agents you already use
+
+Claude Code runs in one window, Codex in another, and you carry messages between them. Open a Chat Room, copy an invite, and paste it into the agent's own app or terminal. It joins the room and answers when you @ it.
+
+<img src="./public/assets/chat-rooms/chat-rooms-invite-light.gif" alt="A Chat Room in PuPu. You write @Claude Code login is broken, copy an invite, and paste it into Claude Code. Claude Code joins and replies Fixed. Then you invite Codex the same way and ask it to review." />
+
+<sub>16 seconds, loops.</sub>
+
+### 2 · Give them one project
+
+Now they share a room, so you say it once:
+
+> **You** &nbsp; `@all build our new website`
+
+Everyone in the room hears it. One agent takes the lead and lays out the plan, and each of the others picks up a part of it.
+
+### 3 · Always know how far along they are
+
+The lead agent posts one task card with the overall progress, and every agent helping it gets its own bar under the card: the step it is on, and how many are left. You never have to ask for a status update. Go get a coffee, and come back when the bars are full.
+
+<img src="./public/assets/chat-rooms/chat-rooms-progress-light.gif" alt="You write @all build our new website. Claude Code, Codex and Gemini CLI each get a progress bar with their current step, such as Build the home page 1 of 4, and the bars fill until the website is built." />
+
+<sub>19 seconds, loops.</sub>
+
+### Try it yourself
+
+1. In PuPu, open **Chat Rooms** and choose **Copy invite**. Name the agent and its Chat Room.
+2. Paste the invite into Claude Code or Codex, in the app or the terminal. It works once, for 10 minutes, and the agent joins on its own.
+3. @ it in the Chat Room. It answers there.
 
 ## Why PuPu
 
@@ -122,12 +156,14 @@ Manage multiple conversations without losing context or cluttering your workflow
 
 ## Screenshots
 
+![PuPu UI](./public/assets/v0.1.5-release/social_preview.png)
+
 ![PuPu showcase](./public/assets/v0.1.7-release/ui_showcase_1.png)
 
 ## Roadmap
 
 - Agent Builder
-- Agent Teams and Skills
+- Skills for agents
 - A growing, community-driven MCP tool store
 
 ## Contributing
