@@ -12,10 +12,15 @@ const PILL_ACTIVE_MARGIN = 16;
 const PILL_ACTIVE_COLOR = "#4a5bd8";
 const PILL_REST_COLOR_DARK = "rgba(255,255,255,0.12)";
 const PILL_REST_COLOR_LIGHT = "rgba(0,0,0,0.1)";
+// The pointer has to rest on the strip this long before it turns into the
+// blue full-height bar, so a pass across a panel edge on the way somewhere
+// else leaves it alone. A press skips the wait: dragging is active at once.
+export const HOVER_ACTIVATE_DELAY_MS = 300;
 
 /**
  * Drag strip floating just OUTSIDE a panel's inner edge, drawn as a small
- * pill centered vertically — neutral at rest, blue when hovered or dragged.
+ * pill centered vertically — neutral at rest, blue once the pointer has rested
+ * on it for HOVER_ACTIVATE_DELAY_MS, and blue at once while dragged.
  * The parent positions it (via `style`:
  * left/right/top/bottom) and toggles `visible` with the panel, so it is
  * never clipped by the panel's own overflow.
@@ -41,6 +46,14 @@ export default function PanelResizeHandle({
   const [hovered, setHovered] = useState(false);
   const [dragging, setDragging] = useState(false);
   const startXRef = useRef(0);
+  const hoverTimerRef = useRef(0);
+  const clearHoverTimer = () => {
+    if (hoverTimerRef.current) {
+      clearTimeout(hoverTimerRef.current);
+      hoverTimerRef.current = 0;
+    }
+  };
+  useEffect(() => clearHoverTimer, []);
   const onDragRef = useRef(onDrag);
   const onDragEndRef = useRef(onDragEnd);
   useEffect(() => {
@@ -84,11 +97,22 @@ export default function PanelResizeHandle({
         if (e.button !== undefined && e.button !== 0) return;
         e.preventDefault();
         startXRef.current = e.clientX;
+        clearHoverTimer();
+        setHovered(true);
         setDragging(true);
         if (onDragStart) onDragStart();
       }}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
+      onMouseEnter={() => {
+        clearHoverTimer();
+        hoverTimerRef.current = setTimeout(() => {
+          hoverTimerRef.current = 0;
+          setHovered(true);
+        }, HOVER_ACTIVATE_DELAY_MS);
+      }}
+      onMouseLeave={() => {
+        clearHoverTimer();
+        setHovered(false);
+      }}
       style={{
         position: "absolute",
         width: RESIZE_HANDLE_WIDTH,

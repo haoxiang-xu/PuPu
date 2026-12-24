@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { DETAIL_HANDLE_ACTIVE_HEIGHT, DETAIL_INSET, DETAIL_RADIUS, DetailChromeContext, FloatingDetailShell } from "./canvas_chrome";
 import { NavigationContext } from "../../../../CONTAINERs/config/context";
 import PanelHeader from "./detail_panel/panel_header";
+import { HOVER_ACTIVATE_DELAY_MS } from "./panel_resize_handle";
 
 if (!global.ResizeObserver) global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -368,7 +369,12 @@ test("the docked grab bar, hovered, runs nearly the panel's height but stays cle
   render(shell(true, slot));
   /* the 14px corner plus 10px clear at each end */
   expect(DETAIL_HANDLE_ACTIVE_HEIGHT).toBe("calc(100% - 48px)");
+  jest.useFakeTimers();
   fireEvent.mouseEnter(screen.getByTestId("detail-handle"));
+  act(() => {
+    jest.advanceTimersByTime(HOVER_ACTIVATE_DELAY_MS);
+  });
   expect(screen.getByTestId("detail-pill").style.height).toBe("calc(100% - 48px)");
+  jest.useRealTimers();
   slot.remove();
 });
