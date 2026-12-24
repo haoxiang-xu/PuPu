@@ -58,6 +58,32 @@ test("switching to Chat hides the docked inspector and its popover without losin
   }
 });
 
+test.each(["teams", "store"])("switching to %s also removes the docked inspector and its popover", (mode) => {
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  try {
+    function Builder({ mode: current }) {
+      const [draft, setDraft] = useState("");
+      return shell(true, slot, undefined, current, <>
+        <input aria-label="Draft field" value={draft} onChange={(event) => setDraft(event.target.value)} />
+        {createPortal(<div data-testid="inspector-popover">Picker</div>, document.body)}
+      </>);
+    }
+    const { rerender } = render(<Builder mode="agents" />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Draft field" }), { target: { value: "unsaved draft" } });
+    expect(screen.getByTestId("inspector-popover")).toBeVisible();
+
+    rerender(<Builder mode={mode} />);
+    expect(screen.queryByTestId("detail-shell")).toBeNull();
+    expect(screen.queryByTestId("inspector-popover")).toBeNull();
+
+    rerender(<Builder mode="agents" />);
+    expect(screen.getByRole("textbox", { name: "Draft field" })).toHaveValue("unsaved draft");
+  } finally {
+    slot.remove();
+  }
+});
+
 test("with the shell's anchor present, the panel is a rounded side menu one ring inside the window", () => {
   const slot = document.createElement("div");
   document.body.appendChild(slot);
