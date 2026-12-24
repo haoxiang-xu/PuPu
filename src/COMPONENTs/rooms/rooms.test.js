@@ -586,6 +586,10 @@ describe("room threads (#484 BC-013)", () => {
     fireEvent.click(fold);
     const thread = threadOf(2);
     expect(thread.getAttribute("data-open")).toBe("true");
+    // However it opens, it opens at its field, ready to type.
+    await waitFor(() =>
+      expect(within(thread).getByTestId("room-thread-inline-reply").contains(document.activeElement)).toBe(true),
+    );
     // Open, its two replies get ticks of their own on the minimap.
     expect(ticks()).toBe(closedTicks + 2);
     expect(within(thread).getByText("which line?")).toBeTruthy();

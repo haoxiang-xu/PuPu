@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import {
@@ -356,6 +357,83 @@ const StatusLine = ({ item, c, t }) => {
    `onToggle(node)` is told which control was pressed, so the room can keep
    that place under the pointer as the thread folds. `railTop` is where the
    rail starts, below the root's avatar. */
+/* A thread opens and folds in motion (#484): its height runs from what it
+   was to what it is, clipped, while what it now shows fades in. The room
+   reads `data-moving` to keep the view on the field or under the pointer
+   while it runs. */
+export const THREAD_MOTION_MS = 280;
+const useThreadMotion = (open) => {
+  const ref = useRef(null);
+  const measureRef = useRef(null);
+  const reducedMotion = useReducedMotion();
+  const shownOpen = useRef(open);
+  const from = useRef(null);
+  const stop = useRef(null);
+  /* Folding, the replies stay in place while the thread closes over them;
+     what it folds to is laid out unseen beside it, to know where to stop. */
+  const [closing, setClosing] = useState(false);
+  /* The height it had, read before the change reaches the page, and held
+     there through the commit: a room scrolled to its foot would otherwise
+     clamp its scroll to the shorter page before the fold could run. */
+  if (shownOpen.current !== open) {
+    shownOpen.current = open;
+    const moving = Boolean(ref.current) && !reducedMotion;
+    from.current = moving ? ref.current.getBoundingClientRect().height : null;
+    if (closing !== (moving && !open)) setClosing(moving && !open);
+  }
+  const pin = from.current != null ? { height: from.current, overflow: "hidden" } : null;
+  /* Run by frame, not as a keyframe animation: the height it runs to is
+     read live each frame (a field or a reply can settle a frame late),
+     and the held height stays until the first frame, so nothing reads the
+     page at its new height in between. */
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const start = from.current;
+    from.current = null;
+    if (!el || start == null) return;
+    stop.current?.();
+    const body = el.firstElementChild;
+    const natural = () => {
+      const target = open ? body : measureRef.current;
+      return target ? target.getBoundingClientRect().height : 0;
+    };
+    let raf = 0;
+    const finish = () => {
+      cancelAnimationFrame(raf);
+      el.style.height = "";
+      el.style.overflow = "";
+      if (body) body.style.opacity = "";
+      delete el.dataset.moving;
+      if (stop.current === finish) stop.current = null;
+      if (!open) setClosing(false);
+    };
+    stop.current = finish;
+    if (Math.abs(natural() - start) < 1) {
+      finish();
+      return;
+    }
+    el.style.height = `${start}px`;
+    el.style.overflow = "hidden";
+    el.dataset.moving = "true";
+    const t0 = performance.now();
+    const step = () => {
+      const p = Math.min(1, (performance.now() - t0) / THREAD_MOTION_MS);
+      if (p >= 1) {
+        finish();
+        return;
+      }
+      const eased = 1 - (1 - p) ** 3;
+      el.style.height = `${start + (natural() - start) * eased}px`;
+      // Opening, what comes in fades up; folding, what goes fades down.
+      if (body) body.style.opacity = String(open ? 0.3 + 0.7 * eased : 1 - 0.7 * eased);
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }, [open]);
+  useEffect(() => () => stop.current?.(), []);
+  return { ref, measureRef, pin, closing };
+};
+
 /* Which open threads have their root above the view (#484), per room.
    The root's menu floats over the root; once the root has gone up, a
    reply's menu carries the thread's Collapse instead. */
@@ -410,7 +488,29 @@ export const useWatchThreadRoot = (store, seq, ref, watching) => {
   }, [store, seq, ref, watching]);
 };
 
-export const InlineThread = ({
+export const InlineThread = (props) => {
+  const { rootSeq, replies, open } = props;
+  const { ref, measureRef, pin, closing } = useThreadMotion(open);
+  if (!open && !closing && !replies.length) return null;
+  return (
+    <div
+      ref={ref}
+      data-testid="room-thread-inline"
+      data-thread-root={rootSeq}
+      data-open={open ? "true" : "false"}
+      style={{ marginTop: 8, ...pin }}
+    >
+      <ThreadBody {...props} open={open || closing} />
+      {closing && (
+        <div ref={measureRef} aria-hidden inert style={{ position: "absolute", left: 0, right: 0, top: 0, visibility: "hidden", pointerEvents: "none" }}>
+          {replies.length > 0 && <ThreadBody {...props} open={false} />}
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ThreadBody = ({
   rootSeq,
   replies,
   membersById,
@@ -426,18 +526,11 @@ export const InlineThread = ({
 }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  if (!open && !replies.length) return null;
   const participantIds = [...new Set(replies.map((r) => r.senderId).filter(Boolean))];
   const waits = replies.filter((r) => waitsOnOwner(r, { ownerId, pollsBySeq }));
-  const frame = {
-    "data-testid": "room-thread-inline",
-    "data-thread-root": rootSeq,
-    "data-open": open ? "true" : "false",
-  };
-
   if (!open) {
     return (
-      <div {...frame} style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, paddingLeft: THREAD_INDENT }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: THREAD_INDENT }}>
         <Rail c={c} top={railTop} bottom={15} />
         {waits.map((item) => (
           <WaitRow key={item.key} item={item} c={c} t={t} onOpen={() => onOpenAt(item.seq)} />
@@ -448,7 +541,7 @@ export const InlineThread = ({
   }
 
   return (
-    <div {...frame} style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 8, paddingLeft: THREAD_INDENT }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingLeft: THREAD_INDENT }}>
       <Rail c={c} top={railTop} bottom={COMPOSER_H / 2} onCollapse={onToggle} label={t("rooms.thread_inline.collapse")} lit={lit} />
       {replies.map((item) =>
         item.kind === "status" ? (

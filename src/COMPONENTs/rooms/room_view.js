@@ -27,6 +27,7 @@ import {
 import { buildThread, buildTranscript, mentionsInText, threadReplyStates } from "./room_transcript";
 import InlineThread, {
   createThreadRootsOff,
+  THREAD_MOTION_MS,
   RootToggle,
   ThreadReplyButton,
   useThreadRootOff,
@@ -127,8 +128,9 @@ const formatTime = (ms) => {
 const ROW_VISIBILITY = { contentVisibility: "auto", containIntrinsicSize: "auto 80px" };
 /* A row skips its paint while off screen, which clips what it paints to
    its own box. A root whose thread is open is not skipped: its thread's
-   field casts a shadow past the row's foot (#484). */
-const rowVisibility = (thread) => (thread?.open ? null : ROW_VISIBILITY);
+   field casts a shadow past the row's foot (#484). Nor is a reply in a
+   thread: the thread's height has to be true when it opens or folds. */
+const rowVisibility = (thread, reacting) => (thread?.open || reacting?.threadRoot != null ? null : ROW_VISIBILITY);
 
 const SystemLine = memo(({ item }) => {
   const c = useRoomPalette();
@@ -355,7 +357,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         flexDirection: "column",
         alignItems: "flex-end",
         marginTop: item.grouped ? -12 : 0,
-        ...rowVisibility(thread),
+        ...rowVisibility(thread, reacting),
       }}
     >
       {/* The whole line is the hover area; the bubble keeps its own width,
@@ -488,7 +490,7 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
   const hoverRef = useRef(null);
   useWatchThreadRoot(reacting?.threadRootsOff, item.seq, hoverRef, Boolean(thread?.open));
   return (
-    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...rowVisibility(thread) }}>
+    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...rowVisibility(thread, reacting) }}>
       {/* The message is the hover area, not its thread: a reply there has
           a menu of its own, shown beside the root's (#484). */}
       <div ref={hoverRef} data-testid="room-message-hover" {...slot.rowProps} style={{ position: "relative" }}>
@@ -1817,10 +1819,13 @@ const RoomView = ({ room, active }) => {
      where it was: pressed at the thread's end, its line comes up under the
      pointer instead of the room jumping. `onlyOpen` never folds. */
   const foldAnchorRef = useRef(null);
+  const focusThreadRef = useRef(null);
   const onToggleThread = useCallback((seq, node = null, onlyOpen = false) => {
     const isOpen = openThreadsRef.current.has(seq);
     if (isOpen && onlyOpen) return;
     foldAnchorRef.current = isOpen && node ? { seq, node, top: node.getBoundingClientRect().top } : null;
+    // However it opens, it opens at its field (#484).
+    if (!isOpen) focusThreadRef.current = seq;
     setOpenThreads((prev) => {
       const next = new Set(prev);
       if (isOpen) next.delete(seq);
@@ -1832,17 +1837,33 @@ const RoomView = ({ room, active }) => {
     const anchor = foldAnchorRef.current;
     foldAnchorRef.current = null;
     const el = scrollRef.current;
-    if (!anchor || !el) return;
+    if (!anchor || !el) return undefined;
+    /* Folded from inside the thread (its end, its rail, a reply's menu),
+       the thread folds up into its root under the pointer: its foot holds
+       still while it shrinks, and the root comes down to it. */
+    const thread = el.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${anchor.seq}"]`);
+    if (thread?.dataset.moving && (!anchor.node.isConnected || thread.contains(anchor.node))) {
+      const foot = thread.getBoundingClientRect().bottom;
+      const until = performance.now() + THREAD_MOTION_MS + 200;
+      let raf = 0;
+      const hold = () => {
+        const drift = thread.getBoundingClientRect().bottom - foot;
+        if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
+        if (thread.dataset.moving && performance.now() < until) raf = requestAnimationFrame(hold);
+      };
+      raf = requestAnimationFrame(hold);
+      return () => cancelAnimationFrame(raf);
+    }
     const node = anchor.node.isConnected
       ? anchor.node
       : el.querySelector(`[data-thread-root="${anchor.seq}"] [data-testid=room-thread-inline-fold]`) ||
         el.querySelector(`[data-seq="${anchor.seq}"]`);
-    if (!node) return;
+    if (!node) return undefined;
     const drift = node.getBoundingClientRect().top - anchor.top;
     if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
+    return undefined;
   }, [openThreads]);
   /* "Reply in thread": the thread opens and its field takes the keys. */
-  const focusThreadRef = useRef(null);
   const onOpenThread = useCallback((seq) => {
     focusThreadRef.current = seq;
     setOpenThreads((prev) => new Set(prev).add(seq));
@@ -1862,10 +1883,19 @@ const RoomView = ({ room, active }) => {
       }
       focusThreadRef.current = null;
       box.focus({ preventScroll: true });
-      // Into view above the room's own composer, which floats over the foot.
-      const bottom = el.getBoundingClientRect().bottom - composerHeightRef.current - 16;
-      const over = field.getBoundingClientRect().bottom - bottom;
-      if (over > 0) el.scrollTop += over;
+      /* Into view above the room's own composer, which floats over the
+         foot. While the thread grows, the view rides its growing edge down
+         to the field, so what comes into view is the thread itself. */
+      const thread = field.closest("[data-testid=room-thread-inline]");
+      const until = performance.now() + THREAD_MOTION_MS + 120;
+      const follow = () => {
+        const bottom = el.getBoundingClientRect().bottom - composerHeightRef.current - 16;
+        const edge = Math.min(field.getBoundingClientRect().bottom, thread ? thread.getBoundingClientRect().bottom : Infinity);
+        const over = edge - bottom;
+        if (over > 0.5) el.scrollTop += over;
+        if (thread?.dataset.moving && performance.now() < until) raf = requestAnimationFrame(follow);
+      };
+      follow();
     };
     raf = requestAnimationFrame(look);
     return () => cancelAnimationFrame(raf);
@@ -2096,7 +2126,9 @@ const RoomView = ({ room, active }) => {
       replies,
       pollsBySeq,
       renderReply: (reply) => renderRow(reply, threadReactingFor(item.seq), false),
-      composer: open ? (
+      /* Passed closed too: a folding thread keeps its field until it has
+         closed over it. Mounted only while the thread shows it. */
+      composer: (
         <ThreadField
           roomId={room?.room_id}
           rootSeq={item.seq}
@@ -2107,7 +2139,7 @@ const RoomView = ({ room, active }) => {
           onQuotesEdited={clearQuoteNotice}
           register={registerThreadField}
         />
-      ) : null,
+      ),
     };
   };
 
