@@ -595,7 +595,15 @@ describe("room threads (#484 BC-013)", () => {
 
     // Quoting the agent's reply in the thread answers it there.
     const reply = within(thread).getAllByTestId("room-message").find((r) => r.textContent.includes("line 142"));
-    fireEvent.mouseEnter(reply);
+    fireEvent.mouseEnter(reply.querySelector('[data-testid="room-message-hover"]'));
+    // Only the reply's menu shows, not its root's beside it.
+    const rootRow = screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
+    const menus = (row) => row.querySelector('[data-testid="room-message-hover"] > [data-testid="room-message-actions-rail"] [data-testid="room-message-actions"]');
+    expect(menus(reply).style.opacity).toBe("1");
+    expect(menus(rootRow).style.opacity).toBe("0");
+    // In an open thread, a message's menu folds it first, in words.
+    expect(menus(reply).firstElementChild.getAttribute("data-testid")).toBe("room-thread-collapse");
+    expect(menus(reply).firstElementChild.textContent).toBe("Collapse");
     fireEvent.click(within(reply).getByTestId("room-quote-add"));
     expect(within(thread).getByTestId("room-composer-quote").textContent).toContain("line 142");
     fireEvent.change(textarea, { target: { value: "why?" } });
@@ -610,8 +618,16 @@ describe("room threads (#484 BC-013)", () => {
     const composers = screen.getByTestId("room-view").querySelectorAll('[data-testid="room-composer"]');
     expect(within(composers[composers.length - 1]).queryByTestId("room-composer-quote")).toBeNull();
 
+    // A reply's menu folds its thread, and so does the root's.
+    fireEvent.click(within(reply).getByTestId("room-thread-collapse"));
+    expect(threadOf(2).getAttribute("data-open")).toBe("false");
+    fireEvent.click(screen.getByTestId("room-thread-inline-root-toggle"));
+    fireEvent.click(rootRow.querySelector('[data-testid="room-message-hover"] [data-testid="room-thread-collapse"]'));
+    expect(threadOf(2).getAttribute("data-open")).toBe("false");
+    fireEvent.click(screen.getByTestId("room-thread-inline-root-toggle"));
+    const reopened = threadOf(2);
     // The end of the thread folds it; so does the rail, and the root's header.
-    fireEvent.click(within(thread).getByTestId("room-thread-inline-collapse-end"));
+    fireEvent.click(within(reopened).getByTestId("room-thread-inline-collapse-end"));
     expect(threadOf(2).getAttribute("data-open")).toBe("false");
     expect(threadOf(2).querySelector("textarea")).toBeNull();
     fireEvent.click(screen.getByTestId("room-thread-inline-root-toggle"));
@@ -1605,7 +1621,7 @@ describe("room reactions and typing", () => {
     const card = add.parentElement.parentElement;
     expect(card.getAttribute("data-testid")).toBe("room-message-actions");
     expect(card.style.opacity).toBe("0");
-    fireEvent.mouseEnter(row);
+    fireEvent.mouseEnter(row.querySelector('[data-testid="room-message-hover"]'));
     expect(card.style.opacity).toBe("1");
     fireEvent.click(add);
     const picker = await screen.findByTestId("emoji-picker");
@@ -1674,8 +1690,10 @@ describe("room reactions and typing", () => {
     expect(rail.style.bottom).toBe("0px");
     expect(rail.style.right).toBe("0px");
     expect(rail.style.pointerEvents).toBe("none");
-    expect(rail.parentElement).toBe(member);
-    expect(member.style.position).toBe("relative");
+    // The message is the hover area, not a thread under it (#484).
+    const area = member.querySelector('[data-testid="room-message-hover"]');
+    expect(rail.parentElement).toBe(area);
+    expect(area.style.position).toBe("relative");
     expect(card.getAttribute("data-side")).toBe("end");
     expect(card.style.position).toBe("sticky");
     expect(card.style.top).toBe("0px");
@@ -1695,8 +1713,8 @@ describe("room reactions and typing", () => {
     expect(card.style.opacity).toBe("0");
     expect(card.style.pointerEvents).toBe("none");
     // The hover area is the whole line, not just the text.
-    expect(member.style.maxWidth).toBe("");
-    fireEvent.mouseEnter(member);
+    expect(area.style.maxWidth).toBe("");
+    fireEvent.mouseEnter(area);
     expect(card.style.opacity).toBe("1");
     expect(card.style.pointerEvents).toBe("auto");
 
@@ -1712,7 +1730,7 @@ describe("room reactions and typing", () => {
     expect(meta.textContent).toMatch(/\d/);
     expect(meta.textContent).not.toMatch(/read|offline/i);
     expect(meta.style.opacity).toBe("0");
-    fireEvent.mouseEnter(mine);
+    fireEvent.mouseEnter(mine.querySelector('[data-testid="room-message-hover"]'));
     expect(meta.style.opacity).toBe("1");
     expect(ownerCard.style.opacity).toBe("1");
     expect(meta.parentElement.style.justifyContent).toBe("flex-end");

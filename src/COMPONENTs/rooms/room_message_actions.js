@@ -73,6 +73,49 @@ export const MessageActionButton = ({
   );
 };
 
+/* A worded action at the head of the card, then a rule: "Collapse ⌃" on a
+   message in an open thread (#484). Words, not a fourth icon, so the
+   thread's own action reads apart from the message's. */
+export const MessageActionTextButton = ({ testId, label, icon, shown, onClick }) => {
+  const c = useRoomPalette();
+  const [hover, setHover] = useState(false);
+  const lit = hover && shown;
+  return (
+    <>
+      <button
+        type="button"
+        data-testid={testId}
+        onClick={onClick}
+        onMouseEnter={() => setHover(true)}
+        onMouseLeave={() => setHover(false)}
+        tabIndex={shown ? 0 : -1}
+        style={{
+          height: ACTION_BUTTON_SIZE,
+          flexShrink: 0,
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          padding: "0 8px 0 9px",
+          boxSizing: "border-box",
+          border: "none",
+          borderRadius: CHROME_BUTTON_RADIUS,
+          background: lit ? c.bubble : "transparent",
+          color: lit ? c.text : c.muted,
+          fontFamily: c.font,
+          fontSize: 12.5,
+          cursor: "pointer",
+          pointerEvents: shown ? "auto" : "none",
+          transition: "background 120ms ease",
+        }}
+      >
+        {label}
+        {icon && <Icon src={icon} style={{ width: 12, height: 12 }} color={lit ? c.text : c.muted} />}
+      </button>
+      <span aria-hidden style={{ width: 1, height: 16, margin: "0 3px", background: c.hairline, flexShrink: 0 }} />
+    </>
+  );
+};
+
 /* `side` says where the card floats: "end" at the top right of the row (a
    member's message, whose right side is open), "start" just left of your
    own bubble, level with its top (the left of it is open).

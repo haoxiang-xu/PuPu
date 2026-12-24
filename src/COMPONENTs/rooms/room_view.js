@@ -67,7 +67,7 @@ import {
   excerptOf,
   sameQuote,
 } from "./room_quote";
-import { MessageActionMenu } from "./room_message_actions";
+import { MessageActionMenu, MessageActionTextButton } from "./room_message_actions";
 import { ComposerFiles, MAX_FILE_BYTES, MAX_FILES, RoomFiles } from "./room_files";
 import { WaitingCard } from "./room_waiting";
 import { TaskLanes } from "./room_task";
@@ -114,6 +114,10 @@ const formatTime = (ms) => {
 /* Rows the window cannot see skip layout and paint (a resize relays out
    only what shows); a row keeps the height it last had while off screen. */
 const ROW_VISIBILITY = { contentVisibility: "auto", containIntrinsicSize: "auto 80px" };
+/* A row skips its paint while off screen, which clips what it paints to
+   its own box. A root whose thread is open is not skipped: its thread's
+   field casts a shadow past the row's foot (#484). */
+const rowVisibility = (thread) => (thread?.open ? null : ROW_VISIBILITY);
 
 const SystemLine = memo(({ item }) => {
   const c = useRoomPalette();
@@ -153,15 +157,32 @@ const KindTag = ({ kind }) => {
    message, and its hover actions, a floating card (#484) that takes no
    room between messages. `menu(side)` draws the card where the row wants
    it. A send Main has not logged yet has no seq, so it cannot be reacted to. */
-const useReactionSlot = ({ item, reacting, reactions, pickerOpen }) => {
+const useReactionSlot = ({ item, reacting, reactions, pickerOpen, threadOpen = false }) => {
+  const { t } = useTranslation();
   const { hover, rowProps } = useRowHover();
   const canReact = item.seq != null && Boolean(reacting);
   const active = hover || pickerOpen;
   if (!canReact) return { rowProps, chips: null, menu: () => null, active: hover };
   /* A thread opens from any message in the room; inside a thread there is
      no thread of a thread. */
+  /* A message in an open thread folds it from its menu, first and in
+     words (#484): a reply, the thread it is in; a root, its own. */
+  const collapse = reacting.onCollapseThread
+    ? (node) => reacting.onCollapseThread(node)
+    : threadOpen && reacting.onToggleThread
+    ? (node) => reacting.onToggleThread(item.seq, node)
+    : null;
   const menu = (side) => (
     <MessageActionMenu shown={active} side={side}>
+      {collapse && (
+        <MessageActionTextButton
+          testId="room-thread-collapse"
+          label={t("rooms.thread_inline.collapse")}
+          icon="arrow_up"
+          shown={active}
+          onClick={(e) => collapse(e.currentTarget)}
+        />
+      )}
       {reacting.onQuote && <QuoteButton visible={active} onQuote={() => reacting.onQuote(item)} />}
       <ReactionAddButton
         visible={hover}
@@ -275,7 +296,7 @@ const RowThread = ({ item, thread, reacting, railTop }) =>
 
 const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
-  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open) });
   const reducedMotion = useReducedMotion();
   /* While the send morph flies into this bubble it hides the bubble; the
      time and read line under it waits too, then fades in where the shape
@@ -305,17 +326,22 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
       data-message-id={item.key}
       data-seq={item.seq ?? undefined}
       data-pending={item.pending ? "true" : undefined}
-      {...slot.rowProps}
-      /* The whole line is the hover area; the bubble keeps its own width,
-         whatever the time and read line under it says. */
       style={{
         display: "flex",
         flexDirection: "column",
         alignItems: "flex-end",
         marginTop: item.grouped ? -12 : 0,
-        ...ROW_VISIBILITY,
+        ...rowVisibility(thread),
       }}
     >
+      {/* The whole line is the hover area; the bubble keeps its own width,
+          whatever the time and read line under it says. Its thread is not:
+          a reply there has a menu of its own (#484). */}
+      <div
+        data-testid="room-message-hover"
+        {...slot.rowProps}
+        style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", alignItems: "flex-end" }}
+      >
       {/* A message of files only (#588) has no bubble, just its files. */}
       {(item.text || item.quoteShown || item.quotes.length > 0 || !item.attachments) && (
       <div style={{ position: "relative", maxWidth: "78%" }}>
@@ -391,6 +417,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
           />
         )}
       </div>
+      </div>
       {/* Your own message's thread hangs under it from the right, where
           the message is; the rail starts at the thread's top. */}
       {thread && (
@@ -431,9 +458,12 @@ const QuoteCards = ({ item, reacting, inBubble = false }) => {
 const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
   const sender = item.sender;
-  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen });
+  const slot = useReactionSlot({ item, reacting, reactions, pickerOpen, threadOpen: Boolean(thread?.open) });
   return (
-    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} {...slot.rowProps} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...ROW_VISIBILITY }}>
+    <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...rowVisibility(thread) }}>
+      {/* The message is the hover area, not its thread: a reply there has
+          a menu of its own, so the root's never shows beside it (#484). */}
+      <div data-testid="room-message-hover" {...slot.rowProps} style={{ position: "relative" }}>
       {slot.menu("end")}
       <div style={{ display: "flex", gap: 10, maxWidth: "86%" }}>
       <div style={{ width: 30, flexShrink: 0 }}>
@@ -484,6 +514,7 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
         )}
         {item.edited && <EditedMark at={item.editedAt} />}
         {slot.chips}
+      </div>
       </div>
       </div>
       <RowThread item={item} thread={thread} reacting={reacting} />
@@ -1948,6 +1979,7 @@ const RoomView = ({ room, active }) => {
         ...reacting,
         onOpenThread: null,
         onToggleThread: null,
+        onCollapseThread: (node) => onToggleThread(rootSeq, node),
         onQuote: (item) => onThreadQuote(rootSeq, item),
         onJump: (seq, threadRoot) => onThreadJump(rootSeq, seq, threadRoot),
       };
