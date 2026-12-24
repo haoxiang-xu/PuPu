@@ -70,6 +70,16 @@ export const ThreadReplyButton = ({ visible, onOpen }) => {
   );
 };
 
+/* Which replies an open thread folds into "N more replies": with more
+   than FOLD_OVER, all but the first and the last TAIL, and never one that
+   waits on the owner. The minimap folds the same ones (#484). */
+export const foldedReplies = (replies, { all = false, waits = () => false } = {}) => {
+  const folded = new Set();
+  if (all || replies.length <= FOLD_OVER) return folded;
+  for (let i = 1; i < replies.length - TAIL; i += 1) if (!waits(replies[i])) folded.add(replies[i].key);
+  return folded;
+};
+
 const railColor = (c, hot) => (hot ? c.accent : c.isDark ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.12)");
 
 const TIP_GAP = 8;
@@ -439,14 +449,12 @@ export const InlineThread = ({
   }
 
   /* The long middle folds; whatever waits on the owner stays out. */
-  let shown = replies;
-  let hidden = [];
-  if (!all && replies.length > FOLD_OVER) {
-    const head = replies.slice(0, 1);
-    const tail = replies.slice(-TAIL);
-    const middle = replies.slice(1, -TAIL);
-    hidden = middle.filter((r) => !waits.includes(r));
-    shown = [...head, { fold: true }, ...middle.filter((r) => waits.includes(r)), ...tail];
+  const folded = foldedReplies(replies, { all, waits: (r) => waits.includes(r) });
+  const hidden = replies.filter((r) => folded.has(r.key));
+  const shown = [];
+  for (const r of replies) {
+    if (!folded.has(r.key)) shown.push(r);
+    else if (r === hidden[0]) shown.push({ fold: true });
   }
 
   return (

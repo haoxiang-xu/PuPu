@@ -1,4 +1,5 @@
 import ShadowSurface from "../../../BUILTIN_COMPONENTs/material/shadow_surface";
+import { statusColor } from "../../agents/pages/recipes_page/detail_panel/panel_style";
 // src/COMPONENTs/chat-messages/components/message_minimap.js
 import {
   useContext,
@@ -68,6 +69,19 @@ export const lastReadDropLeft = (tickW) =>
   TRACK_W - tickW - LAST_READ_DROP_GAP - LAST_READ_DROP_W;
 const LAST_READ_DROP_PATH =
   "M16 7C13.8 5.6 11.6 3.6 9.6 2.2A6 6 0 1 0 9.6 11.8C11.6 10.4 13.8 8.4 16 7Z";
+/* Chat Rooms threads open in place (#484): an open thread's replies are
+   ticks set in from the edge, thinner and shorter, on a card (a rounded
+   rectangle, not a pill) fitted to them. A reply folded away in the room
+   is a dot. Pools: open threads in reach, and what waits on the owner. */
+const THREAD_TICK_RIGHT = 6;
+const THREAD_TICK_SCALE = 0.6;
+const THREAD_TICK_H = 2;
+const FOLDED_DOT = 2.5;
+const GROUP_PAD = 4.5;
+const GROUP_RADIUS = 4;
+const GROUP_POOL = 4;
+const WAIT_DOT = 4;
+const WAIT_DOT_POOL = 6;
 const STREAM_PAINT_INTERVAL_MS = 400; // 流式期间兜底重绘(直播膨胀不产生 scroll 事件时透镜仍跟上)
 
 const PALETTE = {
@@ -220,6 +234,9 @@ const MessageMinimap = ({
     return {
       ...base,
       aOn: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85), // 点亮才着色,直接用强色
+      wait: statusColor("wait", isDark), // waits on the owner (Chat Rooms, #484)
+      group: isDark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.045)", // an open thread's card
+      groupOn: colorWithAlpha(highlightColor, isDark ? 0.12 : 0.07),
       live: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85),
       liveHalo: colorWithAlpha(highlightColor, 0.16),
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
@@ -292,6 +309,8 @@ const MessageMinimap = ({
   // ——否则大 effect 的 cleanup+重设置在 passive effect 之前执行,会用旧值 paintNow()
   // 一次(表现为 isStreaming 翻转后 live 态多停留一帧,brief 测试即断言零延迟)。
   const unreadDotRef = useRef(null);
+  const groupRefs = useRef([]);
+  const waitDotRefs = useRef([]);
   const latestRef = useRef({
     messages,
     railModel,
@@ -392,6 +411,7 @@ const MessageMinimap = ({
           dot.style.top = `${dotY - LAST_READ_DROP_H / 2}px`;
         }
       }
+      const geo = {};
       tickRefs.current.forEach((tk, k) => {
         if (!tk) return;
         const idx = slotBase + k;
@@ -408,12 +428,28 @@ const MessageMinimap = ({
           w = Math.min(HOVER_MAX_W, w + g * FISHEYE_W_BONUS); // hover 只变长,不加粗
         }
         if (idx === viewFirstRef.current) w = NEEDLE_W; // 位置针:视口顶部所在的刻度最长
-        tk.style.width = `${w}px`;
-        tk.style.height = `${TICK_H}px`;
-        if (dot && hasUnread && idx === unreadStart) {
-          dot.style.left = `${lastReadDropLeft(w)}px`;
+        /* A reply in a Chat Rooms thread that is open in place (#484):
+           a shorter, thinner tick set in from the edge, inside its
+           thread's card. One folded into "N more replies" is a dot. */
+        let h = TICK_H;
+        let right = 0;
+        if (it.thread) {
+          right = THREAD_TICK_RIGHT;
+          w = Math.max(4, Math.min(w, TRACK_W - right - 4) * THREAD_TICK_SCALE);
+          h = THREAD_TICK_H;
+          if (it.folded) {
+            w = FOLDED_DOT;
+            h = FOLDED_DOT;
+          }
         }
-        tk.style.top = `${cy - TICK_H / 2}px`;
+        tk.style.right = `${right}px`;
+        tk.style.width = `${w}px`;
+        tk.style.height = `${h}px`;
+        geo[idx] = { cy, w, right, inV: viewSetRef.current.has(idx) };
+        if (dot && hasUnread && idx === unreadStart) {
+          dot.style.left = `${lastReadDropLeft(w + right)}px`;
+        }
+        tk.style.top = `${cy - h / 2}px`;
         const inV = viewSetRef.current.has(idx);
         const live = streaming && idx === count - 1;
         const unread = hasUnread && idx >= unreadStart && idx <= lastUnread;
@@ -427,10 +463,65 @@ const MessageMinimap = ({
           : it.role === "user"
           ? C.uOn
           : C.aOn;
+        /* In a thread's card, a reply that waits on the owner is an amber
+           tick (a dot there would crowd the card's edge). */
+        if (it.thread && it.wait) tk.style.background = C.wait;
         tk.classList.toggle("pupu-mm-live", live);
         tk.setAttribute("data-mm-role", it.role);
         if (unread) tk.setAttribute("data-mm-unread", "");
         else tk.removeAttribute("data-mm-unread");
+      });
+      /* An open thread's replies sit on one card, a rounded rectangle
+         fitted to them, tinted while you read them. What waits on the
+         owner outside a card (a closed thread's root, a waiting message)
+         has an amber dot left of its tick. */
+      const runs = [];
+      for (let i = 0; i < count; i += 1) {
+        if (!model[i].thread) continue;
+        let a = -1;
+        let b = -1;
+        let inV = false;
+        let widest = 0;
+        while (i < count && model[i].thread) {
+          const g = geo[i];
+          if (g) {
+            if (a < 0) a = i;
+            b = i;
+            inV = inV || g.inV;
+            widest = Math.max(widest, g.w);
+          }
+          i += 1;
+        }
+        if (a >= 0) runs.push({ a, b, inV, widest });
+      }
+      groupRefs.current.forEach((card, k) => {
+        if (!card) return;
+        const run = runs[k];
+        if (!run) {
+          card.style.display = "none";
+          return;
+        }
+        const top = geo[run.a].cy - GROUP_PAD;
+        card.style.display = "";
+        card.style.top = `${top}px`;
+        card.style.height = `${geo[run.b].cy - top + GROUP_PAD}px`;
+        card.style.right = `${THREAD_TICK_RIGHT - 4}px`;
+        card.style.width = `${run.widest + 8}px`;
+        card.style.background = run.inV ? C.groupOn : C.group;
+      });
+      const waits = [];
+      for (let i = slotBase; i < count; i += 1) if (model[i].wait && !model[i].thread && geo[i]) waits.push(i);
+      waitDotRefs.current.forEach((wd, k) => {
+        if (!wd) return;
+        const i = waits[k];
+        if (i === undefined) {
+          wd.style.display = "none";
+          return;
+        }
+        const g = geo[i];
+        wd.style.display = "";
+        wd.style.top = `${g.cy - WAIT_DOT / 2}px`;
+        wd.style.right = `${g.right + g.w + 3}px`;
       });
     };
 
@@ -1150,6 +1241,42 @@ const MessageMinimap = ({
             <path d={LAST_READ_DROP_PATH} fill={C.unreadDot} />
           </svg>
         </div>
+        {Array.from({ length: GROUP_POOL }).map((_, k) => (
+          <div
+            key={`group-${k}`}
+            data-mm-thread-group
+            ref={(n) => {
+              groupRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              borderRadius: GROUP_RADIUS,
+              pointerEvents: "none",
+              transition: "background .18s ease",
+            }}
+          />
+        ))}
+        {Array.from({ length: WAIT_DOT_POOL }).map((_, k) => (
+          <div
+            key={`wait-${k}`}
+            data-mm-wait-dot
+            ref={(n) => {
+              waitDotRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              width: WAIT_DOT,
+              height: WAIT_DOT,
+              borderRadius: 100,
+              background: C.wait,
+              boxShadow: "0 0 0 1.5px var(--pupu-background)",
+              pointerEvents: "none",
+              zIndex: 1,
+            }}
+          />
+        ))}
         {Array.from({ length: tickCount }).map((_, k) => (
           <div
             key={k}

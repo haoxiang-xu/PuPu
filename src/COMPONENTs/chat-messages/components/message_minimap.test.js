@@ -683,3 +683,45 @@ describe("PREV / NEXT pill 的落点", () => {
     expect(props.scrollViewportByPage).toHaveBeenCalledWith(1);
   });
 });
+
+describe("Chat Rooms threads open in place (#484)", () => {
+  const room = () => [
+    msg("root", "assistant"),
+    { ...msg("r1", "assistant"), thread: true },
+    { ...msg("r2", "assistant"), thread: true, folded: true },
+    { ...msg("r3", "user"), thread: true, wait: true },
+    { ...msg("after", "assistant"), wait: true },
+  ];
+  const nodes = (n) => new Map(Array.from({ length: n }, (_, i) => [i, makeMessageNode(i * 100, 80)]));
+
+  test("an open thread's replies are set-in ticks on one rounded card; a folded one is a dot", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) } })} />);
+    const ticks = container.querySelectorAll("[data-mm-tick]");
+    expect(ticks[0].style.right).toBe("0px");
+    expect(ticks[1].style.right).toBe("6px");
+    expect(parseFloat(ticks[1].style.height)).toBeLessThan(parseFloat(ticks[0].style.height));
+    expect(ticks[2].style.width).toBe("2.5px");
+    expect(ticks[2].style.height).toBe("2.5px");
+    const cards = [...container.querySelectorAll("[data-mm-thread-group]")].filter((n) => n.style.display !== "none");
+    expect(cards).toHaveLength(1);
+    // A rounded rectangle, not a pill.
+    expect(cards[0].style.borderRadius).toBe("4px");
+  });
+
+  test("what waits on the owner: an amber tick in a card, an amber dot outside one", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) }, isDark: false })} />);
+    const ticks = container.querySelectorAll("[data-mm-tick]");
+    const amber = container.querySelector("[data-mm-wait-dot]").style.background;
+    expect(ticks[3].style.background).toBe(amber);
+    expect(ticks[1].style.background).not.toBe(amber);
+    const dots = [...container.querySelectorAll("[data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
+    // One dot: the room message after the thread, not the reply in the card.
+    expect(dots).toHaveLength(1);
+  });
+
+  test("a chat's messages have neither cards nor dots", () => {
+    const { container } = render(<MessageMinimap {...baseProps()} />);
+    const shown = [...container.querySelectorAll("[data-mm-thread-group], [data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
+    expect(shown).toHaveLength(0);
+  });
+});

@@ -489,6 +489,30 @@ describe("room threads (#484 BC-013)", () => {
     msg(7, "mem_c", "a reply to a root the log lacks", { thread_root: 99 }),
   ];
 
+  test("what each thread's replies are, as far as waiting on the owner goes, in one pass", () => {
+    const { threadReplyStates } = require("./room_transcript");
+    const events = [
+      ...log,
+      ev(8, "message.posted", { kind: "waiting", text: "approve?", thread_root: 2, blocks: [{ type: "wait", about: "permission", state: "waiting" }] }, "mem_c"),
+      ev(9, "message.edited", { target_seq: 8, text: "approve?", blocks: [{ type: "wait", about: "permission", state: "answered" }] }, "mem_c"),
+      // Only its sender's edit counts.
+      ev(10, "message.edited", { target_seq: 8, text: "x", blocks: [] }, "mem_o"),
+    ];
+    const states = threadReplyStates(events);
+    expect(states[2].map((r) => r.seq)).toEqual([3, 4, 8]);
+    expect(states[2].find((r) => r.seq === 8).blocks[0].state).toBe("answered");
+    expect(states[99].map((r) => r.seq)).toEqual([7]);
+  });
+
+  test("a long open thread folds its middle the same way in the room and on the minimap", () => {
+    const { foldedReplies } = require("./room_thread_inline");
+    const replies = Array.from({ length: 8 }, (_, i) => ({ key: `k${i}` }));
+    expect([...foldedReplies(replies)]).toEqual(["k1", "k2", "k3", "k4"]);
+    expect([...foldedReplies(replies, { waits: (r) => r.key === "k2" })]).toEqual(["k1", "k3", "k4"]);
+    expect(foldedReplies(replies, { all: true }).size).toBe(0);
+    expect(foldedReplies(replies.slice(0, 5)).size).toBe(0);
+  });
+
   test("a reply in a thread takes no row in the room; its root counts it", () => {
     const items = buildTranscript({ t, members: [owner, codex], events: log });
     expect(items.filter((i) => i.type === "message").map((i) => i.seq)).toEqual([2, 6, 7]);
@@ -552,9 +576,13 @@ describe("room threads (#484 BC-013)", () => {
     expect(screen.queryByText("which line?")).toBeNull();
     expect(threadOf(2).querySelector("textarea")).toBeNull();
 
+    const ticks = () => document.querySelectorAll("[data-mm-tick]").length;
+    const closedTicks = ticks();
     fireEvent.click(fold);
     const thread = threadOf(2);
     expect(thread.getAttribute("data-open")).toBe("true");
+    // Open, its two replies get ticks of their own on the minimap.
+    expect(ticks()).toBe(closedTicks + 2);
     expect(within(thread).getByText("which line?")).toBeTruthy();
     // No thread of a thread.
     expect(within(thread).queryByTestId("room-thread-open")).toBeNull();

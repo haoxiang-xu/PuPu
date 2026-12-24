@@ -24,8 +24,8 @@ import {
   platformLabel,
   useRoomPalette,
 } from "./room_atoms";
-import { buildThread, buildTranscript, mentionsInText } from "./room_transcript";
-import InlineThread, { RootToggle, ThreadReplyButton } from "./room_thread_inline";
+import { buildThread, buildTranscript, mentionsInText, threadReplyStates } from "./room_transcript";
+import InlineThread, { RootToggle, ThreadReplyButton, foldedReplies, waitsOnOwner } from "./room_thread_inline";
 import { keepEqual, useRoomFeed } from "./use_room_feed";
 import { useRoomWindow } from "./use_room_window";
 import {
@@ -1124,6 +1124,22 @@ const ThreadField = ({ roomId, rootSeq, members, onSend, disabled, notice, onQuo
   );
 };
 
+/* The minimap measures a row by offsetTop from the room's scroll host. A
+   reply in a thread is inside its root's row (its offset parent), so its
+   node is read through this: offsetTop from the host, the rest as is. */
+const measuredFromHost = (node, host) =>
+  new Proxy(node, {
+    get(target, prop) {
+      if (prop === "offsetTop") {
+        let top = 0;
+        for (let n = target; n && n !== host; n = n.offsetParent) top += n.offsetTop;
+        return top;
+      }
+      const value = Reflect.get(target, prop, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+
 const RoomView = ({ room, active }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -1197,18 +1213,45 @@ const RoomView = ({ room, active }) => {
      (system lines have none), with its jumps, scrub and pills. It reads the
      rows by their index among the messages; these are the room's answers
      to what it asks of a chat's scroll hook. */
-  const railMessages = useMemo(
-    () =>
-      items
-        .filter((item) => item.type === "message")
-        .map((item) => ({
-          id: item.key,
-          role: item.isOwner ? "user" : "assistant",
-          content: item.text,
-          author: item.senderName,
-        })),
-    [items],
+  /* A thread open in place has a tick per reply too, after its root's
+     (#484): set in on its thread's card, a dot for one folded away. What
+     waits on the owner is marked, and a closed thread that holds such a
+     reply marks its root. */
+  const railOwnerId = useMemo(
+    () => feed.members.find((m) => m.role === "owner")?.member_id || null,
+    [feed.members],
   );
+  const openReplies = useMemo(() => {
+    const out = new Map();
+    for (const seq of openThreads.keys()) {
+      out.set(seq, buildThread({ rootSeq: seq, events: feed.events, pending: feed.pending, members: rowMembers, t }).slice(1));
+    }
+    return out;
+  }, [openThreads, feed.events, feed.pending, rowMembers, t]);
+  const replyStates = useMemo(() => threadReplyStates(feed.events), [feed.events]);
+  const railMessages = useMemo(() => {
+    const waits = (item) => waitsOnOwner(item, { ownerId: railOwnerId, pollsBySeq });
+    const tick = (item, extra) => ({
+      id: item.key,
+      role: item.isOwner ? "user" : "assistant",
+      content: item.text,
+      author: item.senderName,
+      ...extra,
+    });
+    const out = [];
+    for (const item of items) {
+      if (item.type !== "message") continue;
+      const replies = item.seq != null ? openReplies.get(item.seq) : null;
+      const closedWait = !replies && item.thread && (replyStates[item.seq] || []).some(waits);
+      out.push(tick(item, { wait: waits(item) || Boolean(closedWait) }));
+      if (!replies) continue;
+      const folded = foldedReplies(replies, { all: openThreads.get(item.seq)?.all, waits });
+      for (const reply of replies) {
+        out.push(tick(reply, { thread: true, rootKey: item.key, wait: waits(reply), folded: folded.has(reply.key) }));
+      }
+    }
+    return out;
+  }, [items, openReplies, openThreads, replyStates, railOwnerId, pollsBySeq]);
   const railIndexByKey = useMemo(
     () => new Map(railMessages.map((m, index) => [m.id, index])),
     [railMessages],
@@ -1228,9 +1271,11 @@ const RoomView = ({ room, active }) => {
     if (!el) return;
     el.querySelectorAll("[data-message-id]").forEach((node) => {
       const index = railIndexByKey.get(node.getAttribute("data-message-id"));
-      if (index !== undefined) map.set(index, node);
+      if (index === undefined) return;
+      // A reply in a thread sits inside its root's row: measured from the room.
+      map.set(index, railMessages[index]?.thread ? measuredFromHost(node, el) : node);
     });
-  }, [shownItems, railIndexByKey]);
+  }, [shownItems, railIndexByKey, railMessages]);
 
   /* The jump callbacks are handed to the minimap once; what they read
      lives in refs. */
@@ -1331,6 +1376,16 @@ const RoomView = ({ room, active }) => {
       cancelSettle();
       pendingLandingRef.current = null;
       const node = messageNodeRefs.current.get(clamped);
+      /* A reply folded away in its thread: the thread unfolds and the jump
+         lands once the reply is drawn. */
+      if (!node && list[clamped].folded) {
+        pendingLandingRef.current = { key, align, settle };
+        const root = list.findIndex((m) => m.id === list[clamped].rootKey);
+        const seq = itemsRef.current.find((i) => i.key === list[clamped].rootKey)?.seq;
+        if (Number.isInteger(seq)) setOpenThreads((prev) => new Map(prev).set(seq, { all: true }));
+        if (root >= 0 && !messageNodeRefs.current.get(root)) windowRef.current.jumpTo(list[clamped].rootKey);
+        return false;
+      }
       /* A mounted row can still be out of reach: the window stops short of
          the rows under it, so the view cannot scroll far enough. */
       const reachable =
@@ -1342,7 +1397,8 @@ const RoomView = ({ room, active }) => {
         return true;
       }
       pendingLandingRef.current = { key, align, settle };
-      if (windowRef.current.jumpTo(key)) return false;
+      // A reply's row is its root's: the window moves to the root.
+      if (windowRef.current.jumpTo(list[clamped].rootKey || key)) return false;
       pendingLandingRef.current = null;
       if (node) land(key, node, { behavior, align, settle });
       return Boolean(node);
@@ -1399,7 +1455,7 @@ const RoomView = ({ room, active }) => {
     if (!node) return;
     pendingLandingRef.current = null;
     land(pending.key, node, { behavior: "auto", align: pending.align, settle: pending.settle });
-  }, [roomWindow.start, roomWindow.end, rowNode, land]);
+  }, [roomWindow.start, roomWindow.end, rowNode, land, railMessages]);
 
   /* #561's send morph, as a chat plays it: the composer's box becomes the
      owner's new bubble while the transcript glides up. Called after the
@@ -1930,11 +1986,12 @@ const RoomView = ({ room, active }) => {
       if (!item.thread && !openThreads.has(item.seq)) continue;
       out.set(
         item.seq,
-        buildThread({ rootSeq: item.seq, events: feed.events, pending: feed.pending, members: rowMembers, t }).slice(1),
+        openReplies.get(item.seq) ||
+          buildThread({ rootSeq: item.seq, events: feed.events, pending: feed.pending, members: rowMembers, t }).slice(1),
       );
     }
     return out;
-  }, [shownItems, openThreads, feed.events, feed.pending, rowMembers, t]);
+  }, [shownItems, openThreads, openReplies, feed.events, feed.pending, rowMembers, t]);
   const pickerSeq = picker?.open ? picker.seq : null;
   const closePicker = useCallback(() => setPicker((prev) => (prev ? { ...prev, open: false } : prev)), []);
   const pickerExited = useCallback(() => setPicker((prev) => (prev && !prev.open ? null : prev)), []);

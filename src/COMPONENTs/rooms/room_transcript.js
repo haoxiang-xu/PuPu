@@ -398,6 +398,34 @@ export const buildThread = ({ rootSeq, events = [], pending = [], members = [], 
   return items.map((item, i) => (i === 0 ? { ...item, grouped: false, isRoot: true } : item));
 };
 
+/* Each thread's replies as far as whether they wait on the owner, in one
+   pass over the log, without drawing them (#484): { rootSeq: [reply] },
+   a reply being { type, seq, kind, blocks } after its sender's edits. */
+export const threadReplyStates = (events = []) => {
+  const bySeq = new Map();
+  for (const event of events) {
+    const p = event?.payload || {};
+    if (event?.type === "message.posted" && Number.isInteger(p.thread_root) && Number.isInteger(event.seq)) {
+      bySeq.set(event.seq, {
+        type: "message",
+        seq: event.seq,
+        root: p.thread_root,
+        senderId: event.sender_member_id,
+        kind: p.kind || "message",
+        blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null,
+      });
+    } else if (event?.type === "message.edited") {
+      const reply = bySeq.get(p.target_seq);
+      if (reply && reply.senderId === event.sender_member_id) {
+        bySeq.set(p.target_seq, { ...reply, blocks: Array.isArray(p.blocks) && p.blocks.length ? p.blocks : null });
+      }
+    }
+  }
+  const byRoot = {};
+  for (const reply of bySeq.values()) (byRoot[reply.root] ||= []).push(reply);
+  return byRoot;
+};
+
 /* Mentions in a draft: each active member other than the owner whose
    "@Name" appears in the text. Longest names first, so "@Ann Lee" is not
    also counted as "@Ann". */
