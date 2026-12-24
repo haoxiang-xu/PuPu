@@ -658,7 +658,7 @@
       "top": "Inicio",
       "prev": "Ant.",
       "next": "Sig.",
-      "end": "Fin"
+      "end": "Fin",      "last_read": "Última lectura"
     },
     "attach": {
       "cli_core_limit": "CLI Core solo admite read, write, edit, glob y grep.",

@@ -2,6 +2,7 @@ import {
   getChatOpenLanding,
   recordChatOpenLanding,
   resolveChatOpenLanding,
+  resolveChatOpenTarget,
 } from "./chat_open_landing";
 
 const msg = (id, role) => ({ id, role });
@@ -64,5 +65,48 @@ describe("chat_open_landing (#597)", () => {
     expect(second).toMatchObject({ chatId: "chat-1", unreadCount: 0, unreadFromMessageId: null });
     expect(getChatOpenLanding()).toBe(second);
     expect(recordChatOpenLanding("", {})).toBeNull();
+  });
+});
+
+describe("where a chat opens (#655)", () => {
+  const unread = { unreadCount: 2, unreadFromMessageId: "a2" };
+
+  test("nothing saved and nothing unread: the bottom", () => {
+    expect(resolveChatOpenTarget(LIST, null, null)).toEqual({ target: null, unreadStartIndex: -1 });
+  });
+
+  test("left at the bottom: the bottom, or the first unread message when replies came since", () => {
+    const atBottom = { messageId: "a3", offset: -40, atBottom: true };
+    expect(resolveChatOpenTarget(LIST, { unreadCount: 0 }, atBottom).target).toBeNull();
+    expect(resolveChatOpenTarget(LIST, unread, atBottom)).toEqual({
+      target: { index: 3, within: 0, align: "top" },
+      unreadStartIndex: 3,
+    });
+  });
+
+  test("left further up: the same message on the same line, unread or not", () => {
+    const saved = { messageId: "a1", offset: -30, atBottom: false };
+    expect(resolveChatOpenTarget(LIST, null, saved)).toEqual({
+      target: { index: 1, within: 42, align: "top" },
+      unreadStartIndex: -1,
+    });
+    // what came since stays marked below it
+    expect(resolveChatOpenTarget(LIST, unread, saved)).toEqual({
+      target: { index: 1, within: 42, align: "top" },
+      unreadStartIndex: 3,
+    });
+  });
+
+  test("a saved message that is gone opens as if nothing was saved", () => {
+    const gone = { messageId: "deleted", offset: 0, atBottom: false };
+    expect(resolveChatOpenTarget(LIST, null, gone).target).toBeNull();
+    expect(resolveChatOpenTarget(LIST, unread, gone).target).toEqual({ index: 3, within: 0, align: "top" });
+  });
+
+  test("an empty chat opens nowhere", () => {
+    expect(resolveChatOpenTarget([], unread, { messageId: "a1", offset: 0, atBottom: false })).toEqual({
+      target: null,
+      unreadStartIndex: -1,
+    });
   });
 });

@@ -1,7 +1,7 @@
 // src/COMPONENTs/chat-messages/components/message_minimap.test.js
 import { render, act, fireEvent } from "@testing-library/react";
-import MessageMinimap, { lastReadDropLeft } from "./message_minimap";
-import { CRAWL_STEP_MS, TRACK_W } from "../minimap_rail_geometry";
+import MessageMinimap from "./message_minimap";
+import { CRAWL_STEP_MS } from "../minimap_rail_geometry";
 
 // jsdom(本项目锁定的 16.7)未实现 PointerEvent,RTL 的 fireEvent.pointer* 退化成
 // 裸 Event(丢 clientY)。旧 message_minimap.test.js 已注明同一坑,此处用同一惯例:
@@ -564,49 +564,116 @@ describe("hosts other than a chat (#484 room)", () => {
   });
 });
 
-describe("unread mark (#597)", () => {
+describe("last read mark (#597)", () => {
   const list = [
     msg("a", "user"),
     msg("b", "assistant"),
     msg("c", "user"),
     msg("d", "assistant"),
   ];
+  // four messages, 20px apart: tops 0 / 320 / 640 / 960
+  const nodes = () =>
+    new Map(list.map((_, i) => [i, makeMessageNode(i * 320, 300)]));
+  const scrollTo = async (props, top) => {
+    props.messagesRef.current.scrollTop = top;
+    await act(async () => {
+      props.messagesRef.current.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+  };
 
-  test("the unread part's ticks are marked and its start gets a dot", () => {
+  test("the unread part's ticks are marked and its start gets a line of text", () => {
     const { container } = render(
       <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 1, unreadEndIndex: 3 })} />,
     );
     const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
     expect(ticks.map((tk) => tk.hasAttribute("data-mm-unread"))).toEqual([false, true, true, true]);
-    const dot = container.querySelector("[data-mm-unread-start]");
-    expect(dot.style.display).toBe("");
+    const label = container.querySelector("[data-mm-last-read]");
+    expect(label.style.display).toBe("");
+    expect(label.textContent).toBe("Last read");
+    expect(label.querySelector("svg, path")).toBeNull();
     // out of view, an unread tick is tinted with the highlight colour, not dim
     expect(ticks[1].style.background).not.toBe(ticks[0].style.background);
   });
 
-  test("the drop sits left of the first unread tick, its tip on that tick's left end", () => {
+  test("the text sits on the line between the last read tick and the first unread one", () => {
     const { container } = render(
       <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 2, unreadEndIndex: 3 })} />,
     );
     const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
-    const drop = container.querySelector("[data-mm-unread-start]");
-    const tickW = parseFloat(ticks[2].style.width);
-    const tickTop = parseFloat(ticks[2].style.top) + parseFloat(ticks[2].style.height) / 2;
-    const dropLeft = parseFloat(drop.style.left);
-    const dropW = parseFloat(drop.style.width);
-    const dropMid = parseFloat(drop.style.top) + parseFloat(drop.style.height) / 2;
-    // tip = right edge of the drop; tick's left end = TRACK_W - tickW (ticks are right-aligned)
-    expect(dropLeft).toBe(lastReadDropLeft(tickW));
-    expect(TRACK_W - tickW - (dropLeft + dropW)).toBe(3);
-    expect(dropLeft + dropW).toBeLessThan(TRACK_W - tickW);
-    expect(dropMid).toBeCloseTo(tickTop, 5);
-    expect(drop.querySelector("path")).not.toBeNull();
+    const label = container.querySelector("[data-mm-last-read]");
+    const mid = (el) => parseFloat(el.style.top) + parseFloat(el.style.height) / 2;
+    const labelMid = parseFloat(label.style.top) + 6 - 74; // INSET_BASE: the track's top in the stack
+    expect(labelMid).toBeGreaterThan(mid(ticks[1]));
+    expect(labelMid).toBeLessThan(mid(ticks[2]));
   });
 
-  test("no unread part: no marks, no dot", () => {
+  test("no unread part: no marks, no text", () => {
     const { container } = render(<MessageMinimap {...baseProps({ messages: list })} />);
     expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
-    expect(container.querySelector("[data-mm-unread-start]").style.display).toBe("none");
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("none");
+  });
+
+  test("scrolling below the line takes the mark away, and scrolling back does not bring it", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 2,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 628; // landed: the first unread on the line
+    const { container } = render(<MessageMinimap {...props} />);
+    const label = () => container.querySelector("[data-mm-last-read]");
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 660); // a little further: still on the line
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 760); // below it
+    expect(label().style.display).toBe("none");
+    expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
+    await scrollTo(props, 0);
+    expect(label().style.display).toBe("none");
+  });
+
+  test("a view that starts below the line (an opening still at the bottom) does not take it away", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 1,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 1000;
+    const { container } = render(<MessageMinimap {...props} />);
+    const label = () => container.querySelector("[data-mm-last-read]");
+    await scrollTo(props, 1100);
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 300); // the landing: now it counts
+    await scrollTo(props, 600);
+    expect(label().style.display).toBe("none");
+  });
+
+  test("a new unread part brings the mark back", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 1,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 300;
+    const { container, rerender } = render(<MessageMinimap {...props} />);
+    await scrollTo(props, 700);
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("none");
+    rerender(<MessageMinimap {...props} unreadStartIndex={3} />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("");
+  });
+
+  test("clicking the text goes back to the first unread message", () => {
+    const props = baseProps({ messages: list, unreadStartIndex: 2, unreadEndIndex: 3 });
+    const { container } = render(<MessageMinimap {...props} />);
+    fireEvent.click(container.querySelector("[data-mm-last-read]"));
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(2, "smooth", { align: "top" });
   });
 });
 

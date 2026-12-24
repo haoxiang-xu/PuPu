@@ -658,7 +658,7 @@
       "top": "頂部",
       "prev": "上一則",
       "next": "下一則",
-      "end": "底部"
+      "end": "底部",      "last_read": "上次讀到"
     },
     "attach": {
       "cli_core_limit": "CLI Core 僅支援 read、write、edit、glob 和 grep。",

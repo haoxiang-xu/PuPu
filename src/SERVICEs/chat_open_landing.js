@@ -81,3 +81,44 @@ export const resolveChatOpenLanding = (messages, unread) => {
   if (start < 0) start = lastIndex;
   return { landIndex: start, unreadStartIndex: start };
 };
+
+/* Where a chat opens: the reader's place, or the first unread message.
+
+   - The reader left it further up (a saved position that is not at the
+     bottom, its message still in the chat): the same message on the same
+     line, whatever arrived since. What is unread stays marked on the
+     minimap, below.
+   - Otherwise, something is unread: the first unread message at the top.
+   - Otherwise: the bottom (target null).
+
+   unreadStartIndex is where the unread part starts, -1 for none.
+   topMargin is the landing line under the view's top (TOP_LANDING_MARGIN):
+   a saved offset is measured from the view's top, a landing from that
+   line. */
+export const resolveChatOpenTarget = (
+  messages,
+  unread,
+  saved,
+  { topMargin = 12 } = {},
+) => {
+  const list = Array.isArray(messages) ? messages : [];
+  const { unreadStartIndex } = resolveChatOpenLanding(list, unread);
+  if (list.length === 0) return { target: null, unreadStartIndex: -1 };
+  if (saved && saved.atBottom === false && typeof saved.messageId === "string") {
+    const index = list.findIndex((message) => message?.id === saved.messageId);
+    if (index >= 0) {
+      const offset = Number.isFinite(saved.offset) ? saved.offset : 0;
+      return {
+        target: { index, within: topMargin - offset, align: "top" },
+        unreadStartIndex,
+      };
+    }
+  }
+  if (unreadStartIndex >= 0) {
+    return {
+      target: { index: unreadStartIndex, within: 0, align: "top" },
+      unreadStartIndex,
+    };
+  }
+  return { target: null, unreadStartIndex: -1 };
+};

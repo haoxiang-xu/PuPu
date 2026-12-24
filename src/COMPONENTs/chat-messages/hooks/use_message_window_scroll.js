@@ -41,6 +41,16 @@ export const useMessageWindowScroll = ({
   boot_visible_count,
   bottom_viewport_inset = 0,
   max_mounted_count = DEFAULT_MAX_MOUNTED_COUNT,
+  /* Where an opening lands: (chatId, messages) → { index, within, align }
+     for a message, or null for the bottom. Asked once per opening (mount or
+     chat switch), as soon as the chat has messages, and applied before the
+     first paint of that chat: the window is mounted around the target and
+     the view lands on it, without showing the bottom first. */
+  resolve_open_target = null,
+  /* Told where the reader is after each scroll once the opening has landed:
+     { chatId, messageId, offset, atBottom }, offset being how far that
+     message's top sits below the view's top (negative: above it). */
+  on_reading_position = null,
 }) => {
   const effectiveBootCount =
     typeof boot_visible_count === "number" && boot_visible_count > 0
@@ -88,6 +98,19 @@ export const useMessageWindowScroll = ({
   // handleScroll 每消费一个 scroll 事件 -1。>0 时说明本次 scroll 是程序性产生的,
   // 只做测量、不改 follow/intent —— 否则吸底 rAF 自己产生的 scroll 会把用户的脱离重开。
   const programmaticScrollDepthRef = useRef(0);
+  // An opening waits here until the chat has messages to land on. The
+  // first mount is an opening too.
+  const openPendingRef = useRef(true);
+  const resolveOpenTargetRef = useRef(resolve_open_target);
+  const onReadingPositionRef = useRef(on_reading_position);
+  const latestMessagesRef = useRef(messages);
+  const isStreamingLatestRef = useRef(is_streaming);
+  useLayoutEffect(() => {
+    resolveOpenTargetRef.current = resolve_open_target;
+    onReadingPositionRef.current = on_reading_position;
+    latestMessagesRef.current = messages;
+    isStreamingLatestRef.current = is_streaming;
+  });
 
   const [visibleStartIndex, setVisibleStartIndex] = useState(() =>
     Math.max(0, messages.length - initial_visible_count),
@@ -402,6 +425,32 @@ export const useMessageWindowScroll = ({
     }, WINDOW_TRIM_DEBOUNCE_MS);
   }, [clearTrimDebounce, trimMountedWindowToBottom]);
 
+  // Where the reader is: the first drawn message still showing at the top of
+  // the view, and how far its top sits from the view's top. Not while an
+  // opening is still waiting to land: what shows then is not their place.
+  const reportReadingPosition = useCallback((el, atBottom) => {
+    const report = onReadingPositionRef.current;
+    if (typeof report !== "function" || openPendingRef.current) return;
+    const top = el.scrollTop;
+    let found = null;
+    for (const [index, node] of messageNodeRefs.current) {
+      if (!node) continue;
+      const nodeTop = Number(node.offsetTop) || 0;
+      const nodeBottom = nodeTop + Math.max(0, Number(node.offsetHeight) || 0);
+      if (nodeBottom <= top + 1) continue;
+      if (!found || index < found.index) found = { index, nodeTop };
+    }
+    if (!found) return;
+    const message = latestMessagesRef.current[found.index];
+    if (!message || typeof message.id !== "string" || !message.id) return;
+    report({
+      chatId: activeChatIdRef.current,
+      messageId: message.id,
+      offset: found.nodeTop - top,
+      atBottom: Boolean(atBottom),
+    });
+  }, []);
+
   const handleScroll = useCallback(() => {
     const el = messagesRef.current;
     if (!el) {
@@ -505,7 +554,9 @@ export const useMessageWindowScroll = ({
 
     // 滚动停止后(trailing debounce)再考虑向下收缩 —— 不在每个 scroll 事件里同步收缩。
     scheduleWindowTrim();
+    reportReadingPosition(el, nextIsAtBottom);
   }, [
+    reportReadingPosition,
     clearLandingCorrection,
     clearScheduledStreamingBottomFollow,
     is_streaming,
@@ -1122,6 +1173,7 @@ export const useMessageWindowScroll = ({
     }
 
     activeChatIdRef.current = chat_id;
+    openPendingRef.current = true;
     lastScrollTopRef.current = 0;
     clearScheduledStreamingBottomFollow();
     clearLandingCorrection();
@@ -1381,6 +1433,63 @@ export const useMessageWindowScroll = ({
     writeProgrammaticScroll,
   ]);
 
+  /* The opening lands once, before its first paint. Declared after the
+     layout pass that consumes pendingJumpActionRef, so the window set here
+     is drawn (a sync re-render) before that pass looks for the target. */
+  useLayoutEffect(() => {
+    if (!openPendingRef.current) return;
+    const el = messagesRef.current;
+    const list = latestMessagesRef.current;
+    if (!el || !Array.isArray(list) || list.length === 0) return;
+    openPendingRef.current = false;
+    if (isStreamingLatestRef.current) return; // a live reply keeps the bottom
+    const resolve = resolveOpenTargetRef.current;
+    const target =
+      typeof resolve === "function" ? resolve(activeChatIdRef.current, list) : null;
+    if (!target || !Number.isInteger(target.index)) return; // the bottom
+    const length = list.length;
+    const index = Math.max(0, Math.min(target.index, length - 1));
+    clearScheduledStreamingBottomFollow();
+    clearLandingCorrection();
+    clearProgrammaticSmoothScroll();
+    clearTrimDebounce();
+    pendingScrollToBottomRef.current = null;
+    prependCompensationRef.current = null;
+    windowShiftAnchorRef.current = null;
+    isAtBottomRef.current = false;
+    anchoredRef.current = false;
+    streamingFollowEnabledRef.current = false;
+    userScrollIntentRef.current = true;
+    setIsAtBottom(false);
+    const mounted = Math.min(resolvedMaxMountedCount, initial_visible_count);
+    const nextStart = Math.max(
+      0,
+      Math.min(index - load_batch_size, length - mounted),
+    );
+    adaptiveMeasurePendingRef.current = true;
+    visibleStartRef.current = nextStart;
+    pendingJumpActionRef.current = {
+      type: "toIndex",
+      index,
+      behavior: "auto",
+      within: Number.isFinite(target.within) ? target.within : 0,
+      align: target.align === "center" ? "center" : "top",
+      settle: true,
+    };
+    setMountedWindowCount(mounted);
+    setVisibleStartIndex(nextStart);
+  }, [
+    chat_id,
+    messages.length,
+    clearLandingCorrection,
+    clearProgrammaticSmoothScroll,
+    clearScheduledStreamingBottomFollow,
+    clearTrimDebounce,
+    initial_visible_count,
+    load_batch_size,
+    resolvedMaxMountedCount,
+  ]);
+
   useLayoutEffect(() => {
     const el = messagesRef.current;
     if (
@@ -1464,6 +1573,13 @@ export const useMessageWindowScroll = ({
     if (pendingScrollToBottomRef.current) {
       scrollToBottom(pendingScrollToBottomRef.current);
       pendingScrollToBottomRef.current = null;
+      return;
+    }
+
+    // A landing on its way (an opening, a jump) is where the reader goes,
+    // not the bottom: this effect may run with an "at the bottom" from
+    // before it.
+    if (pendingJumpActionRef.current || pendingLandingActionRef.current) {
       return;
     }
 

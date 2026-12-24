@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -17,13 +18,21 @@ import { StreamingMessageStoreContext } from "../chat-bubble/components/streamin
 import { useSendMorph } from "./send_morph/use_send_morph";
 import {
   clearMessageFocus,
+  getMessageFocusRequest,
   markMessageNode,
   useMessageFocusRequest,
 } from "../../SERVICEs/message_focus";
 import {
+  getChatOpenLanding,
   resolveChatOpenLanding,
+  resolveChatOpenTarget,
   useChatOpenLanding,
 } from "../../SERVICEs/chat_open_landing";
+import {
+  readChatReadingPosition,
+  writeChatReadingPosition,
+} from "../../SERVICEs/chat_reading_position";
+import { TOP_LANDING_MARGIN } from "./message_viewport_geometry";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 
 const EMPTY_CONFIRMATION_STATE = Object.freeze({});
@@ -74,6 +83,29 @@ const ChatMessages = ({
   const { onThemeMode, theme } = useContext(ConfigContext);
   const isDark = onThemeMode === "dark_mode";
   const scrollHostId = useId();
+  /* An opening lands where the reader left this chat, or on its first
+     unread message, or at the bottom (resolveChatOpenTarget). A search
+     result opening this chat lands on its own, below. */
+  const resolveOpenTarget = useCallback((openChatId, list) => {
+    const focus = getMessageFocusRequest();
+    if (focus?.scope === "chat" && focus.chatId === openChatId) return null;
+    const landing = getChatOpenLanding();
+    const unread =
+      landing &&
+      landing.chatId === openChatId &&
+      Date.now() - landing.at <= OPEN_LANDING_STALE_MS
+        ? landing
+        : null;
+    return resolveChatOpenTarget(list, unread, readChatReadingPosition(openChatId), {
+      topMargin: TOP_LANDING_MARGIN,
+    }).target;
+  }, []);
+  const rememberReadingPosition = useCallback(
+    ({ chatId: readChatId, messageId, offset, atBottom }) => {
+      writeChatReadingPosition(readChatId, { messageId, offset, atBottom });
+    },
+    [],
+  );
   const safeBottomViewportInset =
     Number.isFinite(bottomViewportInset) && bottomViewportInset > 0
       ? bottomViewportInset
@@ -104,6 +136,8 @@ const ChatMessages = ({
     boot_visible_count: bootVisibleCount,
     bottom_viewport_inset: safeBottomViewportInset,
     max_mounted_count: maxMountedCount,
+    resolve_open_target: resolveOpenTarget,
+    on_reading_position: rememberReadingPosition,
   });
 
   /* #592: a search result opened this chat at one message. Once that
@@ -166,20 +200,14 @@ const ChatMessages = ({
     }, wait);
   }, [focusRequest, chatId, messages, messagesRef]);
 
-  /* #597: opening a chat lands with its first unread message at the top
-     of the view, or the start of its last message when nothing was unread
-     (a short last message: the bottom, as before). A search result for this
-     chat (above) wins; a chat that is still streaming keeps following the
-     bottom. The unread part stays marked on the minimap while the chat is
-     open. */
+  /* #597: what was unread when this chat opened stays marked on the
+     minimap (its "Last read" line) until the reader scrolls below it. The
+     opening itself lands in useMessageWindowScroll (resolveOpenTarget
+     above): where the reader left the chat, or its first unread message,
+     or the bottom. */
   const openLanding = useChatOpenLanding(chatId);
   const [unreadMark, setUnreadMark] = useState(null);
   const landingHandledRef = useRef(0);
-  const landingTimerRef = useRef(0);
-  useEffect(() => () => clearTimeout(landingTimerRef.current), []);
-  useEffect(() => {
-    clearTimeout(landingTimerRef.current);
-  }, [chatId]);
   useEffect(() => {
     const landing = openLanding;
     if (!landing || landing.chatId !== chatId) return;
@@ -192,10 +220,7 @@ const ChatMessages = ({
     }
     landingHandledRef.current = landing.nonce;
     if (Date.now() - landing.at > OPEN_LANDING_STALE_MS) return;
-    const { landIndex, unreadStartIndex } = resolveChatOpenLanding(
-      messages,
-      landing,
-    );
+    const { unreadStartIndex } = resolveChatOpenLanding(messages, landing);
     setUnreadMark(
       unreadStartIndex >= 0
         ? {
@@ -205,18 +230,7 @@ const ChatMessages = ({
           }
         : null,
     );
-    if (landIndex < 0 || isStreaming) return;
-    if (focusRequest?.scope === "chat" && focusRequest.chatId === chatId) return;
-    const landId = messages[landIndex]?.id;
-    clearTimeout(landingTimerRef.current);
-    const wait = Math.max(0, FOCUS_SETTLE_MS - (Date.now() - chatOpenedAtRef.current.at));
-    landingTimerRef.current = setTimeout(() => {
-      const latest = focusLatestRef.current;
-      const index = latest.messages.findIndex((message) => message?.id === landId);
-      if (index < 0) return;
-      latest.scrollToMessageIndex(index, "auto", { align: "top" });
-    }, wait);
-  }, [openLanding, chatId, messages, isStreaming, focusRequest]);
+  }, [openLanding, chatId, messages]);
   const unreadRange = useMemo(() => {
     if (!unreadMark || unreadMark.chatId !== chatId) return null;
     const start = messages.findIndex((message) => message?.id === unreadMark.startId);

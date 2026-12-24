@@ -658,7 +658,7 @@
       "top": "Начало",
       "prev": "Назад",
       "next": "Вперёд",
-      "end": "Конец"
+      "end": "Конец",      "last_read": "Прочитано до сюда"
     },
     "attach": {
       "cli_core_limit": "CLI Core поддерживает только read, write, edit, glob и grep.",

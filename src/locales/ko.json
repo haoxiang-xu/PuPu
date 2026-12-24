@@ -658,7 +658,7 @@
       "top": "처음",
       "prev": "이전",
       "next": "다음",
-      "end": "끝"
+      "end": "끝",      "last_read": "마지막으로 읽은 곳"
     },
     "attach": {
       "cli_core_limit": "CLI Core는 read, write, edit, glob, grep만 지원합니다.",

@@ -22,6 +22,7 @@ import {
 } from "../../../SERVICEs/message_focus";
 import {
   TICK_H,
+  SLOT,
   TRACK_W,
   PADV,
   NEEDLE_W,
@@ -58,17 +59,13 @@ const STACK_W = 36; // 轨道整体内收:贴窗口边会被 overflow:hidden 祖
 const SNAP_W = 236;
 const SCRUB_THRESHOLD_PX = 6;
 const WIN_GLIDE_TAU_MS = 170; // 窗口归中滑动时间常数:大跳 ~0.5s 收敛,与刷新率无关
-/* #597「上次读到」标记:minimap 左侧一颗主题色水滴,尖端朝右指向第一条未读。
-   形状是半径 6 的圆加一条到 (16,7) 的切线尖角,两侧切线用三次曲线收软。 */
-const LAST_READ_DROP_W = 16;
-const LAST_READ_DROP_H = 14;
-const LAST_READ_DROP_GAP = 3; // 水滴尖端到它所指刻度左端的距离
-/* 刻度右齐平、向左生长,宽度随消息长短和 hover 透镜变化,所以水滴不能贴轨道左缘:
-   每次绘制都跟着第一条未读刻度的左端走,尖端始终指在那一格上。 */
-export const lastReadDropLeft = (tickW) =>
-  TRACK_W - tickW - LAST_READ_DROP_GAP - LAST_READ_DROP_W;
-const LAST_READ_DROP_PATH =
-  "M16 7C13.8 5.6 11.6 3.6 9.6 2.2A6 6 0 1 0 9.6 11.8C11.6 10.4 13.8 8.4 16 7Z";
+/* #597「Last read」标记:一行文字,站在 rail 左侧、上次读到的那条与第一条未读之间
+   的分界线上(不跟刻度宽度走,hover 透镜不会推着它抖)。读者往下滚过这条线
+   (第一条未读的顶部离开视口顶部超过 LAST_READ_PASS_PX)它就收起,本次打开
+   不再出现;分界线不在 rail 窗口内时贴在 rail 上/下端,带方向箭头。点它跳回分界线。 */
+const LAST_READ_PASS_PX = 48;
+const LAST_READ_GAP = 6; // 文字右缘到 rail 左缘
+const LAST_READ_LINE_H = 12;
 /* Chat Rooms threads open in place (#484): an open thread's replies are
    ticks set in from the edge, thinner and shorter, on a card (a rounded
    rectangle, not a pill) fitted to them. Pools: open threads in reach,
@@ -146,6 +143,9 @@ const ensureStyle = () => {
     '[data-mm-pill][data-dark="1"] [data-mm-lbl]{color:rgba(255,255,255,0.52);}' +
     '[data-mm-pill][data-dark="0"] [data-mm-lbl]{color:rgba(0,0,0,0.50);}' +
     "[data-mm-pill]:hover [data-mm-lbl]{opacity:1;transform:translate(0,-50%);transition-delay:.3s;}" +
+    // 「Last read」文字:静息略淡,hover/聚焦亮起
+    "[data-mm-last-read]{opacity:.86;transition:opacity .15s ease;}" +
+    "[data-mm-last-read]:hover,[data-mm-last-read]:focus-visible{opacity:1;}" +
     // live 刻度呼吸光晕 —— 全设计唯一允许的光晕(spec §6/§8)
     "[data-mm-tick].pupu-mm-live::after{content:'';position:absolute;inset:-3px -4px;border-radius:100px;background:var(--pupu-mm-live-halo);animation:pupuMmBreathe 1.6s ease-in-out infinite;z-index:-1;}" +
     "@keyframes pupuMmBreathe{0%,100%{opacity:.25;transform:scale(.9);}50%{opacity:1;transform:scale(1.25);}}" +
@@ -243,10 +243,7 @@ const MessageMinimap = ({
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
       snapRole: colorWithAlpha(highlightColor, 0.95),
       unreadDim: colorWithAlpha(highlightColor, isDark ? 0.42 : 0.4),
-      unreadDot: highlightColor,
-      unreadDropShadow: isDark
-        ? "drop-shadow(0 1px 2px rgba(0,0,0,0.55))"
-        : "drop-shadow(0 1px 2px rgba(0,0,0,0.22))",
+      lastRead: highlightColor,
     };
   }, [highlightColor, isDark]);
 
@@ -309,7 +306,10 @@ const MessageMinimap = ({
   // 同步,确保同一 commit 内、依赖变化触发下方大 effect 重跑时,latestRef 已是新值
   // ——否则大 effect 的 cleanup+重设置在 passive effect 之前执行,会用旧值 paintNow()
   // 一次(表现为 isStreaming 翻转后 live 态多停留一帧,brief 测试即断言零延迟)。
-  const unreadDotRef = useRef(null);
+  const lastReadRef = useRef(null);
+  /* Per unread start (by message id): armed once the view has been at or
+     above the line, dismissed once the reader then scrolls below it. */
+  const lastReadStateRef = useRef({ key: null, armed: false, dismissed: false });
   const groupRefs = useRef([]);
   const waitDotRefs = useRef([]);
   const latestRef = useRef({
@@ -395,21 +395,28 @@ const MessageMinimap = ({
       const base = windowed ? winBase() : 0;
       // 归中滑动期间 base 可为分数:槽位映射取整,位置保留分数位(整组刻度平滑滑动)
       const slotBase = Math.floor(base);
-      const hasUnread = unreadStart >= 0 && unreadStart < count;
+      const hasUnread =
+        unreadStart >= 0 &&
+        unreadStart < count &&
+        !lastReadStateRef.current.dismissed;
       const lastUnread = hasUnread
         ? Math.min(count - 1, unreadEnd >= unreadStart ? unreadEnd : count - 1)
         : -1;
-      // #597: unread 起点左侧一颗水滴(只在它的刻度在窗口内时显示)
-      const dot = unreadDotRef.current;
-      if (dot) {
-        const dotVisible =
-          hasUnread &&
-          unreadStart >= slotBase &&
-          unreadStart < slotBase + tickRefs.current.length;
-        dot.style.display = dotVisible ? "" : "none";
-        if (dotVisible) {
-          const dotY = tickCenterY({ index: unreadStart, winBase: base, count, usable: u });
-          dot.style.top = `${dotY - LAST_READ_DROP_H / 2}px`;
+      // #597: "Last read" on the line above the first unread tick
+      const label = lastReadRef.current;
+      if (label) {
+        label.style.display = hasUnread ? "" : "none";
+        if (hasUnread) {
+          const poolLen = tickRefs.current.length;
+          const below = unreadStart >= slotBase + poolLen;
+          const above = unreadStart < slotBase;
+          const lineY =
+            tickCenterY({ index: unreadStart, winBase: base, count, usable: u }) - SLOT / 2;
+          const trackH = track.clientHeight || u + 2 * PADV;
+          const y = below ? trackH : above ? 0 : Math.max(0, Math.min(trackH, lineY));
+          label.style.top = `${INSET_BASE + y - LAST_READ_LINE_H / 2}px`;
+          const arrow = label.firstElementChild;
+          if (arrow) arrow.textContent = below ? " ↓" : above ? " ↑" : "";
         }
       }
       const geo = {};
@@ -443,9 +450,6 @@ const MessageMinimap = ({
         tk.style.width = `${w}px`;
         tk.style.height = `${h}px`;
         geo[idx] = { cy, w, right, inV: viewSetRef.current.has(idx) };
-        if (dot && hasUnread && idx === unreadStart) {
-          dot.style.left = `${lastReadDropLeft(w + right)}px`;
-        }
         tk.style.top = `${cy - h / 2}px`;
         const inV = viewSetRef.current.has(idx);
         const live = streaming && idx === count - 1;
@@ -541,6 +545,33 @@ const MessageMinimap = ({
     // paint:视口检测(只遍历已挂载 Map)→ 窗口归中 → 透镜/进度 → 刻度样式 → 计数/pill。
     // 纯读 scroll 与已挂载节点几何,永不回写刻度几何(宪法 §0)。
     let paintQueued = null;
+    /* "Last read" goes once the reader scrolls below it: the first unread
+       message's top more than LAST_READ_PASS_PX above the view's top (or,
+       not drawn, a later message at the top). Only after the view has
+       been at or above that line once, so an opening that shows the
+       bottom before it lands does not count. */
+    const updateLastRead = (top, first) => {
+      const state = lastReadStateRef.current;
+      const { unreadStartIndex: start, messages: msgs } = latestRef.current;
+      const key = start >= 0 && start < msgs.length ? msgs[start]?.id ?? null : null;
+      if (state.key !== key) {
+        state.key = key;
+        state.armed = false;
+        state.dismissed = false;
+      }
+      if (!key || state.dismissed || first < 0) return;
+      const node = messageNodeRefs.current.get(start);
+      const nodeTop = node ? Number(node.offsetTop) : NaN;
+      const passed = Number.isFinite(nodeTop)
+        ? nodeTop < top - LAST_READ_PASS_PX
+        : first > start;
+      if (!state.armed) {
+        if (!passed) state.armed = true;
+      } else if (passed) {
+        state.dismissed = true;
+      }
+    };
+
     const paintNow = () => {
       paintQueued = null;
       const { messages: msgs } = latestRef.current;
@@ -584,6 +615,7 @@ const MessageMinimap = ({
       viewSetRef.current = viewSet;
       viewFirstRef.current = first;
       viewLastRef.current = last;
+      updateLastRead(top, first);
       const ariaIndex = Math.max(
         0,
         Math.min(count - 1, first >= 0 ? first : safeVisibleStart),
@@ -1187,6 +1219,49 @@ const MessageMinimap = ({
       />
 
       <div
+        ref={lastReadRef}
+        data-mm-last-read
+        role="button"
+        tabIndex={0}
+        aria-label={t("chat.minimap.last_read")}
+        onClick={() => {
+          const start = latestRef.current.unreadStartIndex;
+          if (!(start >= 0)) return;
+          const from = viewFirstRef.current < 0 ? safeVisibleStart : viewFirstRef.current;
+          scrollToMessageIndex(start, Math.abs(from - start) > 8 ? "auto" : "smooth", {
+            align: "top",
+          });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
+        style={{
+          display: "none",
+          position: "absolute",
+          right: 8 + TRACK_W + LAST_READ_GAP,
+          height: LAST_READ_LINE_H,
+          lineHeight: `${LAST_READ_LINE_H}px`,
+          fontFamily: 'var(--pupu-font-family,"Jost",sans-serif)',
+          fontSize: 10,
+          fontWeight: 600,
+          letterSpacing: ".02em",
+          whiteSpace: "nowrap",
+          color: C.lastRead,
+          textShadow:
+            "0 0 2px var(--pupu-background), 0 0 4px var(--pupu-background), 0 0 6px var(--pupu-background)",
+          cursor: "pointer",
+          outline: "none",
+          zIndex: 3,
+        }}
+      >
+        {t("chat.minimap.last_read")}
+        <span aria-hidden="true" />
+      </div>
+
+      <div
         ref={trackRef}
         data-mm-track
         tabIndex={0}
@@ -1215,29 +1290,6 @@ const MessageMinimap = ({
           outline: "none",
         }}
       >
-        <div
-          ref={unreadDotRef}
-          data-mm-unread-start
-          aria-hidden="true"
-          style={{
-            display: "none",
-            position: "absolute",
-            left: lastReadDropLeft(TRACK_W),
-            width: LAST_READ_DROP_W,
-            height: LAST_READ_DROP_H,
-            filter: C.unreadDropShadow,
-            pointerEvents: "none",
-          }}
-        >
-          <svg
-            width={LAST_READ_DROP_W}
-            height={LAST_READ_DROP_H}
-            viewBox={`0 0 ${LAST_READ_DROP_W} ${LAST_READ_DROP_H}`}
-            style={{ display: "block" }}
-          >
-            <path d={LAST_READ_DROP_PATH} fill={C.unreadDot} />
-          </svg>
-        </div>
         {Array.from({ length: GROUP_POOL }).map((_, k) => (
           <div
             key={`group-${k}`}

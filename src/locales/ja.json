@@ -658,7 +658,7 @@
       "top": "先頭",
       "prev": "前へ",
       "next": "次へ",
-      "end": "末尾"
+      "end": "末尾",      "last_read": "前回ここまで"
     },
     "attach": {
       "cli_core_limit": "CLI Core で利用できるのは read、write、edit、glob、grep のみです。",
