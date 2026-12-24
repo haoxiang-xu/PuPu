@@ -225,7 +225,13 @@ const readPrivateTail = (file, maxBytes = 64 * 1024, f = fs) => {
     const buffer = Buffer.alloc(Math.min(maxBytes, stat.size));
     const n = f.readSync(fd, buffer, 0, buffer.length, from);
     let text = buffer.subarray(0, n).toString("utf8");
-    if (from > 0) text = text.slice(text.indexOf("\n") + 1);
+    // A window that starts mid-file begins inside a line: drop that piece,
+    // and when the window holds no line break at all, keep nothing (a cut
+    // line can carry the tail of a secret that no redaction recognises).
+    if (from > 0) {
+      const lineBreak = text.indexOf("\n");
+      text = lineBreak < 0 ? "" : text.slice(lineBreak + 1);
+    }
     return { text };
   } finally {
     f.closeSync(fd);

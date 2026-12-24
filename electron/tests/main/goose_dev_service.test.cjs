@@ -1060,6 +1060,45 @@ describe("goose dev renderer-facing diagnostics (S4-SEC-03)", () => {
 });
 
 describe("goose dev error messages over IPC (S4-SEC-03)", () => {
+  test("a log whose last 64 KiB hold no line break shows no cut piece of it, only the generic message and the log pointer (real log read)", async () => {
+    if (process.platform === "win32") return;
+    const fs = require("fs");
+    const os = require("os");
+    const crypto = require("crypto");
+    const { EventEmitter } = require("events");
+    const { createHostProcess } = require("../../main/services/goose_dev/host_process");
+    const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "goose-dev-noline-")));
+    try {
+      const profile = path.join(base, "profile");
+      fs.mkdirSync(profile, { mode: 0o700 });
+      // One line longer than the tail window, cut off without a final line
+      // break (the Host died mid-write): the window starts inside it.
+      const secret = "FAKEKEY" + "q".repeat(70 * 1024) + "TAILOFSECRET";
+      fs.writeFileSync(path.join(profile, "host.stderr.log"), `Error: auth ${secret}`, { mode: 0o600 });
+      const binary = Buffer.from("host");
+      const config = { ...devConfig(), profile_root: profile, host_binary_sha256: crypto.createHash("sha256").update(binary).digest("hex") };
+      const service = createGooseDevService({
+        homeDir: "/Users/marker-home",
+        readSwitch: () => ({ enabled: true, config }),
+        createHost: (cfg, opts) => createHostProcess(cfg, { ...opts, readFile: () => binary,
+          spawn: () => { const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stdout.setEncoding = () => {}; child.pid = 999997; setImmediate(() => child.emit("exit", 1)); return child; } }),
+        createBindingStore: () => ({ bindSavedDraft: () => ({ record: {} }) }),
+        readSkeletonResource: async () => ({ id: "a1", kind: "agent", edit_token: "e", draft_digest: "b".repeat(64), document: {} }),
+        fetchImpl: () => { throw new Error("no request expected"); },
+      });
+      const handlers = new Map();
+      registerGooseDevHandlers({ ipcMain: { handle: (c, fn) => handlers.set(c, fn) }, gooseDevService: service,
+        readRuntimeToolCatalog: async () => ({ toolkits: [] }), isTrustedSender: () => true });
+      const reply = await handlers.get(CHANNELS.GOOSE_DEV.START_BUILDER_RUN)({}, { resource_id: "a1", expected_edit_token: "e", request_id: "r1", inputs: {} });
+      expect(reply.ok).toBe(false);
+      expect(reply.message).not.toContain("TAILOFSECRET");
+      expect(reply.message).not.toContain("qqqq");
+      expect(reply.message).toMatch(/OpenBox Host exited during start \(log: host\.stderr\.log in the Goose dev profile folder\)/);
+    } finally {
+      fs.rmSync(base, { recursive: true, force: true });
+    }
+  });
+
   test("a long Host start error is redacted whole before any limit: a path at the old cut point never leaks a prefix (real log read)", async () => {
     if (process.platform === "win32") return;
     const fs = require("fs");
