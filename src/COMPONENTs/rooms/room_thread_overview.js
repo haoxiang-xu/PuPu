@@ -9,7 +9,7 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import { formatRelativeAgeShort } from "../../SERVICEs/chat_storage/chat_storage_sanitize";
 import { threadReadSeq } from "../../SERVICEs/room_thread_reads";
 import { COMPOSER_PANEL_RADIUS } from "../emoji/emoji_picker";
-import { statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { FIELD_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
 import { waitsOnOwner } from "./room_thread_inline";
 
@@ -24,6 +24,8 @@ import { waitsOnOwner } from "./room_thread_inline";
    what it wants from you, who is in it, and its latest word. */
 
 export const ACTIVE_WINDOW_MS = 24 * 60 * 60 * 1000;
+/* Main's limit on a thread's name (validate.js THREAD_TITLE_CHARS). */
+export const THREAD_TITLE_CHARS = 24;
 
 const firstLine = (text) => String(text || "").split("\n")[0].replace(/`/g, "").trim();
 
@@ -46,6 +48,18 @@ export const summarizeThreads = ({ events = [], ownerId = null, membersById = {}
     const edit = edits.get(event.seq);
     return edit && edit.sender_member_id === event.sender_member_id ? { ...event.payload, ...edit.payload } : event.payload || {};
   };
+  /* A thread's name (#484 BC-T3/T4): the latest, by seq, of a reply's
+     thread_title and the owner's thread.renamed. */
+  const names = new Map();
+  const nameAt = (root, seq, title) => {
+    if (!Number.isInteger(root) || typeof title !== "string" || !title.trim()) return;
+    const known = names.get(root);
+    if (!known || known.seq < seq) names.set(root, { seq, title: title.trim() });
+  };
+  for (const event of events) {
+    if (event?.type === "message.posted") nameAt(event.payload?.thread_root, event.seq, event.payload?.thread_title);
+    else if (event?.type === "thread.renamed") nameAt(event.payload?.thread_root, event.seq, event.payload?.title);
+  }
   const ownerSeqs = new Set();
   const byRoot = new Map();
   for (const event of posted.values()) {
@@ -87,11 +101,7 @@ export const summarizeThreads = ({ events = [], ownerId = null, membersById = {}
       rootSeq,
       rootSender: membersById[root.sender_member_id] || { member_id: root.sender_member_id, display_name: nameOf(root.sender_member_id) },
       rootText: lineOf(payloadOf(root).text),
-      /* The thread's short name: the latest thread_title any reply gave it. */
-      name: replies.reduce((name, r) => {
-        const title = payloadOf(r).thread_title;
-        return typeof title === "string" && title.trim() ? title.trim() : name;
-      }, null),
+      name: names.get(rootSeq)?.title ?? null,
       count: replies.length,
       participantIds: [...new Set(replies.map((r) => r.sender_member_id).filter(Boolean))],
       last: { senderId: last.sender_member_id, name: nameOf(last.sender_member_id), isOwner: last.sender_member_id === ownerId, text: lineOf(payloadOf(last).text) },
@@ -176,7 +186,92 @@ const NAME_WIDTH = 96;
    that matters (whoever looks for the owner, else the latest), how much is
    new, and when. A thread without a name shows its root's first line,
    muted. */
-export const ThreadRow = ({ thread, membersById, now, onOpen, entrance }) => {
+/* The name, renamed in place (#484 BC-T4): pressing it edits it, Enter or
+   leaving the field saves, Escape keeps the old one. The new name shows at
+   once and stays until the room's log says the same. */
+const ThreadName = ({ thread, strong, onRename }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [pending, setPending] = useState(null);
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    if (pending !== null && thread.name === pending) setPending(null);
+  }, [thread.name, pending]);
+  const name = pending ?? thread.name;
+  const box = {
+    width: NAME_WIDTH + 12, height: 26, margin: "0 -6px", padding: "0 6px", boxSizing: "border-box", flexShrink: 0,
+    borderRadius: FIELD_RADIUS, fontFamily: c.font, fontSize: 13.5,
+  };
+  const commit = async () => {
+    const next = draft.trim();
+    setEditing(false);
+    if (!next || next === name) return;
+    setPending(next);
+    try {
+      await onRename(thread.rootSeq, next);
+    } catch (_error) {
+      setPending(null);
+    }
+  };
+  if (editing) {
+    return (
+      <input
+        data-testid="room-threads-name-input"
+        data-thread-name-editor=""
+        autoFocus
+        value={draft}
+        maxLength={THREAD_TITLE_CHARS}
+        placeholder={t("rooms.threads.rename_placeholder")}
+        onChange={(e) => setDraft(e.target.value)}
+        onClick={(e) => e.stopPropagation()}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            setEditing(false);
+          }
+        }}
+        style={{
+          ...box, border: "none", outline: "none", color: c.text, fontWeight: 600,
+          background: c.isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-surface-rgb),1)",
+          boxShadow: `inset 0 0 0 1px ${c.accent}`,
+        }}
+      />
+    );
+  }
+  return (
+    <span
+      data-testid="room-threads-name"
+      title={onRename ? t("rooms.threads.rename") : undefined}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={
+        onRename
+          ? (e) => {
+              e.stopPropagation();
+              setDraft(name || "");
+              setEditing(true);
+            }
+          : undefined
+      }
+      style={{
+        ...box, display: "flex", alignItems: "center", cursor: onRename ? "text" : "inherit",
+        boxShadow: onRename && hover ? `inset 0 0 0 1px ${c.isDark ? "rgba(var(--pupu-text-rgb),0.18)" : "rgba(var(--pupu-text-rgb),0.16)"}` : "none",
+        fontWeight: name ? (strong ? 650 : 500) : 500, color: name ? c.text : c.muted,
+      }}
+    >
+      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name || thread.rootText}</span>
+    </span>
+  );
+};
+
+export const ThreadRow = ({ thread, membersById, now, onOpen, onRename, entrance }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const [hover, setHover] = useState(false);
@@ -185,12 +280,19 @@ export const ThreadRow = ({ thread, membersById, now, onOpen, entrance }) => {
   const quiet = !thread.active;
   const lead = thread.asker || { name: thread.last.isOwner ? t("rooms.quote.you") : thread.last.name, text: thread.last.text };
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       data-testid="room-threads-row"
       data-root={thread.rootSeq}
       data-named={thread.name ? "true" : "false"}
       onClick={() => onOpen(thread)}
+      onKeyDown={(e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onOpen(thread);
+        }
+      }}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
@@ -208,15 +310,7 @@ export const ThreadRow = ({ thread, membersById, now, onOpen, entrance }) => {
           </span>
         ))}
       </span>
-      <span
-        data-testid="room-threads-name"
-        style={{
-          width: NAME_WIDTH, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-          fontSize: 13.5, fontWeight: thread.name ? (strong ? 650 : 500) : 500, color: thread.name ? c.text : c.muted,
-        }}
-      >
-        {thread.name || thread.rootText}
-      </span>
+      <ThreadName thread={thread} strong={strong} onRename={onRename} />
       <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5, color: c.muted }}>
         <span style={{ color: c.text, opacity: 0.85 }}>{lead.name}</span>
         {`  ${lead.text}`}
@@ -237,7 +331,7 @@ export const ThreadRow = ({ thread, membersById, now, onOpen, entrance }) => {
       <span style={{ width: 30, flexShrink: 0, textAlign: "right", fontSize: 12, color: c.muted, fontVariantNumeric: "tabular-nums" }}>
         {formatRelativeAgeShort(thread.lastAt, now)}
       </span>
-    </button>
+    </div>
   );
 };
 
@@ -260,7 +354,7 @@ const Tab = ({ id, label, count, active, onPick, c }) => (
 
 /* The list over the composer, with the @ menu's surface and motion so the
    two read as one family. */
-export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAllRead, onClose, onExited }) => {
+export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAllRead, onRename, onClose, onExited }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const { onThemeMode } = useContext(ConfigContext) || {};
@@ -308,7 +402,8 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
-      if (e.key === "Escape") {
+      // Escape in a name being edited ends the edit, not the list.
+      if (e.key === "Escape" && !e.target?.closest?.("[data-thread-name-editor]")) {
         e.stopPropagation();
         onClose();
       }
@@ -392,6 +487,7 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
                 membersById={membersById}
                 now={now}
                 onOpen={onOpenThread}
+                onRename={onRename}
                 entrance={entranceStyle(on, 130 + Math.min(i, MAX_STAGGER_ROWS) * 35, reducedMotion)}
               />
             ))
@@ -458,7 +554,7 @@ export const ThreadsToggle = ({ open, onToggle, badge, color }) => {
 /* The toggle and the panel share one open state; ChatInput places the
    toggle beside the emoji button and the panel where the emoji picker
    opens. Null when the room has no thread yet. */
-export const useComposerThreads = ({ threads, membersById, onOpenThread, onMarkAllRead }) => {
+export const useComposerThreads = ({ threads, membersById, onOpenThread, onMarkAllRead, onRename = null }) => {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -483,6 +579,7 @@ export const useComposerThreads = ({ threads, membersById, onOpenThread, onMarkA
             onOpenThread(thread);
           }}
           onMarkAllRead={onMarkAllRead}
+          onRename={onRename}
           onClose={close}
           onExited={exited}
         />

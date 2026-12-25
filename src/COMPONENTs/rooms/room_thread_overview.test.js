@@ -124,6 +124,17 @@ describe("summarizeThreads", () => {
     expect(filterThreads(quietGroups, "you")).toEqual([]);
   });
 
+  test("the owner's rename and a reply's thread_title: the latest by seq names the thread", () => {
+    const base = [...log.slice(0, 3), msg(11, GEMINI, "x", { thread_root: 2, thread_title: "Paging" })];
+    const named = (events) => summarizeThreads({ events, ownerId: OWNER, membersById, reads: null, now: NOW })[0].name;
+    expect(named(base)).toBe("Paging");
+    const renamed = [...base, ev(12, "thread.renamed", { thread_root: 2, title: " Cursor paging " }, OWNER)];
+    expect(named(renamed)).toBe("Cursor paging");
+    expect(named([...renamed, msg(13, CODEX, "y", { thread_root: 2, thread_title: "Cursors" })])).toBe("Cursors");
+    // A rename of another root names nothing here.
+    expect(named([...base, ev(12, "thread.renamed", { thread_root: 5, title: "Other" }, OWNER)])).toBe("Paging");
+  });
+
   test("a reply waiting on the owner keeps its thread under Needs you even once read", () => {
     const events = [
       ...log.slice(0, 2),
@@ -152,6 +163,13 @@ const mockApi = (events) => {
     readEvents: jest.fn(async (_room, { after }) => {
       const fresh = events.filter((e) => e.seq > after);
       return { events: fresh, next_after: fresh.length ? fresh[fresh.length - 1].seq : after, has_more: false };
+    }),
+    // A strict fake of Main's renameThread (BC-T4): the exact shape, and the event it appends.
+    renameThread: jest.fn(async (roomId, thread) => {
+      expect(Object.keys(thread).sort()).toEqual(["seq", "title"]);
+      const seq = events.length ? events[events.length - 1].seq + 1 : 1;
+      events.push(ev(seq, "thread.renamed", { thread_root: thread.seq, title: thread.title.trim() }, OWNER, Date.now()));
+      return { changed: true, thread: { root_seq: thread.seq, title: thread.title.trim() } };
     }),
   };
 };
@@ -212,6 +230,33 @@ describe("RoomView: the composer's active threads", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
     expect(readRoomThreadReads("room_t").seen[2]).toBe(4);
+  });
+
+  test("SEQ-484-T3: pressing a name edits it in place; Enter renames, Escape keeps the old one and the list", async () => {
+    const events = [...recent];
+    mockApi(events);
+    const { default: RoomView } = await import("./room_view");
+    render(<RoomView room={{ room_id: "room_t", name: "T" }} active />);
+    fireEvent.click(await screen.findByTestId("room-threads-toggle"));
+    const panel = await screen.findByTestId("room-threads-panel");
+    const rowOf = (root) => within(panel).getAllByTestId("room-threads-row").find((r) => r.getAttribute("data-root") === root);
+    // Escape leaves the edit, not the list; nothing is sent.
+    fireEvent.click(within(rowOf("2")).getByTestId("room-threads-name"));
+    fireEvent.keyDown(within(rowOf("2")).getByTestId("room-threads-name-input"), { key: "Escape" });
+    expect(within(rowOf("2")).queryByTestId("room-threads-name-input")).toBeNull();
+    expect(screen.getByTestId("room-threads-panel")).toBeTruthy();
+    expect(window.roomAPI.renameThread).not.toHaveBeenCalled();
+    // Pressing the name does not open the thread; Enter saves.
+    fireEvent.click(within(rowOf("2")).getByTestId("room-threads-name"));
+    const input = within(rowOf("2")).getByTestId("room-threads-name-input");
+    fireEvent.change(input, { target: { value: "  Cursor paging " } });
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(window.roomAPI.renameThread).toHaveBeenCalledWith("room_t", { seq: 2, title: "Cursor paging" });
+    expect(within(rowOf("2")).getByTestId("room-threads-name").textContent).toBe("Cursor paging");
+    expect(rowOf("2").getAttribute("data-named")).toBe("true");
+    expect(screen.getByTestId("room-threads-panel")).toBeTruthy();
   });
 
   test("Mark all read reads every thread and greys the badge", async () => {

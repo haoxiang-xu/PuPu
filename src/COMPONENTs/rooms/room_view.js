@@ -1828,6 +1828,7 @@ const RoomView = ({ room, active }) => {
     membersById,
     onOpenThread: onOpenListedThread,
     onMarkAllRead: onMarkThreadsRead,
+    onRename: feed.renameThread,
   });
   /* A selection inside one message offers to quote just that part. */
   useEffect(() => {

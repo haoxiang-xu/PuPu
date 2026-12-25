@@ -84,6 +84,24 @@ to the end as soon as the room opens.
   show the fallback. An older PuPu rejects the key as `invalid_field`,
   which the capability lets a client see first.
 
+### BC-484-T4 renderer → IPC `room:rename-thread` → Main store: `thread.renamed` (CLOSED)
+
+- Producer: the list's name field (`ThreadName` in `room_thread_overview.js`)
+  through `useRoomFeed.renameThread` → `roomsClient.renameThread` →
+  `window.roomAPI.renameThread(room_id, { seq, title })`.
+- Consumer: `service.ops.renameThread` (envelope `room_id`, `thread`, both
+  required) → `store.renameThread`, always as the room's owner; any other
+  member is `not_room_owner`. `thread` is closed: `seq` (a room message,
+  not one in a thread) and `title` (thread_title's rules: one line, not
+  blank, ≤ 24 characters, stored trimmed).
+- Event: `thread.renamed` `{ thread_root, title }` (exact keys). A name equal
+  to the current one appends nothing (`changed: false`).
+- Projection: a thread's name is the latest, by seq, of a reply's
+  `thread_title` and a `thread.renamed`. Main: `readThread(...).title`
+  (null when none), what an agent's `thread --root` prints. Renderer:
+  `summarizeThreads`. Agents' reads skip `thread.renamed` (like edits), so a
+  rename wakes nobody. The transcript and unread counts ignore it.
+
 ## Sequences
 
 ### SEQ-484-T2 thread name (key: room_id + root seq)
@@ -112,6 +130,16 @@ to the end as soon as the room opens.
 5. Restart: the cursors come back from localStorage; the floor is not reset.
 6. The owner's own replies never count as new.
 
+### SEQ-484-T3 the owner renames (key: room_id + root seq)
+
+1. Pressing a row's name edits it in place; the row does not open.
+2. Enter or leaving the field saves: the new name shows at once and stays
+   when the `thread.renamed` event comes back. A blank or unchanged name
+   sends nothing.
+3. Escape ends the edit and keeps the list open.
+4. A later reply with `--title` renames it again (latest wins).
+5. Restart: the name is read again from the log.
+
 ## Acceptance
 
 - AC-484-T1 (BC-484-T1): a well-formed store round-trips exactly; other
@@ -139,6 +167,19 @@ to the end as soon as the room opens.
   `electron/tests/main/room_bridge_contract.test.cjs`.
 - AC-484-T7 (SEQ-484-T2): the latest non-blank name wins; no name falls
   back to the root. `room_thread_overview.test.js`.
+
+- AC-484-T8 (BC-484-T4): only the owner renames; one exact `thread.renamed`
+  event; the same name writes nothing; the latest of reply titles and
+  renames wins; a root with no reply yet may be named; not a room message,
+  blank, too long, multi-line, missing or extra keys fail.
+  `room_store.test.cjs` (BC-T4). Red before (2 failing), green after.
+- AC-484-T9 (BC-484-T4, real client): `thread --root` returns `title`, the
+  owner's rename is what the agent reads next, and an agent's `read` never
+  carries `thread.renamed`. `room_bridge_contract.test.cjs`; channel,
+  handler and preload parity in `room_ipc.test.cjs`.
+- AC-484-T10 (SEQ-484-T3): name editing in the list against a strict fake
+  of Main's `renameThread` (exact `{ seq, title }`).
+  `room_thread_overview.test.js`.
 
 State matrix: first message N/A (no thread yet); second message in the same
 room covered by step 2; interaction/retry/resume N/A (no agent turn state);

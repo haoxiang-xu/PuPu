@@ -772,7 +772,16 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
 
     // thread --root reads the whole thread, root first.
     const { thread } = await cli("thread", "--profile", "claude", "--root", String(root));
-    expect(Object.keys(thread).sort()).toEqual(["messages", "root_seq", "truncated"]);
+    expect(Object.keys(thread).sort()).toEqual(["messages", "root_seq", "title", "truncated"]);
+    // The thread's name now: the latest --title (BC-T3).
+    expect(thread.title).toBe("Side note");
+    // The owner renames it (BC-T4): the agent reads the new name, and its
+    // read never carries the thread.renamed event itself.
+    const renamed = ops.renameThread({ schema: SCHEMA, room_id: room.room_id, thread: { seq: root, title: "Review" } });
+    expect(renamed).toEqual({ changed: true, thread: { root_seq: root, title: "Review" } });
+    expect((await cli("thread", "--profile", "claude", "--root", String(root))).thread.title).toBe("Review");
+    const after = await cli("read", "--profile", "claude", "--after", String(side.event.seq));
+    expect(after.events.map((e) => e.type)).not.toContain("thread.renamed");
     expect(thread.messages.map((m) => m.seq)).toEqual([root, asked.seq, answer.event.seq, echo.event.seq, side.event.seq]);
     expect((await cliError("thread", "--profile", "claude")).code).toBe("usage");
     expect((await cliError("thread", "--profile", "claude", "--root", String(side.event.seq))).code).toBe("invalid_field");

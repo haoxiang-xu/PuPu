@@ -3195,7 +3195,9 @@
       },
       "empty_all": "Noch keine Threads.",
       "empty_you": "Nichts wartet auf dich.",
-      "empty_new": "Keine neuen Antworten."
+      "empty_new": "Keine neuen Antworten.",
+      "rename": "Umbenennen",
+      "rename_placeholder": "Thread benennen"
     }
   },
   "emoji": {

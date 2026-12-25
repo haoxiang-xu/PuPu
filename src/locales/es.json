@@ -3195,7 +3195,9 @@
       },
       "empty_all": "Aún no hay hilos.",
       "empty_you": "Nada te está esperando.",
-      "empty_new": "No hay respuestas nuevas."
+      "empty_new": "No hay respuestas nuevas.",
+      "rename": "Cambiar nombre",
+      "rename_placeholder": "Nombra este hilo"
     }
   },
   "emoji": {

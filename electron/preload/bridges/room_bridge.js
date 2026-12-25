@@ -70,6 +70,8 @@ const createRoomBridge = (ipcRenderer) => {
     // #647: the owner's vote on a poll ([] takes it back), and closing one.
     vote: (room_id, { seq, choices } = {}) => call(R.VOTE, { room_id, vote: { seq, choices } }),
     closePoll: (room_id, seq) => call(R.CLOSE_POLL, { room_id, seq }),
+    // #484: the owner names thread `seq` (its root).
+    renameThread: (room_id, { seq, title } = {}) => call(R.RENAME_THREAD, { room_id, thread: { seq, title } }),
     listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
     getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
     setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),

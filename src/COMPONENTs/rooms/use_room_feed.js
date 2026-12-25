@@ -372,6 +372,16 @@ export const useRoomFeed = (roomId, active) => {
     [pollEvents],
   );
 
+  /* The owner names a thread (#484 BC-T4), by its root's seq. Arrives as a
+     thread.renamed event. */
+  const renameThread = useCallback(
+    async (seq, title) => {
+      await roomsClient.renameThread(roomRef.current, { seq, title });
+      await pollEvents();
+    },
+    [pollEvents],
+  );
+
   const reactions = useMemo(() => reactionsFromEvents(feed.events), [feed.events]);
   const polls = useMemo(() => pollsFromEvents(feed.events), [feed.events]);
   const claims = useMemo(() => claimsFromEvents(feed.events), [feed.events]);
@@ -391,6 +401,7 @@ export const useRoomFeed = (roomId, active) => {
     react,
     vote,
     closePoll,
+    renameThread,
     reloadMembers: loadMembers,
     reloadEvents: pollEvents,
   };

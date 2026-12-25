@@ -683,6 +683,42 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(post(owner, { client_message_id: "n-10", text: "x", thread_root: root, thread_title: "导".repeat(24) }).payload.thread_title).toHaveLength(24);
   });
 
+  test("BC-T4 the owner renames a thread; the latest name, reply or rename, wins", () => {
+    const { room, owner, codex } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const root = post(codex, { client_message_id: "r-0", text: "CSV BOM?" }).seq;
+    post(codex, { client_message_id: "r-1", text: "yes", thread_root: root, thread_title: "BOM" });
+    const rename = (member, thread) => store.renameThread(room.room_id, member.member_id, thread);
+    expect(store.readThread(room.room_id, root).title).toBe("BOM");
+    // The owner's name: one thread.renamed event, trimmed.
+    const before = store.readEvents(room.room_id, { after: 0, limit: 100 }).events.length;
+    expect(rename(owner, { seq: root, title: "  CSV 编码 " })).toEqual({ changed: true, thread: { root_seq: root, title: "CSV 编码" } });
+    const events = store.readEvents(room.room_id, { after: 0, limit: 100 }).events;
+    expect(events).toHaveLength(before + 1);
+    expect(events[events.length - 1]).toMatchObject({ type: "thread.renamed", sender_member_id: owner.member_id, payload: { thread_root: root, title: "CSV 编码" } });
+    expect(Object.keys(events[events.length - 1].payload).sort()).toEqual(["thread_root", "title"]);
+    // The same name again changes nothing and writes nothing.
+    expect(rename(owner, { seq: root, title: "CSV 编码" }).changed).toBe(false);
+    expect(store.readEvents(room.room_id, { after: 0, limit: 100 }).events).toHaveLength(before + 1);
+    // A later reply's thread_title wins again: latest by seq.
+    post(codex, { client_message_id: "r-2", text: "UTF-8 BOM", thread_root: root, thread_title: "UTF-8 BOM" });
+    expect(store.readThread(room.room_id, root).title).toBe("UTF-8 BOM");
+    // A root with no thread yet may be named before its first reply.
+    const lone = post(owner, { client_message_id: "r-3", text: "export later" }).seq;
+    expect(store.readThread(room.room_id, lone).title).toBeNull();
+    expect(rename(owner, { seq: lone, title: "Later" }).thread.title).toBe("Later");
+    // Negative cells: not the owner, not a room message, bad names, unknown keys.
+    expectCode(() => rename(codex, { seq: root, title: "mine" }), "not_room_owner");
+    const reply = post(owner, { client_message_id: "r-4", text: "x", thread_root: root }).seq;
+    expectCode(() => rename(owner, { seq: reply, title: "x" }), "invalid_field");
+    expectCode(() => rename(owner, { seq: 999, title: "x" }), "invalid_field");
+    expectCode(() => rename(owner, { seq: root, title: " " }), "invalid_field");
+    expectCode(() => rename(owner, { seq: root, title: "x".repeat(25) }), "invalid_field");
+    expectCode(() => rename(owner, { seq: root, title: "a\nb" }), "invalid_field");
+    expectCode(() => rename(owner, { seq: root }), "missing_field");
+    expectCode(() => rename(owner, { seq: root, title: "x", extra: 1 }), "unknown_field");
+  });
+
   test("BC-013 threads: thread_root places a reply under a room message, and a reply in a thread stays in it", () => {
     const { room, owner, codex, claude } = setupRoom();
     const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;

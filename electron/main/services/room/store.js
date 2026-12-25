@@ -2190,7 +2190,65 @@ const createRoomStore = ({
       else delete payload.blocks;
       return { ...event, payload };
     };
-    return { root_seq: rootSeq, messages: [root, ...replies].map(asNow), truncated: replies.length === v.LIMITS.THREAD_MESSAGES };
+    return {
+      root_seq: rootSeq,
+      title: threadTitleOf(room.room_id, rootSeq),
+      messages: [root, ...replies].map(asNow),
+      truncated: replies.length === v.LIMITS.THREAD_MESSAGES,
+    };
+  };
+
+  /* A thread's name now (#484 BC-T3/T4): the latest of a reply's
+     thread_title and the owner's thread.renamed, by seq; null if neither. */
+  const threadTitleOf = (roomId, rootSeq) => {
+    const row = db
+      .prepare(
+        `SELECT type, payload FROM room_events
+          WHERE room_id = ?
+            AND ((type = 'message.posted' AND json_extract(payload, '$.thread_root') = ?
+                  AND json_extract(payload, '$.thread_title') IS NOT NULL)
+              OR (type = 'thread.renamed' AND json_extract(payload, '$.thread_root') = ?))
+          ORDER BY seq DESC LIMIT 1`,
+      )
+      .get(roomId, rootSeq, rootSeq);
+    if (!row) return null;
+    const payload = JSON.parse(row.payload);
+    return row.type === "thread.renamed" ? payload.title : payload.thread_title;
+  };
+
+  /* The owner names a thread (#484 BC-T4), so a thread an older agent or
+     the owner opened has a name too, and a poor one can be fixed. Only the
+     room's owner (agents name threads with a reply's thread_title). The
+     root is a room message; the name follows thread_title's rules. A name
+     equal to the current one changes nothing. */
+  const renameThread = (roomId, memberId, input) => {
+    const room = requireRoom(roomId);
+    const member = requireActiveMember(room.room_id, memberId);
+    if (member.member_id !== room.owner_member_id) {
+      throw forbidden("not_room_owner", "Only the room's owner can rename a thread");
+    }
+    v.closedObject(input, "thread", ["seq", "title"], ["seq", "title"]);
+    const rootSeq = v.integer(input.seq, "seq", { min: 1 });
+    const raw = v.text(input.title, "title", { maxChars: v.LIMITS.THREAD_TITLE_CHARS });
+    if (/[\r\n\t]/.test(raw)) throw invalid("invalid_field", "title must be one line");
+    const title = raw.trim();
+    let changed = false;
+    writeTx(room.room_id, () => {
+      const root = db
+        .prepare("SELECT payload FROM room_events WHERE room_id = ? AND seq = ? AND type = 'message.posted'")
+        .get(room.room_id, rootSeq);
+      if (!root || Number.isInteger(JSON.parse(root.payload).thread_root)) {
+        throw invalid("invalid_field", "seq must name a room message");
+      }
+      if (threadTitleOf(room.room_id, rootSeq) === title) return;
+      appendEvent(room.room_id, {
+        type: "thread.renamed",
+        sender: member.member_id,
+        payload: { thread_root: rootSeq, title },
+      });
+      changed = true;
+    });
+    return { changed, thread: { root_seq: rootSeq, title: threadTitleOf(room.room_id, rootSeq) } };
   };
 
   /* Message search (#592): room messages, as they read now (after their
@@ -3233,6 +3291,7 @@ const createRoomStore = ({
     claim,
     mentionObliges,
     readThread,
+    renameThread,
     reportOnboarding,
     noteListening,
     listOnboarding,

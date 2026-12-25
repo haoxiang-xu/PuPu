@@ -33,6 +33,7 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.MERGE_AGENTS]: "mergeAgents",
   [CHANNELS.ROOM.VOTE]: "vote",
   [CHANNELS.ROOM.CLOSE_POLL]: "closePoll",
+  [CHANNELS.ROOM.RENAME_THREAD]: "renameThread",
   [CHANNELS.ROOM.GET_AGENT_FOCUS]: "getAgentFocus",
   [CHANNELS.ROOM.RUN_AGENT_FOCUS]: "runAgentFocus",
   [CHANNELS.ROOM.REOPEN_AGENT_SESSION]: "reopenAgentSession",

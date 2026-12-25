@@ -3195,7 +3195,9 @@
       },
       "empty_all": "スレッドはまだありません。",
       "empty_you": "あなたを待っているものはありません。",
-      "empty_new": "新しい返信はありません。"
+      "empty_new": "新しい返信はありません。",
+      "rename": "名前を変更",
+      "rename_placeholder": "スレッドの名前"
     }
   },
   "emoji": {

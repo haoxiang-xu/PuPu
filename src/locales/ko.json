@@ -3195,7 +3195,9 @@
       },
       "empty_all": "아직 스레드가 없습니다.",
       "empty_you": "나를 기다리는 것이 없습니다.",
-      "empty_new": "새 답글이 없습니다."
+      "empty_new": "새 답글이 없습니다.",
+      "rename": "이름 변경",
+      "rename_placeholder": "스레드 이름"
     }
   },
   "emoji": {

@@ -3195,7 +3195,9 @@
       },
       "empty_all": "Aucun fil pour l'instant.",
       "empty_you": "Rien ne vous attend.",
-      "empty_new": "Aucune nouvelle réponse."
+      "empty_new": "Aucune nouvelle réponse.",
+      "rename": "Renommer",
+      "rename_placeholder": "Nommer ce fil"
     }
   },
   "emoji": {

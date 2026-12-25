@@ -143,6 +143,8 @@ const CHANNELS = Object.freeze({
     // Polls (#647): the owner's vote, and closing a poll.
     VOTE: "room:vote",
     CLOSE_POLL: "room:close-poll",
+    // The owner names a thread (#484 BC-T4): { room_id, thread: { seq, title } }.
+    RENAME_THREAD: "room:rename-thread",
     LIST_TYPING: "room:list-typing",
     GET_BRIDGE_STATUS: "room:get-bridge-status",
     SET_BRIDGE_ENABLED: "room:set-bridge-enabled",

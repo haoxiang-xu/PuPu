@@ -89,7 +89,9 @@ const LISTEN_GRACE_MS = 10 * 1000;
 /* Votes and a poll's closing (#647) are hidden the same way: a busy poll
    would otherwise wake every agent once per vote. An agent reads where a
    poll stands with GET /rooms/{id}/polls. */
-const AGENT_HIDDEN_EVENTS = new Set(["message.edited", "vote.changed", "poll.closed"]);
+/* The owner renaming a thread (#484 BC-T4) is not news either: an agent
+   reads a thread's name with `thread --root` (its title). */
+const AGENT_HIDDEN_EVENTS = new Set(["message.edited", "vote.changed", "poll.closed", "thread.renamed"]);
 
 const createAgentBridgeServer = ({
   store,

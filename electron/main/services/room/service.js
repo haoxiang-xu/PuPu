@@ -544,6 +544,14 @@ const createRoomService = ({
       const room = s.getRoom(p.room_id);
       return s.closePoll(room.room_id, room.owner_member_id, { seq: p.seq });
     },
+    /* The owner names a thread (#484 BC-T4): { room_id, thread: { seq,
+       title } }. Always as the owner; arrives as a thread.renamed event. */
+    renameThread: (payload) => {
+      const p = envelope(payload, ["room_id", "thread"], ["room_id", "thread"]);
+      const s = requireStore();
+      const room = s.getRoom(p.room_id);
+      return s.renameThread(room.room_id, room.owner_member_id, p.thread);
+    },
     // Who is writing a reply right now (ephemeral, never in the log).
     listTyping: (payload) => {
       const p = envelope(payload, ["room_id"], ["room_id"]);

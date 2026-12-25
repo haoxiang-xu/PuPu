@@ -3195,7 +3195,9 @@
       },
       "empty_all": "还没有 thread。",
       "empty_you": "没有在等你的。",
-      "empty_new": "没有新回复。"
+      "empty_new": "没有新回复。",
+      "rename": "改名",
+      "rename_placeholder": "给这个 thread 起个名字"
     }
   },
   "emoji": {

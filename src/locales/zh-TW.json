@@ -3195,7 +3195,9 @@
       },
       "empty_all": "還沒有討論串。",
       "empty_you": "沒有在等你的。",
-      "empty_new": "沒有新回覆。"
+      "empty_new": "沒有新回覆。",
+      "rename": "重新命名",
+      "rename_placeholder": "替這個討論串取名"
     }
   },
   "emoji": {
