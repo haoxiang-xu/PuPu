@@ -1749,14 +1749,26 @@ const RoomView = ({ room, active }) => {
       setAtBottom(false);
       if (!rowNode(root.key)) scrollToMessageIndex(index, "auto", { align: "top", settle: false });
       let frames = 0;
+      let lastHeight = -1;
       const look = () => {
         const el = scrollRef.current;
         const node =
           seq === rootSeq
             ? rowNode(root.key)
             : el?.querySelector(`[data-thread-root="${rootSeq}"] [data-seq="${seq}"]`);
-        if (!el || !node) {
-          if ((frames += 1) < 90) threadFrameRef.current = requestAnimationFrame(look);
+        /* A thread that is still opening grows under the view: measured
+           now, the landing would be off by what it has yet to grow, and
+           the bottom-follow (the room was at its bottom) would pin the view
+           there as it grows. So the landing holds the view off the bottom
+           and waits until the thread has stopped moving: no motion flag and
+           the same height two frames running. */
+        const thread = el?.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${rootSeq}"]`);
+        const height = thread ? thread.getBoundingClientRect().height : -1;
+        const settled = !thread || (!thread.dataset.moving && height === lastHeight);
+        lastHeight = height;
+        if (!el || !node || !settled) {
+          stickRef.current = false;
+          if ((frames += 1) < 120) threadFrameRef.current = requestAnimationFrame(look);
           return;
         }
         const { mark, reducedMotion: still } = threadLookRef.current;
