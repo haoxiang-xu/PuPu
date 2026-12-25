@@ -8,9 +8,9 @@ to the end as soon as the room opens.
 ## Behavior
 
 - The room's composer has one more round action, before the emoji button.
-  The gaps the eye reads in that row are all the same (about 18.5px): thread
-  badge edge to emoji, emoji to mic, mic to the send circle. It shows only
-  when the room has at least one thread.
+  Glyph to glyph, the badge not counted, the gaps in that row are the same
+  (about 18px): thread to emoji, emoji to mic, mic to the send circle. It
+  shows only when the room has at least one thread.
 - Its corner badge counts the room's **active** threads. A thread is active
   when it has a new reply, has a reply waiting on the owner (an agent
   stopped in its app, or a poll the owner has not voted on), or had a reply

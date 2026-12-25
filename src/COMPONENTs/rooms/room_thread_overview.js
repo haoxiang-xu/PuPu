@@ -424,10 +424,9 @@ export const ThreadsToggle = ({ open, onToggle, badge, color }) => {
       style={{
         position: "relative", width: 30, height: 30, padding: 0, border: "none", background: "transparent", borderRadius: "50%",
         display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color,
-        /* The badge is part of what the eye reads as this button: from its
-           edge to the emoji glyph is the same gap as emoji to mic and mic
-           to the send circle. */
-        marginRight: 16,
+        /* Glyph to glyph, the badge not counted: thread to emoji is the
+           same gap as emoji to mic and mic to the send circle. */
+        marginRight: 5,
       }}
     >
       <ScaleHighlight
