@@ -9,7 +9,7 @@ import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translat
 import { formatRelativeAgeShort } from "../../SERVICEs/chat_storage/chat_storage_sanitize";
 import { threadReadSeq } from "../../SERVICEs/room_thread_reads";
 import { COMPOSER_PANEL_RADIUS } from "../emoji/emoji_picker";
-import { CONTROL_RADIUS, statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
+import { statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
 import { replyCount, waitsOnOwner } from "./room_thread_inline";
 
@@ -170,8 +170,8 @@ export const ThreadRow = ({ thread, membersById, now, onOpen }) => {
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       style={{
-        display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "9px 10px", boxSizing: "border-box",
-        border: "none", borderRadius: CONTROL_RADIUS, background: hover ? c.bubble : "transparent",
+        display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "9px 8px", boxSizing: "border-box",
+        border: "none", borderRadius: ROW_RADIUS, background: hover ? c.bubble : "transparent",
         color: c.text, fontFamily: c.font, textAlign: "left", cursor: "pointer", minWidth: 0,
       }}
     >
@@ -204,7 +204,7 @@ export const ThreadRow = ({ thread, membersById, now, onOpen }) => {
 const Section = ({ id, title, threads, c, renderRow }) =>
   threads.length ? (
     <div data-testid={`room-threads-section-${id}`} style={{ marginTop: 6 }}>
-      <div style={{ padding: "6px 10px 2px", fontSize: 11.5, fontWeight: 600, letterSpacing: 0.3, color: c.muted, textTransform: "uppercase" }}>
+      <div style={{ padding: "6px 8px 2px", fontSize: 11.5, fontWeight: 600, letterSpacing: 0.3, color: c.muted, textTransform: "uppercase" }}>
         {title} <span style={{ fontWeight: 500, opacity: 0.8 }}>{threads.length}</span>
       </div>
       {threads.map(renderRow)}
@@ -214,6 +214,10 @@ const Section = ({ id, title, threads, c, renderRow }) =>
 const ENTER_MS = 220;
 const EXIT_MS = 140;
 const PANEL_WIDTH = 460;
+/* The rows' corners follow the panel's: inner radius = outer − inset, the
+   same 22 / 8 / 14 as the queue pile above this composer. */
+const PANEL_PAD = 8;
+const ROW_RADIUS = COMPOSER_PANEL_RADIUS - PANEL_PAD;
 
 /* The list over the composer: the emoji picker's surface and motion, so
    the two read as one family. */
@@ -275,7 +279,7 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
         maxWidth: "calc(100vw - 40px)",
         maxHeight: "min(60vh, 520px)",
         overflowY: "auto",
-        padding: "10px 6px 10px",
+        padding: PANEL_PAD,
         backgroundColor: isDark ? "rgba(var(--pupu-surface-rgb),0.85)" : "rgba(var(--pupu-surface-rgb),0.9)",
         border: isDark ? "1px solid rgba(var(--pupu-text-rgb),0.10)" : "1px solid rgba(var(--pupu-text-rgb),0.09)",
         borderRadius: COMPOSER_PANEL_RADIUS,
@@ -296,7 +300,7 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
             : `opacity ${EXIT_MS}ms ease, transform ${EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1)`,
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "2px 10px 0" }}>
+      <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "4px 8px 0" }}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>{t("rooms.threads.title")}</span>
         {groups.needs.length + groups.fresh.length > 0 && (
           <button
@@ -310,7 +314,7 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
         )}
       </div>
       {count === 0 && (
-        <div data-testid="room-threads-empty" style={{ padding: "10px 10px 4px", fontSize: 12.5, color: c.muted }}>
+        <div data-testid="room-threads-empty" style={{ padding: "10px 8px 4px", fontSize: 12.5, color: c.muted }}>
           {t("rooms.threads.empty")}
         </div>
       )}
@@ -319,7 +323,7 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
       <Section id="today" title={t("rooms.threads.section.today")} threads={groups.today} c={c} renderRow={renderRow} />
       {showQuiet && <Section id="quiet" title={t("rooms.threads.section.quiet")} threads={groups.quiet} c={c} renderRow={renderRow} />}
       {groups.quiet.length > 0 && (
-        <div style={{ padding: "10px 10px 2px", fontSize: 12.5, color: c.muted }}>
+        <div style={{ padding: "10px 8px 4px", fontSize: 12.5, color: c.muted }}>
           {showQuiet ? null : `${t("rooms.threads.quiet", { count: groups.quiet.length })} · `}
           <button
             type="button"
