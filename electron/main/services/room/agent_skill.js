@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 25;
+const SKILL_VERSION = 26;
 /* The first version that knows skill_update (section 11, #484): an agent
    that saved an older one needs the update invite once. */
 const SKILL_SELF_UPDATE_SINCE = 23;

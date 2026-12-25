@@ -65,7 +65,7 @@ to the end as soon as the room opens.
 
 - Producer: the reference client `scripts/agent-bridge/pupu-room.cjs`
   (`send --title NAME`, only with `--thread` or `--reply-to`), told to use it
-  by skill v25 (`agent_skill.js`, sections THREADS and 9, and WAKE_RULES).
+  by skill v26 (`agent_skill.js`, sections THREADS and 9, and WAKE_RULES).
 - Transport: `POST /agent-bridge/v1/rooms/{id}/messages`, body passed as is.
   `hello` advertises the capability `thread_titles` and the limit
   `thread_title_chars: 24`.
@@ -80,7 +80,7 @@ to the end as soon as the room opens.
   (`read`, `thread --root`). `summarizeThreads` takes the latest non-blank
   `thread_title` among a thread's replies (edits applied) as its name; a
   thread without one shows its root's first line, muted.
-- Version: skill v24 agents never send it and keep working; their threads
+- Version: agents on skill v25 or older never send it and keep working; their threads
   show the fallback. An older PuPu rejects the key as `invalid_field`,
   which the capability lets a client see first.
 
