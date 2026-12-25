@@ -658,7 +658,8 @@
       "top": "Начало",
       "prev": "Назад",
       "next": "Вперёд",
-      "end": "Конец",      "last_read": "Прочитано до сюда"
+      "end": "Конец",
+      "last_read": "Прочитано до сюда"
     },
     "attach": {
       "cli_core_limit": "CLI Core поддерживает только read, write, edit, glob и grep.",
@@ -3168,6 +3169,27 @@
       "closed_by": "завершил(а) {name}",
       "failed": "Не удалось сохранить",
       "you": "вас"
+    },
+    "threads": {
+      "button": "Активные ветки: {count}",
+      "title": "Активные ветки",
+      "mark_read": "Отметить все прочитанными",
+      "empty": "Сейчас нет активных веток.",
+      "section": {
+        "needs": "Ждут вас",
+        "fresh": "Новые ответы",
+        "today": "Активны сегодня",
+        "quiet": "Ранее"
+      },
+      "tag": {
+        "needs": "Ждёт вас",
+        "mention": "@ вы · {name}",
+        "reply": "Ответил вам · {name}",
+        "new": "Новых: {count}"
+      },
+      "quiet": "Тихих: {count}",
+      "show_quiet": "Показать",
+      "hide_quiet": "Скрыть ранние"
     }
   },
   "emoji": {

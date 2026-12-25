@@ -658,7 +658,8 @@
       "top": "先頭",
       "prev": "前へ",
       "next": "次へ",
-      "end": "末尾",      "last_read": "前回ここまで"
+      "end": "末尾",
+      "last_read": "前回ここまで"
     },
     "attach": {
       "cli_core_limit": "CLI Core で利用できるのは read、write、edit、glob、grep のみです。",
@@ -3168,6 +3169,27 @@
       "closed_by": "{name} が終了",
       "failed": "保存できませんでした",
       "you": "あなた"
+    },
+    "threads": {
+      "button": "アクティブなスレッド：{count}",
+      "title": "アクティブなスレッド",
+      "mark_read": "すべて既読にする",
+      "empty": "いまアクティブなスレッドはありません。",
+      "section": {
+        "needs": "あなた待ち",
+        "fresh": "新しい返信",
+        "today": "今日の動き",
+        "quiet": "それ以前"
+      },
+      "tag": {
+        "needs": "あなた待ち",
+        "mention": "@ あなた · {name}",
+        "reply": "あなたに返信 · {name}",
+        "new": "新着 {count}"
+      },
+      "quiet": "静かなスレッド {count}",
+      "show_quiet": "表示",
+      "hide_quiet": "以前のものを隠す"
     }
   },
   "emoji": {

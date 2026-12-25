@@ -144,6 +144,11 @@ const ChatInput = ({
   /* Fluent emoji (#556): a picker beside the send button, and emoji drawn
      as Fluent pictures in the field itself. */
   fluentEmoji = false,
+  /* A chat room (#484) puts one more round action before the emoji button
+     (a function of the action colour) and its panel where the emoji
+     picker opens. */
+  extraAction = null,
+  extraPanel = null,
 }) => {
   const { t } = useTranslation();
   const placeholder = placeholderProp || t("chat.placeholder");
@@ -749,6 +754,7 @@ const ChatInput = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
         >
+          {extraPanel}
           {fluentEmoji && (emojiOpen || emojiMounted) && (
             <EmojiPickerPanel
               open={emojiOpen}
@@ -917,6 +923,7 @@ const ChatInput = ({
                    6px padding gives the field the button's true size back.
                    The emoji button keeps its distance from the send pair. */
                 <div style={{ display: "flex", alignItems: "center" }}>
+                  {typeof extraAction === "function" ? extraAction(color) : extraAction}
                   <EmojiPickerToggle
                     open={emojiOpen}
                     onToggle={toggleEmoji}

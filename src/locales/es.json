@@ -658,7 +658,8 @@
       "top": "Inicio",
       "prev": "Ant.",
       "next": "Sig.",
-      "end": "Fin",      "last_read": "Última lectura"
+      "end": "Fin",
+      "last_read": "Última lectura"
     },
     "attach": {
       "cli_core_limit": "CLI Core solo admite read, write, edit, glob y grep.",
@@ -3168,6 +3169,27 @@
       "closed_by": "cerrada por {name}",
       "failed": "No se pudo guardar",
       "you": "ti"
+    },
+    "threads": {
+      "button": "Hilos activos: {count}",
+      "title": "Hilos activos",
+      "mark_read": "Marcar todo como leído",
+      "empty": "Ahora no hay hilos activos.",
+      "section": {
+        "needs": "Te esperan",
+        "fresh": "Respuestas nuevas",
+        "today": "Activos hoy",
+        "quiet": "Anteriores"
+      },
+      "tag": {
+        "needs": "Te espera",
+        "mention": "@ tú · {name}",
+        "reply": "Te respondió · {name}",
+        "new": "{count} nuevas"
+      },
+      "quiet": "{count} tranquilos",
+      "show_quiet": "Mostrar",
+      "hide_quiet": "Ocultar anteriores"
     }
   },
   "emoji": {

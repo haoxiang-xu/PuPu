@@ -25,6 +25,8 @@ import {
    starred, then the ones you picked lately. */
 
 const PANEL_RADIUS = 22;
+/* Other panels that rise from the room composer (#484) take the same corner. */
+export const COMPOSER_PANEL_RADIUS = PANEL_RADIUS;
 const ITEM_RADIUS = 12;
 const PANEL_HEIGHT = 322;
 const RAIL_WIDTH = 40;

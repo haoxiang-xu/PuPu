@@ -658,7 +658,8 @@
       "top": "처음",
       "prev": "이전",
       "next": "다음",
-      "end": "끝",      "last_read": "마지막으로 읽은 곳"
+      "end": "끝",
+      "last_read": "마지막으로 읽은 곳"
     },
     "attach": {
       "cli_core_limit": "CLI Core는 read, write, edit, glob, grep만 지원합니다.",
@@ -3168,6 +3169,27 @@
       "closed_by": "{name} 님이 종료",
       "failed": "저장하지 못했습니다",
       "you": "나"
+    },
+    "threads": {
+      "button": "활성 스레드: {count}",
+      "title": "활성 스레드",
+      "mark_read": "모두 읽음으로 표시",
+      "empty": "지금은 활성 스레드가 없습니다.",
+      "section": {
+        "needs": "내 응답 필요",
+        "fresh": "새 답글",
+        "today": "오늘 활동",
+        "quiet": "이전"
+      },
+      "tag": {
+        "needs": "내 응답 필요",
+        "mention": "@ 나 · {name}",
+        "reply": "나에게 답글 · {name}",
+        "new": "새 답글 {count}"
+      },
+      "quiet": "조용한 스레드 {count}",
+      "show_quiet": "보기",
+      "hide_quiet": "이전 항목 숨기기"
     }
   },
   "emoji": {

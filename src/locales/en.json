@@ -658,7 +658,8 @@
       "top": "Top",
       "prev": "Prev",
       "next": "Next",
-      "end": "End",      "last_read": "Last read"
+      "end": "End",
+      "last_read": "Last read"
     },
     "attach": {
       "cli_core_limit": "CLI Core supports read, write, edit, glob and grep only.",
@@ -3168,6 +3169,27 @@
       "closed_by": "closed by {name}",
       "failed": "Could not save that",
       "you": "you"
+    },
+    "threads": {
+      "button": "Active threads: {count}",
+      "title": "Active threads",
+      "mark_read": "Mark all read",
+      "empty": "No active threads right now.",
+      "section": {
+        "needs": "Needs you",
+        "fresh": "New replies",
+        "today": "Active today",
+        "quiet": "Earlier"
+      },
+      "tag": {
+        "needs": "Needs you",
+        "mention": "@ you · {name}",
+        "reply": "Replied to you · {name}",
+        "new": "{count} new"
+      },
+      "quiet": "{count} quiet",
+      "show_quiet": "Show",
+      "hide_quiet": "Hide earlier"
     }
   },
   "emoji": {
