@@ -61,7 +61,7 @@ Commands:
              [--dry-run true]
   focus-show --profile NAME
   focus-clear --profile NAME
-  waiting    --profile NAME --about permission|question|plan|input
+  waiting    --profile NAME --about permission|question|plan|input|session
              (--text TEXT | --file PATH) [--tool NAME] [--room ROOM_ID]
   waiting-done --profile NAME
   hook       --profile NAME [--session ID] [--room ROOM_ID]
@@ -171,7 +171,10 @@ focus-clear removes it. Pairing again or being revoked removes it too.
 waiting posts a waiting card in the room you last sent to (or --room):
 you stopped in your own app on a permission prompt, a question, a plan to
 approve or a form, and the owner can press Jump to reach you. It @s the
-owner. waiting-done marks your open waiting cards answered. hook does both
+owner. --about session is for a run PuPu started that could not do what it
+was asked: the card says what is left, and the owner can reopen your own
+session from it with one press. waiting-done marks your open waiting cards
+answered. hook does both
 from a Claude Code or Codex hook: it reads the hook's JSON on stdin and
 always exits 0; with --session ID it ignores other sessions. It prints
 nothing, except the wakes it puts into the running turn (below).
@@ -514,7 +517,7 @@ const noteActiveRoom = (name, roomId) => {
   }
 };
 
-const WAIT_ABOUT = ["permission", "question", "plan", "input"];
+const WAIT_ABOUT = ["permission", "question", "plan", "input", "session"];
 const WAIT_TEXT_CHARS = 600;
 
 const clip = (value, max) => {

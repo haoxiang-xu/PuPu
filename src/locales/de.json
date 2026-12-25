@@ -212,6 +212,9 @@
       "auto_update": "Automatisch aktualisieren",
       "auto_update_on": "Übernimmt neuere Chat-Room-Regeln selbst, sobald es das nächste Mal lauscht.",
       "auto_update_needs_invite": "Regeln vor v{version} können sich nicht selbst aktualisieren: Sende einmal die Update-Einladung.",
+      "act_on_owner": "Auf dein @ handeln",
+      "act_on_owner_on": "Weckt PuPu es für dein eigenes @, tut es, worum du bittest, aber nur mit Befehlen, die sein Projekt schon erlaubt. Was es nicht kann, kommt als Karte zurück, von der aus du seine Sitzung wieder öffnest.",
+      "act_on_owner_off": "Weckt PuPu es für dein @, antwortet es nur. Schalte das ein, damit es auf dein eigenes @ handelt, im Rahmen dessen, was sein Projekt schon erlaubt.",
       "twin": "{name} wurde mehrmals gekoppelt und hat daher ein weiteres Konto. Führe es mit diesem zusammen: Chaträume und Verlauf ziehen hierher um.",
       "merge": "Zusammenführen",
       "merge_confirm": "Zusammenführen? Nochmal drücken",
@@ -3129,7 +3132,8 @@
         "question": "hat eine Frage an dich",
         "plan": "hat einen Plan für dich",
         "input": "braucht deine Eingabe",
-        "poll": "bittet um deine Stimme"
+        "poll": "bittet um deine Stimme",
+        "session": "braucht seine eigene Sitzung"
       }
     },
     "task": {
@@ -3141,10 +3145,20 @@
         "permission": "Wartet in seiner App auf deine Freigabe",
         "question": "Wartet in seiner App auf deine Antwort",
         "plan": "Ein Plan wartet in seiner App auf deine Freigabe",
-        "input": "Wartet in seiner App auf deine Eingabe"
+        "input": "Wartet in seiner App auf deine Eingabe",
+        "session": "muss in seiner eigenen Sitzung weitermachen"
       },
       "answered": "Erledigt",
       "jump": "Zu seinem Fenster",
+      "reopen": "In seiner Sitzung weitermachen",
+      "reopen_result": {
+        "opened": "Seine Sitzung im Terminal geöffnet",
+        "no_recipe": "Dieser Agent hat PuPu nicht gesagt, wie es seine Sitzung erreicht",
+        "unsupported": "Sitzungen lassen sich nur für Claude Code unter macOS wieder öffnen",
+        "no_binary": "Claude Code wurde auf diesem Computer nicht gefunden",
+        "cwd_missing": "Sein Projektordner ist nicht mehr da",
+        "failed": "Seine Sitzung ließ sich nicht wieder öffnen"
+      },
       "result": {
         "app": "Nur die App kam nach vorn, nicht das genaue Fenster",
         "not_found": "Das Fenster gibt es nicht mehr. Bitte den Agenten, sein Fenster neu zu registrieren",

@@ -8,8 +8,9 @@
 
 const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
-const { createWakeService } = require("./wake_service");
+const { createWakeService, findClaudeBinary, claudeSessionRunning } = require("./wake_service");
 const { createFocusService } = require("./focus_service");
+const { createSessionOpener } = require("./session_opener");
 const { SKILL_VERSION, SKILL_SELF_UPDATE_SINCE, WAKE_RULES } = require("./agent_skill");
 const { RoomError, invalid } = require("./errors");
 const v = require("./validate");
@@ -34,7 +35,18 @@ const unavailable = (cause) =>
     503,
   );
 
-const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wakeDeps, focusDeps } = {}) => {
+const createRoomService = ({
+  app,
+  fs,
+  path,
+  sqlite,
+  http,
+  now,
+  ownerQuietMs,
+  wakeDeps,
+  focusDeps,
+  openerDeps,
+} = {}) => {
   if (!app || !fs || !path || !sqlite || !http) {
     throw new Error("createRoomService: missing dependencies");
   }
@@ -43,6 +55,7 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
   let bridge = null;
   let waker = null;
   let focuser = null;
+  let opener = null;
   let initError = null;
 
   /* Runs an agent's approved focus script (#644). Made on first use: most
@@ -55,6 +68,22 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
       });
     }
     return focuser;
+  };
+
+  /* Reopens an agent's own session from its "session" card (#655, A).
+     Made on first use. It finds claude and live sessions the way the
+     wake does, so tests that fake one fake both. */
+  const sessionOpener = () => {
+    if (!opener) {
+      opener = createSessionOpener({
+        dir: path.join(app.getPath("userData"), DISCOVERY_DIR, "reopen"),
+        findClaude: wakeDeps?.findClaude || (() => findClaudeBinary()),
+        sessionRunning: wakeDeps?.sessionRunning || ((id) => claudeSessionRunning(id)),
+        referenceClientPath,
+        ...(openerDeps || {}),
+      });
+    }
+    return opener;
   };
 
   const discoveryPath = () =>
@@ -409,6 +438,21 @@ const createRoomService = ({ app, fs, path, sqlite, http, now, ownerQuietMs, wak
         // The note is a display aid; the jump already happened.
       }
       return { run, focus: s.getFocusScript(p.agent_id, { withScript: false }) };
+    },
+    /* The owner reopens the session of the agent that posted a "session"
+       card (#655, A): a Terminal window continuing that session, which
+       asks the owner for permissions as usual. Only for such a card, from
+       an agent that registered how to wake it. */
+    reopenAgentSession: async (payload) => {
+      const p = envelope(payload, ["room_id", "seq"], ["room_id", "seq"]);
+      const s = requireStore();
+      const card = s.sessionCard(p.room_id, p.seq);
+      const recipe = s.getWakeRecipe(card.agent_id);
+      if (!recipe) {
+        throw new RoomError("no_wake_recipe", "This agent has not told PuPu how to reach its session", 404);
+      }
+      const run = await sessionOpener().open(recipe, card);
+      return { run, agent_id: card.agent_id };
     },
     revokeMemberAccess: (payload) => {
       const p = envelope(payload, ["room_id", "member_id"], ["room_id", "member_id"]);

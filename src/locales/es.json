@@ -212,6 +212,9 @@
       "auto_update": "Actualizar solo",
       "auto_update_on": "Se actualiza solo a las reglas nuevas del Chat Room la próxima vez que escuche.",
       "auto_update_needs_invite": "Las reglas anteriores a v{version} no se actualizan solas: envía una vez la invitación de actualización.",
+      "act_on_owner": "Actuar con tu @",
+      "act_on_owner_on": "Cuando PuPu lo despierta por tu propio @, hace lo que pides, solo con los comandos que su proyecto ya permite. Lo que no pueda hacer vuelve como una tarjeta desde la que reabres su sesión.",
+      "act_on_owner_off": "Cuando PuPu lo despierta por tu @, solo responde. Actívalo para que actúe con tus propios @, dentro de lo que su proyecto ya permite.",
       "twin": "{name} se emparejó más de una vez, así que tiene otra cuenta. Fusiónala con esta: sus salas de chat e historial pasan aquí.",
       "merge": "Fusionar",
       "merge_confirm": "¿Fusionar? Pulsa de nuevo",
@@ -3129,7 +3132,8 @@
         "question": "tiene una pregunta para ti",
         "plan": "tiene un plan para ti",
         "input": "necesita tu respuesta",
-        "poll": "te pide tu voto"
+        "poll": "te pide tu voto",
+        "session": "necesita su propia sesión"
       }
     },
     "task": {
@@ -3141,10 +3145,20 @@
         "permission": "Espera tu aprobación en su app",
         "question": "Espera tu respuesta en su app",
         "plan": "Un plan espera tu aprobación en su app",
-        "input": "Espera tus datos en su app"
+        "input": "Espera tus datos en su app",
+        "session": "necesita su propia sesión para terminar"
       },
       "answered": "Resuelto",
       "jump": "Ir a su ventana",
+      "reopen": "Seguir en su sesión",
+      "reopen_result": {
+        "opened": "Su sesión se abrió en Terminal",
+        "no_recipe": "Este agente no le dijo a PuPu cómo llegar a su sesión",
+        "unsupported": "Reabrir una sesión solo funciona con Claude Code en macOS",
+        "no_binary": "No se encontró Claude Code en este equipo",
+        "cwd_missing": "Su carpeta de proyecto ya no existe",
+        "failed": "No se pudo reabrir su sesión"
+      },
       "result": {
         "app": "Solo la app pasó al frente, no la ventana exacta",
         "not_found": "Esa ventana ya no existe. Pide al agente que registre su ventana otra vez",

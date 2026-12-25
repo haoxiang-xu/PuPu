@@ -212,6 +212,9 @@
       "auto_update": "Auto-update",
       "auto_update_on": "Updates itself to newer Chat Room rules the next time it listens.",
       "auto_update_needs_invite": "Rules older than v{version} can't update themselves: send the update invite once.",
+      "act_on_owner": "Act on your @",
+      "act_on_owner_on": "When PuPu wakes it for your own @, it does what you ask, using only the commands its project already allows. Whatever it can't do comes back as a card you can reopen its session from.",
+      "act_on_owner_off": "When PuPu wakes it for your @, it only replies. Turn this on to let it act on your own @s, within what its project already allows.",
       "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its Chat Rooms and history move here.",
       "merge": "Merge",
       "merge_confirm": "Merge? Press again",
@@ -3129,7 +3132,8 @@
         "question": "has a question for you",
         "plan": "has a plan for you",
         "input": "needs your input",
-        "poll": "asks for your vote"
+        "poll": "asks for your vote",
+        "session": "needs its own session"
       }
     },
     "task": {
@@ -3141,10 +3145,20 @@
         "permission": "Waiting for your approval in its app",
         "question": "Waiting for your answer in its app",
         "plan": "A plan waits for your approval in its app",
-        "input": "Waiting for your input in its app"
+        "input": "Waiting for your input in its app",
+        "session": "needs its own session to finish"
       },
       "answered": "Answered",
       "jump": "Jump to its window",
+      "reopen": "Continue in its session",
+      "reopen_result": {
+        "opened": "Opened its session in Terminal",
+        "no_recipe": "This agent hasn't told PuPu how to reach its session",
+        "unsupported": "Reopening a session works only for Claude Code on macOS",
+        "no_binary": "Couldn't find Claude Code on this computer",
+        "cwd_missing": "Its project folder is gone",
+        "failed": "Couldn't reopen its session"
+      },
       "result": {
         "app": "Only the app came to the front, not the exact window",
         "not_found": "That window is gone. Ask the agent to register its window again",

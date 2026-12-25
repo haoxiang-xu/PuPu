@@ -419,6 +419,9 @@ const createRoomStore = ({
     ["agents", "auto_update"],
     /* The skill version it was last told about, so it is told once. */
     ["agents", "skill_offered"],
+    /* The owner's "act on my @" switch (#655): "1" lets a run PuPu starts
+       for the owner's own @ act within the session's saved permissions. */
+    ["agents", "act_on_owner"],
   ]) {
     if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`);
   }
@@ -783,6 +786,7 @@ const createRoomStore = ({
           avatar: agentFace(row),
           platform: row.platform ?? null,
           auto_update: row.auto_update === "1",
+          act_on_owner: row.act_on_owner === "1",
           created_at: row.created_at,
         }
       : null;
@@ -1115,12 +1119,19 @@ const createRoomStore = ({
      Each room logs member.updated, so agents read the new name there. */
   const updateAgent = (agentId, input) => {
     const agent = requireAgent(agentId);
-    v.closedObject(input, "agent update", ["avatar", "display_name", "auto_update"]);
-    if (input.avatar === undefined && input.display_name === undefined && input.auto_update === undefined) {
+    v.closedObject(input, "agent update", ["avatar", "display_name", "auto_update", "act_on_owner"]);
+    if (
+      input.avatar === undefined &&
+      input.display_name === undefined &&
+      input.auto_update === undefined &&
+      input.act_on_owner === undefined
+    ) {
       throw invalid("missing_field", "Nothing to update");
     }
-    if (input.auto_update !== undefined && typeof input.auto_update !== "boolean") {
-      throw invalid("invalid_field", "auto_update must be a boolean");
+    for (const flag of ["auto_update", "act_on_owner"]) {
+      if (input[flag] !== undefined && typeof input[flag] !== "boolean") {
+        throw invalid("invalid_field", `${flag} must be a boolean`);
+      }
     }
     const avatar =
       input.avatar === undefined || input.avatar === null
@@ -1148,6 +1159,13 @@ const createRoomStore = ({
         /* Turning it on (again) tells the agent afresh. */
         db.prepare("UPDATE agents SET auto_update = ?, skill_offered = NULL, updated_at = ? WHERE agent_id = ?").run(
           input.auto_update ? "1" : null,
+          at,
+          agent.agent_id,
+        );
+      }
+      if (input.act_on_owner !== undefined) {
+        db.prepare("UPDATE agents SET act_on_owner = ?, updated_at = ? WHERE agent_id = ?").run(
+          input.act_on_owner ? "1" : null,
           at,
           agent.agent_id,
         );
@@ -3046,7 +3064,63 @@ const createRoomStore = ({
       )
       .all(room.room_id)
       .filter((seat) => mentions.includes(seat.member_id) && seat.member_id !== event.sender_member_id)
-      .map((seat) => ({ room_id: room.room_id, member_id: seat.member_id, agent_id: seat.agent_id }));
+      .map((seat) => ({
+        room_id: room.room_id,
+        member_id: seat.member_id,
+        agent_id: seat.agent_id,
+        /* The owner's own @ (#655): the sender is the seat PuPu gave the
+           owner, never anything a message says. */
+        from_owner: event.sender_member_id === room.owner_member_id,
+      }));
+  };
+
+  /* Whether the owner lets a run PuPu starts for the owner's own @ act
+     on it (#655, B), not only answer. Off unless the owner turned it on. */
+  const ownerMayAct = (agentId) => {
+    const row = agentRow(agentId);
+    return Boolean(row && row.status === "active" && row.act_on_owner === "1");
+  };
+
+  /* A card an agent posted to say "this needs my own session" (#655, A):
+     a "waiting" message whose wait block is about "session", still
+     waiting, from an active agent seat. What the owner's reopen acts on;
+     anything else is refused here. */
+  const sessionCard = (roomId, seq) => {
+    const room = requireRoom(roomId);
+    const at = v.integer(seq, "seq", { min: 1 });
+    const row = db
+      .prepare("SELECT * FROM room_events WHERE room_id = ? AND seq = ? AND type = 'message.posted'")
+      .get(room.room_id, at);
+    const posted = row ? JSON.parse(row.payload) : {};
+    // As it reads now: the latest edit carries the card's whole state.
+    const edit = row
+      ? db
+          .prepare(
+            `SELECT payload FROM room_events WHERE room_id = ? AND type = 'message.edited'
+                AND json_extract(payload, '$.target_seq') = ? ORDER BY seq DESC LIMIT 1`,
+          )
+          .get(room.room_id, at)
+      : null;
+    const payload = edit ? { ...posted, ...JSON.parse(edit.payload) } : posted;
+    const block = posted.kind === "waiting" && Array.isArray(payload.blocks)
+      ? payload.blocks.find((b) => b && b.type === "wait")
+      : null;
+    if (!block || block.about !== "session") {
+      throw notFound("no_session_card", "There is no session card at this seq");
+    }
+    const member = row.sender_member_id ? memberRow(room.room_id, row.sender_member_id) : null;
+    if (!member || member.kind !== "agent" || member.status !== "active" || !member.agent_id) {
+      throw notFound("no_session_card", "The agent that posted this card is no longer in the room");
+    }
+    return {
+      room_id: room.room_id,
+      room_name: room.name,
+      seq: at,
+      agent_id: member.agent_id,
+      member_id: member.member_id,
+      text: typeof payload.text === "string" ? payload.text : "",
+      answered: block.state === "answered",
+    };
   };
 
   /* PuPu gave up on an @ (#629 BC-01): one `mention.unanswered` in the
@@ -3162,6 +3236,8 @@ const createRoomStore = ({
     noteFocusRun,
     noteWakeAttempt,
     wakeTargets,
+    ownerMayAct,
+    sessionCard,
     reportUnanswered,
     onAppend,
     getMeta,

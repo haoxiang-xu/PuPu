@@ -444,6 +444,23 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
         <ValueRow testId="agent-login" label={t("model_providers.agents.login")} value={t(`model_providers.agents.login_${login || "unknown"}`)} />
       </Group>
 
+      {/* #655 (B): when PuPu wakes it for the owner's own @, may it act? */}
+      {agent.connected && (
+        <Group
+          testId="agent-act"
+          footer={t(agent.act_on_owner ? "model_providers.agents.act_on_owner_on" : "model_providers.agents.act_on_owner_off")}
+        >
+          <SwitchRow
+            key="act-on-owner"
+            testId="agent-act-on-owner"
+            label={t("model_providers.agents.act_on_owner")}
+            on={Boolean(agent.act_on_owner)}
+            disabled={busy}
+            onChange={(next) => run(() => roomsClient.updateAgent(agent.agent_id, { act_on_owner: next }))}
+          />
+        </Group>
+      )}
+
       <Group
         testId="agent-setup"
         title={t("model_providers.agents.setup")}

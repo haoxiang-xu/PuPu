@@ -212,6 +212,9 @@
       "auto_update": "Aggiornamento automatico",
       "auto_update_on": "Passa da solo alle nuove regole della Chat Room la prossima volta che ascolta.",
       "auto_update_needs_invite": "Le regole prima della v{version} non si aggiornano da sole: invia una volta l'invito di aggiornamento.",
+      "act_on_owner": "Agisci sul tuo @",
+      "act_on_owner_on": "Quando PuPu lo sveglia per un tuo @, fa ciò che chiedi, usando solo i comandi che il suo progetto già consente. Ciò che non può fare torna come una scheda da cui riapri la sua sessione.",
+      "act_on_owner_off": "Quando PuPu lo sveglia per il tuo @, risponde soltanto. Attivalo perché agisca sui tuoi @, entro ciò che il suo progetto già consente.",
       "twin": "{name} è stato abbinato più volte, quindi ha un altro account. Uniscilo a questo: chat room e cronologia si spostano qui.",
       "merge": "Unisci",
       "merge_confirm": "Unire? Premi di nuovo",
@@ -3129,7 +3132,8 @@
         "question": "ha una domanda per te",
         "plan": "ha un piano per te",
         "input": "attende un tuo input",
-        "poll": "chiede il tuo voto"
+        "poll": "chiede il tuo voto",
+        "session": "ha bisogno della propria sessione"
       }
     },
     "task": {
@@ -3141,10 +3145,20 @@
         "permission": "Aspetta la tua approvazione nella sua app",
         "question": "Aspetta la tua risposta nella sua app",
         "plan": "Un piano aspetta la tua approvazione nella sua app",
-        "input": "Aspetta un tuo input nella sua app"
+        "input": "Aspetta un tuo input nella sua app",
+        "session": "deve continuare nella propria sessione"
       },
       "answered": "Gestito",
       "jump": "Vai alla sua finestra",
+      "reopen": "Continua nella sua sessione",
+      "reopen_result": {
+        "opened": "Sessione aperta nel Terminale",
+        "no_recipe": "Questo agente non ha detto a PuPu come raggiungere la sua sessione",
+        "unsupported": "La riapertura funziona solo con Claude Code su macOS",
+        "no_binary": "Claude Code non trovato su questo computer",
+        "cwd_missing": "La sua cartella di progetto non c'è più",
+        "failed": "Impossibile riaprire la sua sessione"
+      },
       "result": {
         "app": "Solo l'app è passata in primo piano, non la finestra esatta",
         "not_found": "Quella finestra non c'è più. Chiedi all'agente di registrare di nuovo la sua finestra",

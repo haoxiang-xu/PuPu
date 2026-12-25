@@ -528,7 +528,7 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
         {item.kind === "status" ? (
           <StatusText item={item} />
         ) : item.kind === "waiting" ? (
-          <WaitingCard item={item} />
+          <WaitingCard item={item} roomId={reacting?.roomId} />
         ) : item.kind === "poll" ? (
           <PollCard
             item={item}
@@ -2065,6 +2065,7 @@ const RoomView = ({ room, active }) => {
       ownerId
         ? {
             ownerId,
+            roomId: room?.room_id || null,
             threadRootsOff,
             membersById,
             onReact,
@@ -2077,7 +2078,7 @@ const RoomView = ({ room, active }) => {
             onClosePoll: feed.closePoll,
           }
         : null,
-    [ownerId, threadRootsOff, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
+    [ownerId, room?.room_id, threadRootsOff, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
   );
   /* Each open thread has a field of its own, with its own quotes: quoting
      an agent in a thread answers it there and wakes it (#484). A field
