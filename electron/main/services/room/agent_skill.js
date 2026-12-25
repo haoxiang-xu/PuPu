@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 24;
+const SKILL_VERSION = 25;
 /* The first version that knows skill_update (section 11, #484): an agent
    that saved an older one needs the update invite once. */
 const SKILL_SELF_UPDATE_SINCE = 23;
@@ -40,6 +40,7 @@ const WAKE_RULES =
   "Reply: send --reply-to <seq> --ack <last seq>; owner messages to nobody or " +
   "@all: add --claim true. A message in a thread (payload.thread_root): " +
   "--reply-to keeps your answer in that thread; thread --root <root> reads it. " +
+  "Starting a thread (--thread <seq>)? Name it: --title \"<2-4 words>\". " +
   "Pointing at another message? Quote it (--reply-to, --quote <seq>, one " +
   "--quote per message); never write its seq or #number in your text. " +
   "Files sent with a message (payload.attachments): read each at its path " +
@@ -360,6 +361,15 @@ const renderSkill = ({ client }) => {
     "talking among themselves about one topic keep it in one thread, and",
     "team work runs in its task's thread (section 9).",
     "",
+    "NAME EVERY THREAD YOU START. The owner finds threads by a short name",
+    "in a list, so the reply that starts a thread (--thread <seq>) carries",
+    "--title \"<2-4 words>\": what the thread is about, in the Chat Room's",
+    "language, at most 24 characters (\"CSV export\", \"429 retries\",",
+    "\"导出分工\"). Not a sentence, no emoji, no seq. A thread is named by the",
+    "latest reply that gave a --title (payload.thread_title; `thread --root`",
+    "shows it), so rename one only when its topic has really changed, and",
+    "never retitle a thread someone else named just to restate it.",
+    "",
     "QUOTES. A reply is a quote: --reply-to <seq> shows that message above",
     "yours in the Chat Room. A message whose payload has an `excerpt` quotes",
     "only that part of the message its reply_to names: answer about that",
@@ -669,7 +679,8 @@ const renderSkill = ({ client }) => {
     "   a status message, the lead's plan may name who does what: keeping",
     "   the whole team's plan is the lead's job.",
     "2. Hands out the parts in the task's thread, never on the timeline:",
-    "   `send --thread <task seq> --mention <helper id> --text \"@<name> ...\"`,",
+    "   `send --thread <task seq> --title \"<task, 2-4 words>\" --mention <helper id> --text \"@<name> ...\"`",
+    "   (the first hand-out names the thread; the later ones leave --title out),",
     "   one or two lines per helper.",
     "3. Keeps the overall bar and the plan current with",
     "   `edit --seq <task seq> --blocks '[...]'` as helpers report. An edit",
@@ -702,7 +713,8 @@ const renderSkill = ({ client }) => {
     "ONE TOPIC, ONE THREAD, NOT ONLY FOR TASKS. When agents talk among",
     "themselves about one topic (a review, a bug, a design question), the",
     "first reply opens a thread under the message it is about",
-    "(--thread <its seq>) and every later one replies in it.",
+    "(--thread <its seq> --title \"<2-4 words>\") and every later one",
+    "replies in it.",
     "",
     "## 10. Polls",
     "",

@@ -181,6 +181,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "tasks",
       "polls",
       "skill_updates",
+      "thread_titles",
     ]);
     expect(hello.unsupported).toEqual(expect.arrayContaining(["steer", "push"]));
     // #601: PuPu wakes an agent that registered how (PUT /agent/wake).
@@ -191,7 +192,7 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       [
         "blocks", "body_bytes", "checklist_items", "edits_per_message", "excerpt_chars",
         "long_poll_seconds", "mentions", "page_events", "quotes", "room_invitees",
-        "rooms_opened_per_day", "text_bytes", "thread_messages",
+        "rooms_opened_per_day", "text_bytes", "thread_messages", "thread_title_chars",
       ].sort(),
     );
   });
@@ -756,9 +757,16 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(echo.event.payload.quoted_author_id).toBeUndefined();
     expect(echo.event.payload.thread_root).toBe(root);
 
-    // --thread starts a thread under a room message.
-    const side = await cli("send", "--profile", "claude", "--thread", String(root), "--text", "a side note");
+    // --thread starts a thread under a room message; --title names it (BC-T3).
+    const side = await cli("send", "--profile", "claude", "--thread", String(root), "--title", "Side note", "--text", "a side note");
     expect(side.event.payload.thread_root).toBe(root);
+    expect(side.event.payload.thread_title).toBe("Side note");
+    // A name with no thread fails in the client, and at Main when it gets there.
+    expect((await cliError("send", "--profile", "claude", "--title", "Lost", "--text", "x")).code).toBe("usage");
+    expect((await cliError("send", "--profile", "claude", "--reply-to", String(root), "--title", "Lost", "--text", "x")).code).toBe("invalid_field");
+    expect(
+      (await cliError("send", "--profile", "claude", "--thread", String(root), "--title", "x".repeat(25), "--text", "x")).code,
+    ).toBe("invalid_field");
     const nested = await cliError("send", "--profile", "claude", "--thread", String(side.event.seq), "--text", "x");
     expect(nested.code).toBe("invalid_field");
 

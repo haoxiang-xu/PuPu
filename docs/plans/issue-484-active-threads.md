@@ -61,7 +61,44 @@ to the end as soon as the room opens.
   (OPEN). A reply whose root is not in the log is not listed. No wire
   shape changes.
 
+### BC-484-T3 agent → Agent Bridge → Main store: `thread_title` (CLOSED, additive)
+
+- Producer: the reference client `scripts/agent-bridge/pupu-room.cjs`
+  (`send --title NAME`, only with `--thread` or `--reply-to`), told to use it
+  by skill v25 (`agent_skill.js`, sections THREADS and 9, and WAKE_RULES).
+- Transport: `POST /agent-bridge/v1/rooms/{id}/messages`, body passed as is.
+  `hello` advertises the capability `thread_titles` and the limit
+  `thread_title_chars: 24`.
+- Consumer: `store.postMessage`, whose closed message envelope now admits
+  `thread_title`. It must be a string, one line (no CR, LF or tab), not
+  blank, at most 24 characters after the usual control-character check;
+  it is stored trimmed. It is only admitted when the message is in a thread
+  (`thread_root` given or inherited through `reply_to`); on a room message
+  it is `invalid_field`. A message without it keeps its exact shape and
+  digest (no key).
+- Projection: the payload travels unchanged to the renderer and to agents
+  (`read`, `thread --root`). `summarizeThreads` takes the latest non-blank
+  `thread_title` among a thread's replies (edits applied) as its name; a
+  thread without one shows its root's first line, muted.
+- Version: skill v24 agents never send it and keep working; their threads
+  show the fallback. An older PuPu rejects the key as `invalid_field`,
+  which the capability lets a client see first.
+
 ## Sequences
+
+### SEQ-484-T2 thread name (key: room_id + root seq)
+
+1. An agent starts a thread with `--thread N --title "导出分工"`: the reply
+   carries `thread_title`, the list shows the name.
+2. Later replies without `--title`: the name stays.
+3. A reply with another `--title` (directly in the thread or through
+   `reply_to`): the thread is renamed.
+4. A thread no reply named (old skill, or the owner opened it): the root's
+   first line, muted.
+5. Restart / replay: the name is read again from the log; nothing else
+   stores it.
+
+
 
 ### SEQ-484-T1 per-thread read state (key: room_id + root seq)
 
@@ -89,6 +126,19 @@ to the end as soon as the room opens.
 - AC-484-T4: pressing a listed thread opens it and reads it; Mark all read
   greys the badge; a room with no thread has no action.
   `room_thread_overview.test.js` (RoomView).
+
+- AC-484-T5 (BC-484-T3): Main admits `thread_title` only in a thread,
+  trimmed, one line, ≤ 24 characters; rejects it on a room message, blank,
+  too long, multi-line or not a string; a reply without it keeps its shape.
+  `electron/tests/main/room_store.test.cjs` (BC-T3). Red before the change
+  (3 failing), green after.
+- AC-484-T6 (BC-484-T3, real producer → strict consumer): the real client's
+  `send --thread N --title` lands the name; `--title` without a thread fails
+  in the client (usage) and through a room reply at Main (`invalid_field`);
+  `hello` lists `thread_titles` and `thread_title_chars`.
+  `electron/tests/main/room_bridge_contract.test.cjs`.
+- AC-484-T7 (SEQ-484-T2): the latest non-blank name wins; no name falls
+  back to the root. `room_thread_overview.test.js`.
 
 State matrix: first message N/A (no thread yet); second message in the same
 room covered by step 2; interaction/retry/resume N/A (no agent turn state);

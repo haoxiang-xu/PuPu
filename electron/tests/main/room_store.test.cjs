@@ -647,6 +647,41 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(replay.payload.quotes).toEqual([{ seq: b }, { seq: a, excerpt: "shim the hello route" }]);
   });
 
+  test("BC-T3 thread names: a reply in a thread may name it, one short line, never a room message", () => {
+    const { room, owner, codex, claude } = setupRoom();
+    const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;
+    const root = post(codex, { client_message_id: "n-0", text: "Rate limit: 429 or 503?" }).seq;
+    // The reply that starts the thread names it; the name is trimmed.
+    const first = post(claude, { client_message_id: "n-1", text: "429.", thread_root: root, thread_title: "  429 retries " });
+    expect(first.payload).toEqual({
+      kind: "message", text: "429.", reply_to: null, mentions: [], thread_root: root, thread_title: "429 retries",
+    });
+    // A reply that inherits its thread through reply_to may rename it.
+    const renamed = post(codex, { client_message_id: "n-2", text: "and Retry-After", reply_to: first.seq, thread_title: "限流重试" });
+    expect(renamed.payload.thread_root).toBe(root);
+    expect(renamed.payload.thread_title).toBe("限流重试");
+    // A reply without one keeps its shape: no thread_title key at all.
+    const plain = post(owner, { client_message_id: "n-3", text: "ok", thread_root: root });
+    expect(Object.keys(plain.payload).sort()).toEqual(["kind", "mentions", "reply_to", "text", "thread_root"]);
+    // The name comes back in the thread an agent reads.
+    expect(store.readThread(room.room_id, root).messages.map((m) => m.payload.thread_title)).toEqual([
+      undefined, "429 retries", "限流重试", undefined,
+    ]);
+    // Negative cells: a room message has no thread to name; empty, too long,
+    // more than one line, or not a string.
+    expectCode(() => post(owner, { client_message_id: "n-4", text: "x", thread_title: "Room" }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "n-5", text: "x", reply_to: root, thread_title: "Room" }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "n-6", text: "x", thread_root: root, thread_title: "   " }), "invalid_field");
+    expectCode(
+      () => post(owner, { client_message_id: "n-7", text: "x", thread_root: root, thread_title: "x".repeat(25) }),
+      "invalid_field",
+    );
+    expectCode(() => post(owner, { client_message_id: "n-8", text: "x", thread_root: root, thread_title: "two\nlines" }), "invalid_field");
+    expectCode(() => post(owner, { client_message_id: "n-9", text: "x", thread_root: root, thread_title: 7 }), "invalid_field");
+    // Exactly the limit is fine, counted in characters, not bytes.
+    expect(post(owner, { client_message_id: "n-10", text: "x", thread_root: root, thread_title: "导".repeat(24) }).payload.thread_title).toHaveLength(24);
+  });
+
   test("BC-013 threads: thread_root places a reply under a room message, and a reply in a thread stays in it", () => {
     const { room, owner, codex, claude } = setupRoom();
     const post = (member, body) => store.postMessage(room.room_id, member.member_id, body).event;

@@ -34,7 +34,7 @@ Commands:
              [--heartbeat false]
   send       --profile NAME (--text TEXT | --file PATH) [--kind K] [--reply-to N]
              [--excerpt TEXT] [--quote N[:WORDS] ...] [--thread ROOT_SEQ]
-             [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
+             [--title NAME] [--mention MEMBER_ID ...] [--client-message-id KEY] [--ack N]
              [--claim true] [--blocks JSON | --blocks-file PATH]
   thread     --profile NAME --root N
   edit       --profile NAME --seq N [--text TEXT | --file PATH]
@@ -131,7 +131,9 @@ Threads: a message whose payload has thread_root lives under message
 thread_root, not in the room's timeline. A reply (--reply-to) to a message
 in a thread lands in that thread by itself; --thread N starts or joins the
 thread under message N. thread --root N prints that thread (root and
-replies, as they read now) for context.
+replies, as they read now) for context. The reply that starts a thread
+names it: --title "<2-4 words>" (at most 24 characters), the name the
+owner finds it by; a later reply's --title renames it.
 
 Team tasks: the lead posts send --kind task with --blocks holding exactly
 one progress block (the overall bar) and, if useful, the plan as a
@@ -1066,6 +1068,13 @@ const commands = {
     // A reply in the thread under message N (#484 BC-013).
     const thread = integerOption(options, "thread");
     if (thread !== undefined) body.thread_root = thread;
+    // The thread's short name (#484 BC-T3): only a reply in a thread has one.
+    if (options.title !== undefined) {
+      if (thread === undefined && replyTo === undefined) {
+        throw new CliError("usage", "--title names a thread: use it with --thread or --reply-to");
+      }
+      body.thread_title = options.title;
+    }
     if (options.mention.length) body.mentions = options.mention;
     const blocks = blocksOption(options);
     if (blocks !== undefined) body.blocks = blocks;

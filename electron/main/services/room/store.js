@@ -1758,6 +1758,7 @@ const createRoomStore = ({
         "blocks",
         "excerpt",
         "thread_root",
+        "thread_title",
         "attachments",
         "quotes",
       ],
@@ -1855,6 +1856,19 @@ const createRoomStore = ({
       }
       threadRoot = asked;
     }
+    /* A thread's short name (#484 BC-T3). Any reply in a thread may give
+       one; the latest that did names the thread (so it can be renamed).
+       One line, trimmed, at most THREAD_TITLE_CHARS; a room message has
+       no thread to name. */
+    let threadTitle = null;
+    if (input.thread_title !== undefined && input.thread_title !== null) {
+      if (threadRoot === null) {
+        throw invalid("invalid_field", "thread_title names a thread: send it with thread_root, or as a reply in a thread");
+      }
+      const raw = v.text(input.thread_title, "thread_title", { maxChars: v.LIMITS.THREAD_TITLE_CHARS });
+      if (/[\r\n\t]/.test(raw)) throw invalid("invalid_field", "thread_title must be one line");
+      threadTitle = raw.trim();
+    }
     /* A person quoting an agent marks that agent on the message (#484). The
        mark wakes nobody: the message reaches the agent like any other, and
        the agent's own check counts it as addressed to it, unless an @ or a
@@ -1877,6 +1891,8 @@ const createRoomStore = ({
     if (quotes.length) payload.quotes = quotes;
     // Only in a thread, and only on a quote of an agent: a plain message keeps its shape.
     if (threadRoot !== null) payload.thread_root = threadRoot;
+    // Only when sent, so a reply without one keeps its shape and digest.
+    if (threadTitle !== null) payload.thread_title = threadTitle;
     /* A task is the root of its team's thread (#645 BC-01): it lives in the
        room, never inside another thread. */
     if (kind === "task" && threadRoot !== null) {

@@ -29,6 +29,9 @@ const LIMITS = Object.freeze({
   QUOTES: 5,
   // Messages a thread read returns: the root and the latest replies (#484 BC-013).
   THREAD_MESSAGES: 100,
+  /* A thread's short name (#484 BC-T3): two to four words the owner finds
+     the thread by, in a 96px column of the composer's thread list. */
+  THREAD_TITLE_CHARS: 24,
   /* Files in a message (#588): how many, how big each, and how long a name
      may be on disk (bytes, below every common file system's 255). */
   ATTACHMENTS: 10,
