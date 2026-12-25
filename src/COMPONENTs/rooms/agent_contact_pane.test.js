@@ -169,6 +169,31 @@ describe("AgentPane (#556)", () => {
     expect(screen.queryByTestId("agent-auto-update")).toBeNull();
   });
 
+  test("#655: the owner's act-on-my-@ switch is off by default and says what each state means", async () => {
+    window.roomAPI = {
+      listRooms: jest.fn(async () => ({ rooms })),
+      updateAgent: jest.fn(async () => ({ agent: {} })),
+    };
+    const onChanged = jest.fn();
+    const { rerender } = render(<AgentPane agent={agent()} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
+    await act(async () => {});
+    const row = screen.getByTestId("agent-act-on-owner");
+    expect(row.getAttribute("data-on")).toBe("false");
+    expect(row.textContent).toContain("Act on your @");
+    expect(screen.getByTestId("agent-act").textContent).toContain("it only replies");
+    await act(async () => {
+      fireEvent.click(row.querySelector(".mini-ui-switch-track"));
+    });
+    expect(window.roomAPI.updateAgent).toHaveBeenCalledWith("agt_c", { act_on_owner: true });
+    expect(onChanged).toHaveBeenCalled();
+    rerender(<AgentPane agent={agent({ act_on_owner: true })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
+    expect(screen.getByTestId("agent-act-on-owner").getAttribute("data-on")).toBe("true");
+    expect(screen.getByTestId("agent-act").textContent).toContain("using only the commands its project already allows");
+    // A revoked agent has no switch.
+    rerender(<AgentPane agent={agent({ connected: false })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
+    expect(screen.queryByTestId("agent-act-on-owner")).toBeNull();
+  });
+
   test("the pencils by the name and the face edit them in place, at the top (#484)", async () => {
     window.roomAPI = {
       listRooms: jest.fn(async () => ({ rooms })),

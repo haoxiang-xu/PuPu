@@ -86,6 +86,7 @@ const createRoomBridge = (ipcRenderer) => {
         sha256,
         ...(approve === undefined ? {} : { approve }),
       }),
+    reopenAgentSession: (room_id, seq) => call(R.REOPEN_AGENT_SESSION, { room_id, seq }),
   };
 };
 

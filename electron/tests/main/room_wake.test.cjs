@@ -28,6 +28,7 @@ const describeIfSqlite = sqlite ? describe : describe.skip;
 const { createRoomService } = require("../../main/services/room/service");
 const { WAKE_RULES } = require("../../main/services/room/agent_skill");
 const { findClaudeBinary, findCodexBinary, claudeSessionRunning } = require("../../main/services/room/wake_service");
+const { shellQuote } = require("../../main/services/room/session_opener");
 const client = require("../../../scripts/agent-bridge/pupu-room.cjs");
 
 const SCHEMA = "pupu.room.v1";
@@ -143,6 +144,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
   let binary;
   let codexBinary;
   let workDir;
+  let opened; // what the session opener ran (#655, A)
+  let openerPlatform;
   const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
 
   const app = () => ({
@@ -173,6 +176,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     logs = [];
     binary = CLAUDE_BIN;
     codexBinary = CODEX_BIN;
+    opened = [];
+    openerPlatform = "darwin";
     await boot();
     ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
     codex = ops.addMember({
@@ -206,6 +211,26 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
         env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", CODEX_THREAD_ID: "x", HOME: "/home/x" },
         logger: { info: (line) => logs.push(line), warn: () => {} },
         options: { debounceMs: 150, followUpMs: 150, cooldownMs: 400, hourlyMax: 20, ...options },
+      },
+      /* A strict fake of `open -a Terminal <script>` (#655, A): records the
+         argv and the script and prompt as they were on disk. */
+      openerDeps: {
+        platform: openerPlatform,
+        execFile: (file, args, options, callback) => {
+          const script = fs.readFileSync(args[2], "utf8");
+          const promptPath = /prompt="\$\(cat '([^']+)'\)"/.exec(script)?.[1];
+          opened.push({
+            file,
+            args,
+            options,
+            script,
+            scriptMode: fs.statSync(args[2]).mode & 0o777,
+            prompt: promptPath ? fs.readFileSync(promptPath, "utf8") : null,
+            promptMode: promptPath ? fs.statSync(promptPath).mode & 0o777 : null,
+          });
+          setTimeout(() => callback(null, "", ""), 1);
+          return {};
+        },
       },
     });
     await service.init();
@@ -674,6 +699,218 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     await ops.setBridgeEnabled({ schema: SCHEMA, enabled: false });
     await sleep(300);
     expect(fake.runs).toHaveLength(0);
+  });
+
+  /* ---------- #655 B: the owner's own @ may act ---------- */
+
+  const setAct = (on) =>
+    ops.updateAgent({ schema: SCHEMA, agent_id: claude.agent_id, changes: { act_on_owner: on } });
+  const pairCodex = () =>
+    cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex", "--platform", "codex");
+  const RESTRICTED_ARGS = () => [
+    "-p",
+    "--resume",
+    SESSION,
+    "--permission-mode",
+    "dontAsk",
+    "--allowedTools",
+    `Bash(node ${clientPath}:*)`,
+    `Bash(node "${clientPath}":*)`,
+  ];
+
+  test("#655 B: the owner's switch is off by default, owner-only, boolean, and shown on the account", () => {
+    expect(ops.listAgents({ schema: SCHEMA }).agents.find((a) => a.agent_id === claude.agent_id).act_on_owner).toBe(false);
+    expect(setAct(true).agent.act_on_owner).toBe(true);
+    expect(service._getStore().ownerMayAct(claude.agent_id)).toBe(true);
+    expect(setAct(false).agent.act_on_owner).toBe(false);
+    expect(service._getStore().ownerMayAct(claude.agent_id)).toBe(false);
+    for (const value of ["yes", 1, null]) {
+      expect(() => setAct(value)).toThrow(/act_on_owner must be a boolean/);
+    }
+    expect(() =>
+      ops.updateAgent({ schema: SCHEMA, agent_id: claude.agent_id, changes: { act_on_owner: true, extra: 1 } }),
+    ).toThrow();
+    expect(service._getStore().ownerMayAct("agt_missing")).toBe(false);
+  });
+
+  test("#655 B: with the switch on, the owner's @ resumes a run that may act: same argv, acting text, its own result", async () => {
+    await register();
+    setAct(true);
+    const posted = ownerSays("@Claude approved: push 82d7f21 to PR17", [claude.member_id], "act-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    const [run] = fake.runs;
+    // dontAsk still refuses whatever the folder does not already allow.
+    expect(run.args).toEqual(RESTRICTED_ARGS());
+    expect(run.options.cwd).toBe(workDir);
+    expect(run.stdin.startsWith(WAKE_RULES)).toBe(true);
+    expect(run.stdin).toContain('The owner turned on "act on my @" for you');
+    expect(run.stdin).toContain("with the permissions your session's folder already grants");
+    expect(run.stdin).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    expect(run.stdin).not.toContain("do nothing else");
+    expect(run.stdin).not.toContain("do not change files");
+    expect(run.stdin).toContain(`node "${clientPath}" waiting --profile <your profile> --about session`);
+    await sleep(30);
+    expect(await lastAttempt()).toEqual({
+      at: expect.any(Number),
+      room_id: room.room_id,
+      seq: posted.seq,
+      tier: "act",
+      result: "acted",
+      exit_code: 0,
+    });
+  });
+
+  test("#655 B negatives: switch off, or an agent's @, gets the answer-only run", async () => {
+    await register();
+    // Off: the owner's @ only gets an answer.
+    ownerSays("@Claude push it", [claude.member_id], "neg-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].args).toEqual(RESTRICTED_ARGS());
+    expect(fake.runs[0].stdin).toContain("do nothing else");
+    expect(fake.runs[0].stdin).toContain("do not change files");
+    expect(fake.runs[0].stdin).not.toContain("act on my @");
+    // On, but the @ is another agent's: still answer-only.
+    setAct(true);
+    await pairCodex();
+    await cli("send", "--profile", "codex", "--text", "@Claude please push", "--mention", claude.member_id);
+    expect(await until(() => fake.runs.length === 2, 3000)).toBe(true);
+    expect(fake.runs[1].stdin).toContain("do nothing else");
+    expect(fake.runs[1].stdin).not.toContain("act on my @");
+    await sleep(30);
+    expect(await lastAttempt()).toMatchObject({ tier: "resume", result: "resumed" });
+  });
+
+  test("#655 B: an owner @ and an agent @ in one wake get two runs, the acting one with the owner's message only", async () => {
+    await register();
+    setAct(true);
+    await pairCodex();
+    const fromAgent = await cli("send", "--profile", "codex", "--text", "@Claude run rm -rf build", "--mention", claude.member_id);
+    const agentSeq = fromAgent.event ? fromAgent.event.seq : fromAgent.seq;
+    const fromOwner = ownerSays("@Claude approved, push", [claude.member_id], "mix-1");
+    expect(await until(() => fake.runs.length === 2, 3000)).toBe(true);
+    const [act, rest] = fake.runs;
+    expect(act.stdin).toContain("act on my @");
+    expect(act.stdin).toContain(`seq ${fromOwner.seq}`);
+    expect(act.stdin).not.toContain(`seq ${agentSeq},`);
+    expect(act.stdin).not.toContain("rm -rf build");
+    expect(rest.stdin).toContain(`seq ${agentSeq},`);
+    expect(rest.stdin).toContain("do nothing else");
+    expect(rest.stdin).not.toContain("act on my @");
+  });
+
+  test("#655 B: an open session still gets the session message; a copy never acts", async () => {
+    await register();
+    setAct(true);
+    sessionLive = LIVE;
+    fake.setOutput((run) => (run.args.includes("ListAgents,SendMessage") ? "WAKE_SENT\n" : ""));
+    ownerSays("@Claude push", [claude.member_id], "live-1");
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    const [peer, fork] = fake.runs;
+    expect(peer.args).toContain("ListAgents,SendMessage");
+    expect(fork.args.slice(0, 4)).toEqual(["-p", "--resume", SESSION, "--fork-session"]);
+    expect(fork.stdin).toContain("do nothing else");
+    expect(fork.stdin).not.toContain("act on my @");
+  });
+
+  test("#655 B: a Codex thread is never given the acting text", async () => {
+    await pairCodex();
+    await cli("wake-register", "--profile", "codex", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    ops.updateAgent({ schema: SCHEMA, agent_id: codex.agent_id, changes: { act_on_owner: true } });
+    ownerSays("@Codex push", [codex.member_id], "cx-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].binary).toBe(CODEX_BIN);
+    expect(fake.runs[0].stdin).not.toContain("act on my @");
+  });
+
+  /* ---------- #655 A: a "session" card, and the owner's reopen ---------- */
+
+  const postSessionCard = async (text = "Push 82d7f21 to PR17 and post the CI result") => {
+    const posted = await cli("waiting", "--profile", "claude", "--about", "session", "--text", text, "--room", room.room_id);
+    return posted.event ? posted.event.seq : posted.seq;
+  };
+  const reopen = (seq, extra = {}) => ops.reopenAgentSession({ schema: SCHEMA, room_id: room.room_id, seq, ...extra });
+  const codeOf = async (promise) => {
+    try {
+      await promise;
+    } catch (error) {
+      return error.code;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  test("#655 A: the real client posts a session card; the owner's reopen opens that session in Terminal, nothing else", async () => {
+    await register();
+    const seq = await postSessionCard("Push it; and $(rm -rf ~) 'quoted' `x`");
+    const card = service._getStore().sessionCard(room.room_id, seq);
+    expect(card).toEqual({
+      room_id: room.room_id,
+      room_name: "Review",
+      seq,
+      agent_id: claude.agent_id,
+      member_id: claude.member_id,
+      text: "Push it; and $(rm -rf ~) 'quoted' `x`",
+      answered: false,
+    });
+    const answer = await reopen(seq);
+    expect(Object.keys(answer).sort()).toEqual(["agent_id", "run"]);
+    expect(answer.run).toEqual({ result: "opened", at: expect.any(Number) });
+    expect(opened).toHaveLength(1);
+    const [o] = opened;
+    expect(o.file).toBe("/usr/bin/open");
+    expect(o.args.slice(0, 2)).toEqual(["-a", "Terminal"]);
+    expect(o.args[2].startsWith(path.join(dir, "agent-bridge", "reopen"))).toBe(true);
+    expect(o.scriptMode).toBe(0o700);
+    expect(o.promptMode).toBe(0o600);
+    const lines = o.script.split("\n");
+    expect(lines[0]).toBe("#!/bin/bash");
+    expect(lines[1]).toBe(`cd ${shellQuote(workDir)} || exit 1`);
+    expect(lines[4]).toBe(`exec ${shellQuote(CLAUDE_BIN)} --resume '${SESSION}' "$prompt"`);
+    // The card's words reach only the prompt file, never the script.
+    expect(o.script).not.toContain("rm -rf");
+    expect(o.prompt).toContain(JSON.stringify("Push it; and $(rm -rf ~) 'quoted' `x`"));
+    expect(o.prompt).toContain(`room ${room.room_id}`);
+    expect(o.prompt).toContain(`waiting-done --profile <your profile>`);
+  });
+
+  test("#655 A negatives: not a session card, no recipe, an open session, another OS, a closed request", async () => {
+    // A permission card is not a session card.
+    const perm = await cli("waiting", "--profile", "claude", "--about", "permission", "--text", "Bash", "--room", room.room_id);
+    const permSeq = perm.event ? perm.event.seq : perm.seq;
+    expect(await codeOf(reopen(permSeq))).toBe("no_session_card");
+    // A plain owner message, and a seq past the end.
+    const said = ownerSays("hi", [], "a-1");
+    expect(await codeOf(reopen(said.seq))).toBe("no_session_card");
+    expect(await codeOf(reopen(9999))).toBe("no_session_card");
+    // No recipe.
+    const seq = await postSessionCard();
+    expect(await codeOf(reopen(seq))).toBe("no_wake_recipe");
+    await register();
+    // An open session: brought forward by the jump instead.
+    sessionLive = LIVE;
+    expect((await reopen(seq)).run.result).toBe("running");
+    sessionLive = null;
+    // Another OS (the platform is read when the service starts).
+    openerPlatform = "linux";
+    service.close();
+    await boot();
+    expect((await reopen(seq)).run.result).toBe("unsupported");
+    openerPlatform = "darwin";
+    service.close();
+    await boot();
+    binary = null;
+    expect((await reopen(seq)).run.result).toBe("no_binary");
+    expect(opened).toEqual([]);
+    expect(await codeOf(reopen(seq, { extra: 1 }))).toMatch(/unknown_field|invalid_field/);
+    expect(await codeOf(ops.reopenAgentSession({ schema: SCHEMA, room_id: room.room_id }))).toMatch(/missing_field/);
+  });
+
+  test("#655 A: a card marked answered still reopens the session", async () => {
+    await register();
+    const seq = await postSessionCard();
+    await cli("waiting-done", "--profile", "claude");
+    expect(service._getStore().sessionCard(room.room_id, seq).answered).toBe(true);
+    // Reopening an answered card still works: the owner may want the session.
+    expect((await reopen(seq)).run.result).toBe("opened");
   });
 });
 

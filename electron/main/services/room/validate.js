@@ -182,7 +182,10 @@ const CHECK_STATES = Object.freeze(["todo", "doing", "done", "failed", "skipped"
 /* What a "waiting" message waits on in the agent's own app (#644, BC-03),
    and whether it still does. Only a message of kind "waiting" carries one,
    and the store checks that. */
-const WAIT_ABOUT = Object.freeze(["permission", "question", "plan", "input"]);
+/* "session" (#655, A): a run PuPu started could not do what it was asked
+   (it may only post, or a command was refused); the owner reopens the
+   agent's own session to finish it. */
+const WAIT_ABOUT = Object.freeze(["permission", "question", "plan", "input", "session"]);
 const WAIT_STATES = Object.freeze(["waiting", "answered"]);
 const WAIT_TOOL_CHARS = 64;
 /* A poll's options (#647, BC-P1): what the room votes on. The question is

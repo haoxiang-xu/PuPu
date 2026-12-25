@@ -156,6 +156,8 @@ const CHANNELS = Object.freeze({
     // run it once the owner approved that exact content.
     GET_AGENT_FOCUS: "room:get-agent-focus",
     RUN_AGENT_FOCUS: "room:run-agent-focus",
+    // Reopening an agent's own session from its "session" card (#655).
+    REOPEN_AGENT_SESSION: "room:reopen-agent-session",
   }),
   MEMORY_VAULT: Object.freeze({
     // Memory V2 P0 vault control plane. Storage / opaque handle / descriptor /

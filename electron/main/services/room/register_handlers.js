@@ -35,6 +35,7 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.CLOSE_POLL]: "closePoll",
   [CHANNELS.ROOM.GET_AGENT_FOCUS]: "getAgentFocus",
   [CHANNELS.ROOM.RUN_AGENT_FOCUS]: "runAgentFocus",
+  [CHANNELS.ROOM.REOPEN_AGENT_SESSION]: "reopenAgentSession",
 });
 
 const ROOM_INVOKE_CHANNELS = Object.freeze(Object.keys(ROOM_CHANNEL_OPS));

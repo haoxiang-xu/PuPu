@@ -103,3 +103,71 @@ describe("WaitingCard (#644)", () => {
     expect(screen.getByText("Answered")).toBeTruthy();
   });
 });
+
+/* #655 (A): a run PuPu started hands back what it could not do; the
+   owner reopens the agent's own session from the card. */
+describe("WaitingCard: a session card (#655)", () => {
+  const sessionItem = (over = {}) =>
+    item({
+      text: "Push 82d7f21 to PR17 and post the CI result",
+      blocks: [{ type: "wait", about: "session", state: "waiting" }],
+      ...over,
+    });
+  const reopenClient = (answer) => ({
+    ...fakeClient({ focus: { ...FOCUS, approved: true } }),
+    reopenAgentSession: jest.fn(async () => {
+      if (answer instanceof Error) throw answer;
+      return { run: { result: answer, at: 1 }, agent_id: "agt_c" };
+    }),
+  });
+
+  test("waitOf reads about session", () => {
+    expect(waitOf(sessionItem())).toEqual({ about: "session", answered: false, tool: null });
+  });
+
+  test("the button reopens that card's session; it never runs the focus script", async () => {
+    const client = reopenClient("opened");
+    render(<WaitingCard item={sessionItem()} roomId="room_1" client={client} />);
+    expect(screen.getByTestId("room-waiting-card").textContent).toContain("needs its own session to finish");
+    expect(screen.queryByText("Jump to its window")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Continue in its session"));
+    });
+    expect(client.reopenAgentSession).toHaveBeenCalledWith("room_1", 7);
+    expect(client.runAgentFocus).not.toHaveBeenCalled();
+    expect(screen.getByTestId("room-waiting-note").textContent).toBe("Opened its session in Terminal");
+  });
+
+  test("a session that is open already is brought forward with the jump", async () => {
+    const client = reopenClient("running");
+    render(<WaitingCard item={sessionItem()} roomId="room_1" client={client} />);
+    await act(async () => {
+      fireEvent.click(screen.getByText("Continue in its session"));
+    });
+    expect(client.getAgentFocus).toHaveBeenCalledWith("agt_c");
+    expect(client.runAgentFocus).toHaveBeenCalledWith("agt_c", FOCUS.sha256, undefined);
+  });
+
+  test("refusals say why", async () => {
+    const noRecipe = Object.assign(new Error("no recipe"), { code: "no_wake_recipe" });
+    const client = reopenClient(noRecipe);
+    render(<WaitingCard item={sessionItem()} roomId="room_1" client={client} />);
+    await act(async () => {
+      fireEvent.click(screen.getByText("Continue in its session"));
+    });
+    expect(screen.getByTestId("room-waiting-note").textContent).toBe("This agent hasn't told PuPu how to reach its session");
+  });
+
+  test("no room to reopen in, or an answered card: no button", () => {
+    const { rerender } = render(<WaitingCard item={sessionItem()} client={reopenClient("opened")} />);
+    expect(screen.queryByText("Continue in its session")).toBeNull();
+    rerender(
+      <WaitingCard
+        item={sessionItem({ blocks: [{ type: "wait", about: "session", state: "answered" }] })}
+        roomId="room_1"
+        client={reopenClient("opened")}
+      />,
+    );
+    expect(screen.queryByText("Continue in its session")).toBeNull();
+  });
+});

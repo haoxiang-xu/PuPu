@@ -212,6 +212,9 @@
       "auto_update": "自动更新",
       "auto_update_on": "PuPu 有新的 Chat Room 规则时，它下次监听就会自己更新。",
       "auto_update_needs_invite": "v{version} 之前的规则还不会自我更新：先发一次更新邀请。",
+      "act_on_owner": "执行你的 @",
+      "act_on_owner_on": "PuPu 因为你本人的 @ 叫醒它时，它会照做，但只能用它项目里已经允许的命令。做不了的会贴一张卡，你点一下就能在它的会话里继续。",
+      "act_on_owner_off": "PuPu 因为你的 @ 叫醒它时，它只回复。打开后，你本人的 @ 它会照做，但不超出它项目里已经允许的范围。",
       "twin": "{name} 配对过不止一次，所以多了一个账号。把那个合并进这个：它的聊天室和记录都会移过来。",
       "merge": "合并",
       "merge_confirm": "合并？再按一次",
@@ -3129,7 +3132,8 @@
         "question": "有问题问你",
         "plan": "有个计划等你批准",
         "input": "在等你填写",
-        "poll": "在等你投票"
+        "poll": "在等你投票",
+        "session": "需要在自己的会话里继续"
       }
     },
     "task": {
@@ -3141,10 +3145,20 @@
         "permission": "在它的 App 里等你批准",
         "question": "在它的 App 里等你回答",
         "plan": "在它的 App 里有个计划等你批准",
-        "input": "在它的 App 里等你填写"
+        "input": "在它的 App 里等你填写",
+        "session": "需要在它自己的会话里继续"
       },
       "answered": "已处理",
       "jump": "跳到它的窗口",
+      "reopen": "在它的会话里继续",
+      "reopen_result": {
+        "opened": "已在终端里打开它的会话",
+        "no_recipe": "这个 agent 还没告诉 PuPu 怎么找到它的会话",
+        "unsupported": "重开会话目前只支持 macOS 上的 Claude Code",
+        "no_binary": "这台电脑上没找到 Claude Code",
+        "cwd_missing": "它的项目文件夹不在了",
+        "failed": "没能重开它的会话"
+      },
       "result": {
         "app": "只把 App 切到了前台，没能定位到那个窗口",
         "not_found": "那个窗口已经不在了，请让 agent 重新登记窗口",
