@@ -3174,22 +3174,14 @@
       "button": "Threads ativas: {count}",
       "title": "Threads ativas",
       "mark_read": "Marcar tudo como lido",
-      "empty": "Nenhuma thread ativa agora.",
-      "section": {
-        "needs": "Esperam por você",
-        "fresh": "Novas respostas",
-        "today": "Ativas hoje",
-        "quiet": "Anteriores"
+      "tab": {
+        "all": "Tudo",
+        "you": "Para você",
+        "new": "Novo"
       },
-      "tag": {
-        "needs": "Espera por você",
-        "mention": "@ você · {name}",
-        "reply": "Respondeu a você · {name}",
-        "new": "{count} novas"
-      },
-      "quiet": "{count} quietas",
-      "show_quiet": "Mostrar",
-      "hide_quiet": "Ocultar anteriores"
+      "empty_all": "Ainda não há threads.",
+      "empty_you": "Nada está esperando você.",
+      "empty_new": "Nenhuma resposta nova."
     }
   },
   "emoji": {

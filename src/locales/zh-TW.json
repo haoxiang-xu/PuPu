@@ -3174,22 +3174,14 @@
       "button": "活躍話題：{count}",
       "title": "活躍話題",
       "mark_read": "全部標為已讀",
-      "empty": "現在沒有活躍的話題。",
-      "section": {
-        "needs": "在等你",
-        "fresh": "有新回覆",
-        "today": "今天有動靜",
-        "quiet": "更早"
+      "tab": {
+        "all": "全部",
+        "you": "找你的",
+        "new": "新回覆"
       },
-      "tag": {
-        "needs": "在等你",
-        "mention": "@ 你 · {name}",
-        "reply": "回覆了你 · {name}",
-        "new": "{count} 則新"
-      },
-      "quiet": "{count} 個安靜的",
-      "show_quiet": "顯示",
-      "hide_quiet": "收起更早的"
+      "empty_all": "還沒有討論串。",
+      "empty_you": "沒有在等你的。",
+      "empty_new": "沒有新回覆。"
     }
   },
   "emoji": {

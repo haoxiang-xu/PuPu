@@ -7,22 +7,24 @@ to the end as soon as the room opens.
 
 ## Behavior
 
-- The room's composer has one more round action, before the emoji button,
-  with the same size, highlight and spacing (every glyph gap in the row is
-  23px). It shows only when the room has at least one thread.
+- The room's composer has one more round action, before the emoji button.
+  The gaps the eye reads in that row are all the same (about 18.5px): thread
+  badge edge to emoji, emoji to mic, mic to the send circle. It shows only
+  when the room has at least one thread.
 - Its corner badge counts the room's **active** threads. A thread is active
   when it has a new reply, has a reply waiting on the owner (an agent
   stopped in its app, or a poll the owner has not voted on), or had a reply
   in the last 24 hours. The badge is the accent colour while any thread is
   new or waits on the owner, and grey when they only moved today.
-- Pressed, the list rises over the composer with the emoji picker's
-  surface, corner (`COMPOSER_PANEL_RADIUS`) and motion. Groups, each
-  newest first: **Needs you** (waits on the owner, @s the owner, or answers
-  one of the owner's messages), **New replies**, **Active today**. Quiet
-  threads fold under "N quiet · Show".
-- Each row reads from the left: the root's first line and the age of the
-  latest reply, then the tag (Needs you / @ you · name / Replied to you ·
-  name / N new), who is in it, how many replies, and the latest reply.
+- Pressed, the list grows up out of a pill-high slot with the @ menu's
+  motion: the frame's height eases in (210ms after 40ms), the tabs drop in,
+  rows cascade 35ms apart. Corners: panel 22, inset 8, rows 14, tabs 28 high.
+- Tabs filter one list: **All** (what waits on or looks for the owner, then
+  new, then the rest of today; quiet threads last, dimmed), **For you**,
+  **New**. One line a thread: who is in it, its short name (else the root's
+  first line, muted), the line that matters (whoever looks for the owner,
+  else the latest), a count ("!" while it waits on the owner, else how many
+  replies are new), and the age.
 - Pressing a row opens that thread in place and lands on its first new
   reply (or its latest). "Mark all read" reads every thread. Escape or a
   press outside closes the list.

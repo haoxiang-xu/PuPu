@@ -658,7 +658,8 @@
       "top": "Anfang",
       "prev": "Zurück",
       "next": "Weiter",
-      "end": "Ende",      "last_read": "Zuletzt gelesen"
+      "end": "Ende",
+      "last_read": "Zuletzt gelesen"
     },
     "attach": {
       "cli_core_limit": "CLI Core unterstützt nur read, write, edit, glob und grep.",
@@ -3168,6 +3169,19 @@
       "closed_by": "beendet von {name}",
       "failed": "Konnte nicht gespeichert werden",
       "you": "dich"
+    },
+    "threads": {
+      "button": "Aktive Threads: {count}",
+      "title": "Aktive Threads",
+      "mark_read": "Alle als gelesen markieren",
+      "tab": {
+        "all": "Alle",
+        "you": "Für dich",
+        "new": "Neu"
+      },
+      "empty_all": "Noch keine Threads.",
+      "empty_you": "Nichts wartet auf dich.",
+      "empty_new": "Keine neuen Antworten."
     }
   },
   "emoji": {

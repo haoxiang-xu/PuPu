@@ -3174,22 +3174,14 @@
       "button": "Active threads: {count}",
       "title": "Active threads",
       "mark_read": "Mark all read",
-      "empty": "No active threads right now.",
-      "section": {
-        "needs": "Needs you",
-        "fresh": "New replies",
-        "today": "Active today",
-        "quiet": "Earlier"
+      "tab": {
+        "all": "All",
+        "you": "For you",
+        "new": "New"
       },
-      "tag": {
-        "needs": "Needs you",
-        "mention": "@ you · {name}",
-        "reply": "Replied to you · {name}",
-        "new": "{count} new"
-      },
-      "quiet": "{count} quiet",
-      "show_quiet": "Show",
-      "hide_quiet": "Hide earlier"
+      "empty_all": "No threads yet.",
+      "empty_you": "Nothing is waiting on you.",
+      "empty_new": "No new replies."
     }
   },
   "emoji": {

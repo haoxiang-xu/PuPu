@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { ACTIVE_WINDOW_MS, groupThreads, summarizeThreads, threadBadge } from "./room_thread_overview";
+import { ACTIVE_WINDOW_MS, filterThreads, groupThreads, summarizeThreads, threadBadge } from "./room_thread_overview";
 import {
   ROOM_THREAD_READS_STORAGE_KEY,
   __resetRoomThreadReadsForTests,
@@ -95,6 +95,35 @@ describe("summarizeThreads", () => {
     expect(threadBadge(groups)).toEqual({ count: 3, lit: true });
   });
 
+  test("a thread's name is the latest thread_title a reply gave it", () => {
+    const events = [
+      ...log.slice(0, 3),
+      msg(11, GEMINI, "renamed", { thread_root: 2, thread_title: "  Cursor paging " }),
+      msg(12, CODEX, "untitled reply", { thread_root: 2 }),
+      msg(13, CODEX, "bad title", { thread_root: 2, thread_title: "   " }),
+    ];
+    const [thread] = summarizeThreads({ events, ownerId: OWNER, membersById, reads: null, now: NOW });
+    expect(thread.name).toBe("Cursor paging");
+    const [plain] = summarizeThreads({ events: log.slice(0, 4), ownerId: OWNER, membersById, reads: null, now: NOW });
+    expect(plain.name).toBeNull();
+  });
+
+  test("the asker is whoever looks for the owner last; tabs filter one list", () => {
+    const reads = { floor: 2, seen: { 5: 6 } };
+    const threads = summarizeThreads({ events: log, ownerId: OWNER, membersById, reads, now: NOW });
+    const byRoot = Object.fromEntries(threads.map((t) => [t.rootSeq, t]));
+    expect(byRoot[2].asker).toMatchObject({ id: GEMINI, name: "Gemini", wait: false });
+    expect(byRoot[5].asker).toBeNull();
+    const groups = groupThreads(threads);
+    expect(filterThreads(groups, "you").map((t) => t.rootSeq).sort()).toEqual([2, 8]);
+    expect(filterThreads(groups, "new").map((t) => t.rootSeq).sort()).toEqual([2, 5, 8]);
+    expect(filterThreads(groups, "all").map((t) => t.rootSeq).sort()).toEqual([2, 5, 8]);
+    const quietGroups = groupThreads(summarizeThreads({ events: log, ownerId: OWNER, membersById, reads: { floor: 10, seen: {} }, now: NOW }));
+    // Quiet threads come last in All, and nowhere else.
+    expect(filterThreads(quietGroups, "all").map((t) => t.rootSeq).pop()).toBe(8);
+    expect(filterThreads(quietGroups, "you")).toEqual([]);
+  });
+
   test("a reply waiting on the owner keeps its thread under Needs you even once read", () => {
     const events = [
       ...log.slice(0, 2),
@@ -109,6 +138,7 @@ describe("summarizeThreads", () => {
     expect(thread.fresh).toBe(0);
     expect(thread.waits).toBe(1);
     expect(groupThreads([thread]).needs).toHaveLength(1);
+    expect(thread.asker).toMatchObject({ id: GEMINI, wait: true });
   });
 });
 
@@ -162,11 +192,18 @@ describe("RoomView: the composer's active threads", () => {
 
     fireEvent.click(screen.getByTestId("room-threads-toggle"));
     const panel = await screen.findByTestId("room-threads-panel");
-    const needs = within(panel).getByTestId("room-threads-section-needs");
-    const row = within(needs).getByTestId("room-threads-row");
-    expect(row.getAttribute("data-root")).toBe("2");
-    expect(within(row).getByTestId("room-threads-tag").getAttribute("data-tone")).toBe("ask");
-    expect(within(panel).getByTestId("room-threads-section-fresh")).toBeTruthy();
+    const roots = () => within(panel).queryAllByTestId("room-threads-row").map((r) => r.getAttribute("data-root"));
+    // All, what looks for the owner first.
+    expect(within(panel).getByTestId("room-threads-tab-all").getAttribute("data-active")).toBe("true");
+    expect(roots()).toEqual(["2", "5"]);
+    fireEvent.click(within(panel).getByTestId("room-threads-tab-new"));
+    expect(roots()).toEqual(["2", "5"]);
+    fireEvent.click(within(panel).getByTestId("room-threads-tab-you"));
+    expect(roots()).toEqual(["2"]);
+    const row = within(panel).getByTestId("room-threads-row");
+    expect(within(row).getByTestId("room-threads-count").getAttribute("data-tone")).toBe("new");
+    // No thread_title yet: the root's first line stands in for the name.
+    expect(row.getAttribute("data-named")).toBe("false");
 
     await act(async () => {
       fireEvent.click(row);

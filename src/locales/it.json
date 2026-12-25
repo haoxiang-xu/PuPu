@@ -3174,22 +3174,14 @@
       "button": "Thread attivi: {count}",
       "title": "Thread attivi",
       "mark_read": "Segna tutto come letto",
-      "empty": "Nessun thread attivo al momento.",
-      "section": {
-        "needs": "Ti aspettano",
-        "fresh": "Nuove risposte",
-        "today": "Attivi oggi",
-        "quiet": "Precedenti"
+      "tab": {
+        "all": "Tutti",
+        "you": "Per te",
+        "new": "Nuovi"
       },
-      "tag": {
-        "needs": "Ti aspetta",
-        "mention": "@ te · {name}",
-        "reply": "Ti ha risposto · {name}",
-        "new": "{count} nuove"
-      },
-      "quiet": "{count} tranquilli",
-      "show_quiet": "Mostra",
-      "hide_quiet": "Nascondi precedenti"
+      "empty_all": "Ancora nessun thread.",
+      "empty_you": "Niente ti sta aspettando.",
+      "empty_new": "Nessuna nuova risposta."
     }
   },
   "emoji": {

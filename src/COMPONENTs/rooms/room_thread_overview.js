@@ -1,4 +1,4 @@
-import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ConfigContext } from "../../CONTAINERs/config/context";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import ScaleHighlight from "../../BUILTIN_COMPONENTs/class/scale_highlight";
@@ -11,7 +11,7 @@ import { threadReadSeq } from "../../SERVICEs/room_thread_reads";
 import { COMPOSER_PANEL_RADIUS } from "../emoji/emoji_picker";
 import { statusColor } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, RoomAvatar, useRoomPalette } from "./room_atoms";
-import { replyCount, waitsOnOwner } from "./room_thread_inline";
+import { waitsOnOwner } from "./room_thread_inline";
 
 /* Active threads (#484). A room's threads fold under their roots, so a
    reply that looks for the owner, or any new reply, is easy to miss once
@@ -78,11 +78,20 @@ export const summarizeThreads = ({ events = [], ownerId = null, membersById = {}
       return waitsOnOwner({ type: "message", seq: r.seq, kind: p.kind || "message", blocks: Array.isArray(p.blocks) ? p.blocks : null }, { ownerId, pollsBySeq });
     });
     const ask = asks[asks.length - 1] || null;
+    /* Whoever looks for the owner most recently: a reply that waits on
+       them or one that @s or answers them. */
+    const lastWait = waits[waits.length - 1] || null;
+    const asking = lastWait && (!ask || lastWait.seq > ask.seq) ? lastWait : ask;
     const lastAt = Number(last.created_at) || 0;
     threads.push({
       rootSeq,
       rootSender: membersById[root.sender_member_id] || { member_id: root.sender_member_id, display_name: nameOf(root.sender_member_id) },
       rootText: lineOf(payloadOf(root).text),
+      /* The thread's short name: the latest thread_title any reply gave it. */
+      name: replies.reduce((name, r) => {
+        const title = payloadOf(r).thread_title;
+        return typeof title === "string" && title.trim() ? title.trim() : name;
+      }, null),
       count: replies.length,
       participantIds: [...new Set(replies.map((r) => r.sender_member_id).filter(Boolean))],
       last: { senderId: last.sender_member_id, name: nameOf(last.sender_member_id), isOwner: last.sender_member_id === ownerId, text: lineOf(payloadOf(last).text) },
@@ -93,6 +102,7 @@ export const summarizeThreads = ({ events = [], ownerId = null, membersById = {}
       landSeq: (fresh[0] || last).seq,
       ask: ask ? { by: nameOf(ask.sender_member_id), how: (ask.payload?.mentions || []).includes(ownerId) ? "mention" : "reply" } : null,
       waits: waits.length,
+      asker: asking ? { id: asking.sender_member_id, name: nameOf(asking.sender_member_id), text: lineOf(payloadOf(asking).text), wait: asking === lastWait } : null,
       active: fresh.length > 0 || waits.length > 0 || now - lastAt < ACTIVE_WINDOW_MS,
     });
   }
@@ -121,124 +131,180 @@ export const threadBadge = (groups) => ({
   lit: groups.needs.length + groups.fresh.length > 0,
 });
 
-const Tag = ({ tone, c, children }) => {
-  const color = tone === "wait" ? statusColor("wait", c.isDark) : c.accent;
-  const background =
-    tone === "wait"
-      ? c.isDark ? "rgba(255,159,10,0.16)" : "rgba(255,149,0,0.12)"
-      : c.isDark ? "rgba(10,132,255,0.18)" : "rgba(0,122,255,0.1)";
-  return (
-    <span
-      data-testid="room-threads-tag"
-      data-tone={tone}
-      style={{ display: "inline-flex", alignItems: "center", height: 20, padding: "0 7px", borderRadius: PILL, background, color, fontSize: 11.5, fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}
-    >
-      {children}
-    </span>
-  );
+/* What a row's count says: "!" while the thread waits on the owner, else
+   how many replies are new. */
+const rowCount = (thread) => (thread.waits > 0 ? { text: "!", tone: "wait" } : thread.fresh > 0 ? { text: thread.fresh > 99 ? "99+" : String(thread.fresh), tone: "new" } : null);
+
+/* The tabs filter one list. All: every thread, the active ones first (what
+   waits on the owner, then new, then the rest of today), quiet ones after,
+   dimmed. For you: what @s the owner, answers them, or waits on them. New:
+   every thread with a new reply. */
+export const THREAD_TABS = ["all", "you", "new"];
+export const filterThreads = (groups, tab) => {
+  const active = [...groups.needs, ...groups.fresh, ...groups.today];
+  if (tab === "you") return groups.needs;
+  if (tab === "new") return active.filter((t) => t.fresh > 0);
+  return [...active, ...groups.quiet];
 };
 
-const Faces = ({ ids, membersById, c }) => (
-  <span style={{ display: "inline-flex", flexShrink: 0 }}>
-    {ids.slice(0, 3).map((id, k) => (
-      <span key={id} style={{ marginLeft: k ? -5 : 0, borderRadius: PILL, boxShadow: `0 0 0 1.5px ${c.card}`, display: "inline-flex" }}>
-        <RoomAvatar member={membersById[id] || { member_id: id }} size={16} dot={false} />
-      </span>
-    ))}
-  </span>
-);
+/* The @ menu's entrance (command_palette_panel / command_row): the frame
+   grows up out of a pill-high slot, the header drops in, rows cascade. */
+const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+const EASE_IN = "cubic-bezier(0.4, 0, 1, 1)";
+const START_H = 44;
+const OPEN_HEIGHT_DELAY_MS = 40;
+const OPEN_HEIGHT_MS = 210;
+const OPEN_HEIGHT_TRANSITION = `height ${OPEN_HEIGHT_MS}ms cubic-bezier(0.3,1,0.35,1) ${OPEN_HEIGHT_DELAY_MS}ms`;
+const CLOSE_HEIGHT_TRANSITION = "height 150ms cubic-bezier(0.4,0,0.6,1)";
+const EXIT_MS = 190;
+const MAX_STAGGER_ROWS = 8;
+const entranceStyle = (on, delayMs, reducedMotion, lift = 9) =>
+  reducedMotion
+    ? {}
+    : on
+      ? { opacity: 1, transform: "translateY(0)", transition: `transform 160ms ${EASE_OUT} ${delayMs}ms, opacity 160ms linear ${delayMs}ms` }
+      : { opacity: 0, transform: `translateY(-${lift}px)`, transition: `transform 110ms ${EASE_IN}, opacity 110ms ${EASE_IN}` };
 
-export const ThreadRow = ({ thread, membersById, now, onOpen }) => {
-  const c = useRoomPalette();
-  const { t } = useTranslation();
-  const [hover, setHover] = useState(false);
-  const tag =
-    thread.waits > 0 ? (
-      <Tag tone="wait" c={c}>{t("rooms.threads.tag.needs")}</Tag>
-    ) : thread.ask ? (
-      <Tag tone="ask" c={c}>{t(`rooms.threads.tag.${thread.ask.how}`, { name: thread.ask.by })}</Tag>
-    ) : thread.fresh > 0 ? (
-      <Tag tone="new" c={c}>{t("rooms.threads.tag.new", { count: thread.fresh })}</Tag>
-    ) : null;
-  const strong = thread.fresh > 0 || thread.waits > 0;
-  return (
-    <button
-      type="button"
-      data-testid="room-threads-row"
-      data-root={thread.rootSeq}
-      onClick={() => onOpen(thread)}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      style={{
-        display: "flex", alignItems: "flex-start", gap: 10, width: "100%", padding: "9px 8px", boxSizing: "border-box",
-        border: "none", borderRadius: ROW_RADIUS, background: hover ? c.bubble : "transparent",
-        color: c.text, fontFamily: c.font, textAlign: "left", cursor: "pointer", minWidth: 0,
-      }}
-    >
-      <span style={{ marginTop: 1, flexShrink: 0 }}>
-        <RoomAvatar member={thread.rootSender} size={26} dot={false} />
-      </span>
-      <span style={{ flex: 1, minWidth: 0, display: "block" }}>
-        <span style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
-          <span style={{ fontSize: 13.5, fontWeight: strong ? 600 : 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            {thread.rootText}
-          </span>
-          <span style={{ flexShrink: 0, fontSize: 12, color: c.muted, fontVariantNumeric: "tabular-nums" }}>
-            {formatRelativeAgeShort(thread.lastAt, now)}
-          </span>
-        </span>
-        <span style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, minWidth: 0, fontSize: 12.5, color: c.muted }}>
-          {tag}
-          <Faces ids={thread.participantIds} membersById={membersById} c={c} />
-          <span style={{ flexShrink: 0, color: c.accent, fontWeight: 500 }}>{replyCount(t, thread.count)}</span>
-          <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            <span style={{ color: c.text, opacity: 0.85 }}>{thread.last.isOwner ? t("rooms.quote.you") : thread.last.name}</span>
-            {`  ${thread.last.text}`}
-          </span>
-        </span>
-      </span>
-    </button>
-  );
-};
-
-const Section = ({ id, title, threads, c, renderRow }) =>
-  threads.length ? (
-    <div data-testid={`room-threads-section-${id}`} style={{ marginTop: 6 }}>
-      <div style={{ padding: "6px 8px 2px", fontSize: 11.5, fontWeight: 600, letterSpacing: 0.3, color: c.muted, textTransform: "uppercase" }}>
-        {title} <span style={{ fontWeight: 500, opacity: 0.8 }}>{threads.length}</span>
-      </div>
-      {threads.map(renderRow)}
-    </div>
-  ) : null;
-
-const ENTER_MS = 220;
-const EXIT_MS = 140;
 const PANEL_WIDTH = 460;
 /* The rows' corners follow the panel's: inner radius = outer − inset, the
    same 22 / 8 / 14 as the queue pile above this composer. */
 const PANEL_PAD = 8;
 const ROW_RADIUS = COMPOSER_PANEL_RADIUS - PANEL_PAD;
+const NAME_WIDTH = 96;
 
-/* The list over the composer: the emoji picker's surface and motion, so
-   the two read as one family. */
+/* One line a thread, read from the left: who is in it, its name, the line
+   that matters (whoever looks for the owner, else the latest), how much is
+   new, and when. A thread without a name shows its root's first line,
+   muted. */
+export const ThreadRow = ({ thread, membersById, now, onOpen, entrance }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const [hover, setHover] = useState(false);
+  const count = rowCount(thread);
+  const strong = count !== null;
+  const quiet = !thread.active;
+  const lead = thread.asker || { name: thread.last.isOwner ? t("rooms.quote.you") : thread.last.name, text: thread.last.text };
+  return (
+    <button
+      type="button"
+      data-testid="room-threads-row"
+      data-root={thread.rootSeq}
+      data-named={thread.name ? "true" : "false"}
+      onClick={() => onOpen(thread)}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        display: "flex", alignItems: "center", gap: 10, width: "100%", height: 38, padding: "0 8px", boxSizing: "border-box",
+        border: "none", borderRadius: ROW_RADIUS, background: hover ? c.bubble : "transparent",
+        color: c.text, fontFamily: c.font, textAlign: "left", cursor: "pointer", minWidth: 0,
+        ...entrance,
+        ...(quiet ? { opacity: entrance?.opacity === 0 ? 0 : 0.55 } : null),
+      }}
+    >
+      <span style={{ display: "inline-flex", flexShrink: 0, width: 30 }}>
+        {thread.participantIds.slice(0, 2).map((id, k) => (
+          <span key={id} style={{ marginLeft: k ? -6 : 0, borderRadius: PILL, boxShadow: `0 0 0 1.5px ${c.card}`, display: "inline-flex" }}>
+            <RoomAvatar member={membersById[id] || { member_id: id }} size={18} dot={false} />
+          </span>
+        ))}
+      </span>
+      <span
+        data-testid="room-threads-name"
+        style={{
+          width: NAME_WIDTH, flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+          fontSize: 13.5, fontWeight: thread.name ? (strong ? 650 : 500) : 500, color: thread.name ? c.text : c.muted,
+        }}
+      >
+        {thread.name || thread.rootText}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 12.5, color: c.muted }}>
+        <span style={{ color: c.text, opacity: 0.85 }}>{lead.name}</span>
+        {`  ${lead.text}`}
+      </span>
+      {count && (
+        <span
+          data-testid="room-threads-count"
+          data-tone={count.tone}
+          style={{
+            minWidth: 18, height: 18, padding: "0 5px", boxSizing: "border-box", borderRadius: PILL, flexShrink: 0,
+            background: count.tone === "wait" ? statusColor("wait", c.isDark) : c.accent, color: "#fff",
+            fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center", fontVariantNumeric: "tabular-nums",
+          }}
+        >
+          {count.text}
+        </span>
+      )}
+      <span style={{ width: 30, flexShrink: 0, textAlign: "right", fontSize: 12, color: c.muted, fontVariantNumeric: "tabular-nums" }}>
+        {formatRelativeAgeShort(thread.lastAt, now)}
+      </span>
+    </button>
+  );
+};
+
+const Tab = ({ id, label, count, active, onPick, c }) => (
+  <button
+    type="button"
+    data-testid={`room-threads-tab-${id}`}
+    data-active={active ? "true" : "false"}
+    onClick={() => onPick(id)}
+    style={{
+      /* 28 high: its pill ends (14) nest in the panel corner, 22 − 8. */
+      height: 28, padding: "0 10px", border: "none", borderRadius: PILL, cursor: "pointer",
+      background: active ? c.bubble : "transparent", color: active ? c.text : c.muted,
+      fontFamily: c.font, fontSize: 12.5, fontWeight: active ? 600 : 500,
+    }}
+  >
+    {label} <span style={{ opacity: 0.7, fontVariantNumeric: "tabular-nums" }}>{count}</span>
+  </button>
+);
+
+/* The list over the composer, with the @ menu's surface and motion so the
+   two read as one family. */
 export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAllRead, onClose, onExited }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const { onThemeMode } = useContext(ConfigContext) || {};
   const isDark = onThemeMode === "dark_mode";
   const reducedMotion = useReducedMotion();
-  const [shown, setShown] = useState(false);
-  const [showQuiet, setShowQuiet] = useState(false);
+  const [on, setOn] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const [tab, setTab] = useState("all");
+  const [contentH, setContentH] = useState(0);
   const panelRef = useRef(null);
+  const contentRef = useRef(null);
+  /* Double rAF, so mounting while open still animates. */
   useEffect(() => {
-    if (open) {
-      const frame = requestAnimationFrame(() => setShown(true));
-      return () => cancelAnimationFrame(frame);
+    if (!open) {
+      setOn(false);
+      setSettled(false);
+      const timer = setTimeout(() => onExited?.(), reducedMotion ? 0 : EXIT_MS);
+      return () => clearTimeout(timer);
     }
-    setShown(false);
-    const timer = setTimeout(() => onExited?.(), reducedMotion ? 0 : EXIT_MS);
-    return () => clearTimeout(timer);
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => setOn(true));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [open, reducedMotion, onExited]);
+  /* The open morph eases the height; once it has settled the frame follows
+     its content (a tab, a thread arriving) frame for frame. */
+  useEffect(() => {
+    if (!on) return undefined;
+    const timer = setTimeout(() => setSettled(true), OPEN_HEIGHT_DELAY_MS + OPEN_HEIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [on]);
+  useLayoutEffect(() => {
+    const node = contentRef.current;
+    if (!node) return undefined;
+    setContentH(node.offsetHeight);
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setContentH(node.offsetHeight));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
@@ -258,15 +324,17 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
     };
   }, [open, onClose]);
   const now = Date.now();
-  const renderRow = (thread) => (
-    <ThreadRow key={thread.rootSeq} thread={thread} membersById={membersById} now={now} onOpen={onOpenThread} />
-  );
-  const { count } = threadBadge(groups);
+  const lists = Object.fromEntries(THREAD_TABS.map((id) => [id, filterThreads(groups, id)]));
+  const shown = lists[tab];
+  const frameH = on ? contentH + PANEL_PAD * 2 + 2 : START_H;
+  const heightTransition = reducedMotion ? null : on ? (settled ? null : OPEN_HEIGHT_TRANSITION) : CLOSE_HEIGHT_TRANSITION;
+  const surfaceTransition = on
+    ? ["background-color 180ms ease", "border-color 180ms ease", "box-shadow 210ms ease"]
+    : ["background-color 130ms ease 40ms", "border-color 130ms ease 40ms", "box-shadow 130ms ease"];
   return (
     <div
       ref={panelRef}
       data-testid="room-threads-panel"
-      data-open={open ? "true" : "false"}
       role="dialog"
       aria-label={t("rooms.threads.title")}
       style={{
@@ -277,64 +345,59 @@ export const ThreadsPanel = ({ open, groups, membersById, onOpenThread, onMarkAl
         boxSizing: "border-box",
         width: PANEL_WIDTH,
         maxWidth: "calc(100vw - 40px)",
-        maxHeight: "min(60vh, 520px)",
-        overflowY: "auto",
+        height: frameH,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-end",
+        overflow: "hidden",
         padding: PANEL_PAD,
-        backgroundColor: isDark ? "rgba(var(--pupu-surface-rgb),0.85)" : "rgba(var(--pupu-surface-rgb),0.9)",
-        border: isDark ? "1px solid rgba(var(--pupu-text-rgb),0.10)" : "1px solid rgba(var(--pupu-text-rgb),0.09)",
+        backgroundColor: on ? (isDark ? "rgba(var(--pupu-surface-rgb),0.85)" : "rgba(var(--pupu-surface-rgb),0.9)") : "transparent",
+        border: on ? (isDark ? "1px solid rgba(var(--pupu-text-rgb),0.10)" : "1px solid rgba(var(--pupu-text-rgb),0.09)") : "1px solid transparent",
         borderRadius: COMPOSER_PANEL_RADIUS,
-        ...SURFACE_DITHER_STYLE,
-        backdropFilter: "blur(20px) saturate(130%)",
-        WebkitBackdropFilter: "blur(20px) saturate(130%)",
-        boxShadow: isDark ? "0 10px 34px rgba(0,0,0,0.5)" : "0 10px 34px rgba(0,0,0,0.12)",
+        ...(on ? { ...SURFACE_DITHER_STYLE, backdropFilter: "blur(20px) saturate(130%)", WebkitBackdropFilter: "blur(20px) saturate(130%)" } : null),
+        boxShadow: on ? (isDark ? "0 10px 34px rgba(0,0,0,0.5)" : "0 10px 34px rgba(0,0,0,0.12)") : "none",
         color: c.text,
         fontFamily: c.font,
-        transformOrigin: "right bottom",
-        opacity: shown ? 1 : 0,
-        transform: shown ? "none" : "scale(0.9)",
         pointerEvents: open ? "auto" : "none",
-        transition: reducedMotion
-          ? "none"
-          : shown
-            ? `opacity 120ms ease, transform ${ENTER_MS}ms cubic-bezier(0.34, 1.56, 0.64, 1)`
-            : `opacity ${EXIT_MS}ms ease, transform ${EXIT_MS}ms cubic-bezier(0.4, 0, 1, 1)`,
+        transition: reducedMotion ? "none" : [heightTransition, ...surfaceTransition].filter(Boolean).join(", "),
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, padding: "4px 8px 0" }}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>{t("rooms.threads.title")}</span>
-        {groups.needs.length + groups.fresh.length > 0 && (
-          <button
-            type="button"
-            data-testid="room-threads-mark-read"
-            onClick={onMarkAllRead}
-            style={{ padding: 0, border: "none", background: "transparent", color: c.accent, fontFamily: c.font, fontSize: 12.5, cursor: "pointer" }}
-          >
-            {t("rooms.threads.mark_read")}
-          </button>
-        )}
+      <div ref={contentRef} style={{ display: "flex", flexDirection: "column", maxHeight: "min(60vh, 520px)", minHeight: 0, flexShrink: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 2, padding: "0 0 6px", flexShrink: 0, ...entranceStyle(on, 70, reducedMotion, 11) }}>
+          {THREAD_TABS.map((id) => (
+            <Tab key={id} id={id} label={t(`rooms.threads.tab.${id}`)} count={lists[id].length} active={tab === id} onPick={setTab} c={c} />
+          ))}
+          <span style={{ flex: 1 }} />
+          {groups.needs.length + groups.fresh.length > 0 && (
+            <button
+              type="button"
+              data-testid="room-threads-mark-read"
+              onClick={onMarkAllRead}
+              style={{ padding: "0 8px", border: "none", background: "transparent", color: c.accent, fontFamily: c.font, fontSize: 12.5, cursor: "pointer" }}
+            >
+              {t("rooms.threads.mark_read")}
+            </button>
+          )}
+        </div>
+        <div style={{ overflowY: "auto", minHeight: 0, overscrollBehavior: "contain" }}>
+          {shown.length === 0 ? (
+            <div data-testid="room-threads-empty" style={{ padding: "8px 10px 6px", fontSize: 12.5, color: c.muted }}>
+              {t(`rooms.threads.empty_${tab}`)}
+            </div>
+          ) : (
+            shown.map((thread, i) => (
+              <ThreadRow
+                key={thread.rootSeq}
+                thread={thread}
+                membersById={membersById}
+                now={now}
+                onOpen={onOpenThread}
+                entrance={entranceStyle(on, 130 + Math.min(i, MAX_STAGGER_ROWS) * 35, reducedMotion)}
+              />
+            ))
+          )}
+        </div>
       </div>
-      {count === 0 && (
-        <div data-testid="room-threads-empty" style={{ padding: "10px 8px 4px", fontSize: 12.5, color: c.muted }}>
-          {t("rooms.threads.empty")}
-        </div>
-      )}
-      <Section id="needs" title={t("rooms.threads.section.needs")} threads={groups.needs} c={c} renderRow={renderRow} />
-      <Section id="fresh" title={t("rooms.threads.section.fresh")} threads={groups.fresh} c={c} renderRow={renderRow} />
-      <Section id="today" title={t("rooms.threads.section.today")} threads={groups.today} c={c} renderRow={renderRow} />
-      {showQuiet && <Section id="quiet" title={t("rooms.threads.section.quiet")} threads={groups.quiet} c={c} renderRow={renderRow} />}
-      {groups.quiet.length > 0 && (
-        <div style={{ padding: "10px 8px 4px", fontSize: 12.5, color: c.muted }}>
-          {showQuiet ? null : `${t("rooms.threads.quiet", { count: groups.quiet.length })} · `}
-          <button
-            type="button"
-            data-testid="room-threads-quiet-toggle"
-            onClick={() => setShowQuiet((v) => !v)}
-            style={{ padding: 0, border: "none", background: "transparent", color: c.accent, fontFamily: c.font, fontSize: 12.5, cursor: "pointer" }}
-          >
-            {t(showQuiet ? "rooms.threads.hide_quiet" : "rooms.threads.show_quiet")}
-          </button>
-        </div>
-      )}
     </div>
   );
 };
@@ -361,8 +424,10 @@ export const ThreadsToggle = ({ open, onToggle, badge, color }) => {
       style={{
         position: "relative", width: 30, height: 30, padding: 0, border: "none", background: "transparent", borderRadius: "50%",
         display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", color,
-        /* With the emoji button's own 12px, every glyph gap in the row is the same 23px. */
-        marginRight: 13,
+        /* The badge is part of what the eye reads as this button: from its
+           edge to the emoji glyph is the same gap as emoji to mic and mic
+           to the send circle. */
+        marginRight: 16,
       }}
     >
       <ScaleHighlight

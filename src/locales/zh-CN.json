@@ -3174,22 +3174,14 @@
       "button": "活跃话题：{count}",
       "title": "活跃话题",
       "mark_read": "全部标为已读",
-      "empty": "现在没有活跃的话题。",
-      "section": {
-        "needs": "在等你",
-        "fresh": "有新回复",
-        "today": "今天有动静",
-        "quiet": "更早"
+      "tab": {
+        "all": "全部",
+        "you": "找你的",
+        "new": "新回复"
       },
-      "tag": {
-        "needs": "在等你",
-        "mention": "@ 你 · {name}",
-        "reply": "回复了你 · {name}",
-        "new": "{count} 条新"
-      },
-      "quiet": "{count} 个安静的",
-      "show_quiet": "显示",
-      "hide_quiet": "收起更早的"
+      "empty_all": "还没有 thread。",
+      "empty_you": "没有在等你的。",
+      "empty_new": "没有新回复。"
     }
   },
   "emoji": {

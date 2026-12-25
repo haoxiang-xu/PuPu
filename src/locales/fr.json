@@ -3174,22 +3174,14 @@
       "button": "Fils actifs : {count}",
       "title": "Fils actifs",
       "mark_read": "Tout marquer comme lu",
-      "empty": "Aucun fil actif pour le moment.",
-      "section": {
-        "needs": "Vous attend",
-        "fresh": "Nouvelles réponses",
-        "today": "Actifs aujourd’hui",
-        "quiet": "Plus anciens"
+      "tab": {
+        "all": "Tout",
+        "you": "Pour vous",
+        "new": "Nouveau"
       },
-      "tag": {
-        "needs": "Vous attend",
-        "mention": "@ vous · {name}",
-        "reply": "Vous a répondu · {name}",
-        "new": "{count} nouv."
-      },
-      "quiet": "{count} calmes",
-      "show_quiet": "Afficher",
-      "hide_quiet": "Masquer les anciens"
+      "empty_all": "Aucun fil pour l'instant.",
+      "empty_you": "Rien ne vous attend.",
+      "empty_new": "Aucune nouvelle réponse."
     }
   },
   "emoji": {

@@ -921,7 +921,10 @@ const ChatInput = ({
                    every side (margin -6), which the field would otherwise
                    measure as a smaller box and centre off by that much: the
                    6px padding gives the field the button's true size back.
-                   The emoji button keeps its distance from the send pair. */
+                   Every gap the eye reads in this row (thread badge to
+                   emoji, emoji to mic, mic to the send circle) is the
+                   same: the mic and the send circle sit closer than two
+                   glyphs' boxes, so the emoji only keeps a small margin. */
                 <div style={{ display: "flex", alignItems: "center" }}>
                   {typeof extraAction === "function" ? extraAction(color) : extraAction}
                   <EmojiPickerToggle
@@ -929,7 +932,7 @@ const ChatInput = ({
                     onToggle={toggleEmoji}
                     label={t("emoji.button")}
                     color={color}
-                    style={{ marginRight: 12 }}
+                    style={{ marginRight: 4 }}
                   />
                   <div style={{ padding: 6 }}>
                     {actionButtons}

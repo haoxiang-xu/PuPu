@@ -3174,22 +3174,14 @@
       "button": "Hilos activos: {count}",
       "title": "Hilos activos",
       "mark_read": "Marcar todo como leído",
-      "empty": "Ahora no hay hilos activos.",
-      "section": {
-        "needs": "Te esperan",
-        "fresh": "Respuestas nuevas",
-        "today": "Activos hoy",
-        "quiet": "Anteriores"
+      "tab": {
+        "all": "Todo",
+        "you": "Para ti",
+        "new": "Nuevo"
       },
-      "tag": {
-        "needs": "Te espera",
-        "mention": "@ tú · {name}",
-        "reply": "Te respondió · {name}",
-        "new": "{count} nuevas"
-      },
-      "quiet": "{count} tranquilos",
-      "show_quiet": "Mostrar",
-      "hide_quiet": "Ocultar anteriores"
+      "empty_all": "Aún no hay hilos.",
+      "empty_you": "Nada te está esperando.",
+      "empty_new": "No hay respuestas nuevas."
     }
   },
   "emoji": {
