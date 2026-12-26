@@ -37,8 +37,12 @@
 // Whatever a run may not do, it hands back with a "session" waiting card
 // (#655, A); the owner reopens the session from it in one press.
 //
-// An @ counts as answered once the seat acked past it or a read handed it
-// the message (its waiter got it, or it is working on it). When PuPu gives
+// An @ counts as answered once the seat acked past it, or said anything in
+// the room after it (a reply, a reaction). A read that handed it the @ (its
+// waiter got it, or it is working on it) holds it for readGraceMs (#655):
+// a seat that read it and then said nothing, and is no longer listening, is
+// owed it again, so a waiter that took the @ and stopped (one waiting on a
+// hand-over) does not swallow it. When PuPu gives
 // up on an @, it says so in the room (#629): one `mention.unanswered` for
 // the @'s sender, with the reason.
 
@@ -62,6 +66,8 @@ const DEFAULTS = Object.freeze({
   actRunTimeoutMs: 30 * 60 * 1000,
   // An agent PuPu cannot wake (no recipe): reported this long after the @.
   unreachableAfterMs: 2 * 60 * 1000,
+  // An @ a read handed the seat: it is on it this long without a word (#655).
+  readGraceMs: 3 * 60 * 1000,
 });
 const MESSAGE_CHARS = 2000;
 const MESSAGES_PER_WAKE = 10;
@@ -331,17 +337,39 @@ const createWakeService = ({
     return agents.get(agentId);
   };
 
-  /* Still owed an answer: the seat has neither acked past the @ nor been
-     handed it by a read (an agent busy on it is not woken again). */
-  const isOwed = (item) => {
+  /* The seat said something in the room after the @: a reply or a reaction
+     (its presence is not a word). A bounded look; past it, not answered. */
+  const SPOKE_PAGES = 5;
+  const spokeSince = (item) => {
+    let after = item.seq;
+    for (let page = 0; page < SPOKE_PAGES; page += 1) {
+      const read = store.readEvents(item.room_id, { after, limit: 100 });
+      if (read.events.some((e) => e.sender_member_id === item.member_id && e.type !== "presence.changed")) return true;
+      if (!read.events.length || read.next_after <= after) return false;
+      after = read.next_after;
+    }
+    return false;
+  };
+  /* Not answered: no ack past the @ and no word since. Room or seat gone:
+     answered, nobody left to wake. */
+  const isOpen = (item) => {
     try {
-      if (wasDelivered(item.room_id, item.member_id, item.seq)) return false;
-      return store.getCursor(item.room_id, item.member_id) < item.seq;
+      return store.getCursor(item.room_id, item.member_id) < item.seq && !spokeSince(item);
     } catch (_error) {
-      return false; // room or seat gone
+      return false;
     }
   };
-  const unanswered = (state) => state.pending.filter(isOwed);
+  /* Handed to the seat by a read less than readGraceMs ago: it is on it. */
+  const isHeld = (item) => {
+    try {
+      return wasDelivered(item.room_id, item.member_id, item.seq) && now() - item.at < o.readGraceMs;
+    } catch (_error) {
+      return false;
+    }
+  };
+  /* Still owed an answer: open and not held by a read (#601, #655). */
+  const isOwed = (item) => isOpen(item) && !isHeld(item);
+  const graceEnd = (items) => Math.min(...items.map((item) => item.at + o.readGraceMs - now()));
 
   /* PuPu gave up on these @s: tell the room, once each (#629). */
   const report = (items, reason) => {
@@ -669,13 +697,21 @@ const createWakeService = ({
 
   function check(agentId) {
     const state = stateOf(agentId);
-    state.pending = unanswered(state);
+    state.pending = state.pending.filter(isOpen);
     if (!state.pending.length) return;
     if (isListening(agentId)) {
-      state.pending = []; // its waiter reads them from its cursor
+      // Its waiter reads them from its cursor. Look again when the read
+      // grace ends: a waiter that took one and stopped is not on it (#655).
+      state.pending = state.pending.filter((item) => now() - item.at < o.readGraceMs);
+      if (state.pending.length) arm(agentId, graceEnd(state.pending));
       return;
     }
     if (state.running) return; // re-checked when the run ends
+    const owed = state.pending.filter((item) => !isHeld(item));
+    if (!owed.length) {
+      arm(agentId, graceEnd(state.pending));
+      return;
+    }
     const at = now();
     let recipe = null;
     try {
@@ -686,11 +722,12 @@ const createWakeService = ({
     if (!recipe) {
       // Nothing PuPu can run: give the agent's own waiter time to come
       // back, then tell the sender.
-      const due = state.pending.filter((item) => at - item.at >= o.unreachableAfterMs);
+      const due = owed.filter((item) => at - item.at >= o.unreachableAfterMs);
       state.pending = state.pending.filter((item) => !due.includes(item));
       report(due, "not_registered");
       if (state.pending.length) {
-        arm(agentId, Math.min(...state.pending.map((item) => item.at + o.unreachableAfterMs - at)));
+        const wait = (item) => (isHeld(item) ? o.readGraceMs : o.unreachableAfterMs);
+        arm(agentId, Math.min(...state.pending.map((item) => item.at + wait(item) - at)));
       }
       return;
     }
@@ -699,8 +736,8 @@ const createWakeService = ({
       arm(agentId, o.cooldownMs - (at - state.lastAt));
       return;
     }
-    const items = state.pending;
-    state.pending = [];
+    const items = owed;
+    state.pending = state.pending.filter((item) => !owed.includes(item)); // held: looked at again later
     if (state.attempts.length >= o.hourlyMax) {
       record(agentId, { at, room_id: items[0].room_id, seq: items[0].seq, tier: null, result: "rate_limited" });
       report(items, "rate_limited");

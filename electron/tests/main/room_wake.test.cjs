@@ -539,6 +539,77 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(receipts()).toEqual([]);
   });
 
+  /* #655: a read alone does not answer an @. A seat that was handed it and
+     said nothing (no ack, no reply, no reaction) for readGraceMs, and is no
+     longer listening, is owed it again: PuPu wakes it as for any @. */
+  const readGrace = async () => {
+    service.close();
+    await boot({ readGraceMs: 600 });
+    await register();
+  };
+  const readIt = async (posted) => {
+    const read = await cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${posted.seq - 1}`);
+    expect(read.rooms[0].events.map((e) => e.seq)).toContain(posted.seq);
+  };
+
+  test("#655: an @ a seat read and never answered is woken once the read grace ends", async () => {
+    await readGrace();
+    const posted = ownerSays("@Claude progress?", [claude.member_id], "rg-1");
+    await readIt(posted);
+    await sleep(350); // past the debounce, inside the grace
+    expect(fake.runs).toHaveLength(0);
+    expect(await until(() => fake.runs.length === 1, 2000)).toBe(true);
+    expect(fake.runs[0].args).toContain("--resume");
+    expect(fake.runs[0].stdin).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    await sleep(30);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "resumed" });
+  });
+
+  test("#655: a seat that reacted to or replied after the @ it read is not woken again", async () => {
+    await readGrace();
+    const seen = ownerSays("@Claude one", [claude.member_id], "rg-2");
+    await readIt(seen);
+    await cli("react", "--profile", "claude", "--seq", String(seen.seq), "--emoji", "👀");
+    const replied = ownerSays("@Claude two", [claude.member_id], "rg-3");
+    await readIt(replied);
+    await cli("send", "--profile", "claude", "--text", "on it");
+    await sleep(1100);
+    expect(fake.runs).toHaveLength(0);
+    expect(receipts()).toEqual([]);
+  });
+
+  test("#655: a seat still listening when the read grace ends is left to its waiter", async () => {
+    await readGrace();
+    const posted = ownerSays("@Claude ping", [claude.member_id], "rg-4");
+    await readIt(posted);
+    const polling = cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${posted.seq}`, "--wait", "1");
+    await polling;
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+    expect(receipts()).toEqual([]);
+  });
+
+  test("#655: the read grace does not hold back an @ nobody read", async () => {
+    await readGrace();
+    ownerSays("@Claude hello", [claude.member_id], "rg-5");
+    expect(await until(() => fake.runs.length === 1, 450)).toBe(true);
+  });
+
+  test("#655: a Codex thread whose own waiter took the @ and went quiet is continued after the grace", async () => {
+    service.close();
+    await boot({ readGraceMs: 600 });
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    const posted = ownerSays("@Claude 你还没有回复我进度呢", [claude.member_id], "rg-6");
+    await readIt(posted);
+    await sleep(350);
+    expect(fake.runs).toHaveLength(0);
+    expect(await until(() => fake.runs.length === 1, 2000)).toBe(true);
+    expect(fake.runs[0].binary).toBe(CODEX_BIN);
+    expect(fake.runs[0].args[0]).toBe("exec");
+    expect(fake.runs[0].args).toEqual(expect.arrayContaining(["-s", "danger-full-access", "resume", THREAD]));
+  });
+
   test("#629 AC-02 / BC-01: an @ of an agent PuPu cannot wake gets one receipt, to its sender, with an exact shape", async () => {
     service.close();
     await boot({ unreachableAfterMs: 300 });
