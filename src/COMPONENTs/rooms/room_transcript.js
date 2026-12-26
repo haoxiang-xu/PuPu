@@ -24,7 +24,8 @@ const UNANSWERED_REASONS = new Set([
   "failed",
   "no_answer",
   "no_network",
-  "queued",
+  "queued", // written by an earlier build (#655), still shown
+  "in_codex_app",
 ]);
 
 /* Names for every member the log mentions, removed ones included: the

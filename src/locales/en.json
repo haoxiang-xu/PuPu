@@ -2949,8 +2949,9 @@
         "rate_limited": "{name} didn't answer the @. PuPu already woke it too often this hour",
         "failed": "{name} didn't answer the @. Waking it failed",
         "no_answer": "{name} was woken but didn't answer the @",
-        "no_network": "{name} didn't answer the @. Its Codex thread has no network, so it can't reach PuPu. Allow network for that thread in Codex (for example Full access), then @ it again",
+        "no_network": "{name} didn't answer the @. Its Codex thread has no network, so it can't reach PuPu. In Codex, pick Full access for that thread and send it a message there, then @ it again",
         "queued": "{name} hasn't answered the @ yet. Its thread is open in Codex, so PuPu queued the @ there; it is handled when that thread runs next",
+        "in_codex_app": "{name} didn't answer the @. Its thread is open in the Codex app, so PuPu can't run it, and a message queued there would run without the thread's permissions. Send it a message in Codex (for example to answer in the room), then @ it again",
         "other": "{name} didn't answer the @"
       }
     },

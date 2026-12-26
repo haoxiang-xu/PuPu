@@ -805,55 +805,40 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
   });
 
-  test("#655: a thread without network is not run headless; the wake is queued and the room is told why", async () => {
+  /* #655: a message queued into a Codex thread runs with whatever profile
+     its holder has for it, never the one the owner picked (a queued turn
+     carries no permissions; `codex queue` takes none). So PuPu queues
+     nothing: it says in the room what the owner can do instead. */
+  test("#655: a thread without network is not run and nothing is queued; the room is told why", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     threadPolicy = MANAGED_NO_NET;
     const posted = ownerSays("@Claude where are you", [claude.member_id], "cxp-2");
     expect(await until(() => receipts().length === 1)).toBe(true);
-    expect(fake.runs).toHaveLength(1);
-    const [queued] = fake.runs;
-    expect(queued.binary).toBe(CODEX_BIN);
-    expect(queued.args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
-    expect(queued.args).toHaveLength(5);
-    expect(queued.args).not.toContain("--resume");
-    expect(queued.args[4].startsWith(WAKE_RULES)).toBe(true);
-    expect(queued.args[4]).toContain(`room ${room.room_id}, seq ${posted.seq}`);
-    expect(queued.args[4]).toContain("queued this into your Codex thread");
-    expect(queued.options.cwd).toBe(workDir);
+    expect(fake.runs).toHaveLength(0);
     expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "no_network" });
-    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "queue", result: "queued", exit_code: 0 });
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: null, result: "no_network" });
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+    expect(receipts()).toHaveLength(1);
   });
 
-  test("#655: a thread the Codex app holds gets the wake queued, not reported as a failed wake", async () => {
+  test("#655: a thread the Codex app holds is not queued into; the room is told it is open in Codex", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     threadPolicy = { type: "disabled" };
-    fake.setExit((run) => (run.args[0] === "exec" ? 1 : 0));
-    fake.setOutput((run) => (run.args[0] === "exec" ? ACTIVE_WRITER : "Queued message x for thread y.\n"));
+    fake.setExit(1);
+    fake.setOutput(() => ACTIVE_WRITER);
     const posted = ownerSays("@Claude still there?", [claude.member_id], "cxp-3");
-    expect(await until(() => fake.runs.length === 2)).toBe(true);
-    expect(fake.runs[0].args[0]).toBe("exec");
-    expect(fake.runs[1].args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
-    expect(fake.runs[1].args).not.toContain("--resume");
-    // Not answered within the follow-up time: the room hears it was queued.
     expect(await until(() => receipts().length === 1)).toBe(true);
-    expect(receipts()[0].payload.reason).toBe("queued");
-    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "queue", result: "queued", exit_code: 0 });
-  });
-
-  test("#655: a queued wake the agent answers in time leaves no receipt", async () => {
-    await pairCodex();
-    await cli("wake-register", "--profile", "codex", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
-    threadPolicy = { type: "disabled" };
-    fake.setExit((run) => (run.args[0] === "exec" ? 1 : 0));
-    fake.setOutput((run) => (run.args[0] === "exec" ? ACTIVE_WRITER : ""));
-    const posted = ownerSays("@Codex ping", [codex.member_id], "cxp-4");
-    expect(await until(() => fake.runs.length === 2)).toBe(true);
-    await cli("ack", "--profile", "codex", "--cursor", String(posted.seq));
+    expect(fake.runs).toHaveLength(1);
+    expect(fake.runs[0].args[0]).toBe("exec");
+    expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "in_codex_app" });
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "failed", exit_code: 1 });
     await sleep(400);
-    expect(receipts()).toHaveLength(0);
+    expect(fake.runs.every((run) => run.args[0] !== "queue")).toBe(true);
+    expect(receipts()).toHaveLength(1);
   });
 
-  test("#655: any other exec failure is still a failed wake, with no queue", async () => {
+  test("#655: any other exec failure is still a failed wake", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     threadPolicy = { type: "disabled" };
     fake.setExit(1);
@@ -862,16 +847,6 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await until(() => receipts().length === 1)).toBe(true);
     expect(fake.runs).toHaveLength(1);
     expect(receipts()[0].payload.reason).toBe("failed");
-  });
-
-  test("#655: a failed queue is reported as a failed wake", async () => {
-    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
-    threadPolicy = MANAGED_NO_NET;
-    fake.setExit(1);
-    ownerSays("@Claude hi", [claude.member_id], "cxp-6");
-    expect(await until(() => receipts().length === 1)).toBe(true);
-    expect(receipts()[0].payload.reason).toBe("failed");
-    expect(await lastAttempt()).toMatchObject({ tier: "queue", result: "failed", exit_code: 1 });
   });
 
   test("#630: no Codex found is recorded and reported, nothing runs", async () => {

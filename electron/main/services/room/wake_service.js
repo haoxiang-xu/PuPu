@@ -22,9 +22,12 @@
 // permissions the thread already has (#655): a resumed run writes its
 // sandbox into the thread, so a fixed profile here overwrote the one the
 // owner chose in the Codex app. A thread without network cannot reach the
-// Bridge, so it is not run headless; a thread the Codex app holds refuses a
-// second writer. Both get the wake queued into the thread (`codex queue`,
-// which the holder runs with its own permissions) and the room is told why.
+// Bridge, so it is not run; a thread the Codex app holds refuses a second
+// writer. PuPu queues nothing into either: a queued turn carries no
+// permissions (`codex queue` takes none) and runs with whatever profile its
+// holder has for the thread, which was a workspace profile without network
+// (EPERM) even with Full access picked in the app. The room is told why, and
+// what the owner can do instead.
 //
 // The owner's own @ (#655, B): when the owner turned on "act on my @" for
 // that account, a resumed run for the owner's @s may do what they ask,
@@ -480,10 +483,6 @@ const createWakeService = ({
       peer:
         "PuPu woke you with this session message: you were @ed and your waiter was not " +
         "listening. Answer as the skill says, then re-arm the waiter.",
-      queue:
-        "PuPu queued this into your Codex thread: you were @ed and no waiter was listening. " +
-        "Answer each message below in its room (react, reply, ack) as the skill says, then " +
-        "re-arm the waiter.",
       fork:
         "PuPu started this run from a copy of your session: you were @ed, your waiter was not " +
         "listening and your session did not answer. Answer each message below in its room " +
@@ -517,8 +516,6 @@ const createWakeService = ({
   ];
 
   const argsFor = (tier, recipe, text) => {
-    // `codex queue` takes the text as one argv element; no shell runs it.
-    if (tier === "queue") return ["queue", "--thread", recipe.session_id, "--message", text];
     if (recipe.kind === "codex") return codexArgs(recipe);
     if (tier === "peer") {
       return ["-p", "--model", "haiku", "--permission-mode", "dontAsk", "--allowedTools", "ListAgents,SendMessage"];
@@ -532,9 +529,7 @@ const createWakeService = ({
 
   /* SendMessage addresses a session by its name (ids are refused). */
   const stdinFor = (tier, recipe, text, target) =>
-    tier === "queue"
-      ? ""
-      : tier === "peer"
+    tier === "peer"
       ? "Use the SendMessage tool to send the message between the two lines below, word for " +
         `word, to the Claude Code session named ${JSON.stringify(target?.name || "")} (its ` +
         `session id is ${recipe.session_id}; ListAgents shows both). Send nothing else and do ` +
@@ -604,7 +599,7 @@ const createWakeService = ({
       ok = (lines[lines.length - 1] || "").trim() === PEER_SENT;
     }
     const result = ok
-      ? { resume: "resumed", act: "acted", peer: "peer_sent", fork: "forked", queue: "queued" }[tier]
+      ? { resume: "resumed", act: "acted", peer: "peer_sent", fork: "forked" }[tier]
       : "failed";
     if (!ok && outcome.tail) logger.warn?.(`[room-wake] ${agentId} ${tier} output: ${outcome.tail.slice(-400)}`);
     record(agentId, { ...base, result, exit_code: outcome.exit_code, ...(outcome.error ? { error: outcome.error } : {}) });
@@ -612,20 +607,6 @@ const createWakeService = ({
     // run per agent at a time, so the agent's state can carry it.
     stateOf(agentId).held = !ok && recipe.kind === "codex" && CODEX_HELD.test(String(outcome.tail || ""));
     return ok;
-  };
-
-  /* A Codex wake that cannot run headless goes into the thread's queue
-     (#655): its holder runs it with the thread's own permissions. Whatever
-     is still owed after the follow-up time gets a receipt with the reason;
-     a thread without network gets it at once, since it cannot answer. */
-  const queueCodex = async (agentId, recipe, items, binary, why) => {
-    const state = stateOf(agentId);
-    const queued = await attempt(agentId, recipe, items, "queue", binary);
-    if (!queued) return report(items.filter(isOwed), "failed");
-    if (why === "no_network") return report(items.filter(isOwed), "no_network");
-    await new Promise((resolve) => schedule(resolve, o.followUpMs));
-    if (!state.running || isListening(agentId)) return undefined;
-    return report(items.filter(isOwed), "queued");
   };
 
   const wake = async (agentId, recipe, items) => {
@@ -656,14 +637,14 @@ const createWakeService = ({
       const owed = items.filter(isOwed);
       if (!owed.length || !state.running || isListening(agentId)) return undefined;
       const sandbox = codexSandboxArgs(codexThreadPolicy(recipe.session_id));
-      if (sandbox && !sandbox.network) return queueCodex(agentId, recipe, owed, binary, "no_network");
+      if (sandbox && !sandbox.network) {
+        record(agentId, { ...base, tier: null, result: "no_network" });
+        return report(owed, "no_network");
+      }
       const ok = await attempt(agentId, { ...recipe, sandbox }, owed, "resume", binary);
       if (!ok && state.held) {
-        const still = owed.filter(isOwed);
-        if (still.length && state.running && !isListening(agentId)) {
-          return queueCodex(agentId, recipe, still, binary, "held");
-        }
-        return undefined;
+        if (!state.running || isListening(agentId)) return undefined;
+        return report(owed.filter(isOwed), "in_codex_app");
       }
       settle(ok);
       return undefined;

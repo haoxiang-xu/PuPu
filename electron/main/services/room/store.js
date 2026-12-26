@@ -3200,8 +3200,9 @@ const createRoomStore = ({
   /* PuPu gave up on an @ (#629 BC-01): one `mention.unanswered` in the
      room, from nobody, addressed to the @'s sender. Closed payload; a
      second report of the same (message, member) writes nothing. */
-  // #655: no_network (a Codex thread that cannot reach the Bridge) and
-  // queued (the wake waits in a thread the Codex app holds).
+  // #655: no_network (a Codex thread that cannot reach the Bridge),
+  // in_codex_app (a thread the Codex app holds, which PuPu queues nothing
+  // into). The renderer still reads queued, which an earlier build wrote.
   const UNANSWERED_REASONS = [
     "not_registered",
     "no_binary",
@@ -3210,7 +3211,7 @@ const createRoomStore = ({
     "failed",
     "no_answer",
     "no_network",
-    "queued",
+    "in_codex_app",
   ];
   const reportUnanswered = (roomId, input) => {
     v.closedObject(input, "unanswered", ["member_id", "seq", "reason"], ["member_id", "seq", "reason"]);

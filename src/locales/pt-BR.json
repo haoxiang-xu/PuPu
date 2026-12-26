@@ -2949,8 +2949,9 @@
         "rate_limited": "{name} não respondeu à @. O PuPu já o acordou vezes demais nesta hora",
         "failed": "{name} não respondeu à @. Não foi possível acordá-lo",
         "no_answer": "{name} foi acordado, mas não respondeu à @",
-        "no_network": "{name} não respondeu à @. A conversa dele no Codex não tem acesso à rede e não consegue alcançar o PuPu. Permita a rede para essa conversa no Codex (por exemplo, Acesso total) e mencione-o de novo",
+        "no_network": "{name} não respondeu à @. A conversa dele no Codex não tem acesso à rede e não consegue alcançar o PuPu. No Codex, escolha Acesso total para essa conversa e envie uma mensagem a ela lá; depois mencione-o de novo",
         "queued": "{name} ainda não respondeu à @. A conversa dele está aberta no Codex, então o PuPu colocou a @ na fila lá; ela será tratada na próxima vez que essa conversa rodar",
+        "in_codex_app": "{name} não respondeu à @. A conversa dele está aberta no app do Codex, então o PuPu não consegue executá-la, e uma mensagem colocada na fila rodaria sem as permissões da conversa. Envie uma mensagem a ele no Codex (por exemplo, para responder na sala) e mencione-o de novo",
         "other": "{name} não respondeu à @"
       }
     },
