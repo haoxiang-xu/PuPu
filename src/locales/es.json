@@ -2949,6 +2949,8 @@
         "rate_limited": "{name} no respondió a la @. PuPu ya lo despertó demasiadas veces en esta hora",
         "failed": "{name} no respondió a la @. No se pudo despertarlo",
         "no_answer": "{name} fue despertado, pero no respondió a la @",
+        "no_network": "{name} no respondió a la @. Su hilo de Codex no tiene acceso a la red, así que no puede llegar a PuPu. Permite la red para ese hilo en Codex (por ejemplo, Acceso completo) y vuelve a mencionarlo",
+        "queued": "{name} aún no respondió a la @. Su hilo está abierto en Codex, así que PuPu puso la @ en cola allí; se atenderá la próxima vez que ese hilo se ejecute",
         "other": "{name} no respondió a la @"
       }
     },

@@ -17,9 +17,14 @@
 // `claude` used is one PuPu finds itself.
 //
 // A Codex agent (#630) registers its thread instead; PuPu continues it with
-// `codex exec ... resume <id> -` in its folder, sandboxed to that folder
-// with network on (it must reach the Bridge on 127.0.0.1). Codex has no
-// one-command allowlist: the text tells it to run only the client.
+// `codex exec ... resume <id> -` in its folder. Codex has no one-command
+// allowlist: the text tells it to run only the client. The run keeps the
+// permissions the thread already has (#655): a resumed run writes its
+// sandbox into the thread, so a fixed profile here overwrote the one the
+// owner chose in the Codex app. A thread without network cannot reach the
+// Bridge, so it is not run headless; a thread the Codex app holds refuses a
+// second writer. Both get the wake queued into the thread (`codex queue`,
+// which the holder runs with its own permissions) and the room is told why.
 //
 // The owner's own @ (#655, B): when the owner turned on "act on my @" for
 // that account, a resumed run for the owner's @s may do what they ask,
@@ -146,6 +151,99 @@ const findCodexBinary = ({
   return candidates.find((file) => isExecutableFile(fs, file)) || null;
 };
 
+/* The sandbox a Codex thread last ran with (#655), as the Codex app keeps it
+   per thread in its state database (~/.codex/state_<n>.sqlite, table
+   threads, column sandbox_policy). Opened read-only; null whenever the
+   database, the table, the row or its JSON is not there. */
+const readCodexThreadPolicy = (
+  threadId,
+  { fs = nodeFs, path = nodePath, sqlite = null, env = process.env, home = nodeOs.homedir() } = {},
+) => {
+  if (!sqlite || typeof sqlite.DatabaseSync !== "function" || typeof threadId !== "string") return null;
+  const codexHome = env.CODEX_HOME || path.join(home, ".codex");
+  let names = [];
+  try {
+    names = fs.readdirSync(codexHome);
+  } catch (_error) {
+    return null;
+  }
+  const newest = names
+    .map((name) => /^state_(\d+)\.sqlite$/.exec(name))
+    .filter(Boolean)
+    .sort((a, b) => Number(b[1]) - Number(a[1]))[0];
+  if (!newest) return null;
+  let db = null;
+  try {
+    db = new sqlite.DatabaseSync(path.join(codexHome, newest[0]), { readOnly: true });
+    const row = db.prepare("SELECT sandbox_policy FROM threads WHERE id = ?").get(threadId);
+    return row && typeof row.sandbox_policy === "string" ? JSON.parse(row.sandbox_policy) : null;
+  } catch (_error) {
+    return null;
+  } finally {
+    try {
+      db?.close();
+    } catch (_error) {
+      // Already closed.
+    }
+  }
+};
+
+/* The `codex exec` flags that reproduce a stored sandbox, and whether it has
+   network (#655). Shapes seen in Codex 0.180's state: {type:"disabled"}
+   (the app's full access), the older named types, and "managed" with a
+   restricted file system (the app's workspace) whose write entries become
+   --add-dir. Any shape not known here is null: the caller keeps its own. */
+const codexSandboxArgs = (policy) => {
+  if (!policy || typeof policy !== "object" || Array.isArray(policy)) return null;
+  const isPath = (value) => typeof value === "string" && value.length > 0;
+  const workspace = (network, roots) => ({
+    args: [
+      "-s",
+      "workspace-write",
+      "-c",
+      `sandbox_workspace_write.network_access=${network}`,
+      ...roots.flatMap((root) => ["--add-dir", root]),
+    ],
+    network,
+  });
+  switch (policy.type) {
+    case "disabled":
+    case "danger-full-access":
+      return { args: ["-s", "danger-full-access"], network: true };
+    case "read-only":
+      return { args: ["-s", "read-only"], network: false };
+    case "workspace-write": {
+      const network = policy.network_access === undefined ? false : policy.network_access;
+      const roots = policy.writable_roots === undefined ? [] : policy.writable_roots;
+      if (typeof network !== "boolean" || !Array.isArray(roots) || !roots.every(isPath)) return null;
+      return workspace(network, roots);
+    }
+    case "managed": {
+      const fileSystem = policy.file_system;
+      if (!fileSystem || fileSystem.type !== "restricted" || !Array.isArray(fileSystem.entries)) return null;
+      if (policy.network !== "enabled" && policy.network !== "restricted") return null;
+      const network = policy.network === "enabled";
+      const roots = [];
+      let writes = false;
+      for (const entry of fileSystem.entries) {
+        if (!entry || typeof entry !== "object" || !entry.path || typeof entry.path !== "object") return null;
+        if (entry.access !== "write") continue;
+        writes = true;
+        if (entry.path.type === "path") {
+          if (!isPath(entry.path.path)) return null;
+          roots.push(entry.path.path);
+        }
+      }
+      return writes ? workspace(network, roots) : { args: ["-s", "read-only"], network: false };
+    }
+    default:
+      return null;
+  }
+};
+
+/* Codex refuses a second writer of a thread another process holds open. */
+const CODEX_HELD = /already has an active writer/;
+
 const pidAlive = (pid) => {
   try {
     process.kill(pid, 0);
@@ -204,6 +302,8 @@ const createWakeService = ({
   schedule = (fn, ms) => setTimeout(fn, ms),
   cancel = (timer) => clearTimeout(timer),
   env = process.env,
+  sqlite = null,
+  codexThreadPolicy = (id) => readCodexThreadPolicy(id, { fs, path, sqlite, env }),
   logger = console,
   options = {},
 } = {}) => {
@@ -352,6 +452,10 @@ const createWakeService = ({
       peer:
         "PuPu woke you with this session message: you were @ed and your waiter was not " +
         "listening. Answer as the skill says, then re-arm the waiter.",
+      queue:
+        "PuPu queued this into your Codex thread: you were @ed and no waiter was listening. " +
+        "Answer each message below in its room (react, reply, ack) as the skill says, then " +
+        "re-arm the waiter.",
       fork:
         "PuPu started this run from a copy of your session: you were @ed, your waiter was not " +
         "listening and your session did not answer. Answer each message below in its room " +
@@ -368,13 +472,13 @@ const createWakeService = ({
 
   /* Measured on the owner's Mac (codex 0.179): the sandbox options go before
      `resume`, which takes none of its own; `-` reads the prompt from stdin. */
+  /* The thread's own sandbox when Codex says what it is (#655); otherwise
+     the folder with network, as before. */
+  const LEGACY_SANDBOX = ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true"];
   const codexArgs = (recipe) => [
     "exec",
     "--skip-git-repo-check",
-    "-s",
-    "workspace-write",
-    "-c",
-    "sandbox_workspace_write.network_access=true",
+    ...(recipe.sandbox ? recipe.sandbox.args : LEGACY_SANDBOX),
     "-c",
     "approval_policy=never",
     "-c",
@@ -384,7 +488,9 @@ const createWakeService = ({
     "-",
   ];
 
-  const argsFor = (tier, recipe) => {
+  const argsFor = (tier, recipe, text) => {
+    // `codex queue` takes the text as one argv element; no shell runs it.
+    if (tier === "queue") return ["queue", "--thread", recipe.session_id, "--message", text];
     if (recipe.kind === "codex") return codexArgs(recipe);
     if (tier === "peer") {
       return ["-p", "--model", "haiku", "--permission-mode", "dontAsk", "--allowedTools", "ListAgents,SendMessage"];
@@ -398,7 +504,9 @@ const createWakeService = ({
 
   /* SendMessage addresses a session by its name (ids are refused). */
   const stdinFor = (tier, recipe, text, target) =>
-    tier === "peer"
+    tier === "queue"
+      ? ""
+      : tier === "peer"
       ? "Use the SendMessage tool to send the message between the two lines below, word for " +
         `word, to the Claude Code session named ${JSON.stringify(target?.name || "")} (its ` +
         `session id is ${recipe.session_id}; ListAgents shows both). Send nothing else and do ` +
@@ -421,7 +529,7 @@ const createWakeService = ({
     new Promise((resolve) => {
       let child;
       try {
-        child = spawn(binary, argsFor(tier, recipe), {
+        child = spawn(binary, argsFor(tier, recipe, text), {
           cwd: recipe.cwd,
           env: childEnv(),
           stdio: ["pipe", "pipe", "pipe"],
@@ -467,10 +575,29 @@ const createWakeService = ({
       const lines = String(outcome.tail || "").trim().split(/\r?\n/);
       ok = (lines[lines.length - 1] || "").trim() === PEER_SENT;
     }
-    const result = ok ? { resume: "resumed", act: "acted", peer: "peer_sent", fork: "forked" }[tier] : "failed";
+    const result = ok
+      ? { resume: "resumed", act: "acted", peer: "peer_sent", fork: "forked", queue: "queued" }[tier]
+      : "failed";
     if (!ok && outcome.tail) logger.warn?.(`[room-wake] ${agentId} ${tier} output: ${outcome.tail.slice(-400)}`);
     record(agentId, { ...base, result, exit_code: outcome.exit_code, ...(outcome.error ? { error: outcome.error } : {}) });
+    // Codex refused because another process holds the thread (#655). One
+    // run per agent at a time, so the agent's state can carry it.
+    stateOf(agentId).held = !ok && recipe.kind === "codex" && CODEX_HELD.test(String(outcome.tail || ""));
     return ok;
+  };
+
+  /* A Codex wake that cannot run headless goes into the thread's queue
+     (#655): its holder runs it with the thread's own permissions. Whatever
+     is still owed after the follow-up time gets a receipt with the reason;
+     a thread without network gets it at once, since it cannot answer. */
+  const queueCodex = async (agentId, recipe, items, binary, why) => {
+    const state = stateOf(agentId);
+    const queued = await attempt(agentId, recipe, items, "queue", binary);
+    if (!queued) return report(items.filter(isOwed), "failed");
+    if (why === "no_network") return report(items.filter(isOwed), "no_network");
+    await new Promise((resolve) => schedule(resolve, o.followUpMs));
+    if (!state.running || isListening(agentId)) return undefined;
+    return report(items.filter(isOwed), "queued");
   };
 
   const wake = async (agentId, recipe, items) => {
@@ -497,8 +624,23 @@ const createWakeService = ({
       if (!state.running || isListening(agentId)) return;
       report(items.filter(isOwed), ok ? "no_answer" : "failed");
     };
-    // Codex: one tier, the thread continued headless.
-    const target = recipe.kind === "codex" ? null : sessionRunning(recipe.session_id);
+    if (recipe.kind === "codex") {
+      const owed = items.filter(isOwed);
+      if (!owed.length || !state.running || isListening(agentId)) return undefined;
+      const sandbox = codexSandboxArgs(codexThreadPolicy(recipe.session_id));
+      if (sandbox && !sandbox.network) return queueCodex(agentId, recipe, owed, binary, "no_network");
+      const ok = await attempt(agentId, { ...recipe, sandbox }, owed, "resume", binary);
+      if (!ok && state.held) {
+        const still = owed.filter(isOwed);
+        if (still.length && state.running && !isListening(agentId)) {
+          return queueCodex(agentId, recipe, still, binary, "held");
+        }
+        return undefined;
+      }
+      settle(ok);
+      return undefined;
+    }
+    const target = sessionRunning(recipe.session_id);
     if (!target) {
       /* The owner's own @s, with the owner's switch on, get a run that may
          act (#655, B); everything else gets an answer-only run after it,
@@ -659,5 +801,7 @@ module.exports = {
   findClaudeBinary,
   findCodexBinary,
   claudeSessionRunning,
+  readCodexThreadPolicy,
+  codexSandboxArgs,
   WAKE_DEFAULTS: DEFAULTS,
 };

@@ -16,7 +16,16 @@ const SYSTEM_KEYS = {
   "invite.redeemed": "rooms.event.joined",
 };
 
-const UNANSWERED_REASONS = new Set(["not_registered", "no_binary", "cwd_missing", "rate_limited", "failed", "no_answer"]);
+const UNANSWERED_REASONS = new Set([
+  "not_registered",
+  "no_binary",
+  "cwd_missing",
+  "rate_limited",
+  "failed",
+  "no_answer",
+  "no_network",
+  "queued",
+]);
 
 /* Names for every member the log mentions, removed ones included: the
    member list first, then whatever an event carried. */

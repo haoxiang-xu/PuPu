@@ -27,7 +27,13 @@ const describeIfSqlite = sqlite ? describe : describe.skip;
 
 const { createRoomService } = require("../../main/services/room/service");
 const { WAKE_RULES } = require("../../main/services/room/agent_skill");
-const { findClaudeBinary, findCodexBinary, claudeSessionRunning } = require("../../main/services/room/wake_service");
+const {
+  findClaudeBinary,
+  findCodexBinary,
+  claudeSessionRunning,
+  codexSandboxArgs,
+  readCodexThreadPolicy,
+} = require("../../main/services/room/wake_service");
 const { shellQuote } = require("../../main/services/room/session_opener");
 const client = require("../../../scripts/agent-bridge/pupu-room.cjs");
 
@@ -105,8 +111,9 @@ const fakeSpawner = () => {
         run.stdin = data;
         const out = output(run);
         if (out) child.stdout.emit("data", Buffer.from(out));
-        if (hold) held.push(() => child.emit("close", exitCode));
-        else setTimeout(() => child.emit("close", exitCode), 5);
+        const code = typeof exitCode === "function" ? exitCode(run) : exitCode;
+        if (hold) held.push(() => child.emit("close", code));
+        else setTimeout(() => child.emit("close", code), 5);
       },
     };
     child.kill = (signal) => {
@@ -144,6 +151,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
   let binary;
   let codexBinary;
   let workDir;
+  let threadPolicy; // what Codex's state says the thread last ran with (#655)
   let opened; // what the session opener ran (#655, A)
   let openerPlatform;
   const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
@@ -176,6 +184,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     logs = [];
     binary = CLAUDE_BIN;
     codexBinary = CODEX_BIN;
+    threadPolicy = null;
     opened = [];
     openerPlatform = "darwin";
     await boot();
@@ -207,6 +216,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
         spawn: fake.spawn,
         findClaude: () => binary,
         findCodex: () => codexBinary,
+        codexThreadPolicy: (id) => (id === THREAD ? threadPolicy : null),
         sessionRunning: (id) => (id === SESSION ? sessionLive : null),
         env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", CODEX_THREAD_ID: "x", HOME: "/home/x" },
         logger: { info: (line) => logs.push(line), warn: () => {} },
@@ -683,6 +693,116 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
   });
 
+  /* ---------- #655: a Codex wake keeps the thread's own permissions ---------- */
+
+  const ACTIVE_WRITER =
+    "Error: thread/resume: thread/resume failed: thread " + THREAD + " already has an active writer (code -32600)\n";
+  const MANAGED_NO_NET = {
+    type: "managed",
+    file_system: {
+      type: "restricted",
+      entries: [
+        { path: { type: "special", value: { kind: "root" } }, access: "read" },
+        { path: { type: "path", path: "/work/a" }, access: "write" },
+        { path: { type: "special", value: { kind: "tmpdir" } }, access: "write" },
+        { path: { type: "path", path: "/work/a/.git" }, access: "read", missing_path_behavior: "skip" },
+      ],
+    },
+    network: "restricted",
+  };
+
+  test("#655: a full-access thread is continued with full access, not a fixed workspace profile", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    const posted = ownerSays("@Claude look", [claude.member_id], "cxp-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    await sleep(250);
+    expect(fake.runs).toHaveLength(1);
+    expect(fake.runs[0].args).toEqual([
+      "exec",
+      "--skip-git-repo-check",
+      "-s",
+      "danger-full-access",
+      "-c",
+      "approval_policy=never",
+      "-c",
+      "model_reasoning_effort=low",
+      "resume",
+      THREAD,
+      "-",
+    ]);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
+  });
+
+  test("#655: a thread without network is not run headless; the wake is queued and the room is told why", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = MANAGED_NO_NET;
+    const posted = ownerSays("@Claude where are you", [claude.member_id], "cxp-2");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(1);
+    const [queued] = fake.runs;
+    expect(queued.binary).toBe(CODEX_BIN);
+    expect(queued.args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
+    expect(queued.args).toHaveLength(5);
+    expect(queued.args).not.toContain("--resume");
+    expect(queued.args[4].startsWith(WAKE_RULES)).toBe(true);
+    expect(queued.args[4]).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    expect(queued.args[4]).toContain("queued this into your Codex thread");
+    expect(queued.options.cwd).toBe(workDir);
+    expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "no_network" });
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "queue", result: "queued", exit_code: 0 });
+  });
+
+  test("#655: a thread the Codex app holds gets the wake queued, not reported as a failed wake", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    fake.setExit((run) => (run.args[0] === "exec" ? 1 : 0));
+    fake.setOutput((run) => (run.args[0] === "exec" ? ACTIVE_WRITER : "Queued message x for thread y.\n"));
+    const posted = ownerSays("@Claude still there?", [claude.member_id], "cxp-3");
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    expect(fake.runs[0].args[0]).toBe("exec");
+    expect(fake.runs[1].args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
+    expect(fake.runs[1].args).not.toContain("--resume");
+    // Not answered within the follow-up time: the room hears it was queued.
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(receipts()[0].payload.reason).toBe("queued");
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "queue", result: "queued", exit_code: 0 });
+  });
+
+  test("#655: a queued wake the agent answers in time leaves no receipt", async () => {
+    await pairCodex();
+    await cli("wake-register", "--profile", "codex", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    fake.setExit((run) => (run.args[0] === "exec" ? 1 : 0));
+    fake.setOutput((run) => (run.args[0] === "exec" ? ACTIVE_WRITER : ""));
+    const posted = ownerSays("@Codex ping", [codex.member_id], "cxp-4");
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    await cli("ack", "--profile", "codex", "--cursor", String(posted.seq));
+    await sleep(400);
+    expect(receipts()).toHaveLength(0);
+  });
+
+  test("#655: any other exec failure is still a failed wake, with no queue", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    fake.setExit(1);
+    fake.setOutput(() => "Error: not logged in\n");
+    ownerSays("@Claude hi", [claude.member_id], "cxp-5");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(1);
+    expect(receipts()[0].payload.reason).toBe("failed");
+  });
+
+  test("#655: a failed queue is reported as a failed wake", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = MANAGED_NO_NET;
+    fake.setExit(1);
+    ownerSays("@Claude hi", [claude.member_id], "cxp-6");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(receipts()[0].payload.reason).toBe("failed");
+    expect(await lastAttempt()).toMatchObject({ tier: "queue", result: "failed", exit_code: 1 });
+  });
+
   test("#630: no Codex found is recorded and reported, nothing runs", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     codexBinary = null;
@@ -972,5 +1092,82 @@ describe("#601 finding Claude Code and its running sessions", () => {
     expect(claudeSessionRunning("00000000-0000-0000-0000-000000000000", { home, alive: () => true })).toBeNull();
     fs.writeFileSync(path.join(dir, "4242.json"), JSON.stringify({ pid: 4242, sessionId: SESSION }));
     expect(claudeSessionRunning(SESSION, { home, alive: () => true })).toEqual({ pid: 4242, name: null });
+  });
+});
+
+describe("#655 a Codex thread's own permissions", () => {
+  test("maps every stored policy to the sandbox flags that reproduce it, and says if it has network", () => {
+    expect(codexSandboxArgs({ type: "disabled" })).toEqual({ args: ["-s", "danger-full-access"], network: true });
+    expect(codexSandboxArgs({ type: "danger-full-access" })).toEqual({ args: ["-s", "danger-full-access"], network: true });
+    expect(codexSandboxArgs({ type: "read-only" })).toEqual({ args: ["-s", "read-only"], network: false });
+    expect(
+      codexSandboxArgs({ type: "workspace-write", network_access: true, writable_roots: ["/r/one", "/r/two"] }),
+    ).toEqual({
+      args: ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "/r/one", "--add-dir", "/r/two"],
+      network: true,
+    });
+    expect(codexSandboxArgs({ type: "workspace-write" })).toEqual({
+      args: ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=false"],
+      network: false,
+    });
+    const managed = (network, entries) => ({ type: "managed", file_system: { type: "restricted", entries }, network });
+    const root = { path: { type: "special", value: { kind: "root" } }, access: "read" };
+    const tmp = { path: { type: "special", value: { kind: "tmpdir" } }, access: "write" };
+    const w = (p) => ({ path: { type: "path", path: p }, access: "write" });
+    const r = (p) => ({ path: { type: "path", path: p }, access: "read" });
+    expect(codexSandboxArgs(managed("enabled", [root, w("/a"), w("/b"), r("/a/.git"), tmp]))).toEqual({
+      args: ["-s", "workspace-write", "-c", "sandbox_workspace_write.network_access=true", "--add-dir", "/a", "--add-dir", "/b"],
+      network: true,
+    });
+    expect(codexSandboxArgs(managed("restricted", [root, w("/a")])).network).toBe(false);
+    expect(codexSandboxArgs(managed("restricted", [root]))).toEqual({ args: ["-s", "read-only"], network: false });
+    // Shapes this version does not know: null, and the caller keeps its default.
+    for (const unknown of [
+      null,
+      undefined,
+      "disabled",
+      {},
+      { type: "external-sandbox" },
+      managed("restricted", "not a list"),
+      { type: "managed", file_system: { type: "unrestricted" }, network: "enabled" },
+      managed("sometimes", [root]),
+      managed("enabled", [{ path: { type: "path", path: 7 }, access: "write" }]),
+      { type: "workspace-write", network_access: "yes" },
+      { type: "workspace-write", writable_roots: [3] },
+    ]) {
+      expect(codexSandboxArgs(unknown)).toBeNull();
+    }
+  });
+
+  const describeDb = sqlite ? test : test.skip;
+  describeDb("reads the newest state database read-only; null when anything is missing", () => {
+    const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-codex-home-"));
+    try {
+      const make = (name, rows) => {
+        const db = new sqlite.DatabaseSync(path.join(codexHome, name));
+        db.exec("CREATE TABLE threads (id TEXT PRIMARY KEY, sandbox_policy TEXT NOT NULL)");
+        const insert = db.prepare("INSERT INTO threads (id, sandbox_policy) VALUES (?, ?)");
+        for (const [id, policy] of rows) insert.run(id, policy);
+        db.close();
+      };
+      const read = (id) => readCodexThreadPolicy(id, { fs, path, sqlite, env: { CODEX_HOME: codexHome } });
+      expect(read(THREAD)).toBeNull(); // no database
+      make("state_3.sqlite", [[THREAD, JSON.stringify({ type: "read-only" })]]);
+      make("state_12.sqlite", [
+        [THREAD, JSON.stringify({ type: "disabled" })],
+        ["bad", "{"],
+      ]);
+      fs.writeFileSync(path.join(codexHome, "state_x.sqlite"), "not a database");
+      expect(read(THREAD)).toEqual({ type: "disabled" }); // 12 is newer than 3
+      expect(read("bad")).toBeNull();
+      expect(read("01a29a1a-0000-0000-0000-000000000000")).toBeNull();
+      expect(readCodexThreadPolicy(THREAD, { fs, path, sqlite: null, env: { CODEX_HOME: codexHome } })).toBeNull();
+      // Read-only: the reader never creates or changes the database.
+      const before = fs.statSync(path.join(codexHome, "state_12.sqlite")).mtimeMs;
+      read(THREAD);
+      expect(fs.statSync(path.join(codexHome, "state_12.sqlite")).mtimeMs).toBe(before);
+    } finally {
+      fs.rmSync(codexHome, { recursive: true, force: true });
+    }
   });
 });

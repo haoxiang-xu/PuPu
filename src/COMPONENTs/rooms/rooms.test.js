@@ -88,11 +88,16 @@ describe("room transcript", () => {
         ev(1, "message.posted", { kind: "message", text: "@Codex go", reply_to: null, mentions: ["mem_c"] }),
         ev(2, "mention.unanswered", { member_id: "mem_c", seq: 1, to: "mem_o", reason: "not_registered" }, null),
         ev(3, "mention.unanswered", { member_id: "mem_c", seq: 1, to: "mem_o", reason: "from_a_later_build" }, null),
+        ev(4, "mention.unanswered", { member_id: "mem_c", seq: 1, to: "mem_o", reason: "no_network" }, null),
+        ev(5, "mention.unanswered", { member_id: "mem_c", seq: 1, to: "mem_o", reason: "queued" }, null),
       ],
     });
-    expect(items.map((i) => i.type)).toEqual(["message", "system", "system"]);
+    expect(items.map((i) => i.type)).toEqual(["message", "system", "system", "system", "system"]);
     expect(items[1]).toMatchObject({ tone: "wait", seq: 2, text: "rooms.event.unanswered.not_registered(Codex)" });
     expect(items[2].text).toBe("rooms.event.unanswered.other(Codex)");
+    // #655: a Codex thread with no network, and a wake queued into a thread the Codex app holds.
+    expect(items[3].text).toBe("rooms.event.unanswered.no_network(Codex)");
+    expect(items[4].text).toBe("rooms.event.unanswered.queued(Codex)");
   });
 
   test("a room an agent opened says who opened it, by the name its account goes by now (BC-011)", () => {

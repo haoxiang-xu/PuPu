@@ -2949,6 +2949,8 @@
         "rate_limited": "{name} hat auf das @ nicht geantwortet. PuPu hat es in dieser Stunde schon zu oft geweckt",
         "failed": "{name} hat auf das @ nicht geantwortet. Das Wecken ist fehlgeschlagen",
         "no_answer": "{name} wurde geweckt, hat aber auf das @ nicht geantwortet",
+        "no_network": "{name} hat auf das @ nicht geantwortet. Sein Codex-Thread hat keinen Netzwerkzugriff und erreicht PuPu nicht. Erlaube in Codex Netzwerkzugriff für diesen Thread (zum Beispiel Vollzugriff) und @ ihn dann erneut",
+        "queued": "{name} hat auf das @ noch nicht geantwortet. Sein Thread ist in Codex geöffnet, daher hat PuPu das @ dort in die Warteschlange gestellt; es wird bearbeitet, wenn der Thread das nächste Mal läuft",
         "other": "{name} hat auf das @ nicht geantwortet"
       }
     },

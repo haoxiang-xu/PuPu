@@ -121,6 +121,8 @@ const createRoomService = ({
         isListening: bridge.isListening,
         wasDelivered: bridge.wasDelivered,
         referenceClientPath,
+        // Reads the Codex app's per-thread sandbox, read-only (#655).
+        sqlite,
         ...(wakeDeps || {}),
       });
     }

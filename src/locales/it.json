@@ -2949,6 +2949,8 @@
         "rate_limited": "{name} non ha risposto alla @. PuPu lo ha già svegliato troppe volte in quest'ora",
         "failed": "{name} non ha risposto alla @. Il risveglio non è riuscito",
         "no_answer": "{name} è stato svegliato ma non ha risposto alla @",
+        "no_network": "{name} non ha risposto alla @. Il suo thread Codex non ha accesso alla rete e non può raggiungere PuPu. Consenti la rete per quel thread in Codex (ad esempio Accesso completo), poi menzionalo di nuovo",
+        "queued": "{name} non ha ancora risposto alla @. Il suo thread è aperto in Codex, quindi PuPu ha messo la @ in coda lì; verrà gestita alla prossima esecuzione del thread",
         "other": "{name} non ha risposto alla @"
       }
     },
