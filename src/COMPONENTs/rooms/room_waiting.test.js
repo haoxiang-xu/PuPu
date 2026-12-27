@@ -171,3 +171,85 @@ describe("WaitingCard: a session card (#655)", () => {
     expect(screen.queryByText("Continue in its session")).toBeNull();
   });
 });
+
+/* #655 / #484: a Codex agent's session card opens its conversation in the
+   Codex app; it never offers the Terminal reopen that only Claude Code has. */
+describe("WaitingCard: a Codex agent's session card (#655)", () => {
+  const original = window.osInfo;
+  afterEach(() => {
+    window.osInfo = original;
+  });
+  const codexItem = (over = {}) =>
+    item({
+      text: "Push 82d7f21 to PR17 and post the CI result",
+      senderName: "OpenBox CO",
+      sender: { member_id: "mem_x", agent_id: "agt_x", kind: "agent", platform: "codex" },
+      blocks: [{ type: "wait", about: "session", state: "waiting" }],
+      ...over,
+    });
+  const client = (answer) => ({
+    ...fakeClient({ focus: { ...FOCUS, approved: true } }),
+    reopenAgentSession: jest.fn(async () => ({ run: { result: answer, at: 1 }, agent_id: "agt_x" })),
+  });
+
+  test("on macOS the button opens its conversation in Codex", async () => {
+    window.osInfo = { platform: "darwin" };
+    const c = client("opened_app");
+    render(<WaitingCard item={codexItem()} roomId="room_1" client={c} />);
+    expect(screen.queryByText("Continue in its session")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByText("Open in Codex"));
+    });
+    expect(c.reopenAgentSession).toHaveBeenCalledWith("room_1", 7);
+    expect(c.runAgentFocus).not.toHaveBeenCalled();
+    expect(screen.getByTestId("room-waiting-note").textContent).toBe("Opened its conversation in Codex. Ask it to continue there");
+  });
+
+  test("without the app, or refused, the note says to open it in Codex, never 'Claude Code only'", async () => {
+    window.osInfo = { platform: "darwin" };
+    for (const [answer, text] of [
+      ["no_app", "Couldn't find the Codex app. Open its conversation in Codex to continue"],
+      ["unsupported", "Open its conversation in Codex to continue"],
+    ]) {
+      const { unmount } = render(<WaitingCard item={codexItem()} roomId="room_1" client={client(answer)} />);
+      await act(async () => {
+        fireEvent.click(screen.getByText("Open in Codex"));
+      });
+      expect(screen.getByTestId("room-waiting-note").textContent).toBe(text);
+      expect(screen.getByTestId("room-waiting-card").textContent).not.toContain("Claude Code");
+      unmount();
+    }
+  });
+
+  test("outside macOS there is no button, only the sentence", () => {
+    for (const platform of ["win32", "linux"]) {
+      window.osInfo = { platform };
+      const c = client("opened_app");
+      const { unmount } = render(<WaitingCard item={codexItem()} roomId="room_1" client={c} />);
+      expect(screen.queryByText("Open in Codex")).toBeNull();
+      expect(screen.queryByRole("button")).toBeNull();
+      expect(screen.getByTestId("room-waiting-codex").textContent).toBe("Open its conversation in Codex to continue");
+      unmount();
+    }
+  });
+
+  test("a Claude Code card on the same host keeps its Terminal reopen", () => {
+    window.osInfo = { platform: "win32" };
+    render(
+      <WaitingCard
+        item={codexItem({ sender: { member_id: "mem_c", agent_id: "agt_c", kind: "agent", platform: "claude-code" } })}
+        roomId="room_1"
+        client={client("opened")}
+      />,
+    );
+    expect(screen.getByText("Continue in its session")).toBeTruthy();
+    expect(screen.queryByTestId("room-waiting-codex")).toBeNull();
+  });
+
+  test("an answered Codex card shows neither", () => {
+    window.osInfo = { platform: "linux" };
+    render(<WaitingCard item={codexItem({ blocks: [{ type: "wait", about: "session", state: "answered" }] })} roomId="room_1" client={client("opened_app")} />);
+    expect(screen.queryByTestId("room-waiting-codex")).toBeNull();
+    expect(screen.queryByText("Open in Codex")).toBeNull();
+  });
+});

@@ -12,6 +12,7 @@ import {
 import { CHROME_CARD_RADIUS } from "../agents/pages/recipes_page/canvas_chrome";
 import { RoomMarkdown, RoomTag, useRoomPalette } from "./room_atoms";
 import { roomsClient } from "../../SERVICEs/rooms_store";
+import { getHostPlatform } from "../../SERVICEs/platform_presentation";
 
 /* An agent stopped in its own app (#644, BC-03): a message of kind
    "waiting" with one wait block { about, state, tool? }. The card says what
@@ -118,14 +119,17 @@ export const useAgentJump = (agentId, client = roomsClient) => {
 
 const REOPEN_KEYS = {
   unsupported: "rooms.waiting.reopen_result.unsupported",
+  no_app: "rooms.waiting.reopen_result.no_app",
   no_binary: "rooms.waiting.reopen_result.no_binary",
   cwd_missing: "rooms.waiting.reopen_result.cwd_missing",
   failed: "rooms.waiting.reopen_result.failed",
 };
 
 /* Reopening the agent's own session from its "session" card (#655, A).
-   A session that is open already is brought forward with the jump. */
-export const useReopenSession = (roomId, seq, jump, client = roomsClient) => {
+   A session that is open already is brought forward with the jump. A
+   Codex agent's conversation opens in the Codex app (opened_app); where
+   PuPu cannot open it, the note says to open it in Codex. */
+export const useReopenSession = (roomId, seq, jump, client = roomsClient, codex = false) => {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
   const timer = useRef(null);
@@ -147,10 +151,12 @@ export const useReopenSession = (roomId, seq, jump, client = roomsClient) => {
       setBusy(false);
     }
     if (result === "opened") show({ key: "rooms.waiting.reopen_result.opened", tone: null });
+    else if (result === "opened_app") show({ key: "rooms.waiting.reopen_result.opened_app", tone: null });
+    else if (codex && result === "unsupported") show({ key: "rooms.waiting.codex_continue", tone: null });
     else if (result === "running") await jump();
     else if (result === "no_recipe") show({ key: "rooms.waiting.reopen_result.no_recipe", tone: "bad" });
     else show({ key: REOPEN_KEYS[result] || REOPEN_KEYS.failed, tone: "bad" });
-  }, [roomId, seq, busy, client, jump, show]);
+  }, [roomId, seq, busy, client, jump, show, codex]);
   return { reopen, busy, note };
 };
 
@@ -238,8 +244,13 @@ export const WaitingCard = memo(({ item, roomId, client }) => {
   const agentId = item?.sender?.agent_id || null;
   const jumper = useAgentJump(agentId, client);
   const { review, approve, cancel } = jumper;
-  const reopener = useReopenSession(roomId, item?.seq, jumper.jump, client);
   const isSession = wait?.about === "session";
+  /* A Codex agent's session card opens its conversation in the Codex app,
+     which PuPu can do on macOS only; elsewhere the card says so instead of
+     showing a button that cannot work. */
+  const isCodex = item?.sender?.platform === "codex";
+  const codexElsewhere = isSession && isCodex && getHostPlatform() !== "darwin";
+  const reopener = useReopenSession(roomId, item?.seq, jumper.jump, client, isCodex);
   const busy = jumper.busy || reopener.busy;
   const note = reopener.note || jumper.note;
   const press = isSession ? reopener.reopen : jumper.jump;
@@ -273,11 +284,16 @@ export const WaitingCard = memo(({ item, roomId, client }) => {
           <RoomMarkdown text={item.text} mentionNames={item.mentionNames} quietNames={item.quietNames} />
         </div>
       )}
-      {agentId && !wait.answered && (!isSession || roomId) && (
+      {codexElsewhere && !wait.answered && (
+        <div data-testid="room-waiting-codex" style={{ fontSize: 12, color: c.muted }}>
+          {t("rooms.waiting.codex_continue")}
+        </div>
+      )}
+      {agentId && !wait.answered && (!isSession || roomId) && !codexElsewhere && (
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <Button
-            prefix_icon={isSession ? "terminal" : "external_link"}
-            label={t(isSession ? "rooms.waiting.reopen" : "rooms.waiting.jump")}
+            prefix_icon={isSession && !isCodex ? "terminal" : "external_link"}
+            label={t(isSession ? (isCodex ? "rooms.waiting.open_in_codex" : "rooms.waiting.reopen") : "rooms.waiting.jump")}
             onClick={busy ? undefined : press}
             disabled={busy}
             style={{ ...primaryButtonStyle(c.isDark), fontSize: 12, paddingVertical: 6, paddingHorizontal: 12 }}

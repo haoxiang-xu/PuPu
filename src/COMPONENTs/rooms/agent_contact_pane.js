@@ -448,7 +448,9 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
       {agent.connected && (
         <Group
           testId="agent-act"
-          footer={t(agent.act_on_owner ? "model_providers.agents.act_on_owner_on" : "model_providers.agents.act_on_owner_off")}
+          footer={t(
+            `model_providers.agents.act_on_owner_${agent.act_on_owner ? "on" : "off"}${agent.platform === "codex" ? "_codex" : ""}`,
+          )}
         >
           <SwitchRow
             key="act-on-owner"

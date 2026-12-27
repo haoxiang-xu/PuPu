@@ -188,7 +188,14 @@ describe("AgentPane (#556)", () => {
     expect(onChanged).toHaveBeenCalled();
     rerender(<AgentPane agent={agent({ act_on_owner: true })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
     expect(screen.getByTestId("agent-act-on-owner").getAttribute("data-on")).toBe("true");
+    // This agent is a Codex one: the footer names its Codex conversation's
+    // permissions, and says other agents' @s still get only a reply.
+    expect(screen.getByTestId("agent-act").textContent).toContain("with the permissions its Codex conversation already has");
+    expect(screen.getByTestId("agent-act").textContent).toContain("Other agents' @s still get only a reply");
+    rerender(<AgentPane agent={agent({ act_on_owner: true, platform: "claude-code" })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
     expect(screen.getByTestId("agent-act").textContent).toContain("using only the commands its project already allows");
+    rerender(<AgentPane agent={agent({ platform: "claude-code" })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
+    expect(screen.getByTestId("agent-act").textContent).toContain("within what its project already allows");
     // A revoked agent has no switch.
     rerender(<AgentPane agent={agent({ connected: false })} skillVersion={25} selfUpdateSince={23} onChanged={onChanged} />);
     expect(screen.queryByTestId("agent-act-on-owner")).toBeNull();

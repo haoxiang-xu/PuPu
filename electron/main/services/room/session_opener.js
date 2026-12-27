@@ -14,6 +14,15 @@
 // (an absolute path PuPu checked) and the binary PuPu found, each
 // single-quoted. The first prompt, which quotes the card, is read from a
 // private file as one argument.
+//
+// A Codex agent (#655, #484): its conversation lives in the Codex desktop
+// app, which holds the thread while it is loaded, so a Terminal resume
+// would be refused. The press opens that conversation in the app instead
+// (`open -a <app> codex://threads/<id>`, the app's own route to a local
+// conversation); the owner continues there, with the conversation's own
+// permissions. The URL holds only the thread UUID; the card's words stay
+// in the room. Outside macOS, or without the app, the card says to open
+// the conversation in Codex.
 
 "use strict";
 
@@ -23,6 +32,10 @@ const childProcess = require("child_process");
 
 const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CARD_CHARS = 1200;
+/* The Codex CLI inside a desktop app bundle: bin/codex, or the binary it
+   links to. Anything else (a standalone CLI) has no app to show it in. */
+const CODEX_APP_BINARY =
+  /^(.*\/(?:ChatGPT|Codex)\.app)\/Contents\/Resources\/codex-cli\/(?:bin\/codex|CodexCLI\.app\/Contents\/MacOS\/codex)$/;
 
 /* One shell word, whatever it holds. */
 const shellQuote = (value) => `'${String(value).replace(/'/g, "'\\''")}'`;
@@ -47,6 +60,7 @@ const reopenPrompt = (card, clientPath) =>
 const createSessionOpener = ({
   dir,
   findClaude,
+  findCodex = () => null,
   sessionRunning = () => null,
   referenceClientPath,
   fs = nodeFs,
@@ -65,12 +79,49 @@ const createSessionOpener = ({
     fs.renameSync(tmp, file);
   };
 
+  /* The desktop app whose bundled CLI PuPu found, or null. */
+  const codexApp = () => {
+    try {
+      const binary = findCodex();
+      if (typeof binary !== "string" || !binary) return null;
+      const match = CODEX_APP_BINARY.exec(fs.realpathSync(binary));
+      if (!match || !fs.statSync(match[1]).isDirectory()) return null;
+      return match[1];
+    } catch (_error) {
+      return null;
+    }
+  };
+
+  /* A Codex thread: shown in the app that holds it. */
+  const openCodex = (recipe, done) => {
+    if (!SESSION_ID.test(recipe.session_id || "") || platform !== "darwin") {
+      done("unsupported");
+      return;
+    }
+    const app = codexApp();
+    if (!app) {
+      done("no_app");
+      return;
+    }
+    try {
+      execFile("/usr/bin/open", ["-a", app, `codex://threads/${recipe.session_id}`], { timeout: 10 * 1000 }, (error) =>
+        done(error ? "failed" : "opened_app"),
+      );
+    } catch (_error) {
+      done("failed");
+    }
+  };
+
   /* Opens the session of `recipe` for `card`. Resolves { result } where
-     result is opened | running | unsupported | no_binary | cwd_missing |
-     failed. Never rejects. */
+     result is opened | opened_app | running | unsupported | no_app |
+     no_binary | cwd_missing | failed. Never rejects. */
   const open = (recipe, card) =>
     new Promise((resolve) => {
       const done = (result, extra = {}) => resolve({ result, at: now(), ...extra });
+      if (recipe && recipe.kind === "codex") {
+        openCodex(recipe, done);
+        return;
+      }
       if (!recipe || recipe.kind !== "claude-code" || !SESSION_ID.test(recipe.session_id || "")) {
         done("unsupported");
         return;

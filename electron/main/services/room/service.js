@@ -8,7 +8,7 @@
 
 const { createRoomStore } = require("./store");
 const { createAgentBridgeServer, BASE_PATH } = require("./bridge_server");
-const { createWakeService, findClaudeBinary, claudeSessionRunning } = require("./wake_service");
+const { createWakeService, findClaudeBinary, findCodexBinary, claudeSessionRunning } = require("./wake_service");
 const { createFocusService } = require("./focus_service");
 const { createSessionOpener } = require("./session_opener");
 const { SKILL_VERSION, SKILL_SELF_UPDATE_SINCE, WAKE_RULES } = require("./agent_skill");
@@ -72,12 +72,14 @@ const createRoomService = ({
 
   /* Reopens an agent's own session from its "session" card (#655, A).
      Made on first use. It finds claude and live sessions the way the
-     wake does, so tests that fake one fake both. */
+     wake does, so tests that fake one fake both; a Codex card opens its
+     conversation in the Codex app that bundles the CLI the wake runs. */
   const sessionOpener = () => {
     if (!opener) {
       opener = createSessionOpener({
         dir: path.join(app.getPath("userData"), DISCOVERY_DIR, "reopen"),
         findClaude: wakeDeps?.findClaude || (() => findClaudeBinary()),
+        findCodex: wakeDeps?.findCodex || (() => findCodexBinary()),
         sessionRunning: wakeDeps?.sessionRunning || ((id) => claudeSessionRunning(id)),
         referenceClientPath,
         ...(openerDeps || {}),
