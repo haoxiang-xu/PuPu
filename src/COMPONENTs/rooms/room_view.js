@@ -31,6 +31,7 @@ import InlineThread, {
   createThreadRootsOff,
   THREAD_MOTION_MS,
   RootToggle,
+  ThreadHead,
   ThreadReplyButton,
   useThreadDocked,
   useThreadRootOff,
@@ -309,12 +310,10 @@ const EditedMark = ({ at }) => {
 
 /* A root's thread, in place under it (#484). `thread` is the room's view of
    it: open or not, its replies, and its field. */
-const RowThread = ({ item, thread, reacting, railTop, lit = false }) => {
-  const rootOff = useThreadRootOff(reacting?.threadRootsOff, thread?.open ? item.seq : null);
-  return thread && reacting?.onToggleThread ? (
+const RowThread = ({ item, thread, reacting, railTop, lit = false }) =>
+  thread && reacting?.onToggleThread ? (
     <InlineThread
       root={item}
-      rootOff={rootOff}
       dock={reacting.threadDock}
       rootSeq={item.seq}
       replies={thread.replies}
@@ -330,7 +329,18 @@ const RowThread = ({ item, thread, reacting, railTop, lit = false }) => {
       lit={lit}
     />
   ) : null;
-};
+
+/* An open thread's root holds at the top as one line once it gets there
+   (#484): first in the root's row, so it holds from the root's own top. */
+const RowThreadHead = ({ item, thread, reacting }) =>
+  thread?.open && reacting?.onToggleThread && reacting.threadDock ? (
+    <ThreadHead
+      root={item}
+      count={thread.replies.length}
+      dock={reacting.threadDock}
+      onCollapse={(node) => reacting.onToggleThread(item.seq, node)}
+    />
+  ) : null;
 
 const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
@@ -375,6 +385,7 @@ const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen,
         ...rowVisibility(thread, reacting),
       }}
     >
+      <RowThreadHead item={item} thread={thread} reacting={reacting} />
       {/* The whole line is the hover area; the bubble keeps its own width,
           whatever the time and read line under it says. Its thread is not:
           a reply there has a menu of its own (#484). */}
@@ -506,6 +517,7 @@ const MemberMessage = memo(({ item, reacting, reactions, poll, pickerOpen, threa
   useWatchThreadRoot(reacting?.threadRootsOff, item.seq, hoverRef, Boolean(thread?.open));
   return (
     <div data-testid="room-message" data-message-id={item.key} data-seq={item.seq ?? undefined} style={{ position: "relative", marginTop: item.grouped ? -12 : 0, ...rowVisibility(thread, reacting) }}>
+      <RowThreadHead item={item} thread={thread} reacting={reacting} />
       {/* The message is the hover area, not its thread: a reply there has
           a menu of its own, shown beside the root's (#484). */}
       <div ref={hoverRef} data-testid="room-message-hover" {...slot.rowProps} style={{ position: "relative" }}>
@@ -609,6 +621,8 @@ const RoomComposer = ({
   /* The room's own composer: the active threads' action and panel (#484). */
   extraAction = null,
   extraPanel = null,
+  /* Under the capsule, in its note line's place (#484). */
+  footer = null,
 }) => {
   const { t } = useTranslation();
   /* Each room, and each thread in it, keeps its own draft (#600): another
@@ -910,18 +924,20 @@ const RoomComposer = ({
         mentionItems={mentionItems}
         singleLine
         compact={compact}
-        reserveDisclaimerLine={!compact}
+        reserveDisclaimerLine={!compact && !footer}
         fluentEmoji
         extraAction={extraAction}
         extraPanel={extraPanel}
       />
+      {footer}
     </div>
   );
 };
 
-/* Over the composer while it writes to a thread (#484): to which, and the
-   way back to the room's latest message (where it writes to the room). As
-   wide as the composer's text, where its quotes sit. */
+/* Under the composer while it writes to a thread (#484), in its note
+   line's place: to which, and a way down to the thread's latest reply. As
+   wide as the composer's text. On the composer's solid band, so it reads
+   over whatever scrolls behind. */
 const ComposerThreadLine = ({ root, onToLatest }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -931,8 +947,9 @@ const ComposerThreadLine = ({ root, onToLatest }) => {
       data-testid="room-composer-thread-line"
       style={{
         maxWidth: 780,
-        margin: "0 auto",
-        padding: "0 48px 6px",
+        height: 22,
+        margin: "6px auto 0",
+        padding: "0 48px",
         boxSizing: "border-box",
         display: "flex",
         alignItems: "center",
@@ -2211,6 +2228,22 @@ const RoomView = ({ room, active }) => {
     return registerThreadField(composerTarget, { quotesRef: targetQuotesRef, setQuotes: setTargetQuotes, boxRef: composerRef });
   }, [composerTarget, registerThreadField, setTargetQuotes]);
   const composerRoot = composerTarget == null ? null : items.find((i) => i.seq === composerTarget) || null;
+  /* "To last message": the thread's latest reply, just over the composer.
+     The thread's field stays under it, so the composer still writes to
+     the thread, ready for the answer. */
+  const toThreadLatest = (rootSeq) => {
+    const host = scrollRef.current;
+    const row = host?.querySelector(
+      `[data-testid="room-thread-inline"][data-thread-root="${rootSeq}"] [data-testid="room-thread-inline-reply-row"]`,
+    );
+    if (!host || !row) return;
+    cancelSettle();
+    stickRef.current = false;
+    const composerTop = host.getBoundingClientRect().bottom - composerHeightRef.current;
+    // The reply before the field ends a row gap (14) above it.
+    const delta = row.getBoundingClientRect().top - 14 - (composerTop - 12);
+    host.scrollBy({ top: delta, behavior: reducedMotion ? "auto" : "smooth" });
+  };
   const onComposerFocus = (e) => {
     if (e.target.tagName === "TEXTAREA") setHeldTarget(composerTargetRef.current);
   };
@@ -2438,18 +2471,12 @@ const RoomView = ({ room, active }) => {
             position: "absolute",
             inset: 0,
             pointerEvents: "none",
-            /* Solid under the thread line too, when it shows. */
             background: `linear-gradient(to top, var(--pupu-background, ${
               c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"
-            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) ${
-              composerRoot ? 76 : 44
-            }px, transparent 100%)`,
+            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) 44px, transparent 100%)`,
           }}
         />
         <div data-testid="room-composer-band" data-thread-target={composerTarget ?? undefined} style={{ position: "relative" }}>
-          {composerRoot && (
-            <ComposerThreadLine root={composerRoot} onToLatest={backToBottom} />
-          )}
           {feed.error && (
             <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}>
               {t("rooms.error.load")} {feed.error.message || ""}
@@ -2478,6 +2505,11 @@ const RoomView = ({ room, active }) => {
             notice={quoteNoticeAt === composerTarget ? quoteNotice : ""}
             placeholder={composerTarget == null ? null : t("rooms.thread.placeholder")}
             threadRoot={composerTarget}
+            footer={
+              composerRoot ? (
+                <ComposerThreadLine root={composerRoot} onToLatest={() => toThreadLatest(composerRoot.seq)} />
+              ) : null
+            }
             extraAction={composerThreads.action}
             extraPanel={composerThreads.panel}
           />

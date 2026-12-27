@@ -3130,7 +3130,7 @@
       "collapse": "접기",
       "expand": "펼치기",
       "replying": "스레드에 답장 중",
-      "to_latest": "최신 메시지로",
+      "to_latest": "마지막 답장으로",
       "now": "방금",
       "min_ago": "{count}분 전",
       "go": "열기",

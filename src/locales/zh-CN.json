@@ -3130,7 +3130,7 @@
       "collapse": "收起",
       "expand": "展开",
       "replying": "回复到话题",
-      "to_latest": "到最新消息",
+      "to_latest": "到最后一条回复",
       "now": "刚刚",
       "min_ago": "{count} 分钟前",
       "go": "去处理",

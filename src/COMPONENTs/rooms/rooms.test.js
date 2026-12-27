@@ -721,7 +721,7 @@ describe("room threads (#484 BC-013)", () => {
       await mountRoom(log);
       fireEvent.click(await screen.findByTestId("room-thread-inline-fold"));
       const thread = threadOf(2);
-      const head = within(thread).getByTestId("room-thread-sticky-head");
+      const head = screen.getAllByTestId("room-thread-sticky-head")[0];
       const row = within(thread).getByTestId("room-thread-inline-reply-row");
       const end = within(thread).getByTestId("room-thread-inline-end");
       const band = screen.getByTestId("room-composer-band");
@@ -737,14 +737,19 @@ describe("room threads (#484 BC-013)", () => {
       expect(band.getAttribute("data-thread-target")).toBeNull();
       fireEvent.change(composer(), { target: { value: "for the room" } });
 
-      // The root goes up while the thread runs past the composer.
-      under(row, end);
+      // The root reaches the top of the view (24 under the transcript's
+      // top) while the thread runs past the composer.
       const rootRow = screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
-      const [watch] = observers.filter((o) => o.node === rootRow.querySelector('[data-testid="room-message-hover"]'));
-      act(() => {
-        watch.cb([{ isIntersecting: false, boundingClientRect: { bottom: 20 }, rootBounds: { top: 38 } }]);
-      });
-      // The root, one line, at the top: who, what, how many.
+      place(rootRow, { top: 30, bottom: 1000 });
+      under(row, end);
+      reread();
+      await settle();
+      expect(head.getAttribute("data-shown")).toBe("false");
+      expect(band.getAttribute("data-thread-target")).toBeNull();
+      place(rootRow, { top: 24, bottom: 1000 });
+      reread();
+      await settle();
+      // There it holds, as one line: who, what, how many.
       expect(head.getAttribute("data-shown")).toBe("true");
       expect(head.textContent).toContain("Codex");
       expect(head.textContent).toContain("Review done");
@@ -756,6 +761,13 @@ describe("room threads (#484 BC-013)", () => {
       expect(line.textContent).toContain("Replying in thread");
       expect(line.textContent).toContain("Review done");
       expect(within(line).getByTestId("room-composer-to-latest").textContent).toContain("To last message");
+      // "To last message" brings the thread's latest reply down to just
+      // over the composer (the field 800, the composer's top 740), its
+      // field still under it: the composer still writes to the thread.
+      host.scrollBy = jest.fn();
+      fireEvent.click(within(line).getByTestId("room-composer-to-latest"));
+      expect(host.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 800 - 14 - (740 - 12) }));
+      expect(band.getAttribute("data-thread-target")).toBe("2");
       expect(composer().value).toBe("");
       expect(composer().getAttribute("placeholder")).toContain("Reply in thread");
       // The field at the thread's end steps aside: one field per thread.
@@ -787,12 +799,16 @@ describe("room threads (#484 BC-013)", () => {
       place(end, { top: 112, bottom: 112 });
       reread();
       await settle();
-      expect(within(head).getByTestId("room-thread-sticky-push").style.transform).toBe("translateY(-28px)");
+      expect(within(head).getByTestId("room-thread-sticky-push").style.transform).toBe("translateY(-22px)");
 
       // Text being typed to the thread keeps its addressee while it scrolls.
+      act(() => {
+        document.activeElement?.blur?.();
+      });
       under(row, end);
       reread();
       await settle();
+      expect(band.getAttribute("data-thread-target")).toBe("2");
       act(() => {
         composer().focus();
       });
