@@ -27,10 +27,12 @@ import {
 } from "./room_atoms";
 import { buildThread, buildTranscript, mentionsInText, threadReplyStates } from "./room_transcript";
 import InlineThread, {
+  createThreadDock,
   createThreadRootsOff,
   THREAD_MOTION_MS,
   RootToggle,
   ThreadReplyButton,
+  useThreadInputDocked,
   useThreadRootOff,
   useWatchThreadRoot,
   waitsOnOwner,
@@ -307,9 +309,13 @@ const EditedMark = ({ at }) => {
 
 /* A root's thread, in place under it (#484). `thread` is the room's view of
    it: open or not, its replies, and its field. */
-const RowThread = ({ item, thread, reacting, railTop, lit = false }) =>
-  thread && reacting?.onToggleThread ? (
+const RowThread = ({ item, thread, reacting, railTop, lit = false }) => {
+  const rootOff = useThreadRootOff(reacting?.threadRootsOff, thread?.open ? item.seq : null);
+  return thread && reacting?.onToggleThread ? (
     <InlineThread
+      root={item}
+      rootOff={rootOff}
+      dock={reacting.threadDock}
       rootSeq={item.seq}
       replies={thread.replies}
       membersById={reacting.membersById}
@@ -324,6 +330,7 @@ const RowThread = ({ item, thread, reacting, railTop, lit = false }) =>
       lit={lit}
     />
   ) : null;
+};
 
 const OwnerMessage = memo(({ item, membersById, reacting, reactions, pickerOpen, thread = null }) => {
   const c = useRoomPalette();
@@ -2073,6 +2080,10 @@ const RoomView = ({ room, active }) => {
     return { start, end: end === undefined || end < start ? railMessages.length - 1 : end };
   }, [readLanding, room?.room_id, railIndexByKey, railMessages.length]);
   const [threadRootsOff] = useState(createThreadRootsOff);
+  /* A long open thread's field docks where the composer is (#484): the
+     composer steps aside meanwhile. */
+  const [threadDock] = useState(createThreadDock);
+  const threadDocked = useThreadInputDocked(threadDock);
   const reacting = useMemo(
     () =>
       ownerId
@@ -2080,6 +2091,7 @@ const RoomView = ({ room, active }) => {
             ownerId,
             roomId: room?.room_id || null,
             threadRootsOff,
+            threadDock,
             membersById,
             onReact,
             onOpenPicker,
@@ -2091,7 +2103,7 @@ const RoomView = ({ room, active }) => {
             onClosePoll: feed.closePoll,
           }
         : null,
-    [ownerId, room?.room_id, threadRootsOff, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
+    [ownerId, room?.room_id, threadRootsOff, threadDock, membersById, onReact, onOpenPicker, onQuote, onJump, onOpenThread, onToggleThread, feed.vote, feed.closePoll],
   );
   /* Each open thread has a field of its own, with its own quotes: quoting
      an agent in a thread answers it there and wakes it (#484). A field
@@ -2271,6 +2283,7 @@ const RoomView = ({ room, active }) => {
             /* Room under the last message for its reactions and their
                add action, clear of the composer. */
             padding: `48px ${RIGHT_PADDING} ${composerHeight + 48}px ${SIDE_PADDING}px`,
+            "--room-bottom-pad": `${composerHeight + 48}px`,
           }}
         >
           <div
@@ -2314,7 +2327,11 @@ const RoomView = ({ room, active }) => {
           fades out across its band. */}
       <div
         ref={composerRef}
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED, pointerEvents: threadDocked ? "none" : undefined }}
+        onFocus={() => threadDock.hold(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) threadDock.hold(false);
+        }}
       >
         <div
           aria-hidden
@@ -2322,12 +2339,26 @@ const RoomView = ({ room, active }) => {
             position: "absolute",
             inset: 0,
             pointerEvents: "none",
+            opacity: threadDocked ? 0 : 1,
+            transition: "opacity 160ms ease",
             background: `linear-gradient(to top, var(--pupu-background, ${
               c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"
             }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) 44px, transparent 100%)`,
           }}
         />
-        <div style={{ position: "relative" }}>
+        <div
+          data-testid="room-composer-band"
+          data-thread-docked={threadDocked ? "true" : undefined}
+          aria-hidden={threadDocked || undefined}
+          inert={threadDocked ? true : undefined}
+          style={{
+            position: "relative",
+            opacity: threadDocked ? 0 : 1,
+            transform: threadDocked ? "translateY(10px)" : "none",
+            pointerEvents: threadDocked ? "none" : undefined,
+            transition: "opacity 160ms ease, transform 200ms cubic-bezier(0.2, 0, 0, 1)",
+          }}
+        >
           {feed.error && (
             <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}>
               {t("rooms.error.load")} {feed.error.message || ""}

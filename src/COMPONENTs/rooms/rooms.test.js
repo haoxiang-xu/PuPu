@@ -683,6 +683,118 @@ describe("room threads (#484 BC-013)", () => {
     }
   });
 
+  test("a long open thread: once its root goes up, the root rides on top and the thread's field docks where the room's composer is", async () => {
+    const observers = [];
+    const realObserver = window.IntersectionObserver;
+    window.IntersectionObserver = class {
+      constructor(cb) {
+        this.cb = cb;
+        observers.push(this);
+      }
+      observe(node) {
+        this.node = node;
+      }
+      disconnect() {}
+    };
+    /* jsdom lays nothing out: the thread's field and its end say where
+       they are, as a long thread scrolled through its middle would. */
+    const place = (node, rect) => {
+      node.getBoundingClientRect = () => ({ left: 0, right: 600, width: 600, height: rect.bottom - rect.top, ...rect });
+    };
+    /* The thread reads where it is on scroll and on resize; a resize here,
+       so the app's tooltips (which a scroll puts to sleep) stay as they are
+       for the tests after this one. */
+    const reread = () => fireEvent(window, new Event("resize"));
+    const settle = () => act(async () => {
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    try {
+      await mountRoom(log);
+      fireEvent.click(await screen.findByTestId("room-thread-inline-fold"));
+      const thread = threadOf(2);
+      const head = within(thread).getByTestId("room-thread-sticky-head");
+      const row = within(thread).getByTestId("room-thread-inline-reply-row");
+      const end = within(thread).getByTestId("room-thread-inline-end");
+      const band = screen.getByTestId("room-composer-band");
+      const host = screen.getByTestId("room-transcript");
+      host.scrollBy = jest.fn();
+      // The root is in view: nothing rides along, the room's composer is there.
+      expect(head.getAttribute("data-shown")).toBe("false");
+      expect(row.style.position).not.toBe("sticky");
+      expect(band.getAttribute("data-thread-docked")).toBeNull();
+
+      // The root goes up while the thread runs past the foot of the view.
+      place(row, { top: 800, bottom: 848 });
+      place(end, { top: 1400, bottom: 1400 });
+      const rootRow = screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
+      const [watch] = observers.filter((o) => o.node === rootRow.querySelector('[data-testid="room-message-hover"]'));
+      act(() => {
+        watch.cb([{ isIntersecting: false, boundingClientRect: { bottom: 20 }, rootBounds: { top: 38 } }]);
+      });
+      // The root, one line, at the top: who, what, how many.
+      expect(head.getAttribute("data-shown")).toBe("true");
+      expect(head.textContent).toContain("Codex");
+      expect(head.textContent).toContain("Review done");
+      expect(head.textContent).toContain("2 replies");
+      // The field docks at the foot, says where it sends; the room's
+      // composer steps aside and takes no focus meanwhile.
+      expect(row.style.position).toBe("sticky");
+      expect(row.getAttribute("data-docked")).toBe("true");
+      expect(within(row).getByTestId("room-thread-docked-label").textContent).toContain("Replying in thread");
+      expect(band.getAttribute("data-thread-docked")).toBe("true");
+      expect(band.hasAttribute("inert")).toBe(true);
+      expect(within(row).getByTestId("room-thread-inline-collapse-end").style.visibility).toBe("hidden");
+
+      // "Message the room" scrolls to the thread's end, clear of the composer.
+      fireEvent.click(within(row).getByTestId("room-thread-docked-exit"));
+      expect(host.scrollBy).toHaveBeenCalledTimes(1);
+      expect(host.scrollBy.mock.calls[0][0].top).toBeGreaterThan(0);
+
+      // The thread's end comes up: the field is back in its place, and so
+      // is the room's composer.
+      place(row, { top: 500, bottom: 548 });
+      place(end, { top: 562, bottom: 562 });
+      reread();
+      await settle();
+      expect(row.getAttribute("data-docked")).toBe("false");
+      expect(within(row).queryByTestId("room-thread-docked-label")).toBeNull();
+      expect(band.getAttribute("data-thread-docked")).toBeNull();
+      expect(head.getAttribute("data-shown")).toBe("true");
+      // Further up, the field pushes the head out with it.
+      place(row, { top: 50, bottom: 98 });
+      place(end, { top: 112, bottom: 112 });
+      reread();
+      await settle();
+      expect(within(head).getByTestId("room-thread-sticky-push").style.transform).toBe("translateY(-28px)");
+
+      // While the room's composer has the focus, no thread docks over it.
+      const roomComposer = band.querySelector('[data-testid="room-composer"] textarea');
+      place(row, { top: 800, bottom: 848 });
+      place(end, { top: 1400, bottom: 1400 });
+      act(() => {
+        roomComposer.focus();
+      });
+      reread();
+      await settle();
+      expect(row.style.position).not.toBe("sticky");
+      expect(row.getAttribute("data-docked")).toBe("false");
+      expect(band.getAttribute("data-thread-docked")).toBeNull();
+      act(() => {
+        roomComposer.blur();
+      });
+      await settle();
+      expect(row.getAttribute("data-docked")).toBe("true");
+
+      // The head folds the thread; folded, nothing docks.
+      fireEvent.click(within(head).getByTestId("room-thread-sticky-collapse"));
+      expect(threadOf(2).getAttribute("data-open")).toBe("false");
+      await settle();
+      expect(screen.getByTestId("room-composer-band").getAttribute("data-thread-docked")).toBeNull();
+    } finally {
+      window.IntersectionObserver = realObserver;
+    }
+  });
+
   test("“Reply in thread” on a message with no replies opens just its field", async () => {
     await mountRoom(log);
     await screen.findByText("merge it");

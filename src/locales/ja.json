@@ -3129,6 +3129,8 @@
       "waiting": "があなたを待っています",
       "collapse": "折りたたむ",
       "expand": "展開",
+      "replying": "スレッドに返信中",
+      "to_room": "チャットルームに送る",
       "now": "たった今",
       "min_ago": "{count}分前",
       "go": "開く",

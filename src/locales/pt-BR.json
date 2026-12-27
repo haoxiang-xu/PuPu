@@ -3129,6 +3129,8 @@
       "waiting": "está esperando você",
       "collapse": "Recolher",
       "expand": "Expandir",
+      "replying": "Respondendo no tópico",
+      "to_room": "Escrever para a sala",
       "now": "agora",
       "min_ago": "há {count} min",
       "go": "Abrir",

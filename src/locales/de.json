@@ -3129,6 +3129,8 @@
       "waiting": "wartet auf dich",
       "collapse": "Einklappen",
       "expand": "Ausklappen",
+      "replying": "Antwort im Thread",
+      "to_room": "Nachricht an den Chatraum",
       "now": "jetzt",
       "min_ago": "vor {count} Min.",
       "go": "Öffnen",

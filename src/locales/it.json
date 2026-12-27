@@ -3129,6 +3129,8 @@
       "waiting": "ti sta aspettando",
       "collapse": "Comprimi",
       "expand": "Espandi",
+      "replying": "Risposta nel thread",
+      "to_room": "Scrivi nella chat room",
       "now": "ora",
       "min_ago": "{count} min fa",
       "go": "Apri",

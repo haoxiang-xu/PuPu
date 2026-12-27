@@ -3129,6 +3129,8 @@
       "waiting": "is waiting on you",
       "collapse": "Collapse",
       "expand": "Expand",
+      "replying": "Replying in thread",
+      "to_room": "Message the room",
       "now": "now",
       "min_ago": "{count}m ago",
       "go": "Open",
