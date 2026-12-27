@@ -764,20 +764,17 @@ describe("room threads (#484 BC-013)", () => {
       expect(head.textContent).toContain("Codex");
       expect(head.textContent).toContain("Review done");
       expect(head.textContent).toContain("2 replies");
+      // One control: the whole line folds the thread.
+      expect(head.querySelectorAll("button")).toHaveLength(1);
+      expect(within(head).getByTestId("room-thread-sticky-collapse").textContent).toContain("Review done");
       // The room's own composer now writes to the thread, and says so; the
       // room's draft waits, the thread's own is shown.
       expect(band.getAttribute("data-thread-target")).toBe("2");
       const line = within(band).getByTestId("room-composer-thread-line");
       expect(line.textContent).toContain("Replying in thread");
       expect(line.textContent).toContain("Review done");
-      expect(within(line).getByTestId("room-composer-to-latest").textContent).toContain("To last message");
-      // "To last message" brings the thread's latest reply down to just
-      // over the composer (the field 800, the composer's top 740), its
-      // field still under it: the composer still writes to the thread.
-      host.scrollBy = jest.fn();
-      fireEvent.click(within(line).getByTestId("room-composer-to-latest"));
-      expect(host.scrollBy).toHaveBeenCalledWith(expect.objectContaining({ top: 800 - 14 - (740 - 12) }));
-      expect(band.getAttribute("data-thread-target")).toBe("2");
+      // Just which thread: no button on that line.
+      expect(line.querySelector("button")).toBeNull();
       expect(composer().value).toBe("");
       expect(composer().getAttribute("placeholder")).toContain("Reply in thread");
       // The field at the thread's end steps aside: one field per thread.

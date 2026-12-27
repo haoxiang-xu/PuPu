@@ -623,13 +623,6 @@ export const ThreadHead = ({ root, count, dock, onCollapse }) => {
     return () => dock.setHead(seq, null);
   }, [dock, seq]);
   if (!root) return null;
-  const toRoot = (e) => {
-    const host = scrollHostOf(e.currentTarget);
-    const row = e.currentTarget.closest("[data-seq]");
-    if (!host || !row) return;
-    const delta = row.getBoundingClientRect().top - host.getBoundingClientRect().top - TRANSCRIPT_PAD_TOP;
-    host.scrollBy({ top: delta, behavior: "auto" });
-  };
   return (
     <div
       data-testid="room-thread-sticky-head"
@@ -659,64 +652,44 @@ export const ThreadHead = ({ root, count, dock, onCollapse }) => {
             pointerEvents: "none",
           }}
         />
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 10, height: HEAD_H }}>
-          <button
-            type="button"
-            data-testid="room-thread-sticky-root"
-            onClick={toRoot}
-            onMouseEnter={() => setHot(true)}
-            onMouseLeave={() => setHot(false)}
-            style={{
-              flex: 1,
-              minWidth: 0,
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              height: HEAD_H,
-              padding: "0 10px 0 0",
-              border: "none",
-              borderRadius: CONTROL_RADIUS,
-              background: hot ? c.bubble : "transparent",
-              color: c.text,
-              fontFamily: c.font,
-              fontSize: 13,
-              textAlign: "left",
-              cursor: "pointer",
-            }}
-          >
-            <RoomAvatar member={root.sender} size={30} dot={false} />
-            <span style={{ fontWeight: 500, flexShrink: 0 }}>{root.isOwner ? t("rooms.quote.you") : root.senderName}</span>
-            <span style={{ flex: 1, minWidth: 0, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              <RoomRichText text={firstLine(root.text)} mentionNames={root.mentionNames || []} quietNames={root.quietNames || []} />
-            </span>
-            <span style={{ color: c.accent, fontSize: 12.5, fontWeight: 500, flexShrink: 0 }}>{replyCount(t, count)}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="room-thread-sticky-collapse"
-            onClick={(e) => onCollapse(e.currentTarget)}
-            onMouseEnter={(e) => (e.currentTarget.style.background = c.bubble)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-            style={{
-              height: 28,
-              flexShrink: 0,
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 5,
-              padding: "0 8px",
-              border: "none",
-              borderRadius: CONTROL_RADIUS,
-              background: "transparent",
-              color: c.muted,
-              fontFamily: c.font,
-              fontSize: 12.5,
-              cursor: "pointer",
-            }}
-          >
+        {/* One control (#484): the root, as one line, folds its thread;
+            the fold lands the root at the top, which is where pressing
+            the root would have gone anyway. */}
+        <button
+          type="button"
+          data-testid="room-thread-sticky-collapse"
+          onClick={(e) => onCollapse(e.currentTarget)}
+          onMouseEnter={() => setHot(true)}
+          onMouseLeave={() => setHot(false)}
+          style={{
+            position: "relative",
+            width: "100%",
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            height: HEAD_H,
+            padding: "0 8px 0 0",
+            border: "none",
+            borderRadius: CONTROL_RADIUS,
+            background: hot ? c.bubble : "transparent",
+            color: c.text,
+            fontFamily: c.font,
+            fontSize: 13,
+            textAlign: "left",
+            cursor: "pointer",
+          }}
+        >
+          <RoomAvatar member={root.sender} size={30} dot={false} />
+          <span style={{ fontWeight: 500, flexShrink: 0 }}>{root.isOwner ? t("rooms.quote.you") : root.senderName}</span>
+          <span style={{ flex: 1, minWidth: 0, color: c.muted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            <RoomRichText text={firstLine(root.text)} mentionNames={root.mentionNames || []} quietNames={root.quietNames || []} />
+          </span>
+          <span style={{ color: c.accent, fontSize: 12.5, fontWeight: 500, flexShrink: 0 }}>{replyCount(t, count)}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 5, marginLeft: 6, flexShrink: 0, color: hot ? c.text : c.muted, fontSize: 12.5 }}>
             {t("rooms.thread_inline.collapse")}
-            <Icon src="arrow_up" style={{ width: 12, height: 12 }} color={c.muted} />
-          </button>
-        </div>
+            <Icon src="arrow_up" style={{ width: 12, height: 12 }} color={hot ? c.text : c.muted} />
+          </span>
+        </button>
       </div>
     </div>
   );

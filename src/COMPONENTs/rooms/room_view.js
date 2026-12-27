@@ -947,11 +947,11 @@ const RoomComposer = ({
 };
 
 /* Under the composer while it writes to a thread (#484), in its note
-   line's place: to which, and a way down to the thread's latest reply. As
+   line's place: to which thread. As
    wide as the composer's text. On the composer's solid band, so it reads
    over whatever scrolls behind. Close under the field, in the room the
    input already keeps under it (see RoomComposer). */
-const ComposerThreadLine = ({ root, onToLatest }) => {
+const ComposerThreadLine = ({ root }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
   const firstLine = String(root.text || "").split("\n")[0].trim();
@@ -978,32 +978,6 @@ const ComposerThreadLine = ({ root, onToLatest }) => {
       <span style={{ flexShrink: 0 }}>·</span>
       <span style={{ color: c.text, flexShrink: 0 }}>{root.isOwner ? t("rooms.quote.you") : root.senderName}</span>
       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{firstLine}</span>
-      <span style={{ flex: 1 }} />
-      <button
-        type="button"
-        data-testid="room-composer-to-latest"
-        onClick={onToLatest}
-        onMouseEnter={(e) => (e.currentTarget.style.background = c.bubble)}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 4,
-          height: 22,
-          padding: "0 6px",
-          flexShrink: 0,
-          border: "none",
-          borderRadius: CONTROL_RADIUS,
-          background: "transparent",
-          color: c.muted,
-          fontFamily: c.font,
-          fontSize: 12,
-          cursor: "pointer",
-        }}
-      >
-        {t("rooms.thread_inline.to_latest")}
-        <Icon src="arrow_down" style={{ width: 11, height: 11 }} color={c.muted} />
-      </button>
     </div>
   );
 };
@@ -2335,22 +2309,6 @@ const RoomView = ({ room, active }) => {
     return registerThreadField(composerTarget, { quotesRef: targetQuotesRef, setQuotes: setTargetQuotes, boxRef: composerRef });
   }, [composerTarget, registerThreadField, setTargetQuotes]);
   const composerRoot = composerTarget == null ? null : items.find((i) => i.seq === composerTarget) || null;
-  /* "To last message": the thread's latest reply, just over the composer.
-     The thread's field stays under it, so the composer still writes to
-     the thread, ready for the answer. */
-  const toThreadLatest = (rootSeq) => {
-    const host = scrollRef.current;
-    const row = host?.querySelector(
-      `[data-testid="room-thread-inline"][data-thread-root="${rootSeq}"] [data-testid="room-thread-inline-reply-row"]`,
-    );
-    if (!host || !row) return;
-    cancelSettle();
-    stickRef.current = false;
-    const composerTop = host.getBoundingClientRect().bottom - composerHeightRef.current;
-    // The reply before the field ends a row gap (14) above it.
-    const delta = row.getBoundingClientRect().top - 14 - (composerTop - 12);
-    host.scrollBy({ top: delta, behavior: reducedMotion ? "auto" : "smooth" });
-  };
   const onComposerFocus = (e) => {
     if (e.target.tagName === "TEXTAREA") setHeldTarget(composerTargetRef.current);
   };
@@ -2615,7 +2573,7 @@ const RoomView = ({ room, active }) => {
             threadRoot={composerTarget}
             footer={
               composerRoot ? (
-                <ComposerThreadLine root={composerRoot} onToLatest={() => toThreadLatest(composerRoot.seq)} />
+                <ComposerThreadLine root={composerRoot} />
               ) : null
             }
             extraAction={composerThreads.action}
