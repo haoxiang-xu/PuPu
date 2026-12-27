@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
 import useReducedMotion from "../../BUILTIN_COMPONENTs/mini_react/use_reduced_motion";
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
@@ -400,7 +400,7 @@ const useThreadMotion = (open) => {
       return target ? target.getBoundingClientRect().height : 0;
     };
     let raf = 0;
-    const finish = () => {
+    const finish = (fromFrame = false) => {
       cancelAnimationFrame(raf);
       el.style.height = "";
       el.style.overflow = "";
@@ -410,8 +410,15 @@ const useThreadMotion = (open) => {
       }
       delete el.dataset.moving;
       delete el.dataset.foldCut;
+      delete el.dataset.foldHold;
       if (stop.current === finish) stop.current = null;
-      if (!open) setClosing(false);
+      /* From its last frame, what it folds to goes in now, not a
+         frame later: in between, the unpinned thread would stand at its
+         full open height, and the room holding its foot would jump. */
+      if (!open) {
+        if (fromFrame) flushSync(() => setClosing(false));
+        else setClosing(false);
+      }
     };
     stop.current = finish;
     if (Math.abs(natural() - start) < 1) {
@@ -425,21 +432,25 @@ const useThreadMotion = (open) => {
     const step = () => {
       const p = Math.min(1, (performance.now() - t0) / THREAD_MOTION_MS);
       if (p >= 1) {
-        finish();
+        finish(true);
         return;
       }
       const eased = 1 - (1 - p) ** 3;
-      /* Folding into its root's bar at the top (#484): the room has
-         dropped what lay above the view, so the fold runs from what is
-         left, and what is in view stays where it was. */
+      /* Folding from inside (#484), the room may first drop, unseen,
+         what lay above the view: the fold runs from what is left, and
+         what is in view stays where it was. Held by its foot, the thread
+         closes from the top instead, over replies that stay put. */
       const cut = open ? 0 : Number(el.dataset.foldCut) || 0;
+      const byFoot = !open && el.dataset.foldHold === "foot";
       const from = start - cut;
+      const height = from + (natural() - from) * eased;
       /* Set each frame: the render that lays out what it folds to drops
          the held style, overflow with it, and the replies would spill
          over the room below while the thread closes. */
-      el.style.height = `${from + (natural() - from) * eased}px`;
+      el.style.height = `${height}px`;
       el.style.overflow = "hidden";
-      if (body && cut) body.style.transform = `translateY(${-cut}px)`;
+      const shift = cut + (byFoot ? from - height : 0);
+      if (body && shift) body.style.transform = `translateY(${-shift}px)`;
       // Opening, what comes in fades up; folding, what goes fades down.
       if (body) body.style.opacity = String(open ? 0.3 + 0.7 * eased : 1 - 0.7 * eased);
       raf = requestAnimationFrame(step);

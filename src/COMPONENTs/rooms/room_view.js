@@ -942,7 +942,10 @@ const RoomComposer = ({
 /* Under the composer while it writes to a thread (#484), in its note
    line's place: to which, and a way down to the thread's latest reply. As
    wide as the composer's text. On the composer's solid band, so it reads
-   over whatever scrolls behind. */
+   over whatever scrolls behind. Close under the field: it reaches up into
+   the input's own foot padding (16), leaving a 4px gap, and gives that
+   room back under itself, so the field stays where it was and the line
+   is clear of the window's edge. */
 const ComposerThreadLine = ({ root, onToLatest }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -953,7 +956,7 @@ const ComposerThreadLine = ({ root, onToLatest }) => {
       style={{
         maxWidth: 780,
         height: 22,
-        margin: "6px auto 0",
+        margin: "-12px auto 18px",
         padding: "0 48px",
         boxSizing: "border-box",
         display: "flex",
@@ -1966,17 +1969,35 @@ const RoomView = ({ room, active }) => {
     document.addEventListener("mouseup", onUp);
     return () => document.removeEventListener("mouseup", onUp);
   }, []);
-  /* Open or fold a thread. Folding keeps the control that was pressed
-     where it was: pressed at the thread's end, its line comes up under the
-     pointer instead of the room jumping. `onlyOpen` never folds. */
+  /* Open or fold a thread. Opened from its expand control (its replies
+     line, its task's lanes), it opens in place under its root and the
+     view stays where it is: no trip down to its field, nor riding the
+     room's bottom down as it grows ("Reply in thread" is what goes to the
+     field, onOpenThread). Where a fold lands is in the layout effect
+     below. `onlyOpen` never folds. */
   const foldAnchorRef = useRef(null);
   const focusThreadRef = useRef(null);
   const onToggleThread = useCallback((seq, node = null, onlyOpen = false) => {
     const isOpen = openThreadsRef.current.has(seq);
     if (isOpen && onlyOpen) return;
-    foldAnchorRef.current = isOpen && node ? { seq, node, top: node.getBoundingClientRect().top } : null;
-    // However it opens, it opens at its field (#484).
-    if (!isOpen) focusThreadRef.current = seq;
+    /* Where the root and the thread's foot were when it was pressed:
+       the fold lands by them (see below). */
+    const host = scrollRef.current;
+    const threadNode = isOpen ? host?.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${seq}"]`) : null;
+    const rootNode = threadNode?.closest(`[data-seq="${seq}"]`);
+    foldAnchorRef.current = isOpen
+      ? {
+          seq,
+          node,
+          top: node ? node.getBoundingClientRect().top : null,
+          rootTop: rootNode ? rootNode.getBoundingClientRect().top : null,
+          foot: threadNode ? threadNode.getBoundingClientRect().bottom : null,
+        }
+      : null;
+    if (!isOpen) {
+      stickRef.current = false;
+      setAtBottom(false);
+    }
     const timers = foldTimersRef.current;
     clearTimeout(timers.get(seq));
     timers.delete(seq);
@@ -2008,53 +2029,67 @@ const RoomView = ({ room, active }) => {
     if (!anchor || !el) return undefined;
     const thread = el.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${anchor.seq}"]`);
     const rootRow = thread?.closest(`[data-seq="${anchor.seq}"]`);
-    const box = el.getBoundingClientRect();
-    /* A long thread read from inside, its root gone up into the bar at
-       the top (#484): folded from anywhere (a reply's menu, its end, the
-       bar), it folds up into that bar. First, unseen, the room drops the
-       part of the thread above the view, so what is in view does not
-       move; then, as the thread closes up from below, the root comes
-       down out of its bar to where the bar was, and the room comes up
-       under it. Holding the foot instead would run the whole thread past
-       in a blink, and clamp at the room's top. */
-    if (thread?.dataset.moving && rootRow) {
+    /* Where a fold lands (#484), wherever it was pressed (the root's
+       replies line, a reply's menu, the bar at the top, the thread's end):
+       1. the root in view: it stays where it is, and the room comes up
+          under it;
+       2. the reader at the thread's end, with the room's messages after
+          it in view: those stay where they are, and the root comes down
+          onto them;
+       3. otherwise (the root gone up, the end not in view): the root
+          lands at the top, where its bar was.
+       Each as far as the room's scroll allows. In motion, the room first
+       drops, unseen, the part of the thread above the view, so the
+       replies in view do not move: they close from below under a root
+       coming down out of its bar (3), or from above, under the root
+       coming down onto the room (2). */
+    if (thread && rootRow && anchor.rootTop != null && anchor.foot != null) {
+      const box = el.getBoundingClientRect();
       const headAt = box.top + THREAD_HEAD_TOP;
-      const rootTop = rootRow.getBoundingClientRect().top;
-      if (rootTop < headAt - 0.5) {
-        const cut = Math.max(0, headAt - thread.getBoundingClientRect().top);
-        el.scrollTop -= cut;
-        thread.dataset.foldCut = String(cut);
-        const lift = headAt - (rootTop + cut);
-        const base = el.scrollTop;
-        const t0 = performance.now();
-        let raf = 0;
-        const bring = () => {
-          const p = Math.min(1, (performance.now() - t0) / THREAD_MOTION_MS);
-          el.scrollTop = base - lift * (1 - (1 - p) ** 3);
-          if (p < 1) raf = requestAnimationFrame(bring);
-        };
-        if (lift > 0.5) raf = requestAnimationFrame(bring);
-        return () => cancelAnimationFrame(raf);
-      }
-    }
-    /* Folded from inside the thread (its end, its rail, a reply's menu)
-       with its root in view: if its foot is in view too, the thread folds
-       up into its root under the pointer: its foot holds still while it
-       shrinks, and the root comes down to it. A foot under the view stays
-       there; the root holds, and the room comes up under it. */
-    if (thread?.dataset.moving && (!anchor.node.isConnected || thread.contains(anchor.node))) {
-      const foot = thread.getBoundingClientRect().bottom;
-      if (foot > box.bottom - composerHeightRef.current) return undefined;
-      const until = performance.now() + THREAD_MOTION_MS + 200;
+      const moving = Boolean(thread.dataset.moving);
       let raf = 0;
-      const hold = () => {
-        const drift = thread.getBoundingClientRect().bottom - foot;
+      const stop = () => cancelAnimationFrame(raf);
+      if (anchor.rootTop >= headAt - 0.5) {
+        const drift = rootRow.getBoundingClientRect().top - anchor.rootTop;
         if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
-        if (thread.dataset.moving && performance.now() < until) raf = requestAnimationFrame(hold);
+        return undefined;
+      }
+      const cut = moving ? Math.max(0, box.top - thread.getBoundingClientRect().top) : 0;
+      if (anchor.foot <= box.bottom - composerHeightRef.current) {
+        if (cut > 0.5) {
+          el.scrollTop -= cut;
+          thread.dataset.foldCut = String(cut);
+        }
+        const hold = () => {
+          const drift = thread.getBoundingClientRect().bottom - anchor.foot;
+          if (Math.abs(drift) >= 0.5) el.scrollTop += drift;
+          if (thread.dataset.moving) raf = requestAnimationFrame(hold);
+        };
+        if (moving) {
+          thread.dataset.foldHold = "foot";
+          raf = requestAnimationFrame(hold);
+        } else hold();
+        return stop;
+      }
+      const reach = Math.max(0, headAt - thread.getBoundingClientRect().top);
+      if (!moving) {
+        el.scrollTop += rootRow.getBoundingClientRect().top - headAt;
+        return undefined;
+      }
+      el.scrollTop -= reach;
+      thread.dataset.foldCut = String(reach);
+      const lift = headAt - rootRow.getBoundingClientRect().top;
+      const base = el.scrollTop;
+      const t0 = performance.now();
+      const bring = () => {
+        const p = Math.min(1, (performance.now() - t0) / THREAD_MOTION_MS);
+        el.scrollTop = base - lift * (1 - (1 - p) ** 3);
+        if (p < 1) raf = requestAnimationFrame(bring);
       };
-      raf = requestAnimationFrame(hold);
-      return () => cancelAnimationFrame(raf);
+      if (lift > 0.5) raf = requestAnimationFrame(bring);
+      return stop;
     }
+    if (!anchor.node) return undefined;
     const node = anchor.node.isConnected
       ? anchor.node
       : el.querySelector(`[data-thread-root="${anchor.seq}"] [data-testid=room-thread-inline-fold]`) ||

@@ -591,13 +591,23 @@ describe("room threads (#484 BC-013)", () => {
 
     const ticks = () => document.querySelectorAll("[data-mm-tick]").length;
     const closedTicks = ticks();
+    const host = screen.getByTestId("room-transcript");
+    host.scrollTop = 120;
+    host.scrollBy = jest.fn();
+    host.scrollTo = jest.fn();
     fireEvent.click(fold);
     const thread = threadOf(2);
     expect(thread.getAttribute("data-open")).toBe("true");
-    // However it opens, it opens at its field, ready to type.
-    await waitFor(() =>
-      expect(within(thread).getByTestId("room-thread-inline-reply").contains(document.activeElement)).toBe(true),
-    );
+    // Opened from its replies line, it opens in place: the view stays
+    // where it is, no trip down to its field, which does not take the keys
+    // ("Reply in thread" is what goes to the field).
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 120));
+    });
+    expect(within(thread).getByTestId("room-thread-inline-reply").contains(document.activeElement)).toBe(false);
+    expect(host.scrollBy).not.toHaveBeenCalled();
+    expect(host.scrollTo).not.toHaveBeenCalled();
+    expect(host.scrollTop).toBe(120);
     // Open, its two replies get ticks of their own on the minimap.
     expect(ticks()).toBe(closedTicks + 2);
     expect(within(thread).getByText("which line?")).toBeTruthy();
@@ -891,6 +901,55 @@ describe("room threads (#484 BC-013)", () => {
     } finally {
       window.IntersectionObserver = realObserver;
     }
+  });
+
+  test("where a fold lands: the root in view stays put; at the thread's end, the room after it stays put", async () => {
+    // jsdom lays nothing out: the view, the root and the thread say where
+    // they are. The thread is tall, so its fold runs in motion.
+    const place = (node, rect) => {
+      node.getBoundingClientRect = () => ({ left: 0, right: 600, width: 600, height: rect.bottom - rect.top, ...rect });
+    };
+    const wait = (ms) => act(async () => {
+      await new Promise((r) => setTimeout(r, ms));
+    });
+    await mountRoom(log);
+    const host = screen.getByTestId("room-transcript");
+    place(host, { top: 0, bottom: 900 });
+    const rootRow = () => screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
+    const open = async () => {
+      fireEvent.click(await screen.findByTestId("room-thread-inline-fold"));
+      act(() => {
+        document.activeElement?.blur?.();
+      });
+      await wait(400);
+    };
+
+    // 1. The root in view: folded from its own toggle, nothing above the
+    //    view is dropped and the room does not scroll under it.
+    await open();
+    host.scrollTop = 300;
+    place(rootRow(), { top: 200, bottom: 1600 });
+    place(threadOf(2), { top: 260, bottom: 1600 });
+    fireEvent.click(within(rootRow()).getByTestId("room-thread-inline-root-toggle"));
+    expect(threadOf(2).getAttribute("data-moving")).toBe("true");
+    expect(threadOf(2).getAttribute("data-fold-cut")).toBeNull();
+    expect(threadOf(2).getAttribute("data-fold-hold")).toBeNull();
+    expect(host.scrollTop).toBe(300);
+    await wait(600);
+
+    // 2. At the thread's end, the room after it in view (the foot at 500,
+    //    over the composer): the part above the view is dropped, unseen,
+    //    and the thread is held by its foot, closing from the top.
+    await open();
+    host.scrollTop = 0;
+    place(rootRow(), { top: -900, bottom: 500 });
+    place(threadOf(2), { top: -850, bottom: 500 });
+    fireEvent.click(within(threadOf(2)).getByTestId("room-thread-inline-collapse-end"));
+    expect(threadOf(2).getAttribute("data-moving")).toBe("true");
+    expect(threadOf(2).getAttribute("data-fold-cut")).toBe("850");
+    expect(threadOf(2).getAttribute("data-fold-hold")).toBe("foot");
+    await wait(600);
+    expect(threadOf(2).getAttribute("data-fold-hold")).toBeNull();
   });
 
   test("“Reply in thread” on a message with no replies opens just its field", async () => {
