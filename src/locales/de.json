@@ -3130,7 +3130,7 @@
       "collapse": "Einklappen",
       "expand": "Ausklappen",
       "replying": "Antwort im Thread",
-      "to_room": "Nachricht an den Chatraum",
+      "to_latest": "Zur letzten Nachricht",
       "now": "jetzt",
       "min_ago": "vor {count} Min.",
       "go": "Öffnen",

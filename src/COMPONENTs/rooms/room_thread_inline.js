@@ -491,15 +491,17 @@ export const useWatchThreadRoot = (store, seq, ref, watching) => {
 };
 
 /* A long open thread, read from inside (#484): once its root has gone up,
-   the root rides at the top as a one-line head, and the thread's own field
-   docks at the bottom, where the room's composer is, until the thread's
-   end comes up. One page scroll throughout: no scroll box inside the room.
-   Which threads have their field docked, per room: the room's composer
-   steps aside while any has. */
+   the root rides at the top as a one-line head; while the thread also runs
+   past the room's composer, that composer writes to the thread (its own
+   draft, marked as such), and the thread's field at its end steps aside.
+   One page scroll throughout: no scroll box inside the room. Per room:
+   which thread runs past the composer now, and which one the composer
+   writes to (the room holds that while its text is being typed). */
 export const createThreadDock = () => {
   const docked = new Set();
   const subs = new Set();
-  let held = false;
+  let target = null;
+  let passFocus = false;
   const notify = () => {
     for (const fn of subs) fn();
   };
@@ -510,37 +512,42 @@ export const createThreadDock = () => {
       else docked.delete(seq);
       notify();
     },
-    any: () => docked.size > 0,
-    /* Held while the room's own composer has the focus: what is being
-       typed there stays in front, and no thread docks over it. */
-    hold: (on) => {
-      if (held === Boolean(on)) return;
-      held = Boolean(on);
+    docked: () => (docked.size ? docked.values().next().value : null),
+    setTarget: (seq) => {
+      const next = seq ?? null;
+      if (target === next) return;
+      target = next;
       notify();
     },
-    held: () => held,
+    target: () => target,
+    /* A thread's field that had the focus as the thread went under the
+       composer hands it on: the composer takes it, with the same draft. */
+    passFocus: () => {
+      passFocus = true;
+    },
+    takeFocusPass: () => {
+      const had = passFocus;
+      passFocus = false;
+      return had;
+    },
     subscribe: (fn) => {
       subs.add(fn);
       return () => subs.delete(fn);
     },
   };
 };
-const noDock = () => false;
-export const useThreadInputDocked = (dock) => useSyncExternalStore(dock ? dock.subscribe : noSubscribe, dock ? dock.any : noDock);
-const useThreadDockHeld = (dock) => useSyncExternalStore(dock ? dock.subscribe : noSubscribe, dock ? dock.held : noDock);
+const none = () => null;
+/* The thread running past the room's composer now, or null. */
+export const useThreadDocked = (dock) => useSyncExternalStore(dock ? dock.subscribe : noSubscribe, dock ? dock.docked : none);
+/* The thread the room's composer writes to, or null for the room. */
+const useThreadComposerTarget = (dock) => useSyncExternalStore(dock ? dock.subscribe : noSubscribe, dock ? dock.target : none);
 
-/* The head sits under the app's top bar; the docked field over the room
-   composer's place. Sticky offsets
-   count from inside the transcript's padding (48 on top, the composer's
-   height + 48 below, given as --room-bottom-pad), so both are corrected. */
+/* The head sits under the app's top bar. Sticky offsets count from inside
+   the transcript's padding (48 on top), so it is corrected. The composer's
+   band is the transcript's bottom padding less 48 (--room-bottom-pad). */
 const TRANSCRIPT_PAD_TOP = 48;
 const HEAD_TOP = 24;
 const STICK_TOP = HEAD_TOP - TRANSCRIPT_PAD_TOP;
-const DOCK_BOTTOM = 40;
-const DOCK_BOTTOM_CSS = `calc(${DOCK_BOTTOM}px - var(--room-bottom-pad, 208px))`;
-/* "Message the room" leaves the thread's end this far above the view's
-   foot: clear of the room's composer. */
-const EXIT_CLEARANCE = 200;
 
 const scrollHostOf = (node) => node?.closest?.("[data-testid=room-transcript]") || null;
 
@@ -667,10 +674,10 @@ const StickyHead = ({ root, shown, pushRef, count, onCollapse, c, t }) => {
   );
 };
 
-/* While the root is up: whether the thread's field is docked (it may dock,
-   and the thread's end, the sentinel after the field, is still below it),
-   and how far the field, back in place near the top, pushes the head up.
-   Read on scroll, one frame at a time; only `docked` is state. */
+/* While the root is up: whether the thread runs past the room's composer
+   (its field, at its end, is still at or under the composer's band), and
+   how far the field, back near the top, pushes the head up. Read on scroll
+   and resize, one frame at a time; only `docked` is state. */
 export const useThreadDocking = ({ rootSeq, active, canDock = true, dock, rowRef, endRef, pushRef }) => {
   const [docked, setDocked] = useState(false);
   useLayoutEffect(() => {
@@ -686,10 +693,15 @@ export const useThreadDocking = ({ rootSeq, active, canDock = true, dock, rowRef
     const check = () => {
       raf = 0;
       const rowRect = row.getBoundingClientRect();
-      const on = canDock && end.getBoundingClientRect().top > rowRect.bottom + 16;
+      const hostRect = host.getBoundingClientRect();
+      const pad = parseFloat(host.style.getPropertyValue("--room-bottom-pad")) || 208;
+      const composerTop = hostRect.bottom - (pad - TRANSCRIPT_PAD_TOP);
+      // A view not laid out (no height) has nothing running past anything.
+      const on = canDock && hostRect.height > 0 && rowRect.top > composerTop - 8;
+      if (on && dock && dock.docked() !== rootSeq && row.contains(document.activeElement)) dock.passFocus();
       setDocked(on);
       dock?.set(rootSeq, on);
-      const headFoot = host.getBoundingClientRect().top + HEAD_TOP + HEAD_H + 10;
+      const headFoot = hostRect.top + HEAD_TOP + HEAD_H + 10;
       const push = Math.min(0, rowRect.top - headFoot);
       if (pushNode) pushNode.style.transform = push ? `translateY(${push}px)` : "";
     };
@@ -754,14 +766,13 @@ const ThreadBody = ({
 }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
   const rowRef = useRef(null);
   const endRef = useRef(null);
   const pushRef = useRef(null);
-  const held = useThreadDockHeld(dock);
   const headShown = Boolean(open && rootOff && root);
-  const dockable = Boolean(headShown && dock && !held);
-  const docked = useThreadDocking({ rootSeq, active: headShown, canDock: dockable, dock, rowRef, endRef, pushRef });
+  const docked = useThreadDocking({ rootSeq, active: headShown, canDock: Boolean(dock), dock, rowRef, endRef, pushRef });
+  // The room's composer writes here now: this field steps aside, its draft with it.
+  const elsewhere = useThreadComposerTarget(dock) === rootSeq;
   const participantIds = [...new Set(replies.map((r) => r.senderId).filter(Boolean))];
   const waits = replies.filter((r) => waitsOnOwner(r, { ownerId, pollsBySeq }));
   if (!open) {
@@ -793,91 +804,20 @@ const ThreadBody = ({
         ref={rowRef}
         data-testid="room-thread-inline-reply-row"
         data-docked={docked ? "true" : "false"}
-        style={{
-          display: "flex",
-          alignItems: "flex-end",
-          gap: 10,
-          /* With the root up, the field stays at the foot of the view, in
-             the room composer's place, until the thread's end comes up. */
-          ...(dockable ? { position: "sticky", bottom: DOCK_BOTTOM_CSS, zIndex: 3 } : null),
-        }}
+        style={{ display: "flex", alignItems: "flex-end", gap: 10 }}
       >
-        {/* Docked: the room composer's band, under this field instead, and
-            a line that says where the field sends and how to get back to
-            the room's. */}
-        <div
-          aria-hidden
-          style={{
-            position: "absolute",
-            left: -THREAD_INDENT - 24,
-            right: -24,
-            top: -48,
-            bottom: -DOCK_BOTTOM - 4,
-            background: `linear-gradient(to bottom, transparent 0px, ${bandColor(c)} 30px)`,
-            opacity: docked ? 1 : 0,
-            transition: reducedMotion ? "none" : "opacity 160ms ease",
-            pointerEvents: "none",
-            zIndex: -1,
-          }}
-        />
-        {docked && (
-          <div
-            data-testid="room-thread-docked-label"
-            style={{
-              position: "absolute",
-              left: 4,
-              right: 0,
-              top: -24,
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              fontFamily: c.font,
-              fontSize: 12,
-              color: c.muted,
-              whiteSpace: "nowrap",
-            }}
-          >
-            <Icon src="chat_thread" style={{ width: 13, height: 13, flexShrink: 0 }} color={c.accent} />
-            <span style={{ color: c.accent, fontWeight: 500, flexShrink: 0 }}>{t("rooms.thread_inline.replying")}</span>
-            <span style={{ flexShrink: 0 }}>·</span>
-            <span style={{ minWidth: 0, maxWidth: 300, overflow: "hidden", textOverflow: "ellipsis" }}>{firstLine(root.text)}</span>
-            <span style={{ flex: 1 }} />
-            <button
-              type="button"
-              data-testid="room-thread-docked-exit"
-              onClick={(e) => {
-                /* To the thread's end, just above the room's composer,
-                   which comes back as the field settles into place. */
-                const host = scrollHostOf(e.currentTarget);
-                const end = endRef.current;
-                if (!host || !end) return;
-                const delta = end.getBoundingClientRect().top - (host.getBoundingClientRect().bottom - EXIT_CLEARANCE);
-                host.scrollBy({ top: delta, behavior: reducedMotion ? "auto" : "smooth" });
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.background = c.bubble)}
-              onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 4,
-                height: 22,
-                padding: "0 6px",
-                border: "none",
-                borderRadius: CONTROL_RADIUS,
-                background: "transparent",
-                color: c.muted,
-                fontFamily: c.font,
-                fontSize: 12,
-                cursor: "pointer",
-              }}
-            >
-              {t("rooms.thread_inline.to_room")}
-              <Icon src="arrow_down" style={{ width: 11, height: 11 }} color={c.muted} />
-            </button>
-          </div>
-        )}
         <div data-testid="room-thread-inline-reply" style={{ flex: 1, minWidth: 0, maxWidth: 560, minHeight: COMPOSER_H }}>
-          {composer}
+          {elsewhere ? (
+            <div
+              data-testid="room-thread-inline-reply-elsewhere"
+              style={{ height: COMPOSER_H, display: "flex", alignItems: "center", gap: 6, paddingLeft: 4, color: c.muted, fontFamily: c.font, fontSize: 12.5 }}
+            >
+              <Icon src="arrow_down" style={{ width: 12, height: 12 }} color={c.muted} />
+              {t("rooms.thread_inline.replying")}
+            </div>
+          ) : (
+            composer
+          )}
         </div>
         {/* Done here: the end of the thread folds it too, beside where you
             just read and wrote, without going back up to its line. Text,
@@ -889,7 +829,6 @@ const ThreadBody = ({
           data-testid="room-thread-inline-collapse-end"
           onClick={(e) => onToggle(e.currentTarget)}
           style={{
-            visibility: docked ? "hidden" : "visible",
             height: 28,
             marginBottom: (COMPOSER_H - 28) / 2,
             flexShrink: 0,

@@ -3130,7 +3130,7 @@
       "collapse": "收合",
       "expand": "展開",
       "replying": "回覆到話題",
-      "to_room": "傳訊息到聊天室",
+      "to_latest": "到最新訊息",
       "now": "剛剛",
       "min_ago": "{count} 分鐘前",
       "go": "去處理",

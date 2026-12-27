@@ -683,7 +683,7 @@ describe("room threads (#484 BC-013)", () => {
     }
   });
 
-  test("a long open thread: once its root goes up, the root rides on top and the thread's field docks where the room's composer is", async () => {
+  test("a long open thread: once its root goes up, the root rides on top and the room's composer writes to the thread", async () => {
     const observers = [];
     const realObserver = window.IntersectionObserver;
     window.IntersectionObserver = class {
@@ -696,8 +696,8 @@ describe("room threads (#484 BC-013)", () => {
       }
       disconnect() {}
     };
-    /* jsdom lays nothing out: the thread's field and its end say where
-       they are, as a long thread scrolled through its middle would. */
+    /* jsdom lays nothing out: the transcript, the thread's field and its
+       end say where they are, as a long thread scrolled through would. */
     const place = (node, rect) => {
       node.getBoundingClientRect = () => ({ left: 0, right: 600, width: 600, height: rect.bottom - rect.top, ...rect });
     };
@@ -708,6 +708,15 @@ describe("room threads (#484 BC-013)", () => {
     const settle = () => act(async () => {
       await new Promise((r) => setTimeout(r, 40));
     });
+    // Under the composer's band (the view's foot is 900, the band 160).
+    const under = (row, end) => {
+      place(row, { top: 800, bottom: 848 });
+      place(end, { top: 862, bottom: 862 });
+    };
+    const above = (row, end) => {
+      place(row, { top: 500, bottom: 548 });
+      place(end, { top: 562, bottom: 562 });
+    };
     try {
       await mountRoom(log);
       fireEvent.click(await screen.findByTestId("room-thread-inline-fold"));
@@ -717,15 +726,19 @@ describe("room threads (#484 BC-013)", () => {
       const end = within(thread).getByTestId("room-thread-inline-end");
       const band = screen.getByTestId("room-composer-band");
       const host = screen.getByTestId("room-transcript");
-      host.scrollBy = jest.fn();
-      // The root is in view: nothing rides along, the room's composer is there.
+      place(host, { top: 0, bottom: 900 });
+      const composer = () => band.querySelector('[data-testid="room-composer"] textarea');
+      // Opening put the focus in the thread's field; reading on, it leaves.
+      act(() => {
+        document.activeElement?.blur?.();
+      });
+      // The root is in view: nothing rides along, the composer is the room's.
       expect(head.getAttribute("data-shown")).toBe("false");
-      expect(row.style.position).not.toBe("sticky");
-      expect(band.getAttribute("data-thread-docked")).toBeNull();
+      expect(band.getAttribute("data-thread-target")).toBeNull();
+      fireEvent.change(composer(), { target: { value: "for the room" } });
 
-      // The root goes up while the thread runs past the foot of the view.
-      place(row, { top: 800, bottom: 848 });
-      place(end, { top: 1400, bottom: 1400 });
+      // The root goes up while the thread runs past the composer.
+      under(row, end);
       const rootRow = screen.getAllByTestId("room-message").find((r) => r.getAttribute("data-seq") === "2");
       const [watch] = observers.filter((o) => o.node === rootRow.querySelector('[data-testid="room-message-hover"]'));
       act(() => {
@@ -736,29 +749,38 @@ describe("room threads (#484 BC-013)", () => {
       expect(head.textContent).toContain("Codex");
       expect(head.textContent).toContain("Review done");
       expect(head.textContent).toContain("2 replies");
-      // The field docks at the foot, says where it sends; the room's
-      // composer steps aside and takes no focus meanwhile.
-      expect(row.style.position).toBe("sticky");
-      expect(row.getAttribute("data-docked")).toBe("true");
-      expect(within(row).getByTestId("room-thread-docked-label").textContent).toContain("Replying in thread");
-      expect(band.getAttribute("data-thread-docked")).toBe("true");
-      expect(band.hasAttribute("inert")).toBe(true);
-      expect(within(row).getByTestId("room-thread-inline-collapse-end").style.visibility).toBe("hidden");
+      // The room's own composer now writes to the thread, and says so; the
+      // room's draft waits, the thread's own is shown.
+      expect(band.getAttribute("data-thread-target")).toBe("2");
+      const line = within(band).getByTestId("room-composer-thread-line");
+      expect(line.textContent).toContain("Replying in thread");
+      expect(line.textContent).toContain("Review done");
+      expect(within(line).getByTestId("room-composer-to-latest").textContent).toContain("To last message");
+      expect(composer().value).toBe("");
+      expect(composer().getAttribute("placeholder")).toContain("Reply in thread");
+      // The field at the thread's end steps aside: one field per thread.
+      expect(within(row).getByTestId("room-thread-inline-reply-elsewhere")).toBeTruthy();
+      expect(row.querySelector("textarea")).toBeNull();
 
-      // "Message the room" scrolls to the thread's end, clear of the composer.
-      fireEvent.click(within(row).getByTestId("room-thread-docked-exit"));
-      expect(host.scrollBy).toHaveBeenCalledTimes(1);
-      expect(host.scrollBy.mock.calls[0][0].top).toBeGreaterThan(0);
+      // A send from it goes into the thread.
+      fireEvent.change(composer(), { target: { value: "into the thread" } });
+      await act(async () => {
+        fireEvent.keyDown(composer(), { key: "Enter", code: "Enter" });
+      });
+      expect(window.roomAPI.postMessage).toHaveBeenLastCalledWith(
+        "room_1",
+        expect.objectContaining({ text: "into the thread", thread_root: 2 }),
+      );
 
-      // The thread's end comes up: the field is back in its place, and so
-      // is the room's composer.
-      place(row, { top: 500, bottom: 548 });
-      place(end, { top: 562, bottom: 562 });
+      // The thread's end comes up: the composer is the room's again, with
+      // the room's draft, and the thread's field is back at its end.
+      above(row, end);
       reread();
       await settle();
-      expect(row.getAttribute("data-docked")).toBe("false");
-      expect(within(row).queryByTestId("room-thread-docked-label")).toBeNull();
-      expect(band.getAttribute("data-thread-docked")).toBeNull();
+      expect(band.getAttribute("data-thread-target")).toBeNull();
+      expect(within(band).queryByTestId("room-composer-thread-line")).toBeNull();
+      expect(composer().value).toBe("for the room");
+      expect(row.querySelector("textarea")).not.toBeNull();
       expect(head.getAttribute("data-shown")).toBe("true");
       // Further up, the field pushes the head out with it.
       place(row, { top: 50, bottom: 98 });
@@ -767,29 +789,75 @@ describe("room threads (#484 BC-013)", () => {
       await settle();
       expect(within(head).getByTestId("room-thread-sticky-push").style.transform).toBe("translateY(-28px)");
 
-      // While the room's composer has the focus, no thread docks over it.
-      const roomComposer = band.querySelector('[data-testid="room-composer"] textarea');
-      place(row, { top: 800, bottom: 848 });
-      place(end, { top: 1400, bottom: 1400 });
-      act(() => {
-        roomComposer.focus();
-      });
+      // Text being typed to the thread keeps its addressee while it scrolls.
+      under(row, end);
       reread();
       await settle();
-      expect(row.style.position).not.toBe("sticky");
-      expect(row.getAttribute("data-docked")).toBe("false");
-      expect(band.getAttribute("data-thread-docked")).toBeNull();
       act(() => {
-        roomComposer.blur();
+        composer().focus();
+      });
+      fireEvent.change(composer(), { target: { value: "half a thought" } });
+      above(row, end);
+      reread();
+      await settle();
+      expect(band.getAttribute("data-thread-target")).toBe("2");
+      expect(composer().value).toBe("half a thought");
+      act(() => {
+        composer().blur();
       });
       await settle();
-      expect(row.getAttribute("data-docked")).toBe("true");
+      expect(band.getAttribute("data-thread-target")).toBeNull();
+      expect(composer().value).toBe("for the room");
+      // Focused with the room's text in it, it stays the room's.
+      act(() => {
+        composer().focus();
+      });
+      under(row, end);
+      reread();
+      await settle();
+      expect(band.getAttribute("data-thread-target")).toBeNull();
+      // An empty field, focused, follows the scroll.
+      fireEvent.change(composer(), { target: { value: "" } });
+      above(row, end);
+      reread();
+      await settle();
+      under(row, end);
+      reread();
+      await settle();
+      expect(band.getAttribute("data-thread-target")).toBe("2");
+      expect(composer().value).toBe("half a thought");
+      act(() => {
+        composer().blur();
+      });
 
-      // The head folds the thread; folded, nothing docks.
+      // Typing in the thread's own field as it goes under the composer:
+      // the composer takes the focus, with the same draft.
+      fireEvent.change(composer(), { target: { value: "" } });
+      above(row, end);
+      reread();
+      await settle();
+      const field = row.querySelector("textarea");
+      act(() => {
+        field.focus();
+      });
+      fireEvent.change(field, { target: { value: "kept" } });
+      under(row, end);
+      reread();
+      await settle();
+      expect(band.getAttribute("data-thread-target")).toBe("2");
+      expect(composer().value).toBe("kept");
+      // The focus moves over on the next frame.
+      await settle();
+      expect(document.activeElement).toBe(composer());
+      act(() => {
+        composer().blur();
+      });
+
+      // The head folds the thread; folded, the composer is the room's.
       fireEvent.click(within(head).getByTestId("room-thread-sticky-collapse"));
       expect(threadOf(2).getAttribute("data-open")).toBe("false");
       await settle();
-      expect(screen.getByTestId("room-composer-band").getAttribute("data-thread-docked")).toBeNull();
+      expect(screen.getByTestId("room-composer-band").getAttribute("data-thread-target")).toBeNull();
     } finally {
       window.IntersectionObserver = realObserver;
     }

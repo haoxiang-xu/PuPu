@@ -3130,7 +3130,7 @@
       "collapse": "Contraer",
       "expand": "Expandir",
       "replying": "Respondiendo en el hilo",
-      "to_room": "Escribir a la sala",
+      "to_latest": "Al último mensaje",
       "now": "ahora",
       "min_ago": "hace {count} min",
       "go": "Abrir",

@@ -32,7 +32,7 @@ import InlineThread, {
   THREAD_MOTION_MS,
   RootToggle,
   ThreadReplyButton,
-  useThreadInputDocked,
+  useThreadDocked,
   useThreadRootOff,
   useWatchThreadRoot,
   waitsOnOwner,
@@ -915,6 +915,65 @@ const RoomComposer = ({
         extraAction={extraAction}
         extraPanel={extraPanel}
       />
+    </div>
+  );
+};
+
+/* Over the composer while it writes to a thread (#484): to which, and the
+   way back to the room's latest message (where it writes to the room). As
+   wide as the composer's text, where its quotes sit. */
+const ComposerThreadLine = ({ root, onToLatest }) => {
+  const c = useRoomPalette();
+  const { t } = useTranslation();
+  const firstLine = String(root.text || "").split("\n")[0].trim();
+  return (
+    <div
+      data-testid="room-composer-thread-line"
+      style={{
+        maxWidth: 780,
+        margin: "0 auto",
+        padding: "0 48px 6px",
+        boxSizing: "border-box",
+        display: "flex",
+        alignItems: "center",
+        gap: 6,
+        fontFamily: c.font,
+        fontSize: 12,
+        color: c.muted,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Icon src="chat_thread" style={{ width: 13, height: 13, flexShrink: 0 }} color={c.accent} />
+      <span style={{ color: c.accent, fontWeight: 500, flexShrink: 0 }}>{t("rooms.thread_inline.replying")}</span>
+      <span style={{ flexShrink: 0 }}>·</span>
+      <span style={{ color: c.text, flexShrink: 0 }}>{root.isOwner ? t("rooms.quote.you") : root.senderName}</span>
+      <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{firstLine}</span>
+      <span style={{ flex: 1 }} />
+      <button
+        type="button"
+        data-testid="room-composer-to-latest"
+        onClick={onToLatest}
+        onMouseEnter={(e) => (e.currentTarget.style.background = c.bubble)}
+        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 4,
+          height: 22,
+          padding: "0 6px",
+          flexShrink: 0,
+          border: "none",
+          borderRadius: CONTROL_RADIUS,
+          background: "transparent",
+          color: c.muted,
+          fontFamily: c.font,
+          fontSize: 12,
+          cursor: "pointer",
+        }}
+      >
+        {t("rooms.thread_inline.to_latest")}
+        <Icon src="arrow_down" style={{ width: 11, height: 11 }} color={c.muted} />
+      </button>
     </div>
   );
 };
@@ -2080,10 +2139,10 @@ const RoomView = ({ room, active }) => {
     return { start, end: end === undefined || end < start ? railMessages.length - 1 : end };
   }, [readLanding, room?.room_id, railIndexByKey, railMessages.length]);
   const [threadRootsOff] = useState(createThreadRootsOff);
-  /* A long open thread's field docks where the composer is (#484): the
-     composer steps aside meanwhile. */
+  /* A long open thread, read from inside (#484): which thread runs past
+     the composer now; the composer writes to it (below). */
   const [threadDock] = useState(createThreadDock);
-  const threadDocked = useThreadInputDocked(threadDock);
+  const dockedSeq = useThreadDocked(threadDock);
   const reacting = useMemo(
     () =>
       ownerId
@@ -2116,6 +2175,48 @@ const RoomView = ({ room, active }) => {
       if (fields.get(seq) === field) fields.delete(seq);
     };
   }, []);
+  /* The composer's addressee: the thread running past it, else the room.
+     Each keeps its own draft. While its text field has the focus and text
+     in it, the addressee holds: what is being typed never changes hands
+     under the cursor (an empty field follows the scroll). */
+  const [heldTarget, setHeldTarget] = useState(undefined);
+  useEffect(() => setHeldTarget(undefined), [room?.room_id]);
+  const composerTarget = heldTarget !== undefined ? heldTarget : dockedSeq;
+  const composerTargetRef = useRef(composerTarget);
+  composerTargetRef.current = composerTarget;
+  useEffect(() => {
+    if (heldTarget === undefined || heldTarget === dockedSeq) return;
+    const text = composerRef.current?.querySelector('[data-testid="room-composer"] textarea')?.value || "";
+    if (!text.trim()) setHeldTarget(dockedSeq);
+  }, [heldTarget, dockedSeq]);
+  useEffect(() => {
+    threadDock.setTarget(composerTarget);
+    // A thread's field had the focus as it went under: the composer takes it.
+    if (composerTarget != null && threadDock.takeFocusPass()) {
+      requestAnimationFrame(() => {
+        const field = composerRef.current?.querySelector('[data-testid="room-composer"] textarea');
+        if (!field) return;
+        field.focus();
+        field.setSelectionRange?.(field.value.length, field.value.length);
+      });
+    }
+  }, [threadDock, composerTarget]);
+  const [targetQuotes, setTargetQuotes] = useDraftQuotes(roomDraftKey(room?.room_id, composerTarget ?? undefined));
+  const targetQuotesRef = useRef(targetQuotes);
+  targetQuotesRef.current = targetQuotes;
+  /* Writing to a thread, the composer is that thread's field: a quote in
+     the thread lands here, as it would in the field at the thread's end. */
+  useEffect(() => {
+    if (composerTarget == null) return undefined;
+    return registerThreadField(composerTarget, { quotesRef: targetQuotesRef, setQuotes: setTargetQuotes, boxRef: composerRef });
+  }, [composerTarget, registerThreadField, setTargetQuotes]);
+  const composerRoot = composerTarget == null ? null : items.find((i) => i.seq === composerTarget) || null;
+  const onComposerFocus = (e) => {
+    if (e.target.tagName === "TEXTAREA") setHeldTarget(composerTargetRef.current);
+  };
+  const onComposerBlur = (e) => {
+    if (e.target.tagName === "TEXTAREA") setHeldTarget(undefined);
+  };
   const onThreadQuote = useCallback(
     (rootSeq, item) => {
       const field = threadFieldsRef.current.get(rootSeq);
@@ -2327,11 +2428,9 @@ const RoomView = ({ room, active }) => {
           fades out across its band. */}
       <div
         ref={composerRef}
-        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED, pointerEvents: threadDocked ? "none" : undefined }}
-        onFocus={() => threadDock.hold(true)}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget)) threadDock.hold(false);
-        }}
+        style={{ position: "absolute", left: 0, right: 0, bottom: 0, zIndex: Z.CONTENT_RAISED }}
+        onFocus={onComposerFocus}
+        onBlur={onComposerBlur}
       >
         <div
           aria-hidden
@@ -2339,26 +2438,18 @@ const RoomView = ({ room, active }) => {
             position: "absolute",
             inset: 0,
             pointerEvents: "none",
-            opacity: threadDocked ? 0 : 1,
-            transition: "opacity 160ms ease",
+            /* Solid under the thread line too, when it shows. */
             background: `linear-gradient(to top, var(--pupu-background, ${
               c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"
-            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) 44px, transparent 100%)`,
+            }) 0px, var(--pupu-background, ${c.isDark ? "rgb(18,18,18)" : "rgb(255,255,255)"}) ${
+              composerRoot ? 76 : 44
+            }px, transparent 100%)`,
           }}
         />
-        <div
-          data-testid="room-composer-band"
-          data-thread-docked={threadDocked ? "true" : undefined}
-          aria-hidden={threadDocked || undefined}
-          inert={threadDocked ? true : undefined}
-          style={{
-            position: "relative",
-            opacity: threadDocked ? 0 : 1,
-            transform: threadDocked ? "translateY(10px)" : "none",
-            pointerEvents: threadDocked ? "none" : undefined,
-            transition: "opacity 160ms ease, transform 200ms cubic-bezier(0.2, 0, 0, 1)",
-          }}
-        >
+        <div data-testid="room-composer-band" data-thread-target={composerTarget ?? undefined} style={{ position: "relative" }}>
+          {composerRoot && (
+            <ComposerThreadLine root={composerRoot} onToLatest={backToBottom} />
+          )}
           {feed.error && (
             <div style={{ fontSize: 12, color: statusColor("bad", c.isDark), textAlign: "center", padding: "0 24px 6px" }}>
               {t("rooms.error.load")} {feed.error.message || ""}
@@ -2376,11 +2467,17 @@ const RoomView = ({ room, active }) => {
           <RoomComposer
             roomId={room?.room_id}
             members={feed.members}
-            onSend={onSend}
+            /* To a thread, a send stays where the reader is. */
+            onSend={composerTarget == null ? onSend : (draft) => feed.send(draft)}
             disabled={!feed.loaded}
-            quotes={quotes}
-            onQuotesChange={onQuotesChange}
-            notice={quoteNoticeAt == null ? quoteNotice : ""}
+            quotes={composerTarget == null ? quotes : targetQuotes}
+            onQuotesChange={composerTarget == null ? onQuotesChange : (next) => {
+              setTargetQuotes(next);
+              clearQuoteNotice();
+            }}
+            notice={quoteNoticeAt === composerTarget ? quoteNotice : ""}
+            placeholder={composerTarget == null ? null : t("rooms.thread.placeholder")}
+            threadRoot={composerTarget}
             extraAction={composerThreads.action}
             extraPanel={composerThreads.panel}
           />

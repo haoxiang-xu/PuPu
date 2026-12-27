@@ -3130,7 +3130,7 @@
       "collapse": "Collapse",
       "expand": "Expand",
       "replying": "Replying in thread",
-      "to_room": "Message the room",
+      "to_latest": "To last message",
       "now": "now",
       "min_ago": "{count}m ago",
       "go": "Open",
