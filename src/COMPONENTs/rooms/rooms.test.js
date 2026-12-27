@@ -869,10 +869,24 @@ describe("room threads (#484 BC-013)", () => {
         composer().blur();
       });
 
-      // The head folds the thread; folded, the composer is the room's.
+      // The head folds the thread, its root well above the view: the room
+      // drops, unseen, the part of the thread above the view (the
+      // thread's top to the bar's line, 24 under the view's top), and the
+      // thread folds from what is left, what is in view held in place.
+      // The root's row keeps its layout while the thread folds.
+      place(rootRow, { top: -500, bottom: 1000 });
+      place(thread, { top: -400, bottom: 1000 });
       fireEvent.click(within(head).getByTestId("room-thread-sticky-collapse"));
       expect(threadOf(2).getAttribute("data-open")).toBe("false");
-      await settle();
+      expect(thread.getAttribute("data-moving")).toBe("true");
+      expect(thread.getAttribute("data-fold-cut")).toBe("424");
+      expect(rootRow.style.contentVisibility).toBe("");
+      await act(async () => {
+        await new Promise((r) => setTimeout(r, 600));
+      });
+      expect(thread.getAttribute("data-moving")).toBeNull();
+      expect(thread.getAttribute("data-fold-cut")).toBeNull();
+      expect(rootRow.style.contentVisibility).toBe("auto");
       expect(screen.getByTestId("room-composer-band").getAttribute("data-thread-target")).toBeNull();
     } finally {
       window.IntersectionObserver = realObserver;

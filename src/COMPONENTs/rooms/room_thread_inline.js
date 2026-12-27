@@ -404,8 +404,12 @@ const useThreadMotion = (open) => {
       cancelAnimationFrame(raf);
       el.style.height = "";
       el.style.overflow = "";
-      if (body) body.style.opacity = "";
+      if (body) {
+        body.style.opacity = "";
+        body.style.transform = "";
+      }
       delete el.dataset.moving;
+      delete el.dataset.foldCut;
       if (stop.current === finish) stop.current = null;
       if (!open) setClosing(false);
     };
@@ -425,7 +429,17 @@ const useThreadMotion = (open) => {
         return;
       }
       const eased = 1 - (1 - p) ** 3;
-      el.style.height = `${start + (natural() - start) * eased}px`;
+      /* Folding into its root's bar at the top (#484): the room has
+         dropped what lay above the view, so the fold runs from what is
+         left, and what is in view stays where it was. */
+      const cut = open ? 0 : Number(el.dataset.foldCut) || 0;
+      const from = start - cut;
+      /* Set each frame: the render that lays out what it folds to drops
+         the held style, overflow with it, and the replies would spill
+         over the room below while the thread closes. */
+      el.style.height = `${from + (natural() - from) * eased}px`;
+      el.style.overflow = "hidden";
+      if (body && cut) body.style.transform = `translateY(${-cut}px)`;
       // Opening, what comes in fades up; folding, what goes fades down.
       if (body) body.style.opacity = String(open ? 0.3 + 0.7 * eased : 1 - 0.7 * eased);
       raf = requestAnimationFrame(step);
@@ -563,7 +577,9 @@ const useThreadComposerTarget = (dock) => useSyncExternalStore(dock ? dock.subsc
    the transcript's padding (48 on top), so it is corrected. The composer's
    band is the transcript's bottom padding less 48 (--room-bottom-pad). */
 const TRANSCRIPT_PAD_TOP = 48;
-const HEAD_TOP = 24;
+/* Where a stuck root's bar sits: the top of the room's view, plus this. */
+export const THREAD_HEAD_TOP = 24;
+const HEAD_TOP = THREAD_HEAD_TOP;
 const STICK_TOP = HEAD_TOP - TRANSCRIPT_PAD_TOP;
 /* The head's line: the root's own avatar (30) and name line, so as it
    holds, the root's header seems simply to stay. */

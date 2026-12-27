@@ -30,6 +30,7 @@ import InlineThread, {
   createThreadDock,
   createThreadRootsOff,
   THREAD_MOTION_MS,
+  THREAD_HEAD_TOP,
   RootToggle,
   ThreadHead,
   ThreadReplyButton,
@@ -139,9 +140,13 @@ const formatTime = (ms) => {
 const ROW_VISIBILITY = { contentVisibility: "auto", containIntrinsicSize: "auto 80px" };
 /* A row skips its paint while off screen, which clips what it paints to
    its own box. A root whose thread is open is not skipped: its thread's
-   field casts a shadow past the row's foot (#484). Nor is a reply in a
-   thread: the thread's height has to be true when it opens or folds. */
-const rowVisibility = (thread, reacting) => (thread?.open || reacting?.threadRoot != null ? null : ROW_VISIBILITY);
+   field casts a shadow past the row's foot (#484). Nor is one whose
+   thread is still folding: skipped from the fold's first frame, a root
+   with its root gone above the view would lay out at its stand-in
+   height, and the room would clamp its scroll to that. Nor is a reply in
+   a thread: the thread's height has to be true when it opens or folds. */
+const rowVisibility = (thread, reacting) =>
+  thread?.open || thread?.folding || reacting?.threadRoot != null ? null : ROW_VISIBILITY;
 
 const SystemLine = memo(({ item }) => {
   const c = useRoomPalette();
@@ -1310,6 +1315,17 @@ const RoomView = ({ room, active }) => {
   const [openThreads, setOpenThreads] = useState(() => new Set());
   const openThreadsRef = useRef(openThreads);
   openThreadsRef.current = openThreads;
+  /* Roots whose thread is folding now: their rows keep their layout
+     until it has closed (see rowVisibility). */
+  const [foldingThreads, setFoldingThreads] = useState(() => new Set());
+  const foldTimersRef = useRef(new Map());
+  useEffect(() => {
+    const timers = foldTimersRef.current;
+    return () => {
+      for (const id of timers.values()) clearTimeout(id);
+      timers.clear();
+    };
+  }, []);
   const viewRef = useRef(null);
   const scrollRef = useRef(null);
   const scrollHostId = useId();
@@ -1636,6 +1652,7 @@ const RoomView = ({ room, active }) => {
     setMembersOpen(false);
     setMembersMounted(false);
     setOpenThreads(new Set());
+    setFoldingThreads(new Set());
   }, [room?.room_id, cancelSettle]);
 
   /* Agents reach a room only through the Agent Bridge, so a room that is
@@ -1960,6 +1977,23 @@ const RoomView = ({ room, active }) => {
     foldAnchorRef.current = isOpen && node ? { seq, node, top: node.getBoundingClientRect().top } : null;
     // However it opens, it opens at its field (#484).
     if (!isOpen) focusThreadRef.current = seq;
+    const timers = foldTimersRef.current;
+    clearTimeout(timers.get(seq));
+    timers.delete(seq);
+    if (isOpen) {
+      setFoldingThreads((prev) => new Set(prev).add(seq));
+      timers.set(
+        seq,
+        setTimeout(() => {
+          timers.delete(seq);
+          setFoldingThreads((prev) => {
+            const next = new Set(prev);
+            next.delete(seq);
+            return next;
+          });
+        }, THREAD_MOTION_MS + 200),
+      );
+    }
     setOpenThreads((prev) => {
       const next = new Set(prev);
       if (isOpen) next.delete(seq);
@@ -1972,12 +2006,45 @@ const RoomView = ({ room, active }) => {
     foldAnchorRef.current = null;
     const el = scrollRef.current;
     if (!anchor || !el) return undefined;
-    /* Folded from inside the thread (its end, its rail, a reply's menu),
-       the thread folds up into its root under the pointer: its foot holds
-       still while it shrinks, and the root comes down to it. */
     const thread = el.querySelector(`[data-testid="room-thread-inline"][data-thread-root="${anchor.seq}"]`);
+    const rootRow = thread?.closest(`[data-seq="${anchor.seq}"]`);
+    const box = el.getBoundingClientRect();
+    /* A long thread read from inside, its root gone up into the bar at
+       the top (#484): folded from anywhere (a reply's menu, its end, the
+       bar), it folds up into that bar. First, unseen, the room drops the
+       part of the thread above the view, so what is in view does not
+       move; then, as the thread closes up from below, the root comes
+       down out of its bar to where the bar was, and the room comes up
+       under it. Holding the foot instead would run the whole thread past
+       in a blink, and clamp at the room's top. */
+    if (thread?.dataset.moving && rootRow) {
+      const headAt = box.top + THREAD_HEAD_TOP;
+      const rootTop = rootRow.getBoundingClientRect().top;
+      if (rootTop < headAt - 0.5) {
+        const cut = Math.max(0, headAt - thread.getBoundingClientRect().top);
+        el.scrollTop -= cut;
+        thread.dataset.foldCut = String(cut);
+        const lift = headAt - (rootTop + cut);
+        const base = el.scrollTop;
+        const t0 = performance.now();
+        let raf = 0;
+        const bring = () => {
+          const p = Math.min(1, (performance.now() - t0) / THREAD_MOTION_MS);
+          el.scrollTop = base - lift * (1 - (1 - p) ** 3);
+          if (p < 1) raf = requestAnimationFrame(bring);
+        };
+        if (lift > 0.5) raf = requestAnimationFrame(bring);
+        return () => cancelAnimationFrame(raf);
+      }
+    }
+    /* Folded from inside the thread (its end, its rail, a reply's menu)
+       with its root in view: if its foot is in view too, the thread folds
+       up into its root under the pointer: its foot holds still while it
+       shrinks, and the root comes down to it. A foot under the view stays
+       there; the root holds, and the room comes up under it. */
     if (thread?.dataset.moving && (!anchor.node.isConnected || thread.contains(anchor.node))) {
       const foot = thread.getBoundingClientRect().bottom;
+      if (foot > box.bottom - composerHeightRef.current) return undefined;
       const until = performance.now() + THREAD_MOTION_MS + 200;
       let raf = 0;
       const hold = () => {
@@ -2321,6 +2388,7 @@ const RoomView = ({ room, active }) => {
     const open = openThreads.has(item.seq);
     return {
       open,
+      folding: !open && foldingThreads.has(item.seq),
       replies,
       pollsBySeq,
       renderReply: (reply) => renderRow(reply, threadReactingFor(item.seq), false),
