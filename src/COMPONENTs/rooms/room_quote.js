@@ -1,5 +1,6 @@
 import Icon from "../../BUILTIN_COMPONENTs/icon/icon";
 import { Z } from "../../BUILTIN_COMPONENTs/layer/z_layers";
+import { useSurfaceComposite } from "../../BUILTIN_COMPONENTs/material/surface_composite";
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { CONTROL_RADIUS } from "../agents/pages/recipes_page/detail_panel/panel_style";
 import { PILL, useRoomPalette } from "./room_atoms";
@@ -111,9 +112,21 @@ export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, lines
 /* What the next message will quote, docked on the composer's top edge;
    × lets one go, Esc all of them. The first is what it answers; any more
    are "also quoting". */
+/* The card floats over the transcript, above where the band's fade turns
+   solid, so the words scrolling under it are frosted out the way the
+   composer's own glass does it: the same surface, the same blur, with the
+   quote's grey laid on top. */
+const COMPOSER_QUOTE_FILTER = "blur(20px) saturate(130%)";
+const composerQuoteGlass = (isDark) =>
+  isDark
+    ? "color-mix(in srgb, var(--pupu-surface, rgb(30, 30, 30)) 60%, transparent)"
+    : "color-mix(in srgb, var(--pupu-surface, rgb(255, 255, 255)) 72%, transparent)";
+
 export const ComposerQuote = ({ name, text, excerpt = false, also = false, onCancel }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
+  const glass = composerQuoteGlass(c.isDark);
+  const surface = useSurfaceComposite({ backgroundColor: glass, backdropFilter: COMPOSER_QUOTE_FILTER });
   return (
     <div
       data-testid="room-composer-quote"
@@ -123,12 +136,18 @@ export const ComposerQuote = ({ name, text, excerpt = false, also = false, onCan
         gap: 8,
         padding: "6px 8px 6px 10px",
         borderRadius: CONTROL_RADIUS,
-        background: c.bubble,
+        backgroundColor: glass,
+        backdropFilter: COMPOSER_QUOTE_FILTER,
+        WebkitBackdropFilter: COMPOSER_QUOTE_FILTER,
+        ...surface.style,
+        /* The grey a quote reads as, painted over the glass. */
+        boxShadow: `inset 0 0 0 999px ${c.bubble}`,
         fontFamily: c.font,
         fontSize: 12,
         lineHeight: "17px",
       }}
     >
+      {surface.definition}
       <Icon
         src="corner_down_left"
         style={{ width: 14, height: 14, flexShrink: 0, visibility: also ? "hidden" : "visible" }}
