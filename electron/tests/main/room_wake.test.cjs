@@ -154,6 +154,11 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
   let threadPolicy; // what Codex's state says the thread last ran with (#655)
   let opened; // what the session opener ran (#655, A)
   let openerPlatform;
+  let desktopPlatform;
+  let desktopCalls;
+  let desktopApp;
+  let desktopOpenFailures;
+  let desktopQueueError;
   const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
 
   const app = () => ({
@@ -187,6 +192,11 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     threadPolicy = null;
     opened = [];
     openerPlatform = "darwin";
+    desktopPlatform = "linux";
+    desktopCalls = [];
+    desktopApp = null;
+    desktopOpenFailures = 0;
+    desktopQueueError = null;
     await boot();
     ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
     codex = ops.addMember({
@@ -217,6 +227,26 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
         findClaude: () => binary,
         findCodex: () => codexBinary,
         codexThreadPolicy: (id) => (id === THREAD ? threadPolicy : null),
+        codexAppDeps: {
+          platform: desktopPlatform,
+          execFile: (file, args, options, callback) => {
+            desktopCalls.push({ file, args, options });
+            if (args[0] === "queue") {
+              expect(file).toBe(fs.realpathSync(codexBinary));
+              expect(args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
+              expect(args).toHaveLength(5);
+              expect(options.cwd).toBe(workDir);
+              setTimeout(() => callback(desktopQueueError, desktopQueueError ? "" : `Queued message ${SESSION} for thread ${THREAD}.\n`, ""), 1);
+            } else {
+              expect(file).toBe("/usr/bin/open");
+              expect(args).toEqual(["-g", "-a", fs.realpathSync(desktopApp), `codex://threads/wake/${THREAD}`]);
+              const error = desktopOpenFailures > 0 ? new Error("open failed") : null;
+              desktopOpenFailures = Math.max(0, desktopOpenFailures - 1);
+              setTimeout(() => callback(error, "", ""), 1);
+            }
+            return { kill: () => {} };
+          },
+        },
         sessionRunning: (id) => (id === SESSION ? sessionLive : null),
         env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", CODEX_THREAD_ID: "x", HOME: "/home/x" },
         logger: { info: (line) => logs.push(line), warn: () => {} },
@@ -805,10 +835,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "resumed", exit_code: 0 });
   });
 
-  /* #655: a message queued into a Codex thread runs with whatever profile
-     its holder has for it, never the one the owner picked (a queued turn
-     carries no permissions; `codex queue` takes none). So PuPu queues
-     nothing: it says in the room what the owner can do instead. */
+  /* #655: no-network and unsupported desktop paths keep their explicit
+     room receipts. Queueing never supplies a permissions override. */
   test("#655: a thread without network is not run and nothing is queued; the room is told why", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     threadPolicy = MANAGED_NO_NET;
@@ -822,7 +850,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(receipts()).toHaveLength(1);
   });
 
-  test("#655: a thread the Codex app holds is not queued into; the room is told it is open in Codex", async () => {
+  test("#655: a held thread on an unsupported desktop platform gets an in_codex_app receipt", async () => {
     await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     threadPolicy = { type: "disabled" };
     fake.setExit(1);
@@ -832,7 +860,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(fake.runs).toHaveLength(1);
     expect(fake.runs[0].args[0]).toBe("exec");
     expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "in_codex_app" });
-    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "resume", result: "failed", exit_code: 1 });
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "app", result: "unsupported", queue_id: null });
     await sleep(400);
     expect(fake.runs.every((run) => run.args[0] !== "queue")).toBe(true);
     expect(receipts()).toHaveLength(1);
@@ -847,6 +875,160 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await until(() => receipts().length === 1)).toBe(true);
     expect(fake.runs).toHaveLength(1);
     expect(receipts()[0].payload.reason).toBe("failed");
+    expect(desktopCalls).toHaveLength(0);
+  });
+
+  const useDesktopFixture = async (options = {}) => {
+    service.close();
+    desktopApp = path.join(dir, "ChatGPT.app");
+    codexBinary = path.join(desktopApp, "Contents/Resources/codex-cli/bin/codex");
+    fs.mkdirSync(path.dirname(codexBinary), { recursive: true });
+    fs.writeFileSync(codexBinary, "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    desktopPlatform = "darwin";
+    threadPolicy = { type: "disabled" };
+    fake.setExit(1);
+    fake.setOutput(() => ACTIVE_WRITER);
+    await boot({ desktopPollMs: 20, desktopRetryMs: 50, desktopTimeoutMs: 1000, desktopMaxRetries: 3, ...options });
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+  };
+  const desktopQueues = () => desktopCalls.filter((call) => call.args[0] === "queue");
+  const desktopOpens = () => desktopCalls.filter((call) => call.file === "/usr/bin/open");
+  const desktopPending = () => JSON.parse(service._getStore().getMeta("room.codex-app-pending.v1"));
+
+  test("BC-APP: a desktop-held thread gets one queue and wake URL and awaits its room reply", async () => {
+    await useDesktopFixture();
+    const posted = ownerSays("@Claude desktop delivery", [claude.member_id], "desktop-1");
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(1);
+    expect(desktopQueues()).toHaveLength(1);
+    const queuedText = desktopQueues()[0].args[4];
+    expect(queuedText.startsWith(WAKE_RULES)).toBe(true);
+    expect(queuedText).toContain("your existing Codex App conversation");
+    expect(queuedText).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    expect(queuedText).toContain('ignore "Re-arm the waiter" above');
+    await sleep(150);
+    expect(receipts()).toHaveLength(0);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "app", result: "app_queued", queue_id: SESSION });
+
+    await cli("send", "--profile", "claude", "--room", room.room_id, "--reply-to", String(posted.seq), "--text", "Received in the desktop conversation", "--ack", String(posted.seq));
+    expect(await until(() => desktopPending().entries.length === 0)).toBe(true);
+    expect(receipts()).toHaveLength(0);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(desktopOpens()).toHaveLength(1);
+  });
+
+  test("BC-APP: retrying a failed wake URL keeps the original queue entry", async () => {
+    await useDesktopFixture();
+    desktopOpenFailures = 1;
+    const posted = ownerSays("@Claude retry the URL", [claude.member_id], "desktop-retry");
+    expect(await until(() => desktopOpens().length === 2)).toBe(true);
+    await sleep(100);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(fake.runs).toHaveLength(1);
+    expect(receipts()).toHaveLength(0);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "app", result: "app_queued", queue_id: SESSION });
+  });
+
+  test("SEQ-APP: restart reopens a pending desktop delivery without requeueing or rerunning exec", async () => {
+    await useDesktopFixture();
+    const posted = ownerSays("@Claude resume pending delivery", [claude.member_id], "desktop-restart");
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expect(await until(() => desktopPending().entries[0].retry_at === null)).toBe(true);
+    service.close();
+    await boot({ desktopPollMs: 20, desktopRetryMs: 50, desktopTimeoutMs: 1000, desktopMaxRetries: 3 });
+    expect(await until(() => desktopOpens().length === 2)).toBe(true);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(fake.runs).toHaveLength(1);
+    expect(receipts()).toHaveLength(0);
+    await cli("ack", "--profile", "claude", "--room", room.room_id, "--cursor", String(posted.seq));
+    expect(await until(() => desktopPending().entries.length === 0)).toBe(true);
+    await sleep(80);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(desktopOpens()).toHaveLength(2);
+  });
+
+  test("BC-APP: an ambiguous queue timeout retries only the wake URL", async () => {
+    await useDesktopFixture();
+    desktopQueueError = Object.assign(new Error("queue timed out after accepting input"), { code: "ETIMEDOUT" });
+    ownerSays("@Claude uncertain queue receipt", [claude.member_id], "desktop-uncertain");
+    expect(await until(() => desktopOpens().length === 3)).toBe(true);
+    await sleep(80);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(fake.runs).toHaveLength(1);
+    expect(receipts()).toHaveLength(0);
+    expect(await lastAttempt()).toMatchObject({ tier: "app", result: "uncertain", queue_id: null });
+  });
+
+  test("BC-APP: an unanswered desktop delivery receives no_answer only at its response deadline", async () => {
+    await useDesktopFixture({ desktopTimeoutMs: 450 });
+    const posted = ownerSays("@Claude no desktop response", [claude.member_id], "desktop-expired");
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expect(receipts()).toHaveLength(0);
+    await sleep(80);
+    expect(receipts()).toHaveLength(0);
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "no_answer" });
+    expect(desktopQueues()).toHaveLength(1);
+    expect(desktopPending()).toEqual({ version: 1, entries: [] });
+  });
+
+  test("BC-APP: a desktop binary never overrides a thread without network", async () => {
+    await useDesktopFixture();
+    threadPolicy = MANAGED_NO_NET;
+    const posted = ownerSays("@Claude preserve permissions", [claude.member_id], "desktop-no-network");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(0);
+    expect(desktopCalls).toHaveLength(0);
+    expect(receipts()[0].payload).toEqual({ member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "no_network" });
+  });
+
+  test("BC-APP: a large multilingual batch keeps every room event within the queue byte limit", async () => {
+    await useDesktopFixture();
+    const posted = [];
+    for (let index = 0; index < 6; index += 1) {
+      posted.push(ownerSays("@Claude " + "汉".repeat(2000), [claude.member_id], `desktop-large-${index}`));
+    }
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expect(desktopQueues()).toHaveLength(1);
+    const text = desktopQueues()[0].args[4];
+    expect(Buffer.byteLength(text, "utf8")).toBeLessThanOrEqual(32768);
+    expect(text).toContain("Read the full messages and attachments");
+    for (const event of posted) {
+      expect(text).toContain(`room ${room.room_id}, seq ${event.seq}`);
+    }
+    expect(receipts()).toHaveLength(0);
+  });
+
+  test("BC-APP: more than ten mentions are split into complete desktop batches", async () => {
+    await useDesktopFixture();
+    const posted = [];
+    for (let index = 0; index < 11; index += 1) {
+      posted.push(ownerSays(`@Claude message ${index}`, [claude.member_id], `desktop-many-${index}`));
+    }
+    expect(await until(() => desktopOpens().length === 2)).toBe(true);
+    expect(desktopQueues()).toHaveLength(2);
+    const references = new RegExp(`room ${room.room_id}, seq (\\d+)`, "g");
+    const batches = desktopQueues().map((call) => [...call.args[4].matchAll(references)].map((match) => Number(match[1])));
+    expect(batches.map((batch) => batch.length)).toEqual([10, 1]);
+    expect(batches.flat()).toEqual(posted.map((event) => event.seq));
+    expect(receipts()).toHaveLength(0);
+  });
+
+  test.each([
+    ["an unknown field", { version: 1, entries: [], extra: true }],
+    ["an unsupported version", { version: 2, entries: [] }],
+  ])("BC-APP negatives: the persisted journal refuses %s before desktop dispatch", async (_name, journal) => {
+    await useDesktopFixture();
+    service._getStore().setMeta("room.codex-app-pending.v1", JSON.stringify(journal));
+    service.close();
+    await boot({ desktopPollMs: 20, desktopRetryMs: 50, desktopTimeoutMs: 1000, desktopMaxRetries: 3 });
+    const posted = ownerSays("@Claude refuse invalid delivery state", [claude.member_id], "desktop-invalid-journal");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(1);
+    expect(desktopCalls).toHaveLength(0);
+    expect(receipts()[0].payload).toEqual({
+      member_id: claude.member_id, seq: posted.seq, to: posted.sender_member_id, reason: "in_codex_app",
+    });
   });
 
   test("#630: no Codex found is recorded and reported, nothing runs", async () => {
@@ -883,6 +1065,135 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     `Bash(node ${clientPath}:*)`,
     `Bash(node "${clientPath}":*)`,
   ];
+
+  const CODEX_OWNER_ARGS = [
+    "exec", "--skip-git-repo-check", "-s", "danger-full-access",
+    "-c", "approval_policy=never", "-c", "model_reasoning_effort=low",
+    "resume", THREAD, "-",
+  ];
+  const expectCodexOwnerPrompt = (text) => {
+    expect(text).toContain('The owner turned on "act on my @" for you');
+    expect(text).toContain("rooms --profile");
+    expect(text).toContain("agent.act_on_owner to be exactly true");
+    expect(text).not.toContain("Run only ONE kind of command");
+    expect(text).not.toContain("This run may run the room client only");
+    expect(text).not.toContain("do nothing else");
+    expect(text).not.toContain("do not change files");
+  };
+
+  test("CX-ACT: an enabled owner's Codex wake may work within its existing sandbox", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    setAct(true);
+    threadPolicy = { type: "disabled" };
+    const posted = ownerSays("@Claude inspect the repository and report", [claude.member_id], "codex-owner-direct");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].args).toEqual(CODEX_OWNER_ARGS);
+    expect(fake.runs[0].options.cwd).toBe(workDir);
+    expectCodexOwnerPrompt(fake.runs[0].stdin);
+    expect(fake.runs[0].stdin).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    await sleep(30);
+    expect(await lastAttempt()).toMatchObject({ seq: posted.seq, tier: "act", result: "acted", exit_code: 0 });
+  });
+
+  test("CX-ACT negatives: Codex switch-off and another agent's mentions stay answer-only", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    threadPolicy = { type: "disabled" };
+    ownerSays("@Claude inspect the repository", [claude.member_id], "codex-owner-off");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].args).toEqual(CODEX_OWNER_ARGS);
+    expect(fake.runs[0].stdin).toContain("do nothing else");
+    expect(fake.runs[0].stdin).toContain("Run only ONE kind of command");
+    expect(fake.runs[0].stdin).not.toContain('The owner turned on "act on my @" for you');
+    setAct(true);
+    await pairCodex();
+    await cli("send", "--profile", "codex", "--text", "@Claude inspect the repository for me", "--mention", claude.member_id);
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    expect(fake.runs[1].args).toEqual(CODEX_OWNER_ARGS);
+    expect(fake.runs[1].stdin).toContain("do nothing else");
+    expect(fake.runs[1].stdin).not.toContain('The owner turned on "act on my @" for you');
+  });
+
+  test("CX-ACT: a desktop-held owner's Codex wake uses acting text without changing queue permissions", async () => {
+    await useDesktopFixture();
+    setAct(true);
+    const posted = ownerSays("@Claude inspect the repository and report", [claude.member_id], "codex-owner-desktop");
+    expect(await until(() => desktopQueues().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(1);
+    expect(fake.runs[0].args).toEqual(CODEX_OWNER_ARGS);
+    expectCodexOwnerPrompt(fake.runs[0].stdin);
+    expectCodexOwnerPrompt(desktopQueues()[0].args[4]);
+    expect(desktopQueues()[0].args[4]).toContain(`room ${room.room_id}, seq ${posted.seq}`);
+    expect(desktopQueues()[0].args.slice(0, 4)).toEqual(["queue", "--thread", THREAD, "--message"]);
+    expect(desktopQueues()[0].args).toHaveLength(5);
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expect(receipts()).toHaveLength(0);
+  });
+
+  test("CX-ACT: a mixed owner and agent batch gives separate desktop prompts", async () => {
+    await useDesktopFixture();
+    setAct(true);
+    await pairCodex();
+    const ownerPost = ownerSays("@Claude inspect the owner repository", [claude.member_id], "codex-mixed-owner");
+    const otherPost = (await cli("send", "--profile", "codex", "--text", "@Claude inspect the agent repository", "--mention", claude.member_id)).event;
+    expect(await until(() => desktopQueues().length === 2)).toBe(true);
+    const ownerReference = `room ${room.room_id}, seq ${ownerPost.seq}`;
+    const otherReference = `room ${room.room_id}, seq ${otherPost.seq}`;
+    const ownerText = desktopQueues().find((call) => call.args[4].includes(ownerReference)).args[4];
+    const otherText = desktopQueues().find((call) => call.args[4].includes(otherReference)).args[4];
+    expectCodexOwnerPrompt(ownerText);
+    expect(ownerText).not.toContain(otherReference);
+    expect(otherText).toContain("do nothing else");
+    expect(otherText).toContain("Run only ONE kind of command");
+    expect(otherText).not.toContain(ownerReference);
+    expect(otherText).not.toContain('The owner turned on "act on my @" for you');
+    expect(fake.runs).toHaveLength(2);
+    expect(fake.runs[0].args).toEqual(CODEX_OWNER_ARGS);
+    expect(fake.runs[1].args).toEqual(CODEX_OWNER_ARGS);
+  });
+
+  test("CX-ACT: revoking the switch before desktop enqueue downgrades the fallback prompt", async () => {
+    await useDesktopFixture();
+    setAct(true);
+    fake.hold();
+    ownerSays("@Claude inspect after the resume attempt", [claude.member_id], "codex-revoke-before-queue");
+    try {
+      expect(await until(() => fake.runs.length === 1)).toBe(true);
+      expectCodexOwnerPrompt(fake.runs[0].stdin);
+      setAct(false);
+    } finally {
+      fake.releaseAll();
+    }
+    expect(await until(() => desktopQueues().length === 1)).toBe(true);
+    expect(desktopQueues()[0].args[4]).toContain("do nothing else");
+    expect(desktopQueues()[0].args[4]).not.toContain('The owner turned on "act on my @" for you');
+  });
+
+  test("CX-ACT: an already queued acting wake carries a consumer check across restart and revocation", async () => {
+    await useDesktopFixture();
+    setAct(true);
+    ownerSays("@Claude inspect after checking my current switch", [claude.member_id], "codex-revoke-after-queue");
+    expect(await until(() => desktopOpens().length === 1)).toBe(true);
+    expectCodexOwnerPrompt(desktopQueues()[0].args[4]);
+    setAct(false);
+    service.close();
+    await boot({ desktopPollMs: 20, desktopRetryMs: 50, desktopTimeoutMs: 1000, desktopMaxRetries: 3 });
+    expect(await until(() => desktopOpens().length === 2)).toBe(true);
+    expect(desktopQueues()).toHaveLength(1);
+    expect(service._getStore().ownerMayAct(claude.agent_id)).toBe(false);
+  });
+
+  test("CX-ACT negatives: enabling the owner switch does not bypass no-network admission", async () => {
+    await cli("wake-register", "--profile", "claude", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
+    setAct(true);
+    threadPolicy = MANAGED_NO_NET;
+    const posted = ownerSays("@Claude inspect within my permissions", [claude.member_id], "codex-owner-no-network");
+    expect(await until(() => receipts().length === 1)).toBe(true);
+    expect(fake.runs).toHaveLength(0);
+    expect(desktopCalls).toHaveLength(0);
+    expect(receipts()[0].payload).toEqual({
+      member_id: claude.member_id, seq: posted.seq, to: expect.any(String), reason: "no_network",
+    });
+  });
 
   test("#655 B: the owner's switch is off by default, owner-only, boolean, and shown on the account", () => {
     expect(ops.listAgents({ schema: SCHEMA }).agents.find((a) => a.agent_id === claude.agent_id).act_on_owner).toBe(false);
@@ -978,14 +1289,17 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(fork.stdin).not.toContain("act on my @");
   });
 
-  test("#655 B: a Codex thread is never given the acting text", async () => {
+  test("#655 B: a Codex agent uses its own enabled owner switch", async () => {
     await pairCodex();
     await cli("wake-register", "--profile", "codex", "--kind", "codex", "--session", THREAD, "--cwd", workDir);
     ops.updateAgent({ schema: SCHEMA, agent_id: codex.agent_id, changes: { act_on_owner: true } });
+    threadPolicy = { type: "disabled" };
+    expect(service._getStore().ownerMayAct(claude.agent_id)).toBe(false);
     ownerSays("@Codex push", [codex.member_id], "cx-1");
     expect(await until(() => fake.runs.length === 1)).toBe(true);
     expect(fake.runs[0].binary).toBe(CODEX_BIN);
-    expect(fake.runs[0].stdin).not.toContain("act on my @");
+    expect(fake.runs[0].args).toEqual(CODEX_OWNER_ARGS);
+    expectCodexOwnerPrompt(fake.runs[0].stdin);
   });
 
   /* ---------- #655 A: a "session" card, and the owner's reopen ---------- */

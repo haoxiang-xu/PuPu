@@ -185,9 +185,12 @@ deliver is how a Codex waiter hands over a wake. While the thread's turn
 runs (its hooks saw it in the last 10 minutes), the wake waits beside the
 profile and the hook puts it into that turn after the agent's next step
 (PostToolUse, UserPromptSubmit) or holds the turn open with it (Stop). With
-no turn running it runs \`codex queue --thread ID --message ...\` (--codex
-picks the binary), which starts one. --flush true queues what a turn that
-ended without its Stop hook left behind; run it once per waiter loop.
+no turn running it runs nothing and answers delivered: "not_running": a
+queued Codex turn carries no permissions (it ran without network), so stop
+the waiter then; PuPu, seeing nobody listening, continues the thread with
+its own permissions, or tells the room why it cannot. --flush true keeps
+what a turn that ended without its Stop hook left behind for the next
+turn's first hook. --codex is accepted and unused.
 
 read never advances your cursor; ack only what you fully handled. send and
 react take --ack N to ack in the same command once they succeed; a failed
@@ -816,7 +819,10 @@ const hookAction = (input) => {
    the next model call, and Stop may hold the turn open with a prompt. So the
    waiter hands a wake to `deliver`, which leaves it here while a turn runs,
    and the hook puts it into that turn after the agent's next step. With no
-   turn running, `deliver` queues it as before, and `codex queue` starts one.
+   turn running, `deliver` runs nothing (#655): a `codex queue` turn carries
+   no permissions, so its holder ran it without network (EPERM on the
+   Bridge). The waiter stops instead, and PuPu wakes the thread with its own
+   permissions.
 
    State, beside the profile: the turn the hooks last saw, and the wakes not
    yet handed over. */
@@ -927,25 +933,6 @@ const injectForHook = (profileName, input, now = Date.now()) => {
       : { hookSpecificOutput: { hookEventName: event, additionalContext: text } };
   });
 };
-
-const findCodexCli = (options) => {
-  if (options.codex !== undefined) return options.codex;
-  const local = path.join(os.homedir(), ".local", "bin", "codex");
-  return which("codex") || (fs.existsSync(local) ? local : "codex");
-};
-
-const codexQueue = (binary, thread, message) =>
-  new Promise((resolve, reject) => {
-    require("child_process").execFile(
-      binary,
-      ["queue", "--thread", thread, "--message", message],
-      { timeout: 15000, maxBuffer: 1024 * 1024 },
-      (error, _stdout, stderr) => {
-        if (error) reject(new CliError("codex_queue_failed", `codex queue failed: ${clip(String(stderr || error.message), 300)}`));
-        else resolve();
-      },
-    );
-  });
 
 const readStdin = () =>
   new Promise((resolve) => {
@@ -1497,25 +1484,12 @@ const commands = {
         }
         return { delivered: "none" };
       }
-      const mine = state.pending.filter((p) => p.thread === thread);
-      const items = text !== null ? [...mine, { thread, at: now, text }] : mine;
-      if (!items.length) return { delivered: "none" };
-      saveInject(profileName, { ...state, pending: state.pending.filter((p) => p.thread !== thread) });
-      return { delivered: "queued", items };
+      // No turn: nothing runs. A new wake is not kept (the room keeps the
+      // message and PuPu's wake brings it); left overs wait for the next
+      // turn's first hook.
+      return { delivered: text !== null ? "not_running" : "none" };
     });
-    if (plan.delivered !== "queued") return { ok: true, delivered: plan.delivered, thread };
-    const message = plan.items.map((item) => item.text.trim()).join("\n\n");
-    try {
-      await codexQueue(findCodexCli(options), thread, message);
-    } catch (error) {
-      // Not lost: back in line for the next hook or the next try.
-      withInjectLock(profileName, () => {
-        const state = loadInject(profileName);
-        saveInject(profileName, { ...state, pending: [...plan.items, ...state.pending] });
-      });
-      throw error;
-    }
-    return { ok: true, delivered: "queued", thread, count: plan.items.length };
+    return { ok: true, delivered: plan.delivered, thread };
   },
 
   /* For a Claude Code or Codex hook: never fails the agent. It prints only

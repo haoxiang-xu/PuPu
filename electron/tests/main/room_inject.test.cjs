@@ -3,8 +3,11 @@
 // processes the way a waiter and a Codex / Claude Code hook run them. The
 // hook's stdout is the host's input, so it is compared exactly (closed key
 // sets): PostToolUse / UserPromptSubmit add context, Stop holds the turn.
-// BC-02: with no turn running, `deliver` runs `codex queue` with an exact
-// argv (a strict fake binary records it), and a failed queue loses nothing.
+// BC-02: with no turn running, `deliver` runs nothing (a strict fake binary
+// would record any run): a queued Codex turn carries no permissions, so it
+// ran without network (EPERM). It answers not_running, the waiter stops,
+// and PuPu, seeing nobody listening, continues the thread headless with its
+// own permissions or tells the room why it cannot.
 // SEQ-01: turn start -> wake -> next step -> second step -> stop -> idle wake;
 // a turn whose hooks went quiet for 10 minutes counts as ended.
 
@@ -45,7 +48,6 @@ describe("#655 wakes go into the running turn", () => {
     return { code: res.code, body: JSON.parse(res.out || res.err) };
   };
   const state = () => JSON.parse(fs.readFileSync(path.join(home, "profiles", "codex.inject.json"), "utf8"));
-  const queued = () => fs.readFileSync(argvFile, "utf8").split("\0").slice(0, -1);
   const event = (name, thread = THREAD, extra = {}) => ({ hook_event_name: name, session_id: thread, ...extra });
 
   beforeEach(() => {
@@ -99,19 +101,22 @@ describe("#655 wakes go into the running turn", () => {
     expect(stop.reason.endsWith("\n\nsecond")).toBe(true);
     expect(state().turn.active).toBe(true);
 
-    // The held turn ends for real: idle, and the next wake is queued.
+    // The held turn ends for real: idle, and the next wake is not queued.
     expect(await hook(event("Stop", THREAD, { stop_hook_active: true }), "--session", THREAD)).toBeNull();
     expect(state().turn.active).toBe(false);
     res = await deliver("--thread", THREAD, "--text", "third");
-    expect(res).toEqual({ code: 0, body: { ok: true, delivered: "queued", thread: THREAD, count: 1 } });
-    expect(queued()).toEqual(["queue", "--thread", THREAD, "--message", "third"]);
+    expect(res).toEqual({ code: 0, body: { ok: true, delivered: "not_running", thread: THREAD } });
+    expect(fs.existsSync(argvFile)).toBe(false);
     expect(state().pending).toEqual([]);
   });
 
-  test("no turn: queued at once; a turn quiet for 10 minutes counts as ended, and keeps the order", async () => {
+  test("no turn: nothing runs and nothing is kept; a turn quiet for 10 minutes counts as ended", async () => {
     let res = await deliver("--thread", THREAD, "--text", "first");
-    expect(res.body).toEqual({ ok: true, delivered: "queued", thread: THREAD, count: 1 });
-    expect(queued()).toEqual(["queue", "--thread", THREAD, "--message", "first"]);
+    expect(res).toEqual({ code: 0, body: { ok: true, delivered: "not_running", thread: THREAD } });
+    expect(fs.existsSync(argvFile)).toBe(false);
+    // The room keeps the message; PuPu's wake brings it. Kept here, a later
+    // turn's hook would hand it over a second time.
+    expect(fs.existsSync(path.join(home, "profiles", "codex.inject.json"))).toBe(false);
 
     // A turn that stopped without its Stop hook (interrupted, app closed).
     const old = Date.now() - 11 * 60 * 1000;
@@ -119,30 +124,23 @@ describe("#655 wakes go into the running turn", () => {
       path.join(home, "profiles", "codex.inject.json"),
       JSON.stringify({ turn: { thread: THREAD, active: true, at: old }, pending: [{ thread: THREAD, at: old, text: "left over" }, { thread: OTHER, at: old, text: "not mine" }] }),
     );
-    res = await deliver("--thread", THREAD, "--flush", "true");
-    expect(res.body).toEqual({ ok: true, delivered: "queued", thread: THREAD, count: 1 });
-    expect(queued()).toEqual(["queue", "--thread", THREAD, "--message", "left over"]);
-    expect(state().pending).toEqual([{ thread: OTHER, at: old, text: "not mine" }]);
-
-    // Nothing left: a flush does nothing.
-    fs.unlinkSync(argvFile);
+    res = await deliver("--thread", THREAD, "--text", "second");
+    expect(res.body).toEqual({ ok: true, delivered: "not_running", thread: THREAD });
+    // A flush runs nothing either; the left over waits for the next turn's first hook.
     res = await deliver("--thread", THREAD, "--flush", "true");
     expect(res.body).toEqual({ ok: true, delivered: "none", thread: THREAD });
     expect(fs.existsSync(argvFile)).toBe(false);
+    expect(state().pending.map((p) => p.text)).toEqual(["left over", "not mine"]);
+    const out = await hook(event("UserPromptSubmit"), "--session", THREAD);
+    expect(out.hookSpecificOutput.additionalContext.endsWith("\n\nleft over")).toBe(true);
+    expect(state().pending.map((p) => p.text)).toEqual(["not mine"]);
   });
 
-  test("a failed codex queue keeps the wake for the next hook or try", async () => {
+  test("--codex is still accepted, and still runs nothing", async () => {
     fs.writeFileSync(path.join(dir, "fail"), "");
-    const res = await deliver("--thread", THREAD, "--text", "keep me");
-    expect(res.code).toBe(1);
-    expect(res.body.error.code).toBe("codex_queue_failed");
-    expect(state().pending.map((p) => p.text)).toEqual(["keep me"]);
-
-    // The agent's next turn starts: the prompt hook hands it over.
-    const out = await hook(event("UserPromptSubmit"), "--session", THREAD);
-    expect(out.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
-    expect(out.hookSpecificOutput.additionalContext.endsWith("\n\nkeep me")).toBe(true);
-    expect(state().pending).toEqual([]);
+    const res = await deliver("--thread", THREAD, "--text", "x");
+    expect(res).toEqual({ code: 0, body: { ok: true, delivered: "not_running", thread: THREAD } });
+    expect(fs.existsSync(argvFile)).toBe(false);
   });
 
   test("usage: one of --text, --file, --flush; an empty wake is refused", async () => {

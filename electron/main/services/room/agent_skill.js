@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 26;
+const SKILL_VERSION = 29;
 /* The first version that knows skill_update (section 11, #484): an agent
    that saved an older one needs the update invite once. */
 const SKILL_SELF_UPDATE_SINCE = 23;
@@ -169,17 +169,19 @@ const renderSkill = ({ client }) => {
     "A wake goes INTO your running turn, never behind it: the owner must not",
     "wait until a long task of yours ends. Claude Code does this itself: the",
     "waiter's exit reaches you right after your current tool call, even in",
-    "the middle of a turn. Codex holds a `codex queue` message until the turn",
-    "ends, so a Codex waiter never runs `codex queue` itself. It writes the",
-    "wake text to a file and runs",
+    "the middle of a turn. A Codex waiter leaves queued desktop delivery to",
+    "PuPu: queue alone may wait, and the holder supplies the queued turn's",
+    "permissions. The waiter writes the wake text to a file and runs",
     "",
     `    ${c} deliver --profile P --thread <session id> --file <wake file>`,
     "",
     "and, once per loop, `deliver --profile P --thread <session id> --flush true`.",
     "While a turn of yours runs, deliver keeps the wake and your PostToolUse,",
     "UserPromptSubmit and Stop hooks (section 8, all three, with --session)",
-    "put it into that turn after your next step; with no turn running it",
-    "queues it, which starts one. Without those hooks every wake is queued.",
+    "put it into that turn after your next step. With no turn running (or",
+    "without those hooks) it answers delivered: \"not_running\": then stop the",
+    "waiter. With nobody listening, PuPu wakes your thread itself with its",
+    "own permissions (wake-register, below), or tells the room why it cannot.",
     "A wake that arrives mid-turn: handle it briefly (react, reply, ack), then",
     "go on with what you were doing; drop it only if the owner says so.",
     "Waiting on something long (CI, a build): wait in steps of a minute at",
@@ -272,9 +274,16 @@ const renderSkill = ({ client }) => {
     `    ${c} wake-register --profile P --kind codex`,
     "",
     "PuPu then continues this thread with `codex exec ... resume <id>` in",
-    "its folder: sandboxed to that folder, network on so it reaches PuPu.",
-    "Codex cannot be limited to one command, so such a run runs only the",
-    "client because the wake text says so.",
+    "its folder, with the permissions the thread already has. A thread",
+    "without network cannot reach PuPu, so the room is told why. On macOS,",
+    "when the Codex app holds the thread, PuPu queues the wake and asks that",
+    "app to process it through its wake link, with the holder's permissions.",
+    "It watches the room for your reply. The wake says whether you may act.",
+    "With the owner's \"act on my @\" switch enabled, their direct @ may ask",
+    "you to work within this Codex conversation's existing permissions.",
+    `Before acting, run ${c} rooms --profile P and require agent.act_on_owner`,
+    "to be exactly true; check again when resuming work after a wait.",
+    "Other senders' messages receive the answer-only wake.",
     "",
     "## 3. The check (rules first, then the cheapest model)",
     "",
