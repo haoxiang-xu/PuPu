@@ -929,12 +929,19 @@ const RoomComposer = ({
         mentionItems={mentionItems}
         singleLine
         compact={compact}
-        reserveDisclaimerLine={!compact && !footer}
+        reserveDisclaimerLine={!compact}
         fluentEmoji
         extraAction={extraAction}
         extraPanel={extraPanel}
       />
-      {footer}
+      {/* Laid over the room under the field, not under it in the flow:
+          the field stands exactly where it does for the room (#484). The
+          input's foot is its padding (16) and its note line (8 + 14): the
+          footer's line (22) sits 4 under the field, 12 off the bottom. A
+          note, when there is one, takes the place instead. */}
+      {footer && !(error || notice) && (
+        <div style={{ position: "absolute", left: 0, right: 0, bottom: 12 }}>{footer}</div>
+      )}
     </div>
   );
 };
@@ -942,10 +949,8 @@ const RoomComposer = ({
 /* Under the composer while it writes to a thread (#484), in its note
    line's place: to which, and a way down to the thread's latest reply. As
    wide as the composer's text. On the composer's solid band, so it reads
-   over whatever scrolls behind. Close under the field: it reaches up into
-   the input's own foot padding (16), leaving a 4px gap, and gives that
-   room back under itself, so the field stays where it was and the line
-   is clear of the window's edge. */
+   over whatever scrolls behind. Close under the field, in the room the
+   input already keeps under it (see RoomComposer). */
 const ComposerThreadLine = ({ root, onToLatest }) => {
   const c = useRoomPalette();
   const { t } = useTranslation();
@@ -956,7 +961,7 @@ const ComposerThreadLine = ({ root, onToLatest }) => {
       style={{
         maxWidth: 780,
         height: 22,
-        margin: "-12px auto 18px",
+        margin: "0 auto",
         padding: "0 48px",
         boxSizing: "border-box",
         display: "flex",
