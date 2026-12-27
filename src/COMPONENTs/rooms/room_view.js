@@ -76,6 +76,7 @@ import EmojiPickerPanel from "../emoji/emoji_picker";
 import { ReactionAddButton, ReactionChips, TypingIndicator, useRowHover } from "./room_reactions";
 import MessageBlocks from "../message-blocks/message_blocks";
 import {
+  COMPOSER_QUOTE_FILTER,
   ComposerQuote,
   QUOTE_LIMIT,
   QuoteButton,
@@ -606,27 +607,9 @@ const useDraftQuotes = (key) => {
   return [list, setList];
 };
 
-/* How far above the composer's quotes and files the frost eases in, and
-   how strong it is. */
-const EXTRAS_FADE = 28;
-const EXTRAS_FROST = "blur(8px)";
-const EXTRAS_UNDERLAP = 16;
-
-/* The height of what sits over the capsule, kept as it changes. */
-const useElementHeight = () => {
-  const ref = useRef(null);
-  const [height, setHeight] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    setHeight(el.offsetHeight);
-    if (typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => setHeight(el.offsetHeight));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, height];
-};
+/* How far the quotes' gap frost runs under the capsule: the field's box
+   starts a few px above the capsule it draws, which covers the rest. */
+const QUOTE_GAP_UNDERLAP = 12;
 
 /* The room's composer is the chat's own ChatInput, with no attach panel and
    no "/" commands. "@" opens the same palette "/" opens in a chat, listing
@@ -677,7 +660,6 @@ const RoomComposer = ({
   valueRef.current = value;
   /* { localId, name, size, mime, state: "uploading" | "ready", file_id, path } */
   const [files, setFiles] = useState([]);
-  const [extrasRef, extrasHeight] = useElementHeight();
   const filesRef = useRef(files);
   filesRef.current = files;
   const localSeqRef = useRef(0);
@@ -901,38 +883,12 @@ const RoomComposer = ({
         if (e.key === "Escape" && quotes.length && !e.defaultPrevented) onQuotesChange?.([]);
       }}
     >
-      {!compact && (quotes.length > 0 || files.length > 0) && (
-        /* The floating composer's band fades in only over its last 44px,
-           so the transcript ran sharp behind the quotes and the gaps
-           around them. While the next message carries quotes or files,
-           what scrolls under them is frosted, the blur easing in just
-           above them. */
-        <div
-          aria-hidden
-          data-testid="room-composer-extras-frost"
-          style={{
-            position: "absolute",
-            left: 0,
-            right: 0,
-            top: -EXTRAS_FADE,
-            /* Down past the capsule's top edge too: the field's box starts
-               a few px above the capsule it draws, and the capsule covers
-               the rest. */
-            height: EXTRAS_FADE + extrasHeight + EXTRAS_UNDERLAP,
-            pointerEvents: "none",
-            backdropFilter: EXTRAS_FROST,
-            WebkitBackdropFilter: EXTRAS_FROST,
-            maskImage: `linear-gradient(to top, #000 ${extrasHeight + EXTRAS_UNDERLAP}px, transparent 100%)`,
-            WebkitMaskImage: `linear-gradient(to top, #000 ${extrasHeight + EXTRAS_UNDERLAP}px, transparent 100%)`,
-          }}
-        />
-      )}
-      <div ref={extrasRef} style={{ position: "relative" }}>
       {quotes.length > 0 && (
         /* Over the capsule, as wide as its text: what the next message
            answers, then what else it quotes. */
         <div
           style={{
+            position: "relative",
             maxWidth: 780,
             margin: "0 auto",
             padding: "0 48px 6px",
@@ -942,6 +898,26 @@ const RoomComposer = ({
             gap: 4,
           }}
         >
+          {!compact && (
+            /* The gaps between the cards and under the last one, down to
+               the capsule, frosted like the cards; only as wide as they
+               are, and starting below the first one's rounded top, so
+               nothing outside the cards is blurred. */
+            <div
+              aria-hidden
+              data-testid="room-composer-quote-gap-frost"
+              style={{
+                position: "absolute",
+                left: 48,
+                right: 48,
+                top: CONTROL_RADIUS,
+                bottom: -QUOTE_GAP_UNDERLAP,
+                pointerEvents: "none",
+                backdropFilter: COMPOSER_QUOTE_FILTER,
+                WebkitBackdropFilter: COMPOSER_QUOTE_FILTER,
+              }}
+            />
+          )}
           {quotes.map((q, i) => (
             <ComposerQuote
               key={`${q.seq}-${q.excerpt || ""}`}
@@ -960,7 +936,6 @@ const RoomComposer = ({
           <ComposerFiles files={files} onRemove={removeFile} />
         </div>
       )}
-      </div>
       <ChatInput
         value={value}
         onChange={onChange}

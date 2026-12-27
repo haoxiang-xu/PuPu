@@ -116,7 +116,7 @@ export const RoomQuote = ({ name, text, excerpt = false, inBubble = false, lines
    solid, so the words scrolling under it are frosted out the way the
    composer's own glass does it: the same surface, the same blur, with the
    quote's grey laid on top. */
-const COMPOSER_QUOTE_FILTER = "blur(20px) saturate(130%)";
+export const COMPOSER_QUOTE_FILTER = "blur(20px) saturate(130%)";
 const composerQuoteGlass = (isDark) =>
   isDark
     ? "color-mix(in srgb, var(--pupu-surface, rgb(30, 30, 30)) 60%, transparent)"
@@ -131,6 +131,8 @@ export const ComposerQuote = ({ name, text, excerpt = false, also = false, onCan
     <div
       data-testid="room-composer-quote"
       style={{
+        /* Over the gap frost RoomComposer lays behind the cards. */
+        position: "relative",
         display: "flex",
         alignItems: "center",
         gap: 8,
