@@ -4,6 +4,7 @@ import CommandTree from "../../../../chat-input/components/command_tree";
 import { ToolkitIconFrame } from "../../../../toolkit/components/toolkit_icon";
 import { withMcpStoreIcon } from "../../../../../SERVICEs/mcp_toolkit_store";
 import { api } from "../../../../../SERVICEs/api";
+import { builderToolLibrary } from "../../../../../SERVICEs/goose_dev_api";
 import { subscribeToolkitCatalogRefresh } from "../../../../../SERVICEs/toolkit_catalog_refresh";
 import { read_toolkit_catalog } from "../toolkit_pool_config";
 import { pickerSelectProps } from "./panel_style";
@@ -29,7 +30,7 @@ export function useToolLibrary() {
     const mine = ++ticket.current;
     setLibrary((old) => ({ ...old, status: "loading" }));
     try {
-      const rows = read_toolkit_catalog(await api.unchain.listToolModalCatalog({ strict: true }));
+      const rows = read_toolkit_catalog(await builderToolLibrary(() => api.unchain.listToolModalCatalog({ strict: true })));
       if (alive.current && mine === ticket.current) setLibrary({ status: "ready", rows });
     } catch (_error) {
       if (alive.current && mine === ticket.current) setLibrary((old) => ({ ...old, status: "error" }));

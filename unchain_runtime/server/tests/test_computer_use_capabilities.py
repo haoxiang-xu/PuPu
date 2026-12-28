@@ -38,6 +38,43 @@ class ComputerUseCapabilityTests(unittest.TestCase):
             resolve_computer_use_capability("openai", "gpt-5.5")["supported"]
         )
 
+    def test_claude_toolset_models_route_to_the_toolset_protocol(self):
+        # #272: these accept only computer_toolset_20260801 on the Claude API.
+        for model in (
+            "claude-opus-5-5",
+            "claude-sonnet-5-5",
+            "claude-haiku-5-5@20261109",
+            "claude-fable-5-2-20261109",
+        ):
+            result = resolve_computer_use_capability("anthropic", model)
+            self.assertEqual(
+                result["protocol"], "anthropic.computer_toolset_20260801", model
+            )
+            self.assertTrue(result["supported"], model)
+        legacy = resolve_computer_use_capability("anthropic", "claude-sonnet-5")
+        self.assertEqual(legacy["protocol"], "anthropic.computer_20251124")
+        with mock.patch.dict(os.environ, {"PUPU_COMPUTER_USE_ANTHROPIC": "off"}):
+            disabled = resolve_computer_use_capability("anthropic", "claude-opus-5-5")
+        self.assertEqual(disabled["reason"], "provider_disabled")
+
+    def test_gpt6_tiers_with_computer_use_are_admitted(self):
+        for model in (
+            "gpt-6-astra",
+            "gpt-6-sol",
+            "gpt-6-luna",
+            "gpt-6.1-sol",
+            "gpt-6.1-terra",
+            "gpt-6.2-astra",
+            "gpt-6.2-sol-2026-11-20",
+        ):
+            result = resolve_computer_use_capability("openai", model)
+            self.assertTrue(result["supported"], model)
+            self.assertEqual(result["protocol"], "openai.responses.computer.v1")
+        for model in ("gpt-6-cyber", "gpt-6-solar", "gpt-6", "gpt-60-sol", "gpt-6.x-sol"):
+            self.assertFalse(
+                resolve_computer_use_capability("openai", model)["supported"], model
+            )
+
     def test_provider_kill_switch_fails_closed(self):
         with mock.patch.dict(os.environ, {"PUPU_COMPUTER_USE_OPENAI": "off"}):
             result = resolve_computer_use_capability("openai", "gpt-5.6")

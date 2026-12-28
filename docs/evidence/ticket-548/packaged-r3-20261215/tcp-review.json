@@ -1,0 +1,50 @@
+{
+  "codex": {
+    "wire_rows": 2,
+    "original_rid_sha256": "99d6d561a96e64cf3c43c96fc19a47dea7d4f8a8bfae14845b04b1ecefba4e3c",
+    "sid_sha256": "9ada27a6f1ef3333931c560a8218009dd95aecdab59aada6032258fac0266031",
+    "approval_sha256": "fb46f32f502904c19fbfa952bc53f538f163fc2f2cbf9814bc0a51185db71420",
+    "hashes": {
+      "result.json": "2dfed203f40cb394d22e56dab01c6de016df707e5d2ec04bc0c95398598c9ac6",
+      "fixture-listeners-closed.json": "6af26d2bc44805038f2570c89ff60547b6c03b04cb381766b522b4e1941b7dc1",
+      "fixture-listeners-open.json": "3234683a4d6c8d7c28f5793e3188fa36bd2832c406629d824b85347e5026e443",
+      "generation-1.jsonl": "4d3b75d2d7d2dab560d12d422120b1324660f0fc05c6a8edd71cca81542f015a",
+      "generation-2.jsonl": "79c665b796373afb5a40dabd96ec66b02e663de825593485759d978f37883e03",
+      "requests.jsonl": "1d902424acaf89014d19b3606935bb9da25c49c68f91db9d2aff4d1e03beac06",
+      "supervisor-1.jsonl": "d5b82224c2bbcfaad2d00bc33555835ce9a03127c5402fb0d0e89b8d7c176234",
+      "supervisor-2.jsonl": "141bc5f3fdc62e3c340f3a8bbc48d5d270e25e91f4444b5060682e38a0f67fba"
+    },
+    "generations": [
+      {
+        "sidecar_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+      },
+      {
+        "sidecar_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+      }
+    ]
+  },
+  "claude": {
+    "wire_rows": 3,
+    "original_rid_sha256": "9b3eef5c11089eda10adbb50d4e36be7aa3e150244dedb171b1e3c323b09ebba",
+    "sid_sha256": "d8157b2e3fb99bb8e7fd213df81fcc052e1cbeedfbad3f38a1d61bf49ab9ca70",
+    "approval_sha256": "759863cf3682a6fa3c39f1a62b00af0966e8bb86550b7f9492a4239ebda2a2a2",
+    "hashes": {
+      "result.json": "357bfde3161f23c97d066f8b8c8efb07614ce5bacc71b7bee0aa75ffcbf8f159",
+      "fixture-listeners-closed.json": "9efaebd7d1d37e79c14cfc850b2740420cb2174e3fcc756059a169f8c3a7fc13",
+      "fixture-listeners-open.json": "d1e07f0bb4415f8710f0ecb0f5c1715a4eb718507f3310fc6461ce24ce047bd2",
+      "generation-1.jsonl": "4af19aae74199eba2433a59e995792a0764b21f589005f5ad1b0b8a979e9a214",
+      "generation-2.jsonl": "7ea9967bb629c2f313b255b9d24f76bae314d99279e33acb35828ce214e4bb95",
+      "requests.jsonl": "0d405ee744204abbf147dca2181987b72e5627f82f3a8a86f09f2f81101eba0d",
+      "supervisor-1.jsonl": "f33913969e01f5a944a2b0a49a96217d10ce83ba9c3d95481be24ec54a63718c",
+      "supervisor-2.jsonl": "9ddbbe63fafc69cca6b0e0c2b5b96b887f6e4bc35b16733ea08913253ad6fef7"
+    },
+    "generations": [
+      {
+        "sidecar_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+      },
+      {
+        "sidecar_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"
+      }
+    ]
+  }
+}

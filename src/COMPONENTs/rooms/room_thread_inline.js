@@ -635,7 +635,7 @@ export const ThreadHead = ({ root, count, dock, onCollapse }) => {
       <div
         ref={pushRef}
         data-testid="room-thread-sticky-push"
-        style={{ position: "absolute", left: 0, right: 0, top: 0, visibility: shown ? "visible" : "hidden" }}
+        style={{ position: "absolute", left: 0, right: 0, top: 0, visibility: shown ? undefined : "hidden" }}
       >
         {/* The band: solid up through the top bar and under the line,
             then a short fade, so what scrolls on passes under it as it

@@ -40,6 +40,22 @@ test("curation descriptors are typed and closed", () => {
   assert.throws(() => curation.validateCuration("uv", nodeCuration()));
 });
 
+test("semver security pin is required and rejects base or digest drift", async () => {
+  const pins = JSON.parse(await fs.readFile(new URL("../unchain_runtime/mcp_runtime_pins.json", import.meta.url), "utf8"));
+  const node = pins.runtimes.node.curation;
+  assert.doesNotThrow(() => curation.validateCuration("node", node));
+  for (const mutate of [
+    (value) => { delete value.packages.semver; },
+    (value) => { value.packages.semver.expected_base_version = "7.8.4"; },
+    (value) => { value.packages.semver.sha256 = "bad"; },
+    (value) => { value.packages.semver.extra = true; },
+  ]) {
+    const value = structuredClone(node);
+    mutate(value);
+    assert.throws(() => curation.validateCuration("node", value));
+  }
+});
+
 test("writes deterministic wheels with independently readable CRC and RECORD", async (t) => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), "pupu-curation-zip-"));
   t.after(() => fs.rm(root, { recursive: true, force: true }));

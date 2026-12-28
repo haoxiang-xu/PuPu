@@ -25,6 +25,10 @@ from unchain.skeleton import prepare_workflow
 from unchain.skills import SkillRegistry
 from unchain.tools import Toolkit, Tool
 
+from computer_use_capabilities import (
+    COMPUTER_RECORDING_UNAVAILABLE,
+    computer_tool_requires_temporary_storage,
+)
 from secret_scrub_registry import register_secret_values
 from skeleton_chat_selection import FrozenSkeletonChatSelection, _check_preflight
 from skeleton_resource_store import SkeletonResourceError, SkeletonResourceStore
@@ -335,7 +339,16 @@ class SkeletonProductionBindings:
                                 selected[toolkit_id] = toolkit
                 values = tuple(selected.values())
                 key = (document_id, node["id"])
-                self._tools_by_scope[key] = tuple(self._flatten(values).values())
+                tools = self._flatten(values)
+                profile = node["config"]["kernel"]["profile"]
+                if computer_tool_requires_temporary_storage(
+                    tools.get("computer"), profile["provider"], profile["model"],
+                ):
+                    # Skeleton runs only with active Context V2's durable provider records.
+                    _fail("computer_toolset_active_context_unavailable",
+                          ("document", "nodes", node["id"], "toolkits"),
+                          COMPUTER_RECORDING_UNAVAILABLE)
+                self._tools_by_scope[key] = tuple(tools.values())
                 workflow_tools = tuple(resolve_workflow_tool(pool_id, entry, self._workflows.resolve)
                     for pool_id, entry in workflow_scopes.get(node["id"], ()))
                 if {tool.name for tool in workflow_tools}.intersection(tool.name for tool in self._tools_by_scope[key]):

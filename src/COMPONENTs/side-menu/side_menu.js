@@ -1183,7 +1183,7 @@ const SideMenu = () => {
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inAgents || inTeams || inStore ? "hidden" : "visible",
+              visibility: inAgents || inTeams || inStore ? "hidden" : undefined,
             }}
           >
             <div style={PANE_COLUMN_STYLE}>
@@ -1312,7 +1312,7 @@ const SideMenu = () => {
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inAgents ? "visible" : "hidden",
+              visibility: inAgents ? undefined : "hidden",
             }}
           >
             {/* The agent list renders here (search, "‹ Chats", actions,
@@ -1331,7 +1331,7 @@ const SideMenu = () => {
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inTeams ? "visible" : "hidden",
+              visibility: inTeams ? undefined : "hidden",
             }}
             onContextMenu={handleTeamsBackgroundContextMenu}
           >
@@ -1373,7 +1373,7 @@ const SideMenu = () => {
             data-sb-wall={PANE_SCROLLBAR_WALL}
             style={{
               ...PANE_STYLE,
-              visibility: inStore ? "visible" : "hidden",
+              visibility: inStore ? undefined : "hidden",
             }}
           >
             <SideMenuStorePane theme={theme} isDark={isDark} t={t} />

@@ -1,0 +1,260 @@
+{
+  "engine": "claude",
+  "observations": [
+    {
+      "generation": 1,
+      "gui_proof_sha256": "c90dd26d1b500dd33948f433fc8d0a743396085cb939e9e0feb454277e7e7660",
+      "same_importing_process_for_three_getters": true,
+      "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+      "origins": {
+        "runtime": {
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "sqlite_v2_file": "<frozen>/unchain/persistence/sqlite_v2.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        },
+        "tools": {
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "tool_execution_file": "<frozen>/unchain/tools/execution.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        },
+        "features": {
+          "attachments_file": "<frozen>/route_openbox_attachments.py",
+          "history_file": "<frozen>/route_openbox_history.py",
+          "media_lifecycle_file": "<frozen>/openbox_media_lifecycle.py",
+          "memory_route_file": "<frozen>/route_memory_v2.py",
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "skill_resources_file": "<frozen>/openbox_skill_resources.py",
+          "skill_supervisor_file": "<frozen>/openbox_skill_script_supervisor.py",
+          "skill_worker_file": "<frozen>/openbox_skill_script_worker.py",
+          "skills_file": "<frozen>/route_skills.py",
+          "tools_file": "<frozen>/route_openbox_tools.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        }
+      },
+      "events_pending": 4,
+      "events_settled": 8,
+      "writes_at_pending": 0,
+      "writes_after_decision": 1,
+      "active_at_pending": 1,
+      "active_at_settlement": 0,
+      "exit_observed": true
+    },
+    {
+      "generation": 2,
+      "gui_proof_sha256": "e080de46248d1ab049f78ce97aa87dc1a66b1408670d454abe5cb319e8f1a71f",
+      "same_importing_process_for_three_getters": true,
+      "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+      "origins": {
+        "runtime": {
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "sqlite_v2_file": "<frozen>/unchain/persistence/sqlite_v2.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        },
+        "tools": {
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "tool_execution_file": "<frozen>/unchain/tools/execution.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        },
+        "features": {
+          "attachments_file": "<frozen>/route_openbox_attachments.py",
+          "history_file": "<frozen>/route_openbox_history.py",
+          "media_lifecycle_file": "<frozen>/openbox_media_lifecycle.py",
+          "memory_route_file": "<frozen>/route_memory_v2.py",
+          "runtime_protocol_file": "<frozen>/unchain/runtime/runtime_protocol.py",
+          "skill_resources_file": "<frozen>/openbox_skill_resources.py",
+          "skill_supervisor_file": "<frozen>/openbox_skill_script_supervisor.py",
+          "skill_worker_file": "<frozen>/openbox_skill_script_worker.py",
+          "skills_file": "<frozen>/route_skills.py",
+          "tools_file": "<frozen>/route_openbox_tools.py",
+          "unchain_file": "<frozen>/unchain/__init__.py"
+        }
+      },
+      "events_pending": 12,
+      "events_settled": 16,
+      "writes_at_pending": 1,
+      "writes_after_decision": 1,
+      "active_at_pending": 1,
+      "active_at_settlement": 0,
+      "exit_observed": true
+    }
+  ],
+  "first_tree_exited_before_next": true,
+  "wire": [
+    {
+      "seq": 1,
+      "event": "request",
+      "phase": "initial",
+      "turn": "U",
+      "body_sha256": "234f87cd54e95946d4101f829133e367e53c6964974e14bf4542b99ae5fc1de9",
+      "auxiliary": true,
+      "catalog": false,
+      "all_counts": {
+        "F": 0,
+        "N": 0,
+        "T": 0,
+        "U": 1
+      },
+      "user_counts": {
+        "N": 0,
+        "U": 1
+      },
+      "typed_results": [],
+      "skill": {
+        "bundle_digest": null,
+        "current_projection_count": 0,
+        "current_projection_sha256": null,
+        "historical_projection_count": 0,
+        "skill_revision": null
+      }
+    },
+    {
+      "seq": 2,
+      "event": "request",
+      "phase": "initial",
+      "turn": "U",
+      "body_sha256": "1a01220f1c7a01b893404221207b9b28fb4ce9fe98f2bc8fb2c39f4149afaf8b",
+      "auxiliary": false,
+      "catalog": true,
+      "all_counts": {
+        "F": 0,
+        "N": 0,
+        "T": 0,
+        "U": 1
+      },
+      "user_counts": {
+        "N": 0,
+        "U": 1
+      },
+      "typed_results": [],
+      "skill": {
+        "bundle_digest": "sha256:6b450bf6460518dec71e920f4e2a959d79f821ffa9bbef7099d0b0fda74129bf",
+        "current_projection_count": 1,
+        "current_projection_sha256": "8c9cca6698d75fd437bda1585ffa87e2cf470db84374e67e0fad3d7818a102b1",
+        "historical_projection_count": 0,
+        "skill_revision": "sha256:559f5d1b996f4b0c9a814edebe381cf2c2c3e125c21322b28910edc9b47a40c2"
+      }
+    },
+    {
+      "seq": 3,
+      "event": "tool_proposal",
+      "phase": "initial",
+      "turn": "U",
+      "request_seq": 2,
+      "call_sha256": "edd455b9cde47d5281968c8a02ab276fde463f96e4ca16988c9eb03d6f451f5a"
+    },
+    {
+      "seq": 4,
+      "event": "request",
+      "phase": "initial",
+      "turn": "U",
+      "body_sha256": "c9da2e5add798069b58e07f6adbb2d3e81d8a83b46e4f090ae1c01acfc7dc360",
+      "auxiliary": false,
+      "catalog": true,
+      "all_counts": {
+        "F": 0,
+        "N": 0,
+        "T": 1,
+        "U": 1
+      },
+      "user_counts": {
+        "N": 0,
+        "U": 1
+      },
+      "typed_results": [
+        "edd455b9cde47d5281968c8a02ab276fde463f96e4ca16988c9eb03d6f451f5a"
+      ],
+      "skill": {
+        "bundle_digest": "sha256:6b450bf6460518dec71e920f4e2a959d79f821ffa9bbef7099d0b0fda74129bf",
+        "current_projection_count": 1,
+        "current_projection_sha256": "8c9cca6698d75fd437bda1585ffa87e2cf470db84374e67e0fad3d7818a102b1",
+        "historical_projection_count": 0,
+        "skill_revision": "sha256:559f5d1b996f4b0c9a814edebe381cf2c2c3e125c21322b28910edc9b47a40c2"
+      }
+    },
+    {
+      "seq": 5,
+      "event": "barrier",
+      "phase": "recovery"
+    },
+    {
+      "seq": 6,
+      "event": "request",
+      "phase": "recovery",
+      "turn": "N",
+      "body_sha256": "21759978d1c4713ffb6d633e2c2bf86aa24bc90e67b2a104481401b8ffdf2208",
+      "auxiliary": false,
+      "catalog": true,
+      "all_counts": {
+        "F": 0,
+        "N": 1,
+        "T": 1,
+        "U": 1
+      },
+      "user_counts": {
+        "N": 1,
+        "U": 1
+      },
+      "typed_results": [
+        "edd455b9cde47d5281968c8a02ab276fde463f96e4ca16988c9eb03d6f451f5a"
+      ],
+      "skill": {
+        "bundle_digest": "sha256:6b450bf6460518dec71e920f4e2a959d79f821ffa9bbef7099d0b0fda74129bf",
+        "current_projection_count": 1,
+        "current_projection_sha256": "8c9cca6698d75fd437bda1585ffa87e2cf470db84374e67e0fad3d7818a102b1",
+        "historical_projection_count": 1,
+        "skill_revision": "sha256:559f5d1b996f4b0c9a814edebe381cf2c2c3e125c21322b28910edc9b47a40c2"
+      }
+    },
+    {
+      "seq": 7,
+      "event": "tool_proposal",
+      "phase": "recovery",
+      "turn": "N",
+      "request_seq": 6,
+      "call_sha256": "ec3cb91987994c75d8d53cf9116c08027fe7841b9ebb7aae8fc614fa570ae9a8"
+    },
+    {
+      "seq": 8,
+      "event": "request",
+      "phase": "recovery",
+      "turn": "N",
+      "body_sha256": "ec1a3e4e58bdf70a6e09e71555c3ae8d36c46078869d701682711ad0ae36744d",
+      "auxiliary": false,
+      "catalog": true,
+      "all_counts": {
+        "F": 0,
+        "N": 1,
+        "T": 1,
+        "U": 1
+      },
+      "user_counts": {
+        "N": 1,
+        "U": 1
+      },
+      "typed_results": [
+        "edd455b9cde47d5281968c8a02ab276fde463f96e4ca16988c9eb03d6f451f5a"
+      ],
+      "skill": {
+        "bundle_digest": "sha256:6b450bf6460518dec71e920f4e2a959d79f821ffa9bbef7099d0b0fda74129bf",
+        "current_projection_count": 1,
+        "current_projection_sha256": "8c9cca6698d75fd437bda1585ffa87e2cf470db84374e67e0fad3d7818a102b1",
+        "historical_projection_count": 1,
+        "skill_revision": "sha256:559f5d1b996f4b0c9a814edebe381cf2c2c3e125c21322b28910edc9b47a40c2"
+      }
+    }
+  ],
+  "stale_skill": {
+    "previous_sha256": "5a3f4686426d04df365bddc2b0b34f64b71f79055ef891cf64a87055cda3df05",
+    "changed_sha256": "e9520b7a9e009a1e07e24d66fdbe8e40bda7a2d6abe8bbff9cac9d5b10e08be8",
+    "history_length": [
+      16,
+      18
+    ],
+    "wire_unchanged": true,
+    "effect_unchanged": true,
+    "ledger_unchanged": true,
+    "ledger_hashes": [
+      "8bdf913d09b9f0824889cdb64545c5e8bdb8c5a30d840d5da1a819f8a923abbf"
+    ]
+  }
+}

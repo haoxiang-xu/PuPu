@@ -1,0 +1,2 @@
+284 passed, 360 subtests passed in 3.96s
+unchain origin: /Users/red/Desktop/GITRepo/pupu-566/.venv/lib/python3.12/site-packages/unchain/__init__.py

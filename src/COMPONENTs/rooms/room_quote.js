@@ -152,7 +152,7 @@ export const ComposerQuote = ({ name, text, excerpt = false, also = false, onCan
       {surface.definition}
       <Icon
         src="corner_down_left"
-        style={{ width: 14, height: 14, flexShrink: 0, visibility: also ? "hidden" : "visible" }}
+        style={{ width: 14, height: 14, flexShrink: 0, visibility: also ? "hidden" : undefined }}
         color={c.muted}
       />
       <Bar color={excerpt ? c.accent : c.muted} />

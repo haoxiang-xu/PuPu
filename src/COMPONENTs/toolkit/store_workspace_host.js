@@ -43,7 +43,7 @@ export default function StoreWorkspaceHost() {
         right: 0,
         left: onFragment === "side_menu" ? sideMenuWidthCss(sideMenuWidth) : 0,
         transition: sideMenuResizing ? "none" : "left 0.3s ease",
-        visibility: active ? "visible" : "hidden",
+        visibility: active ? undefined : "hidden",
         display: "flex",
         flexDirection: "column",
       }}

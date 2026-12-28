@@ -4,11 +4,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "high",
           "input_modalities": [
@@ -43,11 +43,11 @@
       "model_capabilities": {
         "anthropic:claude-fable-5-2": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "high",
           "input_modalities": [
@@ -124,11 +124,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -163,11 +163,11 @@
       "model_capabilities": {
         "anthropic:claude-haiku-5-5": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -244,11 +244,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "high",
           "input_modalities": [
@@ -283,11 +283,11 @@
       "model_capabilities": {
         "anthropic:claude-sonnet-5-5": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "anthropic.computer_toolset_20260801",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "high",
           "input_modalities": [
@@ -364,11 +364,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -398,11 +398,11 @@
       "model_capabilities": {
         "openai:gpt-6.1-sol": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -474,11 +474,11 @@
       "active": {
         "capabilities": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [
@@ -509,11 +509,11 @@
       "model_capabilities": {
         "openai:gpt-6.1-terra": {
           "computer_use": {
-            "mode": "unsupported",
-            "protocol": "",
-            "reason": "unsupported_model",
+            "mode": "native",
+            "protocol": "openai.responses.computer.v1",
+            "reason": "",
             "stability": "stable",
-            "supported": false
+            "supported": true
           },
           "default_reasoning_effort": "medium",
           "input_modalities": [

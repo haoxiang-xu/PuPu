@@ -74,7 +74,8 @@ describe("Teams mode", () => {
       <ChatSurface appMode="chat"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,
     );
     const surface = screen.getByText("chip").parentElement;
-    expect(surface.style.visibility).toBe("visible");
+    /* shown, it sets no visibility of its own: it inherits (#558) */
+    expect(surface.style.visibility).toBe("");
     expect(surface.style.opacity).toBe("");
     rerender(
       <ChatSurface appMode="teams"><span style={{ visibility: "visible" }}>chip</span></ChatSurface>,

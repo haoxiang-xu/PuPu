@@ -205,7 +205,7 @@ export default function TeamsInvite({ open, anchor, apps, onClose }) {
         transformOrigin: place?.from,
         opacity: shown ? 1 : 0,
         transform: shown ? "none" : "scale(0.86)",
-        visibility: shown ? "visible" : "hidden",
+        visibility: shown ? undefined : "hidden",
         pointerEvents: open ? "auto" : "none",
         transition: reducedMotion
           ? "none"

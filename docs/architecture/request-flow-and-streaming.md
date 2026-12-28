@@ -156,6 +156,44 @@ Otherwise it falls back to V2.
 
 See [Runtime Events V3](runtime-events-v3.md) for the service-layer state model.
 
+### Secret redaction at the sidecar egress (#250)
+
+Every chat SSE frame leaves the sidecar through `route_chat._sse_event`. It
+scrubs display content using the process-local secret registry and the current
+request's credentials. Electron's relay, its V4 replay buffer, the renderer,
+and the persisted chat consume the resulting frames.
+
+- **Exact values on frame content.** Registered values and their supported
+  encodings in display strings or open tool-data keys become `[REDACTED]`.
+  Closed envelope keys, protocol identities, event order, and frame count are
+  preserved. A request with an empty redaction view produces byte-identical
+  output.
+- **Split deltas.** `StreamDeltaHoldback` keeps back the tail of a streamed
+  `step.delta` (V4) or `token_delta` (V2) that could still begin a registered
+  value. The matcher retains the original undecided suffix so shorter matches
+  cannot hide a pending longer one. An interruption from a different stream
+  or a non-delta frame flushes the held delta. Consecutive deltas of one
+  stream concatenate to the redacted source text.
+- **Error terminals.** `_normalize_stream_error` also scrubs credential
+  *shapes*: `Bearer …`, `api_key=…` and URL query credentials such as `?key=`.
+  That shape scrubbing is never applied to ordinary frame content.
+- **Request scope.** V2 and V4 validate UTF-8 credential options and cap their
+  combined size at 8 KiB. These values are visible to the current request's
+  redactor from its first frame, including cold resume. Credentials resolved
+  by the provider or MCP runtime continue to use the shared registry, and the
+  pending interaction lookup uses that registry for display data.
+
+Residual: the registry is memory-only. A pending-interaction lookup made after
+a sidecar restart, before any new run, has nothing registered yet.
+The #250 boundary record applies to this implementation. BC-001 and BC-002
+preserve the closed stream and terminal metadata, BC-003 applies to contiguous
+deltas, and BC-005 reports pending interaction display content. Under BC-004
+and SEQ-001, a request's validated options are used before its first frame and
+discarded at the end of that request. The process registry remains available
+to later requests for credentials resolved by the runtime. The sidecar tests
+exercise these transitions against the pinned Unchain wheel and check closed
+envelope parity, cold resume, and request isolation.
+
 ---
 
 ## SSE Stream Protocol (V3)

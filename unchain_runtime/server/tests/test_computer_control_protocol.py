@@ -104,6 +104,22 @@ class ComputerProtocolTests(unittest.TestCase):
             validate_batch(batch, width=100, height=100, has_screenshot=True)
         self.assertEqual(ctx.exception.code, "sensitive_payload_expired")
 
+    def test_flat_typed_text_redaction_preserves_non_typing_arguments(self):
+        typing = {"action": "type", "text": "sample text"}
+        click = {"action": "left_click", "coordinate": [5, 6], "text": "shift"}
+        self.assertEqual(
+            redact_sensitive_arguments(typing),
+            {"action": "type", "text": "[redacted 11 chars]"},
+        )
+        self.assertEqual(typing["text"], "sample text")
+        self.assertEqual(redact_sensitive_arguments(click), click)
+
+    def test_expired_flat_typed_text_marker_fails_closed(self):
+        batch = normalize_batch({"action": "type", "text": "", "text_omitted": True})
+        with self.assertRaises(ComputerControlError) as ctx:
+            validate_batch(batch, width=100, height=100, has_screenshot=True)
+        self.assertEqual(ctx.exception.code, "sensitive_payload_expired")
+
 
 if __name__ == "__main__":
     unittest.main()

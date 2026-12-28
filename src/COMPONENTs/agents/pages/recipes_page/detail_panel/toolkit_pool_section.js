@@ -7,6 +7,7 @@ import useReducedMotion from "../../../../../BUILTIN_COMPONENTs/mini_react/use_r
 import { ToolkitIconFrame } from "../../../../toolkit/components/toolkit_icon";
 import { withMcpStoreIcon } from "../../../../../SERVICEs/mcp_toolkit_store";
 import { api } from "../../../../../SERVICEs/api";
+import { builderToolLibrary } from "../../../../../SERVICEs/goose_dev_api";
 import { subscribeToolkitCatalogRefresh } from "../../../../../SERVICEs/toolkit_catalog_refresh";
 import { safe_text } from "../document_values";
 import { useTranslation } from "../../../../../BUILTIN_COMPONENTs/mini_react/use_translation";
@@ -101,7 +102,7 @@ function ToolkitRow({ entry, info, currentInfo, index, editable, isDark, onSet, 
        grows from nothing, the same disclosure as a variable's settings. */}
     {valid && <div aria-hidden={!expanded} inert={!expanded} data-testid={`native-toolkit-body-${index}`}
       style={{ display: "grid", gridTemplateRows: expanded ? "1fr" : "0fr", opacity: expanded ? 1 : 0,
-        visibility: expanded ? "visible" : "hidden", minWidth: 0,
+        visibility: expanded ? undefined : "hidden", minWidth: 0,
         transition: reducedMotion ? "none"
           : `grid-template-rows 200ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease, visibility 0s ${expanded ? "0s" : "200ms"}` }}>
     <div style={{ minHeight: 0, overflow: "hidden" }}>
@@ -144,7 +145,9 @@ export default function ToolkitPoolSection({ document, node, onChange, isDark })
     const ticket = ++request.current;
     setLibrary((old) => ({ ...old, status: "loading" }));
     try {
-      const payload = await api.unchain.listToolModalCatalog({ strict: true });
+      // Goose dev mode adds OpenBox's dev toolkit here; off, this is the
+      // runtime catalog unchanged.
+      const payload = await builderToolLibrary(() => api.unchain.listToolModalCatalog({ strict: true }));
       const rows = read_toolkit_catalog(payload);
       if (alive.current && ticket === request.current) setLibrary({ status: "ready", rows });
     } catch (_error) {

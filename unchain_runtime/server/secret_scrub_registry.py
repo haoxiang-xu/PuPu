@@ -9,7 +9,7 @@ in-process MCP credentials); Vault plaintext remains outside this process.
 from __future__ import annotations
 
 import threading
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 from secret_redaction import Redactor
 
@@ -36,6 +36,10 @@ def _eligible_secret(value: object) -> str:
     if len(normalized) < MIN_SECRET_CHARS:
         return ""
     if normalized.isdecimal() or normalized.casefold() in _COMMON_VALUES:
+        return ""
+    try:
+        normalized.encode("utf-8")
+    except UnicodeEncodeError:
         return ""
     return normalized
 
@@ -73,6 +77,26 @@ class SecretScrubRegistry:
                 self._cached_redactor = Redactor(tuple(self._values))
                 self._cached_generation = self._generation
             return self._cached_redactor
+
+    def scoped_snapshot(self, values: Iterable[object]) -> Callable[[], Redactor]:
+        """Combine transient request credentials with the live shared registry."""
+        local_values = {_eligible_secret(value) for value in values}
+        local_values.discard("")
+        if not local_values:
+            return self.snapshot
+
+        generation = -1
+        cached = Redactor(())
+
+        def snapshot() -> Redactor:
+            nonlocal generation, cached
+            with self._lock:
+                if generation != self._generation:
+                    cached = Redactor(self._values | local_values)
+                    generation = self._generation
+                return cached
+
+        return snapshot
 
     def redact_text(self, value: str) -> str:
         return self.snapshot().redact_text(value)
