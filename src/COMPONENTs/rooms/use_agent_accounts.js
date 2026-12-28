@@ -8,7 +8,7 @@ import { isRoomsAvailable, roomsClient } from "../../SERVICEs/rooms_store";
    available (web build, an older bridge) it stays empty and never throws. */
 
 const POLL_MS = 10 * 1000;
-const EMPTY = Object.freeze({ agents: [], twins: [], skillVersion: null, loaded: false });
+const EMPTY = Object.freeze({ agents: [], twins: [], skillVersion: null, selfUpdateSince: null, loaded: false });
 
 const useAgentAccounts = (enabled = true) => {
   const [state, setState] = useState(EMPTY);
@@ -29,6 +29,7 @@ const useAgentAccounts = (enabled = true) => {
         agents: Array.isArray(result?.agents) ? result.agents : [],
         twins: Array.isArray(result?.twins) ? result.twins : [],
         skillVersion: result?.skill_version ?? null,
+        selfUpdateSince: result?.skill_self_update_since ?? null,
         loaded: true,
       });
     } catch (_error) {

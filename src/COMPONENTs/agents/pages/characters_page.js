@@ -431,12 +431,12 @@ const CharacterDetailPanel = ({
         gap: 0,
       }}
     >
-      {/* ── Square avatar ── */}
+      {/* ── Avatar (round, like every avatar) ── */}
       <div
         style={{
           width: 160,
           height: 160,
-          borderRadius: 7,
+          borderRadius: "50%",
           overflow: "hidden",
           flexShrink: 0,
           background: isDark

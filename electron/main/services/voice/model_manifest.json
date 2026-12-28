@@ -1,0 +1,28 @@
+{
+  "schema": "pupu.voice.models.v1",
+  "default": "sensevoice-small-int8",
+  "models": {
+    "sensevoice-small-int8": {
+      "label": "SenseVoice Small (int8)",
+      "license": "FunASR Model Open Source License",
+      "archive": {
+        "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2",
+        "sha256": "7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e",
+        "bytes": 163002883,
+        "root": "sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
+      },
+      "files": [
+        {
+          "path": "model.int8.onnx",
+          "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51",
+          "bytes": 239233841
+        },
+        {
+          "path": "tokens.txt",
+          "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc",
+          "bytes": 315894
+        }
+      ]
+    }
+  }
+}

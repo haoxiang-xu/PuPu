@@ -171,14 +171,28 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       "edits",
       "blocks",
       "open_rooms",
+      "quotes",
+      "threads",
+      "attachments",
+      "multi_quotes",
+      "wake",
+      "waiting",
+      "focus",
+      "tasks",
+      "polls",
+      "skill_updates",
+      "thread_titles",
     ]);
-    expect(hello.unsupported).toEqual(expect.arrayContaining(["wake", "steer", "push"]));
+    expect(hello.unsupported).toEqual(expect.arrayContaining(["steer", "push"]));
+    // #601: PuPu wakes an agent that registered how (PUT /agent/wake).
+    expect(hello.unsupported).not.toContain("wake");
     expect(hello.unsupported).not.toContain("edit");
+    expect(hello.unsupported).not.toContain("attachments");
     expect(Object.keys(hello.limits).sort()).toEqual(
       [
-        "blocks", "body_bytes", "checklist_items", "edits_per_message",
-        "long_poll_seconds", "mentions", "page_events", "room_invitees",
-        "rooms_opened_per_day", "text_bytes",
+        "blocks", "body_bytes", "checklist_items", "edits_per_message", "excerpt_chars",
+        "long_poll_seconds", "mentions", "page_events", "quotes", "room_invitees",
+        "rooms_opened_per_day", "text_bytes", "thread_messages", "thread_title_chars",
       ].sort(),
     );
   });
@@ -354,6 +368,72 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     const afterAck = await cli("read", "--profile", "codex");
     expect(afterAck.events.every((e) => e.seq > first.event.seq)).toBe(true);
     expect((await cli("whoami", "--profile", "codex")).cursor).toBe(first.event.seq);
+  });
+
+  test("BC-012: a quote of a part travels CLI → Bridge → log → another agent's read", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const report = await cli(
+      "send", "--profile", "codex", "--text", "Review:\n\n1. routes are **closed**\n2. old clients fail on `hello`",
+    );
+    const quoted = await cli(
+      "send", "--profile", "claude", "--reply-to", String(report.event.seq),
+      "--excerpt", "old clients fail on hello", "--text", "I can take that one",
+    );
+    expect(quoted.event.payload).toEqual({
+      kind: "message",
+      text: "I can take that one",
+      reply_to: report.event.seq,
+      mentions: [],
+      excerpt: "old clients fail on hello",
+    });
+    const read = await cli("read", "--profile", "codex", "--after", String(report.event.seq));
+    expect(read.events.find((e) => e.seq === quoted.event.seq).payload.excerpt).toBe("old clients fail on hello");
+    // Words the report never said are refused at the Bridge, before the log.
+    const madeUp = await cliError(
+      "send", "--profile", "claude", "--reply-to", String(report.event.seq),
+      "--excerpt", "ship it without tests", "--text", "x",
+    );
+    expect(madeUp.code).toBe("invalid_excerpt");
+    const orphan = await cliError("send", "--profile", "claude", "--excerpt", "routes", "--text", "x");
+    expect(orphan.code).toBe("usage");
+  });
+
+  test("BC-015 (#593): several quotes travel CLI → Bridge → log → another agent's read", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const hello = await cli("hello", "--endpoint", origin);
+    expect(hello.limits.quotes).toBe(5);
+    const a = (await cli("send", "--profile", "codex", "--text", "Plan A: shim the `hello` route")).event.seq;
+    const b = (await cli("send", "--profile", "codex", "--text", "Plan B: bump: the protocol")).event.seq;
+    const ask = (await cli("send", "--profile", "codex", "--text", "Which?")).event.seq;
+    // --quote N quotes all of N; "N:words" only those words (the first
+    // colon splits, so words may hold colons of their own).
+    const sent = await cli(
+      "send", "--profile", "claude", "--reply-to", String(ask),
+      "--quote", String(b), "--quote", `${a}:shim the hello route`, "--quote", `${b}:bump: the protocol`,
+      "--text", "B over A",
+    );
+    expect(sent.event.payload).toEqual({
+      kind: "message",
+      text: "B over A",
+      reply_to: ask,
+      mentions: [],
+      quotes: [{ seq: b }, { seq: a, excerpt: "shim the hello route" }, { seq: b, excerpt: "bump: the protocol" }],
+    });
+    const read = await cli("read", "--profile", "codex", "--after", String(ask));
+    expect(read.events.find((e) => e.seq === sent.event.seq).payload.quotes).toEqual(sent.event.payload.quotes);
+    // Refused at the Bridge, before the log: words A never said, a seq that
+    // is no message, too many. Refused by the CLI: a malformed --quote.
+    expect(
+      (await cliError("send", "--profile", "claude", "--quote", `${a}:ship it without tests`, "--text", "x")).code,
+    ).toBe("invalid_excerpt");
+    expect((await cliError("send", "--profile", "claude", "--quote", "1", "--text", "x")).code).toBe("invalid_quote");
+    const six = ["Plan", "Plan A", "shim", "the hello", "route", "A: shim"].flatMap((w) => ["--quote", `${a}:${w}`]);
+    expect((await cliError("send", "--profile", "claude", ...six, "--text", "x")).code).toBe("invalid_field");
+    for (const bad of ["x", "0", `${a}:`, `${a}:   `, `:${a}`]) {
+      expect((await cliError("send", "--profile", "claude", "--quote", bad, "--text", "x")).code).toBe("usage");
+    }
   });
 
   test("send and react ack in the same command; a failed ack does not undo the send", async () => {
@@ -640,6 +720,73 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     await cli("read", "--profile", "codex", "--after", String(other - 1));
     expect(listTyping()).toEqual([]);
   });
+  test("BC-013 threads and quote wakes travel owner → log → real client and back (#484)", async () => {
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
+    const listTyping = () => ops.listTyping({ schema: SCHEMA, room_id: room.room_id }).typing;
+    const ownerPost = (message) =>
+      ops.postMessage({ schema: SCHEMA, room_id: room.room_id, message }).event;
+    const report = await cli("send", "--profile", "codex", "--text", "two findings");
+    const root = report.event.seq;
+
+    // The owner quotes the agent's report in a thread: the agent's read
+    // carries both marks. A quote wakes nobody (#484), so nobody is shown
+    // writing, and the old wake field is gone.
+    const asked = ownerPost({ client_message_id: "th-1", text: "which line?", reply_to: root, thread_root: root });
+    expect(asked.payload).toEqual({
+      kind: "message",
+      text: "which line?",
+      reply_to: root,
+      mentions: [],
+      thread_root: root,
+      quoted_author_id: codex.member_id,
+    });
+    const page = await cli("read", "--profile", "codex", "--after", String(asked.seq - 1));
+    expect(page.events[0].payload.quoted_author_id).toBe(codex.member_id);
+    expect(page.events[0].payload).not.toHaveProperty("quoted_member_id");
+    expect(listTyping()).toEqual([]);
+
+    // A reply-to answer from the real client lands in the thread by itself.
+    const answer = await cli("send", "--profile", "codex", "--reply-to", String(asked.seq), "--text", "line 142");
+    expect(answer.event.payload.thread_root).toBe(root);
+    expect(answer.event.payload.quoted_author_id).toBeUndefined();
+    expect(listTyping()).toEqual([]);
+
+    // An agent answering an agent marks nobody: no wake loop.
+    const echo = await cli("send", "--profile", "claude", "--reply-to", String(answer.event.seq), "--text", "+1");
+    expect(echo.event.payload.quoted_author_id).toBeUndefined();
+    expect(echo.event.payload.thread_root).toBe(root);
+
+    // --thread starts a thread under a room message; --title names it (BC-T3).
+    const side = await cli("send", "--profile", "claude", "--thread", String(root), "--title", "Side note", "--text", "a side note");
+    expect(side.event.payload.thread_root).toBe(root);
+    expect(side.event.payload.thread_title).toBe("Side note");
+    // A name with no thread fails in the client, and at Main when it gets there.
+    expect((await cliError("send", "--profile", "claude", "--title", "Lost", "--text", "x")).code).toBe("usage");
+    expect((await cliError("send", "--profile", "claude", "--reply-to", String(root), "--title", "Lost", "--text", "x")).code).toBe("invalid_field");
+    expect(
+      (await cliError("send", "--profile", "claude", "--thread", String(root), "--title", "x".repeat(25), "--text", "x")).code,
+    ).toBe("invalid_field");
+    const nested = await cliError("send", "--profile", "claude", "--thread", String(side.event.seq), "--text", "x");
+    expect(nested.code).toBe("invalid_field");
+
+    // thread --root reads the whole thread, root first.
+    const { thread } = await cli("thread", "--profile", "claude", "--root", String(root));
+    expect(Object.keys(thread).sort()).toEqual(["messages", "root_seq", "title", "truncated"]);
+    // The thread's name now: the latest --title (BC-T3).
+    expect(thread.title).toBe("Side note");
+    // The owner renames it (BC-T4): the agent reads the new name, and its
+    // read never carries the thread.renamed event itself.
+    const renamed = ops.renameThread({ schema: SCHEMA, room_id: room.room_id, thread: { seq: root, title: "Review" } });
+    expect(renamed).toEqual({ changed: true, thread: { root_seq: root, title: "Review" } });
+    expect((await cli("thread", "--profile", "claude", "--root", String(root))).thread.title).toBe("Review");
+    const after = await cli("read", "--profile", "claude", "--after", String(side.event.seq));
+    expect(after.events.map((e) => e.type)).not.toContain("thread.renamed");
+    expect(thread.messages.map((m) => m.seq)).toEqual([root, asked.seq, answer.event.seq, echo.event.seq, side.event.seq]);
+    expect((await cliError("thread", "--profile", "claude")).code).toBe("usage");
+    expect((await cliError("thread", "--profile", "claude", "--root", String(side.event.seq))).code).toBe("invalid_field");
+  });
+
   test("claims through the real client: first wins, the loser sends nothing, a named @ needs none (#556 BC-007)", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
     await cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude");
@@ -931,6 +1078,76 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
     expect(ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq).toBe(latest);
   });
 
+  test("auto-update (#484 BC-AU1 / SEQ-AU1): an outdated account hears skill_update once per version and saves the new skill itself", async () => {
+    const { SKILL_VERSION, SKILL_SELF_UPDATE_SINCE } = require("../../main/services/room/agent_skill");
+    await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
+    const profileFile = path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "codex.json");
+    const headers = () => ({
+      "Agent-Bridge-Version": "1",
+      Authorization: `Bearer ${JSON.parse(fs.readFileSync(profileFile, "utf8")).credential}`,
+    });
+    const out = path.join(dir, "skills", "pupu-room", "SKILL.md");
+    // The agent once saved the skill there; then PuPu moved on (it says v12).
+    await cli("skill", "--profile", "codex", "--out", out);
+    expect(JSON.parse(fs.readFileSync(profileFile, "utf8")).skill_path).toBe(out);
+    fs.writeFileSync(out, "---\nname: pupu-room\nversion: 12\n---\nold\n");
+    const old = await rawRequest(port, {
+      method: "POST",
+      route: `/rooms/${room.room_id}/onboarding`,
+      headers: headers(),
+      body: { step: "skill_saved", version: 12 },
+    });
+    expect(old.status).toBe(200);
+    const agentId = ops.listAgents({ schema: SCHEMA }).agents[0].agent_id;
+    const after = `${room.room_id}:${ops.readEvents({ schema: SCHEMA, room_id: room.room_id }).latest_seq}`;
+
+    // Off (the default): nothing extra, the answer's keys are exactly rooms.
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].auto_update).toBe(false);
+    const quiet = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(quiet)).toEqual(["rooms"]);
+
+    // On: a quiet read (a login waiter) is still not told.
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: true } });
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].auto_update).toBe(true);
+    const login = await cli("inbox", "--profile", "codex", "--after", after, "--heartbeat", "false");
+    expect(Object.keys(login)).toEqual(["rooms"]);
+
+    // A live waiter is told at once, without waiting out its long poll.
+    const started = Date.now();
+    const told = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "20");
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(Object.keys(told).sort()).toEqual(["rooms", "skill_update"]);
+    expect(told.skill_update).toEqual({ saved: 12, current: SKILL_VERSION });
+    // Once per version: the next answer does not repeat it.
+    const again = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(again)).toEqual(["rooms"]);
+
+    // The agent updates itself where it saved last; only its own client's text is written.
+    const updated = await cli("skill", "--profile", "codex", "--update", "true");
+    expect(updated).toMatchObject({ saved: true, version: SKILL_VERSION, previous_version: 12, path: out });
+    expect(updated.reported.ok).toBe(true);
+    expect(fs.readFileSync(out, "utf8")).toBe((await cli("skill")).content);
+    expect(fs.readFileSync(out, "utf8")).toMatch(/## 11\. Keeping this skill current/);
+    expect(ops.listAgents({ schema: SCHEMA }).agents[0].onboarding.skill_saved.value).toBe(`v${SKILL_VERSION}`);
+    expect(SKILL_VERSION).toBeGreaterThanOrEqual(SKILL_SELF_UPDATE_SINCE);
+
+    // Off and on again: told afresh only while it is still outdated.
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: false } });
+    ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: true } });
+    const current = await cli("inbox", "--profile", "codex", "--after", after, "--wait", "1");
+    expect(Object.keys(current)).toEqual(["rooms"]);
+
+    // The switch is the owner's: closed input, a boolean only.
+    expect(() => ops.updateAgent({ schema: SCHEMA, agent_id: agentId, changes: { auto_update: "yes" } })).toThrow();
+    // --update needs a profile, a saved path, and no --out.
+    expect((await cliError("skill", "--update", "true")).code).toBe("usage");
+    expect((await cliError("skill", "--profile", "codex", "--update", "true", "--out", out)).code).toBe("usage");
+    const bare = JSON.parse(fs.readFileSync(profileFile, "utf8"));
+    delete bare.skill_path;
+    fs.writeFileSync(profileFile, JSON.stringify(bare));
+    expect((await cliError("skill", "--profile", "codex", "--update", "true")).code).toBe("no_skill_path");
+  });
+
   test("a quiet read (a closed session's login waiter) leaves the agent offline (#556)", async () => {
     await cli("pair", "--endpoint", origin, "--code", invite(codex.member_id).code, "--profile", "codex");
     await cli("disconnect", "--profile", "codex");
@@ -1036,7 +1253,11 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
 
     // The owner sees it, and is in it.
     const listed = ops.listRooms({ schema: SCHEMA }).rooms.find((r) => r.room_id === first.room.room_id);
-    expect(Object.keys(listed).sort()).toEqual(ROOM_KEYS);
+    // The owner's list adds only the owner's own unread (#606); the agent's
+    // room shape above stays without it.
+    expect(Object.keys(listed).sort()).toEqual(
+      [...ROOM_KEYS, "first_unread_seq", "unread_count"].sort(),
+    );
     const members = ops.listMembers({ schema: SCHEMA, room_id: first.room.room_id }).members;
     expect(members.filter((m) => m.role === "owner").map((m) => [m.member_id, m.display_name])).toEqual([
       [first.room.owner_member_id, "Haoxiang"],
@@ -1181,11 +1402,11 @@ describeIfSqlite("Agent Bridge v1 contract (#556 BC-002 / SEQ-001 / AC-002 / AC-
       member: { kind: "agent", display_name: "Codex", platform: "codex", management: "external" },
     }).member;
     const listed = ops.listAgents({ schema: SCHEMA });
-    expect(Object.keys(listed).sort()).toEqual(["agents", "skill_version", "twins"]);
+    expect(Object.keys(listed).sort()).toEqual(["agents", "skill_self_update_since", "skill_version", "twins"]);
     expect(listed.twins).toEqual([[codex.agent_id, twin.agent_id]]);
     const entry = listed.agents.find((a) => a.agent_id === codex.agent_id);
     expect(Object.keys(entry).sort()).toEqual(
-      ["agent_id", "answered", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
+      ["act_on_owner", "agent_id", "answered", "auto_update", "avatar", "connected", "created_at", "display_name", "last_seen_at", "onboarding", "platform", "rooms"].sort(),
     );
     expect(entry.connected).toBe(true);
     // Set up once: the skill this account saved, from whichever room.

@@ -1,4 +1,5 @@
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
+import VoiceInputButton from "./voice_input_button";
 
 const InputActionButtons = ({
   value,
@@ -9,6 +10,11 @@ const InputActionButtons = ({
   onClear,
   onSend,
   onStop,
+  /* Optional { onStart, onUpdate, onFinal, controlRef } for live local
+     voice input; controlRef.current() stops a running recording.
+     The mic button renders only when this is given and the host offers
+     voiceAPI. */
+  voiceHandlers,
 }) => {
   const hasText = value.length > 0;
   // During streaming the send button interjects the typed text; it only
@@ -16,20 +22,16 @@ const InputActionButtons = ({
   const showSend = !isStreaming || hasText;
   const primaryStyle = {
     root: {
-      background: isDark ? "rgba(255,255,255,0.88)" : "rgba(28,28,28,0.86)",
-      color: isDark ? "#111" : "#eee",
+      background: "var(--pupu-accent)",
+      color: "#ffffff",
       padding: 6,
       fontSize: 18,
       borderRadius: 22,
       iconOnlyPaddingVertical: 4,
       iconOnlyPaddingHorizontal: 4,
     },
-    hoverBackgroundColor: isDark
-      ? "rgba(0,0,0,0.07)"
-      : "rgba(255,255,255,0.09)",
-    activeBackgroundColor: isDark
-      ? "rgba(0,0,0,0.14)"
-      : "rgba(255,255,255,0.18)",
+    hoverBackgroundColor: "rgba(255,255,255,0.12)",
+    activeBackgroundColor: "rgba(0,0,0,0.12)",
   };
   // Stop is a quieter secondary control when it sits next to Send.
   const stopStyle = {
@@ -62,6 +64,16 @@ const InputActionButtons = ({
         gap: 10,
       }}
     >
+      {voiceHandlers && (
+        <VoiceInputButton
+          color={color}
+          isDark={isDark}
+          onStart={voiceHandlers.onStart}
+          onUpdate={voiceHandlers.onUpdate}
+          onFinal={voiceHandlers.onFinal}
+          controlRef={voiceHandlers.controlRef}
+        />
+      )}
       {hasText && (
         <Button
           prefix_icon="close"

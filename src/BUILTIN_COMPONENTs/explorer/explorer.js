@@ -22,6 +22,7 @@ import {
 /* { Components } ------------------------------------------------------------------------------------------------------------ */
 import Icon from "../icon/icon";
 import ArcSpinner from "../spinner/arc_spinner";
+import { relativeLuminance } from "../theme/contrast_window";
 /* { Components } ------------------------------------------------------------------------------------------------------------ */
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
@@ -554,6 +555,89 @@ const performExternalDrop = (store, nodeId, node, dropTarget, expandedRef) => {
 /*  ExplorerRow — one row in the tree                                                                                           */
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 
+/* #597 unread count. A chat row carries `unread_count`; a collapsed folder
+   shows `unread_descendant_count`, the total of its chats. 0 = no badge. */
+export const readUnreadBadgeCount = (node, isFolder, isExpanded) => {
+  const raw = isFolder
+    ? isExpanded
+      ? 0
+      : Number(node?.unread_descendant_count)
+    : Number(node?.unread_count);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
+};
+
+export const formatUnreadBadgeCount = (count) =>
+  count > 99 ? "99+" : String(count);
+
+/* The unread mark takes the timestamp's place at the row's end: a solid
+   capsule of the theme's highlight colour with the count in white, or, for
+   a chat marked unread by hand (no count), a solid dot of the same colour.
+   One signal per slot, so "3 2m" no longer reads as one run of numbers.
+   A badge is a pill, not a control, so it takes half its height rather than
+   a control radius. The number sits in a cap-trimmed box so flex centring
+   centres the digits themselves, not a line box padded by the font's
+   descender, which left them riding high. */
+const unreadBadgeTextColor = (color) => {
+  const hex = String(color || "").trim();
+  return /^#([0-9a-f]{6})$/i.test(hex) && relativeLuminance(hex) > 0.55
+    ? "rgba(0,0,0,0.86)"
+    : "#ffffff";
+};
+
+const UnreadCountBadge = ({ count, color, fontSize }) => {
+  const height = Math.max(16, Math.round(fontSize * 1.3));
+  return (
+    <span
+      data-explorer-unread-badge=""
+      aria-label={`${count} unread`}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        boxSizing: "border-box",
+        minWidth: height,
+        height,
+        padding: "0 6px",
+        borderRadius: height / 2,
+        backgroundColor: color,
+        color: unreadBadgeTextColor(color),
+        fontSize: Math.max(10, fontSize - 2.5),
+        fontWeight: 600,
+        lineHeight: 1,
+        fontVariantNumeric: "tabular-nums",
+        flexShrink: 0,
+      }}
+    >
+      <span
+        style={{
+          display: "block",
+          lineHeight: 1,
+          textBoxTrim: "trim-both",
+          textBoxEdge: "cap alphabetic",
+        }}
+      >
+        {formatUnreadBadgeCount(count)}
+      </span>
+    </span>
+  );
+};
+
+const UnreadDot = ({ color }) => (
+  <span
+    data-explorer-unread-dot=""
+    aria-label="unread"
+    style={{
+      display: "inline-block",
+      width: 9,
+      height: 9,
+      margin: "0 4px",
+      borderRadius: "50%",
+      backgroundColor: color,
+      flexShrink: 0,
+    }}
+  />
+);
+
 const ExplorerRowBase = ({
   node,
   depth,
@@ -604,6 +688,12 @@ const ExplorerRowBase = ({
      ONE definition, used by both the default row and the custom-component
      row below. These two used to be duplicated verbatim, which is exactly
      how one of them silently drifts. */
+  const selectionBg = `var(--pupu-explorer-selection, ${isDark ? "rgba(255,255,255,0.10)" : "rgba(0,0,0,0.082)"})`;
+  const selected = isActive && !customHighlight;
+  /* Scope foreground overrides to the row with a selection fill. The label,
+     time and icons share that colour, while the overflow preview keeps its own. */
+  const rowInk = selected ? "var(--pupu-explorer-selection-text)" : undefined;
+  const iconInk = selected ? "currentColor" : undefined;
   const hoverBg = isDark ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.055)";
   const activeBg = isDark ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.09)";
   /* When a context menu is open, only the targeted row shows hover bg */
@@ -794,6 +884,7 @@ const ExplorerRowBase = ({
           opacity: isSource ? 0 : 1,
           height: isSource ? 0 : undefined,
           overflow: isSource ? "hidden" : undefined,
+          "--pupu-explorer-row-ink": rowInk,
           transition: "opacity 0.15s ease, height 0.15s ease",
         }}
       >
@@ -807,10 +898,8 @@ const ExplorerRowBase = ({
             left: depth * INDENT + 3,
             right: 3,
             borderRadius: 5,
-            backgroundColor: isDark
-              ? "rgba(255,255,255,0.10)"
-              : "rgba(0,0,0,0.082)",
-            opacity: isActive && !customHighlight ? 1 : 0,
+            backgroundColor: selectionBg,
+            opacity: selected ? 1 : 0,
             transition: "opacity 0.15s ease",
             pointerEvents: "none",
             zIndex: 0,
@@ -852,17 +941,31 @@ const ExplorerRowBase = ({
     node.is_generating ||
     (isFolder && node.has_generating_chat_descendant && !isExpanded),
   );
+  /* #597 / #484: an unread row trades its timestamp for the mark: the
+     count in a solid capsule of the theme's highlight colour, or a solid
+     dot when only the flag is known. A collapsed folder shows its chats'
+     total. The title steps up to medium weight so the row reads unread
+     even before the eye reaches its end. */
+  const unreadCount = readUnreadBadgeCount(node, isFolder, isExpanded);
   const showUnreadDot = Boolean(
-    !showPrefixSpinner &&
+    unreadCount === 0 &&
     (node.has_unread_generated_reply ||
       (isFolder && node.has_unread_generated_descendant && !isExpanded)),
   );
-  const unreadDotColor = isDark
-    ? colorWithAlpha(highlightColor, 0.92)
-    : colorWithAlpha(highlightColor, 0.85);
-  const hasPrefixVisual = Boolean(
-    showPrefixSpinner || showUnreadDot || node.prefix_icon,
-  );
+  const isUnread = unreadCount > 0 || showUnreadDot;
+  const unreadBadge =
+    unreadCount > 0 ? (
+      <UnreadCountBadge
+        count={unreadCount}
+        color={highlightColor}
+        fontSize={fontSize}
+      />
+    ) : showUnreadDot ? (
+      <UnreadDot color={selected ? `var(--pupu-explorer-row-ink, ${highlightColor})` : highlightColor} />
+    ) : null;
+  const showPostfix = Boolean(node.postfix) && !isUnread;
+  const labelWeight = isUnread ? 500 : undefined;
+  const hasPrefixVisual = Boolean(showPrefixSpinner || node.prefix_icon);
 
   return (
     <div
@@ -894,7 +997,8 @@ const ExplorerRowBase = ({
         fontSize,
         fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
         fontWeight: 400,
-        color: colors.color,
+        "--pupu-explorer-row-ink": rowInk,
+        color: selected ? `var(--pupu-explorer-row-ink, ${colors.color})` : colors.color,
         cursor: "pointer",
         userSelect: "none",
         WebkitUserSelect: "none",
@@ -913,10 +1017,8 @@ const ExplorerRowBase = ({
           left: depth * INDENT + 3,
           right: 3,
           borderRadius: rowRadius,
-          backgroundColor: isDark
-            ? "rgba(255,255,255,0.10)"
-            : "rgba(0,0,0,0.082)",
-          opacity: isActive && !customHighlight ? 1 : 0,
+          backgroundColor: selectionBg,
+          opacity: selected ? 1 : 0,
           transition: "opacity 0.15s ease",
           pointerEvents: "none",
           zIndex: 0,
@@ -965,7 +1067,7 @@ const ExplorerRowBase = ({
         }}
       >
         {!(isFolder && isLockedExpanded) && (
-          <Icon src={expandIcon} style={{ width: 14, height: 14 }} />
+          <Icon src={expandIcon} color={iconInk} style={{ width: 14, height: 14 }} />
         )}
       </span>
 
@@ -983,13 +1085,14 @@ const ExplorerRowBase = ({
           }}
         >
           {showPrefixSpinner ? (
-            <ArcSpinner size={iconSize} stroke_width={2} track_opacity={0.18} />
+            <ArcSpinner size={iconSize} color={iconInk} stroke_width={2} track_opacity={0.18} />
           ) : typeof node.prefix_render === "function" ? (
             /* A caller-drawn mark at the icon's size (an Agent's avatar). */
             node.prefix_render(iconSize)
           ) : node.prefix_icon ? (
             <Icon
               src={node.prefix_icon}
+              color={iconInk}
               style={{ width: iconSize, height: iconSize }}
             />
           ) : (
@@ -998,24 +1101,6 @@ const ExplorerRowBase = ({
               style={{
                 width: iconSize,
                 height: iconSize,
-              }}
-            />
-          )}
-          {showUnreadDot && (
-            <ShadowSurface as="span"
-              aria-hidden="true"
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                width: 7,
-                height: 7,
-                borderRadius: "50%",
-                backgroundColor: unreadDotColor,
-                boxShadow: isDark
-                  ? "0 0 0 1px rgba(25,25,25,0.95)"
-                  : "0 0 0 1px rgba(255,255,255,0.98)",
-                transform: "translate(18%, -18%)",
               }}
             />
           )}
@@ -1029,7 +1114,7 @@ const ExplorerRowBase = ({
             position: "relative",
             zIndex: 1,
             flexShrink: 0,
-            opacity: showFull ? 0 : 0.5,
+            opacity: showFull ? 0 : 0.65,
             fontSize: fontSize - 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1063,6 +1148,7 @@ const ExplorerRowBase = ({
             overflow: "hidden",
             textOverflow: "ellipsis",
             whiteSpace: "nowrap",
+            fontWeight: labelWeight,
             opacity: showFull ? 0 : 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1071,14 +1157,32 @@ const ExplorerRowBase = ({
         </span>
       )}
 
+      {/* ── unread mark (#597, #484) ──────────────────── */}
+      {unreadBadge && (
+        <span
+          style={{
+            position: "relative",
+            zIndex: 1,
+            display: "flex",
+            alignItems: "center",
+            flexShrink: 0,
+            opacity: showFull ? 0 : 1,
+            transition: "opacity 0.15s ease",
+          }}
+        >
+          {unreadBadge}
+        </span>
+      )}
+
       {/* ── postfix text ─────────────────────────────── */}
-      {node.postfix && (
+      {showPostfix && (
         <span
           style={{
             position: "relative",
             zIndex: 1,
             flexShrink: 0,
-            opacity: showFull ? 0 : 0.4,
+            /* #484: 0.4 read too faint; 0.6 is the faint label step. */
+            opacity: showFull ? 0 : 0.6,
             fontSize: fontSize - 1,
             transition: "opacity 0.15s ease",
           }}
@@ -1102,6 +1206,7 @@ const ExplorerRowBase = ({
         >
           <Icon
             src={node.postfix_icon}
+            color={iconInk}
             style={{ width: iconSize, height: iconSize }}
           />
         </span>
@@ -1138,22 +1243,41 @@ const ExplorerRowBase = ({
         ghostRect &&
         ReactDOM.createPortal(
           <div
+            data-testid="explorer-label-preview"
             style={{
+              /* The full title of a truncated row (#484). It runs past the
+                 list's edge over whatever sits beside it, so it is drawn as
+                 a small floating card: an opaque surface from the row's
+                 indent, as wide as the title needs (at least the row, at
+                 most the window), with the row's corner and a soft shadow. */
               position: "fixed",
               top: ghostRect.top,
-              left: ghostRect.left,
-              right: window.innerWidth - ghostRect.right,
+              left: ghostRect.left + depth * INDENT,
+              minWidth: Math.max(0, ghostRect.right - ghostRect.left - depth * INDENT),
+              maxWidth: Math.max(0, window.innerWidth - ghostRect.left - depth * INDENT - 8),
+              width: "max-content",
+              boxSizing: "border-box",
               height: ghostRect.height,
               display: "flex",
               alignItems: "center",
-              paddingLeft: depth * INDENT,
-              paddingRight: 8,
+              paddingLeft: 0,
+              paddingRight: 10,
               gap: 4,
               fontSize,
               fontFamily: theme?.font?.fontFamily || "Jost, sans-serif",
               fontWeight: 400,
               color: colors.color,
-              borderRadius: 5,
+              backgroundColor: isDark
+                ? "var(--pupu-surface, #2c2c2e)"
+                : "var(--pupu-surface, #ffffff)",
+              border: isDark
+                ? "1px solid rgba(255,255,255,0.08)"
+                : "1px solid rgba(0,0,0,0.06)",
+              boxShadow: isDark
+                ? "0 4px 16px rgba(0,0,0,0.4)"
+                : "0 4px 16px rgba(0,0,0,0.08)",
+              borderRadius: rowRadius,
+              overflow: "hidden",
               whiteSpace: "nowrap",
               pointerEvents: "none",
               /* Resolved per mount point — see resolveLabelPreviewLayer. Both
@@ -1205,24 +1329,6 @@ const ExplorerRowBase = ({
                     }}
                   />
                 )}
-                {showUnreadDot && (
-                  <ShadowSurface as="span"
-                    aria-hidden="true"
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      right: 0,
-                      width: 7,
-                      height: 7,
-                      borderRadius: "50%",
-                      backgroundColor: unreadDotColor,
-                      boxShadow: isDark
-                        ? "0 0 0 1px rgba(25,25,25,0.95)"
-                        : "0 0 0 1px rgba(255,255,255,0.98)",
-                      transform: "translate(18%, -18%)",
-                    }}
-                  />
-                )}
               </span>
             )}
             {node.prefix && (
@@ -1236,8 +1342,18 @@ const ExplorerRowBase = ({
                 {node.prefix}
               </span>
             )}
-            <span>{node.label}</span>
-            {node.postfix && (
+            <span
+              style={{
+                minWidth: 0,
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                fontWeight: labelWeight,
+              }}
+            >
+              {node.label}
+            </span>
+            {unreadBadge}
+            {showPostfix && (
               <span
                 style={{
                   flexShrink: 0,
@@ -1568,6 +1684,7 @@ const BackgroundIndicator = React.memo(
       <div
         ref={elRef}
         aria-hidden="true"
+        data-testid="explorer-scope-indicator"
         style={{
           position: "absolute",
           left: 4,
@@ -1605,6 +1722,11 @@ const Explorer = ({
   context_menu_node_id,
   locked_expanded,
   row_hover = true,
+  /* The box drawn around a hovered row's folder scope, behind the row's
+     own wash. A one-level list (the side menu's chats and Teams, #484) has
+     no scope to show, so the box only doubled the row's highlight: pass
+     false and the row's wash is the one highlight. */
+  scope_highlight = true,
   /* ── external drag-in (issue #232) ───────────────────
      A drag that STARTED somewhere else — the skill organizer's unfiled
      column — and may land here. The source owns the pointer; this Explorer
@@ -2228,13 +2350,15 @@ const Explorer = ({
           hover-driven wash), and keeping it while killing the per-row
           hover leaves the odd state of "the row doesn't light up but a
           box around it does". */}
-      <BackgroundIndicator
-        top={indicator.top}
-        height={indicator.height}
-        left={indicator.left}
-        visible={row_hover && indicator.visible}
-        isDark={isDark}
-      />
+      {scope_highlight && (
+        <BackgroundIndicator
+          top={indicator.top}
+          height={indicator.height}
+          left={indicator.left}
+          visible={row_hover && indicator.visible}
+          isDark={isDark}
+        />
+      )}
 
       {/* ── consumer-supplied highlight ────────────────
           Sits where BackgroundIndicator does — behind the rows, inside the

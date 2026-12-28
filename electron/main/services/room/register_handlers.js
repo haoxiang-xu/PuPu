@@ -17,7 +17,11 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.LIST_INVITES]: "listInvites",
   [CHANNELS.ROOM.REVOKE_INVITE]: "revokeInvite",
   [CHANNELS.ROOM.POST_MESSAGE]: "postMessage",
+  [CHANNELS.ROOM.UPLOAD_FILE]: "uploadFile",
+  [CHANNELS.ROOM.DISCARD_FILE]: "discardFile",
   [CHANNELS.ROOM.READ_EVENTS]: "readEvents",
+  [CHANNELS.ROOM.SEARCH_MESSAGES]: "searchMessages",
+  [CHANNELS.ROOM.SET_ROOM_READ]: "setRoomRead",
   [CHANNELS.ROOM.REACT]: "react",
   [CHANNELS.ROOM.LIST_TYPING]: "listTyping",
   [CHANNELS.ROOM.GET_BRIDGE_STATUS]: "getBridgeStatus",
@@ -27,6 +31,12 @@ const ROOM_CHANNEL_OPS = Object.freeze({
   [CHANNELS.ROOM.UPDATE_AGENT]: "updateAgent",
   [CHANNELS.ROOM.REVOKE_AGENT]: "revokeAgent",
   [CHANNELS.ROOM.MERGE_AGENTS]: "mergeAgents",
+  [CHANNELS.ROOM.VOTE]: "vote",
+  [CHANNELS.ROOM.CLOSE_POLL]: "closePoll",
+  [CHANNELS.ROOM.RENAME_THREAD]: "renameThread",
+  [CHANNELS.ROOM.GET_AGENT_FOCUS]: "getAgentFocus",
+  [CHANNELS.ROOM.RUN_AGENT_FOCUS]: "runAgentFocus",
+  [CHANNELS.ROOM.REOPEN_AGENT_SESSION]: "reopenAgentSession",
 });
 
 const ROOM_INVOKE_CHANNELS = Object.freeze(Object.keys(ROOM_CHANNEL_OPS));

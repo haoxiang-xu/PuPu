@@ -7,6 +7,7 @@ import {
   openCharacterChat,
   setChatModel,
   setChatMessages,
+  setChatGeneratedUnread,
 } from "../../SERVICEs/chat_storage";
 
 const testT = (key, params = {}) => {
@@ -495,5 +496,29 @@ describe("side_menu_context_menu_items paste under v3 IPC placeholder store", ()
         expect.objectContaining({ role: "user", content: "cold paste content" }),
       ]),
     );
+  });
+});
+
+describe("side_menu_context_menu_items: no read state on chats (#606)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  test("a chat's menu offers neither Mark as Unread nor Mark as Read", () => {
+    const created = createChatInSelectedContext({ title: "Chat" }, { source: "test" });
+    setChatGeneratedUnread(created.chatId, true, { source: "test" });
+    const items = buildSideMenuContextMenuItems({
+      node: { id: created.nodeId, entity: "chat", chatId: created.chatId, label: "Chat" },
+      clipboard: null,
+      chatStore: getChatsStore(),
+      setChatStore: jest.fn(),
+      handleStartRename: jest.fn(),
+      setClipboard: jest.fn(),
+      setConfirmDelete: jest.fn(),
+      t: (key) => key,
+    });
+    const labels = items.map((item) => item?.label);
+    expect(labels).not.toContain("context_menu.mark_as_unread");
+    expect(labels).not.toContain("context_menu.mark_as_read");
   });
 });

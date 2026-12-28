@@ -13,8 +13,8 @@ import bootProgress from "../../SERVICEs/boot_progress";
 import * as bootReadiness from "../../SERVICEs/boot_readiness";
 
 /* Semantic default accent — only hit if ConfigContext hasn't resolved yet. */
-const FALLBACK_ACCENT = "#65c466";
-const FALLBACK_BG = { light_mode: "#ffffff", dark_mode: "#121212" };
+const FALLBACK_ACCENT = "#007aff";
+const FALLBACK_BG = { light_mode: "#f5f5f7", dark_mode: "#1c1c1e" };
 
 const EXIT_MS = 240;
 

@@ -388,10 +388,12 @@ export const MemoryAgentAudit = ({ runs, ownerChatId, isDark }) => (
         style={{
           paddingTop: index === 0 ? 0 : 9,
           marginTop: index === 0 ? 0 : 9,
+          marginInline: "calc(0px - var(--pupu-timeline-details-inset, 0px))",
+          paddingInline: "var(--pupu-timeline-details-inset, 0px)",
           borderTop:
             index === 0
               ? "none"
-              : "1px solid var(--pupu-card-border, rgba(127,127,127,0.16))",
+              : "1px solid var(--pupu-border-strong, rgba(127,127,127,0.16))",
         }}
       >
         <AuditRow label="Run" value={run.id} isDark={isDark} code />

@@ -9,7 +9,6 @@ import PluginDetailPage from "./pages/plugin_detail_page";
 import CustomMcpPage from "./pages/custom_mcp_page";
 import ImportSkillsPage from "./pages/import_skills_page";
 import SkillPackDetailPage from "./pages/skill_pack_detail_page";
-import Button from "../../BUILTIN_COMPONENTs/input/button";
 import { isBuiltinToolkit } from "./utils/toolkit_helpers";
 import { deletePluginToolkit } from "./utils/plugin_actions";
 import { getPluginSettingsEntry } from "./plugin_settings_registry";
@@ -31,9 +30,56 @@ import {
   setDefaultToolkitEnabled,
 } from "../../SERVICEs/default_toolkit_store";
 import { emitToolkitCatalogRefresh } from "../../SERVICEs/toolkit_catalog_refresh";
+import {
+  parseStorePage,
+  setStoreDetail,
+  subscribeStoreDetailClose,
+  useStoreNavigation,
+} from "../../SERVICEs/store_navigation";
+import { isKnownBuiltinIcon } from "../../SERVICEs/mcp_toolkit_store";
+import { subscribeStoreAction } from "./store_actions";
 import { toast } from "../../SERVICEs/toast";
 
 const SLIDE_DURATION = 260;
+
+/* The store's page column: the width the pages keep in a wide window. */
+const DETAIL_COLUMN_STYLE = {
+  flex: 1,
+  minHeight: 0,
+  width: "100%",
+  maxWidth: 1000,
+  margin: "0 auto",
+  paddingLeft: 44,
+  paddingRight: 20,
+  boxSizing: "border-box",
+  display: "flex",
+  flexDirection: "column",
+};
+
+const SUBPAGE_TITLE_STYLE = {
+  fontSize: 30,
+  fontWeight: 700,
+  letterSpacing: -0.6,
+  lineHeight: 1.15,
+  color: "var(--pupu-text)",
+};
+
+/* What the breadcrumb calls the plugin open over the page, and its glyph. */
+const describeDetail = (detail, t) => {
+  if (!detail) return null;
+  if (detail.kind === "custom") return { label: t("toolkit.custom_mcp"), icon: "server" };
+  if (detail.kind === "import_skills") return { label: t("toolkit.import_skills_title"), icon: "import_tray" };
+  if (detail.kind === "plugin_settings") {
+    const entry = getPluginSettingsEntry(detail.toolkitId);
+    return { label: entry ? t(entry.labelKey) : t("side_menu.settings"), icon: "settings" };
+  }
+  if (detail.kind === "skill_pack") return { label: detail.pack?.title || "", icon: "command" };
+  const record = detail.kind === "store" ? detail.entry : detail.toolkit;
+  const label = record?.toolkitName || record?.name || record?.toolkitId || "";
+  const icon = record?.toolkitIcon || record?.icon;
+  const glyph = icon?.type === "builtin" && isKnownBuiltinIcon(icon.name) ? icon.name : "tool";
+  return { label, icon: glyph };
+};
 
 const installErrorMessage = (error) => {
   const raw = typeof error?.message === "string" ? error.message.trim() : "";
@@ -45,45 +91,22 @@ const installErrorMessage = (error) => {
   return raw;
 };
 
-/* Nav items — three, final (2026-07-17 store-final CEO sign-off): Discover /
-   Store / Installed. The prior five-item sidebar (Discover + three separate
-   type-category tabs + Installed) collapsed once Store grew its own in-page
-   segmented control (All/Toolkits/MCP/Skills, see plugins_categories_page.js)
-   — the CATEGORY_TYPE_BY_PAGE indirection that used to route the three
-   category ids to that page's `typeFilter` prop is gone with them; the page
-   now owns its own segment state entirely.
-   "discover" and "storefront" are purpose-built glyphs added to
-   icon_manifest.js for this redesign (CEO-supplied paths, 2026-07-17) — no
-   existing key read as "discover" or "store/bag" closely enough to reuse.
-   "download" (Installed) is unchanged from the five-item sidebar and still
-   matches the mockup exactly. */
-const NAV_ITEMS = [
-  { id: "discover", icon: "discover", labelKey: "toolkit.nav_discover" },
-  { id: "store", icon: "storefront", labelKey: "toolkit.nav_store" },
-  { id: "installed", icon: "download", labelKey: "toolkit.nav_installed" },
-];
 
 /**
- * PluginsShell — settings-isomorphic shell (T1): a 140px settings-modal-clone
- * sidebar (uppercase eyebrow title + opacity-selected Button nav items, no
- * search box) and a content slot routed by `activePage`.
+ * PluginsShell — the Plugins store's page in the main area (#207, #484).
+ * The store is a mode of its own like Teams and the Agent Builder: its
+ * sections live in the side menu (side_menu_store_pane.js) and this shell
+ * shows the page they pick, read from store_navigation. A plugin opens over
+ * the page, and the breadcrumb names it; going to another page closes it.
  *
- * `activePage` / `onNavigate` are controlled from the outside (toolkit_modal.js
- * owns the page state, mirroring how agents_modal.js owns `selectedSection`).
- *
- * Discover and Categories each own their own data fetch (curation + catalog
- * for Discover, the MCP store registry for Categories) but both funnel
- * install/OAuth actions and detail navigation back through this shell, which
- * inherits the install/OAuth/detail-slide-over state machine from
- * `toolkits_page.js` (which it replaces as the modal's content) unchanged —
- * only the outer chrome and the two page components are new.
+ * Discover and the category pages own their own data fetch but funnel
+ * install/OAuth actions and detail navigation back through this shell,
+ * which keeps the install/OAuth/detail state machine unchanged.
  */
-export const PluginsShell = ({
-  activePage,
-  onNavigate,
-  installedCount = 0,
-  onCloseModal,
-}) => {
+export const PluginsShell = ({ onCloseModal }) => {
+  const nav = useStoreNavigation();
+  const searchQuery = nav.query.trim();
+  const activePage = searchQuery ? "search" : nav.page;
   const { onThemeMode, theme } = useContext(ConfigContext);
   const isDark = onThemeMode === "dark_mode";
   const { t } = useTranslation();
@@ -515,29 +538,46 @@ export const PluginsShell = ({
     [refreshStoreEntries, updateSelectedStoreEntry],
   );
 
-  const handleNavigate = useCallback(
-    (id) => {
-      if (id === activePage) return;
-      onNavigate?.(id);
-      setInstallError(null);
-      if (detailMounted) closeDetail();
-    },
-    [activePage, onNavigate, detailMounted, closeDetail],
+  /* Another page from the side menu or the breadcrumb: drop a stale error
+     and close the plugin open over the old page. */
+  const pageRef = useRef(activePage);
+  useEffect(() => {
+    if (pageRef.current === activePage) return;
+    pageRef.current = activePage;
+    setInstallError(null);
+    if (detailMounted) closeDetail();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePage]);
+
+  /* The breadcrumb's page crumb closes the open plugin. */
+  useEffect(() => subscribeStoreDetailClose(() => closeDetail()), [closeDetail]);
+
+  /* The side menu's "Add your own" rows. */
+  useEffect(
+    () =>
+      subscribeStoreAction((kind) => {
+        if (kind === "custom_mcp") handleOpenCustomMcp();
+        else if (kind === "import_skills") handleOpenImportSkills();
+      }),
+    [handleOpenCustomMcp, handleOpenImportSkills],
   );
 
-  /* ── Categories search (T1: settings-isomorphic restyle) — the sidebar no
-     longer carries a search box (the mockup's 140px settings-clone left rail
-     has none); PluginsCategoriesPage keeps this as its own in-page search,
-     still shell-owned state so it survives detail overlay open/close, just
-     with no sidebar UI writing into it anymore. */
-  const [sidebarSearch, setSidebarSearch] = useState("");
+  /* Name the open plugin for the breadcrumb. */
+  useEffect(() => {
+    if (!selectedToolkit) {
+      setStoreDetail(null);
+      return;
+    }
+    setStoreDetail(describeDetail(selectedToolkit, t));
+  }, [selectedToolkit, t]);
+  useEffect(() => () => setStoreDetail(null), []);
 
-  /* ── Page content — Discover, Store and Installed are each dedicated
-     App-Store surfaces (Task 4 split Discover/Categories off the legacy
-     store page; store-final collapsed the three type-category tabs into
-     Store's own in-page segmented control). ── */
+  const page = parseStorePage(activePage);
+
+  /* ── Page content: Discover, Installed, a category or collection, or the
+     side menu search's results across the whole store. ── */
   const renderPage = () => {
-    if (activePage === "installed") {
+    if (page.kind === "installed") {
       return (
         <PluginsInstalledPage
           isDark={isDark}
@@ -550,10 +590,14 @@ export const PluginsShell = ({
         />
       );
     }
-    if (activePage === "store") {
+    if (page.kind === "category" || page.kind === "collection" || page.kind === "search") {
       return (
         <PluginsCategoriesPage
+          key={activePage}
           isDark={isDark}
+          categoryId={page.kind === "category" ? page.id : null}
+          collectionId={page.kind === "collection" ? page.id : null}
+          search={page.kind === "search" ? searchQuery : ""}
           onOpenDetail={handleUnifiedOpenDetail}
           installedIds={installedMcpIds}
           onInstall={handleInstall}
@@ -565,8 +609,6 @@ export const PluginsShell = ({
           metadataError={metadataError}
           onRefreshMetadata={handleRefreshMetadata}
           onOpenCustomMcp={handleOpenCustomMcp}
-          search={sidebarSearch}
-          onSearchChange={setSidebarSearch}
         />
       );
     }
@@ -574,7 +616,6 @@ export const PluginsShell = ({
       <PluginsDiscoverPage
         isDark={isDark}
         onOpenDetail={handleUnifiedOpenDetail}
-        onNavigate={handleNavigate}
         installedIds={installedMcpIds}
         onInstall={handleInstall}
         onOAuthConnect={handleOAuthConnect}
@@ -589,87 +630,20 @@ export const PluginsShell = ({
 
   return (
     <>
-    <div style={{ display: "flex", height: "100%", fontSize: 13, fontFamily }}>
-      {/* ── Sidebar — settings-modal clone (T1): 140px, bg .03/.04, hairline
-         right border, uppercase eyebrow title, Button nav items whose
-         selected state is opacity-only (1 vs 0.65), exactly like
-         settings_modal_content.js:93-140. No sidebar search box (removed —
-         Categories/Installed keep their own in-page search). */}
-      <div
-        style={{
-          width: 140,
-          flexShrink: 0,
-          /* Same fill and hairline as the Settings strip — the three modal
-             side menus (Settings / Plugins / Models) are one design. */
-          backgroundColor: "var(--pupu-sidebar)",
-          borderRight: "1px solid var(--pupu-border)",
-          padding: "16px 10px 10px",
-          display: "flex",
-          flexDirection: "column",
-          gap: 2,
-        }}
-      >
-        <div
-          style={{
-            fontSize: 12,
-            textTransform: "uppercase",
-            letterSpacing: "1.5px",
-            color: "var(--pupu-text)",
-            opacity: 0.3,
-            padding: "8px 12px 12px",
-          }}
-        >
-          {t("toolkit.nav_title")}
-        </div>
-
-        {NAV_ITEMS.map((item) => {
-          const isActive = activePage === item.id;
-          const isInstalled = item.id === "installed";
-          return (
-            <Button
-              key={item.id}
-              prefix_icon={item.icon}
-              label={t(item.labelKey)}
-              postfix={isInstalled ? String(installedCount) : undefined}
-              onClick={() => handleNavigate(item.id)}
-              style={{
-                width: "100%",
-                justifyContent: "flex-start",
-                fontSize: 13,
-                opacity: isActive ? 1 : 0.65,
-                padding: "8px 12px",
-                borderRadius: 7,
-                iconSize: 16,
-                ...(isInstalled
-                  ? {
-                      content: {
-                        postfixText: {
-                          marginLeft: "auto",
-                          fontSize: 10.5,
-                          fontWeight: 500,
-                          background: isDark
-                            ? "rgba(var(--pupu-text-rgb),0.1)"
-                            : "rgba(var(--pupu-text-rgb),0.08)",
-                          borderRadius: 999,
-                          padding: "1px 7px",
-                        },
-                      },
-                    }
-                  : {}),
-              }}
-            />
-          );
-        })}
-      </div>
-
+    <div
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        height: "100%",
+        fontSize: 13,
+        fontFamily,
+      }}
+    >
       {/* ── Content ── */}
       <div style={{ flex: 1, position: "relative", overflow: "hidden" }}>
-        {/* T3: the three list pages (Installed/Discover/Categories) now own
-           a fixed-header + scrollable-body split internally (mirrors
-           plugin_detail_page.js's own layout) so a page's title/search/pills
-           can stay pinned while its list scrolls — see mockup screen ③. This
-           wrapper used to own the scroll + padding for all of them; it now
-           just bounds the height and lets each page manage its own. */}
+        {/* Each store page scrolls itself (StorePage); this wrapper only
+           bounds the height. */}
         <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           {renderPage()}
         </div>
@@ -687,13 +661,14 @@ export const PluginsShell = ({
               zIndex: 3,
               transform: detailVisible ? "translateX(0)" : "translateX(100%)",
               transition: `transform ${SLIDE_DURATION}ms cubic-bezier(0.32, 0.72, 0, 1)`,
-              padding: "16px 0 0 24px",
+              padding: "52px 0 0",
               boxSizing: "border-box",
               display: "flex",
               flexDirection: "column",
               overflow: "hidden",
             }}
           >
+            <div style={DETAIL_COLUMN_STYLE}>
             {selectedToolkit.kind === "store" ? (
               (() => {
                 const entry = selectedToolkit.entry;
@@ -741,7 +716,6 @@ export const PluginsShell = ({
                       handleDeletePlugin(id);
                       closeDetail();
                     }}
-                    onBack={closeDetail}
                     onCloseModal={onCloseModal}
                   />
                 );
@@ -750,37 +724,11 @@ export const PluginsShell = ({
               <SkillPackDetailPage
                 pack={selectedToolkit.pack}
                 isDark={isDark}
-                onBack={closeDetail}
               />
             ) : selectedToolkit.kind === "custom" ? (
               <div style={{ display: "flex", flexDirection: "column", height: "100%", paddingRight: 24 }}>
-                <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
-                  <Button
-                    prefix_icon="arrow_left"
-                    onClick={closeDetail}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
-                      paddingVertical: 5,
-                      paddingHorizontal: 5,
-                      borderRadius: 8,
-                      root: { background: isDark ? "rgba(var(--pupu-text-rgb),0.05)" : "rgba(var(--pupu-text-rgb),0.04)" },
-                      hoverBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.07)",
-                      activeBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.12)" : "rgba(var(--pupu-text-rgb),0.1)",
-                      content: {
-                        prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
-                        icon: { width: 14, height: 14 },
-                      },
-                    }}
-                  />
-                  <span
-                    style={{
-                      fontSize: 15,
-                      fontWeight: 500,
-                      color: "var(--pupu-text)",
-                    }}
-                  >
+                <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={SUBPAGE_TITLE_STYLE}>
                     {t("toolkit.custom_mcp")}
                   </span>
                 </div>
@@ -795,27 +743,8 @@ export const PluginsShell = ({
               </div>
             ) : selectedToolkit.kind === "import_skills" ? (
               <div style={{ display: "flex", flexDirection: "column", height: "100%", paddingRight: 24 }}>
-                <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
-                  <Button
-                    prefix_icon="arrow_left"
-                    onClick={closeDetail}
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
-                      paddingVertical: 5,
-                      paddingHorizontal: 5,
-                      borderRadius: 8,
-                      root: { background: isDark ? "rgba(var(--pupu-text-rgb),0.05)" : "rgba(var(--pupu-text-rgb),0.04)" },
-                      hoverBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.07)",
-                      activeBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.12)" : "rgba(var(--pupu-text-rgb),0.1)",
-                      content: {
-                        prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
-                        icon: { width: 14, height: 14 },
-                      },
-                    }}
-                  />
-                  <span style={{ fontSize: 15, fontWeight: 500, color: "var(--pupu-text)" }}>
+                <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={SUBPAGE_TITLE_STYLE}>
                     {t("toolkit.import_skills_title")}
                   </span>
                 </div>
@@ -835,27 +764,8 @@ export const PluginsShell = ({
                 const SettingsComponent = settingsEntry?.Component || null;
                 return (
                   <div style={{ display: "flex", flexDirection: "column", height: "100%", paddingRight: 24 }}>
-                    <div style={{ marginBottom: 16, display: "flex", alignItems: "center", gap: 10 }}>
-                      <Button
-                        prefix_icon="arrow_left"
-                        onClick={closeDetail}
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: isDark ? "rgba(var(--pupu-text-rgb),0.72)" : "rgba(var(--pupu-text-rgb),0.68)",
-                          paddingVertical: 5,
-                          paddingHorizontal: 5,
-                          borderRadius: 8,
-                          root: { background: isDark ? "rgba(var(--pupu-text-rgb),0.05)" : "rgba(var(--pupu-text-rgb),0.04)" },
-                          hoverBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.08)" : "rgba(var(--pupu-text-rgb),0.07)",
-                          activeBackgroundColor: isDark ? "rgba(var(--pupu-text-rgb),0.12)" : "rgba(var(--pupu-text-rgb),0.1)",
-                          content: {
-                            prefixIconWrap: { display: "flex", alignItems: "center", justifyContent: "center", lineHeight: 0 },
-                            icon: { width: 14, height: 14 },
-                          },
-                        }}
-                      />
-                      <span style={{ fontSize: 15, fontWeight: 500, color: "var(--pupu-text)" }}>
+                    <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 10 }}>
+                      <span style={SUBPAGE_TITLE_STYLE}>
                         {settingsEntry ? t(settingsEntry.labelKey) : ""}
                       </span>
                     </div>
@@ -889,10 +799,10 @@ export const PluginsShell = ({
                   handleDeletePlugin(id);
                   closeDetail();
                 }}
-                onBack={closeDetail}
                 onCloseModal={onCloseModal}
               />
             )}
+            </div>
           </div>
         )}
       </div>

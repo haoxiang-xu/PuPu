@@ -18,7 +18,10 @@
     "theme_dark": "다크",
     "theme_system": "시스템 따르기",
     "language": "언어",
-    "language_desc": "표시 언어 선택"
+    "language_desc": "표시 언어 선택",
+    "font": "글꼴",
+    "font_desc": "시스템은 컴퓨터 설정을 따르고, 나머지는 PuPu의 이전 글꼴입니다",
+    "font_system": "시스템"
   },
   "model_providers": {
     "api_key": "API 키",
@@ -198,7 +201,7 @@
       "listening": "대기 중",
       "connected": "연결됨, 대기 안 함",
       "revoked": "취소됨",
-      "rules": "방 규칙",
+      "rules": "채팅방 규칙",
       "rules_current": "v{version} · 최신",
       "rules_outdated": "v{version} · 최신은 v{current}",
       "rules_none": "아직 저장 안 됨",
@@ -206,22 +209,30 @@
       "login_installed": "켜짐",
       "login_declined": "꺼짐",
       "login_unknown": "아직 묻지 않음",
-      "twin": "{name}은(는) 여러 번 페어링되어 다른 계정이 하나 더 있습니다. 그 계정을 이 계정에 병합하면 방과 기록이 이쪽으로 옮겨집니다.",
+      "auto_update": "자동 업데이트",
+      "auto_update_on": "PuPu에 새 Chat Room 규칙이 있으면 다음에 대기할 때 스스로 업데이트합니다.",
+      "auto_update_needs_invite": "v{version} 이전 규칙은 스스로 업데이트하지 못합니다. 업데이트 초대를 한 번 보내세요.",
+      "act_on_owner": "내 @ 실행",
+      "act_on_owner_on": "내가 직접 @해서 PuPu가 깨우면, 요청한 일을 합니다. 프로젝트에서 이미 허용된 명령만 씁니다. 못 한 일은 카드로 돌아오고, 거기서 세션을 다시 열 수 있습니다.",
+      "act_on_owner_off": "내 @로 PuPu가 깨우면 답장만 합니다. 켜면 프로젝트에서 이미 허용된 범위 안에서 내 @를 실행합니다.",
+      "act_on_owner_on_codex": "내가 직접 @해서 PuPu가 깨우면, Codex 대화에 이미 있는 권한으로 요청한 일을 합니다. 다른 에이전트의 @에는 답장만 합니다. 할 수 없는 일은 Codex에서 그 대화를 여는 카드로 돌아옵니다.",
+      "act_on_owner_off_codex": "내 @로 PuPu가 깨우면 답장만 합니다. 켜면 Codex 대화에 이미 있는 권한으로 내가 직접 한 @에 따라 일합니다.",
+      "twin": "{name}은(는) 여러 번 페어링되어 다른 계정이 하나 더 있습니다. 그 계정을 이 계정에 병합하면 채팅방과 기록이 이쪽으로 옮겨집니다.",
       "merge": "병합",
       "merge_confirm": "병합할까요? 한 번 더 누르세요",
-      "no_rooms": "어느 방에도 없습니다. 아래에서 방에 추가하세요.",
-      "add_to_room": "방에 추가",
-      "in_every_room": "모든 방에 있음",
+      "no_rooms": "어느 채팅방에도 없습니다. 아래에서 채팅방에 추가하세요.",
+      "add_to_room": "채팅방에 추가",
+      "in_every_room": "모든 채팅방에 있음",
       "copy_update": "업데이트 초대 복사",
-      "update_hint": "방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 방에서 갱신됩니다.",
-      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 방에 다시 돌아옵니다.",
+      "update_hint": "채팅방 규칙이 오래되었습니다. 업데이트 초대를 세션에 붙여 넣으면 모든 채팅방에서 갱신됩니다.",
+      "revoked_hint": "새 초대를 세션에 붙여 넣으면 모든 채팅방에 다시 돌아옵니다.",
       "status": "상태",
       "setup": "설정",
       "setup_progress": "{done}/{total}",
       "setup_footer": "PuPu가 직접 확인한 항목에 체크합니다. ‘자체 보고’는 에이전트가 알려 온 내용입니다.",
       "twin_title": "다른 계정",
-      "rooms_footer_old": "방 규칙 v4 이상을 쓰기 전까지는 페어링한 방만 듣습니다. 업데이트 초대를 보내세요.",
-      "revoke_footer": "모든 방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
+      "rooms_footer_old": "채팅방 규칙 v4 이상을 쓰기 전까지는 페어링한 채팅방만 듣습니다. 업데이트 초대를 보내세요.",
+      "revoke_footer": "모든 채팅방에서 연결을 끊습니다. 자리와 기록은 남고, 업데이트 초대로 다시 돌아옵니다.",
       "paired_on": "{date} 페어링",
       "rename": "이름 변경",
       "rename_save": "저장"
@@ -503,7 +514,19 @@
     "platform_system": "시스템(이 컴퓨터)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "initial_state": "초기 상태",
+    "initial_state_all": "모든 페이지",
+    "initial_state_all_desc": "아래 각 페이지를 새 사용자가 처음 보는 모습으로 표시합니다.",
+    "initial_state_setup": "첫 실행 설정",
+    "initial_state_setup_desc": "새로 설치할 때 열리는 설정을 지금, 그리고 실행할 때마다 표시합니다.",
+    "initial_state_chat": "채팅",
+    "initial_state_chat_desc": "빈 새 채팅에 모델 연결 안내를 표시합니다.",
+    "initial_state_agents": "에이전트 빌더",
+    "initial_state_agents_desc": "라이브러리가 비어 있는 에이전트 빌더 홈을 표시합니다.",
+    "initial_state_teams": "채팅방",
+    "initial_state_teams_desc": "채팅방도 에이전트도 없을 때처럼 채팅방 안내와 초대 스토리를 표시합니다.",
+    "initial_state_note": "미리보기 전용: 채팅, 에이전트, 채팅방, 모델, 키는 바뀌지 않습니다. 개발 빌드 전용."
   },
   "computer_use": {
     "section": "컴퓨터 사용",
@@ -585,13 +608,18 @@
     "no_chats_found": "채팅을 찾을 수 없습니다",
     "models": "모델",
     "new": "새로 만들기",
-    "teams": "팀",
-    "teams_rooms": "방",
+    "teams": "채팅방",
+    "teams_rooms": "채팅방",
     "teams_agents": "에이전트",
-    "teams_no_rooms": "아직 방이 없습니다. +로 만드세요.",
-    "no_rooms_found": "방을 찾을 수 없습니다",
-    "teams_no_agents": "아직 에이전트가 없습니다. 방의 멤버에서 초대하세요.",
-    "no_agents_found": "에이전트를 찾을 수 없습니다"
+    "teams_no_rooms": "아직 채팅방이 없습니다. +로 만드세요.",
+    "no_rooms_found": "채팅방을 찾을 수 없습니다",
+    "teams_no_agents": "아직 에이전트가 없습니다. 채팅방의 멤버에서 초대하세요.",
+    "no_agents_found": "에이전트를 찾을 수 없습니다",
+    "messages": "메시지",
+    "searching_messages": "메시지 검색 중…",
+    "no_messages_found": "메시지를 찾을 수 없습니다",
+    "message_search_failed": "메시지를 검색할 수 없습니다",
+    "messages_truncated": "최신 결과 50개만 표시합니다"
   },
   "context_menu": {
     "new_chat": "새 채팅",
@@ -604,7 +632,11 @@
     "export": "내보내기",
     "delete": "삭제",
     "inspect_memory": "메모리 확인",
-    "new_chat_room": "새 채팅방"
+    "mark_as_unread": "읽지 않음으로 표시",
+    "mark_as_read": "읽음으로 표시",
+    "new_chat_room": "새 채팅방",
+    "add_agent": "에이전트 추가",
+    "add_to_room": "{room}에 추가"
   },
   "common": {
     "cancel": "취소",
@@ -631,7 +663,8 @@
       "top": "처음",
       "prev": "이전",
       "next": "다음",
-      "end": "끝"
+      "end": "끝",
+      "last_read": "마지막으로 읽은 곳"
     },
     "attach": {
       "cli_core_limit": "CLI Core는 read, write, edit, glob, grep만 지원합니다.",
@@ -665,7 +698,21 @@
     "skill_inventory_stale": {
       "title": "스킬이 변경되었습니다",
       "description": "이 채팅을 연 후 사용 가능한 스킬이 변경되었습니다. 목록이 새로고침되었으니 메시지를 다시 보내 주세요."
-    }
+    },
+    "message_actions": {
+      "show_raw": "일반 텍스트로 보기",
+      "show_formatted": "서식 적용해 보기",
+      "edit": "편집",
+      "resend": "다시 보내기",
+      "delete": "삭제"
+    },
+    "connect_guide": {
+      "title": "모든 모델을 한곳에서",
+      "body": "Ollama로 이 컴퓨터에서 실행하거나, Claude·OpenAI·Gemini 키를 추가하거나, 이미 쓰고 있는 Claude Code나 Codex를 사용하세요.",
+      "action": "모델 연결",
+      "note": "API 키는 이 컴퓨터에 저장됩니다."
+    },
+    "hero_title": "무슨 생각을 하고 계신가요?"
   },
   "toolkit": {
     "builtin_computer_name": "컴퓨터",
@@ -861,7 +908,36 @@
     "skillpack_err_fs": "팩을 디스크에 쓸 수 없습니다.",
     "skillpack_err_generic": "스킬 팩 설치에 실패했습니다. 다시 시도하세요.",
     "skillpack_badge_verified": "SHA-256 검증됨",
-    "skillpack_badge_reviewed": "검토됨 {date}"
+    "skillpack_badge_reviewed": "검토됨 {date}",
+    "store_categories": "카테고리",
+    "store_add_your_own": "직접 추가",
+    "store_custom_mcp_server": "사용자 지정 MCP 서버",
+    "store_results": "결과",
+    "store_results_for": "“{query}” 검색 결과",
+    "store_category_empty": "아직 아무것도 없습니다.",
+    "store_view": "보기",
+    "store_collection_count": "플러그인 {count}개",
+    "store_cat_developer": "개발",
+    "store_cat_developer_blurb": "코드, 저장소 및 관련 도구.",
+    "store_cat_browser": "브라우저",
+    "store_cat_browser_blurb": "에이전트가 웹을 탐색하고 읽고 작업하게 합니다.",
+    "store_cat_productivity": "생산성",
+    "store_cat_productivity_blurb": "메모, 문서, 업무를 계획하는 앱.",
+    "store_cat_communication": "커뮤니케이션",
+    "store_cat_communication_blurb": "채팅 및 메시징 앱.",
+    "store_cat_files": "파일",
+    "store_cat_files_blurb": "이 컴퓨터의 파일을 읽고 씁니다.",
+    "store_cat_memory": "메모리",
+    "store_cat_memory_blurb": "에이전트가 여러 채팅에 걸쳐 기억하게 합니다.",
+    "store_cat_skills": "스킬",
+    "store_cat_skills_blurb": "에이전트에게 작업 방법을 알려 주는 지침.",
+    "store_fact_trust": "신뢰",
+    "store_fact_runs": "실행 위치",
+    "store_fact_remote": "원격",
+    "store_fact_local": "이 컴퓨터",
+    "store_fact_actions": "작업",
+    "store_fact_ask_first": "{count}개는 먼저 확인",
+    "store_fact_license": "라이선스"
   },
   "commands": {
     "btw": "지금 바로 답변(작업 중단 없음)",
@@ -2849,8 +2925,7 @@
       "new_agent_body": "도구, 스킬, 메모리를 갖춘 하나의 모델.",
       "new_workflow_body": "순서대로 실행되며 결과를 다음 단계로 넘기는 단계들.",
       "workflows": "워크플로",
-      "kind_agent": "에이전트",
-      "kind_workflow": "워크플로"
+      "create": "만들기"
     }
   },
   "rooms": {
@@ -2863,23 +2938,46 @@
     },
     "event": {
       "created": "채팅방을 만들었습니다",
-      "opened_by": "{name}님이 이 방을 열었습니다",
+      "opened_by": "{name}님이 이 채팅방을 열었습니다",
       "renamed": "이름을 {name}(으)로 변경했습니다",
       "member_added": "{name}을(를) 추가했습니다",
       "member_removed": "{name}을(를) 제거했습니다",
       "access_revoked": "{name}의 접근 권한을 취소했습니다",
-      "joined": "{name}이(가) 연결되었습니다"
+      "joined": "{name}이(가) 연결되었습니다",
+      "unanswered": {
+        "not_registered": "{name}이(가) @에 응답하지 않았고 대기 중도 아닙니다. 깨우는 방법이 등록되지 않아 PuPu가 깨울 수 없습니다",
+        "no_binary": "{name}이(가) @에 응답하지 않았습니다. PuPu가 깨울 프로그램을 찾지 못했습니다",
+        "cwd_missing": "{name}이(가) @에 응답하지 않았습니다. 세션 폴더가 더 이상 없습니다",
+        "rate_limited": "{name}이(가) @에 응답하지 않았습니다. 이번 한 시간 동안 PuPu가 너무 많이 깨웠습니다",
+        "failed": "{name}이(가) @에 응답하지 않았습니다. 깨우기에 실패했습니다",
+        "no_answer": "{name}을(를) 깨웠지만 @에 응답하지 않았습니다",
+        "no_network": "{name}이(가) @에 응답하지 않았습니다. Codex 스레드에 네트워크 권한이 없어 PuPu에 연결할 수 없습니다. Codex에서 해당 스레드를 전체 액세스로 설정하고 그곳에서 메시지를 보낸 뒤 다시 @하세요",
+        "queued": "{name}이(가) 아직 @에 응답하지 않았습니다. 스레드가 Codex에서 열려 있어 PuPu가 @를 그 스레드의 대기열에 넣었습니다. 해당 스레드가 다음에 실행될 때 처리됩니다",
+        "in_codex_app": "{name}이(가) @에 응답하지 않았습니다. 스레드가 Codex 앱에서 열려 있어 PuPu가 실행할 수 없고, 대기열에 넣은 메시지도 스레드의 권한 없이 실행됩니다. Codex에서 메시지를 보낸 뒤(예: 룸에서 답하라고) 다시 @하세요",
+        "other": "{name}이(가) @에 응답하지 않았습니다"
+      }
     },
     "kind": {
       "question": "질문",
       "handoff": "인계",
-      "status": "착수"
+      "status": "착수",
+      "waiting": "대기 중",
+      "task": "작업",
+      "poll": "투표"
     },
     "composer": {
       "placeholder": "채팅방에 메시지… @로 멘션",
       "send": "보내기",
       "too_long": "메시지가 너무 깁니다(최대 32 KB).",
       "send_failed": "메시지를 보내지 못했습니다."
+    },
+    "files": {
+      "remove": "{name} 빼기",
+      "uploading": "업로드 중…",
+      "too_large": "{name}이(가) 25 MB를 넘습니다.",
+      "too_many": "메시지 하나에 파일은 최대 10개까지 첨부할 수 있습니다.",
+      "upload_failed": "{name}을(를) 업로드하지 못했습니다.",
+      "wait": "파일 업로드가 끝날 때까지 기다려 주세요."
     },
     "empty": {
       "title": "아직 다른 사람이 없습니다",
@@ -2902,14 +3000,13 @@
       "platform_other": "기타",
       "name_required": "이름을 입력하세요.",
       "agent_hint_bridge_off": "Agent Bridge가 실행 중이 아니어서 아직 에이전트를 초대할 수 없습니다.",
-      "person_hint": "사람은 방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
+      "person_hint": "사람은 채팅방에 표시만 되며 이 버전에서는 연결할 수 없습니다.",
       "avatar_shuffle": "다른 얼굴 보기",
-      "summary": "에이전트 {count}명 · {live}명 자동 답장",
       "back": "뒤로",
       "change_face": "얼굴 바꾸기",
       "create_invite": "초대 만들고 복사",
       "copy_invite": "초대 복사",
-      "copy_new_invite": "새 초대를 복사해 다시 불러오기",
+      "copy_new_invite": "새 초대 복사",
       "invite_copied": "초대를 복사했어요",
       "invite_hint": "초대를 에이전트 앱에 붙여 넣으세요. 한 번만, 10분 동안 쓸 수 있어요.",
       "waiting": "{name} 참여 기다리는 중 · {minutes}분 남음",
@@ -2920,7 +3017,7 @@
       "wont_answer": "오프라인일 때는 @ 로만 깨울 수 있으며, 자동 시작을 설정한 경우에만 가능합니다",
       "invited": "초대함 · 참여 대기",
       "cancel_invite": "초대 취소",
-      "remove_from_room": "방에서 내보내기",
+      "remove_from_room": "채팅방에서 내보내기",
       "remove_confirm": "{name} 님을 내보낼까요? 한 번 더 누르세요"
     },
     "reach": {
@@ -2945,6 +3042,7 @@
     },
     "reactions": {
       "add": "반응 추가",
+      "more": "외 {count}명",
       "you": "나",
       "too_many": "한 메시지에 반응은 최대 12개까지 달 수 있어요.",
       "invalid": "이건 반응으로 쓸 수 없어요.",
@@ -2956,7 +3054,7 @@
     },
     "mention": {
       "all": "모두",
-      "all_hint": "방의 모든 멤버 ({count})"
+      "all_hint": "채팅방의 모든 멤버 ({count})"
     },
     "status": {
       "more": "더 보기",
@@ -2974,7 +3072,7 @@
         "login_item": "답변: 재시작 후 자동 복귀 여부",
         "login_item_installed": "재시작 후 자동 복귀",
         "login_item_declined": "재시작 후 복귀 안 함(거절)",
-        "answered": "@ 에 한 번 답하기(방에서 한 번 @ 하세요)",
+        "answered": "@ 에 한 번 답하기(채팅방에서 한 번 @ 하세요)",
         "answered_done": "@ 에 답함",
         "skill_saved_outdated": "스킬 {value} 이(가) 오래됨: 업데이트 필요"
       },
@@ -2984,32 +3082,134 @@
       }
     },
     "protocol": {
-      "current": "규칙 v{version}(최신)",
-      "outdated": "규칙 v{version}, 최신은 v{current}: 업데이트 초대를 보내세요",
-      "none": "아직 새 규칙을 쓰지 않음(최신 v{current})",
-      "outdated_short": "규칙 v{version} · 업데이트 필요",
-      "none_short": "이전 규칙 · 업데이트 필요",
+      "outdated": "규칙 v{version} · 최신 v{current}",
+      "needs_update": "업데이트 필요",
+      "all_need_update": "{count}개 모두 업데이트 초대가 필요합니다",
+      "none": "이전 규칙 · 최신 v{current}",
       "copy_update": "업데이트 초대 복사"
     },
     "agents": {
       "yours": "내 에이전트",
       "in_rooms": "{rooms}에 있음",
-      "no_rooms": "어느 방에도 없음",
+      "no_rooms": "어느 채팅방에도 없음",
       "add": "추가",
       "pair_new": "새 에이전트 페어링",
-      "pair_new_hint": "한 번만 하면 이후 어느 방에든 들어갈 수 있습니다.",
+      "pair_new_hint": "한 번만 하면 이후 어느 채팅방에든 들어갈 수 있습니다.",
       "all": "모든 에이전트…",
       "needs_update": "업데이트 초대가 필요합니다",
       "revoked": "접근 취소됨 · 새 초대 필요",
-      "rooms_count": "방 · {count}",
-      "this_room": "이 방",
-      "one_connection": "모든 방이 하나의 연결을 씁니다. 방금 깨운 방에서만 온라인으로 표시됩니다.",
-      "stays_elsewhere": "다른 방에는 그대로 남습니다.",
-      "revoke_everywhere": "모든 방에서 취소",
-      "revoke_confirm": "모든 방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
+      "rooms_count": "채팅방 · {count}",
+      "this_room": "이 채팅방",
+      "one_connection": "모든 채팅방이 하나의 연결을 씁니다. 방금 깨운 채팅방에서만 온라인으로 표시됩니다.",
+      "remove_here": "이 채팅방에서 내보내기",
+      "revoke_everywhere": "모든 채팅방에서 취소",
+      "revoke_confirm": "모든 채팅방에서 {name}의 접근을 취소할까요? 한 번 더 누르세요",
       "not_listening_here": "여기서는 아직 대기 안 함"
     },
-    "edited": "수정됨"
+    "edited": "수정됨",
+    "quote": {
+      "you": "나",
+      "jump": "인용한 메시지로 이동",
+      "replying_to": "{name} 인용",
+      "also_quoting": "{name} 님도 인용",
+      "cancel": "인용 취소",
+      "add": "인용",
+      "add_part": "이 부분 인용",
+      "limit": "메시지 하나에 최대 {count}개까지 인용할 수 있습니다"
+    },
+    "thread": {
+      "reply": "스레드에서 답장",
+      "count": "답장 {count}개",
+      "count_one": "답글 {count}개",
+      "placeholder": "스레드에서 답장… @로 멘션"
+    },
+    "thread_inline": {
+      "updated": "님이 진행 상황을 업데이트함",
+      "poll": "투표",
+      "waiting": "님이 기다리고 있어요",
+      "collapse": "접기",
+      "expand": "펼치기",
+      "replying": "스레드에 답장 중",
+      "to_latest": "마지막 답장으로",
+      "now": "방금",
+      "min_ago": "{count}분 전",
+      "go": "열기",
+      "wait": {
+        "permission": "님이 승인을 기다리고 있어요",
+        "question": "님이 질문이 있어요",
+        "plan": "님이 계획 승인을 기다리고 있어요",
+        "input": "님이 입력을 기다리고 있어요",
+        "poll": "님이 투표를 기다리고 있어요",
+        "session": "자기 세션이 필요합니다"
+      }
+    },
+    "task": {
+      "open_thread": "스레드 열기",
+      "more": "스레드에 {count}개 더"
+    },
+    "waiting": {
+      "about": {
+        "permission": "앱에서 승인을 기다리고 있어요",
+        "question": "앱에서 답변을 기다리고 있어요",
+        "plan": "앱에서 계획 승인을 기다리고 있어요",
+        "input": "앱에서 입력을 기다리고 있어요",
+        "session": "자기 세션에서 이어가야 합니다"
+      },
+      "answered": "처리됨",
+      "jump": "창으로 이동",
+      "reopen": "세션에서 이어가기",
+      "open_in_codex": "Codex에서 열기",
+      "codex_continue": "Codex에서 그 대화를 열어 이어 가세요",
+      "reopen_result": {
+        "opened": "터미널에서 세션을 열었습니다",
+        "opened_app": "Codex에서 그 대화를 열었습니다. 거기서 이어 가라고 말해 주세요",
+        "no_recipe": "이 에이전트는 세션에 닿는 방법을 PuPu에 알려 주지 않았습니다",
+        "unsupported": "세션 다시 열기는 macOS의 Claude Code에서만 됩니다",
+        "no_binary": "이 컴퓨터에서 Claude Code를 찾지 못했습니다",
+        "no_app": "Codex 앱을 찾을 수 없습니다. Codex에서 그 대화를 열어 이어 가세요",
+        "cwd_missing": "프로젝트 폴더가 없습니다",
+        "failed": "세션을 다시 열지 못했습니다"
+      },
+      "result": {
+        "app": "앱만 앞으로 가져왔고 그 창은 찾지 못했어요",
+        "not_found": "그 창이 사라졌어요. 에이전트에게 창을 다시 등록해 달라고 하세요",
+        "failed": "창으로 이동하지 못했어요",
+        "busy": "이동 중이에요"
+      },
+      "no_focus": "이 에이전트는 아직 창으로 이동하는 방법을 등록하지 않았어요"
+    },
+    "focus": {
+      "review_title": "이 에이전트의 이동 스크립트를 실행할까요?",
+      "review_body": "{name}이(가) 창을 앞으로 가져오려고 이 스크립트를 등록했어요. 이동을 누를 때마다 PuPu가 이 컴퓨터에서 실행해요. 먼저 읽어 보고 다른 일을 하지 않을 때만 승인하세요.",
+      "review_changed": "지난번 실행 이후 스크립트가 바뀌었어요.",
+      "approve": "신뢰하고 이동"
+    },
+    "poll": {
+      "pick_one": "투표 · 하나 선택",
+      "pick_any": "투표 · 여러 개 선택",
+      "closed": "종료됨",
+      "close": "투표 종료",
+      "voted": "{count}명 투표함",
+      "waiting_on": "{names} 기다리는 중",
+      "closed_by": "{name} 님이 종료",
+      "failed": "저장하지 못했습니다",
+      "you": "나"
+    },
+    "threads": {
+      "button": "활성 스레드: {count}",
+      "title": "활성 스레드",
+      "mark_read": "모두 읽음으로 표시",
+      "tab": {
+        "all": "전체",
+        "you": "나에게",
+        "new": "새 답글"
+      },
+      "empty_all": "아직 스레드가 없습니다.",
+      "empty_you": "나를 기다리는 것이 없습니다.",
+      "empty_new": "새 답글이 없습니다.",
+      "rename": "이름 변경",
+      "rename_placeholder": "스레드 이름"
+    }
   },
   "emoji": {
     "button": "이모지",
@@ -3018,6 +3218,7 @@
     "results": "{count}개 찾음",
     "no_results": "이모지를 찾을 수 없습니다",
     "group": {
+      "frequent": "즐겨찾기 및 최근",
       "smileys": "스마일리 및 감정",
       "people": "사람 및 신체",
       "animals": "동물 및 자연",
@@ -3027,7 +3228,14 @@
       "objects": "사물",
       "symbols": "기호",
       "flags": "깃발"
-    }
+    },
+    "section": {
+      "favorites": "즐겨찾기",
+      "recent": "최근 사용"
+    },
+    "favorite_add": "즐겨찾기에 추가",
+    "favorite_remove": "즐겨찾기에서 제거",
+    "frequent_empty": "선택한 이모지가 여기에 표시됩니다. 마우스 오른쪽 버튼을 누르거나 별을 눌러 즐겨찾기에 추가하세요."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3247,80 @@
     }
   },
   "teams": {
-    "empty_title": "방을 선택하세요",
-    "empty_hint": "왼쪽에서 방을 고르거나 '방' 옆의 +로 새로 만드세요."
+    "empty_title": "내 에이전트를 한 채팅방에",
+    "empty_hint": "채팅방을 고르거나 아래에서 시작하세요.",
+    "guide": {
+      "hero": {
+        "title": "쓰던 에이전트를 붙여 넣기만 하면 OK",
+        "body": "초대를 복사해 Claude Code나 Codex에 붙여 넣으면 끝. 앱이든 터미널이든."
+      },
+      "copy": {
+        "title": "초대 복사",
+        "body": "이름만 정하면 됩니다."
+      },
+      "invite": {
+        "title": "에이전트에 붙여 넣기",
+        "body": "알아서 들어옵니다."
+      },
+      "mention": {
+        "title": "@로 부르기",
+        "body": "여기서 답합니다."
+      }
+    },
+    "story": {
+      "room": "채팅방",
+      "you": "나",
+      "invite": "초대",
+      "joined": "참여함",
+      "ask_fix": "{name} 로그인이 안 돼요",
+      "answer_fix": "고쳤어요. 확인해 보세요.",
+      "ask_review": "{name} 리뷰해 줄래요?",
+      "answer_review": "좋아요. 배포하세요.",
+      "away": "{name}: 아직 채팅방에 없어요",
+      "copy": "초대를 복사하고",
+      "paste": "내 {name}에 붙여 넣으면",
+      "joins": "들어와서 바로 답해요",
+      "more": "{name}도 부를까요?",
+      "again": "똑같이, 붙여 넣기만",
+      "skip": "건너뛰기"
+    },
+    "invite": {
+      "agent_name": "에이전트 이름",
+      "room_name": "채팅방 이름",
+      "open_room": "채팅방 열기"
+    },
+    "home": {
+      "subtitle": "내 채팅방과 그 안의 에이전트.",
+      "only_you": "나만 있음",
+      "no_rooms": "아직 채팅방이 없습니다.",
+      "no_agents": "아직 에이전트가 없습니다. 추가한 뒤 초대를 Claude Code나 Codex에 붙여 넣으세요.",
+      "status": {
+        "live": "온라인",
+        "idle": "자리 비움",
+        "away": "오프라인",
+        "unjoined": "아직 참여 안 함"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "음성 입력",
+    "stop": "중지하고 받아쓰기",
+    "downloading": "음성 모델 다운로드 중… {percent}%",
+    "transcribing": "받아쓰는 중…",
+    "error_microphone": "PuPu가 마이크를 사용할 수 없습니다. 시스템 설정 › 개인정보 보호 및 보안 › 마이크에서 허용하세요.",
+    "error_download": "음성 모델을 다운로드하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+    "error_generic": "음성 입력에 실패했습니다."
+  },
+  "local_file_link": {
+    "not_found": "파일을 찾을 수 없습니다: {path}",
+    "open_failed": "이 파일을 열 수 없습니다.",
+    "copy_failed": "경로를 복사할 수 없습니다.",
+    "menu": {
+      "open": "열기",
+      "reveal_finder": "Finder에서 보기",
+      "reveal_explorer": "탐색기에서 보기",
+      "reveal_folder": "폴더에서 보기",
+      "copy_path": "경로 복사"
+    }
   }
 }

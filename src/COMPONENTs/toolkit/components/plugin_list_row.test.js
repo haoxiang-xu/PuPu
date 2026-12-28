@@ -1,9 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import PluginListRow from "./plugin_list_row";
 
-jest.mock("./toolkit_icon", () => ({
+jest.mock("./store_app_icon", () => ({
   __esModule: true,
-  ToolkitIconFrame: () => <span data-testid="icon" />,
+  default: ({ toolkitId, size }) => (
+    <span data-testid="icon" data-toolkit={toolkitId} data-size={size} />
+  ),
 }));
 
 describe("PluginListRow", () => {
@@ -20,6 +22,13 @@ describe("PluginListRow", () => {
 
     rerender(<PluginListRow name="Core" />);
     expect(screen.queryByText("/plan")).not.toBeInTheDocument();
+  });
+
+  test("passes the toolkit id through to the squircle app icon", () => {
+    render(<PluginListRow name="GitHub" toolkitId="github" />);
+    const icon = screen.getByTestId("icon");
+    expect(icon).toHaveAttribute("data-toolkit", "github");
+    expect(icon).toHaveAttribute("data-size", "44");
   });
 
   test("clicking the row calls onOpenDetail", () => {
@@ -54,9 +63,8 @@ describe("PluginListRow", () => {
     expect(onOpenDetail).not.toHaveBeenCalled();
   });
 
-  /* store-final (2026-07-17): the Store page's Skills segment puts the
-     command chip BEFORE the name (mockup screen ② `.rnm` order) — off by
-     default so every other caller keeps the name-first order. */
+  /* `commandFirst` puts the command before the name; off by default so
+     every caller keeps the name-first order. */
   describe("commandFirst", () => {
     test("defaults to name-first order", () => {
       const { container } = render(<PluginListRow name="Plan" command="/plan" />);

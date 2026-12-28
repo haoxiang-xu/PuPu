@@ -6,6 +6,10 @@ import {
   StreamingMessageStoreContext,
 } from "./components/streaming_message_store_context";
 import TraceChain from "./trace_chain";
+import {
+  ASSISTANT_MARKDOWN_FONT_SIZE,
+  ASSISTANT_MARKDOWN_LINE_HEIGHT,
+} from "./components/assistant_markdown_metrics";
 
 jest.mock("../../BUILTIN_COMPONENTs/icon/icon", () => () => null);
 
@@ -549,7 +553,10 @@ describe("TraceChain final_message draft timeline", () => {
       "[data-streaming-markdown-root]",
     );
     expect(streamingRoot).toBeInTheDocument();
-    expect(streamingRoot).toHaveStyle({ fontSize: "14px", lineHeight: "1.6" });
+    expect(streamingRoot).toHaveStyle({
+      fontSize: `${ASSISTANT_MARKDOWN_FONT_SIZE}px`,
+      lineHeight: String(ASSISTANT_MARKDOWN_LINE_HEIGHT),
+    });
     expect(container).toHaveTextContent("Paragraph two.");
   });
 

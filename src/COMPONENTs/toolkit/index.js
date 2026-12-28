@@ -1,1 +1,1 @@
-export { ToolkitModal } from "./toolkit_modal";
+export { default as StoreWorkspaceHost } from "./store_workspace_host";

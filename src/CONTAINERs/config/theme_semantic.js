@@ -206,6 +206,28 @@ export const calibratedGlass = (
   return `rgba(${channels.join(", ")}, ${a})`;
 };
 
+/* Navigation fills are derived presentation details, never stored settings.
+   Clear them on a live palette change so custom themes can fall back to
+   their own surface, ink and accent. */
+const navigationFills = {
+  dark_mode: {
+    "--pupu-crumb": "#232326",
+    "--pupu-crumb-hover": "#303035",
+    "--pupu-crumb-current": "#39393f",
+    "--pupu-sidebar-selection": "#202b40",
+    "--pupu-sidebar-selection-text": "#d9e7ff",
+    "--pupu-sidebar-search": "#18181b",
+  },
+  light_mode: {
+    "--pupu-crumb": "#d3d5dd",
+    "--pupu-crumb-hover": "#c5c8d1",
+    "--pupu-crumb-current": "#ffffff",
+    "--pupu-sidebar-selection": "#262933",
+    "--pupu-sidebar-selection-text": "#ffffff",
+    "--pupu-sidebar-search": "#f9fafc",
+  },
+};
+
 export const semanticCssVars = (palette, detailsResolved) => {
   const vars = {};
   const rgbByKey = {};
@@ -249,6 +271,17 @@ export const semanticCssVars = (palette, detailsResolved) => {
     );
   }
 
+  if (rgbByKey.sidebar) {
+    const mode = Object.keys(navigationFills).find((key) =>
+      ["sidebar", "surface", "text", "accent"].every(
+        (token) => palette[token]?.toLowerCase() === SEMANTIC_DEFAULTS[key][token],
+      ),
+    );
+    for (const name of Object.keys(navigationFills.dark_mode)) {
+      vars[name] = mode ? navigationFills[mode][name] : "";
+    }
+  }
+
   if (detailsResolved) {
     vars["--pupu-chip-border"] = detailsResolved.chipBorder ?? fallback.chipBorder;
     vars["--pupu-menu-border"] = detailsResolved.menuBorder ?? fallback.menuBorder;
@@ -284,6 +317,14 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
 
   const deepTier =
     mode === "light_mode" ? sidebar : mode === "dark_mode" ? surface : null;
+  /* #484 Apple style: code blocks and tables read as cards — the surface tier
+     lifted off the page. When a palette paints surface and background the
+     same (the Classic preset), a card would vanish, so it sinks to the deep
+     tier instead, as before. */
+  const cardTier =
+    surface && background && surface.toLowerCase() !== background.toLowerCase()
+      ? surface
+      : deepTier;
 
   return {
     ...base,
@@ -352,6 +393,19 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
       titleColor: "var(--pupu-text-strong)",
       spanColor: "var(--pupu-text-faint)",
       seeDetailsColor: "var(--pupu-text-faint)",
+      /* An expanded step's panel (#484): its rows fade their own captions
+         with an opacity of their own, so the panel hands them full-strength
+         ink to fade from, not the faint span colour (faint x 0.54 left a
+         caption near 20% ink). It is drawn like a room's quote: a borderless
+         wash of the label ink (the room bubble's 4.5% / 8%) on the shared
+         control corner. */
+      detailsColor: "var(--pupu-text-strong)",
+      detailsBackground:
+        mode === "dark_mode"
+          ? "rgba(var(--pupu-text-rgb),0.08)"
+          : "rgba(var(--pupu-text-rgb),0.045)",
+      detailsBorder: "none",
+      detailsRadius: 6,
       lineColor: "rgba(var(--pupu-text-rgb),0.12)",
       lineDoneColor: "rgba(var(--pupu-text-rgb),0.15)",
       pointDoneColor: "rgba(var(--pupu-text-rgb),0.22)",
@@ -369,7 +423,7 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
     }),
     ...(deepTier
       ? {
-          code: merge(base.code, { backgroundColor: deepTier }),
+          code: merge(base.code, { backgroundColor: cardTier }),
           textfield: merge(base.textfield, {
             backgroundColor: withAlpha(surface, 0.95),
             /* one border source for input surfaces: the base JSON's
@@ -385,9 +439,10 @@ export const applySemanticPaletteToTheme = (base, semantic, mode) => {
           markdown: {
             ...(base.markdown || {}),
             color: "var(--pupu-markdown-body)",
-            pre: merge(base.markdown?.pre, { backgroundColor: deepTier }),
+            pre: merge(base.markdown?.pre, { backgroundColor: cardTier }),
             table: merge(base.markdown?.table, {
-              headerBackground: deepTier,
+              backgroundColor: cardTier,
+              headerBackground: cardTier,
               borderColor: "var(--pupu-border)",
             }),
             blockquote: merge(base.markdown?.blockquote, {

@@ -139,3 +139,110 @@ describe("settings/dev storage", () => {
     });
   });
 });
+
+describe("connect guide preview (#622)", () => {
+  const { readConnectGuidePreview, writeConnectGuidePreview, CONNECT_GUIDE_PREVIEW_EVENT } = require("./storage");
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    delete window.runtime;
+  });
+
+  test("is off outside development Electron, even when stored on", () => {
+    writeConnectGuidePreview(true);
+    expect(readConnectGuidePreview()).toBe(false);
+  });
+
+  test("turns on and off in development Electron and announces the change", () => {
+    process.env.NODE_ENV = "development";
+    window.runtime = { isElectron: true };
+    const onChange = jest.fn();
+    window.addEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChange);
+    writeConnectGuidePreview(true);
+    expect(readConnectGuidePreview()).toBe(true);
+    writeConnectGuidePreview(false);
+    expect(readConnectGuidePreview()).toBe(false);
+    window.removeEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChange);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    /* The dev settings record keeps its shape. */
+    expect(readDevSettings()).toEqual({ chrome_terminal_enabled: false });
+  });
+});
+
+describe("initial state previews (#484)", () => {
+  const {
+    INITIAL_STATE_PAGES,
+    INITIAL_STATE_PREVIEW_EVENT,
+    readInitialStatePreview,
+    readInitialStatePreviews,
+    writeInitialStatePreview,
+    writeInitialStatePreviews,
+  } = require("./storage");
+  const devElectron = () => {
+    process.env.NODE_ENV = "development";
+    window.runtime = { isElectron: true };
+  };
+
+  beforeEach(() => window.localStorage.clear());
+  afterEach(() => {
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    delete window.runtime;
+  });
+
+  test("names one switch per page", () => {
+    expect(INITIAL_STATE_PAGES).toEqual(["setup", "chat", "agents", "teams"]);
+  });
+
+  test("every page reads off outside development Electron, even when stored on", () => {
+    writeInitialStatePreviews({ setup: true, chat: true, agents: true, teams: true });
+    expect(readInitialStatePreviews()).toEqual({ setup: false, chat: false, agents: false, teams: false });
+  });
+
+  test("a write changes only the pages it names, and announces which", () => {
+    devElectron();
+    const onChange = jest.fn();
+    window.addEventListener(INITIAL_STATE_PREVIEW_EVENT, onChange);
+    writeInitialStatePreviews({ agents: true, teams: true });
+    writeInitialStatePreview("teams", false);
+    window.removeEventListener(INITIAL_STATE_PREVIEW_EVENT, onChange);
+    expect(readInitialStatePreviews()).toEqual({ setup: false, chat: false, agents: true, teams: false });
+    expect(onChange.mock.calls.map(([event]) => event.detail.changed)).toEqual([["agents", "teams"], ["teams"]]);
+    expect(onChange.mock.calls[1][0].detail.previews).toEqual({
+      setup: false,
+      chat: false,
+      agents: true,
+      teams: false,
+    });
+  });
+
+  test("an unknown page is no switch: nothing is stored or announced", () => {
+    devElectron();
+    const onChange = jest.fn();
+    window.addEventListener(INITIAL_STATE_PREVIEW_EVENT, onChange);
+    writeInitialStatePreviews({ rooms: true });
+    window.removeEventListener(INITIAL_STATE_PREVIEW_EVENT, onChange);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(readInitialStatePreview("rooms")).toBe(false);
+    expect(window.localStorage.getItem("settings")).toBeNull();
+  });
+
+  test("the chat page is the New Chat connect guide's switch (#622), stored where it was", () => {
+    devElectron();
+    const { readConnectGuidePreview, CONNECT_GUIDE_PREVIEW_EVENT } = require("./storage");
+    const onChat = jest.fn();
+    window.addEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChat);
+    writeInitialStatePreviews({ chat: true, teams: true });
+    writeInitialStatePreviews({ teams: false });
+    window.removeEventListener(CONNECT_GUIDE_PREVIEW_EVENT, onChat);
+    expect(readConnectGuidePreview()).toBe(true);
+    /* Only a change to the chat page reaches the chat's own event. */
+    expect(onChat).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(window.localStorage.getItem("settings")).dev).toEqual({
+      preview_connect_guide: true,
+      preview_teams_guide: false,
+    });
+    expect(readDevSettings()).toEqual({ chrome_terminal_enabled: false });
+  });
+});
+

@@ -27,8 +27,8 @@ export function avatar_glyph_color(background) {
 }
 
 /* `variant`:
-   - "tile" (default): the glyph in white on the Agent blue, a flat rounded
-     square.
+   - "tile" (default): the glyph in white on the Agent blue, a flat circle
+     (#484: every avatar is round). `radius` still overrides it.
    - "glyph": no background at all; the glyph takes the surrounding text
      colour — list rows (the Agents explorer, the Subagent Pool), where it
      sits like any other row icon. */
@@ -78,7 +78,7 @@ export default function AgentAvatar({
       style={{
         width: size,
         height: size,
-        borderRadius: radius !== undefined ? radius : Math.round(size * 0.28),
+        borderRadius: radius !== undefined ? radius : "50%",
         flexShrink: 0,
         background: color,
         color: avatar_glyph_color(color),

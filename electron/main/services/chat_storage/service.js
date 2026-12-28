@@ -7,6 +7,13 @@ const {
   createChatDeletionOutbox,
   isValidChatId,
 } = require("./deletion_outbox");
+const {
+  normalizeSearchRequest,
+  matchesAllTerms,
+  likeContains,
+  likeContainsJson,
+  buildExcerpt,
+} = require("../message_search/message_search");
 const crypto = require("crypto");
 
 const DB_FILE_NAME = "chats.db";
@@ -448,6 +455,52 @@ const createChatStorageService = ({ app, fs, path, sqlite } = {}) => {
     return rows.map((row) => JSON.parse(row.payload));
   };
 
+  /* Message search (#592): user and assistant messages whose text holds
+     every term, newest chats first. Read-only; a hit carries an excerpt,
+     never the whole message. Returns { hits, truncated }. */
+  const searchMessages = (request) => {
+    const { terms, limit } = normalizeSearchRequest(request);
+    if (!terms.length) return { hits: [], truncated: false };
+    const clauses = [];
+    const params = [];
+    for (const term of terms) {
+      clauses.push(
+        "m.payload LIKE ? ESCAPE '\\'",
+        "json_extract(m.payload, '$.content') LIKE ? ESCAPE '\\'",
+      );
+      params.push(likeContainsJson(term), likeContains(term));
+    }
+    const rows = requireDb()
+      .prepare(
+        "SELECT m.chat_id, m.ord, m.payload FROM messages m " +
+          "JOIN chats c ON c.id = m.chat_id " +
+          "WHERE json_extract(m.payload, '$.role') IN ('user', 'assistant') AND " +
+          clauses.join(" AND ") +
+          " ORDER BY c.updated_at DESC, m.chat_id ASC, m.ord DESC LIMIT ?",
+      )
+      .all(...params, limit + 1);
+    const hits = [];
+    for (const row of rows) {
+      let message;
+      try {
+        message = JSON.parse(row.payload);
+      } catch (_error) {
+        continue;
+      }
+      const content = typeof message?.content === "string" ? message.content : "";
+      const messageId = typeof message?.id === "string" ? message.id : "";
+      if (!messageId || !matchesAllTerms(content, terms)) continue;
+      hits.push({
+        chatId: row.chat_id,
+        messageId,
+        role: message.role,
+        excerpt: buildExcerpt(content, terms),
+        createdAt: Number.isFinite(message.createdAt) ? message.createdAt : 0,
+      });
+    }
+    return { hits: hits.slice(0, limit), truncated: rows.length > limit };
+  };
+
   const getBootstrapSnapshot = () => {
     if (legacyMigrationError) {
       // A present-but-unreadable legacy source is not an empty database.
@@ -554,6 +607,7 @@ const createChatStorageService = ({ app, fs, path, sqlite } = {}) => {
     init,
     getBootstrapSnapshot,
     readMessages,
+    searchMessages,
     applyOps,
     write,
     configureDeletionTargets: deletionOutbox.configureDeletionTargets,

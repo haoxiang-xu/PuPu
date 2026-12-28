@@ -6,9 +6,18 @@ import Icon from "../../../../BUILTIN_COMPONENTs/icon/icon";
  * PaneHeading — the title block of a Model Providers pane (#204, design A1):
  * brand icon + 22 px title, one hairline under it, optional right-side action.
  * Same language as the Settings modal's page title, so a pane reads as a
- * settings page with room rather than a card.
+ * settings page with room rather than a card. `titleAction` sits right
+ * after the title (an edit pencil, say); `editor`, when given, takes the
+ * title's place, so a name is edited where it is read.
  */
-export const PaneHeading = ({ title, icon, action = null, caption = null }) => {
+export const PaneHeading = ({
+  title,
+  icon,
+  action = null,
+  caption = null,
+  titleAction = null,
+  editor = null,
+}) => {
   const { theme } = useContext(ConfigContext);
 
   return (
@@ -26,22 +35,28 @@ export const PaneHeading = ({ title, icon, action = null, caption = null }) => {
         {icon && (
           <Icon src={icon} style={{ width: 22, height: 22, opacity: 0.85 }} />
         )}
-        <span
-          style={{
-            fontSize: 22,
-            fontWeight: 600,
-            fontFamily: theme?.font?.titleFontFamily || "NunitoSans, sans-serif",
-            color: "var(--pupu-text)",
-            lineHeight: 1.2,
-            minWidth: 0,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {title}
-        </span>
-        {caption && (
+        {editor ? (
+          <div style={{ flex: 1, minWidth: 0 }}>{editor}</div>
+        ) : (
+          <span
+            style={{
+              fontSize: 22,
+              fontWeight: 600,
+              fontFamily:
+                theme?.font?.titleFontFamily || "NunitoSans, sans-serif",
+              color: "var(--pupu-text)",
+              lineHeight: 1.2,
+              minWidth: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {title}
+          </span>
+        )}
+        {!editor && titleAction}
+        {!editor && caption && (
           <span
             style={{
               fontSize: 10,

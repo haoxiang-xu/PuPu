@@ -31,6 +31,7 @@ import { writeResourcePresentation } from "../../../../SERVICEs/agent_resource_p
 import { load_resource, save_draft } from "./skeleton_resources";
 import { toast } from "../../../../SERVICEs/toast";
 import { CONTROL_RADIUS } from "./detail_panel/panel_style";
+import { SIDE_MENU_FONT_SIZE, SIDE_MENU_ROW_HEIGHT, SIDE_MENU_ROW_RADIUS, sideMenuSectionTitleStyle } from "../../../side-menu/side_menu_metrics";
 
 /* The Agents side menu: the original explorer, listing native Agents.
  *
@@ -762,9 +763,14 @@ export default function AgentExplorer({
       style={ICON_BUTTON}
     />
   );
+  /* Docked in the side menu, the list takes the side menu's row size. */
+  const listMetrics = docked
+    ? { row_height: SIDE_MENU_ROW_HEIGHT, row_radius: SIDE_MENU_ROW_RADIUS, style: { width: "100%", fontSize: SIDE_MENU_FONT_SIZE } }
+    : { style: { width: "100%", fontSize: 13 } };
   const searchField = (
     <Input
       prefix_icon="search"
+      always_filled
       no_separator
       value={searchQuery}
       set_value={setSearchQuery}
@@ -777,7 +783,7 @@ export default function AgentExplorer({
   );
 
   return (
-    <div data-testid="agent-explorer" style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, padding: docked ? 0 : `${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px ${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px`, gap: docked ? 0 : 2 }}>
+    <div data-testid="agent-explorer" style={{ display: "flex", flexDirection: "column", ...(docked ? { flex: "1 0 auto" } : { flex: 1, minHeight: 0 }), padding: docked ? 0 : `${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px ${RECIPE_PANEL_HEADER.INSET - RECIPE_PANEL_HEADER.BORDER}px`, gap: docked ? 0 : 2 }}>
       {docked ? (
         <>
           {onBack && (
@@ -791,8 +797,8 @@ export default function AgentExplorer({
           )}
           {/* No search field of its own: the side menu's, above both
               panes, searches this list while the Agents pane is open. */}
-          <div data-testid="agent-explorer-section-title" aria-hidden={locked ? true : undefined} style={{ display: "flex", alignItems: "center", gap: RECIPE_PANEL_HEADER.GAP, padding: "4px 0 6px 4px", flexShrink: 0, opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }}>
-            <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "1.5px", color: isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.9)", opacity: 0.35, userSelect: "none", WebkitUserSelect: "none", flex: 1 }}>
+          <div data-testid="agent-explorer-section-title" aria-hidden={locked ? true : undefined} style={{ display: "flex", alignItems: "center", gap: RECIPE_PANEL_HEADER.GAP, padding: "12px 0 4px 9px", flexShrink: 0, opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }}>
+            <div style={{ ...sideMenuSectionTitleStyle(), flex: 1 }}>
               {t("agents.explorer.agents")}
             </div>
             {actionButtons}
@@ -834,7 +840,9 @@ export default function AgentExplorer({
         <span data-testid="agent-explorer-empty" style={caption}>{t("agents.explorer.empty")}</span>
       )}
 
-      <div className="scrollable" data-testid="agent-explorer-list" aria-hidden={locked ? true : undefined} style={{ flex: 1, minHeight: 0, overflowY: "auto", opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }} onContextMenu={handleBackgroundContextMenu}>
+      {/* Docked, the side menu's pane is the one scroll: title and list
+          move together. Floating, the list scrolls under its header. */}
+      <div className={docked ? undefined : "scrollable"} data-testid="agent-explorer-list" aria-hidden={locked ? true : undefined} style={{ ...(docked ? { flex: "1 0 auto" } : { flex: 1, minHeight: 0, overflowY: "auto" }), opacity: locked ? 0.35 : 1, pointerEvents: locked ? "none" : undefined, transition: "opacity 0.25s ease" }} onContextMenu={handleBackgroundContextMenu}>
         {filtered && filtered.root.length === 0 && <span style={caption}>{t("agents.explorer.no_results")}</span>}
         <Explorer
           data={filtered ? filtered.data : decorated}
@@ -844,7 +852,7 @@ export default function AgentExplorer({
           context_menu_node_id={contextMenu.visible ? contextMenu.node?.id : undefined}
           draggable={!filtered}
           on_reorder={handleReorder}
-          style={{ width: "100%", fontSize: 13 }}
+          {...listMetrics}
         />
         {!filtered && side.root.length > 0 && (
           <div data-testid="agent-explorer-side" style={{ marginTop: 10 }}>
@@ -854,7 +862,7 @@ export default function AgentExplorer({
               default_expanded={[]}
               active_node_id={sideActive}
               context_menu_node_id={contextMenu.visible ? contextMenu.node?.id : undefined}
-              style={{ width: "100%", fontSize: 13 }}
+              {...listMetrics}
             />
           </div>
         )}

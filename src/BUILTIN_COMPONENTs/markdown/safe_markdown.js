@@ -19,6 +19,25 @@ const MARKDOWN_ATTRIBUTES = [
 ];
 const VOID_TAGS = new Set(["br", "col", "hr", "img", "input"]);
 const TABLE_CONTAINERS = new Set(["table", "thead", "tbody", "tr", "colgroup"]);
+// DOMPurify's default URI policy, plus `file:` and Windows drive paths
+// (C:\...), so local file links reach elementProps instead of being stripped.
+const ALLOWED_URI =
+  /^(?:(?:(?:f|ht)tps?|mailto|tel|callto|sms|cid|xmpp|matrix|file):|[a-z]:[\\/]|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
+const FILE_URL = /^\s*file:/i;
+const WINDOWS_DRIVE = /^[a-z]:[\\/]/i;
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+
+/* A link target that names a file on this computer rather than a web page:
+   a `file:` URL, an absolute path (/Users/..., C:\...), a home path (~/...)
+   or a relative path. Returns the target, or "" for web, mail and fragment
+   links and for network shares (//server, \\server). Such a target must
+   never be an href: in the app window it would navigate the app itself. */
+export const localFileHref = (value) => {
+  const href = typeof value === "string" ? value.trim() : "";
+  if (!href || /^[#?]/.test(href) || /^(?:\/\/|\\\\)/.test(href)) return "";
+  if (FILE_URL.test(href) || WINDOWS_DRIVE.test(href)) return href;
+  return URL_SCHEME.test(href) ? "" : href;
+};
 
 export const createMarkdownParser = (options = {}) => {
   const parser = new MarkdownIt({
@@ -26,6 +45,11 @@ export const createMarkdownParser = (options = {}) => {
     linkify: options.simplifiedAutoLink !== false,
     breaks: options.simpleLineBreaks === true,
   });
+  // markdown-it drops `file:` link targets. Keep them as links so a message
+  // can point at a local file; elementProps below turns every local target
+  // into a passive `data-local-href`, never a navigable href.
+  const validateLink = parser.validateLink.bind(parser);
+  parser.validateLink = (url) => FILE_URL.test(url) || validateLink(url);
   if (options.tables === false) parser.disable("table");
   if (options.ghCodeBlocks === false) parser.disable("fence");
   if (options.strikethrough === false) parser.disable("strikethrough");
@@ -56,7 +80,9 @@ const elementProps = (node) => {
   if (node.hasAttribute("title")) props.title = node.getAttribute("title");
   if (tag === "a") {
     const href = node.getAttribute("href");
-    if (href !== null && safeUrl(href, false)) props.href = href;
+    const localHref = localFileHref(href);
+    if (localHref) props["data-local-href"] = localHref;
+    else if (href !== null && safeUrl(href, false)) props.href = href;
     const target = node.getAttribute("target");
     if (target === "_blank" || target === "_self") props.target = target;
     if (target === "_blank") props.rel = "noopener noreferrer";
@@ -100,6 +126,7 @@ export const renderSafeMarkdown = (parser, markdown, components, transformHtml, 
   const fragment = DOMPurify.sanitize(html, {
     ALLOWED_TAGS: MARKDOWN_TAGS,
     ALLOWED_ATTR: MARKDOWN_ATTRIBUTES,
+    ALLOWED_URI_REGEXP: ALLOWED_URI,
     ALLOW_ARIA_ATTR: false,
     ALLOW_DATA_ATTR: false,
     RETURN_DOM_FRAGMENT: true,

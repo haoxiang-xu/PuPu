@@ -11,6 +11,9 @@ const getDevServerOrigin = () => {
   }
 };
 
+/* Web and mail links leave the app for the default browser / mail client. */
+const EXTERNAL_URL = /^(?:https?|mailto):/i;
+
 const isAllowedAppNavigation = ({
   url,
   isPackaged,
@@ -351,7 +354,7 @@ const createMainWindowService = ({
     }
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-      if (/^https?:/i.test(url)) {
+      if (EXTERNAL_URL.test(url)) {
         shell.openExternal(url);
       }
       return { action: "deny" };
@@ -367,7 +370,7 @@ const createMainWindowService = ({
       });
       if (!isLocalAppUrl) {
         event.preventDefault();
-        if (/^https?:/i.test(url)) {
+        if (EXTERNAL_URL.test(url)) {
           shell.openExternal(url);
         }
       }

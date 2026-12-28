@@ -59,6 +59,39 @@ describe("bridge wrappers", () => {
     );
   });
 
+  test("runtimeBridge.openLocalFile passes the path and normalizes the reply", async () => {
+    const openLocalFile = jest.fn(async () => ({ ok: true, action: " revealed ", extra: 1 }));
+    window.unchainAPI = { openLocalFile };
+
+    await expect(runtimeBridge.openLocalFile("/tmp/run.command")).resolves.toEqual({
+      ok: true,
+      action: "revealed",
+      error: "",
+    });
+    expect(openLocalFile).toHaveBeenCalledWith("/tmp/run.command");
+
+    window.unchainAPI = {};
+    expect(runtimeBridge.isOpenLocalFileAvailable()).toBe(false);
+    await expect(runtimeBridge.openLocalFile("/tmp/a.pdf")).rejects.toMatchObject({
+      code: "bridge_unavailable",
+    });
+  });
+
+  test("runtimeBridge.showLocalFileInFolder passes the path and normalizes the reply", async () => {
+    const showLocalFileInFolder = jest.fn(async () => ({ ok: true, action: "revealed" }));
+    window.unchainAPI = { showLocalFileInFolder };
+    await expect(runtimeBridge.showLocalFileInFolder("/tmp/a.pdf")).resolves.toEqual({
+      ok: true,
+      action: "revealed",
+      error: "",
+    });
+    expect(showLocalFileInFolder).toHaveBeenCalledWith("/tmp/a.pdf");
+    window.unchainAPI = {};
+    await expect(runtimeBridge.showLocalFileInFolder("/tmp/a.pdf")).rejects.toMatchObject({
+      code: "bridge_unavailable",
+    });
+  });
+
   test("runtimeBridge throws bridge_unavailable when method is missing", async () => {
     window.unchainAPI = {};
 

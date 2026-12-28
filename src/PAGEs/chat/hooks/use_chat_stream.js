@@ -8897,9 +8897,19 @@ export const useChatStream = ({
               disposeBufferedTokenFlush();
               releaseTokenFlushController();
               if (activeChatIdRef.current !== targetChatId) {
-                storageApi.setChatGeneratedUnread(targetChatId, true, {
-                  source: "chat-page",
-                });
+                // #597: one more unread reply; the first since the chat was
+                // last read is where opening it lands.
+                if (typeof storageApi.addChatUnreadReply === "function") {
+                  storageApi.addChatUnreadReply(
+                    targetChatId,
+                    { messageId: assistantMessageId },
+                    { source: "chat-page" },
+                  );
+                } else {
+                  storageApi.setChatGeneratedUnread(targetChatId, true, {
+                    source: "chat-page",
+                  });
+                }
               }
 
               const terminalAttemptId =

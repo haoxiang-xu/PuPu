@@ -18,7 +18,10 @@
     "theme_dark": "Dark",
     "theme_system": "System",
     "language": "Language",
-    "language_desc": "Choose display language"
+    "language_desc": "Choose display language",
+    "font": "Font",
+    "font_desc": "System follows your computer; the others are PuPu's earlier fonts",
+    "font_system": "System"
   },
   "model_providers": {
     "api_key": "API Key",
@@ -198,7 +201,7 @@
       "listening": "Listening",
       "connected": "Connected, not listening",
       "revoked": "Revoked",
-      "rules": "Room rules",
+      "rules": "Chat Room rules",
       "rules_current": "v{version} · latest",
       "rules_outdated": "v{version} · latest is v{current}",
       "rules_none": "Not saved yet",
@@ -206,22 +209,30 @@
       "login_installed": "On",
       "login_declined": "Off",
       "login_unknown": "Not asked yet",
-      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its rooms and history move here.",
+      "auto_update": "Auto-update",
+      "auto_update_on": "Updates itself to newer Chat Room rules the next time it listens.",
+      "auto_update_needs_invite": "Rules older than v{version} can't update themselves: send the update invite once.",
+      "act_on_owner": "Act on your @",
+      "act_on_owner_on": "When PuPu wakes it for your own @, it does what you ask, using only the commands its project already allows. Whatever it can't do comes back as a card you can reopen its session from.",
+      "act_on_owner_off": "When PuPu wakes it for your @, it only replies. Turn this on to let it act on your own @s, within what its project already allows.",
+      "act_on_owner_on_codex": "When PuPu wakes it for your own @, it does what you ask with the permissions its Codex conversation already has. Other agents' @s still get only a reply. Whatever it can't do comes back as a card that opens its conversation in Codex.",
+      "act_on_owner_off_codex": "When PuPu wakes it for your @, it only replies. Turn this on to let it act on your own @s, with the permissions its Codex conversation already has.",
+      "twin": "{name} was paired more than once, so it has another account. Merge that one into this one: its Chat Rooms and history move here.",
       "merge": "Merge",
       "merge_confirm": "Merge? Press again",
-      "no_rooms": "Not in any room. Add it to one below.",
-      "add_to_room": "Add to a room",
-      "in_every_room": "In every room",
+      "no_rooms": "Not in any Chat Room. Add it to one below.",
+      "add_to_room": "Add to a Chat Room",
+      "in_every_room": "In every Chat Room",
       "copy_update": "Copy update invite",
-      "update_hint": "Its room rules are old. Paste the update invite into its session: it renews the agent in every room.",
-      "revoked_hint": "Paste a new invite into its session to bring it back in every room.",
+      "update_hint": "Its Chat Room rules are old. Paste the update invite into its session: it renews the agent in every Chat Room.",
+      "revoked_hint": "Paste a new invite into its session to bring it back in every Chat Room.",
       "status": "Status",
       "setup": "Setup",
       "setup_progress": "{done} of {total}",
       "setup_footer": "PuPu ticks what it saw itself; “self-reported” steps are the agent's own word.",
       "twin_title": "Another account",
-      "rooms_footer_old": "It hears only the room it paired in until it runs room rules v4 or later. Send it the update invite.",
-      "revoke_footer": "Cuts it off in every room. Its seats and history stay; an update invite brings it back.",
+      "rooms_footer_old": "It hears only the Chat Room it paired in until it runs Chat Room rules v4 or later. Send it the update invite.",
+      "revoke_footer": "Cuts it off in every Chat Room. Its seats and history stay; an update invite brings it back.",
       "paired_on": "Paired {date}",
       "rename": "Rename",
       "rename_save": "Save"
@@ -503,7 +514,19 @@
     "platform_system": "System (this machine)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "initial_state": "Initial state",
+    "initial_state_all": "All pages",
+    "initial_state_all_desc": "Show every page below as a new user first sees it.",
+    "initial_state_setup": "First-launch setup",
+    "initial_state_setup_desc": "Show the setup a new install opens with, now and at every launch.",
+    "initial_state_chat": "Chats",
+    "initial_state_chat_desc": "Show the guide to connect a model on an empty New Chat.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Show the Agent Builder home with an empty library.",
+    "initial_state_teams": "Chat Rooms",
+    "initial_state_teams_desc": "Show the Chat Rooms guide and invite story, as with no Chat Room and no agent.",
+    "initial_state_note": "Previews only: no chat, agent, Chat Room, model or key is changed. Development builds only."
   },
   "computer_use": {
     "section": "Computer Use",
@@ -585,13 +608,18 @@
     "no_chats_found": "No chats found",
     "models": "Models",
     "new": "New",
-    "teams": "Teams",
-    "teams_rooms": "Rooms",
+    "teams": "Chat Rooms",
+    "teams_rooms": "Chat Rooms",
     "teams_agents": "Agents",
-    "teams_no_rooms": "No rooms yet. Use + to make one.",
-    "no_rooms_found": "No rooms found",
-    "teams_no_agents": "No agents yet. Invite one from a room's members.",
-    "no_agents_found": "No agents found"
+    "teams_no_rooms": "No Chat Rooms yet. Use + to make one.",
+    "no_rooms_found": "No Chat Rooms found",
+    "teams_no_agents": "No agents yet. Invite one from a Chat Room's members.",
+    "no_agents_found": "No agents found",
+    "messages": "Messages",
+    "searching_messages": "Searching messages…",
+    "no_messages_found": "No messages found",
+    "message_search_failed": "Couldn't search messages",
+    "messages_truncated": "Showing the 50 newest matches"
   },
   "context_menu": {
     "new_chat": "New Chat",
@@ -604,7 +632,11 @@
     "export": "Export",
     "delete": "Delete",
     "inspect_memory": "Inspect Memory",
-    "new_chat_room": "New Chat Room"
+    "mark_as_unread": "Mark as Unread",
+    "mark_as_read": "Mark as Read",
+    "new_chat_room": "New Chat Room",
+    "add_agent": "Add Agent",
+    "add_to_room": "Add to {room}"
   },
   "common": {
     "cancel": "Cancel",
@@ -631,7 +663,8 @@
       "top": "Top",
       "prev": "Prev",
       "next": "Next",
-      "end": "End"
+      "end": "End",
+      "last_read": "Last read"
     },
     "attach": {
       "cli_core_limit": "CLI Core supports read, write, edit, glob and grep only.",
@@ -665,7 +698,21 @@
     "skill_inventory_stale": {
       "title": "Skills changed",
       "description": "The available skills were updated since you opened this chat. The list has been refreshed — please send your message again."
-    }
+    },
+    "message_actions": {
+      "show_raw": "Show plain text",
+      "show_formatted": "Show formatted",
+      "edit": "Edit",
+      "resend": "Resend",
+      "delete": "Delete"
+    },
+    "connect_guide": {
+      "title": "Every model, one place",
+      "body": "Run one on this computer with Ollama, add a key for Claude, OpenAI or Gemini, or use the Claude Code or Codex you already have.",
+      "action": "Connect a model",
+      "note": "API keys are stored on this computer."
+    },
+    "hero_title": "What's on your mind?"
   },
   "toolkit": {
     "builtin_computer_name": "Computer",
@@ -813,8 +860,8 @@
     "installed_title": "Installed",
     "installed_needs_attention": "Needs attention",
     "installed_no_matches": "No installed plugins match your search.",
-    "pill_get": "GET",
-    "pill_open": "OPEN",
+    "pill_get": "Get",
+    "pill_open": "Open",
     "section_commands": "Commands",
     "section_status": "Status",
     "section_setup": "Setup",
@@ -861,7 +908,36 @@
     "skillpack_err_fs": "Could not write the pack to disk.",
     "skillpack_err_generic": "Skill pack install failed. Try again.",
     "skillpack_badge_verified": "SHA-256 verified",
-    "skillpack_badge_reviewed": "Reviewed {date}"
+    "skillpack_badge_reviewed": "Reviewed {date}",
+    "store_categories": "Categories",
+    "store_add_your_own": "Add your own",
+    "store_custom_mcp_server": "Custom MCP server",
+    "store_results": "Results",
+    "store_results_for": "Results for “{query}”",
+    "store_category_empty": "Nothing here yet.",
+    "store_view": "View",
+    "store_collection_count": "{count} plugins",
+    "store_cat_developer": "Developer",
+    "store_cat_developer_blurb": "Code, repositories and the services around them.",
+    "store_cat_browser": "Browser",
+    "store_cat_browser_blurb": "Let the agent browse, read and act on the web.",
+    "store_cat_productivity": "Productivity",
+    "store_cat_productivity_blurb": "Notes, docs and the apps you plan your work in.",
+    "store_cat_communication": "Communication",
+    "store_cat_communication_blurb": "Chat and messaging apps.",
+    "store_cat_files": "Files",
+    "store_cat_files_blurb": "Read and write the files on your computer.",
+    "store_cat_memory": "Memory",
+    "store_cat_memory_blurb": "Help the agent remember across chats.",
+    "store_cat_skills": "Skills",
+    "store_cat_skills_blurb": "Instructions that teach the agent how to do a task.",
+    "store_fact_trust": "Trust",
+    "store_fact_runs": "Runs",
+    "store_fact_remote": "Remote",
+    "store_fact_local": "On this computer",
+    "store_fact_actions": "Actions",
+    "store_fact_ask_first": "{count} ask first",
+    "store_fact_license": "License"
   },
   "commands": {
     "btw": "Answer now, without interrupting the task",
@@ -2849,12 +2925,11 @@
       "new_agent_body": "One model with its tools, skills and memory.",
       "new_workflow_body": "Steps that run in order, each handing its result on.",
       "workflows": "Workflows",
-      "kind_agent": "Agent",
-      "kind_workflow": "Workflow"
+      "create": "Create"
     }
   },
   "rooms": {
-    "default_name": "New chat room",
+    "default_name": "New Chat Room",
     "open": "Open",
     "unknown_member": "Unknown member",
     "header": {
@@ -2862,31 +2937,54 @@
       "members": "Members"
     },
     "event": {
-      "created": "Room created",
-      "opened_by": "{name} opened this room",
+      "created": "Chat Room created",
+      "opened_by": "{name} opened this Chat Room",
       "renamed": "Renamed to {name}",
       "member_added": "{name} was added",
       "member_removed": "{name} was removed",
       "access_revoked": "{name}'s access was revoked",
-      "joined": "{name} connected"
+      "joined": "{name} connected",
+      "unanswered": {
+        "not_registered": "{name} didn't answer the @ and isn't listening. PuPu can't wake it: no wake is set up",
+        "no_binary": "{name} didn't answer the @. PuPu couldn't find the program to wake it",
+        "cwd_missing": "{name} didn't answer the @. Its session folder no longer exists",
+        "rate_limited": "{name} didn't answer the @. PuPu already woke it too often this hour",
+        "failed": "{name} didn't answer the @. Waking it failed",
+        "no_answer": "{name} was woken but didn't answer the @",
+        "no_network": "{name} didn't answer the @. Its Codex thread has no network, so it can't reach PuPu. In Codex, pick Full access for that thread and send it a message there, then @ it again",
+        "queued": "{name} hasn't answered the @ yet. Its thread is open in Codex, so PuPu queued the @ there; it is handled when that thread runs next",
+        "in_codex_app": "{name} didn't answer the @. Its thread is open in the Codex app, so PuPu can't run it, and a message queued there would run without the thread's permissions. Send it a message in Codex (for example to answer in the room), then @ it again",
+        "other": "{name} didn't answer the @"
+      }
     },
     "kind": {
       "question": "Question",
       "handoff": "Handoff",
-      "status": "Starting"
+      "status": "Starting",
+      "waiting": "Waiting",
+      "task": "Task",
+      "poll": "Poll"
     },
     "composer": {
-      "placeholder": "Message the room… type @ to mention",
+      "placeholder": "Message the Chat Room… type @ to mention",
       "send": "Send",
       "too_long": "This message is too long (32 KB max).",
       "send_failed": "Could not send the message."
+    },
+    "files": {
+      "remove": "Remove {name}",
+      "uploading": "Uploading…",
+      "too_large": "{name} is larger than 25 MB.",
+      "too_many": "A message can carry at most 10 files.",
+      "upload_failed": "Could not upload {name}.",
+      "wait": "Wait for the files to finish uploading."
     },
     "empty": {
       "title": "No one else is here yet",
       "body": "Add an agent, then give it the invite. It joins from its own app through the local Agent Bridge."
     },
     "error": {
-      "load": "Could not load this room.",
+      "load": "Could not load this Chat Room.",
       "generic": "Something went wrong."
     },
     "members": {
@@ -2902,14 +3000,13 @@
       "platform_other": "Other",
       "name_required": "Enter a name.",
       "agent_hint_bridge_off": "The Agent Bridge isn't running, so agents can't be invited yet.",
-      "person_hint": "A person is listed in the room. People can't connect in this version.",
+      "person_hint": "A person is listed in the Chat Room. People can't connect in this version.",
       "avatar_shuffle": "Shuffle",
-      "summary": "{count} agents · {live} answer on their own",
       "back": "Back",
       "change_face": "Change face",
       "create_invite": "Create and copy invite",
       "copy_invite": "Copy invite",
-      "copy_new_invite": "Copy a new invite to bring it back",
+      "copy_new_invite": "Copy a new invite",
       "invite_copied": "Invite copied",
       "invite_hint": "Paste the invite into the agent's app. It works once, for 10 minutes.",
       "waiting": "Waiting for {name} to join · {minutes} min left",
@@ -2920,7 +3017,7 @@
       "wont_answer": "While it is offline, only an @ wakes it, and only if it set up auto-start",
       "invited": "Invited · waiting to join",
       "cancel_invite": "Cancel the invite",
-      "remove_from_room": "Remove from room",
+      "remove_from_room": "Remove from Chat Room",
       "remove_confirm": "Remove {name}? Press again"
     },
     "reach": {
@@ -2945,6 +3042,7 @@
     },
     "reactions": {
       "add": "Add a reaction",
+      "more": "+{count} more",
       "you": "You",
       "too_many": "A message takes at most 12 reactions from you.",
       "invalid": "That can't be used as a reaction.",
@@ -2956,7 +3054,7 @@
     },
     "mention": {
       "all": "all",
-      "all_hint": "Everyone in the room ({count})"
+      "all_hint": "Everyone in the Chat Room ({count})"
     },
     "status": {
       "more": "Show more",
@@ -2974,7 +3072,7 @@
         "login_item": "Answer: come back after a restart?",
         "login_item_installed": "Comes back after a restart",
         "login_item_declined": "Won't come back after a restart (declined)",
-        "answered": "Answer one @ (@ it once in the room)",
+        "answered": "Answer one @ (@ it once in the Chat Room)",
         "answered_done": "Answered an @",
         "skill_saved_outdated": "Saved skill {value} is out of date: update"
       },
@@ -2984,32 +3082,134 @@
       }
     },
     "protocol": {
-      "current": "Rules v{version} (latest)",
-      "outdated": "Rules v{version}; the latest is v{current}. Send it the update invite",
-      "none": "Not on the new rules yet (latest v{current})",
-      "outdated_short": "Rules v{version} · update",
-      "none_short": "Old rules · update",
+      "outdated": "Rules v{version} · latest is v{current}",
+      "needs_update": "Needs update",
+      "all_need_update": "All {count} need the update invite",
+      "none": "Old rules · latest is v{current}",
       "copy_update": "Copy the update invite"
     },
     "agents": {
       "yours": "Your agents",
       "in_rooms": "in {rooms}",
-      "no_rooms": "In no room",
+      "no_rooms": "In no Chat Room",
       "add": "Add",
       "pair_new": "Pair a new agent",
-      "pair_new_hint": "Once. Afterwards it can join any room.",
+      "pair_new_hint": "Once. Afterwards it can join any Chat Room.",
       "all": "All agents…",
       "needs_update": "Needs the update invite",
       "revoked": "Access revoked · needs a new invite",
-      "rooms_count": "Rooms · {count}",
-      "this_room": "this room",
-      "one_connection": "One connection for all its rooms. It is online only in the room that just woke it.",
-      "stays_elsewhere": "It stays in its other rooms.",
-      "revoke_everywhere": "Revoke in every room",
-      "revoke_confirm": "Revoke {name} in every room? Press again",
+      "rooms_count": "Chat Rooms · {count}",
+      "this_room": "this Chat Room",
+      "one_connection": "One connection for all its Chat Rooms. It is online only in the Chat Room that just woke it.",
+      "remove_here": "Remove from this Chat Room",
+      "revoke_everywhere": "Revoke in every Chat Room",
+      "revoke_confirm": "Revoke {name} in every Chat Room? Press again",
       "not_listening_here": "Not listening here yet"
     },
-    "edited": "edited"
+    "edited": "edited",
+    "quote": {
+      "you": "You",
+      "jump": "Show the quoted message",
+      "replying_to": "Replying to {name}",
+      "also_quoting": "Also quoting {name}",
+      "cancel": "Don't quote",
+      "add": "Quote",
+      "add_part": "Quote this",
+      "limit": "A message can quote at most {count} messages"
+    },
+    "thread": {
+      "reply": "Reply in thread",
+      "count": "{count} replies",
+      "count_one": "{count} reply",
+      "placeholder": "Reply in thread… type @ to mention"
+    },
+    "thread_inline": {
+      "updated": "updated",
+      "poll": "Poll",
+      "waiting": "is waiting on you",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "replying": "Replying in thread",
+      "to_latest": "To last message",
+      "now": "now",
+      "min_ago": "{count}m ago",
+      "go": "Open",
+      "wait": {
+        "permission": "needs your approval",
+        "question": "has a question for you",
+        "plan": "has a plan for you",
+        "input": "needs your input",
+        "poll": "asks for your vote",
+        "session": "needs its own session"
+      }
+    },
+    "task": {
+      "open_thread": "Open the thread",
+      "more": "{count} more in the thread"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Waiting for your approval in its app",
+        "question": "Waiting for your answer in its app",
+        "plan": "A plan waits for your approval in its app",
+        "input": "Waiting for your input in its app",
+        "session": "needs its own session to finish"
+      },
+      "answered": "Answered",
+      "jump": "Jump to its window",
+      "reopen": "Continue in its session",
+      "open_in_codex": "Open in Codex",
+      "codex_continue": "Open its conversation in Codex to continue",
+      "reopen_result": {
+        "opened": "Opened its session in Terminal",
+        "opened_app": "Opened its conversation in Codex. Ask it to continue there",
+        "no_recipe": "This agent hasn't told PuPu how to reach its session",
+        "unsupported": "Reopening a session works only for Claude Code on macOS",
+        "no_binary": "Couldn't find Claude Code on this computer",
+        "no_app": "Couldn't find the Codex app. Open its conversation in Codex to continue",
+        "cwd_missing": "Its project folder is gone",
+        "failed": "Couldn't reopen its session"
+      },
+      "result": {
+        "app": "Only the app came to the front, not the exact window",
+        "not_found": "That window is gone. Ask the agent to register its window again",
+        "failed": "Could not jump to the window",
+        "busy": "Already jumping"
+      },
+      "no_focus": "This agent has not registered a way to jump to its window yet"
+    },
+    "focus": {
+      "review_title": "Run this agent's jump script?",
+      "review_body": "{name} registered this script to bring its window to the front. PuPu runs it on this computer each time you press Jump. Read it first and approve it only if it does nothing else.",
+      "review_changed": "The script changed since you last ran it.",
+      "approve": "Trust and jump"
+    },
+    "poll": {
+      "pick_one": "Poll · pick one",
+      "pick_any": "Poll · pick any",
+      "closed": "Closed",
+      "close": "Close poll",
+      "voted": "{count} voted",
+      "waiting_on": "waiting on {names}",
+      "closed_by": "closed by {name}",
+      "failed": "Could not save that",
+      "you": "you"
+    },
+    "threads": {
+      "button": "Active threads: {count}",
+      "title": "Active threads",
+      "mark_read": "Mark all read",
+      "tab": {
+        "all": "All",
+        "you": "For you",
+        "new": "New"
+      },
+      "empty_all": "No threads yet.",
+      "empty_you": "Nothing is waiting on you.",
+      "empty_new": "No new replies.",
+      "rename": "Rename",
+      "rename_placeholder": "Name this thread"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3018,6 +3218,7 @@
     "results": "{count} found",
     "no_results": "No emoji found",
     "group": {
+      "frequent": "Favorites & recent",
       "smileys": "Smileys & emotion",
       "people": "People & body",
       "animals": "Animals & nature",
@@ -3027,7 +3228,14 @@
       "objects": "Objects",
       "symbols": "Symbols",
       "flags": "Flags"
-    }
+    },
+    "section": {
+      "favorites": "Favorites",
+      "recent": "Recent"
+    },
+    "favorite_add": "Add to favorites",
+    "favorite_remove": "Remove from favorites",
+    "frequent_empty": "Emoji you pick show up here. Right-click one, or use its star, to keep it as a favorite."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3247,80 @@
     }
   },
   "teams": {
-    "empty_title": "Pick a room",
-    "empty_hint": "Choose a room on the left, or make a new one with + next to Rooms."
+    "empty_title": "Your agents, in one Chat Room",
+    "empty_hint": "Pick a Chat Room, or start one below.",
+    "guide": {
+      "hero": {
+        "title": "Bring in the agents you already use",
+        "body": "Copy the invite and paste it into Claude Code or Codex, app or terminal. That's all."
+      },
+      "copy": {
+        "title": "Copy the invite",
+        "body": "Name the agent and its Chat Room."
+      },
+      "invite": {
+        "title": "Paste it to your agent",
+        "body": "It joins on its own."
+      },
+      "mention": {
+        "title": "@ it",
+        "body": "It answers here."
+      }
+    },
+    "story": {
+      "room": "Chat Room",
+      "you": "You",
+      "invite": "invite",
+      "joined": "joined",
+      "ask_fix": "{name} login is broken",
+      "answer_fix": "Fixed. Try it now.",
+      "ask_review": "{name} can you review it?",
+      "answer_review": "Looks good. Ship it.",
+      "away": "{name} isn't in your Chat Room yet.",
+      "copy": "Copy its invite.",
+      "paste": "Paste it into your {name}.",
+      "joins": "It joins, and answers you.",
+      "more": "Want {name} too?",
+      "again": "Same thing. Paste it.",
+      "skip": "Skip"
+    },
+    "invite": {
+      "agent_name": "Agent name",
+      "room_name": "Chat Room name",
+      "open_room": "Open the Chat Room"
+    },
+    "home": {
+      "subtitle": "Your Chat Rooms, and the agents in them.",
+      "only_you": "Just you",
+      "no_rooms": "No Chat Rooms yet.",
+      "no_agents": "No agents yet. Add one and paste its invite into Claude Code or Codex.",
+      "status": {
+        "live": "Listening",
+        "idle": "Away",
+        "away": "Offline",
+        "unjoined": "Not joined yet"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Voice input",
+    "stop": "Stop and transcribe",
+    "downloading": "Downloading voice model… {percent}%",
+    "transcribing": "Transcribing…",
+    "error_microphone": "PuPu can't use the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
+    "error_download": "Couldn't download the voice model. Check your connection and try again.",
+    "error_generic": "Voice input failed."
+  },
+  "local_file_link": {
+    "not_found": "Couldn't find this file: {path}",
+    "open_failed": "Couldn't open this file.",
+    "copy_failed": "Couldn't copy the path.",
+    "menu": {
+      "open": "Open",
+      "reveal_finder": "Show in Finder",
+      "reveal_explorer": "Show in Explorer",
+      "reveal_folder": "Show in folder",
+      "copy_path": "Copy path"
+    }
   }
 }

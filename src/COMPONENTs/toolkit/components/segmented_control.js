@@ -186,7 +186,7 @@ const SegmentedControl = ({
               whiteSpace: "nowrap",
             }}
           >
-            {/* leading: caller-supplied node (e.g. a tinted CategoryChip)
+            {/* leading: caller-supplied node (e.g. a tinted icon)
                 takes precedence; icon key renders the classic monochrome
                 glyph; neither → text-only segment. */}
             {s.leading

@@ -140,9 +140,9 @@ const ChipSlot = ({
         left: 0,
         top: 0,
         display: "inline-flex",
-        /* placed: inherit, never "visible". The chat page stays mounted, at
-           visibility:hidden, under a room or the Agents workspace, and a
-           forced "visible" would paint the chips over that view. */
+        /* unplaced: hidden; placed: inherit, never an explicit "visible",
+           which would paint the chip through the hidden chat surface while
+           Teams or the Agent Builder is showing */
         visibility: position ? undefined : "hidden",
         opacity: visible ? 1 : 0,
         transform: `translate(${x}px, ${y}px) scale(${visible ? 1 : 0.94})`,

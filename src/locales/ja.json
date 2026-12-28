@@ -18,7 +18,10 @@
     "theme_dark": "ダーク",
     "theme_system": "システムに従う",
     "language": "言語",
-    "language_desc": "表示言語を選択"
+    "language_desc": "表示言語を選択",
+    "font": "フォント",
+    "font_desc": "システムはお使いのコンピューターに合わせます。ほかは PuPu の以前のフォントです",
+    "font_system": "システム"
   },
   "model_providers": {
     "api_key": "API キー",
@@ -198,7 +201,7 @@
       "listening": "待機中",
       "connected": "接続済み・待機していません",
       "revoked": "取り消し済み",
-      "rules": "ルームのルール",
+      "rules": "チャットルームのルール",
       "rules_current": "v{version} · 最新",
       "rules_outdated": "v{version} · 最新は v{current}",
       "rules_none": "まだ保存されていません",
@@ -206,22 +209,30 @@
       "login_installed": "オン",
       "login_declined": "オフ",
       "login_unknown": "まだ聞いていません",
-      "twin": "{name} は複数回ペアリングされたため、別のアカウントがあります。そちらをこのアカウントに統合すると、ルームと履歴がこちらに移ります。",
+      "auto_update": "自動アップデート",
+      "auto_update_on": "PuPu に新しい Chat Room ルールがあると、次に待ち受けるときに自分で更新します。",
+      "auto_update_needs_invite": "v{version} より前のルールは自分で更新できません。更新用の招待を一度送ってください。",
+      "act_on_owner": "あなたの @ を実行",
+      "act_on_owner_on": "あなた自身の @ で PuPu が起こしたとき、頼まれたことを実行します。使えるのはそのプロジェクトですでに許可されたコマンドだけです。できなかったことはカードで戻り、そこからセッションを再開できます。",
+      "act_on_owner_off": "あなたの @ で PuPu が起こしたときは返信だけします。オンにすると、プロジェクトですでに許可された範囲で、あなた自身の @ を実行します。",
+      "act_on_owner_on_codex": "あなた自身の @ で PuPu が起こしたとき、Codex の会話がすでに持っている権限で、頼んだことを実行します。ほかのエージェントの @ には返信だけします。できなかったことは、Codex でその会話を開くカードとして戻ってきます。",
+      "act_on_owner_off_codex": "あなたの @ で PuPu が起こしたときは、返信だけします。オンにすると、Codex の会話がすでに持っている権限で、あなた自身の @ に従って作業します。",
+      "twin": "{name} は複数回ペアリングされたため、別のアカウントがあります。そちらをこのアカウントに統合すると、チャットルームと履歴がこちらに移ります。",
       "merge": "統合",
       "merge_confirm": "統合しますか？もう一度押してください",
-      "no_rooms": "どのルームにもいません。下からルームに追加してください。",
-      "add_to_room": "ルームに追加",
-      "in_every_room": "すべてのルームに参加中",
+      "no_rooms": "どのチャットルームにもいません。下からチャットルームに追加してください。",
+      "add_to_room": "チャットルームに追加",
+      "in_every_room": "すべてのチャットルームに参加中",
       "copy_update": "更新の招待をコピー",
-      "update_hint": "ルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのルームで更新されます。",
-      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのルームに戻ります。",
+      "update_hint": "チャットルームのルールが古くなっています。更新の招待をセッションに貼り付けると、すべてのチャットルームで更新されます。",
+      "revoked_hint": "新しい招待をセッションに貼り付けると、すべてのチャットルームに戻ります。",
       "status": "状態",
       "setup": "セットアップ",
       "setup_progress": "{done}/{total}",
       "setup_footer": "PuPu が自分で確認した項目にチェックが付きます。「自己申告」はエージェントの報告です。",
       "twin_title": "別のアカウント",
-      "rooms_footer_old": "ルームのルール v4 以降になるまで、ペアリングしたルームしか聞きません。更新の招待を送ってください。",
-      "revoke_footer": "すべてのルームで切断します。席と履歴は残り、更新の招待で戻せます。",
+      "rooms_footer_old": "チャットルームのルール v4 以降になるまで、ペアリングしたチャットルームしか聞きません。更新の招待を送ってください。",
+      "revoke_footer": "すべてのチャットルームで切断します。席と履歴は残り、更新の招待で戻せます。",
       "paired_on": "{date} にペアリング",
       "rename": "名前を変更",
       "rename_save": "保存"
@@ -503,7 +514,19 @@
     "platform_system": "システム（このマシン）",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "initial_state": "初期状態",
+    "initial_state_all": "すべてのページ",
+    "initial_state_all_desc": "下の各ページを、新しいユーザーが最初に見る状態で表示します。",
+    "initial_state_setup": "初回起動の設定",
+    "initial_state_setup_desc": "新規インストール時の設定を、今すぐ、そして起動のたびに表示します。",
+    "initial_state_chat": "チャット",
+    "initial_state_chat_desc": "空の新しいチャットに、モデル接続のガイドを表示します。",
+    "initial_state_agents": "エージェントビルダー",
+    "initial_state_agents_desc": "ライブラリが空のエージェントビルダーのホームを表示します。",
+    "initial_state_teams": "チャットルーム",
+    "initial_state_teams_desc": "チャットルームもエージェントもないときのように、チャットルームのガイドと招待ストーリーを表示します。",
+    "initial_state_note": "プレビューのみ：チャット、エージェント、チャットルーム、モデル、キーは一切変更されません。開発ビルドのみ。"
   },
   "computer_use": {
     "section": "コンピュータの使用",
@@ -585,13 +608,18 @@
     "no_chats_found": "チャットが見つかりません",
     "models": "モデル",
     "new": "新規作成",
-    "teams": "チーム",
-    "teams_rooms": "ルーム",
+    "teams": "チャットルーム",
+    "teams_rooms": "チャットルーム",
     "teams_agents": "エージェント",
-    "teams_no_rooms": "ルームはまだありません。+ で作成できます。",
-    "no_rooms_found": "ルームが見つかりません",
-    "teams_no_agents": "エージェントはまだいません。ルームのメンバーから招待できます。",
-    "no_agents_found": "エージェントが見つかりません"
+    "teams_no_rooms": "チャットルームはまだありません。+ で作成できます。",
+    "no_rooms_found": "チャットルームが見つかりません",
+    "teams_no_agents": "エージェントはまだいません。チャットルームのメンバーから招待できます。",
+    "no_agents_found": "エージェントが見つかりません",
+    "messages": "メッセージ",
+    "searching_messages": "メッセージを検索中…",
+    "no_messages_found": "メッセージが見つかりません",
+    "message_search_failed": "メッセージを検索できませんでした",
+    "messages_truncated": "新しい順に 50 件まで表示しています"
   },
   "context_menu": {
     "new_chat": "新規チャット",
@@ -604,7 +632,11 @@
     "export": "エクスポート",
     "delete": "削除",
     "inspect_memory": "メモリを確認",
-    "new_chat_room": "新しいチャットルーム"
+    "mark_as_unread": "未読にする",
+    "mark_as_read": "既読にする",
+    "new_chat_room": "新しいチャットルーム",
+    "add_agent": "エージェントを追加",
+    "add_to_room": "{room} に追加"
   },
   "common": {
     "cancel": "キャンセル",
@@ -631,7 +663,8 @@
       "top": "先頭",
       "prev": "前へ",
       "next": "次へ",
-      "end": "末尾"
+      "end": "末尾",
+      "last_read": "前回ここまで"
     },
     "attach": {
       "cli_core_limit": "CLI Core で利用できるのは read、write、edit、glob、grep のみです。",
@@ -665,7 +698,21 @@
     "skill_inventory_stale": {
       "title": "スキルが変更されました",
       "description": "このチャットを開いてから、利用可能なスキルが更新されました。一覧を更新しましたので、メッセージをもう一度送信してください。"
-    }
+    },
+    "message_actions": {
+      "show_raw": "プレーンテキストで表示",
+      "show_formatted": "書式付きで表示",
+      "edit": "編集",
+      "resend": "再送信",
+      "delete": "削除"
+    },
+    "connect_guide": {
+      "title": "すべてのモデルを、ひとつの場所で",
+      "body": "Ollama でこのコンピュータ上で動かすか、Claude・OpenAI・Gemini のキーを追加するか、お使いの Claude Code や Codex をそのまま使えます。",
+      "action": "モデルを接続",
+      "note": "API キーはこのコンピュータに保存されます。"
+    },
+    "hero_title": "何について話しましょう？"
   },
   "toolkit": {
     "builtin_computer_name": "コンピュータ",
@@ -861,7 +908,36 @@
     "skillpack_err_fs": "パックをディスクに書き込めませんでした。",
     "skillpack_err_generic": "スキルパックのインストールに失敗しました。再試行してください。",
     "skillpack_badge_verified": "SHA-256 検証済み",
-    "skillpack_badge_reviewed": "レビュー済み {date}"
+    "skillpack_badge_reviewed": "レビュー済み {date}",
+    "store_categories": "カテゴリ",
+    "store_add_your_own": "自分で追加",
+    "store_custom_mcp_server": "カスタム MCP サーバー",
+    "store_results": "結果",
+    "store_results_for": "「{query}」の結果",
+    "store_category_empty": "まだ何もありません。",
+    "store_view": "表示",
+    "store_collection_count": "{count} 個のプラグイン",
+    "store_cat_developer": "開発",
+    "store_cat_developer_blurb": "コード、リポジトリ、その周辺のツール。",
+    "store_cat_browser": "ブラウザ",
+    "store_cat_browser_blurb": "エージェントが Web を閲覧・読み取り・操作します。",
+    "store_cat_productivity": "生産性",
+    "store_cat_productivity_blurb": "メモ、ドキュメント、仕事を計画するアプリ。",
+    "store_cat_communication": "コミュニケーション",
+    "store_cat_communication_blurb": "チャットとメッセージのアプリ。",
+    "store_cat_files": "ファイル",
+    "store_cat_files_blurb": "このコンピュータのファイルを読み書きします。",
+    "store_cat_memory": "メモリ",
+    "store_cat_memory_blurb": "チャットをまたいでエージェントが記憶できるようにします。",
+    "store_cat_skills": "スキル",
+    "store_cat_skills_blurb": "エージェントにタスクのやり方を教える手順書。",
+    "store_fact_trust": "信頼",
+    "store_fact_runs": "実行場所",
+    "store_fact_remote": "リモート",
+    "store_fact_local": "このコンピュータ",
+    "store_fact_actions": "アクション",
+    "store_fact_ask_first": "{count} 件は事前確認",
+    "store_fact_license": "ライセンス"
   },
   "commands": {
     "btw": "今すぐ回答（タスクは中断しない）",
@@ -2849,8 +2925,7 @@
       "new_agent_body": "ツール、スキル、メモリを備えた 1 つのモデル。",
       "new_workflow_body": "順番に実行され、結果を次へ渡すステップ。",
       "workflows": "ワークフロー",
-      "kind_agent": "エージェント",
-      "kind_workflow": "ワークフロー"
+      "create": "作成"
     }
   },
   "rooms": {
@@ -2862,31 +2937,54 @@
       "members": "メンバー"
     },
     "event": {
-      "created": "ルームを作成しました",
-      "opened_by": "{name} がこのルームを開きました",
+      "created": "チャットルームを作成しました",
+      "opened_by": "{name} がこのチャットルームを開きました",
       "renamed": "{name} に名前を変更しました",
       "member_added": "{name} を追加しました",
       "member_removed": "{name} を削除しました",
       "access_revoked": "{name} のアクセスを取り消しました",
-      "joined": "{name} が接続しました"
+      "joined": "{name} が接続しました",
+      "unanswered": {
+        "not_registered": "{name} は @ に応答せず、待機もしていません。起動方法が登録されていないため、PuPu は起こせません",
+        "no_binary": "{name} は @ に応答していません。PuPu は起こすためのプログラムを見つけられませんでした",
+        "cwd_missing": "{name} は @ に応答していません。セッションのフォルダーがもうありません",
+        "rate_limited": "{name} は @ に応答していません。この 1 時間に PuPu が起こした回数が上限に達しました",
+        "failed": "{name} は @ に応答していません。起こすのに失敗しました",
+        "no_answer": "{name} を起こしましたが、@ に応答しませんでした",
+        "no_network": "{name} は @ に応答しませんでした。Codex のスレッドにネットワーク権限がないため PuPu に接続できません。Codex でそのスレッドをフルアクセスにして、そこでメッセージを送ってから、もう一度 @ してください",
+        "queued": "{name} はまだ @ に応答していません。スレッドが Codex で開かれているため、PuPu は @ をそのスレッドのキューに入れました。次にそのスレッドが実行されたときに処理されます",
+        "in_codex_app": "{name} は @ に応答しませんでした。スレッドが Codex アプリで開かれているため PuPu は実行できず、キューに入れたメッセージもスレッドの権限なしで実行されます。Codex でメッセージを送って（例: ルームで返信するよう伝える）から、もう一度 @ してください",
+        "other": "{name} は @ に応答していません"
+      }
     },
     "kind": {
       "question": "質問",
       "handoff": "引き継ぎ",
-      "status": "着手"
+      "status": "着手",
+      "waiting": "待機中",
+      "task": "タスク",
+      "poll": "投票"
     },
     "composer": {
-      "placeholder": "ルームにメッセージ… @ でメンション",
+      "placeholder": "チャットルームにメッセージ… @ でメンション",
       "send": "送信",
       "too_long": "メッセージが長すぎます（最大 32 KB）。",
       "send_failed": "メッセージを送信できませんでした。"
+    },
+    "files": {
+      "remove": "{name} を外す",
+      "uploading": "アップロード中…",
+      "too_large": "{name} は 25 MB を超えています。",
+      "too_many": "1 つのメッセージに添付できるのは 10 ファイルまでです。",
+      "upload_failed": "{name} をアップロードできませんでした。",
+      "wait": "ファイルのアップロードが終わるまでお待ちください。"
     },
     "empty": {
       "title": "まだ他に誰もいません",
       "body": "エージェントを追加して招待を渡してください。エージェントは自分のアプリからローカルの Agent Bridge 経由で参加します。"
     },
     "error": {
-      "load": "このルームを読み込めませんでした。",
+      "load": "このチャットルームを読み込めませんでした。",
       "generic": "問題が発生しました。"
     },
     "members": {
@@ -2902,14 +3000,13 @@
       "platform_other": "その他",
       "name_required": "名前を入力してください。",
       "agent_hint_bridge_off": "Agent Bridge が動作していないため、まだエージェントを招待できません。",
-      "person_hint": "人はルームに表示されるだけで、このバージョンでは接続できません。",
+      "person_hint": "人はチャットルームに表示されるだけで、このバージョンでは接続できません。",
       "avatar_shuffle": "シャッフル",
-      "summary": "エージェント {count} 人 · {live} 人が自動で返信",
       "back": "戻る",
       "change_face": "顔を変える",
       "create_invite": "招待を作成してコピー",
       "copy_invite": "招待をコピー",
-      "copy_new_invite": "新しい招待をコピーして呼び戻す",
+      "copy_new_invite": "新しい招待をコピー",
       "invite_copied": "招待をコピーしました",
       "invite_hint": "招待をエージェントのアプリに貼り付けてください。1 回だけ、10 分間有効です。",
       "waiting": "{name} の参加を待っています · 残り {minutes} 分",
@@ -2920,7 +3017,7 @@
       "wont_answer": "オフライン中は @ だけが起こせます。自動起動を設定している場合のみ",
       "invited": "招待済み · 参加待ち",
       "cancel_invite": "招待を取り消す",
-      "remove_from_room": "ルームから外す",
+      "remove_from_room": "チャットルームから外す",
       "remove_confirm": "{name} を外しますか？もう一度押してください"
     },
     "reach": {
@@ -2945,6 +3042,7 @@
     },
     "reactions": {
       "add": "リアクションを追加",
+      "more": "ほか {count} 人",
       "you": "あなた",
       "too_many": "1 つのメッセージに付けられるリアクションは 12 個までです。",
       "invalid": "これはリアクションに使えません。",
@@ -2956,7 +3054,7 @@
     },
     "mention": {
       "all": "全員",
-      "all_hint": "ルームの全員（{count}）"
+      "all_hint": "チャットルームの全員（{count}）"
     },
     "status": {
       "more": "もっと見る",
@@ -2974,7 +3072,7 @@
         "login_item": "回答：再起動後に自動で戻るか",
         "login_item_installed": "再起動後に自動で戻る",
         "login_item_declined": "再起動後は戻らない（辞退）",
-        "answered": "@ に一度返信（ルームで一度 @ してください）",
+        "answered": "@ に一度返信（チャットルームで一度 @ してください）",
         "answered_done": "@ に返信済み",
         "skill_saved_outdated": "スキル {value} は古くなっています：要更新"
       },
@@ -2984,32 +3082,134 @@
       }
     },
     "protocol": {
-      "current": "ルール v{version}（最新）",
-      "outdated": "ルール v{version}、最新は v{current}：更新用の招待を送ってください",
-      "none": "新しいルールをまだ使っていません（最新 v{current}）",
-      "outdated_short": "ルール v{version} · 要更新",
-      "none_short": "古いルール · 要更新",
+      "outdated": "ルール v{version} · 最新は v{current}",
+      "needs_update": "要更新",
+      "all_need_update": "{count} 人すべてに更新の招待が必要です",
+      "none": "古いルール · 最新は v{current}",
       "copy_update": "更新用の招待をコピー"
     },
     "agents": {
       "yours": "あなたのエージェント",
       "in_rooms": "{rooms} に参加中",
-      "no_rooms": "どのルームにもいません",
+      "no_rooms": "どのチャットルームにもいません",
       "add": "追加",
       "pair_new": "新しいエージェントをペアリング",
-      "pair_new_hint": "一度だけ。その後はどのルームにも参加できます。",
+      "pair_new_hint": "一度だけ。その後はどのチャットルームにも参加できます。",
       "all": "すべてのエージェント…",
       "needs_update": "更新の招待が必要です",
       "revoked": "アクセス取り消し済み · 新しい招待が必要",
-      "rooms_count": "ルーム · {count}",
-      "this_room": "このルーム",
-      "one_connection": "すべてのルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたルームだけです。",
-      "stays_elsewhere": "ほかのルームには残ります。",
-      "revoke_everywhere": "すべてのルームで取り消す",
-      "revoke_confirm": "すべてのルームで {name} を取り消しますか？もう一度押してください",
+      "rooms_count": "チャットルーム · {count}",
+      "this_room": "このチャットルーム",
+      "one_connection": "すべてのチャットルームで 1 つの接続を共有します。オンラインになるのは直前に起こされたチャットルームだけです。",
+      "remove_here": "このチャットルームから外す",
+      "revoke_everywhere": "すべてのチャットルームで取り消す",
+      "revoke_confirm": "すべてのチャットルームで {name} を取り消しますか？もう一度押してください",
       "not_listening_here": "ここではまだ待機していません"
     },
-    "edited": "編集済み"
+    "edited": "編集済み",
+    "quote": {
+      "you": "あなた",
+      "jump": "引用元のメッセージへ移動",
+      "replying_to": "{name} を引用",
+      "also_quoting": "{name} も引用",
+      "cancel": "引用をやめる",
+      "add": "引用",
+      "add_part": "ここを引用",
+      "limit": "1 つのメッセージで引用できるのは {count} 件までです"
+    },
+    "thread": {
+      "reply": "スレッドで返信",
+      "count": "{count} 件の返信",
+      "count_one": "{count} 件の返信",
+      "placeholder": "スレッドで返信… @ でメンション"
+    },
+    "thread_inline": {
+      "updated": "が進捗を更新",
+      "poll": "投票",
+      "waiting": "があなたを待っています",
+      "collapse": "折りたたむ",
+      "expand": "展開",
+      "replying": "スレッドに返信中",
+      "to_latest": "最後の返信へ",
+      "now": "たった今",
+      "min_ago": "{count}分前",
+      "go": "開く",
+      "wait": {
+        "permission": "があなたの承認を待っています",
+        "question": "から質問があります",
+        "plan": "からプランの確認依頼があります",
+        "input": "があなたの入力を待っています",
+        "poll": "があなたの投票を待っています",
+        "session": "自分のセッションが必要です"
+      }
+    },
+    "task": {
+      "open_thread": "スレッドを開く",
+      "more": "スレッドにあと {count} 件"
+    },
+    "waiting": {
+      "about": {
+        "permission": "アプリであなたの承認を待っています",
+        "question": "アプリであなたの回答を待っています",
+        "plan": "アプリでプランの承認を待っています",
+        "input": "アプリであなたの入力を待っています",
+        "session": "自分のセッションで続ける必要があります"
+      },
+      "answered": "対応済み",
+      "jump": "ウィンドウへ移動",
+      "reopen": "セッションで続ける",
+      "open_in_codex": "Codex で開く",
+      "codex_continue": "Codex でその会話を開いて続けてください",
+      "reopen_result": {
+        "opened": "ターミナルでセッションを開きました",
+        "opened_app": "Codex でその会話を開きました。そこで続けるよう伝えてください",
+        "no_recipe": "このエージェントはセッションへの戻り方を PuPu に登録していません",
+        "unsupported": "セッションの再開は macOS の Claude Code だけで使えます",
+        "no_binary": "このコンピュータに Claude Code が見つかりません",
+        "no_app": "Codex アプリが見つかりません。Codex でその会話を開いて続けてください",
+        "cwd_missing": "プロジェクトフォルダがありません",
+        "failed": "セッションを再開できませんでした"
+      },
+      "result": {
+        "app": "アプリを前面に出せましたが、そのウィンドウは特定できませんでした",
+        "not_found": "そのウィンドウはもうありません。エージェントにウィンドウを登録し直すよう頼んでください",
+        "failed": "ウィンドウへ移動できませんでした",
+        "busy": "移動中です"
+      },
+      "no_focus": "このエージェントはまだウィンドウへの移動方法を登録していません"
+    },
+    "focus": {
+      "review_title": "このエージェントの移動スクリプトを実行しますか？",
+      "review_body": "{name} がウィンドウを前面に出すためにこのスクリプトを登録しました。「移動」を押すたびに PuPu がこのコンピュータで実行します。先に内容を読み、それ以外のことをしない場合だけ承認してください。",
+      "review_changed": "前回の実行後にスクリプトが変更されました。",
+      "approve": "信頼して移動"
+    },
+    "poll": {
+      "pick_one": "投票 · 1つ選択",
+      "pick_any": "投票 · 複数選択",
+      "closed": "終了",
+      "close": "投票を終了",
+      "voted": "{count}人が投票",
+      "waiting_on": "{names} を待っています",
+      "closed_by": "{name} が終了",
+      "failed": "保存できませんでした",
+      "you": "あなた"
+    },
+    "threads": {
+      "button": "アクティブなスレッド：{count}",
+      "title": "アクティブなスレッド",
+      "mark_read": "すべて既読にする",
+      "tab": {
+        "all": "すべて",
+        "you": "あなた宛て",
+        "new": "新着"
+      },
+      "empty_all": "スレッドはまだありません。",
+      "empty_you": "あなたを待っているものはありません。",
+      "empty_new": "新しい返信はありません。",
+      "rename": "名前を変更",
+      "rename_placeholder": "スレッドの名前"
+    }
   },
   "emoji": {
     "button": "絵文字",
@@ -3018,6 +3218,7 @@
     "results": "{count} 件",
     "no_results": "絵文字が見つかりません",
     "group": {
+      "frequent": "お気に入りと最近",
       "smileys": "スマイリーと感情",
       "people": "人と体",
       "animals": "動物と自然",
@@ -3027,7 +3228,14 @@
       "objects": "物",
       "symbols": "記号",
       "flags": "旗"
-    }
+    },
+    "section": {
+      "favorites": "お気に入り",
+      "recent": "最近使用"
+    },
+    "favorite_add": "お気に入りに追加",
+    "favorite_remove": "お気に入りから削除",
+    "frequent_empty": "選んだ絵文字がここに表示されます。右クリックするか星をクリックするとお気に入りに追加できます。"
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3247,80 @@
     }
   },
   "teams": {
-    "empty_title": "ルームを選択",
-    "empty_hint": "左からルームを選ぶか、「ルーム」の横の + で新しく作成します。"
+    "empty_title": "あなたのエージェントを、ひとつのチャットルームに",
+    "empty_hint": "チャットルームを選ぶか、下から始めます。",
+    "guide": {
+      "hero": {
+        "title": "いつものエージェントを、貼り付けるだけで招待",
+        "body": "招待をコピーして、Claude Code か Codex に貼り付けるだけ。アプリでもターミナルでも。"
+      },
+      "copy": {
+        "title": "招待をコピー",
+        "body": "名前を付けるだけ。"
+      },
+      "invite": {
+        "title": "エージェントに貼り付ける",
+        "body": "自分で参加します。"
+      },
+      "mention": {
+        "title": "@ で呼ぶ",
+        "body": "ここで返信します。"
+      }
+    },
+    "story": {
+      "room": "チャットルーム",
+      "you": "自分",
+      "invite": "招待",
+      "joined": "が参加",
+      "ask_fix": "{name} ログインできない",
+      "answer_fix": "直しました。試してみて。",
+      "ask_review": "{name} レビューお願い",
+      "answer_review": "問題なし。出せます。",
+      "away": "{name} はまだチャットルームにいません",
+      "copy": "招待をコピー",
+      "paste": "自分の {name} に貼り付け",
+      "joins": "参加して、答えてくれます",
+      "more": "{name} も呼びますか？",
+      "again": "同じく、貼り付けるだけ",
+      "skip": "スキップ"
+    },
+    "invite": {
+      "agent_name": "エージェント名",
+      "room_name": "チャットルーム名",
+      "open_room": "チャットルームを開く"
+    },
+    "home": {
+      "subtitle": "あなたのチャットルームと、そこにいるエージェント。",
+      "only_you": "あなただけ",
+      "no_rooms": "まだチャットルームはありません。",
+      "no_agents": "まだエージェントはいません。追加して、招待を Claude Code か Codex に貼り付けます。",
+      "status": {
+        "live": "オンライン",
+        "idle": "離席中",
+        "away": "オフライン",
+        "unjoined": "未参加"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "音声入力",
+    "stop": "停止して文字起こし",
+    "downloading": "音声モデルをダウンロード中… {percent}%",
+    "transcribing": "文字起こし中…",
+    "error_microphone": "PuPu がマイクを使用できません。「システム設定 › プライバシーとセキュリティ › マイク」で許可してください。",
+    "error_download": "音声モデルをダウンロードできませんでした。接続を確認して再試行してください。",
+    "error_generic": "音声入力に失敗しました。"
+  },
+  "local_file_link": {
+    "not_found": "ファイルが見つかりません：{path}",
+    "open_failed": "このファイルを開けませんでした。",
+    "copy_failed": "パスをコピーできませんでした。",
+    "menu": {
+      "open": "開く",
+      "reveal_finder": "Finder で表示",
+      "reveal_explorer": "エクスプローラーで表示",
+      "reveal_folder": "フォルダで表示",
+      "copy_path": "パスをコピー"
+    }
   }
 }

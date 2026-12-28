@@ -2,6 +2,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import PluginsDiscoverPage from "./plugins_discover_page";
 import api from "../../../SERVICEs/api";
 import { loadStoreCuration } from "../../../SERVICEs/plugin_presentation";
+import {
+  getStoreNavigation,
+  resetStoreNavigation,
+} from "../../../SERVICEs/store_navigation";
 
 jest.mock("../../../BUILTIN_COMPONENTs/icon/icon", () => ({
   __esModule: true,
@@ -12,12 +16,6 @@ jest.mock("../../../BUILTIN_COMPONENTs/icon/icon", () => ({
    plugins_installed_page.test.js: the vocabulary assertion reads rendered
    TEXT and an identity-key mock would leak i18n key NAMES (which themselves
    contain "tool") into the DOM. */
-
-jest.mock("../components/toolkit_icon", () => ({
-  __esModule: true,
-  ...jest.requireActual("../components/toolkit_icon"),
-  ToolkitIconFrame: () => <span data-testid="icon" />,
-}));
 
 jest.mock("../../../SERVICEs/api", () => ({
   __esModule: true,
@@ -130,17 +128,17 @@ describe("PluginsDiscoverPage — title", () => {
   });
 });
 
-describe("PluginsDiscoverPage — Featured aurora card", () => {
+describe("PluginsDiscoverPage — Featured card", () => {
   beforeEach(() => {
     api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [PLAN_TOOLKIT] });
     listMcpStoreEntries.mockReturnValue([NOTION_ENTRY, GITHUB_ENTRY]);
     loadStoreCuration.mockReturnValue(FULL_CURATION);
   });
 
-  test("renders the curated featured plugin's kicker/title/blurb on the aurora card", async () => {
+  test("renders the curated featured plugin's kicker/title/blurb on the featured card", async () => {
     await renderPage();
 
-    const card = screen.getByTestId("discover-featured-aurora");
+    const card = screen.getByTestId("discover-featured");
     expect(within(card).getByText("Editor's pick")).toBeInTheDocument();
     expect(within(card).getByText("Plan before you build")).toBeInTheDocument();
     expect(
@@ -153,12 +151,12 @@ describe("PluginsDiscoverPage — Featured aurora card", () => {
     const onOpenDetail = jest.fn();
     await renderPage({ onOpenDetail });
 
-    fireEvent.click(screen.getByTestId("discover-featured-aurora"));
+    fireEvent.click(screen.getByTestId("discover-featured"));
 
     expect(onOpenDetail).toHaveBeenCalledTimes(1);
   });
 
-  test("an all-missing featured curation omits the aurora card entirely", async () => {
+  test("an all-missing featured curation omits the featured card entirely", async () => {
     api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [] });
     listMcpStoreEntries.mockReturnValue([]);
     loadStoreCuration.mockReturnValue({
@@ -175,19 +173,19 @@ describe("PluginsDiscoverPage — Featured aurora card", () => {
 
     await renderPage();
 
-    expect(screen.queryByTestId("discover-featured-aurora")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("discover-featured")).not.toBeInTheDocument();
     expect(screen.queryByText("Should Not Render")).not.toBeInTheDocument();
   });
 });
 
-describe("PluginsDiscoverPage — Essentials brand-orb grid", () => {
+describe("PluginsDiscoverPage — Essentials grid", () => {
   beforeEach(() => {
     api.unchain.listToolModalCatalog.mockResolvedValue({ toolkits: [PLAN_TOOLKIT] });
     listMcpStoreEntries.mockReturnValue([NOTION_ENTRY, GITHUB_ENTRY]);
     loadStoreCuration.mockReturnValue(FULL_CURATION);
   });
 
-  test("renders one grid card per curated essential, each with a brand orb", async () => {
+  test("renders one row per curated essential, each with a squircle app icon", async () => {
     await renderPage();
 
     const grid = screen.getByTestId("essentials-grid");
@@ -195,7 +193,7 @@ describe("PluginsDiscoverPage — Essentials brand-orb grid", () => {
     expect(within(grid).getByText("GitHub")).toBeInTheDocument();
 
     const notionCard = screen.getByTestId("discover-grid-mcp.productivity.notion-remote");
-    expect(within(notionCard).getByTestId("brand-orb")).toBeInTheDocument();
+    expect(within(notionCard).getByTestId("app-icon")).toBeInTheDocument();
   });
 
   test("renders the first command as a chip and a two-line-clamped description", async () => {
@@ -217,19 +215,12 @@ describe("PluginsDiscoverPage — Essentials brand-orb grid", () => {
     expect(onOpenDetail).toHaveBeenCalledWith("notion");
   });
 
-  test("the Essentials header's 'See all' link navigates to the store page", async () => {
-    const onNavigate = jest.fn();
-    await renderPage({ onNavigate });
-
-    fireEvent.click(screen.getByText("See all ›"));
-
-    expect(onNavigate).toHaveBeenCalledWith("store");
-  });
-
-  test("with no onNavigate prop, no 'See all' link renders", async () => {
+  /* #207: the categories in the side menu are the way to browse
+     everything, so Essentials carries no "See all" link. */
+  test("Essentials renders no 'See all' link", async () => {
     await renderPage();
 
-    expect(screen.queryByText("See all ›")).not.toBeInTheDocument();
+    expect(screen.queryByText(/See all/)).not.toBeInTheDocument();
   });
 });
 
@@ -240,13 +231,24 @@ describe("PluginsDiscoverPage — Collections", () => {
     loadStoreCuration.mockReturnValue(FULL_CURATION);
   });
 
-  test("renders one collection row per curated collection, with its plugins' stacked icons and tagline", async () => {
+  test("renders one collection tile per curated collection, with its plugins' overlapping icons and tagline", async () => {
     await renderPage();
 
     const row = screen.getByTestId("collection-web-research-kit");
     expect(within(row).getByText("Web Research Kit")).toBeInTheDocument();
     expect(within(row).getByText(/See, browse and extract\./)).toBeInTheDocument();
     expect(within(row).getByText(/2 plugins/)).toBeInTheDocument();
+    expect(within(row).getAllByTestId("app-icon")).toHaveLength(2);
+  });
+
+  test("clicking a collection tile opens that collection's page", async () => {
+    resetStoreNavigation();
+    await renderPage();
+
+    fireEvent.click(screen.getByTestId("collection-web-research-kit"));
+
+    expect(getStoreNavigation().page).toBe("collection:web-research-kit");
+    resetStoreNavigation();
   });
 
   test("an all-missing collection omits its row entirely", async () => {
@@ -316,7 +318,7 @@ describe("PluginsDiscoverPage — curation tolerance", () => {
 
     await renderPage();
 
-    expect(screen.queryByTestId("discover-featured-aurora")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("discover-featured")).not.toBeInTheDocument();
     expect(screen.queryByTestId("essentials-grid")).not.toBeInTheDocument();
     expect(screen.queryByText("Ghost")).not.toBeInTheDocument();
     expect(screen.getByText("Discover")).toBeInTheDocument();
@@ -329,7 +331,7 @@ describe("PluginsDiscoverPage — curation tolerance", () => {
 
     await renderPage();
 
-    expect(screen.queryByTestId("discover-featured-aurora")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("discover-featured")).not.toBeInTheDocument();
     expect(screen.getByText("Discover")).toBeInTheDocument();
   });
 });
@@ -347,7 +349,7 @@ describe("PluginsDiscoverPage — vocabulary", () => {
   });
 });
 
-/* C2 regression: a secrets-backed featured entry's aurora pill reads
+/* C2 regression: a secrets-backed featured entry's pill reads
    "Set up" — clicking it must open detail instead of firing a secretless
    install (same opensSetup gating the old tile/row pill had). */
 const SECRET_ENTRY = {
@@ -415,7 +417,7 @@ describe("PluginsDiscoverPage — trust badges", () => {
     const onInstall = jest.fn();
     await renderPage({ onOpenDetail, onInstall });
 
-    const hero = screen.getByTestId("discover-featured-aurora");
+    const hero = screen.getByTestId("discover-featured");
     expect(within(hero).queryByTestId("plugin-trust-badge")).toBeNull();
     const essential = screen.getByTestId("discover-grid-mcp.productivity.notion-remote");
     expect(within(essential).queryByTestId("plugin-trust-badge")).toBeNull();

@@ -109,8 +109,9 @@ describe("measured margins (threshold discipline)", () => {
     );
     expect(min).toBeGreaterThanOrEqual(MUTED_MIN_RATIO);
     expect(min).toBeCloseTo(3.084, 2);
-    /* the binding case is muted-on-sidebar, not muted-on-background */
-    expect(who).toBe("default.light_mode");
+    /* the binding case is muted-on-sidebar, not muted-on-background: the
+       pre-#484 default, kept as the classic preset */
+    expect(who).toBe("classic.light_mode");
   });
 
   test("status hues vs background+surface: floor 2.109, threshold 1.9", () => {
@@ -136,7 +137,9 @@ describe("measured margins (threshold discipline)", () => {
       }
     });
     expect(offenders.length).toBeGreaterThan(5);
-    expect(offenders).toContain("default.light_mode");
+    expect(offenders).toContain("classic.light_mode");
+    /* the #484 default picked a success green that clears 3:1 */
+    expect(offenders).not.toContain("default.light_mode");
   });
 
   test("polarity caps sit outside the factory shell luminance range", () => {
@@ -152,7 +155,7 @@ describe("measured margins (threshold discipline)", () => {
     expect(darkMax).toBeLessThanOrEqual(POLARITY_DARK_MAX_L);
     expect(lightMin).toBeGreaterThanOrEqual(POLARITY_LIGHT_MIN_L);
     expect(darkMax).toBeCloseTo(0.0717, 3);
-    expect(lightMin).toBeCloseTo(0.8123, 3);
+    expect(lightMin).toBeCloseTo(0.7919, 3);
   });
 });
 

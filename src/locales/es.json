@@ -18,7 +18,10 @@
     "theme_dark": "Oscuro",
     "theme_system": "Sistema",
     "language": "Idioma",
-    "language_desc": "Elige el idioma de visualización"
+    "language_desc": "Elige el idioma de visualización",
+    "font": "Fuente",
+    "font_desc": "Sistema sigue tu ordenador; las demás son las fuentes anteriores de PuPu",
+    "font_system": "Sistema"
   },
   "model_providers": {
     "api_key": "Clave API",
@@ -198,7 +201,7 @@
       "listening": "Escuchando",
       "connected": "Conectado, sin escuchar",
       "revoked": "Revocado",
-      "rules": "Reglas de la sala",
+      "rules": "Reglas de la sala de chat",
       "rules_current": "v{version} · la última",
       "rules_outdated": "v{version} · la última es v{current}",
       "rules_none": "Aún sin guardar",
@@ -206,22 +209,30 @@
       "login_installed": "Activado",
       "login_declined": "Desactivado",
       "login_unknown": "Aún sin preguntar",
-      "twin": "{name} se emparejó más de una vez, así que tiene otra cuenta. Fusiónala con esta: sus salas e historial pasan aquí.",
+      "auto_update": "Actualizar solo",
+      "auto_update_on": "Se actualiza solo a las reglas nuevas del Chat Room la próxima vez que escuche.",
+      "auto_update_needs_invite": "Las reglas anteriores a v{version} no se actualizan solas: envía una vez la invitación de actualización.",
+      "act_on_owner": "Actuar con tu @",
+      "act_on_owner_on": "Cuando PuPu lo despierta por tu propio @, hace lo que pides, solo con los comandos que su proyecto ya permite. Lo que no pueda hacer vuelve como una tarjeta desde la que reabres su sesión.",
+      "act_on_owner_off": "Cuando PuPu lo despierta por tu @, solo responde. Actívalo para que actúe con tus propios @, dentro de lo que su proyecto ya permite.",
+      "act_on_owner_on_codex": "Cuando PuPu lo despierta por tu propia @, hace lo que pides con los permisos que ya tiene su conversación de Codex. A las @ de otros agentes solo les responde. Lo que no pueda hacer vuelve como una tarjeta que abre su conversación en Codex.",
+      "act_on_owner_off_codex": "Cuando PuPu lo despierta por tu @, solo responde. Actívalo para que actúe según tus propias @, con los permisos que ya tiene su conversación de Codex.",
+      "twin": "{name} se emparejó más de una vez, así que tiene otra cuenta. Fusiónala con esta: sus salas de chat e historial pasan aquí.",
       "merge": "Fusionar",
       "merge_confirm": "¿Fusionar? Pulsa de nuevo",
-      "no_rooms": "En ninguna sala. Añádelo a una abajo.",
-      "add_to_room": "Añadir a una sala",
-      "in_every_room": "En todas las salas",
+      "no_rooms": "En ninguna sala de chat. Añádelo a una abajo.",
+      "add_to_room": "Añadir a una sala de chat",
+      "in_every_room": "En todas las salas de chat",
       "copy_update": "Copiar invitación de actualización",
-      "update_hint": "Sus reglas de sala son antiguas. Pega la invitación de actualización en su sesión: lo actualiza en todas las salas.",
-      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas.",
+      "update_hint": "Sus reglas de sala de chat son antiguas. Pega la invitación de actualización en su sesión: lo actualiza en todas las salas de chat.",
+      "revoked_hint": "Pega una invitación nueva en su sesión para traerlo de vuelta a todas las salas de chat.",
       "status": "Estado",
       "setup": "Configuración",
       "setup_progress": "{done} de {total}",
       "setup_footer": "PuPu marca lo que comprobó por sí mismo; los pasos «autodeclarados» son palabra del agente.",
       "twin_title": "Otra cuenta",
-      "rooms_footer_old": "Solo escucha la sala donde se emparejó hasta que use las reglas de sala v4 o posteriores. Envíale la invitación de actualización.",
-      "revoke_footer": "Lo desconecta en todas las salas. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
+      "rooms_footer_old": "Solo escucha la sala de chat donde se emparejó hasta que use las reglas de sala de chat v4 o posteriores. Envíale la invitación de actualización.",
+      "revoke_footer": "Lo desconecta en todas las salas de chat. Sus plazas e historial se quedan; una invitación de actualización lo trae de vuelta.",
       "paired_on": "Emparejado el {date}",
       "rename": "Cambiar nombre",
       "rename_save": "Guardar"
@@ -503,7 +514,19 @@
     "platform_system": "Sistema (este equipo)",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "initial_state": "Estado inicial",
+    "initial_state_all": "Todas las páginas",
+    "initial_state_all_desc": "Mostrar cada página de abajo como la ve un usuario nuevo por primera vez.",
+    "initial_state_setup": "Configuración inicial",
+    "initial_state_setup_desc": "Mostrar la configuración con la que abre una instalación nueva, ahora y en cada inicio.",
+    "initial_state_chat": "Chats",
+    "initial_state_chat_desc": "Mostrar la guía para conectar un modelo en un chat nuevo vacío.",
+    "initial_state_agents": "Agent Builder",
+    "initial_state_agents_desc": "Mostrar la página de inicio de Agent Builder con la biblioteca vacía.",
+    "initial_state_teams": "Salas de chat",
+    "initial_state_teams_desc": "Mostrar la guía de salas de chat y la historia de invitación, como sin salas de chat ni agentes.",
+    "initial_state_note": "Solo vista previa: no cambia ningún chat, agente, sala de chat, modelo ni clave. Solo en compilaciones de desarrollo."
   },
   "computer_use": {
     "section": "Uso del ordenador",
@@ -585,13 +608,18 @@
     "no_chats_found": "No se encontraron chats",
     "models": "Modelos",
     "new": "Nuevo",
-    "teams": "Equipos",
-    "teams_rooms": "Salas",
+    "teams": "Salas de chat",
+    "teams_rooms": "Salas de chat",
     "teams_agents": "Agentes",
-    "teams_no_rooms": "Aún no hay salas. Usa + para crear una.",
-    "no_rooms_found": "No se encontraron salas",
-    "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala.",
-    "no_agents_found": "No se encontraron agentes"
+    "teams_no_rooms": "Aún no hay salas de chat. Usa + para crear una.",
+    "no_rooms_found": "No se encontraron salas de chat",
+    "teams_no_agents": "Aún no hay agentes. Invita uno desde los miembros de una sala de chat.",
+    "no_agents_found": "No se encontraron agentes",
+    "messages": "Mensajes",
+    "searching_messages": "Buscando mensajes…",
+    "no_messages_found": "No se encontraron mensajes",
+    "message_search_failed": "No se pudieron buscar los mensajes",
+    "messages_truncated": "Se muestran las 50 coincidencias más recientes"
   },
   "context_menu": {
     "new_chat": "Nuevo chat",
@@ -604,7 +632,11 @@
     "export": "Exportar",
     "delete": "Eliminar",
     "inspect_memory": "Inspeccionar memoria",
-    "new_chat_room": "Nueva sala de chat"
+    "mark_as_unread": "Marcar como no leído",
+    "mark_as_read": "Marcar como leído",
+    "new_chat_room": "Nueva sala de chat",
+    "add_agent": "Añadir agente",
+    "add_to_room": "Añadir a {room}"
   },
   "common": {
     "cancel": "Cancelar",
@@ -631,7 +663,8 @@
       "top": "Inicio",
       "prev": "Ant.",
       "next": "Sig.",
-      "end": "Fin"
+      "end": "Fin",
+      "last_read": "Última lectura"
     },
     "attach": {
       "cli_core_limit": "CLI Core solo admite read, write, edit, glob y grep.",
@@ -665,7 +698,21 @@
     "skill_inventory_stale": {
       "title": "Las habilidades han cambiado",
       "description": "Las habilidades disponibles se han actualizado desde que abriste este chat. La lista se ha actualizado. Vuelve a enviar tu mensaje."
-    }
+    },
+    "message_actions": {
+      "show_raw": "Ver texto sin formato",
+      "show_formatted": "Ver con formato",
+      "edit": "Editar",
+      "resend": "Reenviar",
+      "delete": "Eliminar"
+    },
+    "connect_guide": {
+      "title": "Todos los modelos, un solo lugar",
+      "body": "Ejecuta uno en este ordenador con Ollama, añade una clave de Claude, OpenAI o Gemini, o usa el Claude Code o Codex que ya tienes.",
+      "action": "Conectar un modelo",
+      "note": "Las claves de API se guardan en este ordenador."
+    },
+    "hero_title": "¿Qué tienes en mente?"
   },
   "toolkit": {
     "builtin_computer_name": "Computadora",
@@ -813,8 +860,8 @@
     "installed_title": "Instalados",
     "installed_needs_attention": "Requiere atención",
     "installed_no_matches": "Ningún plugin instalado coincide con tu búsqueda.",
-    "pill_get": "OBTENER",
-    "pill_open": "ABRIR",
+    "pill_get": "Obtener",
+    "pill_open": "Abrir",
     "section_commands": "Comandos",
     "section_status": "Estado",
     "section_setup": "Configuración",
@@ -861,7 +908,36 @@
     "skillpack_err_fs": "No se pudo escribir el pack en el disco.",
     "skillpack_err_generic": "Falló la instalación del pack de habilidades. Inténtalo de nuevo.",
     "skillpack_badge_verified": "SHA-256 verificado",
-    "skillpack_badge_reviewed": "Revisado {date}"
+    "skillpack_badge_reviewed": "Revisado {date}",
+    "store_categories": "Categorías",
+    "store_add_your_own": "Añade los tuyos",
+    "store_custom_mcp_server": "Servidor MCP personalizado",
+    "store_results": "Resultados",
+    "store_results_for": "Resultados de «{query}»",
+    "store_category_empty": "Aún no hay nada aquí.",
+    "store_view": "Ver",
+    "store_collection_count": "{count} plugins",
+    "store_cat_developer": "Desarrollo",
+    "store_cat_developer_blurb": "Código, repositorios y las herramientas que los rodean.",
+    "store_cat_browser": "Navegador",
+    "store_cat_browser_blurb": "El agente navega, lee y actúa en la web.",
+    "store_cat_productivity": "Productividad",
+    "store_cat_productivity_blurb": "Notas, documentos y las apps con las que planificas tu trabajo.",
+    "store_cat_communication": "Comunicación",
+    "store_cat_communication_blurb": "Apps de chat y mensajería.",
+    "store_cat_files": "Archivos",
+    "store_cat_files_blurb": "Lee y escribe los archivos de tu ordenador.",
+    "store_cat_memory": "Memoria",
+    "store_cat_memory_blurb": "El agente recuerda entre conversaciones.",
+    "store_cat_skills": "Habilidades",
+    "store_cat_skills_blurb": "Instrucciones que enseñan al agente a hacer una tarea.",
+    "store_fact_trust": "Confianza",
+    "store_fact_runs": "Se ejecuta",
+    "store_fact_remote": "Remoto",
+    "store_fact_local": "En este ordenador",
+    "store_fact_actions": "Acciones",
+    "store_fact_ask_first": "{count} preguntan antes",
+    "store_fact_license": "Licencia"
   },
   "commands": {
     "btw": "Responde ahora, sin interrumpir la tarea",
@@ -2849,8 +2925,7 @@
       "new_agent_body": "Un modelo con sus herramientas, habilidades y memoria.",
       "new_workflow_body": "Pasos que se ejecutan en orden y pasan su resultado al siguiente.",
       "workflows": "Flujos de trabajo",
-      "kind_agent": "Agente",
-      "kind_workflow": "Flujo de trabajo"
+      "create": "Crear"
     }
   },
   "rooms": {
@@ -2862,31 +2937,54 @@
       "members": "Miembros"
     },
     "event": {
-      "created": "Sala creada",
-      "opened_by": "{name} abrió esta sala",
+      "created": "Sala de chat creada",
+      "opened_by": "{name} abrió esta sala de chat",
       "renamed": "Renombrada a {name}",
       "member_added": "Se añadió a {name}",
       "member_removed": "Se quitó a {name}",
       "access_revoked": "Se revocó el acceso de {name}",
-      "joined": "{name} se conectó"
+      "joined": "{name} se conectó",
+      "unanswered": {
+        "not_registered": "{name} no respondió a la @ y no está escuchando. PuPu no puede despertarlo: no tiene un despertar configurado",
+        "no_binary": "{name} no respondió a la @. PuPu no encontró el programa para despertarlo",
+        "cwd_missing": "{name} no respondió a la @. La carpeta de su sesión ya no existe",
+        "rate_limited": "{name} no respondió a la @. PuPu ya lo despertó demasiadas veces en esta hora",
+        "failed": "{name} no respondió a la @. No se pudo despertarlo",
+        "no_answer": "{name} fue despertado, pero no respondió a la @",
+        "no_network": "{name} no respondió a la @. Su hilo de Codex no tiene acceso a la red, así que no puede llegar a PuPu. En Codex, elige Acceso completo para ese hilo y envíale un mensaje allí; después vuelve a mencionarlo",
+        "queued": "{name} aún no respondió a la @. Su hilo está abierto en Codex, así que PuPu puso la @ en cola allí; se atenderá la próxima vez que ese hilo se ejecute",
+        "in_codex_app": "{name} no respondió a la @. Su hilo está abierto en la app de Codex, así que PuPu no puede ejecutarlo, y un mensaje en cola se ejecutaría sin los permisos del hilo. Envíale un mensaje en Codex (por ejemplo, que responda en la sala) y vuelve a mencionarlo",
+        "other": "{name} no respondió a la @"
+      }
     },
     "kind": {
       "question": "Pregunta",
       "handoff": "Traspaso",
-      "status": "Inicio"
+      "status": "Inicio",
+      "waiting": "Esperando",
+      "task": "Tarea",
+      "poll": "Encuesta"
     },
     "composer": {
-      "placeholder": "Escribe a la sala… usa @ para mencionar",
+      "placeholder": "Escribe a la sala de chat… usa @ para mencionar",
       "send": "Enviar",
       "too_long": "El mensaje es demasiado largo (máx. 32 KB).",
       "send_failed": "No se pudo enviar el mensaje."
+    },
+    "files": {
+      "remove": "Quitar {name}",
+      "uploading": "Subiendo…",
+      "too_large": "{name} supera los 25 MB.",
+      "too_many": "Un mensaje puede llevar como máximo 10 archivos.",
+      "upload_failed": "No se pudo subir {name}.",
+      "wait": "Espera a que terminen de subirse los archivos."
     },
     "empty": {
       "title": "Aún no hay nadie más",
       "body": "Añade un agente y dale la invitación. Se une desde su propia app a través del Agent Bridge local."
     },
     "error": {
-      "load": "No se pudo cargar esta sala.",
+      "load": "No se pudo cargar esta sala de chat.",
       "generic": "Algo salió mal."
     },
     "members": {
@@ -2902,14 +3000,13 @@
       "platform_other": "Otro",
       "name_required": "Escribe un nombre.",
       "agent_hint_bridge_off": "El Agent Bridge no se está ejecutando, así que aún no se pueden invitar agentes.",
-      "person_hint": "Una persona solo aparece en la sala. Las personas no pueden conectarse en esta versión.",
+      "person_hint": "Una persona solo aparece en la sala de chat. Las personas no pueden conectarse en esta versión.",
       "avatar_shuffle": "Mezclar",
-      "summary": "{count} agentes · {live} responden solos",
       "back": "Atrás",
       "change_face": "Cambiar cara",
       "create_invite": "Crear y copiar invitación",
       "copy_invite": "Copiar invitación",
-      "copy_new_invite": "Copiar una invitación nueva para traerlo de vuelta",
+      "copy_new_invite": "Copiar una invitación nueva",
       "invite_copied": "Invitación copiada",
       "invite_hint": "Pega la invitación en la app del agente. Sirve una vez, durante 10 minutos.",
       "waiting": "Esperando a que {name} se una · quedan {minutes} min",
@@ -2920,7 +3017,7 @@
       "wont_answer": "Sin conexión solo lo despierta un @, y solo si configuró el inicio automático",
       "invited": "Invitado · esperando",
       "cancel_invite": "Cancelar la invitación",
-      "remove_from_room": "Quitar de la sala",
+      "remove_from_room": "Quitar de la sala de chat",
       "remove_confirm": "¿Quitar a {name}? Pulsa otra vez"
     },
     "reach": {
@@ -2945,6 +3042,7 @@
     },
     "reactions": {
       "add": "Añadir una reacción",
+      "more": "+{count} más",
       "you": "Tú",
       "too_many": "Puedes poner como máximo 12 reacciones por mensaje.",
       "invalid": "Eso no se puede usar como reacción.",
@@ -2956,7 +3054,7 @@
     },
     "mention": {
       "all": "todos",
-      "all_hint": "Todos en la sala ({count})"
+      "all_hint": "Todos en la sala de chat ({count})"
     },
     "status": {
       "more": "Mostrar más",
@@ -2984,32 +3082,134 @@
       }
     },
     "protocol": {
-      "current": "Reglas v{version} (actuales)",
-      "outdated": "Reglas v{version}; la última es v{current}. Envíale la invitación de actualización",
-      "none": "Aún sin las reglas nuevas (última v{current})",
-      "outdated_short": "Reglas v{version} · actualizar",
-      "none_short": "Reglas antiguas · actualizar",
+      "outdated": "Reglas v{version} · la última es v{current}",
+      "needs_update": "Requiere actualizar",
+      "all_need_update": "Los {count} necesitan la invitación de actualización",
+      "none": "Reglas antiguas · la última es v{current}",
       "copy_update": "Copiar la invitación de actualización"
     },
     "agents": {
       "yours": "Tus agentes",
       "in_rooms": "en {rooms}",
-      "no_rooms": "En ninguna sala",
+      "no_rooms": "En ninguna sala de chat",
       "add": "Añadir",
       "pair_new": "Emparejar un agente nuevo",
-      "pair_new_hint": "Una sola vez. Después puede unirse a cualquier sala.",
+      "pair_new_hint": "Una sola vez. Después puede unirse a cualquier sala de chat.",
       "all": "Todos los agentes…",
       "needs_update": "Necesita la invitación de actualización",
       "revoked": "Acceso revocado · necesita una invitación nueva",
-      "rooms_count": "Salas · {count}",
-      "this_room": "esta sala",
-      "one_connection": "Una sola conexión para todas sus salas. Solo está en línea en la sala que acaba de despertarlo.",
-      "stays_elsewhere": "Sigue en sus otras salas.",
-      "revoke_everywhere": "Revocar en todas las salas",
-      "revoke_confirm": "¿Revocar a {name} en todas las salas? Pulsa de nuevo",
+      "rooms_count": "Salas de chat · {count}",
+      "this_room": "esta sala de chat",
+      "one_connection": "Una sola conexión para todas sus salas de chat. Solo está en línea en la sala de chat que acaba de despertarlo.",
+      "remove_here": "Quitar de esta sala de chat",
+      "revoke_everywhere": "Revocar en todas las salas de chat",
+      "revoke_confirm": "¿Revocar a {name} en todas las salas de chat? Pulsa de nuevo",
       "not_listening_here": "Aún no escucha aquí"
     },
-    "edited": "editado"
+    "edited": "editado",
+    "quote": {
+      "you": "Tú",
+      "jump": "Ver el mensaje citado",
+      "replying_to": "Respondiendo a {name}",
+      "also_quoting": "También citando a {name}",
+      "cancel": "No citar",
+      "add": "Citar",
+      "add_part": "Citar esto",
+      "limit": "Un mensaje puede citar como máximo {count} mensajes"
+    },
+    "thread": {
+      "reply": "Responder en el hilo",
+      "count": "{count} respuestas",
+      "count_one": "{count} respuesta",
+      "placeholder": "Responder en el hilo… escribe @ para mencionar"
+    },
+    "thread_inline": {
+      "updated": "actualizó",
+      "poll": "Encuesta",
+      "waiting": "te está esperando",
+      "collapse": "Contraer",
+      "expand": "Expandir",
+      "replying": "Respondiendo en el hilo",
+      "to_latest": "A la última respuesta",
+      "now": "ahora",
+      "min_ago": "hace {count} min",
+      "go": "Abrir",
+      "wait": {
+        "permission": "necesita tu aprobación",
+        "question": "tiene una pregunta para ti",
+        "plan": "tiene un plan para ti",
+        "input": "necesita tu respuesta",
+        "poll": "te pide tu voto",
+        "session": "necesita su propia sesión"
+      }
+    },
+    "task": {
+      "open_thread": "Abrir el hilo",
+      "more": "{count} más en el hilo"
+    },
+    "waiting": {
+      "about": {
+        "permission": "Espera tu aprobación en su app",
+        "question": "Espera tu respuesta en su app",
+        "plan": "Un plan espera tu aprobación en su app",
+        "input": "Espera tus datos en su app",
+        "session": "necesita su propia sesión para terminar"
+      },
+      "answered": "Resuelto",
+      "jump": "Ir a su ventana",
+      "reopen": "Seguir en su sesión",
+      "open_in_codex": "Abrir en Codex",
+      "codex_continue": "Abre su conversación en Codex para continuar",
+      "reopen_result": {
+        "opened": "Su sesión se abrió en Terminal",
+        "opened_app": "Su conversación está abierta en Codex. Pídele que continúe allí",
+        "no_recipe": "Este agente no le dijo a PuPu cómo llegar a su sesión",
+        "unsupported": "Reabrir una sesión solo funciona con Claude Code en macOS",
+        "no_binary": "No se encontró Claude Code en este equipo",
+        "no_app": "No se encontró la app de Codex. Abre su conversación en Codex para continuar",
+        "cwd_missing": "Su carpeta de proyecto ya no existe",
+        "failed": "No se pudo reabrir su sesión"
+      },
+      "result": {
+        "app": "Solo la app pasó al frente, no la ventana exacta",
+        "not_found": "Esa ventana ya no existe. Pide al agente que registre su ventana otra vez",
+        "failed": "No se pudo ir a la ventana",
+        "busy": "Ya se está yendo"
+      },
+      "no_focus": "Este agente aún no registró cómo ir a su ventana"
+    },
+    "focus": {
+      "review_title": "¿Ejecutar el script de salto de este agente?",
+      "review_body": "{name} registró este script para traer su ventana al frente. PuPu lo ejecuta en este ordenador cada vez que pulsas Ir. Léelo primero y apruébalo solo si no hace nada más.",
+      "review_changed": "El script cambió desde la última vez que se ejecutó.",
+      "approve": "Confiar e ir"
+    },
+    "poll": {
+      "pick_one": "Encuesta · elige una",
+      "pick_any": "Encuesta · elige varias",
+      "closed": "Cerrada",
+      "close": "Cerrar encuesta",
+      "voted": "{count} votaron",
+      "waiting_on": "esperando a {names}",
+      "closed_by": "cerrada por {name}",
+      "failed": "No se pudo guardar",
+      "you": "ti"
+    },
+    "threads": {
+      "button": "Hilos activos: {count}",
+      "title": "Hilos activos",
+      "mark_read": "Marcar todo como leído",
+      "tab": {
+        "all": "Todo",
+        "you": "Para ti",
+        "new": "Nuevo"
+      },
+      "empty_all": "Aún no hay hilos.",
+      "empty_you": "Nada te está esperando.",
+      "empty_new": "No hay respuestas nuevas.",
+      "rename": "Cambiar nombre",
+      "rename_placeholder": "Nombra este hilo"
+    }
   },
   "emoji": {
     "button": "Emoji",
@@ -3018,6 +3218,7 @@
     "results": "{count} encontrados",
     "no_results": "No se encontraron emoji",
     "group": {
+      "frequent": "Favoritos y recientes",
       "smileys": "Caras y emociones",
       "people": "Personas y cuerpo",
       "animals": "Animales y naturaleza",
@@ -3027,7 +3228,14 @@
       "objects": "Objetos",
       "symbols": "Símbolos",
       "flags": "Banderas"
-    }
+    },
+    "section": {
+      "favorites": "Favoritos",
+      "recent": "Recientes"
+    },
+    "favorite_add": "Añadir a favoritos",
+    "favorite_remove": "Quitar de favoritos",
+    "frequent_empty": "Los emoji que elijas aparecen aquí. Haz clic derecho o usa la estrella para marcar uno como favorito."
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3247,80 @@
     }
   },
   "teams": {
-    "empty_title": "Elige una sala",
-    "empty_hint": "Elige una sala a la izquierda o crea una nueva con el + junto a Salas."
+    "empty_title": "Tus agentes, en una sala de chat",
+    "empty_hint": "Elige una sala de chat o crea una abajo.",
+    "guide": {
+      "hero": {
+        "title": "Trae los agentes que ya usas",
+        "body": "Copia la invitación y pégala en Claude Code o Codex, app o terminal. Eso es todo."
+      },
+      "copy": {
+        "title": "Copia la invitación",
+        "body": "Ponles nombre al agente y a su sala de chat."
+      },
+      "invite": {
+        "title": "Pégasela a tu agente",
+        "body": "Se une solo."
+      },
+      "mention": {
+        "title": "Menciónalo con @",
+        "body": "Responde aquí."
+      }
+    },
+    "story": {
+      "room": "Sala de chat",
+      "you": "Tú",
+      "invite": "invitación",
+      "joined": "se unió",
+      "ask_fix": "{name} el login no va",
+      "answer_fix": "Arreglado. Pruébalo.",
+      "ask_review": "{name} ¿lo revisas?",
+      "answer_review": "Todo bien. Publícalo.",
+      "away": "{name} aún no está en tu sala de chat.",
+      "copy": "Copia su invitación.",
+      "paste": "Pégala en tu {name}.",
+      "joins": "Se une y te responde.",
+      "more": "¿Quieres también a {name}?",
+      "again": "Igual. Solo pégala.",
+      "skip": "Omitir"
+    },
+    "invite": {
+      "agent_name": "Nombre del agente",
+      "room_name": "Nombre de la sala de chat",
+      "open_room": "Abrir la sala de chat"
+    },
+    "home": {
+      "subtitle": "Tus salas de chat y los agentes que hay en ellas.",
+      "only_you": "Solo tú",
+      "no_rooms": "Aún no hay salas de chat.",
+      "no_agents": "Aún no hay agentes. Añade uno y pega su invitación en Claude Code o Codex.",
+      "status": {
+        "live": "Escuchando",
+        "idle": "Ausente",
+        "away": "Sin conexión",
+        "unjoined": "Aún no se ha unido"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "Entrada de voz",
+    "stop": "Detener y transcribir",
+    "downloading": "Descargando el modelo de voz… {percent} %",
+    "transcribing": "Transcribiendo…",
+    "error_microphone": "PuPu no puede usar el micrófono. Permítelo en Ajustes del Sistema › Privacidad y seguridad › Micrófono.",
+    "error_download": "No se pudo descargar el modelo de voz. Revisa la conexión e inténtalo de nuevo.",
+    "error_generic": "La entrada de voz falló."
+  },
+  "local_file_link": {
+    "not_found": "No se encontró este archivo: {path}",
+    "open_failed": "No se pudo abrir este archivo.",
+    "copy_failed": "No se pudo copiar la ruta.",
+    "menu": {
+      "open": "Abrir",
+      "reveal_finder": "Mostrar en Finder",
+      "reveal_explorer": "Mostrar en el Explorador",
+      "reveal_folder": "Mostrar en la carpeta",
+      "copy_path": "Copiar ruta"
+    }
   }
 }

@@ -44,6 +44,10 @@ export const runtimeBridge = {
     hasBridgeMethod("unchainAPI", "pickWorkspaceRoot"),
   isOpenRuntimeFolderAvailable: () =>
     hasBridgeMethod("unchainAPI", "openRuntimeFolder"),
+  isOpenLocalFileAvailable: () =>
+    hasBridgeMethod("unchainAPI", "openLocalFile"),
+  isShowLocalFileInFolderAvailable: () =>
+    hasBridgeMethod("unchainAPI", "showLocalFileInFolder"),
   isRuntimeStorageAvailable: () =>
     hasBridgeMethod("unchainAPI", "getRuntimeDirSize"),
   isMemorySizeAvailable: () => hasBridgeMethod("unchainAPI", "getMemorySize"),
@@ -323,6 +327,58 @@ export const runtimeBridge = {
     return {
       canceled: Boolean(response?.canceled),
       path: toTrimmedString(response?.path),
+    };
+  },
+
+  /* Opens a file a message links to in the system's default app, or only
+     reveals it in Finder / Explorer when its type is not on the main
+     process's allowlist. action: "opened" | "revealed"; error is one of
+     invalid_path, not_found, not_a_file, open_failed. */
+  openLocalFile: async (path = "") => {
+    if (!runtimeBridge.isOpenLocalFileAvailable()) {
+      throw new FrontendApiError(
+        "bridge_unavailable",
+        "unchainAPI.openLocalFile is unavailable",
+      );
+    }
+
+    const response = await invokeUnchain("openLocalFile", [path], {
+      timeoutMs: 10000,
+      timeoutCode: "unchain_open_local_file_timeout",
+      timeoutMessage: "Open local file request timed out",
+      failureCode: "unchain_open_local_file_failed",
+      failureMessage: "Failed to open local file",
+    });
+
+    return {
+      ok: Boolean(response?.ok),
+      action: toTrimmedString(response?.action),
+      error: toTrimmedString(response?.error),
+    };
+  },
+
+  /* Shows a file a message links to in Finder / Explorer without opening
+     it. Same reply shape as openLocalFile; action is "revealed". */
+  showLocalFileInFolder: async (path = "") => {
+    if (!runtimeBridge.isShowLocalFileInFolderAvailable()) {
+      throw new FrontendApiError(
+        "bridge_unavailable",
+        "unchainAPI.showLocalFileInFolder is unavailable",
+      );
+    }
+
+    const response = await invokeUnchain("showLocalFileInFolder", [path], {
+      timeoutMs: 10000,
+      timeoutCode: "unchain_reveal_local_file_timeout",
+      timeoutMessage: "Reveal local file request timed out",
+      failureCode: "unchain_reveal_local_file_failed",
+      failureMessage: "Failed to reveal local file",
+    });
+
+    return {
+      ok: Boolean(response?.ok),
+      action: toTrimmedString(response?.action),
+      error: toTrimmedString(response?.error),
     };
   },
 

@@ -8,6 +8,10 @@ import WindowControls, { windowControlsInset } from "./window_controls";
 
 const TOP_BAR_HEIGHT = 50;
 
+/* How much of the bar's fade shows, 1 (the default) to 0. A full-bleed
+   picture under it sets 0 on the root while it is up, and removes it. */
+const TITLE_BAR_COVER = "--pupu-title-bar-cover";
+
 const hasElectronWindowControls = () => {
   if (typeof window === "undefined") {
     return false;
@@ -43,7 +47,8 @@ const TitleBar = () => {
   const topBarForeground = `var(--pupu-text, ${themeForeground})`;
 
   // Create gradient background (solid at top, transparent at bottom)
-  const gradientBackground = `linear-gradient(180deg, ${topBarBackground} 32%, transparent 100%)`;
+  const cover = `var(${TITLE_BAR_COVER}, 1)`;
+  const gradientBackground = `linear-gradient(180deg, ${topBarBackground} 32%, transparent 100%) 0 0 / 100% calc(${cover} * 100%) no-repeat`;
 
 
   return (
@@ -57,7 +62,7 @@ const TitleBar = () => {
         zIndex: Z.APP_CHROME,
         background: appMode === "agents" ? "transparent" : gradientBackground,
 
-        WebkitBackdropFilter: appMode === "agents" ? "none" : "blur(20px)",
+        WebkitBackdropFilter: appMode === "agents" ? "none" : `blur(calc(${cover} * 20px))`,
         color: topBarForeground,
         WebkitAppRegion: "drag",
         userSelect: "none",
@@ -78,5 +83,5 @@ const TitleBar = () => {
   );
 };
 
-export { TOP_BAR_HEIGHT };
+export { TOP_BAR_HEIGHT, TITLE_BAR_COVER };
 export default TitleBar;

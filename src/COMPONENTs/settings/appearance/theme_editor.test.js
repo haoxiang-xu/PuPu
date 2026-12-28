@@ -104,7 +104,7 @@ describe("ThemeEditor", () => {
     );
     // Live preview landed on the CSS var and it is genuinely off the default.
     expect(previewed).toMatch(/^#[0-9a-fA-F]{6}$/);
-    expect(previewed.toLowerCase()).not.toBe("#65c466");
+    expect(previewed.toLowerCase()).not.toBe("#383e92");
     // ...but nothing is persisted and the app theme is untouched until commit.
     expect(readThemeSettings().custom.light_mode.accent).toBeUndefined();
     expect(setTheme).not.toHaveBeenCalled();
@@ -279,7 +279,7 @@ describe("ThemeEditor", () => {
     // Light mode → Background swatch shows the light default.
     expect(
       screen.getByRole("button", { name: "Background color" }),
-    ).toHaveTextContent("#ffffff");
+    ).toHaveTextContent("#f2f3f6");
 
     rerender(
       <ConfigContext.Provider value={ctx("dark_mode")}>
@@ -289,7 +289,7 @@ describe("ThemeEditor", () => {
     // Switching the active mode re-syncs editMode → Background shows dark default.
     expect(
       screen.getByRole("button", { name: "Background color" }),
-    ).toHaveTextContent("#121212");
+    ).toHaveTextContent("#0b0b0c");
   });
 
   test("reset clears custom colors", () => {
@@ -322,7 +322,7 @@ describe("ThemeEditor", () => {
     // query by their visible label text instead of role.
     fireEvent.click(screen.getByText("Dark"));
     expect(screen.getByTestId("theme-preview-card")).toHaveStyle({
-      backgroundColor: "#121212",
+      backgroundColor: "#0b0b0c",
     });
   });
 
@@ -539,7 +539,7 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
 
     const after = readThemeSettings();
     expect(after.custom.light_mode.sidebar).toBeDefined();
-    expect(after.custom.light_mode.sidebar).not.toBe("#f5f5f5");
+    expect(after.custom.light_mode.sidebar).not.toBe("#e5e6ea");
   });
 
   test("unpinning drops the key and returns the tier to following", () => {
@@ -571,7 +571,7 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
         name: "Sidebar: following Background, click to pin",
       }),
     );
-    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#f5f5f5");
+    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#e5e6ea");
   });
 
   test("a pin taken before the parent moves actually holds the tier still", () => {
@@ -586,7 +586,7 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
     act(() => {
       writeThemeCustomColor("light_mode", "background", "#c8c8c8");
     });
-    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#f5f5f5");
+    expect(readThemeSettings().custom.light_mode.sidebar).toBe("#e5e6ea");
   });
 
   test("a pin at the preset value is visible in the exported theme, and reset undoes it", () => {
@@ -600,7 +600,7 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
 
     /* export serialises exactly what readThemeSettings returns */
     const exported = JSON.parse(JSON.stringify(readThemeSettings()));
-    expect(exported.custom.light_mode.sidebar).toBe("#f5f5f5");
+    expect(exported.custom.light_mode.sidebar).toBe("#e5e6ea");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm reset" }));
@@ -622,7 +622,8 @@ describe("ThemeEditor — taxonomy v2 editor", () => {
 
     const pinned = readThemeSettings();
     expect(pinned.custom.light_mode.textStrong).toBeUndefined();
-    expect(pinned.details.light_mode.textStrongAlpha).toBe(0.88);
+    /* the default preset's own ladder value (#484), not the rung default */
+    expect(pinned.details.light_mode.textStrongAlpha).toBe(0.9);
 
     fireEvent.click(
       screen.getByRole("button", {

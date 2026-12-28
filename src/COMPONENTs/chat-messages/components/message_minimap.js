@@ -1,4 +1,5 @@
 import ShadowSurface from "../../../BUILTIN_COMPONENTs/material/shadow_surface";
+import { statusColor } from "../../agents/pages/recipes_page/detail_panel/panel_style";
 // src/COMPONENTs/chat-messages/components/message_minimap.js
 import {
   useContext,
@@ -15,7 +16,14 @@ import {
   themeHighlightColor,
 } from "../../../CONTAINERs/config/theme_highlight";
 import {
+  messageMarkTarget,
+  startMessageMark,
+  stopMessageMark,
+} from "../../../SERVICEs/message_focus";
+import {
   TICK_H,
+  TICK_W_MAX,
+  SLOT,
   TRACK_W,
   PADV,
   NEEDLE_W,
@@ -38,14 +46,42 @@ import {
   clamp01,
   readingPct,
 } from "../minimap_rail_geometry";
+import {
+  computeLandingTop,
+  stepTargetIndex,
+} from "../message_viewport_geometry";
 
 const EASE = "cubic-bezier(.22,.61,.36,1)";
+/* 连点 PREV/NEXT 时,上一跳仍在飞的最长认定时间 */
+const PILL_CHAIN_MS = 1200;
 const TOP_INSET = 38; // 避开窗口顶部可拖拽标题栏(否则 to-top 按钮点不到)
 const INSET_BASE = 74; // 轨道上/下内边距:给两颗 pill 让位
 const STACK_W = 36; // 轨道整体内收:贴窗口边会被 overflow:hidden 祖先裁掉透镜/够不着 hover
 const SNAP_W = 236;
 const SCRUB_THRESHOLD_PX = 6;
 const WIN_GLIDE_TAU_MS = 170; // 窗口归中滑动时间常数:大跳 ~0.5s 收敛,与刷新率无关
+/* #597「Last read」标记:一行文字,站在 rail 左侧、上次读到的那条与第一条未读之间
+   的分界线上(不跟刻度宽度走,hover 透镜不会推着它抖)。读者往下滚过这条线
+   (第一条未读的顶部离开视口顶部超过 LAST_READ_PASS_PX)它就收起,本次打开
+   不再出现;分界线不在 rail 窗口内时贴在 rail 上/下端,带方向箭头。点它跳回分界线。 */
+const LAST_READ_PASS_PX = 48;
+const LAST_READ_GAP = 6; // 文字右缘到 rail 左缘
+const LAST_READ_LINE_H = 12;
+/* Chat Rooms threads open in place (#484): an open thread's replies are
+   shorter ticks on the same edge as every other, and a rail runs from
+   the root's tick down beside them, bending into the last reply: the
+   shape of the thread's own line in the room. One stroke, one corner,
+   the ticks' own colours. Pools: open threads in reach, and what waits
+   on the owner. */
+const THREAD_TICK_SCALE = 0.6;
+const THREAD_TICK_MAX = TICK_W_MAX * THREAD_TICK_SCALE;
+// Fixed, left of the longest a reply can be: a hover that lengthens ticks cannot move it.
+const THREAD_RAIL_X = THREAD_TICK_MAX + 3.5;
+const THREAD_RAIL_STROKE = 1.5;
+const THREAD_RAIL_RADIUS = 4;
+const GROUP_POOL = 4;
+const WAIT_DOT = 4;
+const WAIT_DOT_POOL = 6;
 const STREAM_PAINT_INTERVAL_MS = 400; // 流式期间兜底重绘(直播膨胀不产生 scroll 事件时透镜仍跟上)
 
 const PALETTE = {
@@ -111,20 +147,36 @@ const ensureStyle = () => {
     '[data-mm-pill][data-dark="1"] [data-mm-lbl]{color:rgba(255,255,255,0.52);}' +
     '[data-mm-pill][data-dark="0"] [data-mm-lbl]{color:rgba(0,0,0,0.50);}' +
     "[data-mm-pill]:hover [data-mm-lbl]{opacity:1;transform:translate(0,-50%);transition-delay:.3s;}" +
+    // 「Last read」文字:静息略淡,hover/聚焦亮起
+    "[data-mm-last-read]{opacity:.86;transition:opacity .15s ease;}" +
+    "[data-mm-last-read]:hover,[data-mm-last-read]:focus-visible{opacity:1;}" +
     // live 刻度呼吸光晕 —— 全设计唯一允许的光晕(spec §6/§8)
     "[data-mm-tick].pupu-mm-live::after{content:'';position:absolute;inset:-3px -4px;border-radius:100px;background:var(--pupu-mm-live-halo);animation:pupuMmBreathe 1.6s ease-in-out infinite;z-index:-1;}" +
     "@keyframes pupuMmBreathe{0%,100%{opacity:.25;transform:scale(.9);}50%{opacity:1;transform:scale(1.25);}}" +
     "[data-mm-tick].pupu-mm-pop{animation:pupuMmPop .34s cubic-bezier(.34,1.56,.64,1) 1;}" +
     "@keyframes pupuMmPop{0%{transform:scaleX(.2);opacity:0;}100%{transform:scaleX(1);opacity:1;}}" +
-    // 落点回声:侧标线(CEO 选定方案 C)—— 3px 竖线在消息侧边展开→停→淡出
-    ".pupu-mm-flash{position:relative;}" +
-    // assistant(默认,线在左):只标消息开头一小段;user(right,气泡小):整高
-    ".pupu-mm-flash::before{content:'';position:absolute;left:4px;top:4px;width:3px;height:20px;border-radius:100px;background:var(--pupu-mm-flash);animation:pupuMmFlashBar 1.8s cubic-bezier(0.22,1,0.36,1) 1;pointer-events:none;}" +
-    '.pupu-mm-flash[data-mm-flash-side="right"]::before{left:auto;right:-12px;top:8%;height:84%;}' +
-    "@keyframes pupuMmFlashBar{0%{transform:scaleY(0);opacity:0;}12%{transform:scaleY(1);opacity:1;}70%{transform:scaleY(1);opacity:1;}100%{transform:scaleY(1);opacity:0;}}" +
-    "@media (prefers-reduced-motion: reduce){[data-mm-tick].pupu-mm-live::after,[data-mm-tick].pupu-mm-pop{animation:none !important;}.pupu-mm-flash::before{animation:none !important;content:none;}[data-mm-pill] svg,[data-mm-lbl]{transition:none !important;}}";
+    // 落点回声:侧标线(CEO 选定方案 C)—— 样式与目标规则在 SERVICEs/message_focus,
+    // 引用跳转、搜索落点共用同一条线
+    "@media (prefers-reduced-motion: reduce){[data-mm-tick].pupu-mm-live::after,[data-mm-tick].pupu-mm-pop{animation:none !important;}[data-mm-pill] svg,[data-mm-lbl]{transition:none !important;}}";
   document.head.appendChild(el);
   styleInjected = true;
+};
+
+// 落点回声的取消:作废进行中的重试/淡出,摘掉标线
+const cancelFlashWork = (work) => {
+  work.generation += 1;
+  if (work.raf != null && typeof window.cancelAnimationFrame === "function") {
+    window.cancelAnimationFrame(work.raf);
+  }
+  if (work.timeout != null) {
+    window.clearTimeout(work.timeout);
+  }
+  if (work.target) {
+    stopMessageMark(work.target);
+  }
+  work.raf = null;
+  work.timeout = null;
+  work.target = null;
 };
 
 // 导航 pill(E5 · 注解标签):右齐平贴轨(与刻度共享右缘)、无底座细线图标,
@@ -171,6 +223,11 @@ const MessageMinimap = ({
   bottomViewportInset = 0,
   isDark,
   isStreaming = false,
+  /* #597: the unread part this opening landed on, by message index
+     (-1: none). Its first tick gets a dot beside it and its ticks a soft
+     tint while they are out of view. */
+  unreadStartIndex = -1,
+  unreadEndIndex = -1,
 }) => {
   const { theme } = useContext(ConfigContext);
   const { t } = useTranslation();
@@ -180,10 +237,13 @@ const MessageMinimap = ({
     return {
       ...base,
       aOn: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85), // 点亮才着色,直接用强色
+      wait: statusColor("wait", isDark), // waits on the owner (Chat Rooms, #484)
       live: colorWithAlpha(highlightColor, isDark ? 0.9 : 0.85),
       liveHalo: colorWithAlpha(highlightColor, 0.16),
       flash: colorWithAlpha(highlightColor, isDark ? 0.13 : 0.14),
       snapRole: colorWithAlpha(highlightColor, 0.95),
+      unreadDim: colorWithAlpha(highlightColor, isDark ? 0.42 : 0.4),
+      lastRead: highlightColor,
     };
   }, [highlightColor, isDark]);
 
@@ -223,6 +283,7 @@ const MessageMinimap = ({
   const hoverIdxRef = useRef(-1);
   const viewSetRef = useRef(new Set());
   const viewFirstRef = useRef(-1);
+  const pillChainRef = useRef(null);
   const viewLastRef = useRef(-1);
   const crawlTimerRef = useRef(null);
   const crawlDirRef = useRef(0);
@@ -245,9 +306,30 @@ const MessageMinimap = ({
   // 同步,确保同一 commit 内、依赖变化触发下方大 effect 重跑时,latestRef 已是新值
   // ——否则大 effect 的 cleanup+重设置在 passive effect 之前执行,会用旧值 paintNow()
   // 一次(表现为 isStreaming 翻转后 live 态多停留一帧,brief 测试即断言零延迟)。
-  const latestRef = useRef({ messages, railModel, widths, isStreaming });
+  const lastReadRef = useRef(null);
+  /* Per unread start (by message id): armed once the view has been at or
+     above the line, dismissed once the reader then scrolls below it. */
+  const lastReadStateRef = useRef({ key: null, armed: false, dismissed: false });
+  const groupRefs = useRef([]);
+  const armRefs = useRef([]);
+  const waitDotRefs = useRef([]);
+  const latestRef = useRef({
+    messages,
+    railModel,
+    widths,
+    isStreaming,
+    unreadStartIndex,
+    unreadEndIndex,
+  });
   useLayoutEffect(() => {
-    latestRef.current = { messages, railModel, widths, isStreaming };
+    latestRef.current = {
+      messages,
+      railModel,
+      widths,
+      isStreaming,
+      unreadStartIndex,
+      unreadEndIndex,
+    };
     if (paintApiRef.current) paintApiRef.current.paint();
   });
 
@@ -301,13 +383,44 @@ const MessageMinimap = ({
 
     // 刻度池样式合成:基础(纯函数) + 罩中加成 + 鱼眼加成,一处合成
     const styleTicks = () => {
-      const { railModel: model, widths: ws, isStreaming: streaming } = latestRef.current;
+      const {
+        railModel: model,
+        widths: ws,
+        isStreaming: streaming,
+        unreadStartIndex: unreadStart,
+        unreadEndIndex: unreadEnd,
+      } = latestRef.current;
       const count = model.length;
       const u = usable();
       const windowed = isWindowed(count, u);
       const base = windowed ? winBase() : 0;
       // 归中滑动期间 base 可为分数:槽位映射取整,位置保留分数位(整组刻度平滑滑动)
       const slotBase = Math.floor(base);
+      const hasUnread =
+        unreadStart >= 0 &&
+        unreadStart < count &&
+        !lastReadStateRef.current.dismissed;
+      const lastUnread = hasUnread
+        ? Math.min(count - 1, unreadEnd >= unreadStart ? unreadEnd : count - 1)
+        : -1;
+      // #597: "Last read" on the line above the first unread tick
+      const label = lastReadRef.current;
+      if (label) {
+        label.style.display = hasUnread ? "" : "none";
+        if (hasUnread) {
+          const poolLen = tickRefs.current.length;
+          const below = unreadStart >= slotBase + poolLen;
+          const above = unreadStart < slotBase;
+          const lineY =
+            tickCenterY({ index: unreadStart, winBase: base, count, usable: u }) - SLOT / 2;
+          const trackH = track.clientHeight || u + 2 * PADV;
+          const y = below ? trackH : above ? 0 : Math.max(0, Math.min(trackH, lineY));
+          label.style.top = `${INSET_BASE + y - LAST_READ_LINE_H / 2}px`;
+          const arrow = label.firstElementChild;
+          if (arrow) arrow.textContent = below ? " ↓" : above ? " ↑" : "";
+        }
+      }
+      const geo = {};
       tickRefs.current.forEach((tk, k) => {
         if (!tk) return;
         const idx = slotBase + k;
@@ -324,21 +437,107 @@ const MessageMinimap = ({
           w = Math.min(HOVER_MAX_W, w + g * FISHEYE_W_BONUS); // hover 只变长,不加粗
         }
         if (idx === viewFirstRef.current) w = NEEDLE_W; // 位置针:视口顶部所在的刻度最长
+        /* A reply in a Chat Rooms thread that is open in place (#484): a
+           shorter tick on the same edge, never reaching its rail. */
+        const h = TICK_H;
+        const right = 0;
+        if (it.thread) w = Math.max(4, Math.min(w, TICK_W_MAX) * THREAD_TICK_SCALE);
+        tk.style.right = `${right}px`;
         tk.style.width = `${w}px`;
-        tk.style.height = `${TICK_H}px`;
-        tk.style.top = `${cy - TICK_H / 2}px`;
+        tk.style.height = `${h}px`;
+        geo[idx] = { cy, w, right, inV: viewSetRef.current.has(idx) };
+        tk.style.top = `${cy - h / 2}px`;
         const inV = viewSetRef.current.has(idx);
         const live = streaming && idx === count - 1;
-        // 视口外统一淡色不分角色;点亮的才按角色着色
+        const unread = hasUnread && idx >= unreadStart && idx <= lastUnread;
+        // 视口外统一淡色不分角色;点亮的才按角色着色;视口外的 unread 段淡染高亮色
         tk.style.background = live
           ? C.live
           : !inV
-          ? C.tickDim
+          ? unread
+            ? C.unreadDim
+            : C.tickDim
           : it.role === "user"
           ? C.uOn
           : C.aOn;
+        /* In a thread's card, a reply that waits on the owner is an amber
+           tick (a dot there would crowd the card's edge). */
+        if (it.thread && it.wait) tk.style.background = C.wait;
         tk.classList.toggle("pupu-mm-live", live);
         tk.setAttribute("data-mm-role", it.role);
+        if (unread) tk.setAttribute("data-mm-unread", "");
+        else tk.removeAttribute("data-mm-unread");
+      });
+      /* An open thread's rail, lit while you read it. What waits on the
+         owner outside a thread (a closed thread's root, a waiting
+         message) has an amber dot left of its tick. */
+      const runs = [];
+      for (let i = 0; i < count; i += 1) {
+        if (!model[i].thread) continue;
+        let a = -1;
+        let b = -1;
+        let inV = false;
+        while (i < count && model[i].thread) {
+          const g = geo[i];
+          if (g) {
+            if (a < 0) a = i;
+            b = i;
+            inV = inV || g.inV;
+          }
+          i += 1;
+        }
+        if (a >= 0) runs.push({ a, b, inV });
+      }
+      groupRefs.current.forEach((rail, k) => {
+        if (!rail) return;
+        const arm = armRefs.current[k];
+        const run = runs[k];
+        if (!run) {
+          rail.style.display = "none";
+          if (arm) arm.style.display = "none";
+          return;
+        }
+        const S = THREAD_RAIL_STROKE;
+        const R = THREAD_RAIL_RADIUS;
+        const line = run.inV ? C.aOn : C.tickDim;
+        const root = geo[run.a - 1];
+        const last = geo[run.b];
+        const rootY = root ? root.cy : geo[run.a].cy - SLOT / 2;
+        /* A root whose tick reaches past the rail hangs it; a shorter one
+           reaches it with an arm that turns the same corner. */
+        const reaches = !root || root.w >= THREAD_RAIL_X + S;
+        let top = rootY + TICK_H / 2 + 1;
+        if (arm) {
+          arm.style.display = reaches ? "none" : "";
+          if (!reaches) {
+            arm.style.top = `${rootY - S / 2}px`;
+            arm.style.height = `${R + S / 2}px`;
+            arm.style.right = `${root.w - 0.5}px`;
+            arm.style.width = `${THREAD_RAIL_X - root.w + 0.5 + S}px`;
+            arm.style.borderColor = line;
+            top = rootY + R;
+          }
+        }
+        rail.style.display = "";
+        rail.style.top = `${top}px`;
+        rail.style.height = `${last.cy + S / 2 - top}px`;
+        rail.style.right = `${last.w - 0.5}px`;
+        rail.style.width = `${THREAD_RAIL_X - last.w + 0.5 + S}px`;
+        rail.style.borderColor = line;
+      });
+      const waits = [];
+      for (let i = slotBase; i < count; i += 1) if (model[i].wait && !model[i].thread && geo[i]) waits.push(i);
+      waitDotRefs.current.forEach((wd, k) => {
+        if (!wd) return;
+        const i = waits[k];
+        if (i === undefined) {
+          wd.style.display = "none";
+          return;
+        }
+        const g = geo[i];
+        wd.style.display = "";
+        wd.style.top = `${g.cy - WAIT_DOT / 2}px`;
+        wd.style.right = `${g.right + g.w + 3}px`;
       });
     };
 
@@ -361,6 +560,33 @@ const MessageMinimap = ({
     // paint:视口检测(只遍历已挂载 Map)→ 窗口归中 → 透镜/进度 → 刻度样式 → 计数/pill。
     // 纯读 scroll 与已挂载节点几何,永不回写刻度几何(宪法 §0)。
     let paintQueued = null;
+    /* "Last read" goes once the reader scrolls below it: the first unread
+       message's top more than LAST_READ_PASS_PX above the view's top (or,
+       not drawn, a later message at the top). Only after the view has
+       been at or above that line once, so an opening that shows the
+       bottom before it lands does not count. */
+    const updateLastRead = (top, first) => {
+      const state = lastReadStateRef.current;
+      const { unreadStartIndex: start, messages: msgs } = latestRef.current;
+      const key = start >= 0 && start < msgs.length ? msgs[start]?.id ?? null : null;
+      if (state.key !== key) {
+        state.key = key;
+        state.armed = false;
+        state.dismissed = false;
+      }
+      if (!key || state.dismissed || first < 0) return;
+      const node = messageNodeRefs.current.get(start);
+      const nodeTop = node ? Number(node.offsetTop) : NaN;
+      const passed = Number.isFinite(nodeTop)
+        ? nodeTop < top - LAST_READ_PASS_PX
+        : first > start;
+      if (!state.armed) {
+        if (!passed) state.armed = true;
+      } else if (passed) {
+        state.dismissed = true;
+      }
+    };
+
     const paintNow = () => {
       paintQueued = null;
       const { messages: msgs } = latestRef.current;
@@ -404,6 +630,7 @@ const MessageMinimap = ({
       viewSetRef.current = viewSet;
       viewFirstRef.current = first;
       viewLastRef.current = last;
+      updateLastRead(top, first);
       const ariaIndex = Math.max(
         0,
         Math.min(count - 1, first >= 0 ? first : safeVisibleStart),
@@ -578,7 +805,7 @@ const MessageMinimap = ({
       snap.innerHTML =
         `<div style="display:flex;align-items:center;gap:7px;margin-bottom:4px;">` +
         `<span style="flex-shrink:0;width:6px;height:6px;border-radius:100px;background:${roleDot};"></span>` +
-        `<span style="font-size:12.5px;line-height:16px;font-weight:600;color:${C.snapFg};">${m.role === "user" ? "User" : "Assistant"}</span>` +
+        `<span data-mm-snap-author style="font-size:12.5px;line-height:16px;font-weight:600;color:${C.snapFg};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;"></span>` +
         `<span style="font-size:10.5px;letter-spacing:.05em;color:${C.snapHint};">#${idx + 1}</span>` +
         `<span style="margin-left:auto;display:flex;gap:4px;">${badges}</span></div>` +
         `<div data-mm-snap-snippet style="font-size:12px;line-height:1.55;color:${C.snapBody};display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;"></div>` +
@@ -586,6 +813,14 @@ const MessageMinimap = ({
           ? `<div data-mm-snap-code style="margin-top:6px;background:${C.snapCodeBg};border:1px solid ${C.snapLine};border-radius:8px;padding:6px 8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;line-height:1.5;color:${C.snapMuted};white-space:pre;overflow:hidden;max-height:48px;"></div>`
           : "");
       // 正文/代码用 textContent 注入,杜绝消息内容进入 innerHTML(XSS 面)
+      /* A host with named senders (a chat room) passes `author`; a chat
+         says User / Assistant. Text, never markup: names are user data. */
+      snap.querySelector("[data-mm-snap-author]").textContent =
+        typeof m.author === "string" && m.author
+          ? m.author
+          : m.role === "user"
+          ? "User"
+          : "Assistant";
       snap.querySelector("[data-mm-snap-snippet]").textContent = snippet;
       if (codePeek) snap.querySelector("[data-mm-snap-code]").textContent = codePeek;
       const stageH = stackRef.current ? stackRef.current.clientHeight : 0;
@@ -602,25 +837,7 @@ const MessageMinimap = ({
       snap.style.transform = "translateX(6px)";
     };
 
-    const cancelFlash = () => {
-      const work = flashTimersRef.current;
-      work.generation += 1;
-      if (
-        work.raf != null &&
-        typeof window.cancelAnimationFrame === "function"
-      ) {
-        window.cancelAnimationFrame(work.raf);
-      }
-      if (work.timeout != null) {
-        window.clearTimeout(work.timeout);
-      }
-      if (work.target) {
-        work.target.classList.remove("pupu-mm-flash");
-      }
-      work.raf = null;
-      work.timeout = null;
-      work.target = null;
-    };
+    const cancelFlash = () => cancelFlashWork(flashTimersRef.current);
 
     // 落点回声:节点可能因扩窗尚未挂载,rAF 重试至多 ~1.5s
     const flashMessage = (idx) => {
@@ -636,24 +853,16 @@ const MessageMinimap = ({
         if (node) {
           // 侧标线:user 打在气泡本体右侧,assistant 打在整行左侧(padding 带内,
           // 不越出 wrapper 以免触发聊天区横向溢出)
+          /* A row may name its own target and side (a room's rows have an
+             avatar where the default line would land). */
           const role = (latestRef.current.messages[idx] || {}).role;
-          let target = node;
-          if (role === "user") {
-            const bubble = node.querySelector('div[style*="border-radius"]');
-            if (bubble) target = bubble;
-            target.setAttribute("data-mm-flash-side", "right");
-          } else {
-            target.removeAttribute("data-mm-flash-side");
-          }
-          target.style.setProperty("--pupu-mm-flash", C.aOn); // 实色标线,非淡染
-          target.classList.remove("pupu-mm-flash");
-          void target.offsetWidth; // 重启动画
-          target.classList.add("pupu-mm-flash");
+          const target = messageMarkTarget(node, role);
+          startMessageMark(target, C.aOn); // 实色标线,非淡染
           work.target = target;
           work.timeout = window.setTimeout(() => {
             const latest = flashTimersRef.current;
             if (latest.generation !== generation) return;
-            target.classList.remove("pupu-mm-flash");
+            stopMessageMark(target);
             latest.timeout = null;
             latest.target = null;
           }, 1900);
@@ -877,13 +1086,18 @@ const MessageMinimap = ({
       if (paintResizeObserver) paintResizeObserver.disconnect();
       if (streamTimer != null) clearInterval(streamTimer);
       stopCrawl();
-      cancelFlash();
+      // 落点回声不在此取消:远跳扩窗会改 safeVisibleStart → 本 effect 重初始化,
+      // 此时目标节点正等着挂载,取消就等于远跳永不闪。卸载时才取消(见下方)。
       paintApiRef.current = null;
     };
     // messages/widths 走 latestRef(顶部小 effect 同步并触发 paint),此处依赖保持最小:
-    // 只有形态级变化(主题/流式态/池容量/挂载目标)才重初始化
+    // 只有形态级变化(主题/流式态/池容量/挂载目标)才重初始化。
+    // hasMessages:空 → 有消息时轨道才挂载,须在此刻接上监听(此前要等池容量
+    // 恰好变化才接上;容量不变时轨道不响应 hover/点击)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [C, isStreaming, poolSize, bottomViewportInset, messagesRef, messageNodeRefs, scrollToMessageIndex, safeVisibleStart, REDUCED]);
+  }, [C, isStreaming, poolSize, bottomViewportInset, messagesRef, messageNodeRefs, scrollToMessageIndex, safeVisibleStart, REDUCED, hasMessages]);
+
+  useEffect(() => () => cancelFlashWork(flashTimersRef.current), []);
 
   // 新消息弹入:池尾刻度补 pop 动画(消息数增长的下降沿由 useMemo/latestRef 触发重绘)
   const prevCountRef = useRef(messages.length);
@@ -907,15 +1121,58 @@ const MessageMinimap = ({
   if (!messages.length) return null;
   const tickCount = Math.min(messages.length, Math.max(poolSize, 1));
 
-  // 导航 pill 处理器(index 语义:当前首条可见消息 ±1)
+  // 导航 pill 处理器:以落位线判定当前条(见 stepTargetIndex)。此前用"首条可见"
+  // (露出 >8px 即算)当基准,视口顶只露上一条尾巴时 PREV 会跳过紧邻那条;
+  // 读到长消息中间时 PREV 也直接越过本条开头。
   const jumpRelative = (delta) => {
-    const cur = viewFirstRef.current >= 0 ? viewFirstRef.current : safeVisibleStart;
-    const next = Math.max(0, Math.min(messages.length - 1, cur + delta));
-    if (next !== cur) {
+    const el = messagesRef.current;
+    const entries = [];
+    messageNodeRefs.current.forEach((node, idx) => {
+      if (node) entries.push([idx, node.offsetTop]);
+    });
+    let next =
+      el && entries.length
+        ? stepTargetIndex({
+            entries,
+            scrollTop: el.scrollTop,
+            direction: delta,
+            count: messages.length,
+          })
+        : (() => {
+            const cur = viewFirstRef.current >= 0 ? viewFirstRef.current : safeVisibleStart;
+            const n = cur + delta;
+            return n >= 0 && n < messages.length && n !== cur ? n : -1;
+          })();
+    // 连点:上一跳的 smooth 还在飞时视口仍停在原条,按几何会重复同一目标
+    // ("连点 NEXT 不前进")→ 从上一跳的目标继续走。
+    const chain = pillChainRef.current;
+    if (chain && el && chain.dir === Math.sign(delta) && Date.now() - chain.at < PILL_CHAIN_MS) {
+      const node = messageNodeRefs.current.get(chain.index);
+      const landing = node
+        ? Math.min(
+            computeLandingTop({
+              offsetTop: node.offsetTop,
+              viewportHeight: el.clientHeight,
+              bottomInset: bottomViewportInset,
+            }),
+            Math.max(0, el.scrollHeight - el.clientHeight),
+          )
+        : null;
+      const arrived = landing != null && Math.abs(el.scrollTop - landing) <= 2;
+      if (!arrived) {
+        const chained = chain.index + Math.sign(delta);
+        if (chained >= 0 && chained < messages.length) {
+          next = next < 0 ? chained : delta > 0 ? Math.max(next, chained) : Math.min(next, chained);
+        }
+      }
+    }
+    if (next >= 0) {
+      pillChainRef.current = { index: next, dir: Math.sign(delta), at: Date.now() };
       scrollToMessageIndex(next, "smooth");
       return;
     }
-    // 死区退化:±1 已到消息边界但视口未到内容边界(深读超屏首/末消息时 pill
+    pillChainRef.current = null;
+    // 死区退化:已无上/下一条但视口未到内容边界(深读超屏首/末消息时 pill
     // 仍可见可点,此前静默 no-op = "点了没反应")→ 退化为视口页步进,
     // 与位置针旁的超屏进度 % 指示天然配套;到真实边界后 pill 显隐自然收口。
     if (typeof scrollViewportByPage === "function") {
@@ -977,6 +1234,49 @@ const MessageMinimap = ({
       />
 
       <div
+        ref={lastReadRef}
+        data-mm-last-read
+        role="button"
+        tabIndex={0}
+        aria-label={t("chat.minimap.last_read")}
+        onClick={() => {
+          const start = latestRef.current.unreadStartIndex;
+          if (!(start >= 0)) return;
+          const from = viewFirstRef.current < 0 ? safeVisibleStart : viewFirstRef.current;
+          scrollToMessageIndex(start, Math.abs(from - start) > 8 ? "auto" : "smooth", {
+            align: "top",
+          });
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            event.currentTarget.click();
+          }
+        }}
+        style={{
+          display: "none",
+          position: "absolute",
+          right: 8 + TRACK_W + LAST_READ_GAP,
+          height: LAST_READ_LINE_H,
+          lineHeight: `${LAST_READ_LINE_H}px`,
+          fontFamily: 'var(--pupu-font-family,"Jost",sans-serif)',
+          fontSize: 10,
+          fontWeight: 600,
+          letterSpacing: ".02em",
+          whiteSpace: "nowrap",
+          color: C.lastRead,
+          textShadow:
+            "0 0 2px var(--pupu-background), 0 0 4px var(--pupu-background), 0 0 6px var(--pupu-background)",
+          cursor: "pointer",
+          outline: "none",
+          zIndex: 3,
+        }}
+      >
+        {t("chat.minimap.last_read")}
+        <span aria-hidden="true" />
+      </div>
+
+      <div
         ref={trackRef}
         data-mm-track
         tabIndex={0}
@@ -1005,6 +1305,64 @@ const MessageMinimap = ({
           outline: "none",
         }}
       >
+        {Array.from({ length: GROUP_POOL }).map((_, k) => (
+          <div
+            key={`arm-${k}`}
+            data-mm-thread-arm
+            ref={(n) => {
+              armRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              boxSizing: "border-box",
+              borderStyle: "solid",
+              borderWidth: `${THREAD_RAIL_STROKE}px 0 0 ${THREAD_RAIL_STROKE}px`,
+              borderTopLeftRadius: THREAD_RAIL_RADIUS,
+              pointerEvents: "none",
+              transition: "border-color .18s ease",
+            }}
+          />
+        ))}
+        {Array.from({ length: GROUP_POOL }).map((_, k) => (
+          <div
+            key={`rail-${k}`}
+            data-mm-thread-rail
+            ref={(n) => {
+              groupRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              boxSizing: "border-box",
+              borderStyle: "solid",
+              borderWidth: `0 0 ${THREAD_RAIL_STROKE}px ${THREAD_RAIL_STROKE}px`,
+              borderBottomLeftRadius: THREAD_RAIL_RADIUS,
+              pointerEvents: "none",
+              transition: "border-color .18s ease",
+            }}
+          />
+        ))}
+        {Array.from({ length: WAIT_DOT_POOL }).map((_, k) => (
+          <div
+            key={`wait-${k}`}
+            data-mm-wait-dot
+            ref={(n) => {
+              waitDotRefs.current[k] = n;
+            }}
+            style={{
+              display: "none",
+              position: "absolute",
+              width: WAIT_DOT,
+              height: WAIT_DOT,
+              borderRadius: 100,
+              background: C.wait,
+              boxShadow: "0 0 0 1.5px var(--pupu-background)",
+              pointerEvents: "none",
+              zIndex: 1,
+            }}
+          />
+        ))}
         {Array.from({ length: tickCount }).map((_, k) => (
           <div
             key={k}

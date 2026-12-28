@@ -500,3 +500,309 @@ describe("minimap snapshot card semantic surface binding", () => {
     expect(src).not.toMatch(/getContext\(/);
   });
 });
+
+describe("hosts other than a chat (#484 room)", () => {
+  test("远跳扩窗(safeVisibleStart 变化)期间落点回声仍等到节点挂载后闪", () => {
+    const originalRaf = window.requestAnimationFrame;
+    const originalCancelRaf = window.cancelAnimationFrame;
+    const callbacks = new Map();
+    let nextRafId = 1;
+    window.requestAnimationFrame = (callback) => {
+      const id = nextRafId++;
+      callbacks.set(id, callback);
+      return id;
+    };
+    window.cancelAnimationFrame = (id) => callbacks.delete(id);
+    const flush = () => {
+      const pending = [...callbacks.values()];
+      callbacks.clear();
+      pending.forEach((cb) => cb(performance.now()));
+    };
+    try {
+      const nodeRefs = { current: new Map() };
+      const props = baseProps({
+        messages: [msg("a", "user"), msg("b", "assistant"), msg("c", "assistant")],
+        messageNodeRefs: nodeRefs,
+        safeVisibleStart: 2,
+      });
+      const { container, rerender } = render(<MessageMinimap {...props} />);
+      const track = container.querySelector("[data-mm-track]");
+      fireEvent.keyDown(track, { key: "Home" });
+      // The host moves its window: the target mounts with a new start.
+      const target = makeMessageNode(0, 100);
+      nodeRefs.current.set(0, target);
+      rerender(<MessageMinimap {...props} safeVisibleStart={0} />);
+      act(() => flush());
+      expect(target.classList.contains("pupu-mm-flash")).toBe(true);
+    } finally {
+      window.requestAnimationFrame = originalRaf;
+      window.cancelAnimationFrame = originalCancelRaf;
+    }
+  });
+
+  test("a row can name its flash target; the snapshot names the author as text", () => {
+    const nodeRefs = { current: new Map() };
+    const row = makeMessageNode(0, 100);
+    const gutter = document.createElement("div");
+    gutter.setAttribute("data-mm-flash-side", "gutter");
+    row.appendChild(gutter);
+    nodeRefs.current.set(1, row);
+    const props = baseProps({
+      messages: [msg("a", "user"), { ...msg("b", "assistant"), author: "<b>Codex</b>" }],
+      messageNodeRefs: nodeRefs,
+    });
+    const { container } = render(<MessageMinimap {...props} />);
+    const track = container.querySelector("[data-mm-track]");
+    fireEvent.keyDown(track, { key: "End" });
+    expect(gutter.classList.contains("pupu-mm-flash")).toBe(true);
+    expect(row.classList.contains("pupu-mm-flash")).toBe(false);
+    // y 5 is the second tick's slot with two messages and no layout.
+    fireEvent.pointerMove(track, { clientY: 5 });
+    const author = container.querySelector("[data-mm-snap-author]");
+    expect(author.textContent).toBe("<b>Codex</b>");
+    expect(author.children).toHaveLength(0);
+  });
+});
+
+describe("last read mark (#597)", () => {
+  const list = [
+    msg("a", "user"),
+    msg("b", "assistant"),
+    msg("c", "user"),
+    msg("d", "assistant"),
+  ];
+  // four messages, 20px apart: tops 0 / 320 / 640 / 960
+  const nodes = () =>
+    new Map(list.map((_, i) => [i, makeMessageNode(i * 320, 300)]));
+  const scrollTo = async (props, top) => {
+    props.messagesRef.current.scrollTop = top;
+    await act(async () => {
+      props.messagesRef.current.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+  };
+
+  test("the unread part's ticks are marked and its start gets a line of text", () => {
+    const { container } = render(
+      <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 1, unreadEndIndex: 3 })} />,
+    );
+    const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
+    expect(ticks.map((tk) => tk.hasAttribute("data-mm-unread"))).toEqual([false, true, true, true]);
+    const label = container.querySelector("[data-mm-last-read]");
+    expect(label.style.display).toBe("");
+    expect(label.textContent).toBe("Last read");
+    expect(label.querySelector("svg, path")).toBeNull();
+    // out of view, an unread tick is tinted with the highlight colour, not dim
+    expect(ticks[1].style.background).not.toBe(ticks[0].style.background);
+  });
+
+  test("the text sits on the line between the last read tick and the first unread one", () => {
+    const { container } = render(
+      <MessageMinimap {...baseProps({ messages: list, unreadStartIndex: 2, unreadEndIndex: 3 })} />,
+    );
+    const ticks = Array.from(container.querySelectorAll("[data-mm-tick]"));
+    const label = container.querySelector("[data-mm-last-read]");
+    const mid = (el) => parseFloat(el.style.top) + parseFloat(el.style.height) / 2;
+    const labelMid = parseFloat(label.style.top) + 6 - 74; // INSET_BASE: the track's top in the stack
+    expect(labelMid).toBeGreaterThan(mid(ticks[1]));
+    expect(labelMid).toBeLessThan(mid(ticks[2]));
+  });
+
+  test("no unread part: no marks, no text", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: list })} />);
+    expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("none");
+  });
+
+  test("scrolling below the line takes the mark away, and scrolling back does not bring it", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 2,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 628; // landed: the first unread on the line
+    const { container } = render(<MessageMinimap {...props} />);
+    const label = () => container.querySelector("[data-mm-last-read]");
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 660); // a little further: still on the line
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 760); // below it
+    expect(label().style.display).toBe("none");
+    expect(container.querySelectorAll("[data-mm-unread]")).toHaveLength(0);
+    await scrollTo(props, 0);
+    expect(label().style.display).toBe("none");
+  });
+
+  test("a view that starts below the line (an opening still at the bottom) does not take it away", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 1,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 1000;
+    const { container } = render(<MessageMinimap {...props} />);
+    const label = () => container.querySelector("[data-mm-last-read]");
+    await scrollTo(props, 1100);
+    expect(label().style.display).toBe("");
+    await scrollTo(props, 300); // the landing: now it counts
+    await scrollTo(props, 600);
+    expect(label().style.display).toBe("none");
+  });
+
+  test("a new unread part brings the mark back", async () => {
+    const props = baseProps({
+      messages: list,
+      messageNodeRefs: { current: nodes() },
+      unreadStartIndex: 1,
+      unreadEndIndex: 3,
+    });
+    props.messagesRef.current.scrollTop = 300;
+    const { container, rerender } = render(<MessageMinimap {...props} />);
+    await scrollTo(props, 700);
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("none");
+    rerender(<MessageMinimap {...props} unreadStartIndex={3} />);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    });
+    expect(container.querySelector("[data-mm-last-read]").style.display).toBe("");
+  });
+
+  test("clicking the text goes back to the first unread message", () => {
+    const props = baseProps({ messages: list, unreadStartIndex: 2, unreadEndIndex: 3 });
+    const { container } = render(<MessageMinimap {...props} />);
+    fireEvent.click(container.querySelector("[data-mm-last-read]"));
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(2, "smooth", { align: "top" });
+  });
+});
+
+describe("PREV / NEXT pill 的落点", () => {
+  // 四条消息,列间距 20:顶 28/248/868/1188
+  const layout = () => {
+    const nodeRefs = { current: new Map() };
+    nodeRefs.current.set(0, makeMessageNode(28, 200));
+    nodeRefs.current.set(1, makeMessageNode(248, 600));
+    nodeRefs.current.set(2, makeMessageNode(868, 300));
+    nodeRefs.current.set(3, makeMessageNode(1188, 300));
+    return nodeRefs;
+  };
+  const four = () => [
+    msg("a", "user"),
+    msg("b", "assistant"),
+    msg("c", "user"),
+    msg("d", "assistant"),
+  ];
+  const setup = (scrollTop) => {
+    const props = baseProps({
+      messages: four(),
+      messageNodeRefs: layout(),
+      scrollViewportByPage: jest.fn(),
+    });
+    props.messagesRef.current.scrollTop = scrollTop;
+    const { container } = render(<MessageMinimap {...props} />);
+    const pills = container.querySelectorAll("[data-mm-pill]");
+    return { props, prev: pills[1], next: pills[2] };
+  };
+
+  test("视口顶只露上一条的尾巴时,PREV 回到紧邻的上一条,不跳过它", () => {
+    // 第 1 条只剩底部 20px 露在视口顶,读者正在看第 2 条
+    const { props, prev } = setup(828);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("读到一条长消息中间时,PREV 回到这条的开头", () => {
+    const { props, prev } = setup(500);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("停在某条的落位处时,PREV / NEXT 各走一条", () => {
+    // 第 2 条的标准落位:offsetTop - 12
+    const { props, prev, next } = setup(856);
+    fireEvent.click(prev);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(3, "smooth");
+  });
+
+  test("在顶部时 NEXT 去第 2 条,不原地对齐第 1 条", () => {
+    const { props, next } = setup(0);
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(1, "smooth");
+  });
+
+  test("平滑滚动途中连点 NEXT 会继续前进,不重复同一目标", () => {
+    const { props, next } = setup(856 - 620); // 第 1 条落位处
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(2, "smooth");
+    // 动画刚走一小段,视口仍停在第 1 条里
+    props.messagesRef.current.scrollTop = 300;
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).toHaveBeenLastCalledWith(3, "smooth");
+  });
+
+  test("最后一条超屏、下面没有消息时,NEXT 退化为翻页", () => {
+    const { props, next } = setup(1300);
+    fireEvent.click(next);
+    expect(props.scrollToMessageIndex).not.toHaveBeenCalled();
+    expect(props.scrollViewportByPage).toHaveBeenCalledWith(1);
+  });
+});
+
+describe("Chat Rooms threads open in place (#484)", () => {
+  const room = () => [
+    msg("root", "assistant"),
+    { ...msg("r1", "assistant"), thread: true },
+    { ...msg("r2", "assistant"), thread: true },
+    { ...msg("r3", "user"), thread: true, wait: true },
+    { ...msg("after", "assistant"), wait: true },
+  ];
+  const nodes = (n) => new Map(Array.from({ length: n }, (_, i) => [i, makeMessageNode(i * 100, 80)]));
+
+  test("an open thread's replies are shorter ticks on the same edge, with one rail from the root", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) } })} />);
+    const ticks = container.querySelectorAll("[data-mm-tick]");
+    // Same edge, same weight: no set-in, no thinner line.
+    for (const i of [1, 2, 3]) {
+      expect(ticks[i].style.right).toBe("0px");
+      expect(ticks[i].style.height).toBe(ticks[0].style.height);
+      expect(parseFloat(ticks[i].style.width)).toBeLessThanOrEqual(18 * 0.6);
+    }
+    const rails = [...container.querySelectorAll("[data-mm-thread-rail]")].filter((n) => n.style.display !== "none");
+    expect(rails).toHaveLength(1);
+    // From the root's line down to the last reply's, bending into it.
+    const cy = (tk) => parseFloat(tk.style.top) + parseFloat(tk.style.height) / 2;
+    const rail = rails[0];
+    expect(parseFloat(rail.style.top)).toBeGreaterThan(cy(ticks[0]));
+    expect(parseFloat(rail.style.top)).toBeLessThan(cy(ticks[1]));
+    expect(parseFloat(rail.style.top) + parseFloat(rail.style.height)).toBeCloseTo(cy(ticks[3]) + 0.75, 1);
+    expect(rail.style.borderBottomLeftRadius).toBe("4px");
+    expect(parseFloat(rail.style.right)).toBeCloseTo(parseFloat(ticks[3].style.width) - 0.5, 1);
+    // The rail stays put when the ticks grow under a hover.
+    const x = parseFloat(rail.style.right) + parseFloat(rail.style.width);
+    expect(x).toBeCloseTo(18 * 0.6 + 3.5 + 1.5, 1);
+    // A root whose tick does not reach the rail reaches it with an arm.
+    const arms = [...container.querySelectorAll("[data-mm-thread-arm]")].filter((n) => n.style.display !== "none");
+    const rootReaches = parseFloat(ticks[0].style.width) >= 18 * 0.6 + 3.5 + 1.5;
+    expect(arms).toHaveLength(rootReaches ? 0 : 1);
+  });
+
+  test("what waits on the owner: an amber tick in a card, an amber dot outside one", () => {
+    const { container } = render(<MessageMinimap {...baseProps({ messages: room(), messageNodeRefs: { current: nodes(5) }, isDark: false })} />);
+    const ticks = container.querySelectorAll("[data-mm-tick]");
+    const amber = container.querySelector("[data-mm-wait-dot]").style.background;
+    expect(ticks[3].style.background).toBe(amber);
+    expect(ticks[1].style.background).not.toBe(amber);
+    const dots = [...container.querySelectorAll("[data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
+    // One dot: the room message after the thread, not the reply in the card.
+    expect(dots).toHaveLength(1);
+  });
+
+  test("a chat's messages have neither rails nor dots", () => {
+    const { container } = render(<MessageMinimap {...baseProps()} />);
+    const shown = [...container.querySelectorAll("[data-mm-thread-rail], [data-mm-thread-arm], [data-mm-wait-dot]")].filter((n) => n.style.display !== "none");
+    expect(shown).toHaveLength(0);
+  });
+});

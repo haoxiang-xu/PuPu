@@ -1,9 +1,10 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { DETAIL_HANDLE_ACTIVE_HEIGHT, DETAIL_INSET, DETAIL_RADIUS, DetailChromeContext, FloatingDetailShell } from "./canvas_chrome";
 import { NavigationContext } from "../../../../CONTAINERs/config/context";
 import PanelHeader from "./detail_panel/panel_header";
+import { HOVER_ACTIVATE_DELAY_MS } from "./panel_resize_handle";
 
 if (!global.ResizeObserver) global.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 
@@ -50,6 +51,32 @@ test("switching to Chat hides the docked inspector and its popover without losin
     expect(panel).not.toBeInTheDocument();
     expect(popover).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Draft field" })).toBeNull();
+
+    rerender(<Builder mode="agents" />);
+    expect(screen.getByRole("textbox", { name: "Draft field" })).toHaveValue("unsaved draft");
+  } finally {
+    slot.remove();
+  }
+});
+
+test.each(["teams", "store"])("switching to %s also removes the docked inspector and its popover", (mode) => {
+  const slot = document.createElement("div");
+  document.body.appendChild(slot);
+  try {
+    function Builder({ mode: current }) {
+      const [draft, setDraft] = useState("");
+      return shell(true, slot, undefined, current, <>
+        <input aria-label="Draft field" value={draft} onChange={(event) => setDraft(event.target.value)} />
+        {createPortal(<div data-testid="inspector-popover">Picker</div>, document.body)}
+      </>);
+    }
+    const { rerender } = render(<Builder mode="agents" />);
+    fireEvent.change(screen.getByRole("textbox", { name: "Draft field" }), { target: { value: "unsaved draft" } });
+    expect(screen.getByTestId("inspector-popover")).toBeVisible();
+
+    rerender(<Builder mode={mode} />);
+    expect(screen.queryByTestId("detail-shell")).toBeNull();
+    expect(screen.queryByTestId("inspector-popover")).toBeNull();
 
     rerender(<Builder mode="agents" />);
     expect(screen.getByRole("textbox", { name: "Draft field" })).toHaveValue("unsaved draft");
@@ -342,7 +369,12 @@ test("the docked grab bar, hovered, runs nearly the panel's height but stays cle
   render(shell(true, slot));
   /* the 14px corner plus 10px clear at each end */
   expect(DETAIL_HANDLE_ACTIVE_HEIGHT).toBe("calc(100% - 48px)");
+  jest.useFakeTimers();
   fireEvent.mouseEnter(screen.getByTestId("detail-handle"));
+  act(() => {
+    jest.advanceTimersByTime(HOVER_ACTIVATE_DELAY_MS);
+  });
   expect(screen.getByTestId("detail-pill").style.height).toBe("calc(100% - 48px)");
+  jest.useRealTimers();
   slot.remove();
 });

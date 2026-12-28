@@ -487,8 +487,10 @@ export function FloatingDetailShell({
   const { agentsDetailSlot: dockSlot, appMode } = useContext(NavigationContext) || {};
   if (dockSlot) {
     // Popovers can portal outside the detail host, so remove the inspector
-    // while Chat is active. The Builder keeps the document and selection.
-    if (appMode === "chat") return null;
+    // whenever another surface (Chat, Chat Rooms, Store) is in front: hidden
+    // is not enough, a field that takes focus again reopens its picker over
+    // that surface. The Builder keeps the document and selection.
+    if (appMode !== "agents") return null;
     return createPortal(
       <DockedDetailPanel
         isDark={isDark}
@@ -538,7 +540,7 @@ function DockedDetailPanel({
   const { t } = useTranslation();
   const platform = usePresentationPlatform();
   const liveWidth = `var(${DETAIL_WIDTH_VAR}, ${width}px)`;
-  const sidebarFallback = isDark ? "#151515" : "rgb(245, 245, 245)";
+  const sidebarFallback = isDark ? "#252527" : "#ebebee";
   const backgroundColor = resizing
     ? `var(--pupu-sidebar, ${sidebarFallback})`
     : `var(--pupu-sidebar-glass, ${sidebarFallback})`;

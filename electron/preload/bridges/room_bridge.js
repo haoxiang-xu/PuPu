@@ -50,14 +50,28 @@ const createRoomBridge = (ipcRenderer) => {
     revokeInvite: (room_id, invite_id) =>
       call(R.REVOKE_INVITE, { room_id, invite_id }),
     postMessage: (room_id, message) => call(R.POST_MESSAGE, { room_id, message }),
+    uploadFile: (room_id, { name, mime, bytes } = {}) =>
+      call(R.UPLOAD_FILE, {
+        room_id,
+        file: { name, bytes, ...(mime ? { mime } : {}) },
+      }),
+    discardFile: (room_id, file_id) => call(R.DISCARD_FILE, { room_id, file_id }),
     readEvents: (room_id, { after, limit } = {}) =>
       call(R.READ_EVENTS, {
         room_id,
         ...(after === undefined ? {} : { after }),
         ...(limit === undefined ? {} : { limit }),
       }),
+    searchMessages: (query, { limit } = {}) =>
+      call(R.SEARCH_MESSAGES, { query, ...(limit === undefined ? {} : { limit }) }),
+    setRoomRead: (room_id, read) => call(R.SET_ROOM_READ, { room_id, read }),
     react: (room_id, { seq, emoji, on = true } = {}) =>
       call(R.REACT, { room_id, reaction: { seq, emoji, on } }),
+    // #647: the owner's vote on a poll ([] takes it back), and closing one.
+    vote: (room_id, { seq, choices } = {}) => call(R.VOTE, { room_id, vote: { seq, choices } }),
+    closePoll: (room_id, seq) => call(R.CLOSE_POLL, { room_id, seq }),
+    // #484: the owner names thread `seq` (its root).
+    renameThread: (room_id, { seq, title } = {}) => call(R.RENAME_THREAD, { room_id, thread: { seq, title } }),
     listTyping: (room_id) => call(R.LIST_TYPING, { room_id }),
     getBridgeStatus: () => call(R.GET_BRIDGE_STATUS),
     setBridgeEnabled: (enabled) => call(R.SET_BRIDGE_ENABLED, { enabled }),
@@ -67,6 +81,14 @@ const createRoomBridge = (ipcRenderer) => {
     revokeAgent: (agent_id) => call(R.REVOKE_AGENT, { agent_id }),
     mergeAgents: (keep_agent_id, drop_agent_id) =>
       call(R.MERGE_AGENTS, { keep_agent_id, drop_agent_id }),
+    getAgentFocus: (agent_id) => call(R.GET_AGENT_FOCUS, { agent_id }),
+    runAgentFocus: (agent_id, sha256, { approve } = {}) =>
+      call(R.RUN_AGENT_FOCUS, {
+        agent_id,
+        sha256,
+        ...(approve === undefined ? {} : { approve }),
+      }),
+    reopenAgentSession: (room_id, seq) => call(R.REOPEN_AGENT_SESSION, { room_id, seq }),
   };
 };
 

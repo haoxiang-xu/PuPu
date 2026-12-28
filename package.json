@@ -30,6 +30,7 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.18.5",
+    "sherpa-onnx-node": "2.0.4",
     "tar": "8.1.2",
     "three": "^0.183.0",
     "vanilla-tilt": "^1.8.1",
@@ -126,6 +127,10 @@
   },
   "build": {
     "appId": "com.red.pupu",
+    "asarUnpack": [
+      "node_modules/sherpa-onnx-node/**",
+      "node_modules/sherpa-onnx-*/**"
+    ],
     "productName": "PuPu",
     "afterPack": "./scripts/verify-packaged-mcp-runtime.cjs",
     "directories": {
@@ -170,6 +175,11 @@
       ],
       "forceCodeSigning": false,
       "icon": "public/icon.icns",
+      "entitlements": "electron/build_resources/entitlements.mac.plist",
+      "entitlementsInherit": "electron/build_resources/entitlements.mac.plist",
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "PuPu uses the microphone for voice input. Audio is transcribed on this computer."
+      },
       "artifactName": "${productName}-${version}-macos-${arch}.${ext}"
     },
     "win": {

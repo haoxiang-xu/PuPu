@@ -239,6 +239,7 @@ const Code = ({
         backgroundColor: bgColor,
         border: "1px solid var(--pupu-card-border, transparent)",
         borderRadius,
+        boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
         margin: 0,
         ...style,
         ...(resolvedHeight ? { height: resolvedHeight } : {}),

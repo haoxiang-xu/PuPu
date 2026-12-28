@@ -17,6 +17,8 @@ import {
   sanitizeAttachment,
   sanitizeAgentOrchestration,
   sanitizeChatSession,
+  sanitizeChatUnread,
+  MAX_CHAT_UNREAD_COUNT,
   sanitizeSelectedSkeletonAgentId,
   sanitizeCharacterAvatar,
   sanitizeCharacterId,
@@ -53,6 +55,7 @@ import {
 } from "./chat_storage_tree";
 import { normalizeStore } from "./chat_storage_migrate";
 import { createChatStorageBackend } from "./chat_storage_backend";
+import { recordChatOpenLanding } from "../chat_open_landing";
 
 const storageBackend = createChatStorageBackend();
 const hasIpcBackend = () =>
@@ -1027,13 +1030,24 @@ const updateActiveAndSelectedFromChatId = (store, chatId) => {
 
   // 激活前同步预载新 chat 的消息(非激活时是 [] 占位)。
   ensureChatMessagesLoadedInStore(store, chatId);
+  const previousActiveChatId = store.activeChatId;
   store.activeChatId = chatId;
   let metaChanged = false;
-  if (store.chatsById[chatId].hasUnreadGeneratedReply) {
+  const unread = sanitizeChatUnread(store.chatsById[chatId]);
+  /* #597: the chat that is opening tells its message list where to land
+     (the first unread message, or the last one) before the count is
+     cleared. Re-selecting the open chat with nothing unread leaves the
+     landing that is already there alone. */
+  if (previousActiveChatId !== chatId || unread.unreadCount > 0) {
+    recordChatOpenLanding(chatId, unread);
+  }
+  if (unread.hasUnreadGeneratedReply) {
     // COW:被激活的 chat 与上一世代共享 —— 翻未读标志前必须先私有化克隆
     // (metaChanged=true 会被调用方并进 dirty.chatMeta,持久化闭环不变)。
     const activatedChat = claimChatForWrite(store, chatId);
     activatedChat.hasUnreadGeneratedReply = false;
+    activatedChat.unreadCount = 0;
+    activatedChat.unreadFromMessageId = null;
     activatedChat.updatedAt = now();
     metaChanged = true;
   }
@@ -2191,6 +2205,9 @@ export const markChatStarted = (chatId, options = {}) => {
   return true;
 };
 
+/* Marks a chat read (false) or unread (true). Unread keeps a count that is
+   already there and otherwise counts one, with no start message: the
+   landing then picks the last reply (#597 "Mark as unread"). */
 export const setChatGeneratedUnread = (
   chatId,
   hasUnread = true,
@@ -2198,11 +2215,48 @@ export const setChatGeneratedUnread = (
 ) => {
   return updateChatSessionById(
     chatId,
-    (chat) => ({
-      ...chat,
-      hasUnreadGeneratedReply: hasUnread === true,
-      updatedAt: now(),
-    }),
+    (chat) => {
+      const current = sanitizeChatUnread(chat);
+      const unreadCount =
+        hasUnread === true ? Math.max(1, current.unreadCount) : 0;
+      return {
+        ...chat,
+        hasUnreadGeneratedReply: unreadCount > 0,
+        unreadCount,
+        unreadFromMessageId:
+          unreadCount > 0 ? current.unreadFromMessageId : null,
+        updatedAt: now(),
+      };
+    },
+    { ...options, type: "chat_update_generated_unread" },
+  );
+};
+
+/* #597: one more reply finished while the chat was not open. The first one
+   since the chat was last read is where the unread part starts. */
+export const addChatUnreadReply = (chatId, { messageId } = {}, options = {}) => {
+  return updateChatSessionById(
+    chatId,
+    (chat) => {
+      const current = sanitizeChatUnread(chat);
+      const unreadCount = Math.min(
+        current.unreadCount + 1,
+        MAX_CHAT_UNREAD_COUNT,
+      );
+      const startId =
+        current.unreadCount > 0
+          ? current.unreadFromMessageId
+          : typeof messageId === "string" && messageId.trim()
+            ? messageId.trim()
+            : null;
+      return {
+        ...chat,
+        hasUnreadGeneratedReply: true,
+        unreadCount,
+        unreadFromMessageId: startId,
+        updatedAt: now(),
+      };
+    },
     { ...options, type: "chat_update_generated_unread" },
   );
 };

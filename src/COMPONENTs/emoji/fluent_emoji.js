@@ -17,6 +17,8 @@ export const FLUENT_EMOJI = INDEX.items.map(([key, glyph, name, group, words]) =
 
 const BY_KEY = new Map(FLUENT_EMOJI.map((e) => [e.key, e]));
 
+export const fluentEmojiByKey = (key) => BY_KEY.get(key) || null;
+
 /* Code points in hex joined by "-", without the emoji variation selector
    (FE0F): typed text carries it inconsistently, the files never do. */
 export const emojiKey = (glyph) =>

@@ -84,7 +84,14 @@ describe("窗口与定位(节距恒定)", () => {
   test("hiddenCounts 与 capCount", () => {
     expect(hiddenCounts({ winBase: 77, count: 200, usable })).toEqual({ above: 77, below: 73 });
     expect(capCount(999)).toBe("999");
-    expect(capCount(1000)).toBe("999+");
+    expect(capCount(1000)).toBe("1k");
+    expect(capCount(1234)).toBe("1.2k");
+    expect(capCount(1999)).toBe("1.9k");
+    expect(capCount(12345)).toBe("12.3k");
+    expect(capCount(999950)).toBe("999.9k");
+    expect(capCount(1000000)).toBe("1m");
+    expect(capCount(1250000)).toBe("1.2m");
+    expect(capCount(2500000000)).toBe("2.5b");
   });
 });
 

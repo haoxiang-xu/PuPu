@@ -63,6 +63,10 @@ jest.mock("electron", () => ({
   nativeTheme: {},
   safeStorage: {},
   nativeImage: { createFromPath: () => ({ isEmpty: () => true }) },
+  // Voice input forks its worker lazily; startup must never touch these.
+  utilityProcess: { fork: () => { throw new Error("unexpected voice worker fork"); } },
+  net: { fetch: () => { throw new Error("unexpected network fetch"); } },
+  systemPreferences: {},
 }));
 
 jest.mock("../../main/window/main_window", () => ({

@@ -945,7 +945,11 @@ export const sanitizeChatSession = (chat, fallbackId) => {
     draft,
     messages,
     isTransientNewChat: chat?.isTransientNewChat === true,
-    hasUnreadGeneratedReply: chat?.hasUnreadGeneratedReply === true,
+    /* #597: how many replies finished while the chat was not open, and the
+       message the unread part starts at (null when unknown: the landing then
+       counts back from the end). hasUnreadGeneratedReply is kept as the
+       legacy mirror (count > 0) so older readers still see a flag. */
+    ...sanitizeChatUnread(chat),
     // Meta flag maintained by setChatMessages (v3: the tree reads this instead
     // of scanning messages, which are lazy placeholders for non-active chats).
     isGenerating: chat?.isGenerating === true,
@@ -992,6 +996,36 @@ export const sanitizeChatSession = (chat, fallbackId) => {
   }
 
   return cleaned;
+};
+
+/* #597 unread state. A count of replies that finished while the chat was
+   not open, capped so a runaway loop can't grow it without bound. An
+   explicit `hasUnreadGeneratedReply: false` wins (every writer sets both, so
+   false always means read); a legacy payload with only the flag reads as one
+   unread reply. */
+export const MAX_CHAT_UNREAD_COUNT = 999;
+export const sanitizeChatUnread = (chat) => {
+  const rawCount =
+    typeof chat?.unreadCount === "number" ? chat.unreadCount : NaN;
+  let unreadCount = 0;
+  if (chat?.hasUnreadGeneratedReply === false) {
+    unreadCount = 0;
+  } else if (Number.isInteger(rawCount) && rawCount > 0) {
+    unreadCount = Math.min(rawCount, MAX_CHAT_UNREAD_COUNT);
+  } else if (chat?.hasUnreadGeneratedReply === true) {
+    unreadCount = 1;
+  }
+  const fromId =
+    unreadCount > 0 &&
+    typeof chat?.unreadFromMessageId === "string" &&
+    chat.unreadFromMessageId.trim()
+      ? trimText(chat.unreadFromMessageId.trim(), 200)
+      : null;
+  return {
+    hasUnreadGeneratedReply: unreadCount > 0,
+    unreadCount,
+    unreadFromMessageId: fromId,
+  };
 };
 
 export const createChatSession = (overrides = {}) => {

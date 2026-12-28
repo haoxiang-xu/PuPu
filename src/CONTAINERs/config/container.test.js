@@ -25,7 +25,9 @@ jest.mock("../../BUILTIN_COMPONENTs/mini_react/mini_use", () => {
 jest.mock("../../BUILTIN_COMPONENTs/class/scrollable", () => () => null);
 jest.mock("../../BUILTIN_COMPONENTs/electron/title_bar", () => () => null);
 jest.mock("../../COMPONENTs/side-menu/side_menu", () => () => null);
-jest.mock("../../COMPONENTs/init-setup/init_setup_modal", () => () => null);
+jest.mock("../../COMPONENTs/init-setup/init_setup_modal", () => ({ open }) =>
+  open ? <div data-testid="init-setup-modal" /> : null,
+);
 jest.mock("../../COMPONENTs/init-setup/init_setup_storage", () => ({
   isSetupComplete: () => true,
 }));
@@ -283,7 +285,7 @@ describe("ConfigContainer side menu persistence", () => {
 
     await waitFor(() => {
       expect(screen.getByTestId("highlight-color")).toHaveTextContent(
-        "#65c466",
+        "#383e92",
       );
     });
   });
@@ -335,8 +337,8 @@ describe("ConfigContainer semantic palette", () => {
       </ConfigContainer>,
     );
     await waitFor(() => {
-      expect(screen.getByTestId("sem-accent")).toHaveTextContent("#65c466");
-      expect(screen.getByTestId("sem-bg")).toHaveTextContent("#ffffff");
+      expect(screen.getByTestId("sem-accent")).toHaveTextContent("#383e92");
+      expect(screen.getByTestId("sem-bg")).toHaveTextContent("#f2f3f6");
     });
     expect(screen.getByTestId("sem-keys")).toHaveTextContent(
       SEMANTIC_KEYS.join(","),
@@ -372,7 +374,7 @@ describe("ConfigContainer semantic palette", () => {
     await waitFor(() => {
       expect(
         document.documentElement.style.getPropertyValue("--pupu-accent"),
-      ).toBe("#65c466");
+      ).toBe("#383e92");
     });
   });
 
@@ -455,10 +457,10 @@ describe("ConfigContainer boot-loading-gate integration", () => {
     });
     const cached = JSON.parse(window.localStorage.getItem("pupu_boot_palette"));
     expect(cached).toEqual({
-      background: "#ffffff",
-      text: "#222222",
-      textMuted: "#8c8c8c",
-      accent: "#65c466",
+      background: "#f2f3f6",
+      text: "#12131a",
+      textMuted: "#525564",
+      accent: "#383e92",
     });
   });
 
@@ -584,3 +586,54 @@ describe("ConfigContainer platform presentation (#256)", () => {
     expect(presentSpy).toHaveBeenLastCalledWith(null);
   });
 });
+
+/* ── #484: Settings > Developer > Initial state shows the first-launch setup ── */
+describe("ConfigContainer initial state preview (#484)", () => {
+  const { writeInitialStatePreview } = require("../../COMPONENTs/settings/dev/storage");
+  const { resetSettingsRepositoryForTests } = require("../../SERVICEs/settings_repository");
+  const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetSettingsRepositoryForTests();
+    process.env.NODE_ENV = "development";
+    window.runtime = { isElectron: true, platform: "darwin" };
+  });
+  afterEach(() => {
+    process.env.NODE_ENV = ORIGINAL_NODE_ENV;
+    delete window.runtime;
+  });
+  const renderShell = () =>
+    render(
+      <ConfigContainer>
+        <div />
+      </ConfigContainer>,
+    );
+
+  test("with setup done, the setup stays closed until its switch is turned on, then opens at once", async () => {
+    renderShell();
+    await waitFor(() => expect(screen.queryByTestId("init-setup-modal")).toBeNull());
+    act(() => {
+      writeInitialStatePreview("teams", true);
+    });
+    expect(screen.queryByTestId("init-setup-modal")).toBeNull();
+    act(() => {
+      writeInitialStatePreview("setup", true);
+    });
+    expect(await screen.findByTestId("init-setup-modal")).toBeInTheDocument();
+  });
+
+  test("while the switch is on, the setup shows at launch", async () => {
+    writeInitialStatePreview("setup", true);
+    renderShell();
+    expect(await screen.findByTestId("init-setup-modal")).toBeInTheDocument();
+  });
+
+  test("outside development the stored switch does nothing", async () => {
+    writeInitialStatePreview("setup", true);
+    process.env.NODE_ENV = "test";
+    renderShell();
+    await act(async () => {});
+    expect(screen.queryByTestId("init-setup-modal")).toBeNull();
+  });
+});
+

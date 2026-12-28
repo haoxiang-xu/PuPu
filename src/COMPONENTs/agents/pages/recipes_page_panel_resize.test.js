@@ -2,6 +2,7 @@ import React from "react";
 import { render, fireEvent, act, waitFor, screen } from "@testing-library/react";
 import RecipesPage from "./recipes_page";
 import { FlowEditor } from "../../../BUILTIN_COMPONENTs/flow_editor";
+import { HOVER_ACTIVATE_DELAY_MS } from "./recipes_page/panel_resize_handle";
 import {
   RECIPE_PANEL_LIMITS,
   panelMaxWidth,
@@ -191,10 +192,11 @@ describe("RecipesPage resize indicator placement", () => {
     expect(listHandle.style.left).toBe("248px");
   });
 
-  test("the indicator is a pill: neutral at rest, blue on hover", async () => {
+  test("the indicator is a pill: neutral at rest, blue after a hover rests", async () => {
     await mount("start");
     const handle = screen.getByTestId("recipe-list-resize-handle");
     const pill = screen.getByTestId("recipe-list-resize-pill");
+    jest.useFakeTimers();
     expect(pill.style.borderRadius).toBe("999px");
     expect(parseInt(pill.style.height, 10)).toBeGreaterThan(
       parseInt(pill.style.width, 10),
@@ -203,10 +205,15 @@ describe("RecipesPage resize indicator placement", () => {
     expect(pill.style.backgroundColor).toBe("rgba(0, 0, 0, 0.1)");
 
     fireEvent.mouseEnter(handle);
+    expect(pill.style.backgroundColor).toBe("rgba(0, 0, 0, 0.1)");
+    act(() => {
+      jest.advanceTimersByTime(HOVER_ACTIVATE_DELAY_MS);
+    });
     expect(pill.style.backgroundColor).toBe("rgb(74, 91, 216)");
 
     fireEvent.mouseLeave(handle);
     expect(pill.style.backgroundColor).toBe("rgba(0, 0, 0, 0.1)");
+    jest.useRealTimers();
   });
 
   test("at rest the pill takes a faint light tint on the dark theme", async () => {
@@ -228,17 +235,22 @@ describe("RecipesPage resize indicator placement", () => {
 });
 
 describe("RecipesPage resize pill hover", () => {
-  test("hovering stretches the pill to nearly the full panel height", async () => {
+  test("a resting hover stretches the pill to nearly the full panel height", async () => {
     await mount("start");
     const handle = screen.getByTestId("recipe-list-resize-handle");
     const pill = screen.getByTestId("recipe-list-resize-pill");
+    jest.useFakeTimers();
     expect(pill.style.height).toBe("36px");
 
     fireEvent.mouseEnter(handle);
+    act(() => {
+      jest.advanceTimersByTime(HOVER_ACTIVATE_DELAY_MS);
+    });
     expect(pill.style.height).toBe("calc(100% - 16px)");
 
     fireEvent.mouseLeave(handle);
     expect(pill.style.height).toBe("36px");
+    jest.useRealTimers();
   });
 });
 

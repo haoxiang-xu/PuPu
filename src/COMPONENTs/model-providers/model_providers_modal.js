@@ -8,7 +8,7 @@ import ArcSpinner from "../../BUILTIN_COMPONENTs/spinner/arc_spinner";
 /**
  * ModelProvidersModal — the Model Providers page (#204).
  *
- * A sibling of ToolkitModal / WorkspaceModal: opened from the side menu's top
+ * A sibling of WorkspaceModal: opened from the side menu's top
  * group, a BUILTIN Modal layered over the still-mounted chat. Same square
  * frame as the Settings modal — 600 × 600, capped at 80vh (project owner,
  * after trying the wider Agent Builder frame) — with a provider rail beside

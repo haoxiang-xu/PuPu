@@ -1,4 +1,5 @@
 export {
+  addChatUnreadReply,
   bootstrapChatsStore,
   cleanupTransientNewChatOnPageLeave,
   createChatInSelectedContext,

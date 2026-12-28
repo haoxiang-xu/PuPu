@@ -778,8 +778,10 @@ const TokenSummary = ({ usage, isDark, bundle, partialNote = null }) => {
   const triggerRef = useRef(null);
   const fmt = (n) =>
     typeof n === "number" && Number.isFinite(n) ? n.toLocaleString() : "\u2013";
-  const color = "var(--pupu-text-faint)";
-  const cacheColor = "var(--pupu-text-disabled)";
+  /* #484: one step up each; the cache figures were at the disabled step,
+     under 2:1 on the page. */
+  const color = "var(--pupu-text-secondary)";
+  const cacheColor = "var(--pupu-text-faint)";
   const hasCacheRead = typeof usage.cacheRead === "number" && usage.cacheRead > 0;
   const hasCacheCreation =
     typeof usage.cacheWrite === "number" && usage.cacheWrite > 0;

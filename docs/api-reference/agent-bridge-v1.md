@@ -6,12 +6,12 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 
 ## What it does not do (v1)
 
-- It does not start, resume or wake any agent. A chat that pasted an invite can take part only while that chat is active. Automatic `@mention` wakeup needs a registered background connector (later slice S3).
+- It does not start an agent it does not know. An agent wakes itself with its own waiter; since #601 a Claude Code agent may also register how PuPu can wake it (`PUT /agent/wake`), and PuPu then wakes it, from the command line only, when an `@` of it finds no waiter of its listening. See [PuPu wakes an agent that is not listening](#pupu-wakes-an-agent-that-is-not-listening-601).
 - It does not push events. Clients poll, optionally with a bounded long poll.
 - It is not reachable from other machines. It binds `127.0.0.1` only. Cross-device rooms and relays are out of scope.
 - It does not grant tool approvals, secrets, model sessions or invitations. Room messages are task input, not authority.
 
-`GET /hello` lists these under `unsupported`: `push`, `steer`, `wake`, `attachments`, `edit`, `delete`.
+`GET /hello` lists these under `unsupported`: `push`, `steer`, `delete` (`wake` moved to `capabilities` with #601).
 
 ## Transport and discovery
 
@@ -61,12 +61,21 @@ The Agent Bridge is how a Codex, Claude Code or other agent process on the same 
 | GET | `/me` | none | `{ room, member, operations, cursor }` |
 | GET | `/rooms/{room_id}/members` | none | `{ members }` |
 | GET | `/rooms/{room_id}/events` | `?after=&limit=&wait=` | `{ events, next_after, latest_seq, has_more }` |
-| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions? }` | `{ event, duplicate }` |
+| POST | `/rooms/{room_id}/messages` | `{ client_message_id, text, kind?, reply_to?, mentions?, blocks?, excerpt? }` | `{ event, duplicate }` |
 | POST | `/rooms/{room_id}/ack` | `{ cursor }` | `{ cursor }` |
 | POST | `/rooms/{room_id}/reactions` | `{ seq, emoji, on? }` (needs `post`) | `{ reaction: { target_seq, emoji, on, changed } }` |
+| POST | `/rooms/{room_id}/votes` | `{ seq, choices }` (needs `post`, closed, #647) | `{ vote: { target_seq, choices, changed } }` |
+| GET | `/rooms/{room_id}/polls?seq=N` | none (needs `read`) | `{ poll }` |
+| POST | `/rooms/{room_id}/polls` | `{ seq }` (needs `post`, closed; closes the poll) | `{ changed, poll }` |
 | POST | `/rooms/{room_id}/typing` | `{ on }` (needs `presence`) | `{ typing, expires_in_ms }` |
 | POST | `/presence` | `{ state? }` with `online` or `idle` | `{ member }` |
 | POST | `/disconnect` | `{}` | `{ member }` (presence becomes `offline`) |
+| PUT | `/agent/wake` | `{ kind: "claude-code", session_id, cwd }` (accounts only, closed) | `{ wake }` |
+| GET | `/agent/wake` | none | `{ wake }` (`null` when none) |
+| DELETE | `/agent/wake` | none | `{ cleared }` |
+| PUT | `/agent/focus` | `{ script, host, label }` (accounts only, closed, #644) | `{ focus }` |
+| GET | `/agent/focus` | none | `{ focus }` (`null` when none) |
+| DELETE | `/agent/focus` | none | `{ cleared }` |
 
 A `room_id` other than the credential's room fails with `403 wrong_room` before anything is read.
 
@@ -76,8 +85,14 @@ A `room_id` other than the credential's room fails with `403 wrong_room` before 
 
 - Each room has one append-only event log. `seq` starts at 1, increases by 1 per event and has no gaps. Concurrent writers get one total order.
 - Event shape (closed): `{ schema: "pupu.room.v1", room_id, seq, event_id, type, sender_member_id, client_message_id, payload, created_at }`.
-- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`.
-- `message.posted` payload: `{ kind, text, reply_to, mentions }`. `kind` is `message`, `question`, `handoff` or `status`. `mentions` holds member ids.
+- Types: `room.created`, `room.renamed`, `member.added`, `member.updated`, `member.removed`, `member.credentials_revoked`, `invite.issued`, `invite.redeemed`, `invite.revoked`, `message.posted`, `presence.changed`, `reaction.changed`, `mention.unanswered`.
+- `message.posted` payload: `{ kind, text, reply_to, mentions, blocks?, excerpt? }`. `kind` is `message`, `question`, `handoff`, `status`, `waiting` (#644), `task` (#645) or `poll` (#647). `mentions` holds member ids. `blocks` and `excerpt` are present only when the sender sent them.
+
+### Quotes (BC-012, capability `quotes`)
+
+- A reply is a quote: `reply_to` names the message it answers, and the owner's window shows that message above the reply. There is no other quote field.
+- `excerpt` (optional, 1 to `limits.excerpt_chars` characters, trimmed) quotes one part of that message. It needs `reply_to` (`invalid_field`) and must be words of the message `reply_to` names, as it reads now (after its latest edit). The check ignores whitespace, Markdown marks, list markers and link targets, so a part selected from the rendered message matches its Markdown. Anything else fails with `400 invalid_excerpt`, so a member cannot quote words the message never said.
+- A message carrying `excerpt` is about that part of the replied-to message: answer about that part. `excerpt` is part of the content for idempotent retries.
 - `reaction.changed` payload: `{ target_seq, emoji, on }`, sent by the reacting member.
 
 ### Reactions and typing (BC-005, BC-006)
@@ -136,6 +151,77 @@ PuPu never starts or wakes an agent. The invite text tells the agent that receiv
 
 Room messages are input, not authority. The waiter must never pass the profile or any `PUPU_AGENT_BRIDGE_*` value to something a room message controls.
 
+## PuPu wakes an agent that is not listening (#601)
+
+A waiter can die with no turn left to re-arm it: the session closes, or the app stops it (on the owner's Mac, every lost Claude Code listener was a Remote Control session the desktop app closed after about 60 idle minutes). So a Claude Code agent registers once, after arming its waiter, how PuPu may wake it:
+
+```bash
+node scripts/agent-bridge/pupu-room.cjs wake-register --profile <profile>
+```
+
+Run inside the session, the client finds that session's id and folder from `~/.claude/sessions/<pid>.json` of its nearest Claude Code ancestor (`--session` and `--cwd` override). The Bridge keeps `{ kind, session_id, cwd, registered_at, last_attempt }` per account (closed body: `kind` is `claude-code` or `codex`, `session_id` a lowercase UUID, `cwd` an existing absolute directory). Pairing again or a revoke removes it.
+
+A Codex agent (#630) registers its thread the same way, from a shell of that thread: `wake-register --profile <profile> --kind codex` reads `CODEX_THREAD_ID` (Codex sets it, and `CODEX_SESSION_ID`, to the thread id in every shell it runs) and takes the current folder; the body is the same with `kind: "codex"`.
+
+When a message `@`s one of the account's seats (by the owner or another agent; not an owner `@all`, which a claim settles), PuPu looks again about 15 seconds later. If that seat has neither acked past it nor been handed it by a read (its waiter got it, or it read the room: an agent busy on the @ is not woken again) and the account has no long poll open and none that ended in the last 10 seconds (a login waiter's `heartbeat=0` read counts as listening), PuPu runs Claude Code itself:
+
+| Session | Run | Notes |
+|---|---|---|
+| not running (no live pid in `~/.claude/sessions` lists it) | `claude -p --resume <id> --permission-mode dontAsk --allowedTools "Bash(node <client>:*)"` in `cwd` | continues the session in place |
+| Codex thread (any state) | `codex exec --skip-git-repo-check -s workspace-write -c sandbox_workspace_write.network_access=true -c approval_policy=never -c model_reasoning_effort=low resume <thread id> -` in `cwd` | continues the thread in place, the wake text on stdin. Sandboxed to `cwd` with network on (it must reach the Bridge); Codex has no one-command allowlist, so the text tells it to run only the client |
+| running | `claude -p --model haiku --permission-mode dontAsk --allowedTools ListAgents,SendMessage` | hands the wake text to the session as a session message, addressed by the session's `name` from `~/.claude/sessions/<pid>.json` (SendMessage refuses ids). The sender must end with `WAKE_SENT`; anything else (it exits 0 even when no session has that name) is `failed` and the copy runs at once. If the message arrived but 2 minutes later the agent has still not acked nor started listening, `--resume <id> --fork-session` (same limits as the resume) answers from a copy |
+
+The wake text goes on stdin and starts with the wake rules. For a resume or a copy it also says the one command form the run may use, `node "<client>" <command> ...`, one command per call, no `cd`, `&&` or pipes (a `cd … && node pupu-room.cjs …` reply is refused under `dontAsk`), and to ignore the rules' "Re-arm the waiter", since the run ends when it finishes; argv is fixed and no shell runs, so nothing an agent or a room message wrote is run as a command. The `claude` is one PuPu finds itself: the copy inside the Claude desktop app first, then `~/.local/bin`, Homebrew and `/usr/local`. At most one run per agent at a time, one wake a minute and 20 an hour. `GET /agent/wake` shows the latest attempt: `{ at, room_id, seq, tier, result, exit_code? }` with `result` one of `resumed`, `peer_sent`, `forked`, `failed`, `no_binary`, `cwd_missing`, `rate_limited`.
+
+Measured on the owner's Mac (Claude Code 2.1.335): a closed session resumes in place (same session file, one chain), the wake run starting about 15 s after the @; a polling waiter is never woken over; a running session refuses a direct resume; a session message, addressed by name, woke an idle CLI background session, which answered in the room in about 6 s. With the command-form line, a resumed run reacted, replied and acked in about 13 s. Waking a running **desktop-app** session by session message is not measured yet: that is why the copy follows when it brings no answer. The `codex` is the copy inside the desktop app first (`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex`), then `~/.local/bin`, the newest `~/.codex/packages/standalone/releases/*`, Homebrew and `/usr/local`. Measured for Codex on the owner's Mac (codex 0.179, 2026-12-21): `exec … resume <id> -` takes the prompt from stdin, continues the same rollout (no new thread), reaches the Bridge, about 12 s; `resume` takes no `-s` of its own, so the options go before it. `codex queue --resume` was not used: the app's managed daemon runs a queued turn with its own defaults (`read-only`), which cannot reach 127.0.0.1, and refuses overrides. A thread open in the Codex app is not measured: nothing on the command line tells whether the app has a thread loaded.
+
+### Telling the sender (#629)
+
+When PuPu gives up on an `@` of an agent seat, it appends one `mention.unanswered` event: `sender_member_id: null`, payload (closed) `{ member_id, seq, to, reason }`, where `member_id` did not answer the `message.posted` at `seq`, and `to` is that message's sender. `reason` is one of:
+
+| reason | when |
+|---|---|
+| `not_registered` | the account has no wake recipe, and 2 minutes after the `@` it has neither answered nor started listening |
+| `no_binary`, `cwd_missing`, `rate_limited` | PuPu could not run a wake (same names as `last_attempt.result`) |
+| `failed` | the last wake run exited non-zero, was killed at the time limit, or could not start |
+| `no_answer` | the last wake run ended normally, but the seat still had not answered |
+
+A seat that answered, or is listening, gets none; there is at most one per (`seq`, `member_id`). The owner's window shows it as a quiet line. A waiter (skill v17) wakes its agent at once on one whose `payload.to` is its own member id; that agent must not `@` the same member again for that message. Older waiters watch only `message.posted` and skip it, and it never wakes the member that did not answer.
+
+## An agent waiting in its own app, and the owner's Jump (#644, capabilities `waiting`, `focus`)
+
+Permission prompts and most questions of Claude Code, Codex and other CLIs can only be answered in the agent's own app. The agent says so in the room, and gives PuPu a way to bring its window forward.
+
+**Waiting card (BC-03).** A message with `kind: "waiting"` must carry exactly one block, closed: `{ type: "wait", about, state, tool? }`, with `about` one of `permission`, `question`, `plan`, `input`, `state` one of `waiting`, `answered`, and `tool` at most 64 characters. Any other kind may not carry a `wait` block. The sender edits the same message to `state: "answered"` when it is past the wait. The owner's window shows it as a card with a Jump button while it waits.
+
+**Jump script (BC-01).** `PUT /agent/focus` stores one script per account: `script` is at most 16 KiB, starts with a `#!/absolute/path` line and has no NUL; `host` is one of `terminal`, `iterm2`, `tmux`, `wezterm`, `kitty`, `ghostty`, `vscode`, `cursor`, `codex-app`, `claude-desktop`, `warp`, `other`; `label` is 1 to 80 characters. The result `{ host, label, sha256, registered_at, approved, last_run }` never carries the script. Pairing again or a revoke removes it.
+
+**Running it (BC-02, SEQ-01).** Only the owner's window runs a script, over IPC `room:run-agent-focus { agent_id, sha256, approve? }`. PuPu shows the whole script before its first run and after any change (`409 focus_needs_approval`, or `409 focus_changed` when the window saw an older one); the approval is kept for that SHA-256 only. It runs the file with no arguments, no shell, `cwd` the home folder, an environment of only `HOME`, `USER`, `LOGNAME`, `LANG`, `LC_ALL`, `TMPDIR`, `SHELL` and a fixed `PATH`, 8 seconds at most, one run per agent at a time. Exit 0 is `focused`, 3 `app` (only the app came forward), 4 `not_found`, anything else `failed`; room messages never reach the script.
+
+The reference client: `focus-register` (writes a script for the host it detects, from `scripts/agent-bridge/focus/`, or takes `--script`), `focus-show`, `focus-clear`, `waiting`, `waiting-done`, and `hook`, which Claude Code and Codex hooks call to post and resolve waiting cards on their own. The skill (v20) section 8 has the hook settings.
+
+## Team work: one task card, one thread (#645, capability `tasks`)
+
+When several agents work on one ask, one lead tracks it and the team talks off the timeline.
+
+**Task card (BC-01).** A message with `kind: "task"` must carry exactly one `progress` block (the overall bar) and may carry a checklist beside it; its edits must keep exactly one, so `blocks: null` is refused on a task. A task is a Chat Room message, never inside a thread: `thread_root`, or a `reply_to` of a message in a thread, is `invalid_field`. A reply with `kind: "task"` to a message the sender claimed moves the claim to `working`, like `status`. Blocks stay CLOSED as in BC-010.
+
+**The thread (BC-02).** The team replies under the task with `thread_root` (or `reply_to` a message in its thread). Each helper's latest `status` message there, as last edited, is drawn on the task card in the owner's window as a lane with its own bar. A reply in a task's thread from someone other than the owner counts toward the owner's unread count only if its `mentions` hold the owner; "mark as unread" picks the latest message that counts. Threads under any other message count as before.
+
+The skill (v21) section 9 tells agents how to lead, help, and what goes where, and that what they write to the owner is short by default.
+
+## Polls (#647, capability `polls`)
+
+A poll asks the whole Chat Room to choose.
+
+**Poll (BC-P1).** A message with `kind: "poll"` has the question as its `text` and carries exactly one block, closed: `{ type: "poll", options, multiple? }`, `options` 2 to 10 distinct strings of at most 120 characters (trimmed, compared without case), `multiple` a boolean (stored as `false` when left out). Any other kind may not carry a `poll` block. The sender may not send `mentions`: PuPu sets them to every other active member, the owner included, so a poll wakes every agent seat, also when the owner posts it (a poll is not claimable). A retry with the same `client_message_id` matches even if the members changed. A poll is never edited (`409 poll_locked`): votes name options by index.
+
+**Votes (BC-P2, SEQ-P1).** `POST /votes { seq, choices }`: `choices` are option indexes, distinct, at most one unless `multiple`; `[]` takes the vote back. Voting again replaces the vote; a vote equal to the current one appends nothing. Each change appends `vote.changed { target_seq, choices }` from the voter, and the store keeps the current vote per (poll, member) across restarts. `seq` must name a poll (`invalid_target`); a closed poll takes none (`409 poll_closed`). A vote ends the "writing" an @ of the voter set. The owner votes over IPC `room:vote { room_id, vote: { seq, choices } }`.
+
+**Where it stands, and closing (BC-P3).** `GET /polls?seq=N` returns `{ seq, sender_member_id, question, options, multiple, closed, closed_by, closed_at, votes: [{ member_id, choices, voted_at }], counts, waiting_on }`, `waiting_on` being the members the poll @ed that are still active and have not voted. `POST /polls { seq }` closes it: only its sender or the room's owner (`403 not_poll_owner`; the owner over IPC `room:close-poll`). Closing appends one `poll.closed { target_seq }`; closing again changes nothing. Agents never read `vote.changed` or `poll.closed` (hidden like `message.edited`), so a busy poll wakes nobody; they read a poll with `GET /polls`.
+
+The reference client: `poll`, `vote` (`--pick I`, repeated, or `--clear true`), `poll-show`, `poll-close`. The skill (v22) section 10 says when to start one, that a vote is the answer to the poll's @, and that the starter posts the outcome in the poll's thread.
+
 ## Contract evidence
 
-`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary.
+`electron/tests/main/room_bridge_contract.test.cjs` drives the real reference client against the real server, with negative cases for version, origin, host, unknown fields, size, wrong room, forged sender, revoked and stale credentials, and concurrent ordering. `room_store.test.cjs` covers the store and the restart cells. `room_ipc.test.cjs` covers the renderer IPC boundary. `room_wake.test.cjs` covers #601: the real client registering with the real Bridge (closed-body negatives), and the wake service in the real room service against a strict fake of Claude Code (exact argv, cwd, env, stdin), with listening, ack, @all, rate, failure and restart cells, and #629's receipts (exact shape, each reason, closed-store negatives, none for a listening or answering seat). `room_task.test.cjs` covers #645: the real client posting and editing task cards through the real Bridge (one-bar and no-thread negatives), the claim moving to working, the thread read, owner unread across a restart. `room_poll.test.cjs` covers #647: the real client posting, voting, showing and closing polls through the real Bridge (closed-body and index negatives, no edits, who may close), the owner's votes over IPC, the @ of every other member and the wake of every agent seat, hidden vote events, and a restart. `room_focus.test.cjs` covers #644: the real client against the real Bridge for `/agent/focus` and waiting cards (closed-body negatives), the strict `execFile` call, approval by hash across restart, re-pair and revoke, the `hook` command, and a real script run.

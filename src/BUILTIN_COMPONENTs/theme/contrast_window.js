@@ -48,7 +48,7 @@ export const contrastRatio = (a, b) => {
 
    One rule, stated once, yielding two different numbers only because sRGB
    is non-linear. Measured factory bounds: darkest light-mode shell is
-   0.8123 (nord sidebar), lightest dark-mode shell is 0.0717 (nord
+   0.7919 (Silver sidebar), lightest dark-mode shell is 0.0717 (nord
    surface) — both far inside. */
 export const POLARITY_DARK_MAX_L = 0.1;
 export const POLARITY_LIGHT_MIN_L = 0.3;

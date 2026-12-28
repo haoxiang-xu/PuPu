@@ -790,6 +790,108 @@ describe("useMessageWindowScroll", () => {
     });
   });
 
+  const mountWithContent = (chatId, props = {}) => {
+    const scrollHost = makeScrollHost();
+    scrollHost.setScrollHeight(2600);
+    scrollHost.host.clientWidth = 800;
+    scrollHost.host.firstElementChild = { offsetHeight: 2600 };
+    const view = renderHook(
+      (extra) =>
+        useScrollWithHost(
+          {
+            chat_id: chatId,
+            messages: makeMessages(8),
+            is_streaming: false,
+            initial_visible_count: 12,
+            load_batch_size: 6,
+            top_load_threshold: 80,
+            boot_visible_count: 12,
+            ...props,
+            ...extra,
+          },
+          scrollHost.host,
+        ),
+      { initialProps: {} },
+    );
+    act(() => {
+      jest.advanceTimersByTime(1000);
+      for (let i = 0; i < 4; i += 1) view.result.current.handleScroll();
+    });
+    return { scrollHost, ...view };
+  };
+
+  it("a reopened chat stays at the bottom while its last messages finish rendering", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, result } = mountWithContent("chat-late-content");
+      const content = observers.find(
+        (o) => o.target === scrollHost.host.firstElementChild,
+      );
+      expect(content).toBeTruthy();
+      expect(scrollHost.host.scrollTop).toBe(2600);
+
+      // Heavy Markdown / trace chain / code highlight finish after the pin:
+      // the bottom moves 900px down, the view does not.
+      scrollHost.setScrollHeight(3500);
+      scrollHost.host.scrollTo.mockClear();
+      act(() => content.trigger());
+      expect(scrollHost.host.scrollTo).toHaveBeenCalledWith({
+        top: 3500,
+        behavior: "auto",
+      });
+      expect(result.current.isAtBottom).toBe(true);
+    });
+  });
+
+  it("late content growth leaves a reader who scrolled up where they are", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, result } = mountWithContent("chat-late-content-reading");
+      const content = observers.find(
+        (o) => o.target === scrollHost.host.firstElementChild,
+      );
+      scrollHost.host.scrollTop = 600;
+      act(() => result.current.handleScroll());
+      expect(result.current.isAtBottom).toBe(false);
+
+      scrollHost.setScrollHeight(3500);
+      scrollHost.host.scrollTo.mockClear();
+      act(() => content.trigger());
+      expect(scrollHost.host.scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  it("late content growth does not undo a smooth jump to the previous message", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, result } = mountWithContent("chat-late-content-prev");
+      const content = observers.find(
+        (o) => o.target === scrollHost.host.firstElementChild,
+      );
+      result.current.messageNodeRefs.current.set(6, { offsetTop: 1800 });
+      result.current.messageNodeRefs.current.set(7, { offsetTop: 2500 });
+      // A smooth scroll has not moved when the call returns.
+      scrollHost.host.scrollTo.mockImplementation(() => {});
+      act(() => result.current.handleJumpToPreviousMessage());
+
+      scrollHost.setScrollHeight(3500);
+      scrollHost.host.scrollTo.mockClear();
+      act(() => content.trigger());
+      expect(scrollHost.host.scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
+  it("streaming keeps its own follow; content growth does not scroll", () => {
+    withFakeResizeObserver((observers) => {
+      const { scrollHost, rerender } = mountWithContent("chat-late-content-stream");
+      const content = observers.find(
+        (o) => o.target === scrollHost.host.firstElementChild,
+      );
+      rerender({ is_streaming: true });
+      scrollHost.setScrollHeight(3500);
+      scrollHost.host.scrollTo.mockClear();
+      act(() => content.trigger());
+      expect(scrollHost.host.scrollTo).not.toHaveBeenCalled();
+    });
+  });
+
   it("re-aligns when ResizeObserver reports a late target layout shift", () => {
     const OriginalResizeObserver = global.ResizeObserver;
     const resizeObservers = [];

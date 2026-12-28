@@ -7,6 +7,7 @@ import {
   drillTrailCrumbs,
   getAgentsDrillTrail,
   setAgentsDrillTrail,
+  subscribeAgentsDrillTrail,
   usePublishAgentsDrillTrail,
 } from "./agents_drill_trail";
 
@@ -90,4 +91,40 @@ test("a trail nobody replaces leaves after the hold", () => {
   expect(getAgentsDrillTrail()).not.toBeNull();
   act(() => { jest.advanceTimersByTime(1); });
   expect(getAgentsDrillTrail()).toBeNull();
+});
+
+describe("while the editor reads the next graph (#620)", () => {
+  const first = [{ key: "drill-0", label: "Default", depth: null, icon: "bot" }];
+  const next = [{ key: "drill-0", label: "Explore", depth: null, icon: "bot" }];
+  function Editor({ segments, loading }) {
+    usePublishAgentsDrillTrail(segments, jest.fn(), { hold: loading });
+    return null;
+  }
+
+  test("a slow read keeps the trail up instead of letting it go and bringing it back", () => {
+    const seen = [];
+    const view = render(<Editor segments={first} loading={false} />);
+    const unsubscribe = subscribeAgentsDrillTrail(() => seen.push(getAgentsDrillTrail()));
+    view.rerender(<Editor segments={[]} loading />);
+    /* Much longer than the hold for a trail that goes. */
+    act(() => { jest.advanceTimersByTime(DRILL_TRAIL_RELEASE_MS * 5); });
+    expect(getAgentsDrillTrail().segments[0].label).toBe("Default");
+    view.rerender(<Editor segments={next} loading={false} />);
+    expect(getAgentsDrillTrail().segments[0].label).toBe("Explore");
+    /* It went straight from one to the other, never through nothing. */
+    expect(seen.every((value) => value !== null)).toBe(true);
+    unsubscribe();
+  });
+
+  test("a new editor reading its graph takes over the trail an old one left, so a failed read still clears it", () => {
+    const old = render(<Editor segments={first} loading={false} />);
+    old.unmount();
+    const fresh = render(<Editor segments={[]} loading />);
+    act(() => { jest.advanceTimersByTime(DRILL_TRAIL_RELEASE_MS * 5); });
+    expect(getAgentsDrillTrail().segments[0].label).toBe("Default");
+    /* The read failed: nothing to show, nothing being read. */
+    fresh.rerender(<Editor segments={[]} loading={false} />);
+    release();
+    expect(getAgentsDrillTrail()).toBeNull();
+  });
 });

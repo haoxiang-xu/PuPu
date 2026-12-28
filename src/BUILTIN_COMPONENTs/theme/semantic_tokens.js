@@ -254,7 +254,39 @@ export const tokenTreeDepth = (key, tree = SEMANTIC_TOKEN_TREE) => {
   return depth;
 };
 
+/* Silver and Onyx separate the sidebar, workspace and cards by fill. */
 export const SEMANTIC_DEFAULTS = {
+  light_mode: {
+    accent: "#383e92",
+    background: "#f2f3f6",
+    sidebar: "#e5e6ea",
+    surface: "#ffffff",
+    text: "#12131a",
+    textMuted: "#525564",
+    /* At the standard 90% strength a rule on white reads as #dcdee5. */
+    border: "#d8dae2",
+    success: "#0a633d",
+    warning: "#854300",
+    danger: "#a12730",
+    info: "#174999",
+  },
+  dark_mode: {
+    accent: "#92b9ff",
+    background: "#0b0b0c",
+    sidebar: "#050505",
+    surface: "#19191b",
+    text: "#f4f4f6",
+    textMuted: "#ababb3",
+    border: "#252528",
+    success: "#68d49d",
+    warning: "#f1bb69",
+    danger: "#ff918c",
+    info: "#92b9ff",
+  },
+};
+
+/* The palette PuPu shipped before #484. */
+const CLASSIC_PALETTE = {
   light_mode: {
     accent: "#65c466",
     background: "#ffffff",
@@ -283,8 +315,31 @@ export const SEMANTIC_DEFAULTS = {
   },
 };
 
+/* #484: the default preset's label ladder sits higher than the rung
+   defaults. On the old ladder faint text was 35% ink, and the places that
+   faded it again with an opacity of their own (a trace step's detail panel)
+   landed near 20%, which the owner could not read. Keep the stronger ladder
+   for Silver and Onyx. */
+const DEFAULT_PRESET_DETAILS = {
+  light_mode: {
+    textStrongAlpha: 0.9,
+    textSecondaryAlpha: 0.78,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.3,
+    cardBorder: "transparent",
+  },
+  dark_mode: {
+    textStrongAlpha: 0.94,
+    textSecondaryAlpha: 0.8,
+    textFaintAlpha: 0.6,
+    textDisabledAlpha: 0.32,
+    cardBorder: "transparent",
+  },
+};
+
 export const SEMANTIC_PRESETS = {
-  default: SEMANTIC_DEFAULTS,
+  default: { ...SEMANTIC_DEFAULTS, details: DEFAULT_PRESET_DETAILS },
+  classic: CLASSIC_PALETTE,
   ocean: {
     light_mode: {
       accent: "#0ea5e9",

@@ -18,7 +18,10 @@
     "theme_dark": "深色",
     "theme_system": "跟随系统",
     "language": "语言",
-    "language_desc": "选择显示语言"
+    "language_desc": "选择显示语言",
+    "font": "字体",
+    "font_desc": "系统字体跟随你的电脑，其他是 PuPu 以前用的字体",
+    "font_system": "系统"
   },
   "model_providers": {
     "api_key": "API Key",
@@ -198,7 +201,7 @@
       "listening": "正在监听",
       "connected": "已连接，未在监听",
       "revoked": "已撤销",
-      "rules": "房间规则",
+      "rules": "聊天室规则",
       "rules_current": "v{version} · 最新",
       "rules_outdated": "v{version} · 最新是 v{current}",
       "rules_none": "还没保存",
@@ -206,22 +209,30 @@
       "login_installed": "开",
       "login_declined": "关",
       "login_unknown": "还没问过",
-      "twin": "{name} 配对过不止一次，所以多了一个账号。把那个合并进这个：它的房间和记录都会移过来。",
+      "auto_update": "自动更新",
+      "auto_update_on": "PuPu 有新的 Chat Room 规则时，它下次监听就会自己更新。",
+      "auto_update_needs_invite": "v{version} 之前的规则还不会自我更新：先发一次更新邀请。",
+      "act_on_owner": "执行你的 @",
+      "act_on_owner_on": "PuPu 因为你本人的 @ 叫醒它时，它会照做，但只能用它项目里已经允许的命令。做不了的会贴一张卡，你点一下就能在它的会话里继续。",
+      "act_on_owner_off": "PuPu 因为你的 @ 叫醒它时，它只回复。打开后，你本人的 @ 它会照做，但不超出它项目里已经允许的范围。",
+      "act_on_owner_on_codex": "PuPu 因为你本人的 @ 唤醒它时，它会按你说的去做，用的是它的 Codex 对话本来就有的权限。其他 agent 的 @ 仍然只回复。它做不了的会变成一张卡片，点开就是它在 Codex 里的对话。",
+      "act_on_owner_off_codex": "PuPu 因为你的 @ 唤醒它时，它只回复。打开后，它会按你本人的 @ 去做事，用的是它的 Codex 对话本来就有的权限。",
+      "twin": "{name} 配对过不止一次，所以多了一个账号。把那个合并进这个：它的聊天室和记录都会移过来。",
       "merge": "合并",
       "merge_confirm": "合并？再按一次",
-      "no_rooms": "不在任何房间。在下面把它加进一个房间。",
-      "add_to_room": "加入房间",
-      "in_every_room": "已在所有房间",
+      "no_rooms": "不在任何聊天室。在下面把它加进一个聊天室。",
+      "add_to_room": "加入聊天室",
+      "in_every_room": "已在所有聊天室",
       "copy_update": "复制更新邀请",
-      "update_hint": "它的房间规则旧了。把更新邀请粘贴进它的会话：所有房间里的它都会更新。",
-      "revoked_hint": "把新邀请粘贴进它的会话，它会在所有房间回来。",
+      "update_hint": "它的聊天室规则旧了。把更新邀请粘贴进它的会话：所有聊天室里的它都会更新。",
+      "revoked_hint": "把新邀请粘贴进它的会话，它会在所有聊天室回来。",
       "status": "状态",
       "setup": "设置",
       "setup_progress": "{done}/{total}",
       "setup_footer": "PuPu 亲眼确认的打勾；标「自报」的是 agent 自己报告的。",
       "twin_title": "另一个账号",
-      "rooms_footer_old": "在用上 v4 及以后的房间规则之前，它只听配对时的那个房间。把更新邀请发给它。",
-      "revoke_footer": "在所有房间断开它。席位和记录都保留，发更新邀请就能让它回来。",
+      "rooms_footer_old": "在用上 v4 及以后的聊天室规则之前，它只听配对时的那个聊天室。把更新邀请发给它。",
+      "revoke_footer": "在所有聊天室断开它。席位和记录都保留，发更新邀请就能让它回来。",
       "paired_on": "{date} 配对",
       "rename": "改名",
       "rename_save": "保存"
@@ -503,7 +514,19 @@
     "platform_system": "跟随系统（本机）",
     "platform_macos": "macOS",
     "platform_windows": "Windows",
-    "platform_linux": "Linux"
+    "platform_linux": "Linux",
+    "initial_state": "初始状态",
+    "initial_state_all": "所有页面",
+    "initial_state_all_desc": "下面每个页面都显示成新用户第一次看到的样子。",
+    "initial_state_setup": "首次启动设置",
+    "initial_state_setup_desc": "显示新安装时弹出的设置，现在和每次启动都显示。",
+    "initial_state_chat": "聊天",
+    "initial_state_chat_desc": "在空的新对话里显示接入模型的引导。",
+    "initial_state_agents": "智能体构建器",
+    "initial_state_agents_desc": "显示资料库为空时的智能体构建器首页。",
+    "initial_state_teams": "聊天室",
+    "initial_state_teams_desc": "像没有聊天室也没有智能体时一样，显示聊天室引导和邀请动画。",
+    "initial_state_note": "只是预览：不会改动任何聊天、智能体、聊天室、模型或密钥。仅开发版可用。"
   },
   "computer_use": {
     "section": "电脑使用",
@@ -585,13 +608,18 @@
     "no_chats_found": "没有找到聊天",
     "models": "模型",
     "new": "新建",
-    "teams": "团队",
-    "teams_rooms": "房间",
+    "teams": "聊天室",
+    "teams_rooms": "聊天室",
     "teams_agents": "智能体",
-    "teams_no_rooms": "还没有房间，点 + 新建一个。",
-    "no_rooms_found": "没有找到房间",
-    "teams_no_agents": "还没有智能体，可以在房间的成员里邀请。",
-    "no_agents_found": "没有找到智能体"
+    "teams_no_rooms": "还没有聊天室，点 + 新建一个。",
+    "no_rooms_found": "没有找到聊天室",
+    "teams_no_agents": "还没有智能体，可以在聊天室的成员里邀请。",
+    "no_agents_found": "没有找到智能体",
+    "messages": "消息",
+    "searching_messages": "正在搜索消息…",
+    "no_messages_found": "没有找到消息",
+    "message_search_failed": "无法搜索消息",
+    "messages_truncated": "仅显示最新的 50 条结果"
   },
   "context_menu": {
     "new_chat": "新建聊天",
@@ -604,7 +632,11 @@
     "export": "导出",
     "delete": "删除",
     "inspect_memory": "查看记忆",
-    "new_chat_room": "新建聊天室"
+    "mark_as_unread": "标为未读",
+    "mark_as_read": "标为已读",
+    "new_chat_room": "新建聊天室",
+    "add_agent": "添加 agent",
+    "add_to_room": "添加到 {room}"
   },
   "common": {
     "cancel": "取消",
@@ -631,7 +663,8 @@
       "top": "顶部",
       "prev": "上一条",
       "next": "下一条",
-      "end": "底部"
+      "end": "底部",
+      "last_read": "上次读到"
     },
     "attach": {
       "cli_core_limit": "CLI Core 仅支持 read、write、edit、glob 和 grep。",
@@ -665,7 +698,21 @@
     "skill_inventory_stale": {
       "title": "技能列表已变化",
       "description": "可用技能自打开本对话后发生了变化，列表已刷新，请重新发送这条消息。"
-    }
+    },
+    "message_actions": {
+      "show_raw": "显示纯文本",
+      "show_formatted": "显示格式",
+      "edit": "编辑",
+      "resend": "重新发送",
+      "delete": "删除"
+    },
+    "connect_guide": {
+      "title": "所有模型，一个入口",
+      "body": "用 Ollama 在这台电脑上运行，填入 Claude、OpenAI 或 Gemini 的密钥，或者直接用你已有的 Claude Code 或 Codex。",
+      "action": "连接模型",
+      "note": "API 密钥保存在这台电脑上。"
+    },
+    "hero_title": "今天想聊点什么？"
   },
   "toolkit": {
     "builtin_computer_name": "电脑",
@@ -861,7 +908,36 @@
     "skillpack_err_fs": "包写入本地磁盘失败。",
     "skillpack_err_generic": "技能包安装失败,请重试。",
     "skillpack_badge_verified": "SHA-256 已校验",
-    "skillpack_badge_reviewed": "已审读 {date}"
+    "skillpack_badge_reviewed": "已审读 {date}",
+    "store_categories": "分类",
+    "store_add_your_own": "添加你自己的",
+    "store_custom_mcp_server": "自定义 MCP 服务器",
+    "store_results": "结果",
+    "store_results_for": "“{query}”的结果",
+    "store_category_empty": "这里还没有内容。",
+    "store_view": "查看",
+    "store_collection_count": "{count} 个插件",
+    "store_cat_developer": "开发",
+    "store_cat_developer_blurb": "代码、代码仓库以及相关工具。",
+    "store_cat_browser": "浏览器",
+    "store_cat_browser_blurb": "让 agent 浏览网页、阅读内容并执行操作。",
+    "store_cat_productivity": "效率",
+    "store_cat_productivity_blurb": "笔记、文档以及你规划工作的应用。",
+    "store_cat_communication": "沟通",
+    "store_cat_communication_blurb": "聊天与消息应用。",
+    "store_cat_files": "文件",
+    "store_cat_files_blurb": "读写你电脑上的文件。",
+    "store_cat_memory": "记忆",
+    "store_cat_memory_blurb": "让 agent 在不同对话之间记住信息。",
+    "store_cat_skills": "技能",
+    "store_cat_skills_blurb": "教 agent 如何完成某项任务的说明。",
+    "store_fact_trust": "信任",
+    "store_fact_runs": "运行位置",
+    "store_fact_remote": "远程",
+    "store_fact_local": "本机",
+    "store_fact_actions": "操作",
+    "store_fact_ask_first": "{count} 个需先确认",
+    "store_fact_license": "许可证"
   },
   "commands": {
     "btw": "立即回答，不打断当前任务",
@@ -2849,8 +2925,7 @@
       "new_agent_body": "一个模型，加上它的工具、技能和记忆。",
       "new_workflow_body": "按顺序执行的步骤，每一步把结果交给下一步。",
       "workflows": "工作流",
-      "kind_agent": "智能体",
-      "kind_workflow": "工作流"
+      "create": "创建"
     }
   },
   "rooms": {
@@ -2863,23 +2938,46 @@
     },
     "event": {
       "created": "聊天室已创建",
-      "opened_by": "{name} 开了这个房间",
+      "opened_by": "{name} 开了这个聊天室",
       "renamed": "已重命名为 {name}",
       "member_added": "已添加 {name}",
       "member_removed": "已移除 {name}",
       "access_revoked": "已撤销 {name} 的访问权限",
-      "joined": "{name} 已连接"
+      "joined": "{name} 已连接",
+      "unanswered": {
+        "not_registered": "{name} 没有回应这条 @，也不在监听。PuPu 无法唤醒它：它没有登记唤醒方式",
+        "no_binary": "{name} 没有回应这条 @。PuPu 找不到用来唤醒它的程序",
+        "cwd_missing": "{name} 没有回应这条 @。它的会话目录已不存在",
+        "rate_limited": "{name} 没有回应这条 @。这一小时内 PuPu 已唤醒它太多次",
+        "failed": "{name} 没有回应这条 @。唤醒失败",
+        "no_answer": "{name} 已被唤醒，但没有回应这条 @",
+        "no_network": "{name} 没有回应这条 @。它在 Codex 里的对话没有联网权限，连不上 PuPu。在 Codex 里给这个对话选「完全访问」并在那里给它发一句，之后再 @ 一次",
+        "queued": "{name} 还没回应这条 @。它的对话正在 Codex 里打开着，PuPu 已把这条 @ 排进那个对话，等它在 Codex 里接着运行时处理",
+        "in_codex_app": "{name} 没有回应这条 @。它的对话正开在 Codex app 里，PuPu 没法替它运行；排进去的消息也不带这个对话的权限。请在 Codex 里给它发一句（比如让它回房间回复），之后再 @ 一次",
+        "other": "{name} 没有回应这条 @"
+      }
     },
     "kind": {
       "question": "提问",
       "handoff": "交接",
-      "status": "开工"
+      "status": "开工",
+      "waiting": "等待中",
+      "task": "任务",
+      "poll": "投票"
     },
     "composer": {
       "placeholder": "给聊天室发消息… 输入 @ 提及成员",
       "send": "发送",
       "too_long": "消息太长（最多 32 KB）。",
       "send_failed": "消息发送失败。"
+    },
+    "files": {
+      "remove": "移除 {name}",
+      "uploading": "上传中…",
+      "too_large": "{name} 超过 25 MB。",
+      "too_many": "一条消息最多带 10 个文件。",
+      "upload_failed": "{name} 上传失败。",
+      "wait": "等文件上传完再发送。"
     },
     "empty": {
       "title": "这里还没有其他人",
@@ -2902,14 +3000,13 @@
       "platform_other": "其他",
       "name_required": "请输入名称。",
       "agent_hint_bridge_off": "Agent Bridge 未运行，暂时无法邀请 agent。",
-      "person_hint": "真人只会列在房间里，这一版还不能连接。",
+      "person_hint": "真人只会列在聊天室里，这一版还不能连接。",
       "avatar_shuffle": "换一批",
-      "summary": "{count} 个 agent · {live} 个会自动回复",
       "back": "返回",
       "change_face": "换一张脸",
       "create_invite": "创建并复制邀请",
       "copy_invite": "复制邀请",
-      "copy_new_invite": "复制新邀请，把它拉回来",
+      "copy_new_invite": "复制新邀请",
       "invite_copied": "邀请已复制",
       "invite_hint": "把邀请粘贴到 agent 的应用里。只能用一次，10 分钟内有效。",
       "waiting": "等待 {name} 加入 · 还剩 {minutes} 分钟",
@@ -2920,7 +3017,7 @@
       "wont_answer": "离线时只有 @ 能叫醒它，而且要它设了自启",
       "invited": "已邀请 · 等待加入",
       "cancel_invite": "取消邀请",
-      "remove_from_room": "移出房间",
+      "remove_from_room": "移出聊天室",
       "remove_confirm": "移出 {name}？再按一次"
     },
     "reach": {
@@ -2945,6 +3042,7 @@
     },
     "reactions": {
       "add": "添加表情回应",
+      "more": "还有 {count} 人",
       "you": "你",
       "too_many": "一条消息你最多能加 12 个表情回应。",
       "invalid": "这个不能用作表情回应。",
@@ -2956,7 +3054,7 @@
     },
     "mention": {
       "all": "所有人",
-      "all_hint": "房间里的所有成员（{count}）"
+      "all_hint": "聊天室里的所有成员（{count}）"
     },
     "status": {
       "more": "展开",
@@ -2974,7 +3072,7 @@
         "login_item": "回答：重启后是否自动回来",
         "login_item_installed": "重启后会自动回来",
         "login_item_declined": "重启后不自动回来（已拒绝）",
-        "answered": "回复一次 @（在房间里 @ 它一次）",
+        "answered": "回复一次 @（在聊天室里 @ 它一次）",
         "answered_done": "回复过一次 @",
         "skill_saved_outdated": "skill {value} 已过期，需要更新"
       },
@@ -2984,32 +3082,134 @@
       }
     },
     "protocol": {
-      "current": "规则 v{version}（最新）",
-      "outdated": "规则 v{version}，最新是 v{current}：把更新邀请发给它",
-      "none": "还没用上新规则（最新 v{current}）",
-      "outdated_short": "规则 v{version} · 需要更新",
-      "none_short": "旧规则 · 需要更新",
+      "outdated": "规则 v{version} · 最新是 v{current}",
+      "needs_update": "需要更新",
+      "all_need_update": "{count} 个都需要发更新邀请",
+      "none": "旧规则 · 最新是 v{current}",
       "copy_update": "复制更新邀请"
     },
     "agents": {
       "yours": "你的 agent",
       "in_rooms": "在 {rooms}",
-      "no_rooms": "不在任何房间",
+      "no_rooms": "不在任何聊天室",
       "add": "添加",
       "pair_new": "配对新的 agent",
-      "pair_new_hint": "只需一次，之后可以加入任何房间。",
+      "pair_new_hint": "只需一次，之后可以加入任何聊天室。",
       "all": "全部 agent…",
       "needs_update": "需要发更新邀请",
       "revoked": "访问已撤销 · 需要新邀请",
-      "rooms_count": "房间 · {count}",
-      "this_room": "本房间",
-      "one_connection": "所有房间共用一个连接。只在刚叫醒它的房间里显示在线。",
-      "stays_elsewhere": "它仍留在其他房间。",
-      "revoke_everywhere": "在所有房间撤销",
-      "revoke_confirm": "在所有房间撤销 {name}？再按一次",
+      "rooms_count": "聊天室 · {count}",
+      "this_room": "本聊天室",
+      "one_connection": "所有聊天室共用一个连接。只在刚叫醒它的聊天室里显示在线。",
+      "remove_here": "从本聊天室移出",
+      "revoke_everywhere": "在所有聊天室撤销",
+      "revoke_confirm": "在所有聊天室撤销 {name}？再按一次",
       "not_listening_here": "还没在这里监听"
     },
-    "edited": "已编辑"
+    "edited": "已编辑",
+    "quote": {
+      "you": "你",
+      "jump": "跳到被引用的消息",
+      "replying_to": "引用 {name}",
+      "also_quoting": "并引用 {name}",
+      "cancel": "取消引用",
+      "add": "引用",
+      "add_part": "引用这段",
+      "limit": "一条消息最多引用 {count} 条消息"
+    },
+    "thread": {
+      "reply": "在话题中回复",
+      "count": "{count} 条回复",
+      "count_one": "{count} 条回复",
+      "placeholder": "在话题中回复… 输入 @ 提及成员"
+    },
+    "thread_inline": {
+      "updated": "更新了进度",
+      "poll": "投票",
+      "waiting": "在等你",
+      "collapse": "收起",
+      "expand": "展开",
+      "replying": "回复到话题",
+      "to_latest": "到最后一条回复",
+      "now": "刚刚",
+      "min_ago": "{count} 分钟前",
+      "go": "去处理",
+      "wait": {
+        "permission": "在等你批准",
+        "question": "有问题问你",
+        "plan": "有个计划等你批准",
+        "input": "在等你填写",
+        "poll": "在等你投票",
+        "session": "需要在自己的会话里继续"
+      }
+    },
+    "task": {
+      "open_thread": "打开话题",
+      "more": "话题里还有 {count} 个"
+    },
+    "waiting": {
+      "about": {
+        "permission": "在它的 App 里等你批准",
+        "question": "在它的 App 里等你回答",
+        "plan": "在它的 App 里有个计划等你批准",
+        "input": "在它的 App 里等你填写",
+        "session": "需要在它自己的会话里继续"
+      },
+      "answered": "已处理",
+      "jump": "跳到它的窗口",
+      "reopen": "在它的会话里继续",
+      "open_in_codex": "在 Codex 中打开",
+      "codex_continue": "在 Codex 里打开它的对话继续",
+      "reopen_result": {
+        "opened": "已在终端里打开它的会话",
+        "opened_app": "已在 Codex 里打开它的对话，在那里让它继续",
+        "no_recipe": "这个 agent 还没告诉 PuPu 怎么找到它的会话",
+        "unsupported": "重开会话目前只支持 macOS 上的 Claude Code",
+        "no_binary": "这台电脑上没找到 Claude Code",
+        "no_app": "找不到 Codex app，请在 Codex 里打开它的对话继续",
+        "cwd_missing": "它的项目文件夹不在了",
+        "failed": "没能重开它的会话"
+      },
+      "result": {
+        "app": "只把 App 切到了前台，没能定位到那个窗口",
+        "not_found": "那个窗口已经不在了，请让 agent 重新登记窗口",
+        "failed": "没能跳到那个窗口",
+        "busy": "正在跳转"
+      },
+      "no_focus": "这个 agent 还没有登记跳转到它窗口的方式"
+    },
+    "focus": {
+      "review_title": "运行这个 agent 的跳转脚本？",
+      "review_body": "{name} 登记了这个脚本，用来把它的窗口切到前台。之后你每次点「跳转」，PuPu 都会在这台电脑上运行它。请先读一遍，确认它只做这件事再批准。",
+      "review_changed": "这个脚本在你上次运行之后改过。",
+      "approve": "信任并跳转"
+    },
+    "poll": {
+      "pick_one": "投票 · 单选",
+      "pick_any": "投票 · 多选",
+      "closed": "已结束",
+      "close": "结束投票",
+      "voted": "{count} 人已投",
+      "waiting_on": "等待 {names}",
+      "closed_by": "由 {name} 结束",
+      "failed": "没能保存",
+      "you": "你"
+    },
+    "threads": {
+      "button": "活跃话题：{count}",
+      "title": "活跃话题",
+      "mark_read": "全部标为已读",
+      "tab": {
+        "all": "全部",
+        "you": "找你的",
+        "new": "新回复"
+      },
+      "empty_all": "还没有 thread。",
+      "empty_you": "没有在等你的。",
+      "empty_new": "没有新回复。",
+      "rename": "改名",
+      "rename_placeholder": "给这个 thread 起个名字"
+    }
   },
   "emoji": {
     "button": "表情",
@@ -3018,6 +3218,7 @@
     "results": "找到 {count} 个",
     "no_results": "没有找到表情",
     "group": {
+      "frequent": "收藏和最近",
       "smileys": "笑脸与情感",
       "people": "人物与身体",
       "animals": "动物与自然",
@@ -3027,7 +3228,14 @@
       "objects": "物品",
       "symbols": "符号",
       "flags": "旗帜"
-    }
+    },
+    "section": {
+      "favorites": "收藏",
+      "recent": "最近使用"
+    },
+    "favorite_add": "加入收藏",
+    "favorite_remove": "取消收藏",
+    "frequent_empty": "选过的表情会出现在这里。右键表情或点它角上的星标，就能收藏。"
   },
   "message_blocks": {
     "state": {
@@ -3039,7 +3247,80 @@
     }
   },
   "teams": {
-    "empty_title": "选一个房间",
-    "empty_hint": "在左边选一个房间，或者点「房间」旁边的 + 新建。"
+    "empty_title": "把你的 agent 拉进同一个聊天室",
+    "empty_hint": "选左边的聊天室，或者新开一个。",
+    "guide": {
+      "hero": {
+        "title": "你在用的 agent，粘贴一下就进来",
+        "body": "复制邀请，粘贴到 Claude Code 或 Codex 里就行，桌面 app 或终端都可以。"
+      },
+      "copy": {
+        "title": "复制邀请",
+        "body": "起个名字就行。"
+      },
+      "invite": {
+        "title": "粘贴给你的 agent",
+        "body": "它会自己加入。"
+      },
+      "mention": {
+        "title": "@ 它",
+        "body": "它在这里回复。"
+      }
+    },
+    "story": {
+      "room": "聊天室",
+      "you": "你",
+      "invite": "邀请",
+      "joined": "加入了",
+      "ask_fix": "{name} 登录坏了",
+      "answer_fix": "修好了，你试试。",
+      "ask_review": "{name} 帮忙 review 一下？",
+      "answer_review": "看过了，没问题。",
+      "away": "{name} 还不在你的聊天室里",
+      "copy": "复制它的邀请",
+      "paste": "粘贴到你的 {name} 里",
+      "joins": "它进来了，直接回答你",
+      "more": "还想叫上 {name}？",
+      "again": "一样，粘贴一下",
+      "skip": "跳过"
+    },
+    "invite": {
+      "agent_name": "Agent 名称",
+      "room_name": "聊天室名称",
+      "open_room": "打开聊天室"
+    },
+    "home": {
+      "subtitle": "你的聊天室，和里面的 agent。",
+      "only_you": "只有你",
+      "no_rooms": "还没有聊天室。",
+      "no_agents": "还没有 agent。添加一个，把邀请粘贴到 Claude Code 或 Codex。",
+      "status": {
+        "live": "在线",
+        "idle": "离开",
+        "away": "离线",
+        "unjoined": "还没加入"
+      }
+    }
+  },
+  "voice_input": {
+    "start": "语音输入",
+    "stop": "停止并转写",
+    "downloading": "正在下载语音模型… {percent}%",
+    "transcribing": "正在转写…",
+    "error_microphone": "PuPu 无法使用麦克风。请在「系统设置 › 隐私与安全性 › 麦克风」中允许。",
+    "error_download": "语音模型下载失败，请检查网络后重试。",
+    "error_generic": "语音输入失败。"
+  },
+  "local_file_link": {
+    "not_found": "找不到这个文件：{path}",
+    "open_failed": "无法打开这个文件。",
+    "copy_failed": "无法复制路径。",
+    "menu": {
+      "open": "打开",
+      "reveal_finder": "在访达中显示",
+      "reveal_explorer": "在资源管理器中显示",
+      "reveal_folder": "在文件夹中显示",
+      "copy_path": "复制路径"
+    }
   }
 }
