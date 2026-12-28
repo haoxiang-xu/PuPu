@@ -1,4 +1,5 @@
-// #655 / #484: hand a wake to the Codex App that already owns the thread.
+// #655 / #484: hand a wake to the Codex App that already owns the thread:
+// queue it, then open that conversation so the App starts the queued turn.
 // BC-APP-01 / SEQ-APP-01: reserve the room delivery before running queue.
 // A reserved delivery is never enqueued twice, including after a restart.
 "use strict";
@@ -128,7 +129,12 @@ const createCodexAppDelivery = ({
     }
 
     if (!isRunning()) return { result: "uncertain", queue_id: record.queue_id };
-    const opened = await execute("/usr/bin/open", ["-g", "-a", target.app, `codex://threads/wake/${recipe.session_id}`], recipe.cwd, 15000);
+    // Open the conversation itself, not codex://threads/wake/<id>. In the App
+    // (ChatGPT.app 26.1218) the wake route only sends thread/resume, which
+    // does nothing for a thread the App already holds, and a queued message
+    // is started (thread/queue/start) only by an open conversation view. So
+    // the @ waited in the queue until the owner opened that chat (#655).
+    const opened = await execute("/usr/bin/open", ["-g", "-a", target.app, `codex://threads/${recipe.session_id}`], recipe.cwd, 15000);
     // OS dispatch is a request. The wake service checks the room for a reply.
     return {
       result: !opened.error && journalSaved && record.phase === "queued" ? "queued" : "uncertain",

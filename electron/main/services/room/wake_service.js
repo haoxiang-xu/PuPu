@@ -24,7 +24,8 @@
 // owner chose in the Codex app. A thread without network cannot reach the
 // Bridge, so it is not run; a thread the Codex app holds refuses a second
 // writer. On macOS a desktop-held thread can instead receive ordinary
-// queue input and a threads/wake deep link, processed by its existing App.
+// queue input, and PuPu opens that conversation in the App (codex://threads/
+// <id>): the App starts a queued turn only from an open conversation view.
 // This retains that holder's permissions. A durable reservation prevents a
 // retry or restart from enqueuing the same batch again. Queue acceptance and
 // OS dispatch are followed by observing the room for an actual response.

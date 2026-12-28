@@ -239,7 +239,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
               setTimeout(() => callback(desktopQueueError, desktopQueueError ? "" : `Queued message ${SESSION} for thread ${THREAD}.\n`, ""), 1);
             } else {
               expect(file).toBe("/usr/bin/open");
-              expect(args).toEqual(["-g", "-a", fs.realpathSync(desktopApp), `codex://threads/wake/${THREAD}`]);
+              expect(args).toEqual(["-g", "-a", fs.realpathSync(desktopApp), `codex://threads/${THREAD}`]);
               const error = desktopOpenFailures > 0 ? new Error("open failed") : null;
               desktopOpenFailures = Math.max(0, desktopOpenFailures - 1);
               setTimeout(() => callback(error, "", ""), 1);

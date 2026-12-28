@@ -58,8 +58,11 @@ describe("#655 Codex App delivery", () => {
     expect(await deliver()).toEqual({ result: "queued", queue_id: QUEUE_ID });
     expect(calls.map(({ file, args }) => ({ file, args }))).toEqual([
       { file: binary, args: ["queue", "--thread", THREAD, "--message", "read the room"] },
-      { file: "/usr/bin/open", args: ["-g", "-a", app, `codex://threads/wake/${THREAD}`] },
+      { file: "/usr/bin/open", args: ["-g", "-a", app, `codex://threads/${THREAD}`] },
     ]);
+    // The wake route only resumes a thread the App already holds; the queued
+    // turn starts only from the open conversation (#655).
+    expect(calls.some(({ args }) => args.some((arg) => String(arg).includes("threads/wake")))).toBe(false);
     expect(JSON.parse(calls[0].stored)).toEqual(record({ phase: "queuing", queue_id: null }));
     expect(JSON.parse(records.get(PREFIX + KEY))).toEqual(record());
     expect(calls[0].options).toEqual({ cwd: dir, encoding: "utf8", timeout: 20000, maxBuffer: 1024 * 1024, windowsHide: true });
