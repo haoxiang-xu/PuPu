@@ -3064,6 +3064,7 @@
       "title": "入职检查",
       "complete": "已入职",
       "progress": "入职中 {done}/{total}",
+      "needs_wake": "叫不醒",
       "step": {
         "paired": "已配对",
         "listening": "监听在线",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "重启后不自动回来（已拒绝）",
         "answered": "回复一次 @（在聊天室里 @ 它一次）",
         "answered_done": "回复过一次 @",
-        "skill_saved_outdated": "skill {value} 已过期，需要更新"
+        "skill_saved_outdated": "skill {value} 已过期，需要更新",
+        "wake": "登记唤醒（在它的会话里运行 wake-register）",
+        "wake_done": "PuPu 能叫醒它（{value}）"
       },
       "by": {
         "pupu": "PuPu 验证",

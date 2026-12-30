@@ -3064,6 +3064,7 @@
       "title": "Onboarding",
       "complete": "Onboarded",
       "progress": "Onboarding {done}/{total}",
+      "needs_wake": "Can't be woken",
       "step": {
         "paired": "Paired",
         "listening": "Listening for messages",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "Won't come back after a restart (declined)",
         "answered": "Answer one @ (@ it once in the Chat Room)",
         "answered_done": "Answered an @",
-        "skill_saved_outdated": "Saved skill {value} is out of date: update"
+        "skill_saved_outdated": "Saved skill {value} is out of date: update",
+        "wake": "Register its wake (run wake-register in its session)",
+        "wake_done": "PuPu can wake it ({value})"
       },
       "by": {
         "pupu": "checked by PuPu",

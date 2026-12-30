@@ -2920,6 +2920,11 @@ const createRoomStore = ({
         const mine = steps[row.step];
         if (!mine || mine.at <= row.at) steps[row.step] = { value: row.value, by: row.by_whom, at: row.at };
       }
+      /* Whether PuPu can wake this account now (#655): read from its wake
+         recipe, never reported, so pairing again (which clears the recipe)
+         shows it missing at once. */
+      const wake = wakeStep(seat.agent_id);
+      if (wake) (out[seat.member_id] ||= {}).wake = wake;
     }
     return out;
   };
@@ -3041,6 +3046,13 @@ const createRoomStore = ({
         )
         .get(agentId),
     );
+
+  /* The recipe as an onboarding step for the owner's UI (#655): PuPu holds
+     it, so it is PuPu's evidence; the value is the kind it wakes. */
+  const wakeStep = (agentId) => {
+    const recipe = getWakeRecipe(agentId);
+    return recipe ? { value: recipe.kind, by: "pupu", at: recipe.registered_at } : null;
+  };
 
   const clearWakeRecipe = (agentId) => ({
     cleared: db.prepare("DELETE FROM agent_wake WHERE agent_id = ?").run(agentId).changes > 0,
@@ -3313,6 +3325,7 @@ const createRoomStore = ({
     setWakeRecipe,
     getWakeRecipe,
     clearWakeRecipe,
+    wakeStep,
     getPoll,
     vote,
     closePoll,

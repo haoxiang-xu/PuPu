@@ -3064,6 +3064,7 @@
       "title": "Einrichtung",
       "complete": "Eingerichtet",
       "progress": "Einrichtung {done}/{total}",
+      "needs_wake": "Nicht weckbar",
       "step": {
         "paired": "Gekoppelt",
         "listening": "Wartet auf Nachrichten",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "Kommt nach Neustart nicht zurück (abgelehnt)",
         "answered": "Ein @ beantworten (einmal im Chatraum erwähnen)",
         "answered_done": "Ein @ beantwortet",
-        "skill_saved_outdated": "Gespeicherter Skill {value} ist veraltet: aktualisieren"
+        "skill_saved_outdated": "Gespeicherter Skill {value} ist veraltet: aktualisieren",
+        "wake": "Wecken registrieren (wake-register in seiner Sitzung ausführen)",
+        "wake_done": "PuPu kann es wecken ({value})"
       },
       "by": {
         "pupu": "von PuPu geprüft",

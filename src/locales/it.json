@@ -3064,6 +3064,7 @@
       "title": "Inserimento",
       "complete": "Inserito",
       "progress": "Inserimento {done}/{total}",
+      "needs_wake": "Non svegliabile",
       "step": {
         "paired": "Associato",
         "listening": "In ascolto dei messaggi",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "Non torna dopo un riavvio (rifiutato)",
         "answered": "Rispondere a un @ (menzionalo una volta)",
         "answered_done": "Ha risposto a un @",
-        "skill_saved_outdated": "Skill {value} salvata non aggiornata: da aggiornare"
+        "skill_saved_outdated": "Skill {value} salvata non aggiornata: da aggiornare",
+        "wake": "Registrare il risveglio (esegui wake-register nella sua sessione)",
+        "wake_done": "PuPu può svegliarlo ({value})"
       },
       "by": {
         "pupu": "verificato da PuPu",

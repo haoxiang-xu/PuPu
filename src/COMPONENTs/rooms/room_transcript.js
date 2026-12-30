@@ -523,7 +523,11 @@ export const answeredMentionsFromEvents = (events = [], ownerId = null) => {
    "pupu" for what PuPu saw itself, "agent" for what the agent reported.
    `steps` are Main's recorded steps for this member; pairing is read from
    the member (it has been seen), answering an @ from the log. */
-export const ONBOARDING_CHECKS = Object.freeze(["paired", "listening", "skill_saved", "login_item", "answered"]);
+export const ONBOARDING_CHECKS = Object.freeze(["paired", "listening", "skill_saved", "wake", "login_item", "answered"]);
+/* The clients PuPu can wake itself once they register (#601, #630). For
+   them the wake check replaces the login-item question: a reported
+   "declined" must not stand in for a wake PuPu no longer holds (#655). */
+export const WAKEABLE_PLATFORMS = Object.freeze(["claude-code", "codex"]);
 /* Which version of PuPu's room rules (the pupu-room skill) an agent runs,
    as it reported when it saved the skill, and whether that is behind the
    current one. An agent that joined before the skill existed has none. */
@@ -536,6 +540,7 @@ export const protocolOf = (steps = {}, current = null) => {
 export const onboardingChecks = ({ member, steps = {}, answered = false, current = null }) => {
   const paired = member?.last_seen_at != null;
   const protocol = protocolOf(steps, current);
+  const wakeable = WAKEABLE_PLATFORMS.includes(member?.platform) || Boolean(steps?.wake);
   return [
     { id: "paired", by: "pupu", done: paired },
     { id: "listening", by: "pupu", done: Boolean(steps.listening) },
@@ -546,7 +551,9 @@ export const onboardingChecks = ({ member, steps = {}, answered = false, current
       value: steps.skill_saved?.value || null,
       outdated: Boolean(steps.skill_saved) && protocol.outdated,
     },
-    { id: "login_item", by: "agent", done: Boolean(steps.login_item), value: steps.login_item?.value || null },
+    wakeable
+      ? { id: "wake", by: "pupu", done: Boolean(steps.wake), value: steps.wake?.value || null, warn: !steps.wake }
+      : { id: "login_item", by: "agent", done: Boolean(steps.login_item), value: steps.login_item?.value || null },
     { id: "answered", by: "pupu", done: Boolean(answered) },
   ];
 };

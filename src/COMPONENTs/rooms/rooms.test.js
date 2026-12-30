@@ -2351,16 +2351,65 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
       ["paired", "pupu", false],
       ["listening", "pupu", false],
       ["skill_saved", "agent", false],
-      ["login_item", "agent", false],
+      ["wake", "pupu", false],
       ["answered", "pupu", false],
     ]);
     const all = onboardingChecks({
       member: agent,
-      steps: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" }, login_item: { value: "declined", by: "agent" } },
+      steps: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" }, wake: { value: "codex", by: "pupu" } },
       answered: true,
     });
     expect(all.every((k) => k.done)).toBe(true);
     expect(all.find((k) => k.id === "skill_saved").value).toBe("v1");
+    expect(all.find((k) => k.id === "wake").value).toBe("codex");
+  });
+
+  test("a client PuPu can wake needs its wake registered; a reported login-item answer does not stand in (#655)", () => {
+    // Paired again: the recipe is gone, the old "declined" is still there.
+    const repaired = onboardingChecks({
+      member: agent,
+      steps: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" }, login_item: { value: "declined", by: "agent" } },
+      answered: true,
+    });
+    expect(repaired.map((k) => k.id)).not.toContain("login_item");
+    expect(repaired.find((k) => k.id === "wake")).toMatchObject({ done: false, warn: true, by: "pupu" });
+    expect(repaired.every((k) => k.done)).toBe(false);
+    // A client PuPu cannot wake keeps the login-item question.
+    const cursor = onboardingChecks({ member: { ...agent, platform: "cursor" }, steps: { login_item: { value: "installed", by: "agent" } } });
+    expect(cursor.map((k) => k.id)).toEqual(["paired", "listening", "skill_saved", "login_item", "answered"]);
+    expect(cursor.find((k) => k.id === "login_item").done).toBe(true);
+    // A recipe PuPu holds counts whatever the platform says.
+    const unknown = onboardingChecks({ member: { ...agent, platform: null }, steps: { wake: { value: "claude-code", by: "pupu" } } });
+    expect(unknown.find((k) => k.id === "wake").done).toBe(true);
+  });
+
+  test("an agent PuPu cannot wake is tagged in the member list, also while offline (#655)", async () => {
+    window.roomAPI = { getBridgeStatus: jest.fn(async () => ({ enabled: true, running: true, available: true })) };
+    const offline = { ...agent, presence: null, last_seen_at: 7 };
+    render(
+      <RoomMembersPopover
+        open
+        room={{ room_id: "room_1", name: "R" }}
+        members={[owner, offline]}
+        invites={[]}
+        onboarding={{ mem_a: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v2", by: "agent" }, login_item: { value: "declined", by: "agent" } } }}
+        answeredMentions={{ mem_a: true }}
+        skillVersion={2}
+        onChanged={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const tag = screen.getByTestId("room-member-onboarding");
+    expect(tag.textContent).toBe("Can't be woken");
+    expect(tag.getAttribute("data-tone")).toBe("wait");
+    fireEvent.click(screen.getByTestId("room-member-row"));
+    fireEvent.click(screen.getByTestId("room-onboarding-toggle"));
+    const wake = within(screen.getByTestId("room-onboarding"))
+      .getAllByTestId("room-onboarding-check")
+      .find((el) => el.getAttribute("data-check") === "wake");
+    expect(wake.getAttribute("data-done")).toBe("false");
+    expect(wake.getAttribute("data-warn")).toBe("true");
+    expect(wake.textContent).toContain("wake-register");
   });
 
   test("the member page lists the checks; the list says who is still onboarding; away is a yellow dot", async () => {
@@ -2371,14 +2420,14 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
         room={{ room_id: "room_1", name: "R" }}
         members={[owner, agent]}
         invites={[]}
-        onboarding={{ mem_a: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" } } }}
+        onboarding={{ mem_a: { listening: { value: "yes", by: "pupu" }, skill_saved: { value: "v1", by: "agent" }, wake: { value: "codex", by: "pupu" } } }}
         answeredMentions={{}}
         onChanged={() => {}}
         onClose={() => {}}
       />,
     );
     const tag = screen.getByTestId("room-member-onboarding");
-    expect(tag.textContent).toBe("Onboarding 3/5");
+    expect(tag.textContent).toBe("Onboarding 4/5");
     expect(tag.getAttribute("data-tone")).toBe(""); // left to do, not a warning
     const dot = screen.getAllByTestId("room-avatar-reach")[0];
     expect(dot.getAttribute("data-reach")).toBe("idle");
@@ -2386,9 +2435,9 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
     expect(screen.getByTestId("room-member-reach").textContent).toBe("Away, back on an @");
     fireEvent.click(screen.getByTestId("room-member-row"));
     const list = screen.getByTestId("room-onboarding");
-    expect(list.getAttribute("data-done")).toBe("3");
+    expect(list.getAttribute("data-done")).toBe("4");
     // One row until it is opened.
-    expect(screen.getByTestId("room-onboarding-toggle").textContent).toContain("3/5");
+    expect(screen.getByTestId("room-onboarding-toggle").textContent).toContain("4/5");
     expect(within(list).queryAllByTestId("room-onboarding-check")).toHaveLength(0);
     fireEvent.click(screen.getByTestId("room-onboarding-toggle"));
     const checks = within(list).getAllByTestId("room-onboarding-check");
@@ -2396,9 +2445,10 @@ describe("onboarding checklist and away (#556 BC-008)", () => {
       ["paired", "true", "pupu"],
       ["listening", "true", "pupu"],
       ["skill_saved", "true", "agent"],
-      ["login_item", "false", "agent"],
+      ["wake", "true", "pupu"],
       ["answered", "false", "pupu"],
     ]);
+    expect(checks[3].textContent).toContain("PuPu can wake it (codex)");
     expect(checks[2].textContent).toContain("Saved the pupu-room skill v1");
     expect(checks[2].textContent).toContain("self-reported");
     // What PuPu saw itself is the default: only the agent's own word is tagged.
@@ -2485,7 +2535,7 @@ describe("room rules version and the update invite (#556)", () => {
         room={{ room_id: "room_1", name: "R" }}
         members={[owner, offline]}
         invites={[]}
-        onboarding={{ mem_a: { skill_saved: { value: "v2" }, login_item: { value: "installed" } } }}
+        onboarding={{ mem_a: { skill_saved: { value: "v2" }, wake: { value: "codex", by: "pupu" } } }}
         answeredMentions={{ mem_a: true }}
         skillVersion={2}
         onChanged={() => {}}

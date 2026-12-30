@@ -334,9 +334,11 @@ describe("AgentPane groups and the verified setup (#556)", () => {
       ["paired", "true", "pupu"],
       ["listening", "true", "pupu"],
       ["skill_saved", "true", "agent"],
-      ["login_item", "false", "agent"],
+      // A Codex account PuPu holds no wake for (#655): its wake, not a login-item answer.
+      ["wake", "false", "pupu"],
       ["answered", "true", "pupu"],
     ]);
+    expect(checks[3].textContent).toContain("wake-register");
     expect(checks[0].textContent).toContain("checked by PuPu");
     expect(checks[2].textContent).toContain("self-reported");
     expect(within(screen.getByTestId("agent-setup")).getByText("4 of 5")).toBeTruthy();

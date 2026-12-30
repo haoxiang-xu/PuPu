@@ -1435,6 +1435,30 @@ describeIfSqlite("room store (#556 S1)", () => {
     expect(store.listOnboarding(room.room_id)[codex.member_id].login_item.value).toBe("declined");
   });
 
+  test("#655: the wake check is read from the recipe PuPu holds, and pairing again shows it missing at once", () => {
+    const { room, codex } = setupRoom();
+    const { room: qa } = store.createRoom({ name: "QA", ownerDisplayName: "Haoxiang" });
+    const seat = store.addAgentToRoom(qa.room_id, codex.agent_id);
+    pair(room.room_id, codex.member_id);
+    store.reportOnboarding(room.room_id, codex.member_id, { step: "login_item", choice: "declined" });
+    expect(store.listOnboarding(room.room_id)[codex.member_id].wake).toBeUndefined();
+    store.setWakeRecipe(codex.agent_id, { kind: "codex", session_id: "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", cwd: os.tmpdir() });
+    // Every room the account sits in, and its account page.
+    for (const [roomId, memberId] of [[room.room_id, codex.member_id], [qa.room_id, seat.member_id]]) {
+      expect(store.listOnboarding(roomId)[memberId].wake).toMatchObject({ value: "codex", by: "pupu" });
+    }
+    expect(store.wakeStep(codex.agent_id)).toMatchObject({ value: "codex", by: "pupu" });
+    // The Bridge's own view of the account (GET /agent/me) is unchanged.
+    expect(store.listAgents().agents.find((a) => a.agent_id === codex.agent_id).onboarding.wake).toBeUndefined();
+    // An update invite clears the recipe; the old "declined" stays but no longer hides it.
+    pair(room.room_id, codex.member_id);
+    const after = store.listOnboarding(room.room_id)[codex.member_id];
+    expect(after.wake).toBeUndefined();
+    expect(after.login_item.value).toBe("declined");
+    // It is PuPu's evidence: an agent cannot report it.
+    expectCode(() => store.reportOnboarding(room.room_id, codex.member_id, { step: "wake" }), "invalid_field");
+  });
+
   test("migration: seats from before accounts get one account each, and their credentials keep working", () => {
     const { room, codex } = setupRoom();
     const paired = pair(room.room_id, codex.member_id);

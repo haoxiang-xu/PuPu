@@ -370,6 +370,34 @@ describeIfSqlite("room IPC against the real service", () => {
     );
   });
 
+  test("#655: the owner's agent list and member list carry the wake check; pairing again clears it", async () => {
+    await api.setBridgeEnabled(true);
+    const { room } = await api.createRoom({ name: "Wake" });
+    const { member } = await api.addMember(room.room_id, {
+      kind: "agent",
+      display_name: "Keeper",
+      platform: "codex",
+      management: "external",
+    });
+    const s = service._getStore();
+    const pairOnce = () => {
+      const { code } = s.issueInvite(room.room_id, member.member_id);
+      return s.redeemInvite({ code, connector: { id: "c", name: "c", platform: "codex" } });
+    };
+    const { agent } = pairOnce();
+    const wakeOf = async () => ({
+      account: (await api.listAgents()).agents.find((a) => a.agent_id === agent.agent_id).onboarding.wake,
+      seat: (await api.listMembers(room.room_id)).onboarding[member.member_id]?.wake,
+    });
+    expect(await wakeOf()).toEqual({ account: undefined, seat: undefined });
+    s.setWakeRecipe(agent.agent_id, { kind: "codex", session_id: "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b", cwd: os.tmpdir() });
+    const held = await wakeOf();
+    expect(held.account).toMatchObject({ value: "codex", by: "pupu" });
+    expect(held.seat).toEqual(held.account);
+    pairOnce();
+    expect(await wakeOf()).toEqual({ account: undefined, seat: undefined });
+  });
+
   test("bridge enablement persists across a restart", async () => {
     await api.setBridgeEnabled(true);
     service.close();

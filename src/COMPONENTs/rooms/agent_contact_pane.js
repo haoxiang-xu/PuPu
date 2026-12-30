@@ -268,7 +268,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
      from yet (rules older than v4 listen to one room only). */
   const paired = agent.connected || agent.last_seen_at != null;
   const checks = onboardingChecks({
-    member: { last_seen_at: paired ? agent.last_seen_at ?? 0 : null },
+    member: { last_seen_at: paired ? agent.last_seen_at ?? 0 : null, platform: agent.platform },
     steps: agent.onboarding || {},
     answered: agent.answered,
     current: skillVersion,
@@ -476,7 +476,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
             data-check={k.id}
             data-done={k.done ? "true" : "false"}
             data-by={k.by}
-            style={{ ...ROW, color: k.outdated ? WARNING : k.done ? TEXT : MUTED }}
+            style={{ ...ROW, color: k.outdated || k.warn ? WARNING : k.done ? TEXT : MUTED }}
           >
             <span
               aria-hidden="true"
@@ -484,7 +484,7 @@ export const AgentPane = ({ agent, twins = [], agents = [], skillVersion = null,
                 width: 16,
                 textAlign: "center",
                 flexShrink: 0,
-                color: k.outdated ? WARNING : MUTED,
+                color: k.outdated || k.warn ? WARNING : MUTED,
               }}
             >
               {k.done ? "✓" : "○"}

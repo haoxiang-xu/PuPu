@@ -3064,6 +3064,7 @@
       "title": "Incorporación",
       "complete": "Incorporado",
       "progress": "Incorporación {done}/{total}",
+      "needs_wake": "No se puede despertar",
       "step": {
         "paired": "Emparejado",
         "listening": "Escuchando mensajes",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "No vuelve tras reiniciar (rechazado)",
         "answered": "Responder a un @ (menciónalo una vez)",
         "answered_done": "Respondió a un @",
-        "skill_saved_outdated": "Skill {value} guardado está desactualizado: actualizar"
+        "skill_saved_outdated": "Skill {value} guardado está desactualizado: actualizar",
+        "wake": "Registrar el despertar (ejecuta wake-register en su sesión)",
+        "wake_done": "PuPu puede despertarlo ({value})"
       },
       "by": {
         "pupu": "verificado por PuPu",

@@ -3064,6 +3064,7 @@
       "title": "オンボーディング",
       "complete": "完了",
       "progress": "オンボーディング中 {done}/{total}",
+      "needs_wake": "起こせない",
       "step": {
         "paired": "ペア済み",
         "listening": "待ち受け中",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "再起動後は戻らない（辞退）",
         "answered": "@ に一度返信（チャットルームで一度 @ してください）",
         "answered_done": "@ に返信済み",
-        "skill_saved_outdated": "スキル {value} は古くなっています：要更新"
+        "skill_saved_outdated": "スキル {value} は古くなっています：要更新",
+        "wake": "ウェイク登録（そのセッションで wake-register を実行）",
+        "wake_done": "PuPu が起こせます（{value}）"
       },
       "by": {
         "pupu": "PuPu が確認",

@@ -393,7 +393,15 @@ const createRoomService = ({
       envelope(payload, [], []);
       const s = requireStore();
       /* And from which saved version an agent can update itself (#484). */
-      return { ...s.listAgents(), skill_version: SKILL_VERSION, skill_self_update_since: SKILL_SELF_UPDATE_SINCE };
+      const listed = s.listAgents();
+      /* Owner UI only (#655): whether PuPu can wake each account, as the
+         room view's wake check. Kept out of the store's listAgents, which
+         the Bridge also serves (GET /agent/me): its shape is unchanged. */
+      const agents = listed.agents.map((agent) => {
+        const wake = s.wakeStep(agent.agent_id);
+        return wake ? { ...agent, onboarding: { ...agent.onboarding, wake } } : agent;
+      });
+      return { ...listed, agents, skill_version: SKILL_VERSION, skill_self_update_since: SKILL_SELF_UPDATE_SINCE };
     },
     addAgentToRoom: (payload) => {
       const p = envelope(payload, ["room_id", "agent_id"], ["room_id", "agent_id"]);

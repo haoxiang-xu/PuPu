@@ -721,6 +721,7 @@ export const checkLabel = (k) => {
   if (k.id === "skill_saved") return "skill_saved_value";
   if (k.id === "login_item") return `login_item_${k.value}`;
   if (k.id === "answered") return "answered_done";
+  if (k.id === "wake") return "wake_done";
   return k.id;
 };
 
@@ -749,9 +750,10 @@ const OnboardingList = ({ checks }) => {
           data-check={k.id}
           data-done={k.done ? "true" : "false"}
           data-by={k.by}
-          style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, lineHeight: "22px", color: k.done ? c.text : c.muted }}
+          data-warn={k.warn ? "true" : undefined}
+          style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, lineHeight: "22px", color: k.warn ? statusColor("wait", c.isDark) : k.done ? c.text : c.muted }}
         >
-          <span aria-hidden="true" style={{ width: 14, textAlign: "center", color: k.done ? statusColor("good", c.isDark) : c.muted }}>
+          <span aria-hidden="true" style={{ width: 14, textAlign: "center", color: k.done ? statusColor("good", c.isDark) : k.warn ? statusColor("wait", c.isDark) : c.muted }}>
             {k.done ? "✓" : "○"}
           </span>
           <span style={{ flex: 1, minWidth: 0 }}>
@@ -1222,6 +1224,12 @@ const RoomMembersPopover = ({
               answered: answeredMentions[m.member_id],
               current: skillVersion,
             });
+            /* No wake registered (#655): once its waiter stops, an @ of it
+               reaches nobody. Shown whatever its presence: offline is when
+               it matters most. */
+            if (checks.some((k) => k.id === "wake" && !k.done)) {
+              return { key: "rooms.onboarding.needs_wake", vars: {}, tone: "wait" };
+            }
             const done = checks.filter((k) => k.done).length;
             /* Not listening while offline is what the status line says
                already: a tag only for a step still left to do. */

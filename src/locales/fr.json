@@ -3064,6 +3064,7 @@
       "title": "Intégration",
       "complete": "Intégré",
       "progress": "Intégration {done}/{total}",
+      "needs_wake": "Impossible à réveiller",
       "step": {
         "paired": "Appairé",
         "listening": "À l’écoute des messages",
@@ -3074,7 +3075,9 @@
         "login_item_declined": "Ne revient pas après un redémarrage (refusé)",
         "answered": "Répondre à un @ (mentionnez-le une fois)",
         "answered_done": "A répondu à un @",
-        "skill_saved_outdated": "Skill {value} enregistré obsolète : à mettre à jour"
+        "skill_saved_outdated": "Skill {value} enregistré obsolète : à mettre à jour",
+        "wake": "Enregistrer le réveil (lancer wake-register dans sa session)",
+        "wake_done": "PuPu peut le réveiller ({value})"
       },
       "by": {
         "pupu": "vérifié par PuPu",
