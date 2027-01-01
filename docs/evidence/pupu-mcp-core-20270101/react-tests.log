@@ -1,0 +1,20 @@
+FakeTimers: clearTimeout was invoked to clear a native timer instead of one created by this library.
+To automatically clean-up native timers, use `shouldClearNativeTimers`.
+PASS src/PAGEs/chat/chat.test.js (52.193 s)
+PASS src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js
+PASS src/COMPONENTs/model-providers/model_providers_modal.test.js
+PASS src/COMPONENTs/agents/pages/skeleton_resource_page_cli_harness.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.test.js
+PASS src/PAGEs/chat/utils/cli_activity_projection.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_cli_harness.test.js
+PASS src/SERVICEs/api.managedAuthoring.test.js
+PASS src/BUILTIN_COMPONENTs/mini_react/use_translation.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+PASS src/SERVICEs/cli_providers.test.js
+PASS src/COMPONENTs/chat-input/utils/build_model_options.test.js
+
+Test Suites: 13 passed, 13 total
+Tests:       354 passed, 354 total
+Snapshots:   0 total
+Time:        62.206 s

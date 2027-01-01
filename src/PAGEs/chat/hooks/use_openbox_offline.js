@@ -1,6 +1,6 @@
 import { restoreVaultProjection } from "../../../SERVICEs/openbox_vault_projection";
 import { isPupuCoreToolkit, isPupuCliToolkit } from "../../../COMPONENTs/chat-input/components/pupu_tool_capabilities";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readReasoningEffortPref, writeReasoningEffortPref } from "../../../SERVICEs/reasoning_effort_prefs";
 import { secureRandomId } from "../../../SERVICEs/secure_random_id";
 import { subscribeModelCatalogRefresh } from "../../../SERVICEs/model_catalog_refresh";
@@ -924,5 +924,14 @@ export function useOpenboxOffline({ chatId, input, setInput, setMessages, setCha
       await append(run.target, run.run, "tool.decision", { approval_id: confirmationId, decision:effective }, `decision${item.index}`);
     } catch (e) { setUncertain(true); if (activeRef.current === run.target) setError("The approval outcome is unknown. Check its status before responding again."); }
   }, [append, bridge, pending, setError, setUncertain]);
-  return { enabled, available, engine: managed ? selectedEngine : engine, managed, engines, checking, historyReady, uncertain, running, installing, pending, error, send, stop, canStop: (running || uncertain) && attemptRef.current?.target === chatId && attemptRef.current?.stoppable === true && !attemptRef.current?.cancelInFlight && !attemptRef.current?.cancelConfirmed, decide, official, officialReady, nativeModelValid, requiresNewChat, engineInstalled, inspection, inspecting, modelsByEngine, nativeModel, setNativeModel, selectNativeModel, reasoningOption, reasoningEffort, selectReasoningEffort, reasoningValid, effortLoading, refreshInspection, connect, install, pupuTools, pupuToolsMultiturn, pupuToolEffects, toolOptions, toolCapabilities, toolBinding: toolBinding?.chatId === chatId ? toolBinding : null, skillEnabled, skills, skillSelection: boundSkill?.chatId === chatId ? boundSkill : skillSelection?.chatId === chatId ? skillSelection : null, skillBound: boundSkill?.chatId === chatId, skillBusy, skillError, chooseSkill, refreshSkills };
+  const activeViewRun = attemptRef.current?.target === chatId ? attemptRef.current
+    : runRef.current?.target === chatId ? runRef.current : null;
+  const activityRunId = activeViewRun?.run;
+  const activityEngine = activeViewRun?.engine;
+  const activityWaiting = Object.keys(pending).length > 0;
+  const activity = useMemo(() => {
+    if (!running || !activityRunId || (managed && activityEngine !== selectedEngine)) return null;
+    return { chatId, runId:activityRunId, waiting:activityWaiting, uncertain };
+  }, [running, activityRunId, activityEngine, managed, selectedEngine, chatId, activityWaiting, uncertain]);
+  return { enabled, available, engine: managed ? selectedEngine : engine, managed, engines, checking, historyReady, uncertain, running, activity, installing, pending, error, send, stop, canStop: (running || uncertain) && attemptRef.current?.target === chatId && attemptRef.current?.stoppable === true && !attemptRef.current?.cancelInFlight && !attemptRef.current?.cancelConfirmed, decide, official, officialReady, nativeModelValid, requiresNewChat, engineInstalled, inspection, inspecting, modelsByEngine, nativeModel, setNativeModel, selectNativeModel, reasoningOption, reasoningEffort, selectReasoningEffort, reasoningValid, effortLoading, refreshInspection, connect, install, pupuTools, pupuToolsMultiturn, pupuToolEffects, toolOptions, toolCapabilities, toolBinding: toolBinding?.chatId === chatId ? toolBinding : null, skillEnabled, skills, skillSelection: boundSkill?.chatId === chatId ? boundSkill : skillSelection?.chatId === chatId ? skillSelection : null, skillBound: boundSkill?.chatId === chatId, skillBusy, skillError, chooseSkill, refreshSkills };
 }

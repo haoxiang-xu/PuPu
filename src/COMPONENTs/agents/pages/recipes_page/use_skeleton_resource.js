@@ -17,6 +17,7 @@ import {
   conflict_overridden,
   draft_created,
   edited,
+  harness_edited,
   redone,
   undone,
   empty_session,
@@ -64,7 +65,7 @@ export default function useSkeletonResource() {
     async (resource_id) => {
       const started = apply((current) => loading(current, resource_id));
       const issued = session_token(started);
-      const result = await load_resource(resource_id);
+      const result = await load_resource(resource_id, { authoring: true });
       return apply((current) =>
         result.ok
           ? loaded(current, result.data, issued)
@@ -124,7 +125,7 @@ export default function useSkeletonResource() {
   const open_another = useCallback(
     async (resource_id, admit, still_wanted) => {
       const issued = session_token(ref.current);
-      const result = await load_resource(resource_id);
+      const result = await load_resource(resource_id, { authoring: true });
       if (!result.ok) return { ok: false, result };
       const refused = typeof admit === "function" ? admit(result.data) : null;
       if (refused) return { ok: false, refused };
@@ -182,6 +183,11 @@ export default function useSkeletonResource() {
     [apply, record],
   );
 
+  const setCliHarness = useCallback(
+    (requirement, issued, document = null) => apply((current) => harness_edited(current, requirement, issued, document)),
+    [apply],
+  );
+
   const undo = useCallback(() => apply((current) => undone(current)), [apply]);
   const redo = useCallback(() => apply((current) => redone(current)), [apply]);
 
@@ -209,7 +215,7 @@ export default function useSkeletonResource() {
     apply(save_started(current));
     /* The text goes with the document it belongs to, from the same session:
        the set is built from where each Code node is in THIS document. */
-    const result = await save_draft(current.document, current.edit_token, current.sources);
+    const result = await save_draft(current.document, current.edit_token, current.sources, current.cli_harness);
     return apply((latest) =>
       result.ok
         ? save_succeeded(latest, result.data, issued)
@@ -226,7 +232,7 @@ export default function useSkeletonResource() {
          time it lands the author may be editing a different Agent, and
          applying it there would replace that draft with this one's content. */
       const issued = session_token(current);
-      const result = await load_resource(current.resource_id);
+      const result = await load_resource(current.resource_id, { authoring: true });
       if (!result.ok) return apply((latest) => load_failed(latest, result, issued));
       return apply((latest) =>
         keep === "mine"
@@ -305,6 +311,7 @@ export default function useSkeletonResource() {
     restore,
     edit,
     editCurrent,
+    setCliHarness,
     undo,
     redo,
     save,

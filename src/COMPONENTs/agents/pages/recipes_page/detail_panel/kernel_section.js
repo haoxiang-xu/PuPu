@@ -1,7 +1,7 @@
 import { useTranslation } from "../../../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import PanelHelp from "./panel_help";
 import { fieldFill, hairline as hairlineOf, textFieldFill, CONTROL_HEIGHT, REGION_RADIUS } from "./panel_style";
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import Input from "../../../../../BUILTIN_COMPONENTs/input/input";
 import Select from "./panel_select";
 import ModelPicker from "../../../../../BUILTIN_COMPONENTs/select/model_picker";
@@ -26,6 +26,8 @@ import {
 } from "../kernel_config";
 import { is_unavailable, kernel_profiles } from "../skeleton_resources";
 import { identity_of, own, safe_text } from "../document_values";
+import { CliNodeSelectionContext, cliModelGroups, useCliProviders } from "../../../../../SERVICEs/cli_providers";
+import { dispatchOpenModelProviders } from "../../../../../SERVICEs/open_model_providers";
 
 /* The Kernel Loop: which model this Agent thinks with, and how.
  *
@@ -237,6 +239,10 @@ export default function KernelSection({
   renderSections,
 }) {
   const { t } = useTranslation();
+  const cliContext = useContext(CliNodeSelectionContext);
+  const cli = useCliProviders();
+  const cliChoice = cliContext?.requirement;
+  const cliActive = Boolean(cliChoice);
   const kernel = node_kernel(node);
   const pendingKernel = !kernel && is_object(node?.config?.kernel_draft)
     ? node.config.kernel_draft
@@ -307,8 +313,10 @@ export default function KernelSection({
   const bindings = node_bindings(node);
   const unbound = kernel ? unbound_references(own(kernel, "prompt"), bindings) : [];
 
-  function store(next_kernel) {
-    onChange(with_node_kernel(document, node.id, next_kernel));
+  function store(next_kernel, kernelChoice = false) {
+    const next = with_node_kernel(document, node.id, next_kernel);
+    if (cliActive && kernelChoice) cliContext.chooseKernel(next);
+    else onChange(next);
   }
 
   const visibleProvider = ({ provider }) => customProvidersEnabled || typeof provider !== "string" ||
@@ -330,9 +338,37 @@ export default function KernelSection({
   // provider is no longer configured.
   const storedUnavailable = is_object(stored_profile) && !configuredProviders.has(own(stored_profile, "provider"));
   const stored_id = is_object(stored_profile) ? own(stored_profile, "id") : undefined;
-  const options = kernel_model_options(offered, storedUnavailable ? null : stored_profile, collapsedProviders, t, definitions);
+  const cliGroups = cliContext ? cliModelGroups(cli, collapsedProviders) : [];
+  const cliModelId = cliChoice?.model_id || cli.engines.find(row => row.engine === cliChoice?.engine)?.current_model;
+  const selectedCliValue = cliActive && cliModelId
+    ? `openbox-model:${cliChoice.engine}:${encodeURIComponent(cliModelId)}` : null;
+  if (selectedCliValue && !cliGroups.some(group => group.options.some(option => option.value === selectedCliValue))) {
+    let group = cliGroups.find(item => item.group_key === "cli:" + cliChoice.engine);
+    if (!group) {
+      group = { group: cliChoice.engine === "codex" ? "Codex" : "Claude Code CLI",
+        group_key: "cli:" + cliChoice.engine, icon: cliChoice.engine === "codex" ? "open_ai" : "Anthropic", options: [] };
+      cliGroups.push(group);
+    }
+    group.options.unshift({value:selectedCliValue,label:cliModelId,trigger_label:cliModelId,disabled:true});
+  }
+  const options = [...cliGroups,
+    ...kernel_model_options(offered, storedUnavailable ? null : stored_profile, collapsedProviders, t, definitions)];
+  const selectedModel = cliActive ? selectedCliValue : typeof stored_id === "string" ? stored_id : null;
 
   function pick(next_id) {
+    if (cliContext && /^cli-setup:(codex|claude)$/.test(next_id)) {
+      dispatchOpenModelProviders("builder-cli:" + next_id.split(":")[1]);
+      return;
+    }
+    const match = /^openbox-model:(codex|claude):(.+)$/.exec(next_id);
+    if (cliContext && match) {
+      const modelId = decodeURIComponent(match[2]);
+      const engine = cli.engines.find(row => row.engine === match[1] && row.state === "ready");
+      if (!engine?.model_options.some(model => model.id === modelId)) return;
+      cliContext.choose({ schema: "pupu.builder-cli-harness.v2", engine: match[1],
+        platform: "darwin-arm64", host_contract: "openbox.offline.capabilities.v1", model_id: modelId });
+      return;
+    }
     const profile = offered.find((item) => own(item, "id") === next_id);
     if (!profile) return;
     const next = kernel ? with_kernel_profile(kernel, profile) : new_kernel_config(profile, {
@@ -341,7 +377,7 @@ export default function KernelSection({
     if (!kernel && Number.isInteger(pendingKernel?.max_iterations) && pendingKernel.max_iterations > 0) {
       next.max_iterations = pendingKernel.max_iterations;
     }
-    store(next);
+    store(next, true);
   }
 
   /* The prompt is the author's text whether or not a model has been chosen:
@@ -351,7 +387,7 @@ export default function KernelSection({
     ? (typeof own(kernel, "prompt") === "string" ? kernel.prompt : "")
     : (typeof pendingKernel?.prompt === "string" ? pendingKernel.prompt : "");
   function store_prompt(next) {
-    if (kernel) store({ ...kernel, prompt: next });
+    if (kernel) onChange(with_node_kernel(document, node.id, { ...kernel, prompt: next }));
     else onChange(with_node_kernel_draft(document, node.id, { ...(pendingKernel || {}), prompt: next }));
   }
   const draft_iterations = Number.isInteger(pendingKernel?.max_iterations) && pendingKernel.max_iterations > 0
@@ -383,12 +419,12 @@ export default function KernelSection({
      stay beside the picker; otherwise they are detail and wait in Advanced. */
   const reasons_up_front = reasons !== null && options.length === 0;
 
-  const profile_facts = is_object(stored_profile) ? (
+  const profile_facts = !cliActive && is_object(stored_profile) ? (
     <span data-testid="kernel-profile-facts" style={renderSections ? MONO : { ...CAPTION, ...MONO }}>
       {t("agents.execution.kernel.profile_facts", { protocol: safe_text(own(stored_profile, "protocol")), endpoint: safe_text(own(stored_profile, "endpoint")), window: safe_text(own(stored_profile, "context_window")) })}
     </span>
   ) : null;
-  const model_help = !kernel ? (
+  const model_help = cliActive ? null : !kernel ? (
     <span data-testid="kernel-absent"><span data-testid="kernel-model-help">{t("agents.execution.kernel.no_model")}</span></span>
   ) : renderSections ? profile_facts : null;
   const prompt_help = kernel ? (
@@ -405,7 +441,7 @@ export default function KernelSection({
           <div data-testid="kernel-model" style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
             <ModelPicker
               options={options}
-              value={typeof stored_id === "string" ? stored_id : null}
+              value={selectedModel}
               set_value={pick}
               on_group_toggle={(key) => setCollapsedProviders((old) => ({ ...old, [key]: !own(old, key) }))}
               /* In the panel: a fixed 200px field, left-aligned, with the
@@ -421,7 +457,7 @@ export default function KernelSection({
         )}
         {options.length === 0 && !kernel && <span style={CAPTION}>{model_help}</span>}
 
-        {pending_model !== null && (
+        {!cliActive && pending_model !== null && (
           <span data-testid="kernel-pending-model" style={CAPTION}>
             {t("agents.execution.kernel.previous_model", { model: pending_model })}
           </span>
@@ -649,7 +685,7 @@ export default function KernelSection({
       advanced: advanced_section,
       prompt: prompt_section,
       promptHelp: prompt_help,
-      modelSummary: is_object(stored_profile) && typeof stored_profile.model === "string" ? stored_profile.model : "",
+      modelSummary: cliActive ? (cliModelId || (cliChoice.engine === "codex" ? "Codex" : "Claude Code CLI")) : is_object(stored_profile) && typeof stored_profile.model === "string" ? stored_profile.model : "",
       promptSummary: prompt_text,
       modelProblems: problems,
       promptProblems: unbound.length > 0 ? [{ message: t("agents.execution.kernel.unbound_prompt", {

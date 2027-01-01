@@ -3,6 +3,7 @@ from contextlib import closing, contextmanager
 from dataclasses import replace
 from copy import deepcopy
 
+from skeleton_cli_authoring import require_legacy_authoring
 from skeleton_chat_selection import prepare_skeleton_chat_selection, _prepare_selected_agent, _parse_selection
 from skeleton_code_closure import FrozenSkeletonCodeClosure
 from skeleton_code_source_store import _frame
@@ -61,6 +62,7 @@ class _AdmissionStore(SkeletonResourceStore):
         return deepcopy(frame['document'])
 
     def _document(self, row):
+        require_legacy_authoring(row)
         frame = _frame(self.connection, row)
         managed = 'code_sources_manifest' in row.keys() and row['code_sources_manifest'] is not None
         return self._record(frame, kind='resource', identity=row['resource_id'],

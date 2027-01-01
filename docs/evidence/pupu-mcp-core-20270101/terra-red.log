@@ -1,0 +1,88 @@
+FAIL electron/tests/main/openbox_tools.test.cjs
+  ✓ Stop reaches Host while start is still waiting for its response (44 ms)
+  ✓ rejects renderer bindings and unknown workspace IDs before preparing or starting (14 ms)
+  ✓ proxies one authoritative allow decision and binds the actual result (175 ms)
+  ✓ proxies one authoritative deny decision and binds the actual result (172 ms)
+  ✓ a possible effect with a lost response is reported unknown and is never called twice (22 ms)
+  ✓ simultaneous identical starts share preparation and conflicting intent is refused (23 ms)
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %# (3 ms)
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %# (2 ms)
+  ✓ terminal runs do not consume active capacity permanently (58 ms)
+  ✓ oversized encoded receipts become unknown without redispatching the effect (24 ms)
+  ✓ multi-turn keeps session scope and fences each operation and binding (487 ms)
+  ✓ multi-turn unknown cleanup fences subsequent runs (23 ms)
+  ✓ multi-turn known predispatch effort refusal permits a fresh run in the same scope (24 ms)
+  ✓ a terminal poll is not reported complete when tool cleanup is unknown (1 ms)
+  ✓ concurrent identical starts cannot race through capability negotiation (1 ms)
+  ✓ keeps an owned tool binding alive during a native question (153 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is unknown (24 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is completed (22 ms)
+  ✓ script explicit failure becomes an error receipt even if wrapped as completed (1 ms)
+  ✓ workspace roots use trusted canonical paths and fail if they disappear (1 ms)
+  ✓ canonical workspace aliases are deduplicated after resolution
+  ✓ skill resource projection validates text without altering receipt (2 ms)
+  ✓ skill resource projection validates binary without altering receipt (1 ms)
+  ✓ skill resource projection validates nul without altering receipt (1 ms)
+  ✓ skill resource projection validates digest without altering receipt
+  ✓ skill resource projection validates base64 without altering receipt
+  ✓ skill resource projection validates extra without altering receipt (1 ms)
+  ✓ claim failure reconciliation: completed (1 ms)
+  ✓ claim failure reconciliation: failed (1 ms)
+  ✓ claim failure reconciliation: retire race (151 ms)
+  ✓ claim failure reconciliation: still active (454 ms)
+  ✓ claim failure reconciliation: unknown
+  ✓ claim failure reconciliation: poll error (1 ms)
+  ✓ claim failure reconciliation: close failed (1 ms)
+  ✓ claimed call failure remains unknown even when Host subsequently completed
+  ✓ v2 freezes actual prepared descriptor before dispatching another turn (22 ms)
+  ✓ v2 rejects a Shell completion without its own approval (22 ms)
+  ✓ vault use is bound and native-confirmed in Main before sidecar response (327 ms)
+  ✓ closing a pending Vault approval cancels its exact binding and rejects late decisions (46 ms)
+  ✓ closing after a Vault response was accepted attempts to cancel the still-owned intent (325 ms)
+  ✓ MCP presentation is verified against alias and kept out of Host descriptors (24 ms)
+  ✓ closing during native Vault modal fences the later answer before Host decision (2 ms)
+  ✓ unnegotiated cold capability cannot upgrade a warm tool binding
+  ✕ lost ordinary Start acknowledgement remains fenced Unknown and never repeats Start or exposes interactions (5 ms)
+  ✕ v1 Stop requires a confirmed worker close: closed (1 ms)
+  ✓ v1 Stop requires a confirmed worker close: unknown
+  ✓ v1 Stop requires a confirmed worker close: lost
+
+  ● lost ordinary Start acknowledgement remains fenced Unknown and never repeats Start or exposes interactions
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "unknown"
+    Received: "question"
+
+      589 |   await until(() => unchain.openboxTools.mock.calls.some(([action])=>action==='close'));
+      590 |   const view = await service.request('poll',{chat_id:'chat',run_id:'run'},'codex');
+    > 591 |   expect(view.state).toBe('unknown'); expect(view.approval).toBeNull(); expect(view.question).toBeUndefined(); expect(view.tool_history).toEqual([]);
+          |                      ^
+      592 |   await expect(service.request('respond',{chat_id:'chat',run_id:'run',approval_id:'a',decision:'allow'},'codex')).rejects.toThrow();
+      593 |   await expect(service.request('question_respond',{chat_id:'chat',run_id:'run',question_id:'q',answer:'yes'},'codex')).rejects.toThrow();
+      594 |   await expect(service.request('start',payload,'codex')).rejects.toThrow();
+
+      at Object.<anonymous> (electron/tests/main/openbox_tools.test.cjs:591:22)
+
+  ● v1 Stop requires a confirmed worker close: closed
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "cancelled"
+    Received: "unknown"
+
+      604 |   await service.request('start',payload,'codex'); await until(()=>release);
+      605 |   const stopping=service.request('cancel',{chat_id:'chat',run_id:'run'},'codex'); release({claim:null});
+    > 606 |   const outcome=await stopping; expect(outcome.status).toBe(expected);
+          |                                                        ^
+      607 |   expect(unchain.openboxTools.mock.calls.filter(([action])=>action==='close')).toHaveLength(1); service.close();
+      608 | });
+      609 |
+
+      at electron/tests/main/openbox_tools.test.cjs:606:56
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 45 passed, 47 total
+Snapshots:   0 total
+Time:        3.031 s
+Ran all test suites within paths "electron/tests/main/openbox_tools.test.cjs".

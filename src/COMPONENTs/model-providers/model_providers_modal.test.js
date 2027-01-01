@@ -310,3 +310,58 @@ describe("Model Providers — no agents (#484)", () => {
     expect(listAgents).not.toHaveBeenCalled();
   });
 });
+
+describe("CLI management in Models", () => {
+  const existing = window.unchainAPI;
+  const label = key => "model_providers.builder_cli." + key;
+  afterEach(() => { window.unchainAPI = existing; });
+
+  test.each(["codex", "claude"])("only explicit clicks manage the selected %s installation", async engine => {
+    let installed = false;
+    const manage = jest.fn(async ({ op }) => {
+      if (["status","catalog"].includes(op)) return { available: true, engines: ["codex", "claude"].map(id => ({
+        engine: id, state: id === engine && installed ? "installed" : "missing",
+      })) };
+      if (op === "install") installed = true;
+      if (op === "uninstall") installed = false;
+      if (op === "login") return {state:"connecting",attempt_id:"12345678-1234-4234-8234-123456789abc"};
+      return { state: { install: "sign_in", login_status: "ready", inspect: "ready", uninstall: "missing" }[op] };
+    });
+    window.unchainAPI = { builderCliManage: manage };
+    renderModal({ initialEntryId: "builder-cli:" + engine });
+    const pane = within(await screen.findByTestId("builder-cli-" + engine));
+    const rail = within(screen.getByTestId("provider-rail-row-builder-cli:" + engine));
+    expect(rail.queryByTestId("provider-rail-dot")).toBeNull();
+    const actions = () => manage.mock.calls.map(([args]) => args).filter(args => !["status","catalog"].includes(args.op));
+    expect(actions()).toEqual([]);
+    fireEvent.click(pane.getByText(label("download")));
+    fireEvent.click(await pane.findByText(label("login")));
+    await pane.findByText(label("connecting"));
+    await pane.findByText(label("ready"));
+    fireEvent.click(pane.getByText(label("remove")));
+    fireEvent.click(pane.getByText(label("cancel")));
+    expect(actions()).toEqual([{op:"install",engine}, {op:"login",engine},
+      {op:"login_status",engine,attempt_id:"12345678-1234-4234-8234-123456789abc"}]);
+    fireEvent.click(pane.getByText(label("remove")));
+    fireEvent.click(pane.getByText(label("remove")));
+    await pane.findByText(label("download"));
+    expect(actions()[3]).toEqual({ op: "uninstall", engine });
+    const other = engine === "claude" ? "codex" : "claude";
+    clickRailRow("builder-cli:" + other);
+    expect(await screen.findByTestId("builder-cli-" + other)).toBeTruthy();
+    expect(actions()).toHaveLength(4);
+  });
+
+  test.each([undefined, { available: false }, { available: true, engines: [
+    { engine: "codex", state: "missing" }, { engine: "codex", state: "missing" },
+  ] }])("hides CLI controls without complete release status", async status => {
+    const manage = jest.fn(async () => status);
+    window.unchainAPI = { builderCliManage: manage };
+    renderModal();
+    await flushLazy();
+    await act(async () => {});
+    expect(manage).toHaveBeenCalledWith({ op: "catalog" });
+    expect(screen.queryByTestId("provider-rail-row-builder-cli:codex")).toBeNull();
+    expect(screen.queryByTestId("provider-rail-row-builder-cli:claude")).toBeNull();
+  });
+});

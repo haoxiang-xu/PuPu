@@ -1,0 +1,320 @@
+{
+  "tree": "eaad101195c09d362b2672f28080ed76020e8766",
+  "files": 174,
+  "partitions": [
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/MANIFEST.json",
+        "docs/evidence/pupu-mcp-core-20270101/README.md",
+        "docs/evidence/pupu-mcp-core-20270101/builder-results.json",
+        "docs/evidence/pupu-mcp-core-20270101/builder.log",
+        "docs/evidence/pupu-mcp-core-20270101/catalog-proof.json",
+        "docs/evidence/pupu-mcp-core-20270101/chat-ack-results.json",
+        "docs/evidence/pupu-mcp-core-20270101/chat-ack.log",
+        "docs/evidence/pupu-mcp-core-20270101/chat-results.json",
+        "docs/evidence/pupu-mcp-core-20270101/chat.log",
+        "docs/evidence/pupu-mcp-core-20270101/component-pins.json",
+        "docs/evidence/pupu-mcp-core-20270101/core-builder-catalog.json",
+        "docs/evidence/pupu-mcp-core-20270101/core-ordinary-catalog.json"
+      ],
+      "summary": [
+        "Diff touched 12 file(s) but no indexed symbols overlap those hunks \u2014 not a clean tree."
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-0.txt"
+    },
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/core-tool-results.json",
+        "docs/evidence/pupu-mcp-core-20270101/core-tool.log",
+        "docs/evidence/pupu-mcp-core-20270101/electron-command.json",
+        "docs/evidence/pupu-mcp-core-20270101/electron-tests.log",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-0.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-1.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-2.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-3.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-4.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-5.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-6.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-7.txt"
+      ],
+      "summary": [
+        "Diff touched 12 file(s) but no indexed symbols overlap those hunks \u2014 not a clean tree."
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-1.txt"
+    },
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-8.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-part-9.txt",
+        "docs/evidence/pupu-mcp-core-20270101/graph-review.json",
+        "docs/evidence/pupu-mcp-core-20270101/graph-review.log",
+        "docs/evidence/pupu-mcp-core-20270101/input-selection.json",
+        "docs/evidence/pupu-mcp-core-20270101/model-catalog-claude.json",
+        "docs/evidence/pupu-mcp-core-20270101/model-catalog-codex.json",
+        "docs/evidence/pupu-mcp-core-20270101/python-tests-provenance.json",
+        "docs/evidence/pupu-mcp-core-20270101/python-tests.log",
+        "docs/evidence/pupu-mcp-core-20270101/react-command.json",
+        "docs/evidence/pupu-mcp-core-20270101/react-tests.log",
+        "docs/evidence/pupu-mcp-core-20270101/replay/builder-core.cjs"
+      ],
+      "summary": [
+        "Diff touched 12 file(s) but no indexed symbols overlap those hunks \u2014 not a clean tree."
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-2.txt"
+    },
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/replay/catalog-proof.py",
+        "docs/evidence/pupu-mcp-core-20270101/replay/chat-ack-only.cjs",
+        "docs/evidence/pupu-mcp-core-20270101/replay/chat-core.cjs",
+        "docs/evidence/pupu-mcp-core-20270101/replay/component-pins.json",
+        "docs/evidence/pupu-mcp-core-20270101/replay/core-model.py",
+        "docs/evidence/pupu-mcp-core-20270101/replay/core-tool-matrix.cjs",
+        "docs/evidence/pupu-mcp-core-20270101/replay/sidecar.py",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-claude-1-2-3.json",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-claude-4.json",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-claude.json",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-codex-1-2-3.json",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-codex-4.json"
+      ],
+      "summary": [
+        "Diff touched 12 file(s) but no indexed symbols overlap those hunks \u2014 not a clean tree."
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-3.txt"
+    },
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-codex.json",
+        "docs/evidence/pupu-mcp-core-20270101/sidecar-proof-core.json",
+        "docs/evidence/pupu-mcp-core-20270101/sol-review.md",
+        "docs/evidence/pupu-mcp-core-20270101/source-selection.json",
+        "docs/evidence/pupu-mcp-core-20270101/terra-cancel-green.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-cancel-red.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-green.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-lease-green.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-lease-red.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-readback-green.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-readback-red.log",
+        "docs/evidence/pupu-mcp-core-20270101/terra-red.log"
+      ],
+      "summary": [
+        "Diff touched 12 file(s) but no indexed symbols overlap those hunks \u2014 not a clean tree."
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-4.txt"
+    },
+    {
+      "paths": [
+        "docs/evidence/pupu-mcp-core-20270101/terra-stop-red.log",
+        "docs/implementation/pupu-mcp.md",
+        "docs/implementation/ticket-135-423.md",
+        "electron/main/index.js",
+        "electron/main/ipc/register_handlers.js",
+        "electron/main/services/openbox/builder_composition.js",
+        "electron/main/services/openbox/builder_release.js",
+        "electron/main/services/openbox/claude_builder_admission.js",
+        "electron/main/services/openbox/claude_keychain.js",
+        "electron/main/services/openbox/cli_builder_core.js",
+        "electron/main/services/openbox/cli_builder_host_lease.js",
+        "electron/main/services/openbox/cli_builder_interactions.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 196 symbols",
+        "Affected processes: 35",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-5.txt"
+    },
+    {
+      "paths": [
+        "electron/main/services/openbox/cli_builder_projection.js",
+        "electron/main/services/openbox/cli_builder_run_ledger.js",
+        "electron/main/services/openbox/cli_builder_run_service.js",
+        "electron/main/services/openbox/cli_builder_runtime_observation.js",
+        "electron/main/services/openbox/cli_builder_test_entry.js",
+        "electron/main/services/openbox/cli_builder_v1_wire.js",
+        "electron/main/services/openbox/managed_offline.js",
+        "electron/main/services/openbox/official_terminal.js",
+        "electron/main/services/openbox/product_cli.js",
+        "electron/main/services/openbox/release_manifest.js",
+        "electron/main/services/openbox/tools.js",
+        "electron/main/services/unchain/cli_authoring_transport.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 424 symbols",
+        "Affected processes: 17",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-6.txt"
+    },
+    {
+      "paths": [
+        "electron/main/services/unchain/service.js",
+        "electron/preload/bridges/unchain_bridge.js",
+        "electron/tests/main/claude_keychain.test.cjs",
+        "electron/tests/main/claude_keychain.test.js",
+        "electron/tests/main/cli_authoring_transport.test.cjs",
+        "electron/tests/main/cli_authoring_transport.test.js",
+        "electron/tests/main/cli_builder_release.test.cjs",
+        "electron/tests/main/cli_builder_release.test.js",
+        "electron/tests/main/cli_login_feedback.test.cjs",
+        "electron/tests/main/cli_login_feedback.test.js",
+        "electron/tests/main/openbox_claude_builder_admission.test.cjs",
+        "electron/tests/main/openbox_claude_builder_admission.test.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 436 symbols",
+        "Affected processes: 12",
+        "Risk level: high"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-7.txt"
+    },
+    {
+      "paths": [
+        "electron/tests/main/openbox_cli_builder_core.test.cjs",
+        "electron/tests/main/openbox_cli_builder_core.test.js",
+        "electron/tests/main/openbox_cli_builder_projection.test.cjs",
+        "electron/tests/main/openbox_cli_builder_projection.test.js",
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs",
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.js",
+        "electron/tests/main/openbox_cli_builder_run_service.test.cjs",
+        "electron/tests/main/openbox_cli_builder_run_service.test.js",
+        "electron/tests/main/openbox_cli_builder_runtime_observation.test.cjs",
+        "electron/tests/main/openbox_cli_builder_runtime_observation.test.js",
+        "electron/tests/main/openbox_cli_builder_v1_wire.test.cjs",
+        "electron/tests/main/openbox_cli_builder_v1_wire.test.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 843 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-8.txt"
+    },
+    {
+      "paths": [
+        "electron/tests/main/openbox_managed_offline.test.cjs",
+        "electron/tests/main/openbox_managed_offline.test.js",
+        "electron/tests/main/openbox_official_effort.test.cjs",
+        "electron/tests/main/openbox_official_effort.test.js",
+        "electron/tests/main/openbox_release_manifest.test.cjs",
+        "electron/tests/main/openbox_release_manifest.test.js",
+        "electron/tests/main/openbox_tools.test.cjs",
+        "electron/tests/main/openbox_tools.test.js",
+        "electron/tests/main/product_cli.test.cjs",
+        "electron/tests/main/product_cli.test.js",
+        "package.json",
+        "scripts/stage-builder-cli.cjs"
+      ],
+      "summary": [
+        "Changes: 12 files, 147 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-9.txt"
+    },
+    {
+      "paths": [
+        "scripts/verify-packaged-mcp-runtime.cjs",
+        "src/BUILTIN_COMPONENTs/mini_react/use_translation.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/builder_harness_select.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js",
+        "src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js",
+        "src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/cli_harness_preflight.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 180 symbols",
+        "Affected processes: 24",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-10.txt"
+    },
+    {
+      "paths": [
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_result.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js",
+        "src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_cli_harness.test.js",
+        "src/COMPONENTs/agents/pages/skeleton_resource_page.js",
+        "src/COMPONENTs/agents/pages/skeleton_resource_page_cli_harness.test.js",
+        "src/COMPONENTs/chat-input/hooks/use_chat_input_models.js",
+        "src/COMPONENTs/chat-input/utils/build_model_options.js",
+        "src/COMPONENTs/chat-input/utils/build_model_options.test.js",
+        "src/COMPONENTs/model-providers/builder_cli_provider.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 90 symbols",
+        "Affected processes: 2",
+        "Risk level: medium"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-11.txt"
+    },
+    {
+      "paths": [
+        "src/COMPONENTs/model-providers/model_providers_modal.test.js",
+        "src/COMPONENTs/model-providers/model_providers_modal_content.js",
+        "src/COMPONENTs/model-providers/provider_rail.js",
+        "src/COMPONENTs/settings/model_providers/index.js",
+        "src/PAGEs/chat/chat.js",
+        "src/PAGEs/chat/chat.test.js",
+        "src/PAGEs/chat/hooks/use_openbox_offline.js",
+        "src/PAGEs/chat/utils/cli_activity_projection.js",
+        "src/PAGEs/chat/utils/cli_activity_projection.test.js",
+        "src/SERVICEs/api.managedAuthoring.test.js",
+        "src/SERVICEs/builder_test_api.js",
+        "src/SERVICEs/cli_providers.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 133 symbols",
+        "Affected processes: 36",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-12.txt"
+    },
+    {
+      "paths": [
+        "src/SERVICEs/cli_providers.test.js",
+        "src/SERVICEs/managed_code_api.js",
+        "src/locales/en.json",
+        "src/locales/zh-CN.json",
+        "src/locales/zh-TW.json",
+        "unchain_runtime/server/cli_product_admission.py",
+        "unchain_runtime/server/route_openbox_features.py",
+        "unchain_runtime/server/route_openbox_history.py",
+        "unchain_runtime/server/route_openbox_tools.py",
+        "unchain_runtime/server/route_skeleton_code_sources.py",
+        "unchain_runtime/server/skeleton_cli_authoring.py",
+        "unchain_runtime/server/skeleton_code_admission.py"
+      ],
+      "summary": [
+        "Changes: 12 files, 38 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-13.txt"
+    },
+    {
+      "paths": [
+        "unchain_runtime/server/skeleton_code_source_store.py",
+        "unchain_runtime/server/skeleton_legacy_upgrade_save.py",
+        "unchain_runtime/server/skeleton_resource_store.py",
+        "unchain_runtime/server/tests/test_builder_cli_tools.py",
+        "unchain_runtime/server/tests/test_cli_product_admission.py",
+        "unchain_runtime/server/tests/test_skeleton_cli_authoring.py"
+      ],
+      "summary": [
+        "Changes: 6 files, 48 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-final-part-14.txt"
+    }
+  ]
+}

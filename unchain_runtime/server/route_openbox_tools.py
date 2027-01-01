@@ -11,6 +11,7 @@ import threading
 
 from flask import jsonify, request
 from route_blueprint import api_blueprint
+from cli_product_admission import product_cli_enabled
 
 _BINDINGS = {}
 _LOCK = threading.RLock()
@@ -44,7 +45,7 @@ def _snapshot(call):
     return copy.deepcopy({key: value for key, value in call.items() if key not in ('event', 'response', 'vault_fence', 'vault_native_name')})
 
 
-def _prepare(data):
+def _prepare(data, *, builder=False):
     import unchain_adapter as adapter
     from unchain.tools.toolkit import Toolkit
     if type(data) is not dict or set(data) not in (set(('chat_id', 'operation_id', 'toolkit_ids', 'workspace_roots')),
@@ -142,7 +143,7 @@ def _prepare(data):
         digest = hashlib.sha256(json.dumps({'tools': tools, 'unsupported': unsupported}, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
         binding_id = secrets.token_hex(24)
         with _LOCK:
-            _BINDINGS[binding_id] = {'operation_id': operation_id, 'chat_id': chat_id, 'toolkits': toolkits, 'tools': {x['name']: x for x in tools}, 'calls': {}, 'closed': False, 'state': None, 'binding_id': binding_id,
+            _BINDINGS[binding_id] = {'operation_id': operation_id, 'builder': builder, 'chat_id': chat_id, 'toolkits': toolkits, 'tools': {x['name']: x for x in tools}, 'calls': {}, 'closed': False, 'state': None, 'binding_id': binding_id,
                                      'skill_scripts': lease['scripts'] if 'skill_lease_id' in data else {}}
         return {'binding_id': binding_id, 'descriptor_digest': digest, 'tools': tools, 'unsupported': unsupported}
     except Exception:
@@ -285,12 +286,51 @@ def _dispatch(action, data):
     raise ValueError('invalid_action')
 
 
+@api_blueprint.post('/api/builder/cli-tools/v1/<action>')
+def builder_cli_tools(action):
+    """The packaged Builder has its own Core-only lane, independent of QA."""
+    from flask import current_app
+    from unchain.runtime import runtime_protocol
+
+    token = current_app.config.get('UNCHAIN_AUTH_TOKEN')
+    provided = request.headers.get('x-unchain-auth', '')
+    if not token or not secrets.compare_digest(provided.encode(), token.encode()):
+        return jsonify(error='unauthorized'), 401
+    protocol = runtime_protocol.runtime_protocol_manifest()['manifest_digest']
+    if (not protocol or os.environ.get('PUPU_BUILDER_RUNTIME_PROTOCOL') != protocol
+            or request.headers.get('x-pupu-runtime') != protocol):
+        return jsonify(error='incompatible_runtime'), 409
+    try:
+        data = request.get_json(silent=True)
+        if action == 'prepare':
+            _closed(data, ('chat_id', 'operation_id', 'toolkit_ids', 'workspace_roots'))
+            roots = data['workspace_roots']
+            if (data['toolkit_ids'] != ['CoreToolkit'] or type(roots) is not list or len(roots) != 1
+                    or type(roots[0]) is not str or roots[0] == '/' or not os.path.isabs(roots[0])
+                    or os.path.realpath(roots[0]) != roots[0] or not os.path.isdir(roots[0])
+                    or not re.fullmatch(r'[a-f0-9]{32}', data['operation_id'])):
+                raise ValueError('invalid_scope')
+            result = _prepare(data, builder=True)
+        elif action in ('call', 'poll', 'respond', 'close'):
+            with _LOCK:
+                if not _binding(data).get('builder'):
+                    raise ValueError('foreign_binding')
+                result = _dispatch(action, data)
+        else:
+            raise ValueError('invalid_action')
+        return jsonify(result), 200, {'x-pupu-runtime': protocol, 'x-pupu-pid': str(os.getpid())}
+    except (KeyError, ValueError, TypeError):
+        return jsonify(error='invalid_request'), 400
+    except Exception:
+        return jsonify(error='tool_unavailable'), 503
+
+
 @api_blueprint.post('/api/openbox/tools/v1/<action>')
 def openbox_tools_route(action):
     import routes
     if not routes._is_authorized():
         return routes._json_error('unauthorized', 'Invalid auth token', 401)
-    if os.environ.get('PUPU_OPENBOX_TOOLS_BRIDGE_QA') != '1':
+    if os.environ.get('PUPU_OPENBOX_TOOLS_BRIDGE_QA') != '1' and not product_cli_enabled():
         return routes._json_error('unavailable', 'OpenBox tool bridge unavailable', 404)
     try:
         data = request.get_json(silent=True)
@@ -298,7 +338,8 @@ def openbox_tools_route(action):
             result = _dispatch(action, data)
         else:
             with _LOCK:
-                if type(data) is dict and data.get('binding_id') in _BINDINGS and _BINDINGS[data['binding_id']].get('bridge_version') == 2:
+                if type(data) is dict and data.get('binding_id') in _BINDINGS and (
+                    _BINDINGS[data['binding_id']].get('bridge_version') == 2 or _BINDINGS[data['binding_id']].get('builder')):
                     raise ValueError('binding_unavailable')
                 result = _dispatch(action, data)
         return jsonify(result)
@@ -313,7 +354,7 @@ def openbox_tools_runtime_provenance():
     import routes
     if not routes._is_authorized():
         return routes._json_error('unauthorized', 'Invalid auth token', 401)
-    if os.environ.get('PUPU_OPENBOX_TOOLS_BRIDGE_QA') != '1':
+    if os.environ.get('PUPU_OPENBOX_TOOLS_BRIDGE_QA') != '1' and not product_cli_enabled():
         return routes._json_error('unavailable', 'OpenBox tool bridge unavailable', 404)
     import unchain
     import unchain.tools.execution as execution

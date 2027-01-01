@@ -219,10 +219,29 @@ export function WorkflowRun({ run, document, controller, busy, confirmed, answer
    message list: each run is the message sent and the reply, the reply
    carrying the run's trace (thinking, tools, results) and, when the run
    failed, the reason in words as the chat's error reply. */
-export function agent_messages(runs, t) {
+export function agent_messages(runs, t, cli = false) {
   const messages = [];
   for (const run of runs) {
     const projection = projectTestTrace(run);
+    if (cli) {
+      // Label only the displayed call. Never change its stable name or
+      // infer an approval from the assistant's final text.
+      const outcomes = new Map();
+      for (const { type, payload } of run.events || []) {
+        if (type !== "step.completed" || payload?.step_type !== "tool") continue;
+        const status = payload.result?.status;
+        const label = status === "denied" ? t("agents.test_run.tool_denied")
+          : t("agents.test_run.status." + (["completed", "failed"].includes(status) ? status : "outcome_unknown"));
+        outcomes.set(payload.call_id, label);
+      }
+      projection.frames = projection.frames.map((frame) => {
+        const data = frame.payload;
+        const label = outcomes.get(data?.call_id);
+        return label && data.tool_name
+          ? { ...frame, payload: { ...data, tool_display_name: data.tool_name + " · " + label } }
+          : frame;
+      });
+    }
     const live = LIVE_STATUSES.has(run.status);
     const reply = typeof run.output?.message === "string" ? run.output.message : run.output ? JSON.stringify(run.output, null, 2) : "";
     const failure = run.error ? run_error_text(run.error, t)

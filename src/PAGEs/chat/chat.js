@@ -72,6 +72,8 @@ import { useChatAttachments } from "./hooks/use_chat_attachments";
 import { useChatSessionState } from "./hooks/use_chat_session_state";
 import { useChatStream } from "./hooks/use_chat_stream";
 import { useOpenboxOffline } from "./hooks/use_openbox_offline";
+import { projectCliActivityMessages } from "./utils/cli_activity_projection";
+import { dispatchOpenModelProviders } from "../../SERVICEs/open_model_providers";
 import { CONTEXT_V2_SETTLEMENT_MESSAGES } from "./hooks/context_v2_settlement_messages";
 import { consumeStreamFinalizedPersist } from "./hooks/stream_persist_dedupe";
 import useSmoothResizeFrame from "./hooks/use_smooth_resize_frame";
@@ -876,6 +878,11 @@ const ChatInterface = () => {
       ) {
         return;
       }
+      if (modelId.startsWith("cli-setup:")) {
+        const engine = modelId.slice("cli-setup:".length);
+        if (['codex','claude'].includes(engine)) dispatchOpenModelProviders('builder-cli:' + engine);
+        return;
+      }
       if (modelId.startsWith("openbox-model:")) {
         const match = /^openbox-model:(codex|claude):(.+)$/.exec(modelId);
         if (!match) return;
@@ -1109,7 +1116,10 @@ const ChatInterface = () => {
     };
   }, [session.isCharacterChat, session.activeCharacterId, unchainStatus.ready]);
 
-  const isEmpty = session.messages.length === 0;
+  const displayMessages = useMemo(() => projectCliActivityMessages(session.messages,
+    offline.enabled ? offline.activity : null, session.activeChatId),
+  [session.messages, offline.enabled, offline.activity, session.activeChatId]);
+  const isEmpty = displayMessages.length === 0;
   /* Nothing can answer yet: the empty page shows the connect guide in place
      of a composer (#622). */
   const showConnectGuide =
@@ -1538,7 +1548,7 @@ const ChatInterface = () => {
         <>
           <ChatMessages
             chatId={session.activeChatId}
-            messages={session.messages}
+            messages={displayMessages}
             isStreaming={offline.enabled ? offline.running : stream.isStreaming}
             disableActionButtons={
               offline.enabled || stream.isDurableInteractionBlocked ||
@@ -1564,7 +1574,7 @@ const ChatInterface = () => {
             }
             pendingContinuationRequest={stream.pendingContinuationRequest}
             onContinuationDecision={stream.handleContinuationDecision}
-            onStopStream={stream.stopStream}
+            onStopStream={offline.enabled ? (offline.canStop ? offline.stop : undefined) : stream.stopStream}
             streamingMessageStore={streamingMessageStoreRef.current}
             initialVisibleCount={12}
             loadBatchSize={6}

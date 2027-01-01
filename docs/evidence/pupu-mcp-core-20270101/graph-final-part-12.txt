@@ -1,0 +1,34 @@
+Changes: 12 files, 133 symbols
+Affected processes: 36
+Risk level: critical
+
+Changed symbols:
+  Function label → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Function manage → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Property available → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Property engines → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Property attempt_id → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Property state → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Property state → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Function actions → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Function manage → src/COMPONENTs/model-providers/model_providers_modal.test.js
+  Function ModelProvidersModalContent → src/COMPONENTs/model-providers/model_providers_modal_content.js
+  Function RailRow → src/COMPONENTs/model-providers/provider_rail.js
+  Function ModelProvidersSettings → src/COMPONENTs/settings/model_providers/index.js
+  Function ChatInterface → src/PAGEs/chat/chat.js
+  Function onSelectModel → src/PAGEs/chat/chat.js
+  Function displayMessages → src/PAGEs/chat/chat.js
+... and 118 more
+
+Affected execution flows:
+  • ChatInterface → AllGatesSatisfied (5 steps) — changed: ChatInterface
+  • KernelSection → Bridge (4 steps) — changed: useCliProviders, refreshCliProviders, bridge
+  • ModelProvidersSettings → FetchOllamaModels (4 steps) — changed: ModelProvidersSettings
+  • ChatInterface → Now (4 steps) — changed: ChatInterface
+  • ModelProvidersSettings → ResolveSkeletonCredentials (10 steps) — changed: ModelProvidersSettings
+  • ModelProvidersSettings → TrustedCustomProviders (10 steps) — changed: ModelProvidersSettings
+  • ModelProvidersSettings → GetStatus (4 steps) — changed: ModelProvidersSettings
+  • ModelProvidersSettings → Snapshot (4 steps) — changed: ModelProvidersSettings
+  • ModelProvidersSettings → GetDocument (8 steps) — changed: ModelProvidersSettings
+  • KernelSection → SplitLines (10 steps) — changed: useCliProviders
+... and 26 more

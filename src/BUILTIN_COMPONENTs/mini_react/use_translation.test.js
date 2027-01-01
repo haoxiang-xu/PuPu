@@ -76,3 +76,9 @@ describe("useTranslation", () => {
     ).toBe("Downloading 42%");
   });
 });
+
+test.each(['en','zh-CN','zh-TW'])('CLI success count uses normal interpolation in %s', locale => {
+ const {result}=renderHook(()=>useTranslation(),{wrapper:wrapper(locale)});
+ const text=result.current.t('model_providers.builder_cli.ready_models',{count:9});
+ expect(text).toContain('9');expect(text).not.toMatch(/[{}]/);
+});

@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+jest.mock('../../main/services/openbox/claude_keychain', () => ({ prepareClaudeKeychain: jest.fn(async () => {}) }));
 const { createOfficialTerminal } = require('../../main/services/openbox/official_terminal');
 
 describe('official CLI effort metadata', () => {

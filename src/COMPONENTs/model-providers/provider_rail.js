@@ -50,6 +50,7 @@ const AgentFace = ({ agent }) => (
 
 const RailRow = ({ entry, selected, onSelect, label }) => {
   const isAction = entry.kind === RAIL_KIND.ADD_CUSTOM;
+  const isBuilderCli = entry.kind === "builder_cli";
   const isAgent = entry.kind === RAIL_KIND.AGENT;
   return (
     <div
@@ -70,7 +71,7 @@ const RailRow = ({ entry, selected, onSelect, label }) => {
           justifyContent: "flex-start",
           fontSize: 13,
           opacity: selected ? 1 : 0.65,
-          padding: "8px 12px",
+          padding: isBuilderCli ? "8px 4px 8px 12px" : "8px 12px",
           borderRadius: 7,
           iconSize: 16,
           content: {
@@ -86,7 +87,7 @@ const RailRow = ({ entry, selected, onSelect, label }) => {
           },
         }}
       >
-        {!isAction && (
+        {!isAction && !isBuilderCli && (
           <span
             aria-hidden="true"
             data-testid="provider-rail-dot"

@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, within } from "@testing-library/react";
 import { ConfigContext } from "../../../../../CONTAINERs/config/context";
 import DetailPanel from "./detail_panel";
+import { CliNodeSelectionContext } from "../../../../../SERVICEs/cli_providers";
 import { TOOLKIT_POOL_TYPE } from "../recipe_graph";
 
 const wrap = (ui, dark = false) => (
@@ -137,4 +138,13 @@ describe("DetailPanel identity header", () => {
     expect(darkBorder).toBeTruthy();
     expect(lightBorder).not.toBe(darkBorder);
   });
+});
+
+test.each([['codex','Codex'],['claude','Claude Code CLI']])('native %s choice is named in the Agent header', (engine,label) => {
+ const document=one('native-agent','agent');
+ const {container}=render(wrap(<CliNodeSelectionContext.Provider value={{requirement:{engine,model_id:'native-model'}}}>
+  <DetailPanel document={document} selectedNodeId="native-agent" onDocumentChange={()=>{}} />
+ </CliNodeSelectionContext.Provider>));
+ expect(header(container)).toHaveTextContent(label+' · native-model');
+ expect(header(container)).not.toHaveTextContent('No model configured');
 });

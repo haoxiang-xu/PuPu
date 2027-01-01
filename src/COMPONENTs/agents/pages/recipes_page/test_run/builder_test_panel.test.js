@@ -22,6 +22,76 @@ beforeEach(()=>{builderTestCommand.mockReset();builderTestCommand.mockResolvedVa
 const composer=()=>screen.getByRole('textbox',{name:/^Message this Agent…/});
 const send=()=>fireEvent.keyDown(composer(),{key:'Enter'});
 
+const harness=(engine='codex')=>({
+  schema:'pupu.builder-cli-harness.v1',engine,platform:'darwin-arm64',
+  host_contract:'openbox.offline.capabilities.v1',credential_ref:'local-account',
+  workspace_ref:'project-workspace',
+});
+
+test.each([['codex','Codex'],['claude','Claude Code']])(
+  'the %s fixture preserves its choice on reopen without starting a legacy test',
+  (id,label)=>{
+    const onCheck=jest.fn();
+    // A fixture of the future authoring aggregate, not an Unchain Save.
+    const snapshot=JSON.stringify({...session,cli_harness:harness(id)});
+    const first=render(<BuilderTestPanel active session={JSON.parse(snapshot)} onCheck={onCheck} isDark={false}/>);
+    expect(screen.getByRole('alert')).toHaveTextContent(`requires ${label}`);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    first.unmount();
+    render(<BuilderTestPanel active session={JSON.parse(snapshot)} onCheck={onCheck} isDark={false}/>);
+    expect(screen.getByRole('alert')).toHaveTextContent(`requires ${label}`);
+    expect(onCheck).not.toHaveBeenCalled();
+    expect(builderTestCommand).not.toHaveBeenCalled();
+  },
+);
+
+test.each([
+  ['invalid shape',null],
+  ['unknown engine',{...harness(),engine:'other'}],
+  ['wrong platform',{...harness(),platform:'darwin-x64'}],
+  ['wrong Host contract',{...harness(),host_contract:'openbox.offline.capabilities.v2'}],
+  ['wrong requirement schema',{...harness(),schema:'pupu.builder-cli-harness.v2'}],
+  ['raw credential field',{...harness(),token:'fixture-only'}],
+  ['workspace path',{...harness(),workspace_ref:'/tmp/fixture'}],
+])('a CLI requirement with %s does not fall back to the ordinary Builder path',(_reason,requirement)=>{
+  render(<BuilderTestPanel active session={{...session,cli_harness:requirement}} isDark={false}/>);
+  expect(screen.getByRole('alert')).toHaveTextContent(/harness requirement is invalid or unsupported/i);
+  expect(builderTestCommand).not.toHaveBeenCalled();
+});
+
+test('a misplaced CLI requirement is blocked instead of being read as a legacy Agent',()=>{
+  const misplaced={...session,document:{...document,cli_harness:harness()}};
+  render(<BuilderTestPanel active session={misplaced} isDark={false}/>);
+  expect(screen.getByRole('alert')).toHaveTextContent(/harness requirement is invalid or unsupported/i);
+  expect(builderTestCommand).not.toHaveBeenCalled();
+});
+
+test('a new CLI requirement returned by Save fences a pending Save and test before Open',async()=>{
+  const onSave=jest.fn().mockResolvedValue({...session,cli_harness:harness()});
+  render(<BuilderTestPanel active session={{...session,dirty:true,edit_token:null}} onSave={onSave} isDark={false}/>);
+  fireEvent.change(composer(),{target:{value:'stay here'}});
+  send();
+  await screen.findByText(/requires Codex/);
+  expect(onSave).toHaveBeenCalledTimes(1);
+  expect(builderTestCommand).not.toHaveBeenCalled();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+});
+
+test('an engine edit detaches the old pending approval without acting on it',async()=>{
+  const pending={interaction_id:'native-approval',kind:'tool_approval',status:'awaiting_response',
+    payload:{tool_name:'web_fetch'},subject:{},presentation:{trace_frame:null,
+      tool_call:{confirmation_id:'native-approval',tool_display_name:'web_fetch',arguments:{url:'https://example.test'}}}};
+  builderTestCommand.mockResolvedValue({...completed,runs:[
+    {...completed.runs[0],status:'waiting',output:null,pending},
+  ]});
+  const {rerender}=render(<BuilderTestPanel active session={session} isDark={false}/>);
+  expect(await screen.findByRole('button',{name:'Allow once'})).toBeInTheDocument();
+  rerender(<BuilderTestPanel active session={{...session,dirty:true,cli_harness:harness('claude')}} isDark={false}/>);
+  expect(screen.getByRole('alert')).toHaveTextContent(/requires Claude Code/);
+  expect(screen.queryByRole('button',{name:'Allow once'})).not.toBeInTheDocument();
+  expect(builderTestCommand.mock.calls.every(([request])=>['open','read'].includes(request.op))).toBe(true);
+});
+
 test('an incomplete Agent trace retains its disclosure', async()=>{
   builderTestCommand.mockResolvedValue({...completed,runs:[{...completed.runs[0],trace_complete:false}]});
   render(<BuilderTestPanel active session={session} isDark={false}/>);

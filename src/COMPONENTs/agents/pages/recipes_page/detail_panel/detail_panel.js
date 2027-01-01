@@ -1,6 +1,7 @@
 import { useTranslation } from "../../../../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import React, { useContext } from "react";
 import { ConfigContext } from "../../../../../CONTAINERs/config/context";
+import { CliNodeSelectionContext, readCliProviders } from "../../../../../SERVICEs/cli_providers";
 import PanelHeader from "./panel_header";
 import { node_identity } from "./node_identity";
 import InputVariablesSection from "./input_variables_section";
@@ -88,6 +89,12 @@ export default function DetailPanel({
 }) {
   const { t } = useTranslation();
   const cfg = useContext(ConfigContext);
+  const cliChoice = useContext(CliNodeSelectionContext)?.requirement;
+  const cliEngine = cliChoice && readCliProviders().engines.find(row => row.engine === cliChoice.engine);
+  const modelId = cliChoice?.model_id || cliEngine?.current_model;
+  const modelName = cliEngine?.model_options?.find(model => model.id === modelId)?.name || modelId;
+  const nativeSummary = cliChoice ? (cliChoice.engine === "codex" ? "Codex" : "Claude Code CLI")
+    + (modelName ? " · " + modelName : "") : null;
   const isDark = cfg?.onThemeMode === "dark_mode";
   /* The node as seen in the Skeleton document, when one is being edited.
      `onDocumentChange` is what writes it back. */
@@ -113,8 +120,8 @@ export default function DetailPanel({
   const identity = node_identity(drawn_node(skeleton_node), t);
   // Native Agents run their stored Kernel.
   const subtitle = skeleton_node?.type === "agent"
-    ? (skeleton_node.config?.kernel?.profile?.model
-      ? safe_text(skeleton_node.config.kernel.profile.model) : t("agents.detail.no_model"))
+    ? (nativeSummary || (skeleton_node.config?.kernel?.profile?.model
+      ? safe_text(skeleton_node.config.kernel.profile.model) : t("agents.detail.no_model")))
     : skeleton_node?.type === "toolkit_pool"
       ? Array.isArray(node_toolkit_refs(skeleton_node)) ? node_toolkit_refs(skeleton_node).length === 1
         ? t("agents.nodes.toolkit_count_one", { count: node_toolkit_refs(skeleton_node).length })

@@ -33,12 +33,19 @@ export const build_model_options = ({
       if (!labels[engine.id]) continue;
       const label = labels[engine.id];
       const models = Array.isArray(cli_models_by_engine?.[engine.id]) ? cli_models_by_engine[engine.id] : [];
+      const options = [...(engine.fixture === true && engine.installed === true
+        ? [{ value: `openbox:${engine.id}`, label: "Offline fixture", trigger_label: `${label} · Offline fixture` }] : []),
+        ...models.filter(model => typeof model?.id === "string" && model.id && typeof model.name === "string")
+          .map(model => ({ value: `openbox-model:${engine.id}:${encodeURIComponent(model.id)}`,
+            label: model.name, trigger_label: `${label} · ${model.name}` }))];
+      if (!options.length) options.push({ value: `cli-setup:${engine.id}`, label,
+        trigger_label: label });
       groups.push({
         group: label,
         group_key: `cli:${engine.id}`,
         icon: engine.id === "codex" ? "open_ai" : "Anthropic",
         collapsed: collapsed_groups?.[`cli:${engine.id}`] ?? true,
-        options: [...(engine.fixture === true && engine.installed === true ? [{ value: `openbox:${engine.id}`, label: "Offline fixture", trigger_label: `${label} · Offline fixture` }] : []), ...models.filter(model => typeof model?.id === "string" && model.id && typeof model.name === "string").map(model => ({ value: `openbox-model:${engine.id}:${encodeURIComponent(model.id)}`, label: model.name, trigger_label: `${label} · ${model.name}` }))],
+        options,
       });
     }
   }

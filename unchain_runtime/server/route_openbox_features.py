@@ -60,7 +60,8 @@ def openbox_features():
         return _json_error("unauthorized", "Unauthorized", 401)
     from context_memory_v2_capability import resolve_context_memory_v2_capability
     ready = resolve_context_memory_v2_capability(requested_mode="active").ready
-    history = ready and os.environ.get("PUPU_OPENBOX_OFFLINE") == "1"
+    from cli_product_admission import product_cli_enabled
+    history = ready and (os.environ.get("PUPU_OPENBOX_OFFLINE") == "1" or product_cli_enabled())
     if history:
         try:
             from openbox_media_lifecycle import media_lock, prune_pending_locked

@@ -1,0 +1,34 @@
+Changes: 12 files, 424 symbols
+Affected processes: 17
+Risk level: critical
+
+Changed symbols:
+  Const VIEW_SCHEMA → electron/main/services/openbox/cli_builder_projection.js
+  Const ERROR_CODE → electron/main/services/openbox/cli_builder_projection.js
+  Const hostStates → electron/main/services/openbox/cli_builder_projection.js
+  Const ledgerStates → electron/main/services/openbox/cli_builder_projection.js
+  Const observationKeys → electron/main/services/openbox/cli_builder_projection.js
+  Const receiptKeys → electron/main/services/openbox/cli_builder_projection.js
+  Const fieldKeys → electron/main/services/openbox/cli_builder_projection.js
+  Function closed → electron/main/services/openbox/cli_builder_projection.js
+  Function id → electron/main/services/openbox/cli_builder_projection.js
+  Function digest → electron/main/services/openbox/cli_builder_projection.js
+  Function bounded → electron/main/services/openbox/cli_builder_projection.js
+  Function opaque → electron/main/services/openbox/cli_builder_projection.js
+  Function problem → electron/main/services/openbox/cli_builder_projection.js
+  Function safeField → electron/main/services/openbox/cli_builder_projection.js
+  Property description → electron/main/services/openbox/cli_builder_projection.js
+... and 409 more
+
+Affected execution flows:
+  • Execute → Exact (3 steps) — changed: execute
+  • CreateCliBuilderTestEntry → EmitMisoRuntimeLog (10 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → RelaySessionGuardDiagnostic (10 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → SplitStreamingMarkdown (10 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → Commit (6 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → Commit (6 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → Commit (6 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → ReadHeight (9 steps) — changed: createCliBuilderTestEntry
+  • Execute → GetDocument (5 steps) — changed: execute
+  • CreateCliBuilderTestEntry → ReadWidth (9 steps) — changed: createCliBuilderTestEntry
+... and 7 more

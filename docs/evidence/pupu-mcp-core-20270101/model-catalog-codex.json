@@ -1,0 +1,171 @@
+{
+  "engine": "codex",
+  "source": "actual native CLI request to isolated loopback responder",
+  "tools": [
+    {
+      "type": "namespace",
+      "name": "mcp__pupu_tools",
+      "description": "Tools in the mcp__pupu_tools namespace.",
+      "tools": [
+        {
+          "type": "function",
+          "name": "edit",
+          "description": "Replace one unique string match, or all matches when requested, in an existing UTF-8 text file by absolute path.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-codex-4\"]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "new_string": {
+                "type": "string",
+                "description": "Replacement string."
+              },
+              "old_string": {
+                "type": "string",
+                "description": "Existing string to replace."
+              },
+              "path": {
+                "type": "string",
+                "description": "Absolute path to the file inside the workspace roots."
+              },
+              "replace_all": {
+                "type": "boolean",
+                "description": "Replace every occurrence instead of requiring a unique match."
+              }
+            },
+            "required": [
+              "path",
+              "old_string",
+              "new_string"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "function",
+          "name": "glob",
+          "description": "List files matching a glob pattern inside the workspace, sorted by most recently modified first.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-codex-4\"]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "description": "Optional absolute base directory or file path. Defaults to the first workspace root."
+              },
+              "pattern": {
+                "type": "string",
+                "description": "Glob pattern relative to the base path, for example `**/*.py`."
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "function",
+          "name": "grep",
+          "description": "Search UTF-8 text files inside the workspace with regex, optional glob filters, and paginated result modes.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-codex-4\"]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "case_sensitive": {
+                "type": "boolean",
+                "description": "When false, search using case-insensitive regex."
+              },
+              "context": {
+                "type": "integer",
+                "description": "Number of surrounding lines to include for `content` mode."
+              },
+              "glob": {
+                "type": "string",
+                "description": "Optional glob filter applied to relative file paths."
+              },
+              "head_limit": {
+                "type": "integer",
+                "description": "Maximum number of results to return."
+              },
+              "multiline": {
+                "type": "boolean",
+                "description": "When true, allow regex matches to span newlines."
+              },
+              "offset": {
+                "type": "integer",
+                "description": "Pagination offset for `content` and `files_with_matches` modes."
+              },
+              "output_mode": {
+                "type": "string",
+                "description": "One of `content`, `files_with_matches`, or `count`."
+              },
+              "path": {
+                "type": "string",
+                "description": "Optional absolute base directory or file path. Defaults to the first workspace root."
+              },
+              "pattern": {
+                "type": "string",
+                "description": "Regex pattern to search for."
+              }
+            },
+            "required": [
+              "pattern"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "function",
+          "name": "read",
+          "description": "Read a UTF-8 file by absolute path. offset is a 0-based source-line offset (default 0); limit is a line count (omitted reads through the end). First identify the relevant content, then request the needed range. A head/tail preview is incomplete, not a full-file read; use its read_request with context_content_read when returned and available, then follow next_read for missing content. Otherwise narrow the file read. Artifact byte offsets are not source-line offsets. Reuse relevant content already in the current context; reread when it changed, is no longer available, or current-state verification is needed.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-codex-4\"]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "description": "Maximum number of lines to return. Omit for the full file."
+              },
+              "offset": {
+                "type": "integer",
+                "description": "Zero-based line offset to start reading from."
+              },
+              "path": {
+                "type": "string",
+                "description": "Absolute path to the file inside the workspace roots."
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "type": "function",
+          "name": "write",
+          "description": "Create or fully overwrite a UTF-8 text file by absolute path. Existing files must be fully read first.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-codex-4\"]",
+          "strict": false,
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "content": {
+                "type": "string",
+                "description": "Full replacement content for the file."
+              },
+              "path": {
+                "type": "string",
+                "description": "Absolute path to the file inside the workspace roots."
+              }
+            },
+            "required": [
+              "path",
+              "content"
+            ],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ]
+}

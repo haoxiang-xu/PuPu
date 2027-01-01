@@ -2,6 +2,16 @@ import { approval_problem_text, approval_refused_for_good, explain_problem, node
 import { agentEnglishText } from "../agents_i18n";
 
 const t = agentEnglishText;
+
+test("a selected Claude Host without question support blocks the Builder run", () => {
+  const error = { code: "OPENBOX_QUESTION_UNAVAILABLE", message: "Ignored internal Host detail" };
+  expect(panel_state({ session: {}, kind: "agent", confirmed: false, error }, t)).toMatchObject({
+    tone: "bad",
+    blocks: true,
+    text: "This Claude Code runtime cannot ask questions in the Builder. Install a compatible runtime and try again.",
+  });
+});
+
 /* The two documents measured on a real store (2026-11-15): Agents migrated
    from chat whose model was never picked, and a Switch whose value was never
    chosen. Both are refused by the preflight with an engineer's sentence. */
@@ -100,4 +110,16 @@ describe("refused approvals", () => {
     expect(approval_refused_for_good({ code: "skeleton_interaction_invalid" })).toBe(false);
     expect(approval_refused_for_good(null)).toBe(false);
   });
+});
+
+test.each(["codex", "claude"])("saved %s shows setup guidance without a perpetual kernel check", engine => {
+  const session = { status:"ready", edit_token:"e", dirty:false, cli_harness:{ engine }, document:{ kind:"agent" } };
+  const view = { kind:"agent", session, confirmed:true };
+  expect(panel_state(view, t)).toEqual({
+    tone:"idle", text:"Select Core and one workspace. PuPu checks CLI sign-in when you send.",
+  });
+  expect(panel_state({ ...view, last:{ status:"waiting" } }, t).tone).toBe("wait");
+  expect(panel_state({ ...view, last:{ status:"running" } }, t).tone).toBe("busy");
+  expect(panel_state({ ...view, uncertain:true }, t).action).toBe("refresh");
+  expect(panel_state({ ...view, confirmed:false, error:{ code:"OPENBOX_QUESTION_UNAVAILABLE" } }, t).blocks).toBe(true);
 });

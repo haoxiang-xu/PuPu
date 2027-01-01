@@ -1,0 +1,128 @@
+FAIL electron/tests/main/openbox_cli_builder_run_service.test.cjs
+  ● an omitted marker and Stop without confirmed exit preserve H4 cleanup doubt
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+        "status": "cancelled",
+    -   "stop_cleanup": "confirmed",
+    +   "stop_cleanup": "not_required",
+      }
+
+      301 |   h.env.stopReply = cancelReply('cancelled', 'confirmed', 'unchanged');
+      302 |   const final = await h.service.stop(original.key);
+    > 303 |   expect(final).toMatchObject({ status: 'cancelled', stop_cleanup: 'confirmed' });
+          |                 ^
+      304 |   expect(final).not.toHaveProperty('runtime_evidence');
+      305 |   expect(createCliBuilderRunLedger(profile).queryRun(original.key).state).toBe('stopped');
+      306 |   expect(h.callCount('start')).toBe(1);
+
+      at Object.<anonymous> (electron/tests/main/openbox_cli_builder_run_service.test.cjs:303:17)
+
+  ● Stop with confirmed cleanup can settle before any Start acknowledgement
+
+    expect(received).resolves.toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+        "status": "cancelled",
+    -   "stop_cleanup": "confirmed",
+    +   "stop_cleanup": "not_required",
+      }
+
+      443 |   expect(h.ledger.queryRun(attempt.key)).toMatchObject({ state: 'dispatched', sid: null });
+      444 |   expect(h.service.read(attempt.key)).toMatchObject({ status: 'starting' });
+    > 445 |   await expect(h.service.stop(attempt.key)).resolves.toMatchObject({ status: 'cancelled', stop_cleanup: expected });
+          |                                                      ^
+      446 |   h.env.slowStartAck.resolve();
+      447 |   await expect(attempt.settled).resolves.toMatchObject({ status: 'cancelled', stop_cleanup: expected });
+      448 |   expect(h.ledger.queryRun(attempt.key)).toMatchObject({ state, sid: null });
+
+      at Object.toMatchObject (node_modules/expect/build/index.js:242:22)
+      at electron/tests/main/openbox_cli_builder_run_service.test.cjs:445:54
+
+  ● confirmed stop with unknown effects remains Unknown
+
+    expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+      Object {
+        "pending": null,
+    -   "status": "outcome_unknown",
+    +   "status": "cancelled",
+      }
+
+      569 |  const h=harness(); h.env.initial='approval'; h.env.stopReply=cancelReply('cancelled','confirmed','unknown');
+      570 |  const attempt=h.start(); await attempt.settled;
+    > 571 |  expect(await h.service.stop(attempt.key)).toMatchObject({status:'outcome_unknown',pending:null});
+          |                                            ^
+      572 |  expect(h.ledger.queryRun(attempt.key).state).toBe('stop_requested');
+      573 |  expect(h.callCount('start')).toBe(1);
+      574 | });
+
+      at Object.<anonymous> (electron/tests/main/openbox_cli_builder_run_service.test.cjs:571:44)
+
+  ● already terminal with confirmed cleanup reconciles safely
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "completed"
+    Received: "outcome_unknown"
+
+      577 |  const h=harness(); const attempt=h.start(); await attempt.settled;
+      578 |  h.runs.get(attempt.key.run_id).state='completed'; h.env.stopReply=cancelReply('already_terminal',cleanup,'unknown');
+    > 579 |  expect((await h.service.stop(attempt.key)).status).toBe(expected);
+          |                                                     ^
+      580 |  expect(h.callCount('start')).toBe(1);
+      581 | });
+      582 |
+
+      at electron/tests/main/openbox_cli_builder_run_service.test.cjs:579:53
+
+FAIL electron/tests/main/openbox_cli_builder_v1_wire.test.cjs
+  ● accepts producer already-terminal cleanup confirmed without inventing effect certainty
+
+    OPENBOX_BUILDER_V1_REPLY_INVALID
+
+      26 | const digest = value => typeof value === 'string' && value.length === 64 && /^[a-f0-9]{64}$/.test(value);
+      27 | const nullableOpaque = (value, max = 256) => value === null || opaque(value, max);
+    > 28 | const wireError = code => Object.assign(new Error(code), { code });
+         |                                         ^
+      29 | const invalidRequest = () => wireError('OPENBOX_BUILDER_V1_REQUEST_INVALID');
+      30 | const invalidReply = () => wireError('OPENBOX_BUILDER_V1_REPLY_INVALID');
+      31 |
+
+      at wireError (electron/main/services/openbox/cli_builder_v1_wire.js:28:41)
+      at invalidReply (electron/main/services/openbox/cli_builder_v1_wire.js:30:28)
+      at parseCliBuilderV1Reply (electron/main/services/openbox/cli_builder_v1_wire.js:203:9)
+      at electron/tests/main/openbox_cli_builder_v1_wire.test.cjs:172:9
+
+  ● accepts producer already-terminal cleanup unconfirmed without inventing effect certainty
+
+    OPENBOX_BUILDER_V1_REPLY_INVALID
+
+      26 | const digest = value => typeof value === 'string' && value.length === 64 && /^[a-f0-9]{64}$/.test(value);
+      27 | const nullableOpaque = (value, max = 256) => value === null || opaque(value, max);
+    > 28 | const wireError = code => Object.assign(new Error(code), { code });
+         |                                         ^
+      29 | const invalidRequest = () => wireError('OPENBOX_BUILDER_V1_REQUEST_INVALID');
+      30 | const invalidReply = () => wireError('OPENBOX_BUILDER_V1_REPLY_INVALID');
+      31 |
+
+      at wireError (electron/main/services/openbox/cli_builder_v1_wire.js:28:41)
+      at invalidReply (electron/main/services/openbox/cli_builder_v1_wire.js:30:28)
+      at parseCliBuilderV1Reply (electron/main/services/openbox/cli_builder_v1_wire.js:203:9)
+      at electron/tests/main/openbox_cli_builder_v1_wire.test.cjs:172:9
+
+Test Suites: 2 failed, 2 total
+Tests:       6 failed, 63 passed, 69 total
+Snapshots:   0 total
+Time:        2.497 s, estimated 3 s
+Ran all test suites within paths "electron/tests/main/openbox_cli_builder_run_service.test.cjs", "electron/tests/main/openbox_cli_builder_v1_wire.test.cjs".

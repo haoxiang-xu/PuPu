@@ -6,6 +6,7 @@ const { Readable } = require("stream");
 const { CHANNELS } = require("../../../shared/channels");
 const { readSkeletonResourceResponse } = require("./skeleton_resource_response");
 const { buildManagedCodeRequest, validateManagedCodeReply, isManagedCodeAction } = require("./managed_code_transport");
+const { isCliAuthoringAction, runCliAuthoringCommand } = require("./cli_authoring_transport");
 const { buildManagedTransferRequest, isManagedTransferAction, runManagedTransferCommand } = require("./managed_transfer_transport");
 const {
   buildSkeletonCredentialQuery,
@@ -1268,6 +1269,8 @@ const createUnchainService = ({
   net,
   streamRequestImpl = createNodeStreamFetch(),
   streamReplayConfig = {},
+  cliBuilderTestEntry = null,
+  builderComposition = null,
   shell = {},
   webContents,
   runtimeService,
@@ -4196,7 +4199,7 @@ const createUnchainService = ({
   };
 
   const openboxOfflineHistory = async ({ chatId, event } = {}) => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" && !packagedBuilder) {
       throw new Error("Offline OpenBox is disabled");
     }
     ensureMisoReady();
@@ -4213,7 +4216,7 @@ const createUnchainService = ({
   };
 
   const openboxOfflineProvenance = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") throw new Error("Offline OpenBox is disabled");
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" && !packagedBuilder) throw new Error("Offline OpenBox is disabled");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/runtime-provenance/v1"), {
       headers: unchainAuthToken ? { "x-unchain-auth": unchainAuthToken } : {},
@@ -4251,7 +4254,7 @@ const createUnchainService = ({
   };
 
   const openboxFeatures = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_OFFLINE !== "1") || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/features/v1"), { headers: { "x-unchain-auth": unchainAuthToken } });
     if (!response.ok) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
@@ -4264,7 +4267,7 @@ const createUnchainService = ({
   };
 
   const openboxFeaturesProvenance = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_OFFLINE !== "1") || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/features/provenance/v1"), { headers:{"x-unchain-auth":unchainAuthToken} });
     return readJsonResponse(response, "Offline feature provenance failed", {}, "Invalid offline feature provenance response");
@@ -4281,7 +4284,8 @@ const createUnchainService = ({
   };
 
   const openboxTools = async (action, payload, version = 1) => {
-    if (process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1" || !unchainAuthToken) throw new Error("PuPu tools are disabled");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1") || !unchainAuthToken
+      || (version === 2 && process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1")) throw new Error("PuPu tools are disabled");
     if (!["prepare", "call", "poll", "respond", "close", "cancel", "provenance"].includes(action) || (action === 'cancel' && version !== 2)) throw new Error("Invalid tool action");
     if (![1, 2].includes(version)) throw new Error("Invalid tool version");
     ensureMisoReady();
@@ -4741,7 +4745,41 @@ const createUnchainService = ({
     );
   };
 
+  // Only the real Main assembly supplies this factory. The legacy Test Run
+  // transport and the ordinary-chat QA routes keep their existing contracts.
+  const packagedTools = builderComposition && require('../openbox/builder_composition').createPackagedBuilderTools();
+  const packagedBuilder = builderComposition?.({
+    app, settings: settingsStorageService, runtime: runtimeService, openPath: target => shell.openPath(target),
+    loadAuthoring: resource_id => runMisoSkeletonResourceCommand('author_get', { resource_id }),
+    tools: (protocol, action, body) => {
+      ensureMisoReady();
+      return packagedTools({ baseUrl: buildMisoUrl(''), authToken: unchainAuthToken,
+        child: unchainProcess, protocol }, action, body);
+    },
+  });
   const runMisoSkeletonResourceCommand = async (action, payload = {}) => {
+    if (action === 'builder_cli_manage') {
+      if (!packagedBuilder) throw Object.assign(new Error('Check your PuPu installation.'), {
+        code: 'builder_cli_harness_unavailable', status: 409,
+      });
+      return packagedBuilder.manage(payload);
+    }
+    if (action === 'builder_cli_test') {
+      if (packagedBuilder) {
+        if (['start','respond'].includes(payload?.op) && (windowsVaultCapabilityLatch.getStatus().status === 'lost' ||
+            (memoryV2RuntimeConfig.effectiveMode !== 'off' && memoryV2Readiness.status !== 'ready'))) {
+          const failure = getContextV2ReadinessFailure();
+          throw Object.assign(new Error(failure.message), { code: failure.code });
+        }
+        return packagedBuilder.command(payload);
+      }
+      if (!cliBuilderTestEntry) {
+        throw Object.assign(new Error('Set up a compatible CLI runtime to run this Agent.'), {
+          code: 'builder_cli_harness_unavailable', status: 409,
+        });
+      }
+      return cliBuilderTestEntry(payload);
+    }
     // Snapshot the validated scalar request synchronously, before any await.
     const observationScope = action === "run_observation"
       ? Object.freeze({ ...checkSkeletonRunObservationRequest(payload) }) : null;
@@ -4779,6 +4817,12 @@ const createUnchainService = ({
         post: async body => readSkeletonResourceResponse(await fetch(`http://${UNCHAIN_HOST}:${unchainPort}/skeleton_tests/command`, {
           method:'POST',headers:{'Content-Type':'application/json','x-unchain-auth':unchainAuthToken},body:JSON.stringify(body),
         })),
+      });
+    }
+    if (isCliAuthoringAction(action)) {
+      return runCliAuthoringCommand(action, payload, {
+        baseUrl: `http://${UNCHAIN_HOST}:${unchainPort}`, authToken: unchainAuthToken,
+        fetchImpl: (...args) => fetch(...args), readResponse: readSkeletonResourceResponse,
       });
     }
     if (isManagedTransferAction(action)) {
@@ -5748,6 +5792,13 @@ const createUnchainService = ({
       // The key is NEVER an environment variable: shell tools and durable jobs
       // inherit os.environ. It is delivered once through anonymous stdio FD 3.
       delete sidecarEnvironment.PUPU_OPENBOX_HOST_CONFIG;
+      delete sidecarEnvironment.PUPU_BUILDER_RUNTIME_PROTOCOL;
+      delete sidecarEnvironment.PUPU_CLI_CHAT_RUNTIME_PROTOCOL;
+      const builderProtocol = packagedBuilder ? await packagedBuilder.protocol() : null;
+      if (builderProtocol) {
+        sidecarEnvironment.PUPU_BUILDER_RUNTIME_PROTOCOL = builderProtocol;
+        sidecarEnvironment.PUPU_CLI_CHAT_RUNTIME_PROTOCOL = builderProtocol;
+      }
       delete sidecarEnvironment.PUPU_VAULT_BROKER_URL;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_KEY;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_FD;
@@ -7141,6 +7192,7 @@ const createUnchainService = ({
     openboxSkillV2,
     openboxAttachment,
     openboxFeatures,
+    closeBuilder: () => packagedBuilder?.close(),
     openboxFeaturesProvenance,
     openboxTools,
     getMisoMemoryProjection,

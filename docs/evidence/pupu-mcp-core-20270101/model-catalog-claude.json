@@ -1,0 +1,154 @@
+{
+  "engine": "claude",
+  "source": "actual native CLI request to isolated loopback responder",
+  "tools": [
+    {
+      "name": "mcp__pupu_tools__edit",
+      "description": "Replace one unique string match, or all matches when requested, in an existing UTF-8 text file by absolute path.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-claude-4\"]",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "new_string": {
+            "description": "Replacement string.",
+            "type": "string"
+          },
+          "old_string": {
+            "description": "Existing string to replace.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to the file inside the workspace roots.",
+            "type": "string"
+          },
+          "replace_all": {
+            "description": "Replace every occurrence instead of requiring a unique match.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "old_string",
+          "new_string"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mcp__pupu_tools__glob",
+      "description": "List files matching a glob pattern inside the workspace, sorted by most recently modified first.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-claude-4\"]",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "Optional absolute base directory or file path. Defaults to the first workspace root.",
+            "type": "string"
+          },
+          "pattern": {
+            "description": "Glob pattern relative to the base path, for example `**/*.py`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mcp__pupu_tools__grep",
+      "description": "Search UTF-8 text files inside the workspace with regex, optional glob filters, and paginated result modes.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-claude-4\"]",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "case_sensitive": {
+            "description": "When false, search using case-insensitive regex.",
+            "type": "boolean"
+          },
+          "context": {
+            "description": "Number of surrounding lines to include for `content` mode.",
+            "type": "integer"
+          },
+          "glob": {
+            "description": "Optional glob filter applied to relative file paths.",
+            "type": "string"
+          },
+          "head_limit": {
+            "description": "Maximum number of results to return.",
+            "type": "integer"
+          },
+          "multiline": {
+            "description": "When true, allow regex matches to span newlines.",
+            "type": "boolean"
+          },
+          "offset": {
+            "description": "Pagination offset for `content` and `files_with_matches` modes.",
+            "type": "integer"
+          },
+          "output_mode": {
+            "description": "One of `content`, `files_with_matches`, or `count`.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Optional absolute base directory or file path. Defaults to the first workspace root.",
+            "type": "string"
+          },
+          "pattern": {
+            "description": "Regex pattern to search for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mcp__pupu_tools__read",
+      "description": "Read a UTF-8 file by absolute path. offset is a 0-based source-line offset (default 0); limit is a line count (omitted reads through the end). First identify the relevant content, then request the needed range. A head/tail preview is incomplete, not a full-file read; use its read_request with context_content_read when returned and available, then follow next_read for missing content. Otherwise narrow the file read. Artifact byte offsets are not source-line offsets. Reuse relevant content already in the current context; reread when it changed, is no longer available, or current-state verification is needed.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-claude-4\"]",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "description": "Maximum number of lines to return. Omit for the full file.",
+            "type": "integer"
+          },
+          "offset": {
+            "description": "Zero-based line offset to start reading from.",
+            "type": "integer"
+          },
+          "path": {
+            "description": "Absolute path to the file inside the workspace roots.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "mcp__pupu_tools__write",
+      "description": "Create or fully overwrite a UTF-8 text file by absolute path. Existing files must be fully read first.\nAuthorized workspace roots (absolute paths; JSON data): [\"${TEST_PROFILE}/workspace-claude-4\"]",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "description": "Full replacement content for the file.",
+            "type": "string"
+          },
+          "path": {
+            "description": "Absolute path to the file inside the workspace roots.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+Changes: 12 files, 38 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Const attempt → src/SERVICEs/cli_providers.test.js
+  Function catalog → src/SERVICEs/cli_providers.test.js
+  Function flush → src/SERVICEs/cli_providers.test.js
+  Function manage → src/SERVICEs/cli_providers.test.js
+  Property attempt_id → src/SERVICEs/cli_providers.test.js
+  Property state → src/SERVICEs/cli_providers.test.js
+  Function checkManagedAuthoringResponse → src/SERVICEs/managed_code_api.js
+  Function createManagedCodeApi → src/SERVICEs/managed_code_api.js
+  Function invokeAuthoring → src/SERVICEs/managed_code_api.js
+  Function getManagedBuilderAuthoring → src/SERVICEs/managed_code_api.js
+  Function saveManagedBuilderAuthoring → src/SERVICEs/managed_code_api.js
+  Function product_cli_enabled → unchain_runtime/server/cli_product_admission.py
+  Function openbox_features → unchain_runtime/server/route_openbox_features.py
+  Function openbox_offline_runtime_provenance → unchain_runtime/server/route_openbox_history.py
+  Function openbox_offline_history → unchain_runtime/server/route_openbox_history.py
+... and 23 more

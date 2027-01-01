@@ -17,6 +17,7 @@ from unchain.skeleton import convert_legacy_definition, materialize_legacy_agent
 from unchain.skeleton.agent_preparation import execution_definition_digest
 from unchain.skeleton.errors import SkeletonValidationError
 
+from skeleton_cli_authoring import require_legacy_authoring
 from skeleton_legacy_upgrade import LEGACY_NODE_FIELDS, LEGACY_RECIPE_FIELDS
 from skeleton_legacy_upgrade_choices import parse_upgrade_choices
 from skeleton_resource_store import (
@@ -441,6 +442,7 @@ def _resource(store, connection, resource_id, token):
         _fail("resource_missing", ("resource_id",), "Resource was not found", status=404)
     if row["edit_token"] != token:
         _fail("edit_conflict", ("expected_edit_token",), "Draft changed since it was read", status=409)
+    require_legacy_authoring(row)
     if row["kind"] != "agent" or row["archived"]:
         _fail("wrong_kind" if row["kind"] != "agent" else "resource_archived", ("resource_id",), "Only active legacy Agents can be upgraded", status=409)
     # A normal Builder v2 Save opts even a source-free graph into the managed

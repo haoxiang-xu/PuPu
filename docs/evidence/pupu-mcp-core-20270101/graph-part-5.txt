@@ -1,0 +1,34 @@
+Changes: 12 files, 180 symbols
+Affected processes: 24
+Risk level: critical
+
+Changed symbols:
+  Const DEFAULT → src/COMPONENTs/agents/pages/recipes_page/builder_harness_select.js
+  Function BuilderHarnessSelect → src/COMPONENTs/agents/pages/recipes_page/builder_harness_select.js
+  Function choose → src/COMPONENTs/agents/pages/recipes_page/builder_harness_select.js
+  Function DetailPanel → src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js
+  Function KernelSection → src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+  Function store → src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+  Function pick → src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+  Function store_prompt → src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js
+  Function loaded → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Function harness_edited → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Property version → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Property cli_harness → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Property document → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Property dirty → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+  Property preflight → src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js
+... and 165 more
+
+Affected execution flows:
+  • HandleDuplicate → Results (10 steps) — changed: load_resource
+  • HandleDuplicate → Palette_entry_caption (10 steps) — changed: load_resource
+  • HandleDuplicate → Is_flow_step_type (10 steps) — changed: load_resource
+  • HandleDuplicate → Addable_nodes (10 steps) — changed: load_resource
+  • HandleDuplicate → Search_entries (10 steps) — changed: load_resource
+  • HandleDuplicate → T (9 steps) — changed: load_resource
+  • DetailPanel → Record (5 steps) — changed: DetailPanel
+  • KernelSection → Bridge (4 steps) — changed: KernelSection
+  • Pick → Is_count (3 steps) — changed: pick
+  • Pick → Is_object (3 steps) — changed: pick
+... and 14 more

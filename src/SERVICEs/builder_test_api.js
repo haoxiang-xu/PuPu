@@ -31,9 +31,15 @@ export const checkBuilderTestReply=(value,request)=>{
   return value;
 };
 
-export const builderTestCommand=async request=>{
-  const bridge=assertBridgeMethod('unchainAPI','builderTestCommand');
-  const result=await withTimeout(()=>invokeSkeletonBridge(()=>bridge(request)),20000,
+const sendBuilderTestCommand=async (method,request)=>{
+  const bridge=assertBridgeMethod('unchainAPI',method);
+  // Explicit CLI Start includes a bounded native account probe before dispatch.
+  // Keep reads, Stop and the existing recipe path on their shorter deadline.
+  const timeout=method==='builderCliTestCommand'&&request.op==='start'?240000:20000;
+  const result=await withTimeout(()=>invokeSkeletonBridge(()=>bridge(request)),timeout,
     'builder_test_unconfirmed','Test Run response was not confirmed. Read the recorded state before trying again.');
   return checkBuilderTestReply(result,request);
 };
+
+export const builderTestCommand=request=>sendBuilderTestCommand('builderTestCommand',request);
+export const builderCliTestCommand=request=>sendBuilderTestCommand('builderCliTestCommand',request);

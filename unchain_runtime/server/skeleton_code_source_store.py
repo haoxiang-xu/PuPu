@@ -5,7 +5,12 @@ import sqlite3
 import time
 
 from skeleton_code_sources import (
-    ManagedCodeSourceResolver, _content_digest, _path, prepare_managed_code_edit,
+    ManagedCodeSourceResolver, _closed, _content_digest, _path, _version, prepare_managed_code_edit,
+)
+from skeleton_cli_authoring import (
+    EDIT_SCHEMA as _AUTHORING_EDIT_SCHEMA, RESOURCE_SCHEMA as _AUTHORING_RESOURCE_SCHEMA,
+    STORE_SCHEMA as _AUTHORING_STORE_SCHEMA, authoring_digest, normalize_requirement,
+    read_requirement, require_legacy_authoring,
 )
 from skeleton_resource_store import (
     SkeletonResourceError, _digest, _json_text, _resource_id, _strict_json,
@@ -16,6 +21,7 @@ _STORE_SCHEMA = 'pupu.skeleton_resource_store.v4'
 _RESPONSE_SCHEMA = 'pupu.skeleton-resource.v2'
 _MANIFEST_SCHEMA = 'pupu.skeleton-code-sources.v1'
 _SNAPSHOT_SCHEMA = 'pupu.skeleton-code-snapshot.v1'
+_LEGACY_EDIT = object()
 
 
 def _fail(code, path, message, status=409):
@@ -30,7 +36,10 @@ def validate_managed_store_schema(connection):
         _fail('managed_source_corrupt', ('store', 'schema'),
               'Managed source storage schema is incomplete.')
     version = connection.execute("SELECT value FROM store_meta WHERE key='schema'").fetchone()['value']
-    if version in {'pupu.skeleton_resource_store.v3', _STORE_SCHEMA}:
+    if version == _AUTHORING_STORE_SCHEMA and 'cli_harness_json' not in columns:
+        _fail('cli_harness_store_corrupt', ('store', 'schema'),
+              'CLI authoring storage schema is incomplete.')
+    if version in {'pupu.skeleton_resource_store.v3', _STORE_SCHEMA, _AUTHORING_STORE_SCHEMA}:
         published = {row['name'] for row in connection.execute('PRAGMA table_info(workflow_versions)')}
         if not {'code_sources_manifest', 'code_content_digest'} <= published:
             _fail('managed_source_corrupt', ('store', 'schema'), 'Published source schema is incomplete.')
@@ -55,7 +64,7 @@ def _upgrade_published_schema(connection):
 
 def _ensure_schema(connection):
     version = connection.execute("SELECT value FROM store_meta WHERE key='schema'").fetchone()['value']
-    if version == _STORE_SCHEMA:
+    if version in {_STORE_SCHEMA, _AUTHORING_STORE_SCHEMA}:
         validate_managed_store_schema(connection)
         return
     if version == 'pupu.skeleton_resource_store.v3':
@@ -103,6 +112,29 @@ def _ensure_schema(connection):
         WHEN (NEW.code_sources_manifest IS NULL) != (NEW.code_content_digest IS NULL)
         BEGIN SELECT RAISE(ABORT, 'incomplete managed aggregate'); END""")
     _upgrade_published_schema(connection)
+
+
+def _ensure_authoring_schema(connection):
+    version = connection.execute("SELECT value FROM store_meta WHERE key='schema'").fetchone()['value']
+    if version == _AUTHORING_STORE_SCHEMA:
+        return
+    if version != _STORE_SCHEMA:
+        _fail('unknown_version', ('store', 'schema'), 'Resource store schema is unsupported.')
+    # No executescript here: SQLite DDL participates in the same draft CAS.
+    connection.execute('ALTER TABLE resources ADD COLUMN cli_harness_json TEXT')
+    connection.execute("""CREATE TRIGGER cli_authoring_resource_insert BEFORE INSERT ON resources
+        WHEN (NEW.cli_harness_json IS NOT NULL OR EXISTS(
+            SELECT 1 FROM resources WHERE resource_id=NEW.resource_id
+                AND cli_harness_json IS NOT NULL)) AND pupu_cli_harness_write() != 1
+        BEGIN SELECT RAISE(ABORT, 'CLI authoring API required'); END""")
+    connection.execute("""CREATE TRIGGER cli_authoring_resource_update BEFORE UPDATE ON resources
+        WHEN (OLD.cli_harness_json IS NOT NULL OR NEW.cli_harness_json IS NOT NULL)
+            AND pupu_cli_harness_write() != 1
+        BEGIN SELECT RAISE(ABORT, 'CLI authoring API required'); END""")
+    connection.execute("""CREATE TRIGGER cli_authoring_resource_delete BEFORE DELETE ON resources
+        WHEN OLD.cli_harness_json IS NOT NULL AND pupu_cli_harness_write() != 1
+        BEGIN SELECT RAISE(ABORT, 'CLI authoring API required'); END""")
+    connection.execute("UPDATE store_meta SET value=? WHERE key='schema'", (_AUTHORING_STORE_SCHEMA,))
 
 
 def _frame(connection, row):
@@ -162,6 +194,22 @@ def _response(store, row, frame):
             **{key: frame[key] for key in ('sources_manifest', 'contents', 'content_digest')}}
 
 
+def _authoring_metadata(store, row, frame):
+    requirement = read_requirement(row)
+    digest = authoring_digest(frame['content_digest'], requirement)
+    if requirement is not None and row['edit_token'] != store._token(row['edit_revision'], digest):
+        _fail('cli_harness_store_corrupt', ('edit_token',),
+              'Stored revision token does not bind the CLI authoring requirement.')
+    return {'cli_harness': requirement, 'authoring_digest': digest}
+
+
+def _authoring_response(store, row, frame):
+    return {
+        **_response(store, row, frame), **_authoring_metadata(store, row, frame),
+        'schema': _AUTHORING_RESOURCE_SCHEMA,
+    }
+
+
 def _code_sources(document):
     stack = [(document, ())]
     while stack:
@@ -202,7 +250,7 @@ def _require_retained_bindings(previous, current):
                   'This Code source still names managed bytes; supply its source or explicitly change/remove it.')
 
 
-def get_managed_resource(store, resource_id):
+def get_managed_resource(store, resource_id, *, authoring=False):
     identity = _resource_id(resource_id, ('resource_id',))
     if resource_id != identity:
         _fail('invalid_value', ('resource_id',), 'Resource id must have canonical spelling.', status=400)
@@ -212,7 +260,10 @@ def get_managed_resource(store, resource_id):
             row = connection.execute('SELECT * FROM resources WHERE resource_id=?', (identity,)).fetchone()
             if row is None:
                 _fail('resource_missing', ('resource_id',), 'Skeleton resource was not found.', status=404)
-            return _response(store, row, _frame(connection, row))
+            if not authoring:
+                require_legacy_authoring(row)
+            response = _authoring_response if authoring else _response
+            return response(store, row, _frame(connection, row))
     except sqlite3.Error as error:
         raise SkeletonResourceError('source_store_unavailable', ('store',),
                                     'Managed source storage is unavailable.', status=503) from error
@@ -220,6 +271,15 @@ def get_managed_resource(store, resource_id):
 
 def save_managed_draft(store, value):
     return write_prepared_draft(store, prepare_managed_code_edit(value))
+
+
+def save_managed_authoring(store, value):
+    _closed(value, {'schema', 'document', 'expected_edit_token', 'managed_sources', 'cli_harness'}, ())
+    _version(value['schema'], _AUTHORING_EDIT_SCHEMA, ('schema',))
+    graph_edit = {key: value[key] for key in ('document', 'expected_edit_token', 'managed_sources')}
+    graph_edit['schema'] = 'pupu.skeleton-edit.v2'
+    return write_prepared_draft(store, prepare_managed_code_edit(graph_edit),
+                                cli_harness=value['cli_harness'])
 
 
 def _references_resource(document, identity):
@@ -266,6 +326,7 @@ def delete_managed_resource(store, resource_id, *, expected_edit_token):
             current = connection.execute('SELECT * FROM resources WHERE resource_id=?', (identity,)).fetchone()
             if current is None:
                 _fail('resource_missing', ('resource_id',), 'Skeleton resource was not found.', status=404)
+            require_legacy_authoring(current)
             if current['edit_token'] != expected_edit_token:
                 _fail('edit_conflict', ('expected_edit_token',), 'Resource changed in another editor.')
             for caller in connection.execute('SELECT resource_id,name,draft_json FROM resources WHERE resource_id != ?', (identity,)):
@@ -293,15 +354,21 @@ def delete_managed_resource(store, resource_id, *, expected_edit_token):
                                     'Resource deletion could not be committed.', status=503) from error
 
 
-def write_prepared_draft(store, prepared, *, importing=False):
+def write_prepared_draft(store, prepared, *, importing=False, cli_harness=_LEGACY_EDIT):
     """One transaction for normal CAS edits or create-or-identical imports."""
     frame = prepared.snapshot()
     document = frame['document']
     identity = document['id']
+    authoring = cli_harness is not _LEGACY_EDIT
+    requirement = normalize_requirement(cli_harness, document['kind']) if authoring else None
+    if authoring and importing:
+        _fail('unknown_version', ('schema',), 'CLI authoring cannot use the legacy import.')
     try:
         with closing(store._connect()) as connection, connection:
             connection.execute('BEGIN IMMEDIATE')
             current = connection.execute('SELECT * FROM resources WHERE resource_id=?', (identity,)).fetchone()
+            if current is not None and not authoring:
+                require_legacy_authoring(current)
             if importing and current is not None:
                 previous = _frame(connection, current)
                 if _json_text(previous) != _json_text(frame):
@@ -316,9 +383,18 @@ def write_prepared_draft(store, prepared, *, importing=False):
             if current is not None:
                 if current['kind'] != document['kind']:
                     _fail('kind_changed', ('document', 'kind'), 'Resource kind cannot change.')
-                _require_retained_bindings(_frame(connection, current), frame)
+                previous = _frame(connection, current)
+                if authoring:
+                    _authoring_metadata(store, current, previous)
+                _require_retained_bindings(previous, frame)
             _ensure_schema(connection)
             connection.create_function('pupu_managed_write', 0, lambda: 1)
+            if requirement is not None:
+                _ensure_authoring_schema(connection)
+            version = connection.execute("SELECT value FROM store_meta WHERE key='schema'").fetchone()['value']
+            write_harness = authoring and version == _AUTHORING_STORE_SCHEMA
+            if write_harness:
+                connection.create_function('pupu_cli_harness_write', 0, lambda: 1)
             for row in frame['contents']:
                 content = row['text'].encode('utf-8')
                 existing = connection.execute('SELECT content FROM code_source_blobs WHERE sha256=?',
@@ -330,24 +406,32 @@ def write_prepared_draft(store, prepared, *, importing=False):
                     _fail('managed_source_corrupt', ('contents', row['sha256']),
                           'Existing source bytes conflict with their digest.')
             revision = 1 if current is None else current['edit_revision'] + 1
-            token = store._token(revision, frame['content_digest'])
+            token = store._token(revision, authoring_digest(frame['content_digest'], requirement))
             now = int(time.time() * 1000)
             fields = (document['name'], document.get('description', ''), _json_text(document),
                       _digest(document), revision, token, now,
                       _json_text(frame['sources_manifest']), frame['content_digest'])
+            # These SQL fragments are fixed by the migrated schema, never by a wire value.
+            harness_column = ',cli_harness_json' if write_harness else ''
+            harness_placeholder = ',?' if write_harness else ''
+            harness_value = (_json_text(requirement) if requirement is not None else None,) if write_harness else ()
             if current is None:
-                connection.execute('''INSERT INTO resources(
+                connection.execute(f'''INSERT INTO resources(
                     name,description,draft_json,draft_digest,edit_revision,edit_token,updated_at_ms,
-                    code_sources_manifest,code_content_digest,resource_id,kind,archived,source_identity,created_at_ms)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,0,NULL,?)''', (*fields, identity, document['kind'], now))
+                    code_sources_manifest,code_content_digest,resource_id,kind,archived,source_identity,
+                    created_at_ms{harness_column})
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,0,NULL,?{harness_placeholder})''',
+                    (*fields, identity, document['kind'], now, *harness_value))
             else:
-                connection.execute('''UPDATE resources SET name=?,description=?,draft_json=?,draft_digest=?,
+                harness_assignment = ',cli_harness_json=?' if write_harness else ''
+                connection.execute(f'''UPDATE resources SET name=?,description=?,draft_json=?,draft_digest=?,
                     edit_revision=?,edit_token=?,updated_at_ms=?,code_sources_manifest=?,code_content_digest=?
-                    WHERE resource_id=?''', (*fields, identity))
+                    {harness_assignment} WHERE resource_id=?''', (*fields, *harness_value, identity))
             stored = connection.execute('SELECT * FROM resources WHERE resource_id=?', (identity,)).fetchone()
             # Read exact stored bytes and build the response before committing.
             # Any refusal here rolls back blobs, graph, migration and token.
-            result = _response(store, stored, _frame(connection, stored))
+            response = _authoring_response if authoring else _response
+            result = response(store, stored, _frame(connection, stored))
             connection.commit()
             return result
     except sqlite3.Error as error:

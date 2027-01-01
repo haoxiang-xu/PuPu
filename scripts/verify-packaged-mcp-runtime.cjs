@@ -219,6 +219,7 @@ async function verifyPackagedMcpRuntime(
   }
   const target = targetFromAfterPackContext(context);
   const resourcesDir = context.packager.getResourcesDir(context.appOutDir);
+  await require("./stage-builder-cli.cjs").stageBuilderCli({ target, resourcesDir });
   const runtimeDir = path.join(resourcesDir, "mcp_runtime");
   // Windows Authenticode signing mutates packaged runtime executables.
   const verifyTreeChecksum = !target.startsWith("win32-");

@@ -293,6 +293,35 @@ describe("ChatInterface stop flow", () => {
     }
   });
 
+  test.each([['codex','Codex'],['claude','Claude Code CLI']])('shows native %s activity through delayed Start without persisting a fake assistant', async (engine,label) => {
+    const events=[];let releaseStart;let originalRun;
+    window.openboxOfflineAPI={
+      status:jest.fn(async()=>({enabled:true,service:'official',engines:[{id:engine,installed:true}],pupu_tools:true,pupu_tools_multiturn:true,pupu_tools_cancel:1})),
+      inspect:jest.fn(async()=>({auth:'authenticated',metadata_status:'available',model_options:[{id:'native',name:'Native'}],current_model:'native',inspected_model:'native',reasoning_option:null})),
+      history:jest.fn(async({chatId,event})=>{if(event){events.push({...event,attempt:{attempt_id:event.attempt_id}});return {};}
+        return {schema:'openbox.history.page.v1',chat_id:chatId,events:[...events]};}),
+      request:jest.fn(async(action,payload)=>{
+        if(action==='start'){originalRun=payload.run_id;return new Promise(resolve=>{releaseStart=()=>resolve({run_id:payload.run_id,thread_id:'same-native'});});}
+        return {state:'completed',thread_id:'same-native',text:'done',approval_history:[],tool_history:[]};
+      }),
+    };
+    try {
+      renderChat();fireEvent.click(await screen.findByText(label+' · Native'));
+      fireEvent.change(screen.getByTestId('chat-input'),{target:{value:'hello'}});
+      await waitFor(()=>expect(lastChatInputProps?.sendDisabled).toBe(false));
+      fireEvent.click(screen.getByTestId('send-button'));
+      await waitFor(()=>expect(releaseStart).toBeDefined());
+      await waitFor(()=>expect(lastChatMessagesProps?.messages.some(message=>message.role==='assistant'&&message.status==='streaming'&&message.content==='')).toBe(true));
+      expect(events.some(event=>event.event_type==='assistant.message')).toBe(false);
+      expect(getChatMessages(lastChatMessagesProps.chatId).some(message=>message.id.startsWith('ui-cli-progress:'))).toBe(false);
+      await act(async()=>releaseStart());
+      await waitFor(()=>expect(lastChatMessagesProps?.messages.some(message=>message.content==='done')).toBe(true));
+      await waitFor(()=>expect(lastChatMessagesProps?.messages.some(message=>message.id.startsWith('ui-cli-progress:'))).toBe(false));
+      expect(window.openboxOfflineAPI.request.mock.calls.filter(([action])=>action==='start')).toHaveLength(1);
+      expect(originalRun).toBeTruthy();expect(window.unchainAPI.startStreamV2).not.toHaveBeenCalled();
+    } finally {delete window.openboxOfflineAPI;}
+  });
+
   const installTestCommandBridge = () => {
     const handlers = new Map();
     window.__pupuTestBridge = {

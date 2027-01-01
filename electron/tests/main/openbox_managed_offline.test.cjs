@@ -216,7 +216,7 @@ test('one-shot capability status does not start a Host or prevent native connect
     expect(await host.status()).toMatchObject({ enabled: true, pupu_tools: true, pupu_tools_multiturn: true });
     expect(executeCapabilities).toHaveBeenCalledWith('/resources/openbox-acp/openbox-host', ['--offline-capabilities'], expect.objectContaining({ timeout: 5000, maxBuffer: 4096 }));
     expect(createOfflineHost).not.toHaveBeenCalled();
-    await expect(host.connect('codex')).resolves.toEqual({ ok: true });
+    await expect(host.connect('codex')).resolves.toEqual({ ok:true, attempt_id:expect.stringMatching(/^[a-f0-9-]{36}$/) });
     expect(openPath).toHaveBeenCalledTimes(1);
     expect(createOfflineHost).not.toHaveBeenCalled();
     host.close();

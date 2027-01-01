@@ -24,6 +24,7 @@ import {
   detail_panel_inner_edge,
 } from "./recipes_page/canvas_chrome";
 import { RunTrigger } from "./recipes_page/skeleton_run_menu";
+import { CliNodeSelectionContext } from "../../../SERVICEs/cli_providers";
 import BuilderTestPanel from './recipes_page/test_run/builder_test_panel';
 import GooseDevRunPanel from './recipes_page/goose_dev/goose_dev_run_panel';
 import useSkeletonResource from "./recipes_page/use_skeleton_resource";
@@ -32,6 +33,7 @@ import { apply_graph_command } from "./recipes_page/skeleton_graph_commands";
 import { start_context_for_view } from "./recipes_page/start_context";
 import {
   SESSION_STATUS,
+  session_token,
   can_convert_legacy_pools,
   can_redo,
   can_save,
@@ -181,6 +183,7 @@ export default function SkeletonResourcePage({
     undo,
     redo,
     save,
+    setCliHarness,
     keepMine,
     takeTheirs,
     preflight,
@@ -1076,6 +1079,11 @@ export default function SkeletonResourcePage({
           {/* Remounted by undo and redo: the document under a field was
               replaced, not typed into, so text it was holding has to go. */}
           <div style={{ display: showRun ? "none" : "contents" }}>
+          <CliNodeSelectionContext.Provider value={steps.length === 0 && session.document.kind === "agent" && setCliHarness ? {
+            requirement: session.cli_harness || null,
+            choose: requirement => setCliHarness(requirement, session_token(session)),
+            chooseKernel: nextDocument => setCliHarness(null, session_token(session), nextDocument),
+          } : null}>
           <DetailPanel
             key={`${session.open_id}:${session.history_epoch || 0}`}
             selectedNodeId={selectedNodeId}
@@ -1096,6 +1104,7 @@ export default function SkeletonResourcePage({
             canConvertLegacy={!migratedLegacy && can_convert_legacy_pools(session) && steps.length === 0}
             convertingLegacy={session.converting}
           />
+          </CliNodeSelectionContext.Provider>
           </div>
           <BuilderTestPanel key={session.document?.id}
             active={showRun}

@@ -4,8 +4,10 @@ const crypto = require('node:crypto');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const manifest = require('./managed_bundle_manifest.json');
+const { prepareClaudeKeychain } = require('./claude_keychain');
 
 const run = promisify(execFile);
+const leaseQueues = new Map();
 const FILES = {
   codex: 'codex-v0.172.0/codex-aarch64-apple-darwin',
   claude: 'claude-v0.113.0/claude',
@@ -22,8 +24,10 @@ async function privateDirectory(directory) {
   }
 }
 
-function createOfficialTerminal({ profileDir, resources, openPath, execute = run }) {
+function createOfficialTerminal({ profileDir, resources, openPath, execute = run,
+  prepareKeychain = prepareClaudeKeychain }) {
   const stateRoot = path.join(profileDir, 'openbox-official');
+  const attempts = new Map();
   async function environment(engine) {
     await privateDirectory(stateRoot);
     const state = path.join(stateRoot, engine);
@@ -32,6 +36,7 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
     const work = path.join(state, 'work');
     await privateDirectory(home);
     await privateDirectory(work);
+    if (engine === 'claude') await prepareKeychain(home);
     // The native account and configuration are scoped to the profile, including
     // the credential store selected by the Codex app-server.
     if (engine === 'codex') {
@@ -67,18 +72,29 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
   }
 
   async function withLease(engine, operation) {
-    const { state } = await environment(engine);
-    const lock = path.join(state, 'terminal.lock');
-    await removeStaleLock(lock);
-    const token = path.join(state, crypto.randomUUID());
-    await fs.writeFile(token, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
-    try { await fs.link(token, lock); }
-    catch (error) {
-      if (error.code === 'EEXIST') throw busyError();
-      throw error;
-    } finally { await fs.unlink(token); }
-    try { return await operation(); }
-    finally { await fs.unlink(lock); }
+    const key = JSON.stringify([profileDir, engine]);
+    const previous = leaseQueues.get(key) || Promise.resolve();
+    let release;
+    const waiting = new Promise(resolve => { release = resolve; });
+    leaseQueues.set(key, waiting);
+    await previous;
+    try {
+      const { state } = await environment(engine);
+      const lock = path.join(state, 'terminal.lock');
+      await removeStaleLock(lock);
+      const token = path.join(state, crypto.randomUUID());
+      await fs.writeFile(token, `${process.pid}\n`, { mode: 0o600, flag: 'wx' });
+      try { await fs.link(token, lock); }
+      catch (error) {
+        if (error.code === 'EEXIST') throw busyError();
+        throw error;
+      } finally { await fs.unlink(token); }
+      try { return await operation(); }
+      finally { await fs.unlink(lock); }
+    } finally {
+      release();
+      if (leaseQueues.get(key) === waiting) leaseQueues.delete(key);
+    }
   }
 
   async function inspect(engine, assets, modelId) {
@@ -113,7 +129,9 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
     await removeStaleLock(lock);
     const args = engine === 'codex' ? ['login'] : ['auth', 'login'];
     const pinned = manifest[engine].archives.flatMap(({ files }) => files).find(({ path: file }) => file === FILES[engine]);
-    const script = path.join(state, `Launch ${engine} ${crypto.randomUUID()}.command`);
+    const attemptId = crypto.randomUUID();
+    const script = path.join(state, `Launch ${engine} ${attemptId}.command`);
+    const receipt = path.join(state, `login-${attemptId}.json`);
     await fs.writeFile(script, [
       '#!/bin/bash',
       'set -euo pipefail',
@@ -123,7 +141,17 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
       'printf "%s\\n" "$$" > "$token"',
       'if ! /bin/ln "$token" "$lock"; then /bin/rm -f "$token"; echo "Close the other CLI window and try again."; exit 1; fi',
       '/bin/rm -f "$token"',
-      'trap \'/bin/rm -f "$lock" "$0"\' EXIT',
+      `receipt=${quote(receipt)}`,
+      'finish() {',
+      '  result=$?',
+      '  trap - EXIT INT TERM',
+      '  temporary=$(/usr/bin/mktemp "${receipt}.XXXXXXXX")',
+      `  /usr/bin/printf '%s%s%s\\n' '${JSON.stringify({ schema: 'pupu.cli-login-result.v1', attempt_id: attemptId }).slice(0, -1)},"exit_code":' "$result" '}' > "$temporary"`,
+      '  /bin/chmod 600 "$temporary"',
+      '  /bin/mv -f "$temporary" "$receipt"',
+      '  /bin/rm -f "$lock" "$0"',
+      '}',
+      'trap finish EXIT',
       'trap \'exit 130\' INT',
       'trap \'exit 143\' TERM',
       `test "$(/usr/bin/shasum -a 256 < ${quote(executable)})" = ${quote(pinned.sha256 + '  -')} || { echo "CLI integrity check failed."; exit 1; }`,
@@ -134,9 +162,24 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
     ].join('\n'), { mode: 0o700, flag: 'wx' });
     const error = await openPath(script);
     if (error) { await fs.unlink(script); throw new Error('Could not open the native CLI terminal'); }
-    return { ok: true };
+    attempts.set(attemptId, { engine, receipt, started: Date.now() });
+    return { ok: true, attempt_id: attemptId };
   }
-  return { inspect, login, withLease, chatState: async (engine) => (await environment(engine)).state };
+  async function loginStatus(engine, attemptId) {
+    const attempt = attempts.get(attemptId);
+    if (!attempt || attempt.engine !== engine) throw new Error('Unknown CLI login attempt');
+    if (Date.now() - attempt.started > 10 * 60 * 1000) return { state: 'timed_out' };
+    let stat;
+    try { stat = await fs.lstat(attempt.receipt); }
+    catch (error) { if (error.code === 'ENOENT') return { state: 'connecting' }; throw error; }
+    if (!stat.isFile() || stat.size > 1024 || stat.uid !== process.getuid() || (stat.mode & 0o077)) throw new Error('Invalid CLI login receipt');
+    const value = JSON.parse(await fs.readFile(attempt.receipt, 'utf8'));
+    if (Object.keys(value).sort().join(',') !== 'attempt_id,exit_code,schema'
+      || value.schema !== 'pupu.cli-login-result.v1' || value.attempt_id !== attemptId
+      || !Number.isInteger(value.exit_code) || value.exit_code < 0 || value.exit_code > 255) throw new Error('Invalid CLI login receipt');
+    return { state: value.exit_code === 0 ? 'checking' : [130, 143].includes(value.exit_code) ? 'cancelled' : 'login_failed' };
+  }
+  return { inspect, login, loginStatus, withLease, chatState: async (engine) => (await environment(engine)).state };
 }
 
 module.exports = { createOfficialTerminal };

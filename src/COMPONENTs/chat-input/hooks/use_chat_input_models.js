@@ -9,6 +9,7 @@ import {
 import { providerSecretConfigured } from "../../../SERVICEs/provider_secret_status";
 import { subscribeModelCatalogRefresh } from "../../../SERVICEs/model_catalog_refresh";
 import { isFeatureFlagEnabled } from "../../../SERVICEs/feature_flags";
+import { useCliProviders } from "../../../SERVICEs/cli_providers";
 
 /**
  * Gated custom provider list for the selector: enabled AND
@@ -78,6 +79,7 @@ const read_configured_providers = () => {
 };
 
 export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
+  const cli = useCliProviders();
   const [liveOllamaModels, setLiveOllamaModels] = useState([]);
   const [configuredProviders, setConfiguredProviders] = useState(
     read_configured_providers,
@@ -154,8 +156,10 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
             : [],
         },
         custom_provider_groups: configuredProviders.customGroups,
-        cli_engines: model_catalog?.cliEngines,
-        cli_models_by_engine: model_catalog?.cliModelsByEngine,
+        cli_engines: cli.available ? cli.engines.map(row => ({ ...row, id:row.engine,
+          installed: !['missing','invalid'].includes(row.state) })) : model_catalog?.cliEngines,
+        cli_models_by_engine: cli.available ? Object.fromEntries(cli.engines.map(row => [row.engine,
+          row.state === 'ready' ? row.model_options || [] : []])) : model_catalog?.cliModelsByEngine,
         collapsed_groups: collapsedGroups,
       }),
     [
@@ -168,6 +172,7 @@ export const useChatInputModels = ({ model_catalog, selected_model_id }) => {
       configuredProviders,
       model_catalog?.cliEngines,
       model_catalog?.cliModelsByEngine,
+      cli,
     ],
   );
 

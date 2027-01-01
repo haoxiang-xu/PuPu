@@ -1,0 +1,73 @@
+FAIL electron/tests/main/openbox_tools.test.cjs
+  ✓ Stop reaches Host while start is still waiting for its response (44 ms)
+  ✓ rejects renderer bindings and unknown workspace IDs before preparing or starting (11 ms)
+  ✓ proxies one authoritative allow decision and binds the actual result (172 ms)
+  ✓ proxies one authoritative deny decision and binds the actual result (171 ms)
+  ✓ a possible effect with a lost response is reported unknown and is never called twice (23 ms)
+  ✓ simultaneous identical starts share preparation and conflicting intent is refused (24 ms)
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %# (3 ms)
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %# (1 ms)
+  ✓ terminal runs do not consume active capacity permanently (30 ms)
+  ✓ oversized encoded receipts become unknown without redispatching the effect (23 ms)
+  ✓ multi-turn keeps session scope and fences each operation and binding (505 ms)
+  ✓ multi-turn unknown cleanup fences subsequent runs (22 ms)
+  ✓ multi-turn known predispatch effort refusal permits a fresh run in the same scope (23 ms)
+  ✓ a terminal poll is not reported complete when tool cleanup is unknown
+  ✓ concurrent identical starts cannot race through capability negotiation
+  ✓ keeps an owned tool binding alive during a native question (168 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is unknown (24 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is completed (23 ms)
+  ✓ script explicit failure becomes an error receipt even if wrapped as completed (1 ms)
+  ✓ workspace roots use trusted canonical paths and fail if they disappear (2 ms)
+  ✓ canonical workspace aliases are deduplicated after resolution
+  ✓ skill resource projection validates text without altering receipt (2 ms)
+  ✓ skill resource projection validates binary without altering receipt (1 ms)
+  ✓ skill resource projection validates nul without altering receipt
+  ✓ skill resource projection validates digest without altering receipt (1 ms)
+  ✓ skill resource projection validates base64 without altering receipt
+  ✓ skill resource projection validates extra without altering receipt
+  ✓ claim failure reconciliation: completed (1 ms)
+  ✓ claim failure reconciliation: failed
+  ✓ claim failure reconciliation: retire race (152 ms)
+  ✓ claim failure reconciliation: still active (453 ms)
+  ✓ claim failure reconciliation: unknown
+  ✓ claim failure reconciliation: poll error
+  ✓ claim failure reconciliation: close failed (1 ms)
+  ✓ claimed call failure remains unknown even when Host subsequently completed
+  ✓ v2 freezes actual prepared descriptor before dispatching another turn (21 ms)
+  ✓ v2 rejects a Shell completion without its own approval (21 ms)
+  ✓ vault use is bound and native-confirmed in Main before sidecar response (323 ms)
+  ✓ closing a pending Vault approval cancels its exact binding and rejects late decisions (46 ms)
+  ✓ closing after a Vault response was accepted attempts to cancel the still-owned intent (315 ms)
+  ✓ MCP presentation is verified against alias and kept out of Host descriptors (22 ms)
+  ✓ closing during native Vault modal fences the later answer before Host decision (1 ms)
+  ✓ unnegotiated cold capability cannot upgrade a warm tool binding
+  ✓ lost ordinary Start acknowledgement remains fenced Unknown and never repeats Start or exposes interactions (1 ms)
+  ✓ v1 Stop requires a confirmed worker close: closed (1 ms)
+  ✓ v1 Stop requires a confirmed worker close: unknown
+  ✓ v1 Stop requires a confirmed worker close: lost
+  ✓ v1 Stop does not confirm an in-flight tool effect
+  ✕ Stop fences an allow decision returned after the local stop (176 ms)
+
+  ● Stop fences an allow decision returned after the local stop
+
+    expect(received).toHaveLength(expected)
+
+    Expected length: 0
+    Received length: 1
+    Received array:  [["respond", {"approved": true, "binding_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "call_id": "call", "interaction_id": "approval", "operation_id": "run"}]]
+
+      641 |   const stopping=service.request('cancel',{chat_id:'chat',run_id:'run'},'codex');
+      642 |   release({decision:'allow'}); await stopping;
+    > 643 |   expect(unchain.openboxTools.mock.calls.filter(([action])=>action==='respond')).toHaveLength(0); service.close();
+          |                                                                                  ^
+      644 | });
+      645 |
+
+      at Object.<anonymous> (electron/tests/main/openbox_tools.test.cjs:643:82)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 48 passed, 49 total
+Snapshots:   0 total
+Time:        2.938 s, estimated 3 s
+Ran all test suites within paths "electron/tests/main/openbox_tools.test.cjs".

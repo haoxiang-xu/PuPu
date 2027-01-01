@@ -1,0 +1,21 @@
+Changes: 12 files, 148 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Const fs → electron/tests/main/openbox_release_manifest.test.cjs
+  Const os → electron/tests/main/openbox_release_manifest.test.cjs
+  Const path → electron/tests/main/openbox_release_manifest.test.cjs
+  Const crypto → electron/tests/main/openbox_release_manifest.test.cjs
+  Property verifyManagedBundle → electron/tests/main/openbox_release_manifest.test.cjs
+  Const managed → electron/tests/main/openbox_release_manifest.test.cjs
+  Const managedPins → electron/tests/main/openbox_release_manifest.test.cjs
+  Const rawManagedPins → electron/tests/main/openbox_release_manifest.test.cjs
+  Const actualManagedVerify → electron/tests/main/openbox_release_manifest.test.cjs
+  Function hash → electron/tests/main/openbox_release_manifest.test.cjs
+  Function thinExecutable → electron/tests/main/openbox_release_manifest.test.cjs
+  Function universalExecutable → electron/tests/main/openbox_release_manifest.test.cjs
+  Const manifest → electron/tests/main/openbox_release_manifest.test.cjs
+  Const options → electron/tests/main/openbox_release_manifest.test.cjs
+  Const profileDir → electron/tests/main/openbox_release_manifest.test.cjs
+... and 133 more

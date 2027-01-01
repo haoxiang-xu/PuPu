@@ -616,8 +616,17 @@ const registerIpcHandlers = ({ ipcMain, app, services }) => {
   );
   ipcMain.handle(
     CHANNELS.UNCHAIN.SKELETON_RESOURCE_COMMAND,
-    async (_event, command = {}) => createSkeletonResourceReply(() =>
-      unchainService.runMisoSkeletonResourceCommand(command.action, command.payload)),
+    async (event, command = {}) => createSkeletonResourceReply(() => {
+      if (command.action === 'builder_cli_test' || command.action === 'builder_cli_manage') {
+        const sender = windowService?.getMainWindow?.()?.webContents;
+        if (!sender?.mainFrame || event?.sender !== sender || event.senderFrame !== sender.mainFrame) {
+          throw Object.assign(new Error('Open this Agent in the main PuPu window.'), {
+            code: 'builder_test_command_refused', status: 403,
+          });
+        }
+      }
+      return unchainService.runMisoSkeletonResourceCommand(command.action, command.payload);
+    }),
   );
   ipcMain.handle(
     CHANNELS.UNCHAIN.PREVIEW_CHARACTER_DECISION,

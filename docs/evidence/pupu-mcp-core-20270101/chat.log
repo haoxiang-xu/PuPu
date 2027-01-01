@@ -1,0 +1,56 @@
+{"sidecar":34935,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+prepared read,write,edit,glob,grep content,path 4938
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool respond running  undefined
+tool poll completed bytes_written,operation,original_file,path,structured_patch undefined
+tool close closed  undefined
+{"engine":"claude","entry":"ordinary-chat","n":1,"rid":"6d8951c788bd55c8830cc6cb53aff6c9","sid":"00e98207-f89a-4d62-a2f3-47a4e5fa82b1","state":"completed","questions":2,"decisions":1,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":false}
+prepared read,write,edit,glob,grep content,path 4938
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool respond running  undefined
+tool poll completed denied,reason,tool true
+tool close closed  undefined
+{"engine":"claude","entry":"ordinary-chat","n":2,"rid":"ca5b35519125cb9e9478bb82f0dc22bb","sid":"00e98207-f89a-4d62-a2f3-47a4e5fa82b1","state":"completed","questions":2,"decisions":1,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":false}
+prepared read,write,edit,glob,grep content,path 4938
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool close unknown  undefined
+{"engine":"claude","entry":"ordinary-chat","n":3,"rid":"4dc12823eb32322dc4c1708b995ceb35","sid":"f2c2d6d9-423d-4563-8b99-f48ae8ee3384","state":"unknown","questions":2,"decisions":0,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":true}
+prepared read,write,edit,glob,grep content,path 4938
+tool close closed  undefined
+{"engine":"claude","entry":"ordinary-chat","n":4,"rid":"c9e8dad8eead9f4990d8c1c15520e205","sid":"572dd867-7348-426d-8f64-cf01d7e79425","state":"unknown","questions":0,"decisions":0,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":true}
+prepared read,write,edit,glob,grep content,path 4938
+tool close closed  undefined
+{"sidecar":39179,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+prepared read,write,edit,glob,grep content,path 4933
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool respond running  undefined
+tool poll completed bytes_written,operation,original_file,path,structured_patch undefined
+tool close closed  undefined
+{"engine":"codex","entry":"ordinary-chat","n":1,"rid":"5eb23fb3379d7bdd677111857bc8b7cc","sid":"01a2d2a2-b231-7b01-a719-4cc1c1f3ee9a","state":"completed","questions":2,"decisions":1,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":false}
+prepared read,write,edit,glob,grep content,path 4933
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool respond running  undefined
+tool poll completed denied,reason,tool true
+tool close closed  undefined
+{"engine":"codex","entry":"ordinary-chat","n":2,"rid":"0d875b7ed41871b5df46c7b1352c7def","sid":"01a2d2a2-b231-7b01-a719-4cc1c1f3ee9a","state":"completed","questions":2,"decisions":1,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":false}
+prepared read,write,edit,glob,grep content,path 4933
+tool call running  undefined
+tool poll waiting  undefined content,path
+tool poll waiting  undefined content,path
+tool close unknown  undefined
+{"engine":"codex","entry":"ordinary-chat","n":3,"rid":"242d45196a856f90899b8b8b9b0a3129","sid":"01a2d2a2-c807-7662-9ec2-da30bdcb8aec","state":"unknown","questions":2,"decisions":0,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":true}
+prepared read,write,edit,glob,grep content,path 4933
+tool close closed  undefined
+{"engine":"codex","entry":"ordinary-chat","n":4,"rid":"9bebff7e7964fabbedcc4f803bc3d3f2","sid":"01a2d2a2-d1c7-7272-8439-604c6c441e60","state":"unknown","questions":0,"decisions":0,"effects":1,"starts":1,"binding":"openbox.tools.binding.v1","cleanupUnknown":true}
+prepared read,write,edit,glob,grep content,path 4933
+tool close closed  undefined

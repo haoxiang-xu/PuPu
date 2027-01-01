@@ -1,0 +1,21 @@
+Changes: 12 files, 508 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Function createMisoBridge → electron/preload/bridges/unchain_bridge.js
+  Function builderCliManage → electron/preload/bridges/unchain_bridge.js
+  Function builderCliTestCommand → electron/preload/bridges/unchain_bridge.js
+  Function getManagedBuilderAuthoring → electron/preload/bridges/unchain_bridge.js
+  Function saveManagedBuilderAuthoring → electron/preload/bridges/unchain_bridge.js
+  Const fs → electron/tests/main/claude_keychain.test.cjs
+  Const os → electron/tests/main/claude_keychain.test.cjs
+  Const path → electron/tests/main/claude_keychain.test.cjs
+  Const execute → electron/tests/main/claude_keychain.test.cjs
+  Const home → electron/tests/main/claude_keychain.test.cjs
+  Const keychain → electron/tests/main/claude_keychain.test.cjs
+  Const root → electron/tests/main/claude_keychain.test.cjs
+  Const stored → electron/tests/main/claude_keychain.test.cjs
+  Property stdout → electron/tests/main/claude_keychain.test.cjs
+  Property stdout → electron/tests/main/claude_keychain.test.cjs
+... and 493 more

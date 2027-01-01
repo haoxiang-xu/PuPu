@@ -1,0 +1,21 @@
+Changes: 5 files, 38 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Function _resource → unchain_runtime/server/skeleton_legacy_upgrade_save.py
+  Variable _MANAGED_SCHEMA_V5 → unchain_runtime/server/skeleton_resource_store.py
+  Function _require_graph_only_row → unchain_runtime/server/skeleton_resource_store.py
+  Class SkeletonResourceStore → unchain_runtime/server/skeleton_resource_store.py
+  Method _connect → unchain_runtime/server/skeleton_resource_store.py
+  Method _initialize → unchain_runtime/server/skeleton_resource_store.py
+  Variable URL → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Variable TOKEN → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Variable HEADERS → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function client → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function prepare → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_header_only_and_actual_protocol → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_scope_closed → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_scope_and_separate_qa_lane → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function client → unchain_runtime/server/tests/test_cli_product_admission.py
+... and 23 more

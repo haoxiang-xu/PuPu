@@ -48,7 +48,11 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
     if (operations.get(key) !== op) return;
     operations.delete(key);
     replay.set(key, op);
-    while (replay.size > 256) replay.delete(replay.keys().next().value);
+    while (replay.size > 256) {
+      const evictable = [...replay].find(([, value]) => !value.ambiguousStart);
+      if (!evictable) break;
+      replay.delete(evictable[0]);
+    }
   };
   let closed = false;
   const waitForCleanup = worker => new Promise((resolve, reject) => {
@@ -236,6 +240,7 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
         }
         const answer = await control(op, 'decision', { claim_id: claim.claim_id, interaction_id: item.id });
         if (answer.decision !== null) {
+          if (closed || op.stopped) throw new Error('Tool executor stopped');
           if (!['allow', 'deny'].includes(answer.decision)) throw unavailable();
           respondedInteractions.add(item.id);
           await sidecar(op, 'respond', { call_id: claim.call_id, interaction_id: item.id, approved: answer.decision === 'allow' });
@@ -319,6 +324,7 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
       try {
         const cleanup = await sidecar(op, 'close', {});
         if (cleanup?.state !== 'closed') op.uncertain = true;
+        else op.closeConfirmed = true;
       } catch (_) { op.uncertain = true; }
       if (op.cold && !op.stoppedByUser) {
         try { op.cold.ledger.transition(op.ledgerKey, completed && !op.uncertain ? 'completed' : 'unknown'); }
@@ -329,6 +335,15 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
     }
   };
   const request = async (action, payload, engine) => {
+    const fenced = operations.get(`${engine}:${payload?.run_id}`) || replay.get(`${engine}:${payload?.run_id}`);
+    if (fenced?.ambiguousStart && ['respond', 'question_respond'].includes(action)) throw unavailable();
+    if (fenced?.ambiguousStart && action === 'poll') {
+      if (fenced.chat_id !== payload?.chat_id) throw unavailable();
+      // Read the original Host operation once. Its reply cannot prove the
+      // lost Start or sidecar cleanup outcome, so never expose its cards.
+      try { await delegate('poll', { chat_id:fenced.chat_id, run_id:fenced.run_id }, engine); } catch (_) { /* remain fenced */ }
+      return { state:'unknown', text:'', approval:null, approval_history:[], tool_history:[], error:'Start outcome is unknown' };
+    }
     if (host.pupuToolsColdRequested && ['respond', 'question_respond'].includes(action)) {
       const owned = operations.get(`${engine}:${payload?.run_id}`);
       if (!owned || owned.chat_id !== payload?.chat_id || !owned.nativeAccepted || owned.stopped || closed) throw unavailable();
@@ -356,7 +371,8 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
       }
     }
     if (action === 'cancel') {
-      const op = operations.get(`${engine}:${payload?.run_id}`);
+      const candidate = operations.get(`${engine}:${payload?.run_id}`) || replay.get(`${engine}:${payload?.run_id}`);
+      const op = candidate && (operations.get(candidate.key) === candidate || candidate.ambiguousStart) ? candidate : null;
       if (!op && host.pupuToolsColdRequested) {
         try {
           const cold = await coldContext(engine), key = { engine, chat_id:payload?.chat_id, run_id:payload?.run_id };
@@ -393,6 +409,7 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
       try { await waitForCleanup(op.promise); } catch (_) {}
       if (!op.binding || !op.worker) return {schema:'openbox.offline.cancel.v1',status:'unknown',cleanup:'unconfirmed',effects:op.dispatched ? 'unknown' : 'unchanged'};
       try { await waitForCleanup(op.worker); } catch (_) { op.uncertain=true; }
+      if (op.toolVersion === 1 && op.closeConfirmed) sidecarFenced = true;
       if (!sidecarFenced || op.uncertain || !exact(result,['schema','status','cleanup','effects']) || result.schema !== 'openbox.offline.cancel.v1'
         || !['cancelled','already_terminal','unavailable','unknown'].includes(result.status) || !['confirmed','unconfirmed','not_applicable'].includes(result.cleanup)
         || !['unknown','unchanged'].includes(result.effects)) return {schema:'openbox.offline.cancel.v1',status:'unknown',cleanup:'unconfirmed',effects:'unknown'};
@@ -490,7 +507,7 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
       throw error;
     };
     if (isCancelled(payload,engine)) rejectBeforeDispatch(new Error('OPENBOX_STOPPED_BEFORE_DISPATCH'));
-    if (operations.size >= 256) rejectBeforeDispatch(unavailable());
+    if (operations.size >= 256 || [...replay.values()].filter(value => value.ambiguousStart).length >= 256) rejectBeforeDispatch(unavailable());
     const sessionKey = payload.chat_id;
     let session;
     if (host.pupuToolsMultiturn) {
@@ -590,6 +607,13 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
           op.worker = work(op);
           throw error;
         }
+        if (!cold && delegated && !knownPreDispatch && op.binding) {
+          // A lost response cannot establish whether Host accepted the run.
+          // Fence all interactions and retain the original RID for Stop; a
+          // subsequent poll must not display cards without an owned worker.
+          op.ambiguousStart = true;
+          op.uncertain = true;
+        }
         op.stopped = true;
         if (cold) {
           try { cold.ledger.transition(ledgerKey, !delegated || knownPreDispatch ? 'not_dispatched' : 'unknown'); } catch (_) { /* remain fenced */ }
@@ -617,7 +641,26 @@ function createPupuTools({ host, unchain, delegate, settings, runtime, memoryVau
       if (op.binding) void sidecar(op, 'close', {}).catch(() => {});
     }
   };
-  return { request, close, resolveRoots: rootsFor };
+  // Main only. Builder owns Start and its durable ledger. Reuse the chat
+  // executor only after Main has verified the actual Host, SID and scope.
+  const attachBuilder = ({ engine, chat_id, run_id, binding }) => {
+    const key = engine + ':' + run_id;
+    if (closed || operations.has(key) || replay.has(key) || !['codex', 'claude'].includes(engine)
+      || !/^[a-f0-9]{32}$/.test(run_id) || !chat_id || binding?.schema !== 'openbox.tools.binding.v2'
+      || !binding.tools.length || binding.tools.some(tool => !['core', 'CoreToolkit'].includes(tool.toolkit_id)
+        || !['read', 'write', 'edit', 'glob', 'grep'].includes(tool.name))) throw unavailable();
+    const op = { key, engine, chat_id, run_id, binding, toolVersion: 1, stopped: false, uncertain: false };
+    operations.set(key, op);
+    op.worker = work(op);
+    return {
+      fence() { op.stopped = true; },
+      async settled() {
+        try { await waitForCleanup(op.worker); } catch (_) { return false; }
+        return !op.uncertain;
+      },
+    };
+  };
+  return { request, close, resolveRoots: rootsFor, attachBuilder };
 }
 
 module.exports = { createPupuTools };

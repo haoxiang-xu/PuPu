@@ -35,6 +35,7 @@ _SCHEMA = "pupu.skeleton_resource_store.v1"
 _MANAGED_SCHEMA = "pupu.skeleton_resource_store.v2"
 _MANAGED_SCHEMA_V3 = "pupu.skeleton_resource_store.v3"
 _MANAGED_SCHEMA_V4 = "pupu.skeleton_resource_store.v4"
+_MANAGED_SCHEMA_V5 = "pupu.skeleton_resource_store.v5"
 _MIGRATION_STAGES = ("discovered", "written", "validated", "active")
 _RESOURCE_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$")
 
@@ -106,6 +107,9 @@ def _strict_json(raw: str) -> Any:
 
 
 def _require_graph_only_row(row) -> None:
+    if row is not None and "cli_harness_json" in row.keys() and row["cli_harness_json"] is not None:
+        from skeleton_cli_authoring import require_legacy_authoring
+        require_legacy_authoring(row)
     if (row is not None and any(key in row.keys() and row[key] is not None
                                for key in ("code_sources_manifest", "code_content_digest"))):
         _fail("source_api_required", ("resource_id",),
@@ -158,6 +162,7 @@ class SkeletonResourceStore:
         # Schema-v2 triggers deny incomplete writes, including a still-open
         # connection from an old binary that has no such function at all.
         connection.create_function("pupu_managed_write", 0, lambda: 0)
+        connection.create_function("pupu_cli_harness_write", 0, lambda: 0)
         return connection
 
     def _initialize(self) -> None:
@@ -234,9 +239,10 @@ class SkeletonResourceStore:
             schema = connection.execute(
                 "SELECT value FROM store_meta WHERE key='schema'"
             ).fetchone()["value"]
-            if schema not in (_SCHEMA, _MANAGED_SCHEMA, _MANAGED_SCHEMA_V3, _MANAGED_SCHEMA_V4):
+            managed_schemas = (_MANAGED_SCHEMA, _MANAGED_SCHEMA_V3, _MANAGED_SCHEMA_V4, _MANAGED_SCHEMA_V5)
+            if schema not in (_SCHEMA, *managed_schemas):
                 _fail("unknown_version", ("store", "schema"), "resource store schema is unsupported")
-            if schema in (_MANAGED_SCHEMA, _MANAGED_SCHEMA_V3, _MANAGED_SCHEMA_V4):
+            if schema in managed_schemas:
                 from skeleton_code_source_store import validate_managed_store_schema
                 validate_managed_store_schema(connection)
 
