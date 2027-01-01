@@ -1,0 +1,18 @@
+{
+  "base": "80623714e92227ac808a03b48aa7d99a7cc7aeea",
+  "files": {
+    "src/SERVICEs/cli_providers.js": "9676ef165d2a5b75bd2340f046dbd2670ced2f1daed051794062439ca5813580",
+    "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js": "4ddb18ca4fda06eaaca5112bf3ffd936e746e2cbea32487da6ebb49186c52d46",
+    "electron/tests/main/memory_vault_startup_assembly.test.cjs": "4ec276a91ef94f6b8e7c5ef7e3890c4b3828cc03dc646b22b3c4fd564a4b22c2",
+    "src/locales/ja.json": "9521a99d567870df23906617eb4d539359f096ca436c4d68d41639474a23e666",
+    "src/locales/ko.json": "f4d9b7cc172752dcdfe158747b916507de2b3ef194bd3fd5a4c884d4a0e9be56",
+    "src/locales/de.json": "d4a2185cef904f0319c0da9692a3078508a960e2494e5d5773f81225a8853653",
+    "src/locales/es.json": "a86d6953e2604505b2c2e15d711d6b9c1f72443eccaa11d152deb1b237208ae8",
+    "src/locales/fr.json": "356734f00d9b558e6e4c941086cc58c59acd30205496e6c08a2e7be22c51c36a",
+    "src/locales/it.json": "d382556249fbc7de9d46d6060c438157cf6fd1eaa6e64e5fb5b17de36c583e3c",
+    "src/locales/pt-BR.json": "841538bdf2322e91235c84215fc05fda6b96485bf7f6d5627433f08f8147a558",
+    "src/locales/ru.json": "35f768c6610263172e9fb9490c56ad9292bb2a2637dc06019c8ace3d5dfeb12b"
+  },
+  "patch_sha256": "56a2f1bfae2a43058c7b3b584fd20d97fd0e50d9b6b92a7bfd037e0d1387a7de",
+  "scope": "Source-only bridge/catalog/fixture correction; installed rc11 remains independently pinned."
+}

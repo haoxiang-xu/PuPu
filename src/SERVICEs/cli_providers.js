@@ -1,5 +1,6 @@
 import { createContext, useEffect, useState } from "react";
 import { emitModelCatalogRefresh } from "./model_catalog_refresh";
+import { assertBridgeMethod, hasBridgeMethod } from "./api.shared";
 
 export const CLI_PROVIDERS = Object.freeze([
   { engine: "codex", title: "Codex", icon: "open_ai" },
@@ -20,7 +21,8 @@ const publish = next => {
 const update = (engine, data) => {
   publish({ ...snapshot, engines: snapshot.engines.map(row => row.engine === engine ? { ...row, ...data } : row) });
 };
-const bridge = () => window.unchainAPI?.builderCliManage;
+const bridge = () => hasBridgeMethod("unchainAPI", "builderCliManage")
+  ? assertBridgeMethod("unchainAPI", "builderCliManage") : undefined;
 export const readCliProviders = () => snapshot;
 export function refreshCliProviders() {
   if (loading) return loading;

@@ -1,0 +1,55 @@
+{
+  "schema": "pupu.cli-ci-followup.evidence.v1",
+  "base": "80623714e92227ac808a03b48aa7d99a7cc7aeea",
+  "files": [
+    {
+      "path": "README.md",
+      "sha256": "06ec41aade761f70e910a8206e3121f7eca7e3760bea62a0b345f47fc78383a4",
+      "raw_sha256": "06ec41aade761f70e910a8206e3121f7eca7e3760bea62a0b345f47fc78383a4"
+    },
+    {
+      "path": "frontend-red.log",
+      "sha256": "f659a1125144a06014c5d1079a5a8bcf9a4ff255d296a1447aa3083ca560fb88",
+      "raw_sha256": "f659a1125144a06014c5d1079a5a8bcf9a4ff255d296a1447aa3083ca560fb88"
+    },
+    {
+      "path": "frontend-green.log",
+      "sha256": "f799ab7afd35530df0d88fb1b40cf6afd0345f428cd771eb1371605f67bf0feb",
+      "raw_sha256": "6681d2d5c745c699e4f9d379563bc7d9783e23de65fc875ecc524c5d44391106"
+    },
+    {
+      "path": "electron-red.log",
+      "sha256": "69461196a343841b6c98b7e3bc2f554aa10e792eb429f7936f8b50104e23e765",
+      "raw_sha256": "69461196a343841b6c98b7e3bc2f554aa10e792eb429f7936f8b50104e23e765"
+    },
+    {
+      "path": "electron-green.log",
+      "sha256": "6c1a3951e706d053504e61872ca151981074d0c113b338838e2d24c27c9d5cf0",
+      "raw_sha256": "6c1a3951e706d053504e61872ca151981074d0c113b338838e2d24c27c9d5cf0"
+    },
+    {
+      "path": "source-sha256.txt",
+      "sha256": "fe2507bf5978805e25fe527d41660d430485a4c27cee3bf20dcf93e4e60d81ae",
+      "raw_sha256": "fe2507bf5978805e25fe527d41660d430485a4c27cee3bf20dcf93e4e60d81ae"
+    },
+    {
+      "path": "ci-readback.json",
+      "sha256": "a5eb7cf8dc3a3bed3f67983b34cecbb397727bc57eb26ce32fd8250708565026",
+      "raw_sha256": "a5eb7cf8dc3a3bed3f67983b34cecbb397727bc57eb26ce32fd8250708565026"
+    },
+    {
+      "path": "graph-precommit.log",
+      "sha256": "e32ef4a9e331b7083a38588ecbd189ed666747f233cf6fb94c245ed462577e2a",
+      "raw_sha256": "a19f4b53c7d7b0d5f0374ae8d37fa9a783f7a875dfd87e15d791d9e88c78289b"
+    },
+    {
+      "path": "sol-review.md",
+      "sha256": "b9e257d3ae59c7d9438cb3e8c5b260a721958c8eb5ad6b3785318b9fd2844926"
+    },
+    {
+      "path": "source-selection.json",
+      "sha256": "eb0f1395a072f52ca5ce80e852c08889c07b3d58577a2d869dce323252750222"
+    }
+  ],
+  "sanitization": "Machine-private prefixes replaced, trailing whitespace normalized; no real credentials or account data included."
+}

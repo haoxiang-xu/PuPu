@@ -1,0 +1,9 @@
+# Release QA follow-up — source-only
+
+- Compared CI head `71489452` with base `fcf0a5ca`; the two direct bridge reads, new English/Chinese-only catalog entries and the `closeBuilder` lifecycle call were introduced by the CI head. The unchanged vault assembly test double lacked the new method.
+- Follow-up source based on `80623714` with eleven uncommitted files; `source-sha256.txt` pins those file bytes. This is not the earlier rc11 packaged candidate and does not replace its evidence.
+- GitNexus index was at `7148945`, with FTS disabled. Exact provider bridge impact CRITICAL (10 impacted, 2 processes); panel impact UNKNOWN and checked through literal imports/tests. No index rebuild or graph write was performed.
+- Red frontend: `CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/SERVICEs/bridges/bridges.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js` — 9 failed / 29 passed.
+- Green frontend: `CI=true npm test -- --watchAll=false --runInBand --runTestsByPath src/SERVICEs/bridges/bridges.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_grammar.test.js src/SERVICEs/cli_providers.test.js src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js` — 6 suites, 159 passed.
+- Electron red/green: `node node_modules/.bin/jest --env=node --runInBand --testMatch='**/electron/tests/**/*.test.cjs' --runTestsByPath electron/tests/main/memory_vault_startup_assembly.test.cjs` — red 3 failed / 8 passed / 5 skipped; green 11 passed / 5 platform skips. The .js entry is an unchanged wrapper of this same suite.
+- No application, provider, VM, package build, full CI, or new runtime acceptance was run. Existing act/updater warnings remain in the logs; they did not fail these suites.

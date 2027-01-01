@@ -1061,6 +1061,9 @@
   },
   "agents": {
     "test_run": {
+      "cli_setup_hint": "Core와 작업 공간 하나를 선택하세요. 전송할 때 CLI 로그인을 확인합니다.",
+      "cli_check_original": "결과를 알 수 없습니다. 새로고침하면 메시지를 다시 보내지 않고 원래 실행을 확인합니다.",
+      "tool_denied": "거부됨",
       "title": "테스트 실행",
       "subtitle_agent": "{name} · 에이전트",
       "subtitle_workflow": "{name} · 워크플로",
@@ -1084,6 +1087,10 @@
         "uncertain_restart": "방금 PuPu를 업데이트했다면 먼저 종료 후 다시 여세요."
       },
       "problem": {
+        "cli_harness_unavailable": "이 Agent에는 {engine}이 필요합니다. Builder 테스트에 해당 CLI 하네스를 사용할 수 있는 PuPu에서 여세요.",
+        "cli_harness_invalid": "이 Builder CLI 하네스 요구 사항은 유효하지 않거나 지원되지 않습니다. 호환되는 PuPu에서 Agent 정의를 확인하세요.",
+        "cli_harness_save_default": "PuPu에서 실행하기 전에 이 Agent를 저장하세요.",
+        "cli_harness_questions_unavailable": "이 Claude Code 런타임은 Builder에서 질문할 수 없습니다. 호환되는 런타임을 설치하고 다시 시도하세요.",
         "no_model": "“{node}”에 모델이 선택되지 않았습니다.",
         "switch_value": "“{node}”에 판단할 값이 선택되지 않았습니다.",
         "node": "“{node}”: {message}",
@@ -1278,6 +1285,8 @@
       "section_unavailable": "이 섹션은 아직 사용할 수 없습니다."
     },
     "editor": {
+      "execution_harness": "실행 하네스",
+      "unsupported_harness": "지원되지 않는 하네스",
       "definition_empty": "반환된 정의가 비어 있습니다",
       "recipe_graph_invalid": "레시피 그래프가 유효하지 않습니다",
       "show_agents": "에이전트 표시",

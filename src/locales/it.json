@@ -1061,6 +1061,9 @@
   },
   "agents": {
     "test_run": {
+      "cli_setup_hint": "Seleziona Core e uno spazio di lavoro. PuPu controlla l’accesso CLI quando invii.",
+      "cli_check_original": "Il risultato è sconosciuto. Aggiorna controlla l’esecuzione originale senza inviare di nuovo il messaggio.",
+      "tool_denied": "Negato",
       "title": "Prova",
       "subtitle_agent": "{name} · Agente",
       "subtitle_workflow": "{name} · Workflow",
@@ -1084,6 +1087,10 @@
         "uncertain_restart": "Se hai appena aggiornato PuPu, chiudilo e riaprilo prima."
       },
       "problem": {
+        "cli_harness_unavailable": "Questo agente richiede {engine}. Aprilo in una versione di PuPu che supporta questo ambiente CLI per i test Builder.",
+        "cli_harness_invalid": "Questo requisito CLI del Builder non è valido o non è supportato. Controlla la definizione dell’agente in una versione compatibile di PuPu.",
+        "cli_harness_save_default": "Salva questo agente prima di eseguirlo con PuPu.",
+        "cli_harness_questions_unavailable": "Questo ambiente Claude Code non può porre domande nel Builder. Installa un ambiente compatibile e riprova.",
         "no_model": "«{node}» non ha un modello selezionato.",
         "switch_value": "«{node}» non ha un valore da confrontare.",
         "node": "«{node}»: {message}",
@@ -1278,6 +1285,8 @@
       "section_unavailable": "Questa sezione non è ancora disponibile."
     },
     "editor": {
+      "execution_harness": "Ambiente di esecuzione",
+      "unsupported_harness": "Ambiente non supportato",
       "definition_empty": "la definizione ricevuta era vuota",
       "recipe_graph_invalid": "Il grafo della ricetta non è valido",
       "show_agents": "Mostra agenti",

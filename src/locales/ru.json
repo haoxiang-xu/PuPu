@@ -1061,6 +1061,9 @@
   },
   "agents": {
     "test_run": {
+      "cli_setup_hint": "Выберите Core и одну рабочую область. PuPu проверит вход в CLI при отправке.",
+      "cli_check_original": "Результат неизвестен. Обновление проверит исходный запуск без повторной отправки сообщения.",
+      "tool_denied": "Отклонено",
       "title": "Тестовый запуск",
       "subtitle_agent": "{name} · Агент",
       "subtitle_workflow": "{name} · Рабочий процесс",
@@ -1084,6 +1087,10 @@
         "uncertain_restart": "Если вы только что обновили PuPu, сначала закройте и снова откройте его."
       },
       "problem": {
+        "cli_harness_unavailable": "Этому агенту требуется {engine}. Откройте его в версии PuPu, которая поддерживает эту среду CLI для тестов Builder.",
+        "cli_harness_invalid": "Это требование CLI для Builder недопустимо или не поддерживается. Проверьте определение агента в совместимой версии PuPu.",
+        "cli_harness_save_default": "Сохраните этого агента перед запуском в PuPu.",
+        "cli_harness_questions_unavailable": "Эта среда Claude Code не может задавать вопросы в Builder. Установите совместимую среду и повторите попытку.",
         "no_model": "У «{node}» не выбрана модель.",
         "switch_value": "У «{node}» не выбрано значение для сравнения.",
         "node": "«{node}»: {message}",
@@ -1278,6 +1285,8 @@
       "section_unavailable": "Этот раздел пока недоступен."
     },
     "editor": {
+      "execution_harness": "Среда выполнения",
+      "unsupported_harness": "Неподдерживаемая среда",
       "definition_empty": "полученное определение пусто",
       "recipe_graph_invalid": "Граф рецепта недействителен",
       "show_agents": "Показать агентов",

@@ -12,6 +12,7 @@ import {
 } from "../detail_panel/panel_style";
 import { StreamingMessageStoreContext } from "../../../../chat-bubble/components/streaming_message_store_context";
 import { api } from "../../../../../SERVICEs/api";
+import { hasBridgeMethod } from "../../../../../SERVICEs/api.shared";
 import { readWorkspaces } from "../../../../settings/runtime";
 import { can_preflight } from "../skeleton_resource_session";
 import { safe_text } from "../document_values";
@@ -500,7 +501,7 @@ export default function BuilderTestAdmissionPanel(props) {
   const problem = builderCliHarnessProblem(props.session);
   if (!problem) return <BuilderTestPanel {...props} />;
   if (props.active && !builderCliHarnessProblem(props.session, true)
-    && typeof window.unchainAPI?.builderCliTestCommand === "function") {
+    && hasBridgeMethod("unchainAPI", "builderCliTestCommand")) {
     const { resource_id, document, edit_token, cli_harness } = props.session;
     return <BuilderTestPanel key={JSON.stringify([resource_id || document.id, edit_token, cli_harness.engine])}
       {...props} cli />;

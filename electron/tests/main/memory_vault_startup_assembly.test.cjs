@@ -143,6 +143,7 @@ jest.mock("../../main/services/unchain/service", () => ({
   createUnchainService: (options) => ({
     startMiso: () => record("sidecar:start"),
     stopMiso: () => {},
+    closeBuilder: async () => record("builder:close"),
     resolveVaultSinkWorkerEntrypoint: (...args) => {
       record("worker:resolve");
       mockState.resolveArgs = args;
@@ -505,6 +506,7 @@ describe("vault sink worker startup assembly", () => {
     willQuit();
 
     expect(mockOrder).toEqual([
+      "builder:close",
       "chat:close",
       "settings:close",
       "vault:close",
@@ -555,7 +557,7 @@ describe("vault sink worker startup assembly", () => {
 
     // Failure cleanup already drained the registry; quit remains safe and
     // does not need to retain a stale reference merely for a second close.
-    expect(mockOrder).toEqual(["chat:close", "settings:close", "vault:close"]);
+    expect(mockOrder).toEqual(["builder:close", "chat:close", "settings:close", "vault:close"]);
   });
 
   test("a throwing registry drain never blocks quit", async () => {

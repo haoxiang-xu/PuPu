@@ -1,0 +1,949 @@
+
+> PuPu@0.2.0 test
+> react-scripts test --watchAll=false --runInBand --runTestsByPath src/SERVICEs/bridges/bridges.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_grammar.test.js src/SERVICEs/cli_providers.test.js src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js
+
+PASS src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js
+PASS src/SERVICEs/bridges/bridges.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/agents_i18n_grammar.test.js
+PASS src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js
+FakeTimers: clearTimeout was invoked to clear a native timer instead of one created by this library.
+To automatically clean-up native timers, use `shouldClearNativeTimers`.
+PASS src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js
+  ● Console
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      215 |     setAnswered({ interaction_id: run.pending.interaction_id, approved });
+      216 |     const result = await controller.respond(run, approved, reply);
+    > 217 |     if (!result) setAnswered((held) => (held && held.interaction_id === run.pending.interaction_id ? { ...held, failed: true } : held));
+          |                  ^
+      218 |   };
+      219 |   const shownLast = answeredNow && !answeredNow.failed && last ? { ...last, status: "running" } : last;
+      220 |   /* An approval refused for good: the card stops offering its buttons and
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setAnswered (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at answer (src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js:217:18)
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      180 |       .then((catalog) => {
+      181 |         if (!wanted || !catalog) return;
+    > 182 |         setModelCatalog(catalog);
+          |         ^
+      183 |         setPickedModel((picked) => picked || catalog.activeModel || "");
+      184 |       })
+      185 |       .catch(() => {});
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setModelCatalog (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js:182:9
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      181 |         if (!wanted || !catalog) return;
+      182 |         setModelCatalog(catalog);
+    > 183 |         setPickedModel((picked) => picked || catalog.activeModel || "");
+          |         ^
+      184 |       })
+      185 |       .catch(() => {});
+      186 |     kernel_profiles().then((result) => { if (wanted && result?.ok) setKernelCatalog(result.data); }).catch(() => {});
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setPickedModel (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js:183:9
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      30 |       run.id===refused.run_id&&run.pending?.interaction_id===refused.interaction_id);
+      31 |     if(!stillPending)refusedApproval.current=null;
+    > 32 |     setView(value);setConfirmed(true);setUncertain(false);setError(stillPending?refused.problem:null);setReadFailures(0);
+         |     ^
+      33 |     current.current.view=value;
+      34 |     return value;
+      35 |   },[]);
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setView (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at adopt (src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:32:5)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:43:91
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      30 |       run.id===refused.run_id&&run.pending?.interaction_id===refused.interaction_id);
+      31 |     if(!stillPending)refusedApproval.current=null;
+    > 32 |     setView(value);setConfirmed(true);setUncertain(false);setError(stillPending?refused.problem:null);setReadFailures(0);
+         |                    ^
+      33 |     current.current.view=value;
+      34 |     return value;
+      35 |   },[]);
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setConfirmed (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at adopt (src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:32:20)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:43:91
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      30 |       run.id===refused.run_id&&run.pending?.interaction_id===refused.interaction_id);
+      31 |     if(!stillPending)refusedApproval.current=null;
+    > 32 |     setView(value);setConfirmed(true);setUncertain(false);setError(stillPending?refused.problem:null);setReadFailures(0);
+         |                                       ^
+      33 |     current.current.view=value;
+      34 |     return value;
+      35 |   },[]);
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setUncertain (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at adopt (src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:32:39)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:43:91
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      30 |       run.id===refused.run_id&&run.pending?.interaction_id===refused.interaction_id);
+      31 |     if(!stillPending)refusedApproval.current=null;
+    > 32 |     setView(value);setConfirmed(true);setUncertain(false);setError(stillPending?refused.problem:null);setReadFailures(0);
+         |                                                           ^
+      33 |     current.current.view=value;
+      34 |     return value;
+      35 |   },[]);
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setError (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at adopt (src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:32:59)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:43:91
+
+    console.error
+      An update to BuilderTestPanel inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      30 |       run.id===refused.run_id&&run.pending?.interaction_id===refused.interaction_id);
+      31 |     if(!stillPending)refusedApproval.current=null;
+    > 32 |     setView(value);setConfirmed(true);setUncertain(false);setError(stillPending?refused.problem:null);setReadFailures(0);
+         |                                                                                                       ^
+      33 |     current.current.view=value;
+      34 |     return value;
+      35 |   },[]);
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setReadFailures (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at adopt (src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:32:103)
+      at src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js:43:91
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+    console.error
+      An update to Icon inside a test was not wrapped in act(...).
+
+      When testing, code that causes React state updates should be wrapped into act(...):
+
+      act(() => {
+        /* fire events that update state */
+      });
+      /* assert on the output */
+
+      This ensures that you're testing the behavior the user would see in the browser. Learn more at https://react.dev/link/wrap-tests-with-act
+
+      24 |       if (src in UISVGs) {
+      25 |         const SVG = await UISVGs[src];
+    > 26 |         setComponent(
+         |         ^
+      27 |           <SVG
+      28 |             className="mini-ui-svg-icon"
+      29 |             fill={color ? color : theme?.icon?.color}
+
+      at node_modules/react-dom/cjs/react-dom-client.development.js:18758:19
+      at runWithFiberInDEV (node_modules/react-dom/cjs/react-dom-client.development.js:874:13)
+      at warnIfUpdatesNotWrappedWithActDEV (node_modules/react-dom/cjs/react-dom-client.development.js:18757:9)
+      at scheduleUpdateOnFiber (node_modules/react-dom/cjs/react-dom-client.development.js:16409:11)
+      at dispatchSetStateInternal (node_modules/react-dom/cjs/react-dom-client.development.js:9170:13)
+      at setComponent (node_modules/react-dom/cjs/react-dom-client.development.js:9127:7)
+      at src/BUILTIN_COMPONENTs/icon/icon.js:26:9
+
+PASS src/SERVICEs/cli_providers.test.js
+
+Test Suites: 6 passed, 6 total
+Tests:       159 passed, 159 total
+Snapshots:   0 total
+Time:        7.944 s, estimated 9 s
+Ran all test suites within paths "src/SERVICEs/bridges/bridges.test.js", "src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js", "src/COMPONENTs/agents/pages/recipes_page/agents_i18n_grammar.test.js", "src/SERVICEs/cli_providers.test.js", "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js", "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js".

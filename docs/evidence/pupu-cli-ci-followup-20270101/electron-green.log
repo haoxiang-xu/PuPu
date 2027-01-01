@@ -1,0 +1,244 @@
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:279:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:299:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:321:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:358:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:449:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:466:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:480:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:497:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:536:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:552:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  console.warn
+    [updater] electron-updater is not installed; in-app updates are disabled. Cannot read properties of undefined (reading 'on')
+
+      72 |   ({ autoUpdater } = require("electron-updater"));
+      73 | } catch (error) {
+    > 74 |   console.warn(
+         |           ^
+      75 |     "[updater] electron-updater is not installed; in-app updates are disabled.",
+      76 |     error?.message || error,
+      77 |   );
+
+      at Object.<anonymous> (electron/main/index.js:74:11)
+      at electron/tests/main/memory_vault_startup_assembly.test.cjs:227:5
+      at loadMain (electron/tests/main/memory_vault_startup_assembly.test.cjs:226:8)
+      at Object.<anonymous> (electron/tests/main/memory_vault_startup_assembly.test.cjs:574:11)
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+PASS electron/tests/main/memory_vault_startup_assembly.test.cjs
+  vault sink worker startup assembly
+    ✓ resolves, configures, starts the broker, and only THEN starts the sidecar (189 ms)
+    ✓ resolves the worker entrypoint exactly once, with no arguments (16 ms)
+    ✓ passes the frozen entrypoint verbatim to the executor factory (10 ms)
+    ✓ an unresolvable entrypoint fails closed: no registry, no configure, no broker (8 ms)
+    ✓ a failed executor build never starts an empty broker (9 ms)
+    ✓ a failed configure never starts the broker and never logs details (13 ms)
+    ✓ configureSinkExecutors is never handed to the IPC layer (18 ms)
+    ✓ will-quit stops the broker and drains workers before the DB closes (9 ms)
+    ✓ a structural Windows capability loss closes the registry immediately (8 ms)
+    ✓ will-quit still drains the registry when configure failed (9 ms)
+    ✓ a throwing registry drain never blocks quit (7 ms)
+    ○ skipped assembles a development receipt after the real startup prerequisites
+    ○ skipped a failed Windows probe keeps a trusted sidecar in Shadow without creating a registry
+    ○ skipped a failed packaged Windows sidecar identity prevents any sidecar launch
+    ○ skipped a development provenance absence keeps the sidecar available in Shadow
+    ○ skipped a receipt/configure failure closes its registry and broker before Shadow sidecar launch
+
+Test Suites: 1 passed, 1 total
+Tests:       5 skipped, 11 passed, 16 total
+Snapshots:   0 total
+Time:        0.373 s, estimated 1 s
+Ran all test suites within paths "electron/tests/main/memory_vault_startup_assembly.test.cjs".
