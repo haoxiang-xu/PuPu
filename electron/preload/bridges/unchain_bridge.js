@@ -21,6 +21,8 @@ const invokeSkeletonResource = async (ipcRenderer, command) => {
 
 const createMisoBridge = (ipcRenderer, streamClient) => ({
   builderTestCommand: payload => invokeSkeletonResource(ipcRenderer, { action: 'builder_test', payload }),
+  builderCliManage: payload => invokeSkeletonResource(ipcRenderer, { action: 'builder_cli_manage', payload }),
+  builderCliTestCommand: payload => invokeSkeletonResource(ipcRenderer, { action: 'builder_cli_test', payload }),
   getLegacyChatCatalog: () => invokeSkeletonResource(ipcRenderer, { action: "legacy_chat_catalog", payload: {} }),
   getSkeletonRunObservation: request => invokeSkeletonResource(ipcRenderer, { action: "run_observation", payload: request }),
   getSkeletonWorkflowToolCapabilities: () => invokeSkeletonResource(ipcRenderer, { action: "workflow_tool_capabilities", payload: {} }),
@@ -35,6 +37,10 @@ const createMisoBridge = (ipcRenderer, streamClient) => ({
     action: "code_get", payload: { resource_id: resourceId },
   }),
   saveManagedSkeletonResource: (payload) => invokeSkeletonResource(ipcRenderer, { action: "code_save", payload }),
+  getManagedBuilderAuthoring: (resourceId) => invokeSkeletonResource(ipcRenderer, {
+    action: "author_get", payload: { resource_id: resourceId },
+  }),
+  saveManagedBuilderAuthoring: (payload) => invokeSkeletonResource(ipcRenderer, { action: "author_save", payload }),
   preflightManagedSkeletonResource: (resourceId) => invokeSkeletonResource(ipcRenderer, {
     action: "code_preflight", payload: { resource_id: resourceId },
   }),

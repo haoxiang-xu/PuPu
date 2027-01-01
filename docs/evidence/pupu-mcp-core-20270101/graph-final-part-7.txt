@@ -1,0 +1,34 @@
+Changes: 12 files, 436 symbols
+Affected processes: 12
+Risk level: high
+
+Changed symbols:
+  Function createUnchainService → electron/main/services/unchain/service.js
+  Function openboxOfflineHistory → electron/main/services/unchain/service.js
+  Function openboxOfflineProvenance → electron/main/services/unchain/service.js
+  Function openboxFeatures → electron/main/services/unchain/service.js
+  Function openboxFeaturesProvenance → electron/main/services/unchain/service.js
+  Function openboxTools → electron/main/services/unchain/service.js
+  Function openPath → electron/main/services/unchain/service.js
+  Function loadAuthoring → electron/main/services/unchain/service.js
+  Function tools → electron/main/services/unchain/service.js
+  Function runMisoSkeletonResourceCommand → electron/main/services/unchain/service.js
+  Function fetchImpl → electron/main/services/unchain/service.js
+  Function startMiso → electron/main/services/unchain/service.js
+  Function closeBuilder → electron/main/services/unchain/service.js
+  Function createMisoBridge → electron/preload/bridges/unchain_bridge.js
+  Function builderCliManage → electron/preload/bridges/unchain_bridge.js
+... and 421 more
+
+Affected execution flows:
+  • Request → OpenboxTools (3 steps) — changed: openboxTools
+  • RunMatrix → ExactObjectKeys (5 steps) — changed: startMiso
+  • Request → EnsureMisoReady (5 steps) — changed: openboxTools
+  • RunMatrix → SessionGuardMigrationError (4 steps) — changed: startMiso
+  • RunMatrix → HasReadableIntentStore (4 steps) — changed: startMiso
+  • RunMatrix → CloseSync (4 steps) — changed: startMiso
+  • RunMatrix → SignalProcesses (4 steps) — changed: startMiso
+  • Request → GetBuf (10 steps) — changed: openboxTools
+  • Request → Push (10 steps) — changed: openboxTools
+  • RunMatrix → Map (7 steps) — changed: startMiso
+... and 2 more

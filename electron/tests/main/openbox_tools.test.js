@@ -575,3 +575,74 @@ test('unnegotiated cold capability cannot upgrade a warm tool binding', async ()
   expect(delegate.mock.calls[0][1].tool_binding).not.toHaveProperty('scope_digest');
   service.close();
 });
+
+test('lost ordinary Start acknowledgement remains fenced Unknown and never repeats Start or exposes interactions', async () => {
+  const { service, host, delegate, unchain } = make();
+  host.pupuToolsMultiturn = true; host.pupuToolsCancel = true;
+  let pollFails = false;
+  delegate.mockImplementation(async action => {
+    if (action === 'start') throw new Error('ack lost');
+    if (action === 'poll') { if (pollFails) throw new Error('poll lost'); return {state:'question',question:{id:'q'},approval:{id:'a'},tool_history:[{call_id:'c'}]}; }
+    if (action === 'cancel') return {schema:'openbox.offline.cancel.v1',status:'cancelled',cleanup:'confirmed',effects:'unchanged'};
+    return {ok:true};
+  });
+  await expect(service.request('start',payload,'codex')).rejects.toThrow('ack lost');
+  await until(() => unchain.openboxTools.mock.calls.some(([action])=>action==='close'));
+  const view = await service.request('poll',{chat_id:'chat',run_id:'run'},'codex');
+  expect(view.state).toBe('unknown'); expect(view.approval).toBeNull(); expect(view.question).toBeUndefined(); expect(view.tool_history).toEqual([]);
+  expect(delegate.mock.calls.filter(([action])=>action==='poll')).toEqual([['poll',{chat_id:'chat',run_id:'run'},'codex']]);
+  pollFails = true; expect((await service.request('poll',{chat_id:'chat',run_id:'run'},'codex')).state).toBe('unknown');
+  await expect(service.request('respond',{chat_id:'chat',run_id:'run',approval_id:'a',decision:'allow'},'codex')).rejects.toThrow();
+  await expect(service.request('question_respond',{chat_id:'chat',run_id:'run',question_id:'q',answer:'yes'},'codex')).rejects.toThrow();
+  await expect(service.request('start',payload,'codex')).rejects.toThrow();
+  await expect(service.request('poll',{chat_id:'foreign',run_id:'run'},'codex')).rejects.toThrow();
+  expect(delegate.mock.calls.filter(([action])=>action==='poll')).toHaveLength(2);
+  const foreign = await service.request('cancel',{chat_id:'foreign',run_id:'run'},'codex');
+  expect(foreign.status).toBe('unavailable');
+  const stop = await service.request('cancel',{chat_id:'chat',run_id:'run'},'codex');
+  expect(stop.status).toBe('unknown');
+  expect(delegate.mock.calls.filter(([action])=>action==='cancel')).toHaveLength(1);
+  expect(delegate.mock.calls.filter(([action])=>action==='start')).toHaveLength(1);
+  expect(host.executorRequest).not.toHaveBeenCalled(); service.close();
+});
+
+test.each([['closed','cancelled'],['unknown','unknown'],['lost','unknown']])('v1 Stop requires a confirmed worker close: %s', async (cleanup, expected) => {
+  const { service, host, delegate, unchain } = make(); host.pupuToolsCancel = true;
+  let release; host.executorRequest.mockImplementation(action => action==='claim' ? new Promise(resolve => { release=resolve; }) : Promise.resolve({}));
+  delegate.mockImplementation(async action => action==='cancel' ? {schema:'openbox.offline.cancel.v1',status:'cancelled',cleanup:'confirmed',effects:'unchanged'} : {run_id:'run',thread_id:'native'});
+  unchain.openboxTools.mockImplementation(async action => { if (action==='prepare') return prepared; if (cleanup==='lost') throw new Error('close ack lost'); return {state:cleanup}; });
+  await service.request('start',payload,'codex'); await until(()=>release);
+  const stopping=service.request('cancel',{chat_id:'chat',run_id:'run'},'codex'); release({claim:null});
+  const outcome=await stopping; expect(outcome.status).toBe(expected);
+  expect(unchain.openboxTools.mock.calls.filter(([action])=>action==='close')).toHaveLength(1); service.close();
+});
+
+
+test('v1 Stop does not confirm an in-flight tool effect', async () => {
+  const {service,host,unchain,delegate}=make(); host.pupuToolsCancel=true;
+  let release, claimed=false;
+  host.executorRequest.mockImplementation(async action => action==='claim' ? {claim:claimed ? null : (claimed=true,{claim_id:'claim',chat_id:'chat',run_id:'run',call_id:'call',binding_id:prepared.binding_id,name:'write',arguments:{}})} : {});
+  delegate.mockImplementation(async action => action==='cancel' ? {schema:'openbox.offline.cancel.v1',status:'cancelled',cleanup:'confirmed',effects:'unchanged'} : {run_id:'run',thread_id:'native'});
+  unchain.openboxTools.mockImplementation(async action => { if(action==='prepare') return prepared; if(action==='call') return new Promise(resolve=>{release=resolve;}); return {state:'closed'}; });
+  await service.request('start',payload,'codex'); await until(()=>release);
+  const stopping=service.request('cancel',{chat_id:'chat',run_id:'run'},'codex');
+  release({call_id:'call',name:'write',state:'completed',result:{ok:true}});
+  expect((await stopping).status).toBe('unknown');
+  expect(unchain.openboxTools.mock.calls.filter(([action])=>action==='call')).toHaveLength(1); service.close();
+});
+
+test('Stop fences an allow decision returned after the local stop', async () => {
+  const {service,host,unchain,delegate}=make(); host.pupuToolsCancel=true;
+  let release, claimed=false;
+  host.executorRequest.mockImplementation(async action => {
+    if(action==='claim') return {claim:claimed?null:(claimed=true,{claim_id:'claim',chat_id:'chat',run_id:'run',call_id:'call',binding_id:prepared.binding_id,name:'write',arguments:{}})};
+    if(action==='decision') return new Promise(resolve=>{release=resolve;});
+    return {};
+  });
+  delegate.mockImplementation(async action=>action==='cancel'?{schema:'openbox.offline.cancel.v1',status:'cancelled',cleanup:'confirmed',effects:'unchanged'}:{run_id:'run',thread_id:'native'});
+  unchain.openboxTools.mockImplementation(async action=>action==='prepare'?prepared:action==='close'?{state:'closed'}:{call_id:'call',name:'write',state:'waiting',interaction:{id:'approval',kind:'permission',tool_name:'write'}});
+  await service.request('start',payload,'codex'); await until(()=>release);
+  const stopping=service.request('cancel',{chat_id:'chat',run_id:'run'},'codex');
+  release({decision:'allow'}); await stopping;
+  expect(unchain.openboxTools.mock.calls.filter(([action])=>action==='respond')).toHaveLength(0); service.close();
+});

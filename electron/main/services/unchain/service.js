@@ -6,6 +6,7 @@ const { Readable } = require("stream");
 const { CHANNELS } = require("../../../shared/channels");
 const { readSkeletonResourceResponse } = require("./skeleton_resource_response");
 const { buildManagedCodeRequest, validateManagedCodeReply, isManagedCodeAction } = require("./managed_code_transport");
+const { isCliAuthoringAction, runCliAuthoringCommand } = require("./cli_authoring_transport");
 const { buildManagedTransferRequest, isManagedTransferAction, runManagedTransferCommand } = require("./managed_transfer_transport");
 const {
   buildSkeletonCredentialQuery,
@@ -1268,6 +1269,8 @@ const createUnchainService = ({
   net,
   streamRequestImpl = createNodeStreamFetch(),
   streamReplayConfig = {},
+  cliBuilderTestEntry = null,
+  builderComposition = null,
   shell = {},
   webContents,
   runtimeService,
@@ -1356,6 +1359,8 @@ const createUnchainService = ({
   let unchainRuntimeContract = null;
   let unchainAuthToken = "";
   let activeVaultBrokerKey = "";
+  let activeCliToolsAuthority = "";
+  let cliToolsProtectedGeneration = false;
   const relayedSessionGuardDiagnosticCodes = new Set();
   let unchainRestartTimer = null;
   let unchainIsStopping = false;
@@ -4196,7 +4201,7 @@ const createUnchainService = ({
   };
 
   const openboxOfflineHistory = async ({ chatId, event } = {}) => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") {
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" && !packagedBuilder) {
       throw new Error("Offline OpenBox is disabled");
     }
     ensureMisoReady();
@@ -4213,7 +4218,7 @@ const createUnchainService = ({
   };
 
   const openboxOfflineProvenance = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1") throw new Error("Offline OpenBox is disabled");
+    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" && !packagedBuilder) throw new Error("Offline OpenBox is disabled");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/runtime-provenance/v1"), {
       headers: unchainAuthToken ? { "x-unchain-auth": unchainAuthToken } : {},
@@ -4251,7 +4256,7 @@ const createUnchainService = ({
   };
 
   const openboxFeatures = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_OFFLINE !== "1") || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/features/v1"), { headers: { "x-unchain-auth": unchainAuthToken } });
     if (!response.ok) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
@@ -4264,7 +4269,7 @@ const createUnchainService = ({
   };
 
   const openboxFeaturesProvenance = async () => {
-    if (process.env.PUPU_OPENBOX_OFFLINE !== "1" || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_OFFLINE !== "1") || !unchainAuthToken) throw new Error("OPENBOX_FEATURES_UNAVAILABLE");
     ensureMisoReady();
     const response = await fetch(buildMisoUrl("/api/openbox/features/provenance/v1"), { headers:{"x-unchain-auth":unchainAuthToken} });
     return readJsonResponse(response, "Offline feature provenance failed", {}, "Invalid offline feature provenance response");
@@ -4281,17 +4286,32 @@ const createUnchainService = ({
   };
 
   const openboxTools = async (action, payload, version = 1) => {
-    if (process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1" || !unchainAuthToken) throw new Error("PuPu tools are disabled");
+    if ((!packagedBuilder && process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1") || !unchainAuthToken
+      || (version === 2 && process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1")) throw new Error("PuPu tools are disabled");
+    if (version === 1 && !activeCliToolsAuthority && (cliToolsProtectedGeneration
+      || process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA !== "1")) throw new Error("PuPu tool authority unavailable");
+    if (version === 2 && cliToolsProtectedGeneration) throw new Error("PuPu tools are disabled");
     if (!["prepare", "call", "poll", "respond", "close", "cancel", "provenance"].includes(action) || (action === 'cancel' && version !== 2)) throw new Error("Invalid tool action");
     if (![1, 2].includes(version)) throw new Error("Invalid tool version");
     ensureMisoReady();
     const provenance = action === "provenance";
+    const authority = activeCliToolsAuthority;
+    const generation = unchainProcess;
     const response = await fetch(buildMisoUrl(provenance ? `/api/openbox/tools/runtime-provenance/v${version}` : `/api/openbox/tools/v${version}/${action}`), {
       method: provenance && version === 1 ? "GET" : "POST",
-      headers: { "x-unchain-auth": unchainAuthToken, "content-type": "application/json" },
+      redirect: "error",
+      headers: { "x-unchain-auth": unchainAuthToken, "content-type": "application/json",
+        ...(version === 1 && !provenance && authority ? { "x-pupu-cli-tools-auth": authority } : {}) },
       ...(provenance && version === 1 ? {} : { body: JSON.stringify(payload) }),
     });
-    return readJsonResponse(response, "PuPu tool request failed", {}, "Invalid PuPu tool response");
+    if (version === 1 && !provenance && authority && (authority !== activeCliToolsAuthority || generation !== unchainProcess
+      || (response.ok && response.headers.get('x-pupu-cli-tools-auth-version') !== '1'))) {
+      await response.body?.cancel?.();
+      throw new Error('PuPu tool authority is unconfirmed');
+    }
+    const result = await readJsonResponse(response, "PuPu tool request failed", {}, "Invalid PuPu tool response");
+    if (version === 1 && !provenance && authority && (authority !== activeCliToolsAuthority || generation !== unchainProcess)) throw new Error('PuPu tool authority is unconfirmed');
+    return result;
   };
 
   const getMisoMemoryProjection = async (sessionId) => {
@@ -4741,7 +4761,41 @@ const createUnchainService = ({
     );
   };
 
+  // Only the real Main assembly supplies this factory. The legacy Test Run
+  // transport and the ordinary-chat QA routes keep their existing contracts.
+  const packagedTools = builderComposition && require('../openbox/builder_composition').createPackagedBuilderTools();
+  const packagedBuilder = builderComposition?.({
+    app, settings: settingsStorageService, runtime: runtimeService, openPath: target => shell.openPath(target),
+    loadAuthoring: resource_id => runMisoSkeletonResourceCommand('author_get', { resource_id }),
+    tools: (protocol, action, body) => {
+      ensureMisoReady();
+      return packagedTools({ baseUrl: buildMisoUrl(''), authToken: unchainAuthToken, toolAuthority: activeCliToolsAuthority,
+        child: unchainProcess, protocol }, action, body);
+    },
+  });
   const runMisoSkeletonResourceCommand = async (action, payload = {}) => {
+    if (action === 'builder_cli_manage') {
+      if (!packagedBuilder) throw Object.assign(new Error('Check your PuPu installation.'), {
+        code: 'builder_cli_harness_unavailable', status: 409,
+      });
+      return packagedBuilder.manage(payload);
+    }
+    if (action === 'builder_cli_test') {
+      if (packagedBuilder) {
+        if (['start','respond'].includes(payload?.op) && (windowsVaultCapabilityLatch.getStatus().status === 'lost' ||
+            (memoryV2RuntimeConfig.effectiveMode !== 'off' && memoryV2Readiness.status !== 'ready'))) {
+          const failure = getContextV2ReadinessFailure();
+          throw Object.assign(new Error(failure.message), { code: failure.code });
+        }
+        return packagedBuilder.command(payload);
+      }
+      if (!cliBuilderTestEntry) {
+        throw Object.assign(new Error('Set up a compatible CLI runtime to run this Agent.'), {
+          code: 'builder_cli_harness_unavailable', status: 409,
+        });
+      }
+      return cliBuilderTestEntry(payload);
+    }
     // Snapshot the validated scalar request synchronously, before any await.
     const observationScope = action === "run_observation"
       ? Object.freeze({ ...checkSkeletonRunObservationRequest(payload) }) : null;
@@ -4779,6 +4833,12 @@ const createUnchainService = ({
         post: async body => readSkeletonResourceResponse(await fetch(`http://${UNCHAIN_HOST}:${unchainPort}/skeleton_tests/command`, {
           method:'POST',headers:{'Content-Type':'application/json','x-unchain-auth':unchainAuthToken},body:JSON.stringify(body),
         })),
+      });
+    }
+    if (isCliAuthoringAction(action)) {
+      return runCliAuthoringCommand(action, payload, {
+        baseUrl: `http://${UNCHAIN_HOST}:${unchainPort}`, authToken: unchainAuthToken,
+        fetchImpl: (...args) => fetch(...args), readResponse: readSkeletonResourceResponse,
       });
     }
     if (isManagedTransferAction(action)) {
@@ -5319,6 +5379,9 @@ const createUnchainService = ({
         .split(activeVaultBrokerKey)
         .join("[REDACTED_VAULT_BROKER_KEY]");
     }
+    if (activeCliToolsAuthority && normalizedText.includes(activeCliToolsAuthority)) {
+      normalizedText = normalizedText.split(activeCliToolsAuthority).join("[REDACTED_CLI_TOOLS_AUTHORITY]");
+    }
 
     const targets =
       typeof webContents.getAllWebContents === "function"
@@ -5446,11 +5509,12 @@ const createUnchainService = ({
     }
   };
 
-  const createUnchainRuntimeLogLineEmitter = (level) => {
+  const createUnchainRuntimeLogLineEmitter = (level, cliRedactionKey = "") => {
     let bufferedText = "";
 
     const emitLine = (line) => {
-      const rawLine = typeof line === "string" ? line : "";
+      let rawLine = typeof line === "string" ? line : "";
+      if (cliRedactionKey) rawLine = rawLine.split(cliRedactionKey).join("[REDACTED_CLI_TOOLS_AUTHORITY]");
       if (level === "stderr") {
         relaySessionGuardDiagnostic(rawLine);
       }
@@ -5509,6 +5573,7 @@ const createUnchainService = ({
   };
 
   const stopMiso = ({ preserveStatus = false } = {}) => {
+    activeCliToolsAuthority = "";
     if (unchainRestartTimer) {
       clearTimeout(unchainRestartTimer);
       unchainRestartTimer = null;
@@ -5748,6 +5813,22 @@ const createUnchainService = ({
       // The key is NEVER an environment variable: shell tools and durable jobs
       // inherit os.environ. It is delivered once through anonymous stdio FD 3.
       delete sidecarEnvironment.PUPU_OPENBOX_HOST_CONFIG;
+      delete sidecarEnvironment.PUPU_BUILDER_RUNTIME_PROTOCOL;
+      delete sidecarEnvironment.PUPU_CLI_CHAT_RUNTIME_PROTOCOL;
+      delete sidecarEnvironment.PUPU_CLI_AUTH_RUNTIME_PROTOCOL;
+      delete sidecarEnvironment.PUPU_CLI_TOOLS_AUTH_FD;
+      delete sidecarEnvironment.PUPU_CLI_TOOLS_AUTH;
+      const builderProtocol = packagedBuilder ? await packagedBuilder.protocol() : null;
+      if (builderProtocol && !/^sha256:[a-f0-9]{64}$/.test(builderProtocol)) throw new Error('Invalid CLI runtime protocol');
+      cliToolsProtectedGeneration = Boolean(builderProtocol);
+      const cliToolAuthority = builderProtocol ? crypto.randomBytes(32).toString('hex') : '';
+      if (cliToolAuthority && (!/^[a-f0-9]{64}$/.test(cliToolAuthority) || cliToolAuthority === unchainAuthToken)) throw new Error('Invalid CLI tool authority');
+      if (builderProtocol) {
+        delete sidecarEnvironment.PUPU_OPENBOX_TOOLS_BRIDGE_QA;
+        delete sidecarEnvironment.PUPU_OPENBOX_EFFECTS_QA;
+        delete sidecarEnvironment.PUPU_OPENBOX_SKILL_PREPARE_QA;
+        sidecarEnvironment.PUPU_CLI_AUTH_RUNTIME_PROTOCOL = builderProtocol;
+      }
       delete sidecarEnvironment.PUPU_VAULT_BROKER_URL;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_KEY;
       delete sidecarEnvironment.PUPU_VAULT_BROKER_FD;
@@ -5768,6 +5849,7 @@ const createUnchainService = ({
                 PUPU_VAULT_BROKER_FD: "3",
               }
             : {}),
+          ...(cliToolAuthority ? { PUPU_CLI_TOOLS_AUTH_FD: "4" } : {}),
           UNCHAIN_HOST,
           UNCHAIN_PORT: String(unchainPort),
           UNCHAIN_AUTH_TOKEN: unchainAuthToken,
@@ -5825,9 +5907,29 @@ const createUnchainService = ({
             ? { [SESSION_GUARD_MIGRATION_ENV]: "1" }
             : {}),
         },
-        stdio: ["ignore", "pipe", "pipe", "pipe"],
+        stdio: ["ignore", "pipe", "pipe", "pipe", ...(cliToolAuthority ? ["pipe"] : [])],
       });
       const startedProcess = unchainProcess;
+      activeCliToolsAuthority = cliToolAuthority;
+
+      let cliBootstrapFailed = false;
+      if (cliToolAuthority) {
+        const pipe = unchainProcess?.stdio?.[4];
+        const failCliBootstrap = () => {
+          if (cliBootstrapFailed || unchainProcess !== startedProcess) return;
+          cliBootstrapFailed = true;
+          activeCliToolsAuthority = "";
+          unchainStatus = "error";
+          unchainStatusReason = "CLI tool authority pipe failed";
+          stopMiso({ preserveStatus: true });
+        };
+        if (!pipe || typeof pipe.once !== 'function' || typeof pipe.end !== 'function') failCliBootstrap();
+        else {
+          pipe.once('error', failCliBootstrap);
+          try { pipe.end(`v1:${cliToolAuthority}\n`, error => { if (error) failCliBootstrap(); }); }
+          catch (_) { failCliBootstrap(); }
+        }
+      }
 
       let vaultBootstrapFailed = false;
       if (vaultBrokerBootstrap) {
@@ -5862,8 +5964,8 @@ const createUnchainService = ({
         }
       }
 
-      const stdoutLineEmitter = createUnchainRuntimeLogLineEmitter("stdout");
-      const stderrLineEmitter = createUnchainRuntimeLogLineEmitter("stderr");
+      const stdoutLineEmitter = createUnchainRuntimeLogLineEmitter("stdout", cliToolAuthority);
+      const stderrLineEmitter = createUnchainRuntimeLogLineEmitter("stderr", cliToolAuthority);
       const flushUnchainRuntimeLogs = () => {
         stdoutLineEmitter.flush();
         stderrLineEmitter.flush();
@@ -5875,7 +5977,7 @@ const createUnchainService = ({
 
       unchainProcess.stderr?.on("data", (chunk) => {
         stderrLineEmitter.push(chunk);
-        const text = String(chunk).trim();
+        const text = String(chunk).trim().split(cliToolAuthority || '\0').join('[REDACTED_CLI_TOOLS_AUTHORITY]');
         if (/ModuleNotFoundError|No module named/i.test(text)) {
           unchainStatusReason = text;
         }
@@ -5885,6 +5987,7 @@ const createUnchainService = ({
         flushUnchainRuntimeLogs();
         if (unchainProcess !== startedProcess) return;
         activeVaultBrokerKey = "";
+        activeCliToolsAuthority = "";
         unchainStatus = !unchainWindowsStopFailure && error.code === "ENOENT"
           ? "not_found"
           : "error";
@@ -5906,6 +6009,7 @@ const createUnchainService = ({
         flushUnchainRuntimeLogs();
         if (unchainProcess !== startedProcess) return;
         activeVaultBrokerKey = "";
+        activeCliToolsAuthority = "";
         const stoppedIntentionally = unchainIsStopping || getAppIsQuitting();
         unchainProcess = null;
 
@@ -5928,7 +6032,7 @@ const createUnchainService = ({
         scheduleMisoRestart();
       });
 
-      if (vaultBootstrapFailed) {
+      if (vaultBootstrapFailed || cliBootstrapFailed) {
         return;
       }
 
@@ -6012,6 +6116,8 @@ const createUnchainService = ({
       }
 
       await verifyContextV2Readiness();
+
+      if (cliBootstrapFailed || unchainProcess !== startedProcess || unchainIsStopping) return;
 
       unchainStatus = "ready";
       unchainStatusReason = "";
@@ -7141,6 +7247,7 @@ const createUnchainService = ({
     openboxSkillV2,
     openboxAttachment,
     openboxFeatures,
+    closeBuilder: () => packagedBuilder?.close(),
     openboxFeaturesProvenance,
     openboxTools,
     getMisoMemoryProjection,

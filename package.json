@@ -169,6 +169,7 @@
       }
     ],
     "mac": {
+      "signIgnore": ["/Contents/Resources/openbox-acp/(openbox-host|node|openbox-pdf-pages)$"],
       "target": [
         "dmg",
         "zip"

@@ -19,6 +19,7 @@ import { agentEnglishText, agentProblemMessage } from "./agents_i18n";
  *     as one problem and never as "the" set. The set comes from diagnose. */
 
 import { empty_sources, merged_sources, referenced_shas } from "./managed_code_sources";
+import { validBuilderCliHarnessRequirement } from "./test_run/cli_harness_preflight";
 
 export const SESSION_STATUS = Object.freeze({
   EMPTY: "empty",
@@ -220,6 +221,7 @@ export function loaded(session, data, issued) {
     resource_id: (data && data.id) || session.resource_id,
     document: (data && data.document) || null,
     edit_token: (data && data.edit_token) || null,
+    ...(data?.cli_harness ? { cli_harness: data.cli_harness } : {}),
     /* The text of THIS document, as the store holds it — never carried over
        from what the sitting held before: a load is somebody's version, and
        the author's typed text belongs to the document it was typed into. */
@@ -326,6 +328,27 @@ export function edited(session, document, { coalesce = false, sources = null } =
   };
 }
 
+/* The selector edits this sitting's authoring declaration. A pending null
+ * must be sent through v3 to clear a saved CLI requirement explicitly. */
+export function harness_edited(session, requirement, issued, document = null) {
+  if (!same_open(session, issued) || session.version !== issued.version ||
+      session.status !== SESSION_STATUS.READY || session.converting || session.document?.kind !== "agent" ||
+      (requirement !== null && !validBuilderCliHarnessRequirement(requirement))) return session;
+  const current = session.cli_harness ?? null;
+  if (document && (document.id !== session.document.id || document.kind !== 'agent')) return session;
+  if (!document && (requirement === null ? current === null :
+      current !== null && Object.keys(current).length === Object.keys(requirement).length &&
+      Object.keys(requirement).every(key => requirement[key] === current[key]))) return session;
+  return {
+    ...session,
+    version: next_version(session),
+    cli_harness: requirement === null ? null : { ...requirement },
+    document: document || session.document,
+    dirty: true,
+    preflight: null,
+  };
+}
+
 /* ── Undo and redo ────────────────────────────────────────────────────────
  *
  * Part of the sitting, so they go wherever the sitting goes: a drill frame
@@ -421,7 +444,7 @@ export function save_succeeded(session, data, issued) {
   if (issued && !same_open(session, issued)) return session;
   const typed_since = Boolean(issued) && session.version !== issued.version;
   const version = next_version(session);
-  return {
+  const next = {
     ...session,
     version,
     saving: false,
@@ -448,6 +471,11 @@ export function save_succeeded(session, data, issued) {
       ? (session && session.diagnostics_version) || 0
       : version,
   };
+  if (!typed_since) {
+    if (data?.cli_harness) next.cli_harness = data.cli_harness;
+    else delete next.cli_harness;
+  }
+  return next;
 }
 
 export function is_edit_conflict(result) {
@@ -527,6 +555,9 @@ export function conflict_overridden(session, data, issued) {
     saving: false,
     error: null,
     edit_token: (data && data.edit_token) || session.edit_token,
+    /* Keeping a local graph-only version over a stored CLI choice explicitly
+       clears that choice rather than trying to overwrite it through v2. */
+    ...(session.cli_harness === undefined && data?.cli_harness ? { cli_harness: null } : {}),
     diagnostics: (data && data.diagnostics) || session.diagnostics,
     /* Deliberately NOT renumbered. Keeping one's own version re-bases this
        document onto the other editor's token; the list that comes back with

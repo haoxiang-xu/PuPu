@@ -1,0 +1,24 @@
+PASS electron/tests/main/product_cli.test.cjs
+  ✓ requires an actual packaged admission before native launch false/true (6 ms)
+  ✓ requires an actual packaged admission before native launch true/false (4 ms)
+  ✓ uses the verified closure and defers native startup until a capability or run request (3 ms)
+  ✓ refuses invalid actual schema capability before a prompt (1 ms)
+  ✓ refuses invalid actual pupu_tools_multiturn capability before a prompt (1 ms)
+  ✓ refuses invalid actual pupu_tools_cancel capability before a prompt
+  ✓ refuses invalid actual pupu_tools_cold_resume capability before a prompt (1 ms)
+  ✓ refuses invalid actual unknown capability before a prompt (1 ms)
+  ✓ refuses a different CLI closure and unsigned source (1 ms)
+  ✓ requires supported questions on the actual host false (1 ms)
+  ✓ requires supported questions on the actual host undefined (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 0) (2 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 1) (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 2) (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 3)
+  ✓ only exact pre-dispatch start refusals propagate (500 start 4) (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 poll 5)
+
+Test Suites: 1 passed, 1 total
+Tests:       17 passed, 17 total
+Snapshots:   0 total
+Time:        0.217 s, estimated 1 s
+Ran all test suites within paths "electron/tests/main/product_cli.test.cjs".

@@ -1,0 +1,63 @@
+{
+  "scope": "Actual signed installed rc11 Main, anonymous FD4, actual PyInstaller worker imports and private header; no accounts/model/GUI tool flow",
+  "meta": {
+    "pid": 83781,
+    "version": "0.2.1-rc.11",
+    "app": "${INSTALLED_RC11_APP}/Contents/Resources/app.asar",
+    "profile": "${AUTHORITY_EVIDENCE}/qa-profile"
+  },
+  "rows": [
+    {
+      "generation": 1,
+      "main_pid": 83781,
+      "consumer": {
+        "attachments_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/route_openbox_attachments.py",
+        "history_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/route_openbox_history.py",
+        "media_lifecycle_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/openbox_media_lifecycle.py",
+        "memory_route_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/route_memory_v2.py",
+        "pid": 83799,
+        "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+        "runtime_protocol_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/unchain/runtime/runtime_protocol.py",
+        "schema": "openbox.features.provenance.v1",
+        "skill_resources_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/openbox_skill_resources.py",
+        "skill_supervisor_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/openbox_skill_script_supervisor.py",
+        "skill_worker_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/openbox_skill_script_worker.py",
+        "skills_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/route_skills.py",
+        "tools_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/route_openbox_tools.py",
+        "unchain_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014755UYELuX/unchain/__init__.py"
+      },
+      "ready": true,
+      "private_authority_distinct": true,
+      "stale_authority_rejected": false,
+      "unauthorized_requests": 12,
+      "main_prepare_close": true,
+      "effects": 0
+    },
+    {
+      "generation": 2,
+      "main_pid": 83781,
+      "consumer": {
+        "attachments_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/route_openbox_attachments.py",
+        "history_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/route_openbox_history.py",
+        "media_lifecycle_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/openbox_media_lifecycle.py",
+        "memory_route_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/route_memory_v2.py",
+        "pid": 84786,
+        "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+        "runtime_protocol_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/unchain/runtime/runtime_protocol.py",
+        "schema": "openbox.features.provenance.v1",
+        "skill_resources_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/openbox_skill_resources.py",
+        "skill_supervisor_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/openbox_skill_script_supervisor.py",
+        "skill_worker_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/openbox_skill_script_worker.py",
+        "skills_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/route_skills.py",
+        "tools_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/route_openbox_tools.py",
+        "unchain_file": "${AUTHORITY_EVIDENCE}/qa-home/_MEI00014b31UBbB1T/unchain/__init__.py"
+      },
+      "ready": true,
+      "private_authority_distinct": true,
+      "stale_authority_rejected": true,
+      "unauthorized_requests": 12,
+      "main_prepare_close": true,
+      "effects": 0
+    }
+  ]
+}

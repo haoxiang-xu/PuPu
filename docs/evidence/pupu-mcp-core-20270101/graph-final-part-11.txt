@@ -1,0 +1,25 @@
+Changes: 12 files, 90 symbols
+Affected processes: 2
+Risk level: medium
+
+Changed symbols:
+  Function agent_messages → src/COMPONENTs/agents/pages/recipes_page/test_run/test_result.js
+  Function request_problem_text → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js
+  Function panel_state → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js
+  Property text → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js
+  Property tone → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js
+  Property code → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property message → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property cli_harness → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property dirty → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property document → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property edit_token → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property status → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property confirmed → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property kind → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+  Property session → src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js
+... and 75 more
+
+Affected execution flows:
+  • SkeletonResourcePage → Is_object (8 steps) — changed: SkeletonResourcePage
+  • SkeletonResourcePage → Is_object (6 steps) — changed: SkeletonResourcePage

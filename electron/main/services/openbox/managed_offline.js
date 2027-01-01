@@ -11,11 +11,11 @@ const { ensureManagedBundle, verifyManagedBundle, uninstallManagedBundle } = req
 const { createOfficialTerminal } = require('./official_terminal');
 
 const ENGINES = { codex: '2.12.1', claude: '0.113.0' };
-function createManagedOfflineHost({ app, env = process.env, resourcesPath = process.resourcesPath, spawnProcess, openPath, backendFeatures, executeCapabilities = runCapabilities }) {
+function createManagedOfflineHost({ app, env = process.env, resourcesPath = process.resourcesPath, spawnProcess, openPath, backendFeatures, executeCapabilities = runCapabilities, production = null }) {
   const profileDir = app.getPath('userData');
-  const official = env.PUPU_OPENBOX_OFFICIAL_QA === '1';
-  const chatTool = env.PUPU_OPENBOX_CHAT_TOOL_QA === '1';
-  const officialCapabilities = env.PUPU_OPENBOX_OFFICIAL_CHAT_CAPABILITIES_QA === '1';
+  const official = Boolean(production) || env.PUPU_OPENBOX_OFFICIAL_QA === '1';
+  const chatTool = !production && env.PUPU_OPENBOX_CHAT_TOOL_QA === '1';
+  const officialCapabilities = Boolean(production) || env.PUPU_OPENBOX_OFFICIAL_CHAT_CAPABILITIES_QA === '1';
   const ports = {};
   let enabled = Boolean(app.isPackaged && env.PUPU_OPENBOX_OFFLINE === '1' && env.PUPU_OPENBOX_MANAGED_OFFLINE === '1' && resourcesPath);
   if (officialCapabilities && !official) enabled = false;
@@ -23,13 +23,13 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
     enabled = enabled && !official && path.isAbsolute(profileDir)
       && env.PUPU_OPENBOX_CHAT_TOOL_PROFILE === profileDir && path.basename(profileDir) === 'tools-profile';
   }
-  if (official) {
+  if (official && !production) {
     enabled = enabled && path.isAbsolute(profileDir) && env.PUPU_OPENBOX_OFFICIAL_PROFILE === profileDir
       && path.basename(profileDir) === 'official-profile'
       && !env.PUPU_OPENBOX_CODEX_MODEL_PORT && !env.PUPU_OPENBOX_CLAUDE_MODEL_PORT
       && !env.PUPU_OPENBOX_OFFLINE_MODEL_PORT
       && typeof openPath === 'function';
-  } else {
+  } else if (!production) {
     for (const id of Object.keys(ENGINES)) {
       const value = env[`PUPU_OPENBOX_${id.toUpperCase()}_MODEL_PORT`];
       if (!/^[1-9][0-9]{0,4}$/.test(value || '') || Number(value) > 65535) enabled = false;
@@ -37,18 +37,19 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
     }
     if (ports.codex === ports.claude) enabled = false;
   }
-  if (enabled) {
+  if (production) enabled = Boolean(app.isPackaged && production.enabled);
+  if (enabled && !production) {
     try { verifyBundle(path.join(resourcesPath, 'openbox-acp'), true); } catch (_) { enabled = false; }
   }
   // Do not allow the sidecar's offline routes to activate after failed admission.
   if (!enabled && app.isPackaged) delete env.PUPU_OPENBOX_OFFLINE;
   const toolEnabled = enabled && (chatTool || officialCapabilities);
-  const skillEnabled = enabled && (officialCapabilities || (chatTool && env.PUPU_OPENBOX_CHAT_SKILL_QA === '1'));
-  const pupuTools = enabled && (officialCapabilities || chatTool) && env.PUPU_OPENBOX_PUPU_TOOLS_QA === '1';
+  const skillEnabled = enabled && !production && (officialCapabilities || (chatTool && env.PUPU_OPENBOX_CHAT_SKILL_QA === '1'));
+  const pupuTools = enabled && (Boolean(production) || ((officialCapabilities || chatTool) && env.PUPU_OPENBOX_PUPU_TOOLS_QA === '1'));
   // Only the isolated offline fixture lane can opt in; ordinary and official
   // instances remain warm even when the binary supports cold recovery.
   const coldRequested = Boolean(pupuTools && chatTool && !official && env.PUPU_OPENBOX_TOOLS_COLD_RESUME_QA === '1');
-  if (app.isPackaged) {
+  if (app.isPackaged && !production) {
     if (skillEnabled) env.PUPU_OPENBOX_SKILL_PREPARE_QA = '1';
     else delete env.PUPU_OPENBOX_SKILL_PREPARE_QA;
     if (pupuTools) env.PUPU_OPENBOX_TOOLS_BRIDGE_QA = '1';
@@ -75,8 +76,8 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
   const ensurePupuToolsCapabilities = async id => {
     if (!pupuTools || closed) throw new Error('OPENBOX_TOOLS_UNAVAILABLE');
     if (lockedMultiturn === null && !capabilityPromise) capabilityPromise = (async () => {
-      const resources = path.join(resourcesPath, 'openbox-acp');
-      verifyBundle(resources, true);
+      const resources = production ? (await production.root()).root : path.join(resourcesPath, 'openbox-acp');
+      if (!production) verifyBundle(resources, true);
       let stdout;
       try {
         ({ stdout } = await executeCapabilities(path.join(resources, 'openbox-host'), ['--offline-capabilities'], {
@@ -103,6 +104,10 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
   };
   const status = async () => {
     if (!enabled || closed) return { enabled: false, engines: [] };
+    if (production) {
+      try { await production.root(); }
+      catch (_) { return { enabled:false, engines:[] }; }
+    }
     if (pupuTools) { try { await ensurePupuToolsCapabilities(); } catch (_) { /* keep the old one-turn gate */ } }
     let toolExecution = false;
     if (pupuTools && typeof backendFeatures === 'function') {
@@ -177,7 +182,8 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
           const officialState = terminal ? await terminal.chatState(id) : undefined;
           check(id);
           if (!terminal) hostEnv.PUPU_OPENBOX_OFFLINE_MODEL_PORT = ports[id];
-          host = createOfflineHost({ app, env: hostEnv, resourcesPath, spawnProcess, managedAssets: assets, officialState, chatTool, officialCapabilities, coldResume: coldRequested });
+          host = production ? await production.createHost(id, officialState, assets)
+            : createOfflineHost({ app, env: hostEnv, resourcesPath, spawnProcess, managedAssets: assets, officialState, chatTool, officialCapabilities, coldResume: coldRequested });
           if (!host.enabled) throw new Error('Offline Host startup failed');
           hosts.set(id, host);
           activeAssets.set(id, assets);
@@ -251,6 +257,7 @@ function createManagedOfflineHost({ app, env = process.env, resourcesPath = proc
     check(id);
     if (!terminal) throw new Error('Official CLI preview is disabled');
     return activate(id, async () => {
+      if (production) await production.engine(id);
       const assets = await verifyManagedBundle({ profileDir, engine: id });
       check(id);
       if (action === 'inspect') return terminal.inspect(id, assets, modelId);

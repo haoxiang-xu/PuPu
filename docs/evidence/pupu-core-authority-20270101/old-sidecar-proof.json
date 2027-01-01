@@ -1,0 +1,46 @@
+{
+  "scope": "actual retained rc9 sidecar under new protected activation only; offline-history diagnostic flag added solely for consumer provenance, no legacy Core/Builder flags",
+  "binary_sha256": "1aaaaee0e91864dbc01ebf24c582f06422b7037a82c309821aaa1c4d5b9d9e42",
+  "launcher_pid": 78209,
+  "consumer": {
+    "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "pid": 78221,
+    "runtime_protocol_file": "${SYSTEM_TEMP}/pupu-old-sidecar-i602_bol/_MEI00013181qhDmTT/unchain/runtime/runtime_protocol.py",
+    "schema": "openbox.runtime-provenance.v1",
+    "sqlite_v2_file": "${SYSTEM_TEMP}/pupu-old-sidecar-i602_bol/_MEI00013181qhDmTT/unchain/persistence/sqlite_v2.py",
+    "unchain_file": "${SYSTEM_TEMP}/pupu-old-sidecar-i602_bol/_MEI00013181qhDmTT/unchain/__init__.py"
+  },
+  "requests": [
+    {
+      "lane": "openbox/tools",
+      "action": "prepare",
+      "status": 404
+    },
+    {
+      "lane": "openbox/tools",
+      "action": "call",
+      "status": 404
+    },
+    {
+      "lane": "openbox/tools",
+      "action": "respond",
+      "status": 404
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "prepare",
+      "status": 409
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "call",
+      "status": 409
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "respond",
+      "status": 409
+    }
+  ],
+  "effects": 0
+}

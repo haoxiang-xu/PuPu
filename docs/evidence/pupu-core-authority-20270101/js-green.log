@@ -1,0 +1,10 @@
+PASS electron/tests/main/openbox_cli_builder_run_ledger.test.cjs
+PASS electron/tests/main/memory_vault_unchain_bridge.test.cjs
+PASS electron/tests/main/cli_builder_release.test.cjs
+PASS electron/tests/main/cli_login_feedback.test.cjs
+
+Test Suites: 4 passed, 4 total
+Tests:       61 passed, 61 total
+Snapshots:   0 total
+Time:        1.113 s, estimated 2 s
+Ran all test suites within paths "electron/tests/main/memory_vault_unchain_bridge.test.cjs", "electron/tests/main/cli_builder_release.test.cjs", "electron/tests/main/cli_login_feedback.test.cjs", "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs".

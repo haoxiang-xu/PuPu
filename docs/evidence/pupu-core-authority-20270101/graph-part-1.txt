@@ -1,0 +1,21 @@
+Changes: 8 files, 19 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Function spy → electron/tests/main/openbox_cli_builder_run_ledger.test.js
+  Function product_cli_enabled → unchain_runtime/server/cli_product_admission.py
+  Function consume_cli_tool_authority → unchain_runtime/server/cli_tool_authority.py
+  Function main → unchain_runtime/server/main.py
+  Function builder_cli_tools → unchain_runtime/server/route_openbox_tools.py
+  Function openbox_tools_route → unchain_runtime/server/route_openbox_tools.py
+  Variable AUTHORITY → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Variable HEADERS → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function client → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_header_only_and_actual_protocol → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_scope_and_separate_qa_lane → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_shared_bearer_cannot_authorize_builder_or_production_tools → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_authority_rejects_stale_generation_for_existing_binding → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function test_legacy_protocol_flag_alone_cannot_enable_builder → unchain_runtime/server/tests/test_builder_cli_tools.py
+  Function client → unchain_runtime/server/tests/test_cli_product_admission.py
+... and 4 more

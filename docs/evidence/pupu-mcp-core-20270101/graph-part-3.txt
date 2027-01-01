@@ -1,0 +1,21 @@
+Changes: 12 files, 758 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Const fs → electron/tests/main/openbox_cli_builder_core.test.js
+  Const path → electron/tests/main/openbox_cli_builder_core.test.js
+  Const os → electron/tests/main/openbox_cli_builder_core.test.js
+  Const capture → electron/tests/main/openbox_cli_builder_core.test.js
+  Const pin → electron/tests/main/openbox_cli_builder_core.test.js
+  Const bearer → electron/tests/main/openbox_cli_builder_core.test.js
+  Const resource_id → electron/tests/main/openbox_cli_builder_core.test.js
+  Const requirement → electron/tests/main/openbox_cli_builder_core.test.js
+  Property engine → electron/tests/main/openbox_cli_builder_core.test.js
+  Property host_contract → electron/tests/main/openbox_cli_builder_core.test.js
+  Property platform → electron/tests/main/openbox_cli_builder_core.test.js
+  Property schema → electron/tests/main/openbox_cli_builder_core.test.js
+  Const revision → electron/tests/main/openbox_cli_builder_core.test.js
+  Const token → electron/tests/main/openbox_cli_builder_core.test.js
+  Const definition → electron/tests/main/openbox_cli_builder_core.test.js
+... and 743 more

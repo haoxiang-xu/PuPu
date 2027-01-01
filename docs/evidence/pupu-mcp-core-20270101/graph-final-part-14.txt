@@ -1,0 +1,21 @@
+Changes: 6 files, 48 symbols
+Affected processes: 0
+Risk level: low
+
+Changed symbols:
+  Variable _LEGACY_EDIT → unchain_runtime/server/skeleton_code_source_store.py
+  Function validate_managed_store_schema → unchain_runtime/server/skeleton_code_source_store.py
+  Function _ensure_schema → unchain_runtime/server/skeleton_code_source_store.py
+  Function _ensure_authoring_schema → unchain_runtime/server/skeleton_code_source_store.py
+  Function _authoring_metadata → unchain_runtime/server/skeleton_code_source_store.py
+  Function _authoring_response → unchain_runtime/server/skeleton_code_source_store.py
+  Function get_managed_resource → unchain_runtime/server/skeleton_code_source_store.py
+  Function save_managed_authoring → unchain_runtime/server/skeleton_code_source_store.py
+  Function delete_managed_resource → unchain_runtime/server/skeleton_code_source_store.py
+  Function write_prepared_draft → unchain_runtime/server/skeleton_code_source_store.py
+  Function _resource → unchain_runtime/server/skeleton_legacy_upgrade_save.py
+  Variable _MANAGED_SCHEMA_V5 → unchain_runtime/server/skeleton_resource_store.py
+  Function _require_graph_only_row → unchain_runtime/server/skeleton_resource_store.py
+  Class SkeletonResourceStore → unchain_runtime/server/skeleton_resource_store.py
+  Method _connect → unchain_runtime/server/skeleton_resource_store.py
+... and 33 more

@@ -1061,6 +1061,9 @@
   },
   "agents": {
     "test_run": {
+      "cli_setup_hint": "Wähle Core und einen Arbeitsbereich. PuPu prüft die CLI-Anmeldung beim Senden.",
+      "cli_check_original": "Das Ergebnis ist unbekannt. Aktualisieren prüft den ursprünglichen Lauf, ohne die Nachricht erneut zu senden.",
+      "tool_denied": "Abgelehnt",
       "title": "Testlauf",
       "subtitle_agent": "{name} · Agent",
       "subtitle_workflow": "{name} · Workflow",
@@ -1084,6 +1087,10 @@
         "uncertain_restart": "Falls du PuPu gerade aktualisiert hast, beende es zuerst und öffne es neu."
       },
       "problem": {
+        "cli_harness_unavailable": "Dieser Agent benötigt {engine}. Öffne ihn in einer PuPu-Version, die diese CLI-Umgebung für Builder-Tests unterstützt.",
+        "cli_harness_invalid": "Diese Builder-CLI-Anforderung ist ungültig oder wird nicht unterstützt. Prüfe die Agent-Definition in einer kompatiblen PuPu-Version.",
+        "cli_harness_save_default": "Speichere diesen Agent, bevor du ihn mit PuPu ausführst.",
+        "cli_harness_questions_unavailable": "Diese Claude-Code-Laufzeit kann im Builder keine Fragen stellen. Installiere eine kompatible Laufzeit und versuche es erneut.",
         "no_model": "„{node}“ hat kein Modell ausgewählt.",
         "switch_value": "„{node}“ hat keinen Wert zum Verzweigen.",
         "node": "„{node}“: {message}",
@@ -1278,6 +1285,8 @@
       "section_unavailable": "Dieser Bereich ist noch nicht verfügbar."
     },
     "editor": {
+      "execution_harness": "Ausführungsumgebung",
+      "unsupported_harness": "Nicht unterstützte Ausführungsumgebung",
       "definition_empty": "die zurückgegebene Definition war leer",
       "recipe_graph_invalid": "Der Rezeptgraph ist ungültig",
       "show_agents": "Agenten anzeigen",

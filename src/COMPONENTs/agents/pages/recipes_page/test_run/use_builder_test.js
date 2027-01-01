@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { builderTestCommand } from '../../../../../SERVICEs/builder_test_api';
+import { builderCliTestCommand, builderTestCommand } from '../../../../../SERVICEs/builder_test_api';
 import { readMemoryAgentSettings } from '../../../../../SERVICEs/memory_agent_settings';
 import { approval_refused_for_good } from './test_status';
+import { builderCliHarnessProblem } from './cli_harness_preflight';
 
 const terminal=new Set(['completed','failed','cancelled','outcome_unknown','ready']);
-export default function useBuilderTest({active,session,onSave}){
+export default function useBuilderTest({active,session,onSave,cli=false}){
+  const sendTestCommand=cli?builderCliTestCommand:builderTestCommand;
   const resource=session.resource_id||session.document?.id;
   const kind=session.document?.kind;
   const saved=Boolean(session.edit_token);
@@ -38,9 +40,9 @@ export default function useBuilderTest({active,session,onSave}){
     const held=current.current.view;
     const request=held?.session.resource_id===resource
       ? {op:'read',resource_id:resource,session_id:held.session.id}:{op:'open',resource_id:resource,kind};
-    try{const value=await builderTestCommand(request);return revision===readRevision.current?adopt(value,ticket):null;}
+    try{const value=await sendTestCommand(request);return revision===readRevision.current?adopt(value,ticket):null;}
     catch(problem){if(ticket===generation.current&&revision===readRevision.current){setError(refusedApproval.current?.problem||problem);setConfirmed(false);setReadFailures(count=>count+1);}return null;}
-  },[adopt,resource,kind]);
+  },[adopt,resource,kind,sendTestCommand]);
   useEffect(()=>{
     const ticket=++generation.current;
     setBusy(false);pending.current=false;
@@ -77,14 +79,18 @@ export default function useBuilderTest({active,session,onSave}){
   },[]);
   const start=useCallback(inputs=>command(async ticket=>{
     let target=current.current.session;
+    const initialHarnessProblem=builderCliHarnessProblem(target,cli);
+    if(initialHarnessProblem)throw initialHarnessProblem;
     if(target.dirty||!target.edit_token){target=await onSave();}
     if(ticket!==generation.current||!current.current.active)return null;
+    const savedHarnessProblem=builderCliHarnessProblem(target,cli);
+    if(savedHarnessProblem)throw savedHarnessProblem;
     if(!target||target.dirty||target.conflict||target.saving||!target.edit_token||target.document?.id!==resource){
       throw Object.assign(new Error('Save the graph and resolve its conflict before testing.'),{code:'test_save_required'});
     }
     let held=current.current.view;
     if(!held||held.session.resource_id!==resource){
-      held=await builderTestCommand({op:'open',resource_id:resource,kind});
+      held=await sendTestCommand({op:'open',resource_id:resource,kind});
       if(!adopt(held,ticket))return null;
     }
     const request={op:'start',session_id:held.session.id,resource_id:resource,expected_edit_token:target.edit_token,
@@ -92,8 +98,8 @@ export default function useBuilderTest({active,session,onSave}){
       inputs:inputs.values,toolkits:inputs.toolkits,workspace_id:inputs.workspace_id};
     // The model picked in the composer, for Agent nodes the author left with
     // no model. Only its identity is sent; the runtime builds its profile.
-    if(kind==='agent'&&typeof inputs.fallback_model==='string'&&inputs.fallback_model)request.fallback_model=inputs.fallback_model;
-    if(kind==='agent'){
+    if(!cli&&kind==='agent'&&typeof inputs.fallback_model==='string'&&inputs.fallback_model)request.fallback_model=inputs.fallback_model;
+    if(!cli&&kind==='agent'){
       // Blank in the chat composer means use Settings; the Workflow's
       // explicit No workspace choice remains disabled unless it opts in.
       if(!request.workspace_id)request.use_default_workspace=true;
@@ -101,22 +107,22 @@ export default function useBuilderTest({active,session,onSave}){
       request.memory_agent_config={displayName:settings.displayName,additionalInstructions:settings.additionalInstructions,
         provider:settings.provider,modelId:settings.modelId};
     }
-    const value=adopt(await builderTestCommand(request),ticket);
+    const value=adopt(await sendTestCommand(request),ticket);
     return value;
-  }),[command,onSave,resource,kind,adopt]);
+  }),[command,onSave,resource,kind,adopt,cli,sendTestCommand]);
   const control=useCallback((op,run,extra={})=>command(async ticket=>{
     const held=current.current.view;
     if(!held||held.session.resource_id!==resource||!held.runs.some(row=>row.id===run.id))return null;
     try{
-      return adopt(await builderTestCommand({op,resource_id:resource,session_id:held.session.id,run_id:run.id,...extra}),ticket);
+      return adopt(await sendTestCommand({op,resource_id:resource,session_id:held.session.id,run_id:run.id,...extra}),ticket);
     }catch(problem){
       if(ticket===generation.current&&['respond','resume'].includes(op)&&approval_refused_for_good(problem)){
         refusedApproval.current={session_id:held.session.id,run_id:run.id,interaction_id:run.pending?.interaction_id,problem};
       }
       throw problem;
     }
-  }),[command,resource,adopt]);
-  const newConversation=useCallback(()=>command(async ticket=>adopt(await builderTestCommand({op:'new',resource_id:resource,kind}),ticket)),[command,resource,kind,adopt]);
+  }),[command,resource,adopt,sendTestCommand]);
+  const newConversation=useCallback(()=>command(async ticket=>adopt(await sendTestCommand({op:'new',resource_id:resource,kind}),ticket)),[command,resource,kind,adopt,sendTestCommand]);
   // A start can become active after the opening read has already reached idle.
   // Polling follows the admitted run; it never submits or resumes it.
   const latest=view?.runs.at(-1);

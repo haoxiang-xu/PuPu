@@ -86,6 +86,7 @@ export function own_model_id(document) {
 export function request_problem_text(error, t, model = "") {
   if (!record(error)) return "";
   if (error.code === "builder_test_command_refused") return t("agents.test_run.problem.version_mismatch");
+  if (error.code === "OPENBOX_QUESTION_UNAVAILABLE") return t("agents.test_run.problem.cli_harness_questions_unavailable");
   if (error.code === "test_model_unavailable") {
     return model_problem_text(Array.isArray(error.path) ? error.path[1] : null, model, t);
   }
@@ -190,6 +191,10 @@ export function panel_state({ session, kind, last, uncertain, confirmed, fallbac
       node_id: problem ? problem.node_id : null,
       blocks: true,
     };
+  }
+  // CLI sessions skip kernel preflight. Their native sign-in is checked on send.
+  if (kind === "agent" && session.cli_harness && !preflight && !error) {
+    return { tone: "idle", text: t("agents.test_run.cli_setup_hint") };
   }
   if (!preflight && can_preflight(session)) return { tone: "idle", text: t("agents.test_run.state.checking") };
   return { tone: "good", text: t(kind === "agent" ? "agents.test_run.state.ready_agent" : "agents.test_run.state.ready_workflow") };

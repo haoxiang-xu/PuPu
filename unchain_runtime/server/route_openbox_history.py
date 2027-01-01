@@ -6,6 +6,7 @@ import json
 import os
 import re
 from pathlib import Path
+from cli_product_admission import product_cli_enabled
 
 from flask import jsonify, request
 
@@ -184,7 +185,7 @@ def _valid_question_payload(event_type, payload):
 def openbox_offline_runtime_provenance():
     if not _is_authorized():
         return _json_error("unauthorized", "Unauthorized", 401)
-    if os.environ.get("PUPU_OPENBOX_OFFLINE") != "1":
+    if os.environ.get("PUPU_OPENBOX_OFFLINE") != "1" and not product_cli_enabled():
         return _json_error("openbox_offline_disabled", "Offline history is disabled", 503)
     import unchain
     from unchain.persistence import sqlite_v2
@@ -205,7 +206,7 @@ def openbox_offline_runtime_provenance():
 def openbox_offline_history(chat_id):
     if not _is_authorized():
         return _json_error("unauthorized", "Unauthorized", 401)
-    if os.environ.get("PUPU_OPENBOX_OFFLINE") != "1":
+    if os.environ.get("PUPU_OPENBOX_OFFLINE") != "1" and not product_cli_enabled():
         return _json_error("openbox_offline_disabled", "Offline history is disabled", 503)
     if not _valid_id(chat_id):
         return _json_error("invalid_chat_id", "Invalid chat identifier", 400)

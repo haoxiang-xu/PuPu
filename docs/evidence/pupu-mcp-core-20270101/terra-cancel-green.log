@@ -1,0 +1,8 @@
+PASS electron/tests/main/openbox_cli_builder_run_service.test.cjs
+PASS electron/tests/main/openbox_cli_builder_v1_wire.test.cjs
+
+Test Suites: 2 passed, 2 total
+Tests:       69 passed, 69 total
+Snapshots:   0 total
+Time:        2.402 s, estimated 3 s
+Ran all test suites within paths "electron/tests/main/openbox_cli_builder_run_service.test.cjs", "electron/tests/main/openbox_cli_builder_v1_wire.test.cjs".

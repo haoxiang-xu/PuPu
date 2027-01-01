@@ -1,0 +1,682 @@
+
+> PuPu@0.2.0 test
+> react-scripts test --watchAll=false --runInBand --runTestsByPath src/SERVICEs/bridges/bridges.test.js src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js
+
+FAIL src/SERVICEs/bridges/bridges.test.js
+  ● window API boundary guard › direct window API usage is restricted to SERVICEs/bridges, SERVICEs/test_bridge, and tests
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 4
+
+    - Array []
+    + Array [
+    +   "COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js",
+    +   "SERVICEs/cli_providers.js",
+    + ]
+
+      461 |       .map((filePath) => path.relative(SRC_ROOT, filePath));
+      462 |
+    > 463 |     expect(offenders).toEqual([]);
+          |                       ^
+      464 |   });
+      465 | });
+      466 |
+
+      at Object.<anonymous> (src/SERVICEs/bridges/bridges.test.js:463:23)
+
+FAIL src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js
+  ● ja Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● ko Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● de Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● es Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● fr Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● it Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● pt-BR Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+  ● ru Agents copy has complete keys and exact interpolation multiplicity
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 9
+    + Received  + 0
+
+    @@ -89,18 +89,16 @@
+        "agents.drill.unidentified",
+        "agents.drill.unknown_source",
+        "agents.editor.back_to",
+        "agents.editor.definition_empty",
+        "agents.editor.escape_unsaved",
+    -   "agents.editor.execution_harness",
+        "agents.editor.legacy_agent",
+        "agents.editor.open_failed",
+        "agents.editor.opening",
+        "agents.editor.recipe_graph_invalid",
+        "agents.editor.show_agents",
+        "agents.editor.show_details",
+    -   "agents.editor.unsupported_harness",
+        "agents.editor.upgrade",
+        "agents.editor.upgrade_resolve_conflict",
+        "agents.editor.upgrade_save_first",
+        "agents.editor.upgrade_wait_write",
+        "agents.editor.view_changed",
+    @@ -1511,12 +1509,10 @@
+        "agents.test_run.answered_continuing",
+        "agents.test_run.approval_title",
+        "agents.test_run.approval_tool",
+        "agents.test_run.approved_continuing",
+        "agents.test_run.budget_title",
+    -   "agents.test_run.cli_check_original",
+    -   "agents.test_run.cli_setup_hint",
+        "agents.test_run.composer_running",
+        "agents.test_run.composer_waiting",
+        "agents.test_run.denied_continuing",
+        "agents.test_run.earlier",
+        "agents.test_run.embedded_note",
+    @@ -1534,14 +1530,10 @@
+        "agents.test_run.outcome_unknown_note",
+        "agents.test_run.output_name",
+        "agents.test_run.output_value",
+        "agents.test_run.problem.approval_expired",
+        "agents.test_run.problem.approval_refused",
+    -   "agents.test_run.problem.cli_harness_invalid",
+    -   "agents.test_run.problem.cli_harness_questions_unavailable",
+    -   "agents.test_run.problem.cli_harness_save_default",
+    -   "agents.test_run.problem.cli_harness_unavailable",
+        "agents.test_run.problem.handler_failed",
+        "agents.test_run.problem.memory_provider",
+        "agents.test_run.problem.model_no_limits",
+        "agents.test_run.problem.model_not_offered",
+        "agents.test_run.problem.model_refused",
+    @@ -1584,11 +1576,10 @@
+        "agents.test_run.stop",
+        "agents.test_run.subtitle_agent",
+        "agents.test_run.subtitle_workflow",
+        "agents.test_run.text_mode",
+        "agents.test_run.title",
+    -   "agents.test_run.tool_denied",
+        "agents.test_run.tools",
+        "agents.test_run.trace_limit",
+        "agents.test_run.workspace",
+        "agents.toolkit.add",
+        "agents.toolkit.all_note",
+
+      18 | test.each(Object.entries(catalogs))("%s Agents copy has complete keys and exact interpolation multiplicity", (_locale, catalog) => {
+      19 |   const values = flatten(catalog.agents);
+    > 20 |   expect(Object.keys(values).sort()).toEqual(Object.keys(english).sort());
+         |                                      ^
+      21 |   for (const [key, value] of Object.entries(values)) {
+      22 |     expect(typeof value).toBe("string"); expect(value.length).toBeGreaterThan(0);
+      23 |     expect({ key, slots: slots(value) }).toEqual({ key, slots: slots(english[key]) });
+
+      at src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js:20:38
+      at TestScheduler.scheduleTests (node_modules/@jest/core/build/TestScheduler.js:333:13)
+      at runJest (node_modules/@jest/core/build/runJest.js:404:19)
+      at _run10000 (node_modules/@jest/core/build/cli/index.js:320:7)
+      at runCLI (node_modules/@jest/core/build/cli/index.js:173:3)
+
+Test Suites: 2 failed, 2 total
+Tests:       9 failed, 29 passed, 38 total
+Snapshots:   0 total
+Time:        1.28 s
+Ran all test suites within paths "src/SERVICEs/bridges/bridges.test.js", "src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js".

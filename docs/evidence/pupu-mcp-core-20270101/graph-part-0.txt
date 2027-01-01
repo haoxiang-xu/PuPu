@@ -1,0 +1,34 @@
+Changes: 12 files, 286 symbols
+Affected processes: 35
+Risk level: critical
+
+Changed symbols:
+  Section Claude Code and Codex in Agent Builder → docs/implementation/ticket-135-423.md
+  Section BC-614, SEQ-614 and AC-614 — Shared CLI providers and account feedback → docs/implementation/ticket-135-423.md
+  Section BC-615, SEQ-615 and AC-615 — Packaged ordinary chat → docs/implementation/ticket-135-423.md
+  Section BC-616, SEQ-616 and AC-616 — Agent node model selection → docs/implementation/ticket-135-423.md
+  Section BC-610 — Save and reopen → docs/implementation/ticket-135-423.md
+  Section SEQ-610 and AC-610 → docs/implementation/ticket-135-423.md
+  Section BC-135 and BC-423 — Run authority → docs/implementation/ticket-135-423.md
+  Section SEQ-135 and SEQ-423 → docs/implementation/ticket-135-423.md
+  Section AC-135 and AC-423 → docs/implementation/ticket-135-423.md
+  Section BC-611 — Signed release closure → docs/implementation/ticket-135-423.md
+  Section SEQ-611 and AC-611 → docs/implementation/ticket-135-423.md
+  Section BC-612 — Signed application and Builder operator → docs/implementation/ticket-135-423.md
+  Section SEQ-612 and AC-612 → docs/implementation/ticket-135-423.md
+  Section BC-613 — Builder Core tools → docs/implementation/ticket-135-423.md
+  Section SEQ-613 and AC-613 → docs/implementation/ticket-135-423.md
+... and 271 more
+
+Affected execution flows:
+  • Request → OpenboxTools (3 steps) — changed: request, release
+  • Command → EmitMisoRuntimeLog (10 steps) — changed: command
+  • Command → RelaySessionGuardDiagnostic (10 steps) — changed: command
+  • Command → SplitStreamingMarkdown (10 steps) — changed: command
+  • RegisterIpcHandlers → Commit (7 steps) — changed: registerIpcHandlers
+  • RegisterIpcHandlers → Commit (7 steps) — changed: registerIpcHandlers
+  • RegisterIpcHandlers → Commit (7 steps) — changed: registerIpcHandlers
+  • Request → EnsureMisoReady (5 steps) — changed: request, release
+  • RegisterIpcHandlers → On (3 steps) — changed: registerIpcHandlers
+  • Manage → Exec (10 steps) — changed: manage, exclusive
+... and 25 more

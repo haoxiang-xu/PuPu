@@ -1,0 +1,37 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const WS=require('${PUPU_WORKTREE}/node_modules/ws');
+const d=__dirname,expected=JSON.parse(fs.readFileSync(d+'/qa-instance.json'));
+(async()=>{
+ let endpoint;for(let i=0;i<50;i++){endpoint=fs.readFileSync(d+'/launch-check.log','utf8').match(/Debugger listening on (ws:\/\/127\.0\.0\.1:\d+\/[^\s]+)/)?.[1];if(endpoint)break;await new Promise(r=>setTimeout(r,200))}assert(endpoint);
+ const ws=new WS(endpoint);await new Promise((r,j)=>{ws.once('open',r);ws.once('error',j)});let seq=0;const pending=new Map();ws.on('message',m=>{const x=JSON.parse(m);if(x.id){pending.get(x.id)?.(x);pending.delete(x.id)}});
+ const ask=(method,params)=>new Promise((resolve,reject)=>{const id=++seq;const timer=setTimeout(()=>{pending.delete(id);reject(Error('Main diagnostic timed out'))},60000);pending.set(id,r=>{clearTimeout(timer);if(r.error||r.result?.exceptionDetails)reject(Error('Main diagnostic refused'));else resolve(r.result)});ws.send(JSON.stringify({id,method,params}))});
+ const evaluate=async expression=>(await ask('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})).result.value;
+ const props=async id=>ask('Runtime.getProperties',{objectId:id,ownProperties:true});
+ const scopes=async id=>{const k=(await props(id)).internalProperties?.find(x=>x.name==='[[Scopes]]')?.value?.objectId;assert(k);const out=[];for(const p of (await props(k)).result||[])if(p.value?.objectId)out.push(...((await props(p.value.objectId)).result||[]));return out};
+ const fn=(await ask('Runtime.evaluate',{expression:"process.getBuiltinModule('node:module').createRequire(process.resourcesPath+'/app.asar/package.json')('electron').ipcMain._invokeHandlers.get('unchain:get-status')",returnByValue:false})).result.objectId;
+ const fields=await scopes(fn);let service=fields.find(x=>x.name==='unchainService')?.value?.objectId;if(!service){const ss=fields.find(x=>x.name==='services')?.value?.objectId;if(ss)service=(await props(ss)).result.find(x=>x.name==='unchainService')?.value?.objectId}assert(service);
+ const call=async(method,args=[])=>{const r=await ask('Runtime.callFunctionOn',{objectId:service,functionDeclaration:'async function(method,args){return await this[method](...args)}',arguments:[{value:method},{value:args}],returnByValue:true,awaitPromise:true});return r.result.value};
+ const secrets=async()=>{const status=(await props(service)).result.find(x=>x.name==='getMisoStatusPayload').value.objectId;const p=await scopes(status);return Object.fromEntries(['unchainAuthToken','unchainPort','activeCliToolsAuthority'].map(k=>[k,p.find(x=>x.name===k)?.value?.value]))};
+ try{
+  const meta=await evaluate("(()=>{const a=process.getBuiltinModule('node:module').createRequire(process.resourcesPath+'/app.asar/package.json')('electron').app;return {pid:process.pid,version:a.getVersion(),app:a.getAppPath(),profile:a.getPath('userData')}})()");assert.equal(meta.pid,expected.main_pid);assert.equal(meta.version,expected.version);assert.equal(meta.app,expected.app+'/Contents/Resources/app.asar');assert.equal(fs.realpathSync(meta.profile),fs.realpathSync(expected.profile));
+  const workspace=path.join(expected.home,'authority-workspace');fs.mkdirSync(workspace,{recursive:true,mode:0o700});const rows=[];let oldKey;
+  for(let generation=1;generation<=2;generation++){
+   for(let n=0;n<90;n++){const status=await call('getMisoStatusPayload');if(status.ready&&status.memoryV2?.ready)break;if(n===89)throw Error('Actual service readiness unavailable');await new Promise(r=>setTimeout(r,500))}
+   const state=await call('getMisoStatusPayload');assert(state.ready&&state.memoryV2.ready);assert.equal(state.memoryV2.runtimeProtocolDigest,'sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd');
+   const priv=await secrets();assert(/^[a-f0-9]{64}$/.test(priv.activeCliToolsAuthority));assert.notEqual(priv.activeCliToolsAuthority,priv.unchainAuthToken);if(oldKey)assert.notEqual(oldKey,priv.activeCliToolsAuthority);
+   const base='http://127.0.0.1:'+priv.unchainPort,headers={'x-unchain-auth':priv.unchainAuthToken,'content-type':'application/json','x-pupu-runtime':state.memoryV2.runtimeProtocolDigest};
+   const proofResponse=await fetch(base+'/api/openbox/features/provenance/v1',{headers,redirect:'error'});assert(proofResponse.ok);const consumer=await proofResponse.json();assert.equal(consumer.runtime_manifest_digest,state.memoryV2.runtimeProtocolDigest);const owner=require('node:child_process').execFileSync('/bin/ps',['-p',String(consumer.pid),'-o','ppid=,comm='],{encoding:'utf8'}).trim().match(/^(\d+)\s+(.+)$/);assert(owner);assert(consumer.pid===state.pid||Number(owner[1])===state.pid);assert.equal(owner[2],expected.app+'/Contents/Resources/unchain_runtime/dist/macos/unchain-server');assert(/^_MEI/.test(path.basename(path.dirname(consumer.tools_file))));assert.equal(path.dirname(consumer.unchain_file),path.join(path.dirname(consumer.tools_file),'unchain'));
+   const request={chat_id:'installed-authority-'+generation,operation_id:(generation===1?'a':'b').repeat(32),toolkit_ids:['CoreToolkit'],workspace_roots:[fs.realpathSync(workspace)]};
+   let negatives=0;for(const lane of ['openbox/tools','builder/cli-tools'])for(const action of ['prepare','call','respond'])for(const key of [null,oldKey||'0'.repeat(64)]){
+    const resp=await fetch(base+'/api/'+lane+'/v1/'+action,{method:'POST',headers:{...headers,...(key?{'x-pupu-cli-tools-auth':key}:{})},body:JSON.stringify(request),redirect:'error'});assert.equal(resp.status,401);await resp.body.cancel();negatives++;
+   }
+   const prepared=await call('openboxTools',['prepare',request]);assert.deepEqual(prepared.tools.map(t=>t.name).sort(),['edit','glob','grep','read','write']);assert.deepEqual(await call('openboxTools',['close',{binding_id:prepared.binding_id,operation_id:request.operation_id}]),{state:'closed'});assert.equal(fs.readdirSync(workspace).length,0);
+   rows.push({generation,main_pid:meta.pid,consumer,ready:true,private_authority_distinct:true,stale_authority_rejected:generation===2,unauthorized_requests:negatives,main_prepare_close:true,effects:0});
+   assert(!fs.readFileSync(d+'/launch-check.log','utf8').includes(priv.activeCliToolsAuthority),'authority leaked in log');oldKey=priv.activeCliToolsAuthority;
+   if(generation===1)await call('restartMiso');
+  }
+  assert(!fs.readFileSync(d+'/launch-check.log','utf8').includes(oldKey));
+  fs.writeFileSync(d+'/packaged-main-authority.json',JSON.stringify({scope:'Actual signed installed rc11 Main, anonymous FD4, actual PyInstaller worker imports and private header; no accounts/model/GUI tool flow',meta,rows},null,2),{mode:0o600});console.log('MATCH installed Main/worker/runtime; two FD4 generations, 24 shared/stale bearer rejections, Main no-effect prepare/close');
+  await evaluate("setTimeout(()=>process.getBuiltinModule('node:inspector').close(),100);true");
+ }finally{ws.close()}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

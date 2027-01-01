@@ -1,0 +1,23 @@
+PASS electron/tests/main/openbox_tools.test.cjs
+PASS electron/tests/main/openbox_cli_builder_run_service.test.cjs
+PASS electron/tests/main/openbox_cli_builder_run_ledger.test.cjs
+PASS electron/tests/main/openbox_tools_cold.test.cjs
+PASS electron/tests/main/openbox_cli_builder_core.test.cjs
+PASS electron/tests/main/cli_builder_release.test.cjs
+PASS electron/tests/main/openbox_release_manifest.test.cjs
+PASS electron/tests/main/cli_login_feedback.test.cjs
+PASS electron/tests/main/openbox_managed_offline.test.cjs
+PASS electron/tests/main/claude_keychain.test.cjs
+PASS electron/tests/main/product_cli.test.cjs
+PASS electron/tests/main/cli_authoring_transport.test.cjs
+PASS electron/tests/main/openbox_cli_builder_v1_wire.test.cjs
+PASS electron/tests/main/openbox_cli_builder_runtime_observation.test.cjs
+PASS electron/tests/main/openbox_official_effort.test.cjs
+PASS electron/tests/main/openbox_cli_builder_projection.test.cjs
+PASS electron/tests/main/openbox_cancel_coordinator.test.cjs
+PASS electron/tests/main/openbox_claude_builder_admission.test.cjs
+
+Test Suites: 18 passed, 18 total
+Tests:       440 passed, 440 total
+Snapshots:   0 total
+Time:        7.622 s

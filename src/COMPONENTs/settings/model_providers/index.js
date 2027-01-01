@@ -1,4 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
+import { BuilderCliPane, useBuilderProviders } from "../../model-providers/builder_cli_provider";
 import { ConfigContext } from "../../../CONTAINERs/config/context";
 import { Input } from "../../../BUILTIN_COMPONENTs/input/input";
 import Button from "../../../BUILTIN_COMPONENTs/input/button";
@@ -590,6 +591,7 @@ export const ModelProvidersSettings = ({ onOpenModelProviders }) => {
   const [openId, setOpenId] = useState(null);
   const toggle = (id) => setOpenId((cur) => (cur === id ? null : id));
 
+  const cliProviders = useBuilderProviders(true);
   const providers = entries.filter(
     (e) => e.kind !== RAIL_KIND.CUSTOM && e.kind !== RAIL_KIND.ADD_CUSTOM,
   );
@@ -643,6 +645,13 @@ export const ModelProvidersSettings = ({ onOpenModelProviders }) => {
           fontFamily={fontFamily}
         >
           {renderBody(entry)}
+        </AccordionRow>
+      ))}
+
+      {cliProviders?.map(entry => (
+        <AccordionRow key={entry.id} entry={entry} label={entry.title} open={openId === entry.id}
+          onToggle={() => toggle(entry.id)} fontFamily={fontFamily}>
+          <BuilderCliPane entry={entry} />
         </AccordionRow>
       ))}
 

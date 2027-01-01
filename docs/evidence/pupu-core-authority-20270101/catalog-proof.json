@@ -1,0 +1,29 @@
+{
+  "scope": "actual native CLI model-facing catalog; not raw MCP initialize/list packet capture",
+  "results": [
+    {
+      "engine": "codex",
+      "tool_names": [
+        "edit",
+        "glob",
+        "grep",
+        "read",
+        "write"
+      ],
+      "schemas_match_actual_executor": true,
+      "source_sha256": "126623604e33454139c86c6af5ccb24e8632042d8ba796b6947d772f1dde5ac8"
+    },
+    {
+      "engine": "claude",
+      "tool_names": [
+        "edit",
+        "glob",
+        "grep",
+        "read",
+        "write"
+      ],
+      "schemas_match_actual_executor": true,
+      "source_sha256": "1bd83a08fd2e3a52c9d4db3f29a2bb0477e00ade96bf598485456dee443e5f34"
+    }
+  ]
+}

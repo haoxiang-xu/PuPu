@@ -11,6 +11,7 @@ import {
 import { useTranslation } from "../../BUILTIN_COMPONENTs/mini_react/use_translation";
 import { PaneHeading } from "../settings/model_providers/components/pane_heading";
 import { CUSTOM_MODEL_GROUP_ICON } from "../chat-input/constants";
+import { BuilderCliPane, useBuilderProviders } from "./builder_cli_provider";
 import { ProviderRail } from "./provider_rail";
 import { KeyProviderPane } from "./panes/key_provider_pane";
 import { WelcomePane } from "./panes/welcome_pane";
@@ -62,7 +63,8 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   );
   /* Paired agents are not providers: their contact pages live in Teams
      (#484), not here. */
-  const entries = providerEntries;
+  const cliProviders = useBuilderProviders(open);
+  const entries = [...providerEntries, ...(cliProviders || [])];
   const anyConfigured = hasConfiguredProvider(providerEntries);
 
   const [selectedId, setSelectedId] = useState(() =>
@@ -101,10 +103,11 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
       }
       return;
     }
+    if (selectedId.startsWith("builder-cli:") && cliProviders === null) return;
     if (!selectedEntry) {
       setSelectedId(anyConfigured ? defaultRailSelection(providerEntries) : WELCOME_ID);
     }
-  }, [selectedId, selectedEntry, anyConfigured, providerEntries]);
+  }, [selectedId, selectedEntry, anyConfigured, providerEntries, cliProviders]);
 
   const handleSelect = useCallback((id) => setSelectedId(id), []);
 
@@ -124,6 +127,9 @@ export const ModelProvidersModalContent = ({ open = true, initialEntryId = null 
   ) {
     heading = { title: selectedEntry.title, icon: selectedEntry.icon };
     pane = <KeyProviderPane entry={selectedEntry} />;
+  } else if (selectedEntry.kind === "builder_cli") {
+    heading = { title: selectedEntry.title, icon: selectedEntry.icon };
+    pane = <BuilderCliPane key={selectedEntry.id} entry={selectedEntry} />;
   } else if (selectedEntry.kind === RAIL_KIND.OLLAMA) {
     /* No status caption up here: the header row already holds the tabs and
        the reload icon, and a third item squeezed the title to "Olla…" at

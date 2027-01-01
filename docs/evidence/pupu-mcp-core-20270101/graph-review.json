@@ -1,0 +1,219 @@
+{
+  "tree": "55355c7450782463fbb66278f5eae262750eb66c",
+  "files": 113,
+  "partitions": [
+    {
+      "paths": [
+        "docs/implementation/pupu-mcp.md",
+        "docs/implementation/ticket-135-423.md",
+        "electron/main/index.js",
+        "electron/main/ipc/register_handlers.js",
+        "electron/main/services/openbox/builder_composition.js",
+        "electron/main/services/openbox/builder_release.js",
+        "electron/main/services/openbox/claude_builder_admission.js",
+        "electron/main/services/openbox/claude_keychain.js",
+        "electron/main/services/openbox/cli_builder_core.js",
+        "electron/main/services/openbox/cli_builder_host_lease.js",
+        "electron/main/services/openbox/cli_builder_interactions.js",
+        "electron/main/services/openbox/cli_builder_projection.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 286 symbols",
+        "Affected processes: 35",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-0.txt"
+    },
+    {
+      "paths": [
+        "electron/main/services/openbox/cli_builder_run_ledger.js",
+        "electron/main/services/openbox/cli_builder_run_service.js",
+        "electron/main/services/openbox/cli_builder_runtime_observation.js",
+        "electron/main/services/openbox/cli_builder_test_entry.js",
+        "electron/main/services/openbox/cli_builder_v1_wire.js",
+        "electron/main/services/openbox/managed_offline.js",
+        "electron/main/services/openbox/official_terminal.js",
+        "electron/main/services/openbox/product_cli.js",
+        "electron/main/services/openbox/release_manifest.js",
+        "electron/main/services/openbox/tools.js",
+        "electron/main/services/unchain/cli_authoring_transport.js",
+        "electron/main/services/unchain/service.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 347 symbols",
+        "Affected processes: 29",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-1.txt"
+    },
+    {
+      "paths": [
+        "electron/preload/bridges/unchain_bridge.js",
+        "electron/tests/main/claude_keychain.test.cjs",
+        "electron/tests/main/claude_keychain.test.js",
+        "electron/tests/main/cli_authoring_transport.test.cjs",
+        "electron/tests/main/cli_authoring_transport.test.js",
+        "electron/tests/main/cli_builder_release.test.cjs",
+        "electron/tests/main/cli_builder_release.test.js",
+        "electron/tests/main/cli_login_feedback.test.cjs",
+        "electron/tests/main/cli_login_feedback.test.js",
+        "electron/tests/main/openbox_claude_builder_admission.test.cjs",
+        "electron/tests/main/openbox_claude_builder_admission.test.js",
+        "electron/tests/main/openbox_cli_builder_core.test.cjs"
+      ],
+      "summary": [
+        "Changes: 12 files, 508 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-2.txt"
+    },
+    {
+      "paths": [
+        "electron/tests/main/openbox_cli_builder_core.test.js",
+        "electron/tests/main/openbox_cli_builder_projection.test.cjs",
+        "electron/tests/main/openbox_cli_builder_projection.test.js",
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs",
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.js",
+        "electron/tests/main/openbox_cli_builder_run_service.test.cjs",
+        "electron/tests/main/openbox_cli_builder_run_service.test.js",
+        "electron/tests/main/openbox_cli_builder_runtime_observation.test.cjs",
+        "electron/tests/main/openbox_cli_builder_runtime_observation.test.js",
+        "electron/tests/main/openbox_cli_builder_v1_wire.test.cjs",
+        "electron/tests/main/openbox_cli_builder_v1_wire.test.js",
+        "electron/tests/main/openbox_managed_offline.test.cjs"
+      ],
+      "summary": [
+        "Changes: 12 files, 758 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-3.txt"
+    },
+    {
+      "paths": [
+        "electron/tests/main/openbox_managed_offline.test.js",
+        "electron/tests/main/openbox_official_effort.test.cjs",
+        "electron/tests/main/openbox_official_effort.test.js",
+        "electron/tests/main/openbox_release_manifest.test.cjs",
+        "electron/tests/main/openbox_release_manifest.test.js",
+        "electron/tests/main/openbox_tools.test.cjs",
+        "electron/tests/main/openbox_tools.test.js",
+        "electron/tests/main/product_cli.test.cjs",
+        "electron/tests/main/product_cli.test.js",
+        "package.json",
+        "scripts/stage-builder-cli.cjs",
+        "scripts/verify-packaged-mcp-runtime.cjs"
+      ],
+      "summary": [
+        "Changes: 12 files, 148 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-4.txt"
+    },
+    {
+      "paths": [
+        "src/BUILTIN_COMPONENTs/mini_react/use_translation.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/builder_harness_select.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/detail_panel/kernel_section.js",
+        "src/COMPONENTs/agents/pages/recipes_page/skeleton_resource_session.js",
+        "src/COMPONENTs/agents/pages/recipes_page/skeleton_resources.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/cli_harness_preflight.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_result.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 180 symbols",
+        "Affected processes: 24",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-5.txt"
+    },
+    {
+      "paths": [
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/test_run/use_builder_test.js",
+        "src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource.js",
+        "src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_cli_harness.test.js",
+        "src/COMPONENTs/agents/pages/skeleton_resource_page.js",
+        "src/COMPONENTs/agents/pages/skeleton_resource_page_cli_harness.test.js",
+        "src/COMPONENTs/chat-input/hooks/use_chat_input_models.js",
+        "src/COMPONENTs/chat-input/utils/build_model_options.js",
+        "src/COMPONENTs/chat-input/utils/build_model_options.test.js",
+        "src/COMPONENTs/model-providers/builder_cli_provider.js",
+        "src/COMPONENTs/model-providers/model_providers_modal.test.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 98 symbols",
+        "Affected processes: 2",
+        "Risk level: medium"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-6.txt"
+    },
+    {
+      "paths": [
+        "src/COMPONENTs/model-providers/model_providers_modal_content.js",
+        "src/COMPONENTs/model-providers/provider_rail.js",
+        "src/COMPONENTs/settings/model_providers/index.js",
+        "src/PAGEs/chat/chat.js",
+        "src/PAGEs/chat/chat.test.js",
+        "src/PAGEs/chat/hooks/use_openbox_offline.js",
+        "src/PAGEs/chat/utils/cli_activity_projection.js",
+        "src/PAGEs/chat/utils/cli_activity_projection.test.js",
+        "src/SERVICEs/api.managedAuthoring.test.js",
+        "src/SERVICEs/builder_test_api.js",
+        "src/SERVICEs/cli_providers.js",
+        "src/SERVICEs/cli_providers.test.js"
+      ],
+      "summary": [
+        "Changes: 12 files, 130 symbols",
+        "Affected processes: 36",
+        "Risk level: critical"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-7.txt"
+    },
+    {
+      "paths": [
+        "src/SERVICEs/managed_code_api.js",
+        "src/locales/en.json",
+        "src/locales/zh-CN.json",
+        "src/locales/zh-TW.json",
+        "unchain_runtime/server/cli_product_admission.py",
+        "unchain_runtime/server/route_openbox_features.py",
+        "unchain_runtime/server/route_openbox_history.py",
+        "unchain_runtime/server/route_openbox_tools.py",
+        "unchain_runtime/server/route_skeleton_code_sources.py",
+        "unchain_runtime/server/skeleton_cli_authoring.py",
+        "unchain_runtime/server/skeleton_code_admission.py",
+        "unchain_runtime/server/skeleton_code_source_store.py"
+      ],
+      "summary": [
+        "Changes: 12 files, 42 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-8.txt"
+    },
+    {
+      "paths": [
+        "unchain_runtime/server/skeleton_legacy_upgrade_save.py",
+        "unchain_runtime/server/skeleton_resource_store.py",
+        "unchain_runtime/server/tests/test_builder_cli_tools.py",
+        "unchain_runtime/server/tests/test_cli_product_admission.py",
+        "unchain_runtime/server/tests/test_skeleton_cli_authoring.py"
+      ],
+      "summary": [
+        "Changes: 5 files, 38 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${CORE_EVIDENCE}/graph-part-9.txt"
+    }
+  ]
+}

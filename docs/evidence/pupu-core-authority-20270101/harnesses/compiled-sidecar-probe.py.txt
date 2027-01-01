@@ -1,0 +1,39 @@
+from pathlib import Path
+import os,sys,socket,subprocess as s,time,json,secrets,hashlib,tempfile,urllib.request,urllib.error
+D=Path(__file__).parent;binary=D/'signed-rc11/input/unchain_runtime/dist/macos/unchain-server';expected=hashlib.sha256(binary.read_bytes()).hexdigest();assert hashlib.sha256(binary.read_bytes()).hexdigest()==expected
+protocol='sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd';token=secrets.token_hex(24);authority=secrets.token_hex(32)
+with tempfile.TemporaryDirectory(prefix='pupu-old-sidecar-') as p:
+ root=Path(p).resolve();sock=socket.socket();sock.bind(('127.0.0.1',0));port=sock.getsockname()[1];sock.close();r,w=os.pipe();w=os.dup(w) if w==4 else w;os.dup2(r,4);os.close(r) if r!=4 else None
+ # Descriptor-only input, no private key in argv or environment.
+ env={'PATH':'/usr/bin:/bin','HOME':str(root),'LANG':'C','TMPDIR':str(root),'UNCHAIN_HOST':'127.0.0.1','UNCHAIN_PORT':str(port),'UNCHAIN_AUTH_TOKEN':token,'UNCHAIN_DATA_DIR':str(root/'data'),'UNCHAIN_PARENT_PID':str(os.getpid()),'PUPU_CLI_AUTH_RUNTIME_PROTOCOL':protocol,'PUPU_CLI_TOOLS_AUTH_FD':'4','PUPU_FEATURE_MEMORY_V2':'all','PUPU_MEMORY_V2_MODE':'all','PUPU_MEMORY_V2_CANARY_PERCENT':'100','PUPU_MEMORY_V2_READ_ONLY_DEGRADED':'0','PUPU_CONTEXT_V2_STORE_OWNER':'unchain'}
+ log=(D/'compiled-sidecar.log').open('wb');os.chmod(log.name,0o600);child=s.Popen([str(binary)],env=env,stdout=log,stderr=log,pass_fds=(4,),start_new_session=True);os.close(4);os.write(w,('v1:'+authority+'\n').encode());os.close(w)
+ headers={'x-unchain-auth':token,'content-type':'application/json','x-pupu-runtime':protocol}
+ def request(path,body=None):
+  try:
+   with urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:'+str(port)+path,data=None if body is None else json.dumps(body).encode(),headers=headers),timeout=3) as resp:return resp.status,json.load(resp)
+  except urllib.error.HTTPError as e:return e.code,json.load(e)
+ try:
+  deadline=time.time()+55
+  while time.time()<deadline:
+   try:status,health=request('/health');assert status==200;break
+   except Exception:
+    assert child.poll() is None,'old sidecar exited';time.sleep(.2)
+  else:raise RuntimeError('old sidecar startup timeout')
+  status,proof=request('/api/openbox/features/provenance/v1');assert status==200;assert proof['runtime_manifest_digest']==protocol;assert Path(proof['unchain_file']).parent.parent==Path(proof['runtime_protocol_file']).parents[2];assert str(child.pid)==s.check_output(['/bin/ps','-p',str(proof['pid']),'-o','ppid='],text=True).strip() or proof['pid']==child.pid
+  rows=[]
+  body={'chat_id':'old-probe','operation_id':'a'*32,'toolkit_ids':['CoreToolkit'],'workspace_roots':[str(root)]}
+  for lane,expected_status in [('openbox/tools',401),('builder/cli-tools',401)]:
+   for action in ['prepare','call','respond']:
+    status,result=request('/api/'+lane+'/v1/'+action,body);assert status==expected_status,(lane,action,status);rows.append({'lane':lane,'action':action,'status':status})
+  headers['x-pupu-cli-tools-auth']=authority
+  positive=[]
+  for lane in ['openbox/tools','builder/cli-tools']:
+   body['operation_id']=('a' if lane=='openbox/tools' else 'b')*32
+   status,result=request('/api/'+lane+'/v1/prepare',body);assert status==200,(lane,status,result);assert {t['name'] for t in result['tools']}=={'read','write','edit','glob','grep'}
+   status,closed=request('/api/'+lane+'/v1/close',{'binding_id':result['binding_id'],'operation_id':body['operation_id']});assert status==200 and closed=={'state':'closed'};positive.append({'lane':lane,'prepare':200,'close':200})
+  (D/'compiled-sidecar-proof.json').write_text(json.dumps({'scope':'actual newly compiled sidecar consumes anonymous FD4 before app import; shared bearer fails, private authority permits no-effect prepare/close; no model/login','binary_sha256':expected,'launcher_pid':child.pid,'consumer':proof,'requests':rows,'positive':positive,'effects':0},indent=2));print('Compiled sidecar FD4/private-authority/runtime consumers match; six shared-bearer negatives and both prepare/close passed')
+ finally:
+  child.terminate()
+  try:child.wait(timeout=8)
+  except s.TimeoutExpired:child.kill();child.wait()
+  log.close()

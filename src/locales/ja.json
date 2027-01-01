@@ -1061,6 +1061,9 @@
   },
   "agents": {
     "test_run": {
+      "cli_setup_hint": "Core とワークスペースを1つ選択してください。送信時に CLI のサインインを確認します。",
+      "cli_check_original": "結果は不明です。更新すると、メッセージを再送せずに元の実行を確認します。",
+      "tool_denied": "拒否",
       "title": "テスト実行",
       "subtitle_agent": "{name} · エージェント",
       "subtitle_workflow": "{name} · ワークフロー",
@@ -1084,6 +1087,10 @@
         "uncertain_restart": "PuPu を更新した直後なら、いったん終了して開き直してください。"
       },
       "problem": {
+        "cli_harness_unavailable": "この Agent には {engine} が必要です。Builder テストでその CLI ハーネスを使える PuPu で開いてください。",
+        "cli_harness_invalid": "この Builder CLI ハーネス要件は無効か、サポートされていません。対応する PuPu で Agent の定義を確認してください。",
+        "cli_harness_save_default": "PuPu で実行する前に、この Agent を保存してください。",
+        "cli_harness_questions_unavailable": "この Claude Code ランタイムは Builder で質問できません。対応するランタイムをインストールして再試行してください。",
         "no_model": "「{node}」のモデルが選ばれていません。",
         "switch_value": "「{node}」の判定する値が選ばれていません。",
         "node": "「{node}」：{message}",
@@ -1216,6 +1223,8 @@
       "section_unavailable": "このセクションはまだ利用できません。"
     },
     "editor": {
+      "execution_harness": "実行ハーネス",
+      "unsupported_harness": "未対応のハーネス",
       "definition_empty": "返された定義が空です",
       "recipe_graph_invalid": "レシピのグラフが無効です",
       "show_agents": "エージェントを表示",

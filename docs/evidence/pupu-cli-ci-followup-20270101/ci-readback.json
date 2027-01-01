@@ -1,0 +1,69 @@
+{
+  "head": "71489452b1e3292067cac6dcc120948e702b8836",
+  "run_id": 53185875896,
+  "job_id": 164699882808,
+  "raw_log_sha256": "0edfd04ba74a68d490b3fa3d36b5e0fce5bb0a5420b0a9b052cec754cbba8bfa",
+  "classification": "Own frontend boundary/catalog and shutdown test failures; no backend wheel selection change inferred. Step conclusions success are continue-on-error; final deterministic gate correctly failed.",
+  "excerpts": [
+    {
+      "line": 64456,
+      "text": "2027-01-01T19:14:02.0962895Z FAIL src/SERVICEs/bridges/bridges.test.js"
+    },
+    {
+      "line": 124494,
+      "text": "2027-01-01T19:14:47.2343583Z FAIL src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js"
+    },
+    {
+      "line": 125206,
+      "text": "2027-01-01T19:14:50.6013668Z FAIL src/electron/tests/main/memory_vault_startup_assembly.test.js"
+    },
+    {
+      "line": 125825,
+      "text": "2027-01-01T19:14:55.7253266Z FAIL src/SERVICEs/bridges/bridges.test.js"
+    },
+    {
+      "line": 125849,
+      "text": "2027-01-01T19:14:55.7262884Z FAIL src/COMPONENTs/agents/pages/recipes_page/agents_i18n_catalogs.test.js"
+    },
+    {
+      "line": 126466,
+      "text": "2027-01-01T19:14:55.7521983Z FAIL src/electron/tests/main/memory_vault_startup_assembly.test.js"
+    },
+    {
+      "line": 126520,
+      "text": "2027-01-01T19:14:55.7538352Z Test Suites: 3 failed, 743 passed, 746 total"
+    },
+    {
+      "line": 126521,
+      "text": "2027-01-01T19:14:55.7538679Z Tests:       12 failed, 5 skipped, 11673 passed, 11690 total"
+    },
+    {
+      "line": 126587,
+      "text": "2027-01-01T19:15:58.0686180Z FAIL electron/tests/main/memory_vault_startup_assembly.test.cjs"
+    },
+    {
+      "line": 126741,
+      "text": "2027-01-01T19:16:06.9798156Z FAIL electron/tests/main/memory_vault_startup_assembly.test.cjs"
+    },
+    {
+      "line": 126795,
+      "text": "2027-01-01T19:16:06.9832209Z Test Suites: 1 failed, 127 passed, 128 total"
+    },
+    {
+      "line": 126796,
+      "text": "2027-01-01T19:16:06.9832967Z Tests:       3 failed, 5 skipped, 2256 passed, 2264 total"
+    },
+    {
+      "line": 132845,
+      "text": "2027-01-01T19:51:10.5562655Z ##[group]Run node -e \"const r=require('./release-qa-job-report.json'); if (r.deterministic_result.status !== 'passed') { console.error('Deterministic Release QA incomplete or failed'); process.exit(1); }\""
+    },
+    {
+      "line": 132846,
+      "text": "2027-01-01T19:51:10.5564041Z \u001b[36;1mnode -e \"const r=require('./release-qa-job-report.json'); if (r.deterministic_result.status !== 'passed') { console.error('Deterministic Release QA incomplete or failed'); process.exit(1); }\"\u001b[0m"
+    },
+    {
+      "line": 132868,
+      "text": "2027-01-01T19:51:10.5888592Z Deterministic Release QA incomplete or failed"
+    }
+  ]
+}

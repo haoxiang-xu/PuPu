@@ -182,7 +182,12 @@ if (!gotSingleInstanceLock) {
     }
   };
 
+  const productCli = require("./services/openbox/product_cli").createProductCliSource({ app });
+
   const unchainService = createUnchainService({
+    builderComposition: options => require("./services/openbox/builder_composition").createBuilderComposition({
+      ...options, isEngineBusy: engine => productCli.inUse(engine),
+    }),
     app,
     fs,
     path,
@@ -257,9 +262,10 @@ if (!gotSingleInstanceLock) {
     electron: require("electron"),
   });
 
-  const managedOffline = process.env.PUPU_OPENBOX_MANAGED_OFFLINE === "1";
+  const managedOffline = process.env.PUPU_OPENBOX_MANAGED_OFFLINE === "1" || productCli.enabled;
   const offlineHost = managedOffline
-    ? require("./services/openbox/managed_offline").createManagedOfflineHost({ app, openPath: (target) => shell.openPath(target), backendFeatures: unchainService.openboxFeatures })
+    ? require("./services/openbox/managed_offline").createManagedOfflineHost({ app, openPath: (target) => shell.openPath(target), backendFeatures: unchainService.openboxFeatures,
+      ...(process.env.PUPU_OPENBOX_MANAGED_OFFLINE === "1" ? {} : { production:productCli }) })
     : createOfflineHost({ app });
   const cancelCoordinator = require('./services/openbox/cancel_coordinator').createCancelCoordinator();
   const runtimeEvidence = require('./services/openbox/runtime_evidence').createRuntimeEvidence({profileDir:app.getPath('userData')});
@@ -410,6 +416,7 @@ if (!gotSingleInstanceLock) {
   // will-quit so a failed chat drain cannot leave a still-running app with its
   // sidecars stopped and appIsQuitting stuck true.
   app.on("will-quit", () => {
+    void unchainService.closeBuilder();
     offlineMedia.close();
     offlineTools.close();
     offlineHost.close();

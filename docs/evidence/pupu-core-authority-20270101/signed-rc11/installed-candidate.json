@@ -1,0 +1,23 @@
+{
+  "version": "0.2.1-rc.11",
+  "source": {
+    "tree": "0b15305f206dd9c3a4253ae3157f4865e475a0bb",
+    "base": "71489452b1e3292067cac6dcc120948e702b8836",
+    "wheel_sha256": "535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98",
+    "runtime_manifest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "mode": "fresh Python sidecar and Main/web from fixed source, retained identical Unchain wheel"
+  },
+  "app": "${INSTALLED_RC11_APP}",
+  "dmg": "${AUTHORITY_EVIDENCE}/signed-rc11/input/dist/PuPu-0.2.1-rc.11-macos-arm64.dmg",
+  "dmg_sha256": "f1413b0b82b99bf43b0f6a7e3af4ae280f13799fd2e3e779b5d17fbb252651f0",
+  "resources": {
+    "app.asar": "6578f3a7e8018d6b4a6ed642fe8823490e5428fc5d2a7837e92f63c7e44ad6cb",
+    "openbox-acp/openbox-host": "b132c5474e5ebd7ff53d516f49c0c73ec798c304db883022f3b096aead821980",
+    "openbox-acp/node": "ee6fb0e015284d83a91e8ec5213f43a157f8a392b58555301682892ba928c04a",
+    "openbox-acp/openbox-release.json": "3721527924baaef26150e487bdb9b2fb65a58f23244a160dc7f94c32cb299346",
+    "openbox-acp/builder-admission.json": "f0c562029f75778f0516325a30edfdc41be591ca7db6aba693adaeb757be2fed",
+    "unchain_runtime/dist/macos/unchain-server": "b777a114b8893ff6f1fc1586282b0478485b707fe966a8b45ed4789835196441"
+  },
+  "notarized": false,
+  "status": "Local Core test candidate. Required CI/release security gates remain separate."
+}

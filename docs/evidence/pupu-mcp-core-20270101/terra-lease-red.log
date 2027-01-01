@@ -1,0 +1,64 @@
+FAIL electron/tests/main/product_cli.test.cjs
+  ✓ requires an actual packaged admission before native launch false/true (5 ms)
+  ✓ requires an actual packaged admission before native launch true/false (3 ms)
+  ✓ uses the verified closure and defers native startup until a capability or run request (2 ms)
+  ✓ refuses invalid actual schema capability before a prompt (1 ms)
+  ✓ refuses invalid actual pupu_tools_multiturn capability before a prompt (1 ms)
+  ✓ refuses invalid actual pupu_tools_cancel capability before a prompt (1 ms)
+  ✓ refuses invalid actual pupu_tools_cold_resume capability before a prompt (1 ms)
+  ✓ refuses invalid actual unknown capability before a prompt (1 ms)
+  ✓ refuses a different CLI closure and unsigned source (1 ms)
+  ✓ requires supported questions on the actual host false (1 ms)
+  ✓ requires supported questions on the actual host undefined (1 ms)
+  ✕ only exact pre-dispatch start refusals propagate (400 start 0) (9 ms)
+  ✕ only exact pre-dispatch start refusals propagate (400 start 1) (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 2) (1 ms)
+  ✓ only exact pre-dispatch start refusals propagate (400 start 3)
+  ✓ only exact pre-dispatch start refusals propagate (500 start 4)
+  ✓ only exact pre-dispatch start refusals propagate (400 poll 5) (1 ms)
+
+  ● only exact pre-dispatch start refusals propagate (400 start 0)
+
+    expect(received).rejects.toThrow(expected)
+
+    Expected substring: "OPENBOX_AUTH_REQUIRED"
+    Received message:   "CLI process unavailable"
+
+          1 | const { boundedJson } = require('./bounded_json');
+        > 2 | const unavailable = () => Object.assign(new Error('CLI process unavailable'), { code: 'OPENBOX_BUILDER_HOST_UNAVAILABLE' });
+            |                                         ^
+          3 | const actions = new Set(['start', 'poll', 'respond', 'question_respond', 'cancel']);
+          4 | const toolActions = new Set(['claim', 'update', 'decision']);
+          5 | const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
+      at unavailable (electron/main/services/openbox/cli_builder_host_lease.js:2:41)
+      at post (electron/main/services/openbox/cli_builder_host_lease.js:40:13)
+      at electron/tests/main/product_cli.test.cjs:66:3
+      at Object.toThrow (node_modules/expect/build/index.js:285:22)
+      at electron/tests/main/product_cli.test.cjs:66:50
+
+  ● only exact pre-dispatch start refusals propagate (400 start 1)
+
+    expect(received).rejects.toThrow(expected)
+
+    Expected substring: "OPENBOX_MODE_UNAVAILABLE"
+    Received message:   "CLI process unavailable"
+
+          1 | const { boundedJson } = require('./bounded_json');
+        > 2 | const unavailable = () => Object.assign(new Error('CLI process unavailable'), { code: 'OPENBOX_BUILDER_HOST_UNAVAILABLE' });
+            |                                         ^
+          3 | const actions = new Set(['start', 'poll', 'respond', 'question_respond', 'cancel']);
+          4 | const toolActions = new Set(['claim', 'update', 'decision']);
+          5 | const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+
+      at unavailable (electron/main/services/openbox/cli_builder_host_lease.js:2:41)
+      at post (electron/main/services/openbox/cli_builder_host_lease.js:40:13)
+      at electron/tests/main/product_cli.test.cjs:66:3
+      at Object.toThrow (node_modules/expect/build/index.js:285:22)
+      at electron/tests/main/product_cli.test.cjs:66:50
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 15 passed, 17 total
+Snapshots:   0 total
+Time:        0.157 s, estimated 1 s
+Ran all test suites within paths "electron/tests/main/product_cli.test.cjs".

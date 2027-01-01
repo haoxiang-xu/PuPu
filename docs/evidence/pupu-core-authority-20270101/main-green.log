@@ -1,0 +1,20 @@
+PASS electron/tests/main/memory_vault_unchain_bridge.test.cjs
+  Vault broker ↔ Unchain main-process bridge
+    ✓ delivers the random key once on FD 3, never through inherited env or runtime logs (5 ms)
+    ✓ a bootstrap pipe error stops both sidecar and broker (1 ms)
+    ✓ missing FD 3 fails closed before health admission (1 ms)
+    ✓ bound Vault confirmation rejects modified_arguments before native confirmation or sidecar forward
+    ✓ native decision overrides renderer auto-approval and forwards no modified_arguments (1 ms)
+    ✓ pending-interaction recovery binds arguments.vault_use before returning
+    ✓ pending recovery binding failure returns only a static vault error (1 ms)
+    ✓ CLI authority uses only FD4 and a private acknowledged tool request (57 ms)
+    ✓ missing CLI authority pipe stops the owned sidecar (1 ms)
+    ✓ explicit isolated QA v1 works when Builder factory has no admitted protocol (1 ms)
+    ✓ FD4 error during health check cannot later report ready
+    ✓ a synchronous spawn failure cannot expose a CLI authority (1 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       12 passed, 12 total
+Snapshots:   0 total
+Time:        0.349 s, estimated 1 s
+Ran all test suites within paths "electron/tests/main/memory_vault_unchain_bridge.test.cjs".

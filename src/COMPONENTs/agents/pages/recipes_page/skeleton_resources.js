@@ -36,6 +36,7 @@ import {
   save_edit,
 } from "./managed_code_sources";
 import { with_code_defaults } from "./code_config";
+import { validBuilderCliHarnessRequirement } from "./test_run/cli_harness_preflight";
 
 const UNAVAILABLE_CODES = new Set(["bridge_unavailable", "bridge_missing"]);
 
@@ -101,8 +102,53 @@ function admitted(result) {
   return { ok: true, data: { ...aggregate.resource, managed_sources: aggregate.sources } };
 }
 
-export async function load_resource(resource_id) {
-  return admitted(await call("getManagedSkeletonResource", (method) => method(resource_id)));
+/* The extension belongs to the saved revision, never to its graph. */
+function admitted_authoring(result, resource_id, expected_harness) {
+  if (!result.ok) return result;
+  const { schema, cli_harness, authoring_digest, ...aggregate } = result.data || {};
+  const problem = () => refused(agentProblem("agents.managed.resource_schema", undefined, { code: PROTOCOL_ERROR }));
+  if (schema !== "pupu.skeleton-resource.v3" ||
+      typeof authoring_digest !== "string" || !/^[a-f0-9]{64}$/.test(authoring_digest)) return problem();
+  const graph = admitted({ ok: true, data: { ...aggregate, schema: "pupu.skeleton-resource.v2" } });
+  if (!graph.ok) return graph;
+  const { data } = graph;
+  if (data.id !== resource_id || data.kind !== data.document.kind ||
+      Object.prototype.hasOwnProperty.call(data.document, "cli_harness")) return problem();
+  if (cli_harness === null) {
+    if (authoring_digest !== aggregate.content_digest) return problem();
+  } else if (data.kind !== "agent" || !validBuilderCliHarnessRequirement(cli_harness) ||
+      !data.edit_token.endsWith("-" + authoring_digest.slice(0, 24))) return problem();
+  if (expected_harness !== undefined && expected_harness !== cli_harness &&
+      (!expected_harness || !cli_harness ||
+        Object.keys(expected_harness).length !== Object.keys(cli_harness).length ||
+        Object.keys(expected_harness).some(key => expected_harness[key] !== cli_harness[key]))) return problem();
+  return { ok: true, data: { ...data, cli_harness } };
+}
+
+export async function load_resource(resource_id, { authoring = false } = {}) {
+  /* Graph-only callers (such as Duplicate) cannot preserve a declaration. */
+  if (!authoring) {
+    return admitted(await call("getManagedSkeletonResource", (method) => method(resource_id)));
+  }
+  let requires_authoring = false;
+  const result = await call("getManagedSkeletonResource", async (method) => {
+    try {
+      return await method(resource_id);
+    } catch (error) {
+      /* The verified bridge refusal preserves code, path and HTTP status.
+         Never upgrade another refusal or retry a failed v3 read as v2. */
+      requires_authoring = error?.code === "cli_harness_authoring_required" && error.status === 409 &&
+        Array.isArray(error.path) && error.path.length === 1 && error.path[0] === "resource_id";
+      throw error;
+    }
+  });
+  if (requires_authoring) {
+    return admitted_authoring(
+      await call("getManagedBuilderAuthoring", (method) => method(resource_id)),
+      resource_id,
+    );
+  }
+  return admitted(result);
 }
 
 /* A draft saves while it is still incomplete — the store validates the envelope
@@ -113,14 +159,22 @@ export async function load_resource(resource_id) {
  * The edit carries the complete set of Code text this resource owns, each at
  * the address its node has in the document being sent. One whose text is not
  * on hand is refused here and nothing is sent. */
-export async function save_draft(document, expected_edit_token, sources) {
+export async function save_draft(document, expected_edit_token, sources, cli_harness) {
   /* Every save writes the Code defaults an unset setting stands for: the
      runtime needs them written, the panel shows them as defaults. */
   const built = save_edit(with_code_defaults(document), expected_edit_token, sources);
   if (!built.ok) return refused(built.error);
-  const result = admitted(
-    await call("saveManagedSkeletonResource", (method) => method(built.edit)),
-  );
+  let result;
+  if (cli_harness === undefined) {
+    result = admitted(await call("saveManagedSkeletonResource", (method) => method(built.edit)));
+  } else {
+    if (document.kind !== "agent" || (cli_harness !== null && !validBuilderCliHarnessRequirement(cli_harness))) {
+      return refused(agentProblem("agents.test_run.problem.cli_harness_invalid", undefined, { code: PROTOCOL_ERROR }));
+    }
+    const requirement = cli_harness === null ? null : { ...cli_harness };
+    const edit = { ...built.edit, schema: "pupu.skeleton-edit.v3", cli_harness: requirement };
+    result = admitted_authoring(await call("saveManagedBuilderAuthoring", (method) => method(edit)), document.id, requirement);
+  }
   /* A save is the one thing that puts a new Agent in the library, so it says
      so: anything showing that listing — the chat's Agent row, in another part
      of the same window — re-reads instead of going on offering the library

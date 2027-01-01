@@ -1,0 +1,57 @@
+{
+  "scope": "Real Main IPC handler and preload with a controlled sender, actual Core sidecar/Host/CLI; no Electron GUI, service bootstrap or official account qualification",
+  "results": [
+    {
+      "engine": "claude",
+      "entry": "ordinary-chat",
+      "n": 5,
+      "rid": "0183838093ff51ce63df9a7648cb0bc0",
+      "state": "unknown",
+      "starts": 1,
+      "dropAck": true,
+      "cardsHidden": true,
+      "preexistingFiles": 1,
+      "effectsAdded": 0,
+      "hostCalls": [
+        {
+          "op": "start",
+          "rid": "0183838093ff51ce63df9a7648cb0bc0"
+        },
+        {
+          "op": "poll",
+          "rid": "0183838093ff51ce63df9a7648cb0bc0"
+        },
+        {
+          "op": "cancel",
+          "rid": "0183838093ff51ce63df9a7648cb0bc0"
+        }
+      ]
+    },
+    {
+      "engine": "codex",
+      "entry": "ordinary-chat",
+      "n": 5,
+      "rid": "79dbc9ac6b68f60c95606122693a950f",
+      "state": "unknown",
+      "starts": 1,
+      "dropAck": true,
+      "cardsHidden": true,
+      "preexistingFiles": 1,
+      "effectsAdded": 0,
+      "hostCalls": [
+        {
+          "op": "start",
+          "rid": "79dbc9ac6b68f60c95606122693a950f"
+        },
+        {
+          "op": "poll",
+          "rid": "79dbc9ac6b68f60c95606122693a950f"
+        },
+        {
+          "op": "cancel",
+          "rid": "79dbc9ac6b68f60c95606122693a950f"
+        }
+      ]
+    }
+  ]
+}

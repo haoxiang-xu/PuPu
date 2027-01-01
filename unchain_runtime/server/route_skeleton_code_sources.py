@@ -7,8 +7,9 @@ from werkzeug.exceptions import BadRequest, RequestEntityTooLarge
 from route_blueprint import api_blueprint
 from route_skeleton_resources import _authorized, _run
 from skeleton_code_admission import _AdmissionStore
+from skeleton_code_source_store import get_managed_resource, save_managed_authoring
 from skeleton_code_sources import _closed
-from skeleton_resource_store import SkeletonResourceError, SkeletonResourceStore
+from skeleton_resource_store import SkeletonResourceError, SkeletonResourceStore, _strict_json
 from skeleton_runtime_capability import require_skeleton_runtime
 from skeleton_source_transfer import REQUEST_BYTES as TRANSFER_REQUEST_BYTES, managed_transfer_capabilities
 
@@ -54,6 +55,31 @@ def save_managed_code_resource():
 @api_blueprint.get('/skeleton_resources/v2/<resource_id>')
 def get_managed_code_resource(resource_id):
     return _serve(lambda: SkeletonResourceStore().get_managed_resource(resource_id))
+
+
+def _authoring_body():
+    request.max_content_length = MAX_REQUEST_BYTES
+    try:
+        return _strict_json(request.get_data().decode('utf-8'))
+    except RequestEntityTooLarge as error:
+        raise SkeletonResourceError('limit_bytes', ('body',),
+                                    'Managed authoring request is too large.', status=413) from error
+    except SkeletonResourceError as error:
+        raise SkeletonResourceError(error.code, ('body',),
+                                    'Managed authoring request is not unambiguous JSON.') from error
+    except (UnicodeError, RecursionError) as error:
+        raise SkeletonResourceError('invalid_json', ('body',),
+                                    'Managed authoring request must be valid UTF-8 JSON.') from error
+
+
+@api_blueprint.post('/skeleton_resources/v3')
+def save_managed_authoring_resource():
+    return _serve(lambda: save_managed_authoring(SkeletonResourceStore(), _authoring_body()))
+
+
+@api_blueprint.get('/skeleton_resources/v3/<resource_id>')
+def get_managed_authoring_resource(resource_id):
+    return _serve(lambda: get_managed_resource(SkeletonResourceStore(), resource_id, authoring=True))
 
 
 @api_blueprint.delete('/skeleton_resources/v2/<resource_id>')

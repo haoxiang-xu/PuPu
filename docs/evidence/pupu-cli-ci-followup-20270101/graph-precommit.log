@@ -1,0 +1,29 @@
+
+  GitNexus Detect Changes (1.6.12)
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"PuPu","storagePath":"${LOCAL_USER}/.codex/artifacts/pupu-pr-review-20261022/repo/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"unchain","storagePath":"${LOCAL_USER}/.codex/artifacts/unchain-rust-inception-20261023/python-reference/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"goose","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/goose/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"openbox-research-rig","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/rig/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"openbox-research-jcode","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/jcode/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"zeroclaw","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/zeroclaw/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"codex","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/codex/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"ironclaw","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/ironclaw/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"zed","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/zed/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+{"level":40,"time":1798834125315,"name":"gitnexus","name":"forgecode","storagePath":"${LOCAL_USER}/.codex/artifacts/openbox-harness-research-20261023/forge/source/.gitnexus","state":"owned","hasCodeIndexDB":false,"msg":"Skipping registry entry during validation because its storage is not a usable owned code index."}
+Changes: 11 files, 4 symbols
+Affected processes: 6
+Risk level: high
+
+Changed symbols:
+  Function createUnchainService → electron/tests/main/memory_vault_startup_assembly.test.cjs
+  Function closeBuilder → electron/tests/main/memory_vault_startup_assembly.test.cjs
+  Function BuilderTestAdmissionPanel → src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.js
+  Function bridge → src/SERVICEs/cli_providers.js
+
+Affected execution flows:
+  • KernelSection → Bounded (10 steps) — changed: bridge
+  • KernelSection → Exact (10 steps) — changed: bridge
+  • KernelSection → Fail (9 steps) — changed: bridge
+  • KernelSection → Locked (8 steps) — changed: bridge
+  • KernelSection → FrontendApiError (6 steps) — changed: bridge
+  • KernelSection → GetWindowBridge (6 steps) — changed: bridge

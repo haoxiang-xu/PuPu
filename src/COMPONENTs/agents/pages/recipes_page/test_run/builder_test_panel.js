@@ -12,13 +12,17 @@ import {
 } from "../detail_panel/panel_style";
 import { StreamingMessageStoreContext } from "../../../../chat-bubble/components/streaming_message_store_context";
 import { api } from "../../../../../SERVICEs/api";
+import { hasBridgeMethod } from "../../../../../SERVICEs/api.shared";
 import { readWorkspaces } from "../../../../settings/runtime";
 import { can_preflight } from "../skeleton_resource_session";
 import { safe_text } from "../document_values";
 import WorkflowTestInputs, { workflow_test_interface_key } from "./workflow_test_inputs";
 import useBuilderTest from "./use_builder_test";
+import { builderCliHarnessProblem } from "./cli_harness_preflight";
+import { agentProblemMessage } from "../agents_i18n";
 import { LIVE_STATUSES, approval_problem_text, approval_refused_for_good, model_unusable, own_model_id, panel_state, request_problem_text, unconfigured_agents } from "./test_status";
 import { kernel_profiles } from "../skeleton_resources";
+import { dispatchOpenModelProviders } from "../../../../../SERVICEs/open_model_providers";
 import { readMemoryAgentSettings } from "../../../../../SERVICEs/memory_agent_settings";
 import { StatusDot, WorkflowRun, agent_messages, pending_requests, secondaryButtonStyle } from "./test_result";
 import ChatMessages from "../../../../chat-messages/chat_messages";
@@ -140,9 +144,9 @@ function RunSettings({ active, busy, running, workspace, setWorkspace, toolkits,
   );
 }
 
-export default function BuilderTestPanel({ active, session, onSave, onCheck, onFix, onRunStates, scopeNote, isDark }) {
+function BuilderTestPanel({ active, session, onSave, onCheck, onFix, onRunStates, scopeNote, isDark, cli = false }) {
   const { t } = useTranslation();
-  const controller = useBuilderTest({ active, session, onSave });
+  const controller = useBuilderTest({ active, session, onSave, cli });
   const { view, busy, error, uncertain, confirmed } = controller;
   const [message, setMessage] = useState("");
   const [values, setValues] = useState({});
@@ -164,13 +168,13 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
   const checked = useRef(null);
   useEffect(() => {
     const version = `${resource}:${session.edit_token}`;
-    if (!active || !onCheck || !can_preflight(session) || session.preflight || checked.current === version) return;
+    if (!active || cli || !onCheck || !can_preflight(session) || session.preflight || checked.current === version) return;
     checked.current = version;
     onCheck();
-  }, [active, onCheck, resource, session]);
+  }, [active, cli, onCheck, resource, session]);
   useEffect(() => { setMessage(""); setWorkspace(""); setToolkits([]); setWorkspaceIds([]); }, [resource]);
   useEffect(() => {
-    if (!active || kind !== "agent") return undefined;
+    if (!active || cli || kind !== "agent") return undefined;
     let wanted = true;
     api.unchain.getModelCatalog?.()
       .then((catalog) => {
@@ -181,8 +185,8 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
       .catch(() => {});
     kernel_profiles().then((result) => { if (wanted && result?.ok) setKernelCatalog(result.data); }).catch(() => {});
     return () => { wanted = false; };
-  }, [active, kind]);
-  const needsModel = kind === "agent" && unconfigured_agents(session.document).length > 0;
+  }, [active, cli, kind]);
+  const needsModel = !cli && kind === "agent" && unconfigured_agents(session.document).length > 0;
   const ownModel = kind === "agent" ? own_model_id(session.document) : null;
   const fallbackModel = needsModel && pickedModel ? pickedModel : null;
   /* A custom-provider model has no Memory Agent to go with it unless one is
@@ -216,8 +220,16 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
   /* An approval refused for good: the card stops offering its buttons and
      the status line says what to do instead of "waiting for you". */
   const deadApproval = Boolean(answeredNow?.failed && approval_refused_for_good(error));
-  const state = deadApproval ? { tone: "bad", text: approval_problem_text(error, t) }
-    : panel_state({ session, kind, last: shownLast, uncertain, confirmed, fallbackModel, fallbackProblem, error }, t);
+  const cliUnknown = cli && last?.status === "outcome_unknown";
+  const setup = cli && ["not_installed","invalid_package","sign_in","unconfirmed","busy","workspace"]
+    .find(key => error?.code === "builder_cli_" + key);
+  const state = setup ? { tone: "bad", text: t("model_providers.builder_cli." + setup) }
+    : deadApproval ? { tone: "bad", text: approval_problem_text(error, t) }
+    : cli && (cliUnknown || uncertain) ? {
+      tone: "bad", action: "refresh", blocks: true, text: t("agents.test_run.cli_check_original"),
+    }
+    : panel_state({ session, kind, last: shownLast, uncertain, confirmed,
+      fallbackModel, fallbackProblem, error }, t);
   const traceContext = useMemo(() => ({ chatId: current?.session.id || "", store: null, notifyStreamingContentCommitted: null }), [current?.session.id]);
 
   /* The latest run's node states, for the canvas to draw on the graph the
@@ -241,7 +253,7 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statesKey, onRunStates]);
   useEffect(() => () => { if (onRunStates) onRunStates(null); }, [onRunStates]);
-  const messages = useMemo(() => (kind === "agent" ? agent_messages(runs, t) : []), [kind, runs, t]);
+  const messages = useMemo(() => (kind === "agent" ? agent_messages(runs, t, cli) : []), [kind, runs, t, cli]);
   const requests = useMemo(() => pending_requests(last), [last]);
   /* The chat's confirmation state for the run's wait: idle offers the
      buttons, submitting shows the moment one is pressed; a refused answer
@@ -268,17 +280,21 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
     ro.observe(el);
     return () => ro.disconnect();
   }, [active, kind]);
-  const decide = ({ confirmationId, approved, userResponse }) => {
+  const decide = ({ confirmationId, approved, userResponse, questionResponse }) => {
     if (!last?.pending || confirmationId !== last.pending.interaction_id) return;
+    if (cli && last.pending.kind === "human_input") {
+      if (questionResponse) answer(last, true, questionResponse);
+      return;
+    }
     answer(last, last.pending.kind === "human_input" ? true : Boolean(approved), userResponse ?? null);
   };
 
-  const disabled = busy || running || uncertain || Boolean(error && !confirmed) || session.saving || Boolean(session.conflict)
+  const disabled = busy || running || uncertain || cliUnknown || Boolean(error && !confirmed) || session.saving || Boolean(session.conflict)
     || (kind === "workflow" && problems.length > 0) || Boolean(state.blocks);
   const unsaved = session.dirty || !session.edit_token;
   const start = async () => {
     const result = await controller.start(kind === "agent"
-      ? { values: { message }, toolkits, workspace_id: workspaceIds[0] || "", fallback_model: fallbackModel }
+      ? { values: { message }, toolkits, workspace_id: cli && workspaceIds.length !== 1 ? "" : workspaceIds[0] || "", fallback_model: fallbackModel }
       : { values, toolkits, workspace_id: workspace });
     if (result && kind === "agent") setMessage("");
   };
@@ -289,6 +305,26 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
   };
 
   if (!active) return null;
+  if (setup && setup !== "workspace") {
+    return (
+      <div style={{ padding: 8 }}>
+        <PanelHeader title={t("agents.test_run.title")} icon="play" tint={TINT} isDark={isDark} />
+        <StatusLine state={state} isDark={isDark} />
+        <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <Button label={t("model_providers.settings.open_models_page")} style={secondaryButtonStyle(isDark)}
+            onClick={() => dispatchOpenModelProviders("builder-cli:" + session.cli_harness.engine)} />
+          <Button label={t("model_providers.builder_cli.refresh")} style={secondaryButtonStyle(isDark)}
+            onClick={() => controller.refresh()} disabled={busy} />
+        </div>
+      </div>
+    );
+  }
+  if (cli && !current && (!error || error.code === "builder_cli_harness_unavailable")) {
+    return <CliHarnessRefusal problem={builderCliHarnessProblem(session)} isDark={isDark} />;
+  }
+  if (error?.code === "builder_cli_harness_invalid" || error?.code === "builder_cli_harness_unavailable") {
+    return <CliHarnessRefusal problem={error} isDark={isDark} />;
+  }
   const name = safe_text(session.document?.name) || resource || "";
   const status = <>
     <StatusLine state={state} isDark={isDark} onAction={act} />
@@ -322,7 +358,7 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
                     dom_props={{ "data-testid": "test-run-corner-run" }} onClick={start} disabled={Boolean(disabled)} style={toggleRowButtonStyle} />
                 )}
               </ControlHint>
-            ) : runs.length > 0 ? (
+            ) : !cli && runs.length > 0 ? (
               <ControlHint label={t("agents.test_run.start_over")} testId="test-run-start-over-hint" position="bottom">
                 <Button ariaLabel={t("agents.test_run.start_over")} prefix_icon="chat_new" dom_props={{ "data-testid": "test-run-start-over" }}
                   onClick={controller.newConversation} disabled={busy || running || !session.edit_token} style={toggleRowButtonStyle} />
@@ -380,10 +416,12 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
                 modelCatalog={modelCatalog || undefined}
                 selectedModelId={needsModel ? pickedModel : ownModel || pickedModel}
                 onSelectModel={pickModel}
+                showModelSelector={!cli}
                 modelSelectDisabled={!needsModel || busy || running}
                 showAgentSelector={false}
-                selectedToolkits={toolkits} onToolkitsChange={setToolkits} toolSelectDisabled={busy || running}
-                selectedWorkspaceIds={workspaceIds} onWorkspaceIdsChange={setWorkspaceIds} />
+                pupuToolsOnly={cli} selectedToolkits={toolkits} onToolkitsChange={setToolkits} toolSelectDisabled={busy || running}
+                selectedWorkspaceIds={workspaceIds}
+                onWorkspaceIdsChange={cli ? ids => setWorkspaceIds(ids.slice(-1)) : setWorkspaceIds} />
             </div>
             </div>
           )}
@@ -447,4 +485,26 @@ export default function BuilderTestPanel({ active, session, onSave, onCheck, onF
       </div>
     </StreamingMessageStoreContext.Provider>
   );
+}
+
+function CliHarnessRefusal({ problem, isDark }) {
+  const { t } = useTranslation();
+  return (
+    <div style={{ padding: "8px" }}>
+      <PanelHeader title={t("agents.test_run.title")} icon="play" tint={TINT} isDark={isDark} />
+      <StatusLine state={{ tone: "bad", text: agentProblemMessage(problem, t) }} isDark={isDark} />
+    </div>
+  );
+}
+
+export default function BuilderTestAdmissionPanel(props) {
+  const problem = builderCliHarnessProblem(props.session);
+  if (!problem) return <BuilderTestPanel {...props} />;
+  if (props.active && !builderCliHarnessProblem(props.session, true)
+    && hasBridgeMethod("unchainAPI", "builderCliTestCommand")) {
+    const { resource_id, document, edit_token, cli_harness } = props.session;
+    return <BuilderTestPanel key={JSON.stringify([resource_id || document.id, edit_token, cli_harness.engine])}
+      {...props} cli />;
+  }
+  return props.active ? <CliHarnessRefusal problem={problem} isDark={props.isDark} /> : null;
 }

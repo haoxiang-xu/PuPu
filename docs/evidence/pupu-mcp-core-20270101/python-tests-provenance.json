@@ -1,0 +1,7 @@
+{
+  "manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+  "unchain_file": "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/unchain/__init__.py",
+  "runtime_protocol_file": "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/unchain/runtime/runtime_protocol.py",
+  "tool_execution_file": "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/unchain/tools/execution.py",
+  "pid": 5114
+}

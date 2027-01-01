@@ -1,0 +1,56 @@
+PASS electron/tests/main/openbox_tools.test.cjs
+  ✓ Stop reaches Host while start is still waiting for its response (44 ms)
+  ✓ rejects renderer bindings and unknown workspace IDs before preparing or starting (9 ms)
+  ✓ proxies one authoritative allow decision and binds the actual result (171 ms)
+  ✓ proxies one authoritative deny decision and binds the actual result (171 ms)
+  ✓ a possible effect with a lost response is reported unknown and is never called twice (22 ms)
+  ✓ simultaneous identical starts share preparation and conflicting intent is refused (22 ms)
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %#
+  ✓ invalid preparation closes a valid binding and cannot dispatch a model: %# (1 ms)
+  ✓ terminal runs do not consume active capacity permanently (14 ms)
+  ✓ oversized encoded receipts become unknown without redispatching the effect (23 ms)
+  ✓ multi-turn keeps session scope and fences each operation and binding (507 ms)
+  ✓ multi-turn unknown cleanup fences subsequent runs (22 ms)
+  ✓ multi-turn known predispatch effort refusal permits a fresh run in the same scope (25 ms)
+  ✓ a terminal poll is not reported complete when tool cleanup is unknown
+  ✓ concurrent identical starts cannot race through capability negotiation (1 ms)
+  ✓ keeps an owned tool binding alive during a native question (169 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is unknown (24 ms)
+  ✓ script Unknown fences session even when sidecar wrapper is completed (23 ms)
+  ✓ script explicit failure becomes an error receipt even if wrapped as completed (1 ms)
+  ✓ workspace roots use trusted canonical paths and fail if they disappear (1 ms)
+  ✓ canonical workspace aliases are deduplicated after resolution (1 ms)
+  ✓ skill resource projection validates text without altering receipt (1 ms)
+  ✓ skill resource projection validates binary without altering receipt
+  ✓ skill resource projection validates nul without altering receipt (1 ms)
+  ✓ skill resource projection validates digest without altering receipt
+  ✓ skill resource projection validates base64 without altering receipt
+  ✓ skill resource projection validates extra without altering receipt (1 ms)
+  ✓ claim failure reconciliation: completed
+  ✓ claim failure reconciliation: failed (1 ms)
+  ✓ claim failure reconciliation: retire race (151 ms)
+  ✓ claim failure reconciliation: still active (454 ms)
+  ✓ claim failure reconciliation: unknown (1 ms)
+  ✓ claim failure reconciliation: poll error (1 ms)
+  ✓ claim failure reconciliation: close failed
+  ✓ claimed call failure remains unknown even when Host subsequently completed (1 ms)
+  ✓ v2 freezes actual prepared descriptor before dispatching another turn (22 ms)
+  ✓ v2 rejects a Shell completion without its own approval (22 ms)
+  ✓ vault use is bound and native-confirmed in Main before sidecar response (320 ms)
+  ✓ closing a pending Vault approval cancels its exact binding and rejects late decisions (43 ms)
+  ✓ closing after a Vault response was accepted attempts to cancel the still-owned intent (318 ms)
+  ✓ MCP presentation is verified against alias and kept out of Host descriptors (22 ms)
+  ✓ closing during native Vault modal fences the later answer before Host decision (2 ms)
+  ✓ unnegotiated cold capability cannot upgrade a warm tool binding
+  ✓ lost ordinary Start acknowledgement remains fenced Unknown and never repeats Start or exposes interactions (3 ms)
+  ✓ v1 Stop requires a confirmed worker close: closed
+  ✓ v1 Stop requires a confirmed worker close: unknown
+  ✓ v1 Stop requires a confirmed worker close: lost (1 ms)
+  ✓ v1 Stop does not confirm an in-flight tool effect
+  ✓ Stop fences an allow decision returned after the local stop (22 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       49 passed, 49 total
+Snapshots:   0 total
+Time:        2.79 s, estimated 3 s
+Ran all test suites within paths "electron/tests/main/openbox_tools.test.cjs".

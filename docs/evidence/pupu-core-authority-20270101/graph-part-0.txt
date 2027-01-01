@@ -1,0 +1,34 @@
+Changes: 12 files, 74 symbols
+Affected processes: 175
+Risk level: critical
+
+Changed symbols:
+  Section PuPu MCP: shared CLI tools, upstream MCP and read-only Skills → docs/implementation/pupu-mcp.md
+  Section 2027-01-01 bounded Core qualification → docs/implementation/pupu-mcp.md
+  Section BC-623 / AC-623 — Main-only production tool authority → docs/implementation/pupu-mcp.md
+  Function builderToolClient → electron/main/services/openbox/builder_composition.js
+  Function createPackagedBuilderTools → electron/main/services/openbox/builder_composition.js
+  Function resolveWorker → electron/main/services/openbox/builder_composition.js
+  Function readAdmission → electron/main/services/openbox/builder_release.js
+  Property ctimeMs → electron/main/services/openbox/builder_release.js
+  Property data → electron/main/services/openbox/builder_release.js
+  Property dev → electron/main/services/openbox/builder_release.js
+  Property ino → electron/main/services/openbox/builder_release.js
+  Property mtimeMs → electron/main/services/openbox/builder_release.js
+  Function readAdmissionRoot → electron/main/services/openbox/builder_release.js
+  Property ctimeMs → electron/main/services/openbox/builder_release.js
+  Property dev → electron/main/services/openbox/builder_release.js
+... and 59 more
+
+Affected execution flows:
+  • RunBuilderProbe → EmitMisoRuntimeLog (10 steps) — changed: emitLine, emitMisoRuntimeLog
+  • RunBuilderProbe → RelaySessionGuardDiagnostic (10 steps) — changed: emitLine
+  • Manage → Exec (10 steps) — changed: emitLine
+  • LoadOfficialSourceCapture → EmitLine (10 steps) — changed: emitLine
+  • RunStreamingCommand → BuildSkeletonCredentialQuery (10 steps) — changed: emitLine, emitMisoRuntimeLog
+  • RunStreamingCommand → ReadSkeletonResourceResponse (10 steps) — changed: emitLine, emitMisoRuntimeLog
+  • VerifyInstalledSinkEvidence → StartMisoStreamV2 (10 steps) — changed: emitLine, emitMisoRuntimeLog
+  • VerifyInstalledSinkEvidence → Exec (10 steps) — changed: emitLine
+  • Palette_entry_caption → Send (10 steps) — changed: emitLine, emitMisoRuntimeLog
+  • Palette_entry_caption → Send (10 steps) — changed: emitLine, emitMisoRuntimeLog
+... and 165 more

@@ -1,0 +1,34 @@
+Changes: 12 files, 347 symbols
+Affected processes: 29
+Risk level: critical
+
+Changed symbols:
+  Const fs → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const path → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const schema → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const sessionKeys → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const turnKeys → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const storedTurnKeys → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const frozenKeys → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const lookupKeys → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const maxTurns → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const maxBytes → electron/main/services/openbox/cli_builder_run_ledger.js
+  Const errorCode → electron/main/services/openbox/cli_builder_run_ledger.js
+  Function fail → electron/main/services/openbox/cli_builder_run_ledger.js
+  Function digest → electron/main/services/openbox/cli_builder_run_ledger.js
+  Function isDigest → electron/main/services/openbox/cli_builder_run_ledger.js
+  Function isId → electron/main/services/openbox/cli_builder_run_ledger.js
+... and 332 more
+
+Affected execution flows:
+  • Request → OpenboxTools (3 steps) — changed: openboxTools
+  • RunMatrix → ExactObjectKeys (5 steps) — changed: startMiso
+  • Request → EnsureMisoReady (5 steps) — changed: openboxTools
+  • RunMatrix → SessionGuardMigrationError (4 steps) — changed: startMiso
+  • RunMatrix → HasReadableIntentStore (4 steps) — changed: startMiso
+  • RunMatrix → CloseSync (4 steps) — changed: startMiso
+  • RunMatrix → SignalProcesses (4 steps) — changed: startMiso
+  • Execute → Exact (3 steps) — changed: execute
+  • CreateCliBuilderTestEntry → EmitMisoRuntimeLog (10 steps) — changed: createCliBuilderTestEntry
+  • CreateCliBuilderTestEntry → RelaySessionGuardDiagnostic (10 steps) — changed: createCliBuilderTestEntry
+... and 19 more

@@ -1,0 +1,154 @@
+FAIL electron/tests/main/cli_builder_release.test.cjs
+  ● packaged Builder sidecar process binding › one verified worker per launcher, no rebind on a reply or a restart
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    Received: undefined
+
+      296 |         return response(info);
+      297 |       }
+    > 298 |       expect(init.headers['x-pupu-cli-tools-auth']).toBe('c'.repeat(64));
+          |                                                     ^
+      299 |       return response({}, { 'x-pupu-pid':String(info.pid), 'x-pupu-runtime':protocol, 'x-pupu-cli-tools-auth-version':'1' });
+      300 |     });
+      301 |     const invoke = createPackagedBuilderTools({ resourcesPath, execute, fetchImpl });
+
+      at electron/tests/main/cli_builder_release.test.cjs:298:53
+      at client (electron/main/services/openbox/builder_composition.js:29:28)
+      at electron/main/services/openbox/builder_composition.js:84:26
+      at Object.<anonymous> (electron/tests/main/cli_builder_release.test.cjs:308:5)
+
+  ● admission replacement during signature verification is rejected
+
+    expect(received).rejects.toThrow()
+
+    Received promise resolved instead of rejected
+    Resolved to value: {"digest": "1ba90d8e1be4032126421f3c72f6164d2d1d994cfdf5165e912c84111cd959c4", "launch": [Function launch], "protocol": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "root": "${SYSTEM_TEMP}/builder-package-qFDV3h/PuPu.app/Contents/Resources/openbox-acp"}
+
+      357 |     if(application) { const bytes=fs.readFileSync(file); fs.renameSync(file,file+'.old'); fs.writeFileSync(file,bytes,{mode:0o600}); fs.unlinkSync(file+'.old'); }
+      358 |   });
+    > 359 |   await expect(readBuilderRelease(opts(),verifier,verifyNode)).rejects.toThrow();
+          |         ^
+      360 | });
+      361 |
+      362 | test.each(['symlink','hardlink','fifo'])('admission rejects %s before reading', async kind => {
+
+      at expect (../../../worktrees/pupu-cli-builder-135-423/integration/node_modules/expect/build/index.js:178:15)
+      at Object.<anonymous> (electron/tests/main/cli_builder_release.test.cjs:359:9)
+
+  ● admission rejects hardlink before reading
+
+    expect(received).rejects.toThrow()
+
+    Received promise resolved instead of rejected
+    Resolved to value: {"digest": "1ba90d8e1be4032126421f3c72f6164d2d1d994cfdf5165e912c84111cd959c4", "launch": [Function launch], "protocol": "sha256:3333333333333333333333333333333333333333333333333333333333333333", "root": "${SYSTEM_TEMP}/builder-package-rDQkC1/PuPu.app/Contents/Resources/openbox-acp"}
+
+      367 |   if(kind==='hardlink') fs.linkSync(source,file);
+      368 |   if(kind==='fifo') require('node:child_process').execFileSync('/usr/bin/mkfifo',[file]);
+    > 369 |   await expect(readBuilderRelease(opts(),jest.fn(),verifyNode)).rejects.toThrow();
+          |         ^
+      370 | });
+      371 |
+
+      at expect (../../../worktrees/pupu-cli-builder-135-423/integration/node_modules/expect/build/index.js:178:15)
+      at electron/tests/main/cli_builder_release.test.cjs:369:9
+
+FAIL electron/tests/main/memory_vault_unchain_bridge.test.cjs
+  ● Vault broker ↔ Unchain main-process bridge › CLI authority uses only FD4 and a private acknowledged tool request
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 0
+
+      Array [
+        "ignore",
+        "pipe",
+        "pipe",
+        "pipe",
+    -   "pipe",
+      ]
+
+      380 |     await service.startMiso();
+      381 |     const options=spawn.mock.calls[0][2];
+    > 382 |     expect(options.stdio).toEqual(['ignore','pipe','pipe','pipe','pipe']);
+          |                           ^
+      383 |     expect(options.env.PUPU_CLI_TOOLS_AUTH_FD).toBe('4');
+      384 |     expect(options.env.PUPU_CLI_AUTH_RUNTIME_PROTOCOL).toBe(protocol);
+      385 |     expect(options.env.PUPU_OPENBOX_EFFECTS_QA).toBeUndefined();
+
+      at Object.<anonymous> (electron/tests/main/memory_vault_unchain_bridge.test.cjs:382:27)
+
+  ● Vault broker ↔ Unchain main-process bridge › missing CLI authority pipe stops the owned sidecar
+
+    expect(jest.fn()).toHaveBeenCalled()
+
+    Expected number of calls: >= 1
+    Received number of calls:    0
+
+      413 |     global.fetch=jest.fn().mockResolvedValue(healthResponse());
+      414 |     await service.startMiso();
+    > 415 |     expect(processHandle.kill).toHaveBeenCalled();
+          |                                ^
+      416 |     expect(service.getMisoStatusPayload().ready).toBe(false);
+      417 |   });
+      418 |
+
+      at Object.<anonymous> (electron/tests/main/memory_vault_unchain_bridge.test.cjs:415:32)
+
+  ● Vault broker ↔ Unchain main-process bridge › FD4 error during health check cannot later report ready
+
+    Unhandled error. (Error: pipe failure
+
+      437 |     const starting=service.startMiso();
+      438 |     for(let i=0;i<30 && !release;i++) await new Promise(resolve=>setImmediate(resolve));
+    > 439 |     expect(release).toBeDefined(); cliPipe.emit('error',new Error('pipe failure'));
+          |                                            ^
+      440 |     release(healthResponse()); await starting;
+      441 |     expect(processHandle.kill).toHaveBeenCalled();
+      442 |     expect(service.getMisoStatusPayload().status).not.toBe('ready');
+
+      at Object.<anonymous> (electron/tests/main/memory_vault_unchain_bridge.test.cjs:439:57))
+      at Object.<anonymous> (electron/tests/main/memory_vault_unchain_bridge.test.cjs:439:44)
+
+FAIL electron/tests/main/openbox_cli_builder_run_ledger.test.cjs
+  ● private ledger rejects replacement after opening
+
+    expect(received).toThrow()
+
+    Received function did not throw
+
+      178 |       const stat=original(fd); if(!swapped && stat.isFile()) { swapped=true; fs.renameSync(file,backup); fs.copyFileSync(backup,file); fs.chmodSync(file,0o600); } return stat;
+      179 |     });
+    > 180 |     try { expect(()=>open()).toThrow(); } finally { spy.mockRestore(); }
+          |                              ^
+      181 |   } else {
+      182 |     fs.renameSync(file,backup);
+      183 |     if(kind==='hardlink') fs.linkSync(backup,file);
+
+      at electron/tests/main/openbox_cli_builder_run_ledger.test.cjs:180:30
+
+FAIL electron/tests/main/cli_login_feedback.test.cjs
+  ● login receipt rejects symlinks and hardlinks before reading
+
+    expect(received).rejects.toThrow()
+
+    Received promise resolved instead of rejected
+    Resolved to value: {"state": "checking"}
+
+      59 |  const source=path.join(root,'other'); fs.writeFileSync(source,JSON.stringify({schema:'pupu.cli-login-result.v1',attempt_id:attempt.attempt_id,exit_code:0}),{mode:0o600});
+      60 |  fs.symlinkSync(source,receipt); await expect(native.loginStatus('codex',attempt.attempt_id)).rejects.toThrow(); fs.unlinkSync(receipt);
+    > 61 |  fs.linkSync(source,receipt); await expect(native.loginStatus('codex',attempt.attempt_id)).rejects.toThrow();
+         |                                     ^
+      62 | });
+      63 |
+      64 | test('login receipt rejects a FIFO without waiting for a writer', async () => {
+
+      at expect (../../../worktrees/pupu-cli-builder-135-423/integration/node_modules/expect/build/index.js:178:15)
+      at Object.<anonymous> (electron/tests/main/cli_login_feedback.test.cjs:61:37)
+
+Test Suites: 4 failed, 4 total
+Tests:       8 failed, 54 passed, 62 total
+Snapshots:   0 total
+Time:        1.51 s

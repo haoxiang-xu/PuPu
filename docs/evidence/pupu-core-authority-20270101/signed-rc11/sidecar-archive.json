@@ -1,0 +1,1081 @@
+{
+  "scope": "all compiled archive entries match the fresh build before and after Developer ID signing/DMG installation; signing envelope differs by design",
+  "entries": [
+    {
+      "name": "AppKit/_AppKit.cpython-312-darwin.so",
+      "sha256": "a47b17da7dfddafeddf06efe009ea82896085e742b9364262f6b4dd78e8c30ad"
+    },
+    {
+      "name": "AppKit/_inlines.cpython-312-darwin.so",
+      "sha256": "89659201d719b0fbe35308512358584f167df6021729753f98e5779961088d21"
+    },
+    {
+      "name": "CoreFoundation/_CoreFoundation.cpython-312-darwin.so",
+      "sha256": "069d2bc0999ad57c252ccbac33ddf37b360a4d6f0797378107c76aa588754a1a"
+    },
+    {
+      "name": "CoreFoundation/_inlines.cpython-312-darwin.so",
+      "sha256": "65663d442df225a5fbbd39cc24ec96518d9ade664c532717a65d75a12562ccca"
+    },
+    {
+      "name": "Foundation/_Foundation.cpython-312-darwin.so",
+      "sha256": "43b9ed6b88d9a37233c863d064fd4d7a6abe1fb3df4ec97c5f706c186e5bd9a9"
+    },
+    {
+      "name": "Foundation/_inlines.cpython-312-darwin.so",
+      "sha256": "7859efd926dddca2b0b8b34e6ba5923215372a0a5c6e5abc412022f2f55156ed"
+    },
+    {
+      "name": "HIServices/_HIServices.cpython-312-darwin.so",
+      "sha256": "ff21ad5affc5686e0ea387dcdeba54df34d5d11e62da39fc609cc1b7a0fa55e8"
+    },
+    {
+      "name": "PIL/.dylibs/libXau.6.dylib",
+      "sha256": "d72b243f3f5706026980aabdb433d78b91a3ba837135bbecdb4de325e616f06c"
+    },
+    {
+      "name": "PIL/.dylibs/libavif.16.4.2.dylib",
+      "sha256": "a5a4d7b78febfada791f24746a64ef9639f630aaeb4a01d04ea16fa8f9453839"
+    },
+    {
+      "name": "PIL/.dylibs/libbrotlicommon.1.2.0.dylib",
+      "sha256": "d9bff700c2b05dd6acf2bc649463a40fd293ae4f2983ab4575a3a48ac6311991"
+    },
+    {
+      "name": "PIL/.dylibs/libbrotlidec.1.2.0.dylib",
+      "sha256": "cf8625968bf5a9be3ef00b80da192841074fd93ae0c82b4c742b03f6a0cf830f"
+    },
+    {
+      "name": "PIL/.dylibs/libfreetype.6.dylib",
+      "sha256": "f95f357e2a1feb6f686de9f5a66e09093e8f91fc2c6c589166626d7b6c3ccea3"
+    },
+    {
+      "name": "PIL/.dylibs/libharfbuzz.0.dylib",
+      "sha256": "48948e07ee47c0e49c2499991cf7582e3d3a35f8370473f615620ca5e6483462"
+    },
+    {
+      "name": "PIL/.dylibs/libjpeg.62.4.0.dylib",
+      "sha256": "5b9c19697633f9bfe374dcd7d07c2b1a3d54597e4b0ac393cc840ed3d1087413"
+    },
+    {
+      "name": "PIL/.dylibs/liblcms2.2.dylib",
+      "sha256": "257cc40fa271d7f97f05a19b1368cec7427318b9c229cc53c1ccdc502885105c"
+    },
+    {
+      "name": "PIL/.dylibs/liblzma.5.dylib",
+      "sha256": "a3b0800f35ddfa6f3ed58037076538b384c1dce20463d23157345acd2f6bdfe4"
+    },
+    {
+      "name": "PIL/.dylibs/libopenjp2.2.5.4.dylib",
+      "sha256": "2a32c480981eb8d0be84de27adca79a464c3d0c32867100b37bf69f03616317d"
+    },
+    {
+      "name": "PIL/.dylibs/libpng16.16.dylib",
+      "sha256": "b7eb385a924d80c9f06e6ebbcf01b0b634fd6876346325520f0f97c360824c3f"
+    },
+    {
+      "name": "PIL/.dylibs/libsharpyuv.0.dylib",
+      "sha256": "04f424cee191ed92a2675edd060efb667a0e9f0ee21db156f14b2066a8794afd"
+    },
+    {
+      "name": "PIL/.dylibs/libtiff.6.dylib",
+      "sha256": "1108a3834210fdb7e447b85ca98105179064387991bc22837ad65664bef14918"
+    },
+    {
+      "name": "PIL/.dylibs/libwebp.7.dylib",
+      "sha256": "7eb21d47e03ebd47986a547c1731a70db51f06d0b7af4fa659f6f3ac1eb8828d"
+    },
+    {
+      "name": "PIL/.dylibs/libwebpdemux.2.dylib",
+      "sha256": "c39b6fbe5794e9c9f7f935057ccaad6ee2c75a0fdfe24313ef1195e5c44f3333"
+    },
+    {
+      "name": "PIL/.dylibs/libwebpmux.3.dylib",
+      "sha256": "5d657600da37437995c76c61cc37105d12f7f3cfe8d3faeb8926d676b46de32b"
+    },
+    {
+      "name": "PIL/.dylibs/libxcb.1.1.0.dylib",
+      "sha256": "41889f04fd577d142dfd9c0dca11366b8c927a1bae4d9283eebe53b70c92cedf"
+    },
+    {
+      "name": "PIL/.dylibs/libz.1.3.1.zlib-ng.dylib",
+      "sha256": "da218f81bc0abd4f199c8a94d605c1b17c3cf442321d9725f27afd52ebd938d1"
+    },
+    {
+      "name": "PIL/_avif.cpython-312-darwin.so",
+      "sha256": "e0224b4a981855fd5f5b9c86e0c3e1e8d57af6df9b07e2b379c769ca65c6b8c5"
+    },
+    {
+      "name": "PIL/_imaging.cpython-312-darwin.so",
+      "sha256": "1f97e6a5706cb811b1413ff734b771d890b847655f8c79d024336d248e3e9173"
+    },
+    {
+      "name": "PIL/_imagingcms.cpython-312-darwin.so",
+      "sha256": "2f3e417dd764b0ccc613eb1734312f46928eecefa18a83d2f0c7b54030d71642"
+    },
+    {
+      "name": "PIL/_imagingft.cpython-312-darwin.so",
+      "sha256": "5e6d4e5339707a2e1c64b1860555e0199174fb44ce491dbf536ee153ca9a48aa"
+    },
+    {
+      "name": "PIL/_imagingtk.cpython-312-darwin.so",
+      "sha256": "fad47de8faad53cd9a95077351ee33094b55944061ed9936f69107586490296f"
+    },
+    {
+      "name": "PIL/_webp.cpython-312-darwin.so",
+      "sha256": "9d539776e8b544f4e43605221d20cc89363f94d3f908a68d24f9a0c0d0d5bdeb"
+    },
+    {
+      "name": "PYZ.pyz",
+      "sha256": "27eaa38b8b9608f92753564068375bad52acf2f009ef943c5c5569effdbb5d40"
+    },
+    {
+      "name": "Quartz/CoreGraphics/_CoreGraphics.cpython-312-darwin.so",
+      "sha256": "7b3489eee27f75377e3425ee8aeb8046a687ce4567bd864417daaf0d608a53e7"
+    },
+    {
+      "name": "Quartz/CoreGraphics/_callbacks.cpython-312-darwin.so",
+      "sha256": "4280746a798946b9a16a36564555f635a50b74759f949fa1a52732c704fbbaaa"
+    },
+    {
+      "name": "Quartz/CoreGraphics/_inlines.cpython-312-darwin.so",
+      "sha256": "0b52fc1ca2db27792e3a5ff36d00d605167d946dc9dcb9cf9d562402e63c461f"
+    },
+    {
+      "name": "Quartz/CoreGraphics/_sortandmap.cpython-312-darwin.so",
+      "sha256": "8430f7e140ffffa2f9a51bc874a8f8978a5fd16a4f3d64a15666aa0c5df9bb5b"
+    },
+    {
+      "name": "Quartz/CoreVideo/_CoreVideo.cpython-312-darwin.so",
+      "sha256": "b8d876d8d96c4f052407eaa407c17ee072cc14107b1f2fa2ed823858759b921a"
+    },
+    {
+      "name": "Quartz/ImageKit/_ImageKit.cpython-312-darwin.so",
+      "sha256": "9c27821aa56059e9ac5a57ba9d54e6797d8bcd644bf918b84527009a8bba4cf4"
+    },
+    {
+      "name": "Quartz/PDFKit/_PDFKit.cpython-312-darwin.so",
+      "sha256": "c09bc1482c57bc72ca1908e22514b3b5ababf05ea67e66aaac5550aff3b8a3d7"
+    },
+    {
+      "name": "Quartz/QuartzCore/_QuartzCore.cpython-312-darwin.so",
+      "sha256": "31876d09a645d869461ba79f8ad0efd6176a82a48d77a480a800860485d8944a"
+    },
+    {
+      "name": "Quartz/QuickLookUI/_QuickLookUI.cpython-312-darwin.so",
+      "sha256": "57e2136d1fdcfac4dade36286efba6c6e35b8000097423f974372ad73d1aeb35"
+    },
+    {
+      "name": "_cffi_backend.cpython-312-darwin.so",
+      "sha256": "1ee5b47df891612f60d335a48fc5e2b939a81ad144008acd4d811cfd21a6fedc"
+    },
+    {
+      "name": "attrs-26.1.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "attrs-26.1.0.dist-info/METADATA",
+      "sha256": "4cd40e690f23bf37cbcad34efd6758e062df1df07c86833f7e3ce95bf1fa38cc"
+    },
+    {
+      "name": "attrs-26.1.0.dist-info/RECORD",
+      "sha256": "a5151f0461f45abf44fdc57c2ccdb73151bb54a0abfd22133f7ea7ad48f8dc23"
+    },
+    {
+      "name": "attrs-26.1.0.dist-info/WHEEL",
+      "sha256": "41c708c5adba6e097513ab8ccb9f1d7865a2fb469e22491a9e01dcc64da459fc"
+    },
+    {
+      "name": "attrs-26.1.0.dist-info/licenses/LICENSE",
+      "sha256": "882115c95dfc2af1eeb6714f8ec6d5cbcabf667caff8729f42420da63f714e9f"
+    },
+    {
+      "name": "base_library.zip",
+      "sha256": "1fff3022df5f458d0e6d18fc0663df874cbd9f613d6190a6bf7a1b22773ba305"
+    },
+    {
+      "name": "certifi/cacert.pem",
+      "sha256": "50f79f98dac192b20dbf73f35c56f0b0c557ab267ff5199d1117cc1180b70785"
+    },
+    {
+      "name": "certifi/py.typed",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "charset_normalizer/cd.cpython-312-darwin.so",
+      "sha256": "2502b3e9ecb9de3fe7611d077f232dd7ef1596e1778b93d33d78f610faf63a1f"
+    },
+    {
+      "name": "charset_normalizer/md.cpython-312-darwin.so",
+      "sha256": "b17d371d8cab943b4c50ee0b21749fb21208540e351fe3d07f310ff7ef97607b"
+    },
+    {
+      "name": "click-8.5.1.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "click-8.5.1.dist-info/METADATA",
+      "sha256": "63d23e734a4c63191d956c85a399291729141377c9af847dcd2b4b450e0b81cc"
+    },
+    {
+      "name": "click-8.5.1.dist-info/RECORD",
+      "sha256": "89049fea3f534646f0f232cbd9e188f7e96e937cf80ec5b9fb420cbe04bd1725"
+    },
+    {
+      "name": "click-8.5.1.dist-info/WHEEL",
+      "sha256": "1b68144734c4b66791f27add5d425f3620775585718a03d0f9b110ba3a4d88db"
+    },
+    {
+      "name": "click-8.5.1.dist-info/licenses/LICENSE.txt",
+      "sha256": "9a8ad106a394e853bfe21f42f4e72d592819a22805d991b5f3275029292b658d"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/METADATA",
+      "sha256": "4299deb2e45b21265e384b81db09ba98cc4d37900c435e7b7cb8ba1719ad82ef"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/RECORD",
+      "sha256": "dc5f11459f3c240851210845a2df8d34ca46871ba8f8c8ef6d5b538b3778939e"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/WHEEL",
+      "sha256": "7d39b8b6f1fe8983fc49cc94c3df2ddf2d56a771bfbe0cdcade78d8151e9cc48"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/licenses/LICENSE",
+      "sha256": "3e0c7c091a948b82533ba98fd7cbb40432d6f1a9acbf85f5922d2f99a93ae6bb"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/licenses/LICENSE.APACHE",
+      "sha256": "aac73b3148f6d1d7111dbca32099f68d26c644c6813ae1e4f05f6579aa2663fe"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/licenses/LICENSE.BSD",
+      "sha256": "602c4c7482de6479dd2e9793cda275e5e63d773dacd1eca689232ab7008fb4fb"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/sboms/cryptography-rust.cyclonedx.json",
+      "sha256": "4564dcbb1fba796fdceb7bb089fed57f6fad8b417827912f99f2e9fb140253ec"
+    },
+    {
+      "name": "cryptography-51.0.0.dist-info/sboms/sbom.json",
+      "sha256": "ddaf6db955f5d557049426df604f9868742dcd062a6f4dd1f684c963e4f3b540"
+    },
+    {
+      "name": "cryptography/hazmat/bindings/_rust.abi3.so",
+      "sha256": "8da7c738dad2d866a8700f1850f7ddffdc83832bc0936a390254fb94d299a862"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/METADATA",
+      "sha256": "aa6760ed6f545704474d70733e4a63a7f1481e376973edc896a13d02a7224c7c"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/RECORD",
+      "sha256": "72513ba5122e3019288fcfa22878cd6b32fe1a734158da63b257d00e742de254"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/WHEEL",
+      "sha256": "1b68144734c4b66791f27add5d425f3620775585718a03d0f9b110ba3a4d88db"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/entry_points.txt",
+      "sha256": "6c13fb853392e5fcfdccbb42eec3e87c164094c904bc1c6eecaa92ea5e65bdce"
+    },
+    {
+      "name": "flask-3.1.3.dist-info/licenses/LICENSE.txt",
+      "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+    },
+    {
+      "name": "google/_upb/_message.abi3.so",
+      "sha256": "7ef4e99950eec00fd8932478737be45c8a42db2005b8b2dbad5113dad13d85ce"
+    },
+    {
+      "name": "grpc/_cython/_credentials/roots.pem",
+      "sha256": "9bd023da20f08bb2e5def606265e487cd08542837ea29938f1e13c07b6a6b1f4"
+    },
+    {
+      "name": "grpc/_cython/_cygrpc/private_key_signing/private_key_signer_py_wrapper.cc",
+      "sha256": "da51feaec0f22798c6503ae66de2f0b04b8eb613a85ee87005ece5fe27ce4071"
+    },
+    {
+      "name": "grpc/_cython/_cygrpc/private_key_signing/private_key_signer_py_wrapper.h",
+      "sha256": "aba047798801fd071a952d393b09bb941bb3eb95b9b1305ffba4729d3be85363"
+    },
+    {
+      "name": "grpc/_cython/cygrpc.cpython-312-darwin.so",
+      "sha256": "536d339cbae1dfe9fb106ff13c1e69b64d7ca7511a2a809f4cd808a302258f87"
+    },
+    {
+      "name": "grpc/_cython/cygrpc.pyi",
+      "sha256": "05e90cc424754f6937733208e6a782fbe83f8ff60e899bce74ec1c6137cb7814"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/METADATA",
+      "sha256": "b17f68f6127946c3b748ea5728a9b172589ede2b9cebfa353dd5f05263096c7f"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/RECORD",
+      "sha256": "aa8b27dd6ec19eaa6ff30f73e6aa37b54334e6d45088961ad9f92004abefb6f7"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/WHEEL",
+      "sha256": "2b6eb4118ce7cd7b09601406aa623c553c4476265836f0d9c16f5c061f7efcc0"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/licenses/LICENSE",
+      "sha256": "7a65a5af0cbabf1c16251c7c6b2b7cb46d16a7222e79975b9b61fcd66a2e3f28"
+    },
+    {
+      "name": "h2-4.4.1.dist-info/top_level.txt",
+      "sha256": "1e2ba5c7c2b12368c550cd5d1bbf8265e4643b78f9d0c07008b1b7e95aeafa42"
+    },
+    {
+      "name": "itsdangerous-2.2.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "itsdangerous-2.2.0.dist-info/LICENSE.txt",
+      "sha256": "63af09891b6be8ad1a4252ed43af0f4efba7fc948e228367bed7f3c5ae0b09d7"
+    },
+    {
+      "name": "itsdangerous-2.2.0.dist-info/METADATA",
+      "sha256": "d2b934fb56708a1b94e439f0255c0f5a8108e3258ec827b18a1dc9c991db9611"
+    },
+    {
+      "name": "itsdangerous-2.2.0.dist-info/RECORD",
+      "sha256": "b303bcd128d85b48cefd16f82f5c7c48a95e8dd186422c220a4c79bf176cb1aa"
+    },
+    {
+      "name": "itsdangerous-2.2.0.dist-info/WHEEL",
+      "sha256": "1196c6921ec87b83e865f450f08d19b8ff5592537f4ef719e83484e546abe33e"
+    },
+    {
+      "name": "jiter/jiter.cpython-312-darwin.so",
+      "sha256": "62eba0ea772b4fcf2305fcfabac4f0dabb8aa625eff05cbc1f86b467b54b0ca9"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/METADATA",
+      "sha256": "05b189866ca98a96da3934bf6b83687ced3ff85325273b77e16b705f6d8b26d2"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/RECORD",
+      "sha256": "c4c8d5a863291b3e81b82d5036d202f9d62547bc9644d663aa5c55411362ba73"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/WHEEL",
+      "sha256": "58b82a17209f9bf2804afe161f2632d0fde933f9bb2792fd936b2474a2e2ac2f"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/entry_points.txt",
+      "sha256": "bceeeb5f816cff1215272da99c0b4a8134b17e99e8cc0550d038c29a93319d61"
+    },
+    {
+      "name": "jsonschema-4.26.0.dist-info/licenses/COPYING",
+      "sha256": "4f92a015a13c4d1a040bef018aa13430b4f1bc73b41b16bb846c346766de7439"
+    },
+    {
+      "name": "jsonschema/benchmarks/issue232/issue.json",
+      "sha256": "79a3ce663311bb9bbc4692abb00f6e93bb9c3d94b9b64286e03fe190e4d0dc79"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/metaschema.json",
+      "sha256": "7b761b3e121f0a0ca1ea2a0b8e2cc856bcf801604b8268d71bacaa202bc0c13b"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/applicator",
+      "sha256": "6895100e99726fbb107058512bbec3ecfd4b24e8fd2facee3e505ee72b0d4c31"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/content",
+      "sha256": "9b7d4f55a4e2fdb02c430068fdffabc732addce238da3f1df2690249c3353274"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/core",
+      "sha256": "b5a2c4957f6495d0a5081f0409ebe8a14e4139acb203fc748471f8ede2af5b2c"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/format",
+      "sha256": "50ebbfe790611a849b8cc400a09c1d0e0fb6ab5c0d43a0f22201fd3625056bf4"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/meta-data",
+      "sha256": "d47e2445dd6a82271a298d83cc6c6cb8d4ae1e15e0dc56becd37a163ecf01286"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft201909/vocabularies/validation",
+      "sha256": "1e526c1d335a734805fc82cf5798c12b960ad7da2517c66cda5a1b09359c3c1c"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/metaschema.json",
+      "sha256": "41da76f5afb7ce062d248f762463a92f7ca47e4e0f905b224ba6afeef91ded0f"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/applicator",
+      "sha256": "c4a6e4147b91fef7fea6dc058cb1bf93402f7414b76578a8b16aaf1dad6aacef"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/content",
+      "sha256": "08343747764e4a5814262793cf4d652057a7913863c5950d43297e8e1fdac5b6"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/core",
+      "sha256": "c2d12a8e4dd11d336dfc83a3f663aa4c69f0b49b3beb094ffeb25b5316f4803d"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/format-annotation",
+      "sha256": "abc775adfefd89d22358170d9bf93f4ebd2349563bbbedd60f02bef7c812bcc0"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/format-assertion",
+      "sha256": "c52242b9a1bb786b26c3e82c7add428c31f9c96e575dce99e56ea5feaa6da20c"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/meta-data",
+      "sha256": "8f76d6e14f41b9b92ef933b708cdc5144c8b5268651ad11918485fb1754f1c76"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/unevaluated",
+      "sha256": "2dbfbcb73994b670b0976492adee1fffb46c21682784d2f5a4ca561f9e2d0cb4"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft202012/vocabularies/validation",
+      "sha256": "7010a31e541f32d2be721e2de348df75c9b36876a3ed304877fc0abda1d37a58"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft3/metaschema.json",
+      "sha256": "2cf75f64436fb5be374a2eaa27ab8b7e1fd651c9b46daea6c67b02fd64e2458b"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft4/metaschema.json",
+      "sha256": "e1489d0b4755f02793302591d3fcb8f07b6893a82a94f24895f8e4edf11b82e2"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft6/metaschema.json",
+      "sha256": "c29dfce9f54835c3a06c03b3c5d5ec0eda77706568f9c4df7cfbc7566a51006d"
+    },
+    {
+      "name": "jsonschema_specifications/schemas/draft7/metaschema.json",
+      "sha256": "3d5392088261606c559b603f385329c9f1ab45b5d667eb990687453b055d405e"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/METADATA",
+      "sha256": "bd54de98fede6dc3e1f3cd89b4e37c95d8842a523bdbb9e52ab40edff1837163"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/RECORD",
+      "sha256": "477f5db3c80530011f83a3f87372bdf2cb596a51477acebf160ad5c5e2e48196"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/WHEEL",
+      "sha256": "ff309ddcdd65ebd02bc724dbf2bcc4a0ff53a5b61792a44548d383e4ebb19d3b"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/entry_points.txt",
+      "sha256": "f226f273dcc7d924f52436475a54191c450fc7d9156977d5cbccf969fffa3949"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/licenses/LICENSE",
+      "sha256": "5a57cb4db85e2a2dd88c290628908add57e3451449e0a9a71fdfb38776fd759d"
+    },
+    {
+      "name": "keyring-25.7.0.dist-info/top_level.txt",
+      "sha256": "a218757647b6f3f35d48d919ea79154b020a90b2533b021f1309d72af6b7a648"
+    },
+    {
+      "name": "libXau.6.dylib",
+      "sha256": "9fddc80b387713781d10e4f970f37a6364bfdbbb9ccabc5adda62d85a91c2de2"
+    },
+    {
+      "name": "libavif.16.4.2.dylib",
+      "sha256": "f7bdf4d35ef26ed4c554bb043696bee11f19c4f931a27778c50c2e95f0aecac9"
+    },
+    {
+      "name": "libbrotlicommon.1.2.0.dylib",
+      "sha256": "868a42bfee5848b78bfbcfdfe56a0d7becb6537fe9b924aeea2c2f9d14a936fa"
+    },
+    {
+      "name": "libbrotlidec.1.2.0.dylib",
+      "sha256": "b72ee5acf3cdf06c6cab6a0cbda44ecc162f7cc8c11c51726f75c612c76029f1"
+    },
+    {
+      "name": "libfreetype.6.dylib",
+      "sha256": "08aa307318232d959c6e19432d37819abc41bcbdeee90ba122c4d324c96c90ca"
+    },
+    {
+      "name": "libharfbuzz.0.dylib",
+      "sha256": "e456a4cf42dadd9b3b4fe928cd5a5957a7ce94f36becd81868ea20b25d29f0be"
+    },
+    {
+      "name": "libjpeg.62.4.0.dylib",
+      "sha256": "69dbb980c298c62488ee2986fa852fef0245311a2e35bd54a1f1840f4a4eaa4c"
+    },
+    {
+      "name": "liblcms2.2.dylib",
+      "sha256": "3efbe43cc467b895bfa50493e07640bcd03ccd8e425e00cc1191fd4f9e6c8d71"
+    },
+    {
+      "name": "liblzma.5.dylib",
+      "sha256": "8cb3efd0e0d094084eed4fa57b491571ce194141ecd6f1a8d5161cdaa200e1b3"
+    },
+    {
+      "name": "libopenjp2.2.5.4.dylib",
+      "sha256": "def9b29c4564e5fd14c33825a1dd9c9191b319cdb9c8a7200b1c09d2ad99b678"
+    },
+    {
+      "name": "libpng16.16.dylib",
+      "sha256": "dc843957e328a8b83965df21e1568042cc344bcf04b460a52cf9ef43f8aa12db"
+    },
+    {
+      "name": "libpython3.12.dylib",
+      "sha256": "0abd524135a36d892e0d3ca6d52154251f44070f28460b0ef44be81b8e30dd93"
+    },
+    {
+      "name": "libsharpyuv.0.dylib",
+      "sha256": "fdca317ccd74b80b35253d4e1a8aec2eac744cfed4d617ad4adccb567094a0cb"
+    },
+    {
+      "name": "libtiff.6.dylib",
+      "sha256": "00838a7fa74e68e67a02a7a1e1a6e5ab960d183bdaee4bd394066ab2f638a992"
+    },
+    {
+      "name": "libwebp.7.dylib",
+      "sha256": "7656533ed35e30285c9f18845b4ef8214b1576cd258c9e59c86092604127a424"
+    },
+    {
+      "name": "libwebpdemux.2.dylib",
+      "sha256": "2876cbf5f9ee4d5f06c073461bd46a6a80fd7d6c8056ef4c106335d36f104184"
+    },
+    {
+      "name": "libwebpmux.3.dylib",
+      "sha256": "1f7f9733ace4640e2c08b0edf45a6143087cbff5d61cd8c3ad745f13495bdb7c"
+    },
+    {
+      "name": "libxcb.1.1.0.dylib",
+      "sha256": "075ca6d5aeb26c1708481c43b18876ea279904eba90016f0dc6d0dd3f7d42ea8"
+    },
+    {
+      "name": "libz.1.3.1.zlib-ng.dylib",
+      "sha256": "03cfd3b2b05104580b27ec63c86e912615b0bef8ff38300a6f8324e8ea5aa10b"
+    },
+    {
+      "name": "main",
+      "sha256": "33da0d41a4b593e9a5ca2650e645990a2d11e37c262dcf9b8da31de6383d38f6"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/METADATA",
+      "sha256": "66767d76388ece15d49d50dafb655891ef5d868715e7128e7f7d737a70b353c4"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/RECORD",
+      "sha256": "f5e0fefce6a0acf0aea17ca87522c2e697835ae9a1a2bfb40c3e6c2b78550d8f"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/WHEEL",
+      "sha256": "7156dcce88ca058d4e5118bde8900f7f0cacc719d55b67b78cb6de2362e7dbdb"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/licenses/LICENSE.txt",
+      "sha256": "489a8e1108509ed98a37bb983e11e0f7e1d31f0bd8f99a79c8448e7ff37d07ea"
+    },
+    {
+      "name": "markupsafe-3.0.4.dist-info/top_level.txt",
+      "sha256": "ab2d0f9637b9209bafb020637a32728430a310075c0cb2bfd9a81571ec7c67a5"
+    },
+    {
+      "name": "markupsafe/_speedups.cpython-312-darwin.so",
+      "sha256": "aaa700b40cd4b44d413538c346190d6f35fb884457632f4085f3c8a4e5f400ad"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/METADATA",
+      "sha256": "3880c29896149862971af57942e3e5c0ad2a909696a66b9811c62f6e47e65111"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/RECORD",
+      "sha256": "2290cd6100d24f328285feec4134274faa5bdd35661b446f38493eabf9277456"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/WHEEL",
+      "sha256": "ccec20e2307acd7da453dd7437e70c6b08e2bc3ead3bc3445af135da37b56d59"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/entry_points.txt",
+      "sha256": "8271816e8df2185d1824d5df669824020d7e090b4ac67cf1ae5039ddcf2f8980"
+    },
+    {
+      "name": "mcp-1.30.0.dist-info/licenses/LICENSE",
+      "sha256": "5e13dbbc1d120fc2a03cecde7c91424ae2d7de11b63d58ded2f4431e261ee50d"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/METADATA",
+      "sha256": "b184c8d5951f32a8b8b080ff80744e0b80523783061402446a5dcaf52dc40bff"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/RECORD",
+      "sha256": "ab692c11ba60143c6ca4496c8faac12b9bb7d3f08641a1ee88e0173cf884c312"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/WHEEL",
+      "sha256": "26726246f91715a154e07973ca8a82029674ee3cba86914a77f2e47c1a566739"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/entry_points.txt",
+      "sha256": "ec26fade0c8bdac211a6c1dd003a65eb16885b925395423e93fcaa115af4052c"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+      "sha256": "853f260937a63b0db91c5c9ea99a5c3bbe82e88834ada124a7415502403d1600"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/include/numpy/libdivide/LICENSE.txt",
+      "sha256": "fbc539f47d0cf83bc61378080fb873d5c14630126cacbfe754035c3926daa5ec"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/src/common/pythoncapi-compat/COPYING",
+      "sha256": "3f2c1ffa76383a55ae0aac01c9737cd70050dff63e1f026694fbe9d662573c98"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/src/highway/LICENSE",
+      "sha256": "e340270d4f64384569a91d546acb5b094d69ce47f0c015db77abb74dc6f815af"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/src/multiarray/dragon4_LICENSE.txt",
+      "sha256": "f7b14309e5f54e5022b26448eefd419988ada2aec01d3c1162d84a0ea8f21f2c"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/src/npysort/x86-simd-sort/LICENSE.md",
+      "sha256": "211e7d737d6179a08f791ebb0a99897ce7cd2457410c542876d125576edfe910"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/_core/src/umath/svml/LICENSE",
+      "sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/fft/pocketfft/LICENSE.md",
+      "sha256": "a85ca13fdf90160b64a0698215868c13b74d835ad0a4e2ba44713b8c5058a056"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/linalg/lapack_lite/LICENSE.txt",
+      "sha256": "a14cc25e10d40a3aa705b7de2fb764a6535d8ee9b2db4e1724900585457dfd55"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/ma/LICENSE",
+      "sha256": "05f3b88351988ecfad10abe92c0c50e5875c6452d5009a0084cc291551ffcca6"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/LICENSE.md",
+      "sha256": "103166b62b80443afb9eb3488e052ea06be0cff566b908f199e561fde49af19f"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/distributions/LICENSE.md",
+      "sha256": "469778be8f33d54e1bcaab28c281cc472916d2d273f835e55bc487d30503face"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/mt19937/LICENSE.md",
+      "sha256": "0e111337b25494a773106695f0e799f642b8567aaacca4f116a74a8177179156"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/pcg64/LICENSE.md",
+      "sha256": "e7d4f4fb20358f314210a892ae17351e04993813646f697ec387385ca2a36918"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/philox/LICENSE.md",
+      "sha256": "6f5828a57223d4cc7f8ea505a2623e7b978b242752c1515e355f46ba2cec1800"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/sfc64/LICENSE.md",
+      "sha256": "9d4098846018319cd68e228ee6220361787f73bccbf00237a85e4fc9621b998f"
+    },
+    {
+      "name": "numpy-2.5.5.dist-info/licenses/numpy/random/src/splitmix64/LICENSE.md",
+      "sha256": "268b0ca06759d31ea3ca68dd35f20e877916e927b1c2a835e4592a3c4354b1f9"
+    },
+    {
+      "name": "numpy/_core/_multiarray_tests.cpython-312-darwin.so",
+      "sha256": "d14c7c5dda3ac0eef8486c22f6f03c53ea704a3356979a989e5ac240c616d4b6"
+    },
+    {
+      "name": "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+      "sha256": "68f2ace43be48ec73a247b1de3ebec7db8d0e861f9015494c815509b4c3e6ca4"
+    },
+    {
+      "name": "numpy/fft/_pocketfft_umath.cpython-312-darwin.so",
+      "sha256": "a115dffa34008042a9edb0734987329c5ec924acbf526241fddb0f7c6e9d8f2b"
+    },
+    {
+      "name": "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+      "sha256": "d1e40357ef24c079d00291e1de6b226c951be707c9e7acdd612ffd55a3f3d640"
+    },
+    {
+      "name": "numpy/random/_bounded_integers.cpython-312-darwin.so",
+      "sha256": "6652f7a935a50e89f38f8961f05b33b3865bf6376997e682c50d674f77641d25"
+    },
+    {
+      "name": "numpy/random/_common.cpython-312-darwin.so",
+      "sha256": "b595aa99aecc7f6ed974ded377da08abfdbce6f84a3ccfd141f2a75f39178dd3"
+    },
+    {
+      "name": "numpy/random/_generator.cpython-312-darwin.so",
+      "sha256": "1f85e3b31602b96628d4923b2508dd137c83245e119eba61fa791e7274d48d7e"
+    },
+    {
+      "name": "numpy/random/_mt19937.cpython-312-darwin.so",
+      "sha256": "fab192e15e0104e62366840c709d55d06214713f0be38e5cffb31366edb5a0bf"
+    },
+    {
+      "name": "numpy/random/_pcg64.cpython-312-darwin.so",
+      "sha256": "4ab78f9d56720f07fa563b7c32a3a8fa9fbe7e192da719cdf48a153b65d7d758"
+    },
+    {
+      "name": "numpy/random/_philox.cpython-312-darwin.so",
+      "sha256": "95d3c74c9e8e761d9a481077c14b912d812ca5b1c78f4a796856414a6fefa3a9"
+    },
+    {
+      "name": "numpy/random/_sfc64.cpython-312-darwin.so",
+      "sha256": "d40efa7aaf8b69aa63af150ff899e68c33686745eec2289d6c48e5cdf54280b6"
+    },
+    {
+      "name": "numpy/random/bit_generator.cpython-312-darwin.so",
+      "sha256": "4e8bfd48454bc11bda49252fc4758f01790ede7ee0c4abce25115e54e8619808"
+    },
+    {
+      "name": "numpy/random/mtrand.cpython-312-darwin.so",
+      "sha256": "11f466d472994fd72723d49f0e20795e5868f6f27b30da8ecaa3cd7d469d4b87"
+    },
+    {
+      "name": "objc/_objc.cpython-312-darwin.so",
+      "sha256": "c28ea0f08cf6cb139f67c1e43effdc3637075c989362b51e167f54f3c0ca375b"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/METADATA",
+      "sha256": "20ac8237e37f1d6e7e75500cd663015177ba80c1a1a595ff6bae18a539ff8a2c"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/RECORD",
+      "sha256": "4eb951be61357173a4987e96c81cd6b88cfbbd0926dc3941112abef062078d88"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/WHEEL",
+      "sha256": "61532836a2b3111b7ec23519c09df7c41180c27165fb872a6d8913b566b88ad1"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/licenses/LICENSE",
+      "sha256": "d6b65e6c213a5d0b577911d34d6e5949b9f59d76c238c5071a2f3fc16cfb2606"
+    },
+    {
+      "name": "pluggy-1.7.0.dist-info/top_level.txt",
+      "sha256": "c4a4824616a2faff4c724bccb96a8dcf5e9cd6d6ec98e820a0c4b04e07296071"
+    },
+    {
+      "name": "pydantic-2.14.4.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "pydantic-2.14.4.dist-info/METADATA",
+      "sha256": "8f5e54d1880bfcdd9a002ae23f584484f73347b8e67b9c0697fd2a450dc2baae"
+    },
+    {
+      "name": "pydantic-2.14.4.dist-info/RECORD",
+      "sha256": "30a6747d671223dbf63ddeaa2770cb3c318589f42fb2b9c6abb5c2b8f5782802"
+    },
+    {
+      "name": "pydantic-2.14.4.dist-info/WHEEL",
+      "sha256": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c"
+    },
+    {
+      "name": "pydantic-2.14.4.dist-info/licenses/LICENSE",
+      "sha256": "a9e186f3ca16b5eef84318e7a701721351a00cb7b8ae3a4394b67b49e3529ef3"
+    },
+    {
+      "name": "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+      "sha256": "de1ebd2a8267f52189afa7a2165a4a5a543c5a0ef843d8526c95f3585350074d"
+    },
+    {
+      "name": "pyi_rth_cryptography_openssl",
+      "sha256": "79b05b8269e38473951b90d45d6906aea7bc44aa9ffdac779ebcad0b68c6d2a6"
+    },
+    {
+      "name": "pyi_rth_inspect",
+      "sha256": "5f56c6eaf9cd09a37b90f6931164e1f819d081df0d015dc57c8fb20525ab2c65"
+    },
+    {
+      "name": "pyi_rth_multiprocessing",
+      "sha256": "be7d8b8cfd51c337238f28e6c551a81457e78d5785087c3680bf6f5a8cfd243e"
+    },
+    {
+      "name": "pyi_rth_pkgutil",
+      "sha256": "fdfd974f0e7532297885929ee61fe613cfe7aa7955688ad53892400f7dff7c28"
+    },
+    {
+      "name": "pyi_rth_setuptools",
+      "sha256": "4db87e787266e2cf28a122ea82239667351906e9cf7cbff4d7a09e00c608cefb"
+    },
+    {
+      "name": "pyiboot01_bootstrap",
+      "sha256": "826253c451cbd93c615c362fff930609003ef9df7e66c6457b2ec67fdd37384b"
+    },
+    {
+      "name": "pyimod01_archive",
+      "sha256": "11051ee22b9ee80417edafb0bc633a276fe9e3cf96dc163919d40a2b8817d829"
+    },
+    {
+      "name": "pyimod02_importers",
+      "sha256": "4f9541c100c1435b6c1b85cf8752a7d68b44056b4a117ca805ff66babf59be01"
+    },
+    {
+      "name": "pyimod03_ctypes",
+      "sha256": "af3124fe4edf2b0df6261ef21047333a25be613f87ccd3ca258a934e1f5d3821"
+    },
+    {
+      "name": "python3.12/lib-dynload/_dbm.cpython-312-darwin.so",
+      "sha256": "57ccf39036c5a20c6319ef88f2f1b650db805b93760f4a66cd190ecf398297d3"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/LICENSE",
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/METADATA",
+      "sha256": "758e8d2f1bc53b1231572d96d5ed9dcd06c4a60f6886233ab3620b159172908d"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/RECORD",
+      "sha256": "d3e5a6e544d3c73bf0aa03671822d82be5355d98ca24ddbf8b84bfb3ad333a12"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "qdrant_client-1.14.3.dist-info/WHEEL",
+      "sha256": "6f82bf85e95ffa3950a170411137f09dfe01d38602ebb2ce7afd23a387d7e66f"
+    },
+    {
+      "name": "resources/mcp_toolkit_registry.json",
+      "sha256": "811954a574a2a96bb9fbb4524fb6da1365d9430b46fbf713aa9f0f5a93366c70"
+    },
+    {
+      "name": "rpds/rpds.cpython-312-darwin.so",
+      "sha256": "70dab7fd6e571b4b16ac84386648244c5162966a514c86a0de1dca010dd3c5c8"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/INSTALLER",
+      "sha256": "e6184ce10e266134fdcfa401e8f1a95005bcd4f18d16b62b757323e2833fe9a9"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/METADATA",
+      "sha256": "a3e38b9ee4326289d4864704f30e299ee769e2309ce9f4a75f0de1a50ad0a356"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/RECORD",
+      "sha256": "52a6b8ee0de15cf7fd99625f43b97cd2e3942ac86f16054ea90de48e66f29355"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/WHEEL",
+      "sha256": "ff309ddcdd65ebd02bc724dbf2bcc4a0ff53a5b61792a44548d383e4ebb19d3b"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/licenses/LICENSE",
+      "sha256": "458502e12d97bbf64438606a20044aa85eb05fb0a8a807bb35dbec253fd1fc04"
+    },
+    {
+      "name": "setuptools/_vendor/importlib_metadata-8.7.1.dist-info/top_level.txt",
+      "sha256": "08eddf0fdcb29403625e4acca38a872d5fe6a972f6b02e4914a82dd725804fe0"
+    },
+    {
+      "name": "setuptools/_vendor/jaraco/text/Lorem ipsum.txt",
+      "sha256": "37fedcffbf73c4eb9f058f47677cb33203a436ff9390e4d38a8e01c9dad28e0b"
+    },
+    {
+      "name": "struct",
+      "sha256": "3c0a9560a87d9cbe2f3c39b2fea9f562edaae838533c6c93e5ff0a32d3db49f6"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/METADATA",
+      "sha256": "a5da70b966afea3a759716041bad7187f2ece02c22348cf9e7c0a512bbf15f57"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/RECORD",
+      "sha256": "664facb072b52771a21e472b90131e41dae5b1dd28891817ce88869cb1257323"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/WHEEL",
+      "sha256": "61532836a2b3111b7ec23519c09df7c41180c27165fb872a6d8913b566b88ad1"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/entry_points.txt",
+      "sha256": "45e2421fb522dd9ca1e8cd7a1383a1b19d6853b5ad31709f6eda3206118edbd6"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/licenses/LICENCE",
+      "sha256": "fcff87c3a47ce8028a8512aa182d4fcf0ad1c90544ee75cf9b343684cac194de"
+    },
+    {
+      "name": "tqdm-4.70.1.dist-info/top_level.txt",
+      "sha256": "34b89424d7e673d02dd79b3b254462c2fa8c123522f46e4f30646b98c6333523"
+    },
+    {
+      "name": "unchain/memory/toolkit/README.md",
+      "sha256": "c4a8014afc719c070c33cddb6238cf957486d2df95f1a1a7706ca3e25abf32d7"
+    },
+    {
+      "name": "unchain/runtime/resources/model_capabilities.json",
+      "sha256": "0f3d71ce750f61c591b880c1f704051f0ba15b9cd28283b297ad8f381be15cda"
+    },
+    {
+      "name": "unchain/runtime/resources/model_default_payloads.json",
+      "sha256": "d9a9e72165f6687f4cc6e18cffd65200bc4af92b7ab65efc9b771728663aeb7c"
+    },
+    {
+      "name": "unchain/toolkits/builtin/agent_reach/README.md",
+      "sha256": "d797947dc9734464be760953cb57db19a04465fdb42fde592e7655354a099a5d"
+    },
+    {
+      "name": "unchain/toolkits/builtin/agent_reach/toolkit.toml",
+      "sha256": "76600f04f9b0ff90bc0a2e1b710eec9f098da78f72f4c09338ac76c9d25aad1f"
+    },
+    {
+      "name": "unchain/toolkits/builtin/core/README.md",
+      "sha256": "a5b72d46023562df35cf8e299b066309bbdfe40f81a8e707ab6101f0631885df"
+    },
+    {
+      "name": "unchain/toolkits/builtin/core/icon.svg",
+      "sha256": "89675467b5a52d4ad8379884bb37e55233393cd005a7fd5923328f06aff0c175"
+    },
+    {
+      "name": "unchain/toolkits/builtin/core/toolkit.toml",
+      "sha256": "072b306ae407b4fdaaa3aa2c64e5526eed56a817ffb8fa770daff803e6fe27b6"
+    },
+    {
+      "name": "unchain/toolkits/builtin/plan/README.md",
+      "sha256": "e2f72828d0db36ac9c539f7bfb12da25c6335ae4f4890fc70fd65289f828b826"
+    },
+    {
+      "name": "unchain/toolkits/builtin/plan/icon.svg",
+      "sha256": "46803bac81170b17849b0bcbaff5974170e9ed9894bd8f622a0df94cf6076ee7"
+    },
+    {
+      "name": "unchain/toolkits/builtin/plan/toolkit.toml",
+      "sha256": "db633f92a1e3c3d38ea77a94c752ea76cf178b568177c1c6a64ccf3e75392bb7"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/METADATA",
+      "sha256": "6bc4c4955dba270fb5116b5ec48bf5e5485f71bc70ba11120482ab476c03ae27"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/RECORD",
+      "sha256": "0417d089915de13b87f595d4ed7724dfd9d6f7ba2d5f622a5ae26c7ddd1d8175"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/WHEEL",
+      "sha256": "65d47419e480660d7ba329a734f3f7358ce8eba23b2db4806ef595c5328959fe"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/entry_points.txt",
+      "sha256": "0e7867e1d9b912c23864c02c1e574617a0b005766b1979d1edc9cadbe5d1ef36"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/licenses/LICENSE",
+      "sha256": "3d6a0c050d8bec52fabad502e45fb25bd02bcadbd70dea34d447b6a0ff4e6da8"
+    },
+    {
+      "name": "websockets-16.1.1.dist-info/top_level.txt",
+      "sha256": "08ca5d2a49712acbd980283296dc5458e1e26d95d9d6e60856971af71b10f079"
+    },
+    {
+      "name": "websockets/speedups.cpython-312-darwin.so",
+      "sha256": "4279be40081a0a26247e21f7fc6d5561398462b287e05729d3ecac284d11d5ec"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/INSTALLER",
+      "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/METADATA",
+      "sha256": "9f04352e946ecb0883fbf379994c1cacf6720a124acdd7fd59029a889f4eebba"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/RECORD",
+      "sha256": "a5993ff3274547ef46d426bc480cc9781a2c2f6f8c28da6e15ca829aa1421727"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/REQUESTED",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/WHEEL",
+      "sha256": "96a37c8d7b7f425a05386731f644adbd66ebca17c45e8236176cfe614466df9d"
+    },
+    {
+      "name": "werkzeug-3.1.9.dist-info/licenses/LICENSE.txt",
+      "sha256": "3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b"
+    }
+  ]
+}

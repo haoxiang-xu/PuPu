@@ -1,0 +1,22 @@
+[
+  "node",
+  "node_modules/react-scripts/bin/react-scripts.js",
+  "test",
+  "--watchAll=false",
+  "--runInBand",
+  "--silent",
+  "--runTestsByPath",
+  "src/BUILTIN_COMPONENTs/mini_react/use_translation.test.js",
+  "src/COMPONENTs/agents/pages/recipes_page/detail_panel/detail_panel.test.js",
+  "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_cli_entry.test.js",
+  "src/COMPONENTs/agents/pages/recipes_page/test_run/builder_test_panel.test.js",
+  "src/COMPONENTs/agents/pages/recipes_page/test_run/test_status.test.js",
+  "src/COMPONENTs/agents/pages/recipes_page/use_skeleton_resource_cli_harness.test.js",
+  "src/COMPONENTs/agents/pages/skeleton_resource_page_cli_harness.test.js",
+  "src/COMPONENTs/chat-input/utils/build_model_options.test.js",
+  "src/COMPONENTs/model-providers/model_providers_modal.test.js",
+  "src/PAGEs/chat/chat.test.js",
+  "src/PAGEs/chat/utils/cli_activity_projection.test.js",
+  "src/SERVICEs/api.managedAuthoring.test.js",
+  "src/SERVICEs/cli_providers.test.js"
+]
