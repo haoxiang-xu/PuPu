@@ -1,0 +1,10 @@
+{
+  "main_pid": 83781,
+  "no_inflight": true,
+  "owned_main_and_children_stopped": true,
+  "qa_data_removed": true,
+  "original_rc9_pid": 46166,
+  "original_rc9_running": true,
+  "no_login_or_vendor_messages": true,
+  "extra_owned_children_terminated": []
+}

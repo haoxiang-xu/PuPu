@@ -167,9 +167,9 @@ test.each(['codex','claude'])('official %s command is fixed and bound to actual 
 });
 
 test('a substituted sidecar cannot satisfy a Builder operation',async()=>{
-  for (const header of ['x-pupu-pid','x-pupu-runtime']) {
-    const client=builderToolClient({ baseUrl:'http://127.0.0.1:9876',authToken:'a',pid:4321,protocol,
-      fetchImpl: async()=>({ok:true,headers:{get:key=>key===header?'wrong':key==='x-pupu-pid'?'4321':protocol}}) });
+  for (const header of ['x-pupu-pid','x-pupu-runtime','x-pupu-cli-tools-auth-version']) {
+    const client=builderToolClient({ baseUrl:'http://127.0.0.1:9876',authToken:'a',toolAuthority:'c'.repeat(64),pid:4321,protocol,
+      fetchImpl: async()=>({ok:true,headers:{get:key=>key===header?'wrong':key==='x-pupu-pid'?'4321':key==='x-pupu-cli-tools-auth-version'?'1':protocol}}) });
     await expect(client('poll',{})).rejects.toThrow();
   }
 });
@@ -278,7 +278,7 @@ describe('packaged Builder sidecar process binding', () => {
   const root = '/private/tmp/_MEI8Kd9';
   function fixture() {
     const child = { spawnfile:binary, pid:400, killed:false, exitCode:null, signalCode:null };
-    const options = { child, baseUrl:'http://127.0.0.1:8765', authToken:'test-private', protocol };
+    const options = { child, baseUrl:'http://127.0.0.1:8765', authToken:'test-private', toolAuthority:'c'.repeat(64), protocol };
     const info = { schema:'openbox.features.provenance.v1', pid:401, runtime_manifest_digest:protocol,
       tools_file:root + '/route_openbox_tools.py', unchain_file:root + '/unchain/__init__.py',
       runtime_protocol_file:root + '/unchain/runtime/runtime_protocol.py' };
@@ -291,10 +291,12 @@ describe('packaged Builder sidecar process binding', () => {
       expect(init.redirect).toBe('error');
       expect(init.headers['x-unchain-auth']).toBe('test-private');
       if (init.method === 'GET') {
+        expect(init.headers['x-pupu-cli-tools-auth']).toBeUndefined();
         expect(url).toBe(options.baseUrl + '/api/openbox/features/provenance/v1');
         return response(info);
       }
-      return response({}, { 'x-pupu-pid':String(info.pid), 'x-pupu-runtime':protocol });
+      expect(init.headers['x-pupu-cli-tools-auth']).toBe('c'.repeat(64));
+      return response({}, { 'x-pupu-pid':String(info.pid), 'x-pupu-runtime':protocol, 'x-pupu-cli-tools-auth-version':'1' });
     });
     const invoke = createPackagedBuilderTools({ resourcesPath, execute, fetchImpl });
     return { child, options, info, execute, fetchImpl, invoke };
@@ -312,6 +314,7 @@ describe('packaged Builder sidecar process binding', () => {
     const calls = fetchImpl.mock.calls.length;
     await expect(invoke({ ...options, child:{ ...child } },'respond',{})).rejects.toThrow();
     await expect(invoke({ ...options, authToken:'new' },'call',{})).rejects.toThrow();
+    await expect(invoke({ ...options, toolAuthority:'d'.repeat(64) },'call',{})).rejects.toThrow();
     child.killed = true;
     await expect(invoke(options,'close',{})).rejects.toThrow();
     expect(fetchImpl).toHaveBeenCalledTimes(calls);
@@ -346,3 +349,22 @@ test('the upstream Node bytes cannot change during staging', async () => {
    for(const op of ['login','install','uninstall']) await expect(r.service.manage({op,engine:'codex'})).rejects.toMatchObject({code:'builder_cli_busy'});
    expect(r.terminal.login).not.toHaveBeenCalled();expect(r.install).not.toHaveBeenCalled();expect(r.uninstall).not.toHaveBeenCalled();await r.service.close();
  });
+
+test('admission replacement during signature verification is rejected', async () => {
+  const {pack,verifyNode}=packageFixture(); await pack();
+  const file=path.join(resourcesPath,'openbox-acp','builder-admission.json');
+  const verifier=jest.fn(async (_file,_team,application)=>{
+    if(application) { const bytes=fs.readFileSync(file); fs.renameSync(file,file+'.old'); fs.writeFileSync(file,bytes,{mode:0o600}); fs.unlinkSync(file+'.old'); }
+  });
+  await expect(readBuilderRelease(opts(),verifier,verifyNode)).rejects.toThrow();
+});
+
+test.each(['symlink','hardlink','fifo'])('admission rejects %s before reading', async kind => {
+  const {pack,verifyNode}=packageFixture(); await pack();
+  const file=path.join(resourcesPath,'openbox-acp','builder-admission.json');
+  const source=path.join(profile,'source.json'); fs.copyFileSync(file,source); fs.unlinkSync(file);
+  if(kind==='symlink') fs.symlinkSync(source,file);
+  if(kind==='hardlink') fs.linkSync(source,file);
+  if(kind==='fifo') require('node:child_process').execFileSync('/usr/bin/mkfifo',[file]);
+  await expect(readBuilderRelease(opts(),jest.fn(),verifyNode)).rejects.toThrow();
+});

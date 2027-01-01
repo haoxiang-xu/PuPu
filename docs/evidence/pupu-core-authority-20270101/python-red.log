@@ -1,0 +1,121 @@
+.........FFF                                                             [100%]
+=================================== FAILURES ===================================
+_______________________ test_scope_and_separate_qa_lane ________________________
+
+client = <FlaskClient <Flask 'test_builder_cli_tools'>>
+tmp_path = PosixPath('${SYSTEM_TEMP}/pytest-of-red/pytest-2/test_scope_and_separate_qa_lan0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a553d10>
+
+    def test_scope_and_separate_qa_lane(client, tmp_path, monkeypatch):
+        monkeypatch.delenv('PUPU_OPENBOX_TOOLS_BRIDGE_QA', raising=False)
+        payload = prepare(tmp_path)
+        response = client.post(URL+'prepare', json=payload, headers=HEADERS)
+        assert response.status_code == 200
+        reply = response.get_json()
+        assert set(reply) == {'binding_id','descriptor_digest','tools','unsupported'}
+        assert {tool['name'] for tool in reply['tools']} == {'read','write','edit','glob','grep'}
+        assert response.headers['x-pupu-pid'] == str(os.getpid())
+        body = dict(operation_id=payload['operation_id'], binding_id=reply['binding_id'])
+        assert client.post(URL+'close', json={**body, 'operation_id': 'b'*32}, headers=HEADERS).status_code == 400
+        monkeypatch.setenv('PUPU_OPENBOX_TOOLS_BRIDGE_QA','1')
+>       assert client.post('/api/openbox/tools/v1/close', json=body, headers=HEADERS).status_code == 400
+E       AssertionError: assert 500 == 400
+E        +  where 500 = <WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]>.status_code
+E        +    where <WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]> = post('/api/openbox/tools/v1/close', json={'binding_id': 'd8149610b48c6d0d616a3022b4aabf9e50352c4fccda67b2', 'operation_id': '22222222222222222222222222222222'}, headers={'x-pupu-cli-tools-auth': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'x-pupu-runtime': 'sha25...532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd', 'x-unchain-auth': '111111111111111111111111111111111111111111111111'})
+E        +      where post = <FlaskClient <Flask 'test_builder_cli_tools'>>.post
+
+unchain_runtime/server/tests/test_builder_cli_tools.py:66: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    test_builder_cli_tools:app.py:875 Exception on /api/openbox/tools/v1/close [POST]
+Traceback (most recent call last):
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/app.py", line 1511, in wsgi_app
+    response = self.full_dispatch_request()
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/app.py", line 919, in full_dispatch_request
+    rv = self.handle_user_exception(e)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/app.py", line 917, in full_dispatch_request
+    rv = self.dispatch_request()
+         ^^^^^^^^^^^^^^^^^^^^^^^
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/app.py", line 902, in dispatch_request
+    return self.ensure_sync(self.view_functions[rule.endpoint])(**view_args)  # type: ignore[no-any-return]
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${PUPU_WORKTREE}/unchain_runtime/server/route_openbox_tools.py", line 330, in openbox_tools_route
+    import routes
+  File "${PUPU_WORKTREE}/unchain_runtime/server/routes.py", line 3, in <module>
+    from route_auth import _is_authorized, _json_error
+  File "${PUPU_WORKTREE}/unchain_runtime/server/route_auth.py", line 51, in <module>
+    @api_blueprint.before_request
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/sansio/scaffold.py", line 46, in wrapper_func
+    self._check_setup_finished(f_name)
+  File "${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/flask/sansio/blueprints.py", line 215, in _check_setup_finished
+    raise AssertionError(
+AssertionError: The setup method 'before_request' can no longer be called on the blueprint 'unchain_api'. It has already been registered at least once, any changes will not be applied consistently.
+Make sure all imports, decorators, functions, etc. needed to set up the blueprint are done before registering it.
+_______ test_shared_bearer_cannot_authorize_builder_or_production_tools ________
+
+client = <FlaskClient <Flask 'test_builder_cli_tools'>>
+tmp_path = PosixPath('${SYSTEM_TEMP}/pytest-of-red/pytest-2/test_shared_bearer_cannot_auth0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a551760>
+
+    def test_shared_bearer_cannot_authorize_builder_or_production_tools(client, tmp_path, monkeypatch):
+>       import routes
+
+unchain_runtime/server/tests/test_builder_cli_tools.py:76:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+unchain_runtime/server/routes.py:3: in <module>
+    from route_auth import _is_authorized, _json_error
+unchain_runtime/server/route_auth.py:51: in <module>
+    @api_blueprint.before_request
+     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../../artifacts/pupu-548-worker-20261206/runtime-inputs/build-venv/lib/python3.12/site-packages/flask/sansio/scaffold.py:46: in wrapper_func
+    self._check_setup_finished(f_name)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <Blueprint 'unchain_api'>, f_name = 'before_request'
+
+    def _check_setup_finished(self, f_name: str) -> None:
+        if self._got_registered_once:
+>           raise AssertionError(
+                f"The setup method '{f_name}' can no longer be called on the blueprint"
+                f" '{self.name}'. It has already been registered at least once, any"
+                " changes will not be applied consistently.\n"
+                "Make sure all imports, decorators, functions, etc. needed to set up"
+                " the blueprint are done before registering it."
+            )
+E           AssertionError: The setup method 'before_request' can no longer be called on the blueprint 'unchain_api'. It has already been registered at least once, any changes will not be applied consistently.
+E           Make sure all imports, decorators, functions, etc. needed to set up the blueprint are done before registering it.
+
+../../../artifacts/pupu-548-worker-20261206/runtime-inputs/build-venv/lib/python3.12/site-packages/flask/sansio/blueprints.py:215: AssertionError
+_________ test_authority_rejects_stale_generation_for_existing_binding _________
+
+client = <FlaskClient <Flask 'test_builder_cli_tools'>>
+tmp_path = PosixPath('${SYSTEM_TEMP}/pytest-of-red/pytest-2/test_authority_rejects_stale_g0')
+
+    def test_authority_rejects_stale_generation_for_existing_binding(client, tmp_path):
+        body = prepare(tmp_path)
+        response = client.post(URL+'prepare', json=body, headers=HEADERS)
+        assert response.status_code == 200
+        binding = response.get_json()['binding_id']
+        payload = {'binding_id':binding, 'operation_id':body['operation_id']}
+        client.application.config['PUPU_CLI_TOOLS_AUTH'] = 'b'*64
+        for action in ('call','respond','poll','close'):
+>           assert client.post(URL+action, json=payload, headers=HEADERS).status_code == 401
+E           AssertionError: assert 400 == 401
+E            +  where 400 = <WrapperTestResponse streamed [400 BAD REQUEST]>.status_code
+E            +    where <WrapperTestResponse streamed [400 BAD REQUEST]> = post(('/api/builder/cli-tools/v1/' + 'call'), json={'binding_id': '5c988eb9a26b011bcc00215a5b02d1763729a2a9469a4887', 'operation_id': '22222222222222222222222222222222'}, headers={'x-pupu-cli-tools-auth': 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'x-pupu-runtime': 'sha25...532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd', 'x-unchain-auth': '111111111111111111111111111111111111111111111111'})
+E            +      where post = <FlaskClient <Flask 'test_builder_cli_tools'>>.post
+
+unchain_runtime/server/tests/test_builder_cli_tools.py:96: AssertionError
+=============================== warnings summary ===============================
+../../../artifacts/pupu-548-worker-20261206/runtime-inputs/build-venv/lib/python3.12/site-packages/_pytest/config/__init__.py:1303
+  ${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/_pytest/config/__init__.py:1303: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; anyio
+    self._mark_plugins_for_rewrite(hook, disable_autoload)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED unchain_runtime/server/tests/test_builder_cli_tools.py::test_scope_and_separate_qa_lane
+FAILED unchain_runtime/server/tests/test_builder_cli_tools.py::test_shared_bearer_cannot_authorize_builder_or_production_tools
+FAILED unchain_runtime/server/tests/test_builder_cli_tools.py::test_authority_rejects_stale_generation_for_existing_binding
+3 failed, 9 passed, 1 warning in 0.19s

@@ -1,0 +1,46 @@
+{
+  "tree": "0b15305f206dd9c3a4253ae3157f4865e475a0bb",
+  "files": 20,
+  "partitions": [
+    {
+      "paths": [
+        "docs/implementation/pupu-mcp.md",
+        "electron/main/services/openbox/builder_composition.js",
+        "electron/main/services/openbox/builder_release.js",
+        "electron/main/services/openbox/cli_builder_run_ledger.js",
+        "electron/main/services/openbox/official_terminal.js",
+        "electron/main/services/unchain/service.js",
+        "electron/tests/main/cli_builder_release.test.cjs",
+        "electron/tests/main/cli_builder_release.test.js",
+        "electron/tests/main/cli_login_feedback.test.cjs",
+        "electron/tests/main/cli_login_feedback.test.js",
+        "electron/tests/main/memory_vault_unchain_bridge.test.cjs",
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs"
+      ],
+      "summary": [
+        "Changes: 12 files, 74 symbols",
+        "Affected processes: 175",
+        "Risk level: critical"
+      ],
+      "evidence": "${AUTHORITY_EVIDENCE}/graph-part-0.txt"
+    },
+    {
+      "paths": [
+        "electron/tests/main/openbox_cli_builder_run_ledger.test.js",
+        "unchain_runtime/server/cli_product_admission.py",
+        "unchain_runtime/server/cli_tool_authority.py",
+        "unchain_runtime/server/main.py",
+        "unchain_runtime/server/route_openbox_tools.py",
+        "unchain_runtime/server/tests/test_builder_cli_tools.py",
+        "unchain_runtime/server/tests/test_cli_product_admission.py",
+        "unchain_runtime/server/tests/test_cli_tool_authority.py"
+      ],
+      "summary": [
+        "Changes: 8 files, 19 symbols",
+        "Affected processes: 0",
+        "Risk level: low"
+      ],
+      "evidence": "${AUTHORITY_EVIDENCE}/graph-part-1.txt"
+    }
+  ]
+}

@@ -1,0 +1,801 @@
+{
+  "tree": "0b15305f206dd9c3a4253ae3157f4865e475a0bb",
+  "source": [
+    {
+      "file": "electron/main/index.js",
+      "sha256": "115e3478fa9486f5bb510cb645a3e951ab7a42f7bd0bd2946af6714fea758efa"
+    },
+    {
+      "file": "electron/main/ipc/register_handlers.js",
+      "sha256": "4bca91d40644253e24f6c18998a987a5b195b4d7002d0c8da13776c466204de1"
+    },
+    {
+      "file": "electron/main/services/boot_readiness/service.js",
+      "sha256": "23e89f71cb2e7681e76f05e314da2d265524633d6a61d5770ea9245e25280e5c"
+    },
+    {
+      "file": "electron/main/services/chat_storage/db.js",
+      "sha256": "6f33e8f96d26db1d07072eabbf22657cb1421701c511f593f32586d24235fa67"
+    },
+    {
+      "file": "electron/main/services/chat_storage/deletion_outbox.js",
+      "sha256": "311b8a5efabad8de87af49398b932f68d82481ea745606c512e88ae7635c353c"
+    },
+    {
+      "file": "electron/main/services/chat_storage/register_handlers.js",
+      "sha256": "609ad36e383eafd6e6dc66d4ac16cc4a7abcdf1ee361d768d8ae22d1bdff159a"
+    },
+    {
+      "file": "electron/main/services/chat_storage/service.js",
+      "sha256": "68b82746e4133fa9e42abb5497370c6a6f20c11392680bafa58c6473cdb93013"
+    },
+    {
+      "file": "electron/main/services/goose_dev/bindings.js",
+      "sha256": "da5c8b3d1063192894c15c86d67620d52deaf104381ecc556e672a09e70ab361"
+    },
+    {
+      "file": "electron/main/services/goose_dev/config.js",
+      "sha256": "c3364debcd70da39748bcf04cea00653f319a9f153ff3e9e11c0c31e91a8b005"
+    },
+    {
+      "file": "electron/main/services/goose_dev/host_process.js",
+      "sha256": "5b64ae86b53293268afcccd63ff6d2dc9d89e757303567611cc470ec0315cb12"
+    },
+    {
+      "file": "electron/main/services/goose_dev/private_files.js",
+      "sha256": "2b1a6eaca0152d470f849bdcc01997ba3959b9049c87e6236a60e8581e3dedfc"
+    },
+    {
+      "file": "electron/main/services/goose_dev/redact.js",
+      "sha256": "f636b253ee6d7ed1ca25b161f6f7aac5b0457c51f237d2b849988b28362a7c35"
+    },
+    {
+      "file": "electron/main/services/goose_dev/register_handlers.js",
+      "sha256": "949368f17d63e9e3cb0f74fd0134d734ff1687cf3d9e229235e85602bb0048cc"
+    },
+    {
+      "file": "electron/main/services/goose_dev/service.js",
+      "sha256": "571dd1cea3b16c6831bd36e5dbb3fa41b7f55632078b78e0155971ca47b7f9d5"
+    },
+    {
+      "file": "electron/main/services/goose_dev/validate.js",
+      "sha256": "b45646ea00411db3a37a2e08391a1e3c1f42c745afbc6e56e93c4b9f245b3667"
+    },
+    {
+      "file": "electron/main/services/memory_vault/openbox_vault_mcp_lease.js",
+      "sha256": "fcc48ca09c8540a6f86cc998269aba8f97d6028ec62410d8fc653a9e06ca66a1"
+    },
+    {
+      "file": "electron/main/services/memory_vault/register_handlers.js",
+      "sha256": "c97d1cd8918f26598b2ff7fa57bc155219143c9018b0b0f83ce0211945c9bc11"
+    },
+    {
+      "file": "electron/main/services/memory_vault/secret_variants.js",
+      "sha256": "0b7142e9a8ebd5f1f1fe83239dbad0aed5b1b5280bb1f8538653c02a15995b4a"
+    },
+    {
+      "file": "electron/main/services/memory_vault/service.js",
+      "sha256": "5ba5e48d2162bc6e3b0027f87767329d4a04c56e190d0f796a501c0ab8da1fe9"
+    },
+    {
+      "file": "electron/main/services/memory_vault/sink_broker.js",
+      "sha256": "9bf3424bb4fb5fb288b88074671b2b4b0270b9805a262682df2b421383aa3292"
+    },
+    {
+      "file": "electron/main/services/memory_vault/vault_sink_executor.js",
+      "sha256": "98000f68c57364bcee25836b35c504197c2650e338b616c50c77605487cce3c0"
+    },
+    {
+      "file": "electron/main/services/message_search/message_search.js",
+      "sha256": "8eaf26801266d94ffbfe6b9c4af40d5069938bef4b2cfa7ed780d8288bffd740"
+    },
+    {
+      "file": "electron/main/services/ollama/service.js",
+      "sha256": "14081aefe3e9b4b62d62631e1c2edf22fc0479b7f22f3fefe593e4eaa813b4a1"
+    },
+    {
+      "file": "electron/main/services/openbox/bounded_json.js",
+      "sha256": "fa7df35e7f424f1c2f755bcd673e75327517e00fc486601129834778d09a6465"
+    },
+    {
+      "file": "electron/main/services/openbox/builder_composition.js",
+      "sha256": "b4960f97043116025fb3e671bd854389c956179bbabbaa97bdcef77dda0f5a15"
+    },
+    {
+      "file": "electron/main/services/openbox/builder_release.js",
+      "sha256": "6a814dd3574548803ab7707c5afdca50aa5d95576e68e3fcb8c92abc23707f3c"
+    },
+    {
+      "file": "electron/main/services/openbox/cancel_coordinator.js",
+      "sha256": "c9d0d09faf130ace1df62268a8b45ee9315f13777c0eea4d26113eb14d2ad469"
+    },
+    {
+      "file": "electron/main/services/openbox/claude_builder_admission.js",
+      "sha256": "ae969bead43b88fcc051eb08cf519dd2549624665d26e98d6e79619e23706ed5"
+    },
+    {
+      "file": "electron/main/services/openbox/claude_keychain.js",
+      "sha256": "d5bfd96c0fa2242f7e8728968da5a0777ceb407c0fe02bc21d1045ec23173623"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_core.js",
+      "sha256": "67ab55c87932d14c4389c4c0097978994d49fe8375a4cb81518174640f65ff7e"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_host_lease.js",
+      "sha256": "5157d1e730d547660468004b2b062a3eaf1fbe011934ce142eb47ecb3e7f9e66"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_interactions.js",
+      "sha256": "9a124de1d9020e772977e5dc229029af8d9c5142738eccde27a8781c1e6bae33"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_projection.js",
+      "sha256": "947e945c17c3a8c916965cddaafc9dbf3145e96a0b3b6d49c64478c2b7c9ef07"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_run_ledger.js",
+      "sha256": "3e790d310dce87e211daa758aabf37f03aab570ad94c256ab03688c3a7832aeb"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_run_service.js",
+      "sha256": "dca5e9b079df28baf57384f946c6b7366fe73a7a2bf1e93e71accf30fbd0a58b"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_runtime_observation.js",
+      "sha256": "231e2849b5a90bd0eaddca8cb13143daaee281f6d52150aedbbaa6cc714fa253"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_test_entry.js",
+      "sha256": "1786706ce0e0a17fc3b9a2219280f9510c1b76765bc89bc4c5f6e2537f38883b"
+    },
+    {
+      "file": "electron/main/services/openbox/cli_builder_v1_wire.js",
+      "sha256": "3dd7873a0878bc248793a0c27e881dbe0773d61bd682b4cf03efe3390a9f034c"
+    },
+    {
+      "file": "electron/main/services/openbox/cold_history.js",
+      "sha256": "134f45c3a88d61e3ba81b9e0e7ca3137d7eae410425eb0bb94638f52f307ccc4"
+    },
+    {
+      "file": "electron/main/services/openbox/managed_bundle.js",
+      "sha256": "e5e7056b83d3c1642e034e1b70e7a7db35a84089ef0d854691076cf2e0626a44"
+    },
+    {
+      "file": "electron/main/services/openbox/managed_offline.js",
+      "sha256": "69ff71e9e5c15dec0e95cefd402ddc7aefb8531e04a44ad647d61ffe207d4ffe"
+    },
+    {
+      "file": "electron/main/services/openbox/media.js",
+      "sha256": "17d309309b6b2338ef9717b4a31b82106729f2be1ea2737ad9149ac78938e952"
+    },
+    {
+      "file": "electron/main/services/openbox/official_terminal.js",
+      "sha256": "78c5af44129ea37fae3a20cb5266361b3947c046cbb7c53ac9c7cb29e39e0608"
+    },
+    {
+      "file": "electron/main/services/openbox/offline.js",
+      "sha256": "68cc3bf175141f3bf4337f7aa971e0750c9c26bfce2a438da448c489bc73b247"
+    },
+    {
+      "file": "electron/main/services/openbox/pdf.js",
+      "sha256": "fb433d6ddb832342176a7e00091a2ac8580a3368fdd7eb611368049c2aa4af65"
+    },
+    {
+      "file": "electron/main/services/openbox/product_cli.js",
+      "sha256": "4dcdaa2d97511c78fe43049a692d7130d47b35c60d396a0e8396de34c292a953"
+    },
+    {
+      "file": "electron/main/services/openbox/release_manifest.js",
+      "sha256": "ccab1830b51525123d8383978528e56700b749e42e3cbb6877d4e7b5a120a35d"
+    },
+    {
+      "file": "electron/main/services/openbox/run_ledger.js",
+      "sha256": "5e50b2ac7243909a2f49fb12b46e7390061f97069b850d0d8ea48aaffa91760d"
+    },
+    {
+      "file": "electron/main/services/openbox/runtime_evidence.js",
+      "sha256": "a3b37850fa0498421ad21bbb1975fb1aae8cdc17f36d6d9b29a90279556701ea"
+    },
+    {
+      "file": "electron/main/services/openbox/skills.js",
+      "sha256": "c8800a93d00b2b4346e33d4ea6000abd024ad8f0b2ca83173fb412709730ef34"
+    },
+    {
+      "file": "electron/main/services/openbox/tools.js",
+      "sha256": "9a90a91d75e794568ad23d45cf03178d45d998f02063be575355b0afb88fc715"
+    },
+    {
+      "file": "electron/main/services/openbox/vault_projection.js",
+      "sha256": "84c0a36be4c8cf20dec7b9482ae803551c269947d112f000ae060f5ad3f988ef"
+    },
+    {
+      "file": "electron/main/services/room/agent_skill.js",
+      "sha256": "c305f7fc2534870b6a7b0264c8f0ca3bb3e7348ede324f069a334222f1338525"
+    },
+    {
+      "file": "electron/main/services/room/bridge_server.js",
+      "sha256": "ed1bfc8c00448a57d2ffecaf2f17dff4dc6ed0099fc9b0b32e024a8037ca8963"
+    },
+    {
+      "file": "electron/main/services/room/codex_app_delivery.js",
+      "sha256": "ec91437ceca2785d96942374f37d68d499cba589b7629f4b14f28557e81e765c"
+    },
+    {
+      "file": "electron/main/services/room/errors.js",
+      "sha256": "410172c47a4ea02e39a26174c771b971fd20e1778ae7e8c50f4e810f83624dc0"
+    },
+    {
+      "file": "electron/main/services/room/focus_service.js",
+      "sha256": "83d7619db8018a7d590c077b2e300fe3c662be3d81f25d04c725e7203683f9be"
+    },
+    {
+      "file": "electron/main/services/room/register_handlers.js",
+      "sha256": "454f5031b4e7dcd96d78f5a92229d0d45267f9389dfee4e1aa7ae7df0fdf40ed"
+    },
+    {
+      "file": "electron/main/services/room/service.js",
+      "sha256": "9071434078308e576d840fa90bc02734d6330521dc7accf40953771197e12627"
+    },
+    {
+      "file": "electron/main/services/room/session_opener.js",
+      "sha256": "4840fcc87e1760d699f513269efd640b7a8551a81371c2cb639fce756d1d4c03"
+    },
+    {
+      "file": "electron/main/services/room/store.js",
+      "sha256": "65e66560d48929aaef7b7b53d22586180aa562d4a0aab7b57307eeb34f2e5a81"
+    },
+    {
+      "file": "electron/main/services/room/validate.js",
+      "sha256": "d19a78625315d609f257936347518efeef0251eb4eb5ad43e677c9f563576d55"
+    },
+    {
+      "file": "electron/main/services/room/wake_service.js",
+      "sha256": "b4716b44ad07bab7ac1b08c2affd135b46be61ac79509f2f45a1713aca2ca951"
+    },
+    {
+      "file": "electron/main/services/run_bundle_storage/register_handlers.js",
+      "sha256": "95631b85828f419e795308ed83610592222d01f0704466caafb692dc093d1f68"
+    },
+    {
+      "file": "electron/main/services/run_bundle_storage/service.js",
+      "sha256": "0bb65150e9c4e8ea959ec5ea21f0dda85f08b284b6db24909aca4d7605fac3fb"
+    },
+    {
+      "file": "electron/main/services/runtime/local_file_open.js",
+      "sha256": "1d4152fc8b357489de946de5a7c78c6e09273a6ea963d71c71c3e676b9412cbf"
+    },
+    {
+      "file": "electron/main/services/runtime/service.js",
+      "sha256": "a034b9d6bfc742277713b23552134635b51253e129a9cfb907363a9ae35e108f"
+    },
+    {
+      "file": "electron/main/services/runtime/skill_repo_download.js",
+      "sha256": "51d060c1b07c27520bae1b5308cf7e2ff4fedffda727b81d8ea9f00e34d846a7"
+    },
+    {
+      "file": "electron/main/services/screenshot/service.js",
+      "sha256": "fd45f098ba4932fc391f727483916987d57fc102c087ca9353c915518703a746"
+    },
+    {
+      "file": "electron/main/services/settings_storage/db.js",
+      "sha256": "18c9240ec51351768db1a24bbc88400a296366e41f2f83b80f7b97d40eff3286"
+    },
+    {
+      "file": "electron/main/services/settings_storage/quit_coordinator.js",
+      "sha256": "d6870e95a676a24dc8ab247f4ebec58b34ac91916559137b3b4c4b84e821d01a"
+    },
+    {
+      "file": "electron/main/services/settings_storage/register_handlers.js",
+      "sha256": "03d603a86ade7e905fd95f19b1a49373ca5344e1048b3d2c9da49d265ba491d1"
+    },
+    {
+      "file": "electron/main/services/settings_storage/service.js",
+      "sha256": "22b4ee67889c7ea952313bbb4e250dc9cf11312a49d70b8448c84ea0a8c07c7d"
+    },
+    {
+      "file": "electron/main/services/test-api/bridge.js",
+      "sha256": "7b100472decba242b5e8f94d1cf0e544c47efdb76353a040286914cf7c167a62"
+    },
+    {
+      "file": "electron/main/services/test-api/builtin_commands.js",
+      "sha256": "0eda22de3b6f6bcddd7f9a9ca6f68184fa639f5cb81ffedebd82d25dfdfa20f4"
+    },
+    {
+      "file": "electron/main/services/test-api/commands.js",
+      "sha256": "683a05307bff7dc93667b087cb6ef9eb04fc11cc1e1473a11e222a9632422360"
+    },
+    {
+      "file": "electron/main/services/test-api/index.js",
+      "sha256": "bb87b3d08021c1c79eb12340f9208f58ac09b15ec462f39c94e1d46b7b770247"
+    },
+    {
+      "file": "electron/main/services/test-api/logs.js",
+      "sha256": "390881328962da6f8bcb899d5ceaa3c16f01842d3b7706607b929e8aeeeddb4d"
+    },
+    {
+      "file": "electron/main/services/test-api/server.js",
+      "sha256": "7f54e9645bbc89b3d57f9461e8bc3bd9d2cc2235b82275271a9371a2a8ba0b38"
+    },
+    {
+      "file": "electron/main/services/unchain/builder_tests.js",
+      "sha256": "db4a57a31c0f5e5f47ad141020648590e5c398c133e7120656d2d7f38b42bdff"
+    },
+    {
+      "file": "electron/main/services/unchain/cli_authoring_transport.js",
+      "sha256": "7bbd08929ff2bfaf2368ac80a557a16984492c787b7b1aaee452ec3d39da1baf"
+    },
+    {
+      "file": "electron/main/services/unchain/managed_code_transport.js",
+      "sha256": "00f8441e0dce29500c56902c15c458a59f66899e586f935f982b7fbccdc1a354"
+    },
+    {
+      "file": "electron/main/services/unchain/managed_transfer_transport.js",
+      "sha256": "622cc1a99fe1b3f868f86ebd592dc40c9fa21158ba97d3460783c294040eb23a"
+    },
+    {
+      "file": "electron/main/services/unchain/memory_v2_rollout.js",
+      "sha256": "47e862ec55f2ee34c78f542da3e88305cf2d0112bc276b90fb6e1eedc31b263c"
+    },
+    {
+      "file": "electron/main/services/unchain/service.js",
+      "sha256": "444c076adcf5b302bf81051d85b7f12e2682c88094fd7b7b1c3d32216ae9c69c"
+    },
+    {
+      "file": "electron/main/services/unchain/session_guard_migration.js",
+      "sha256": "62cfea96d33dfc3e014922ad5b77e6c3eb8b8e2c097d9ea97de65861c96cbaeb"
+    },
+    {
+      "file": "electron/main/services/unchain/skeleton_credentials.js",
+      "sha256": "9f4389a41979de85c45afe87e7c502c8cf6e74b3376af65b42d22428ef40898e"
+    },
+    {
+      "file": "electron/main/services/unchain/skeleton_kernel_catalog.js",
+      "sha256": "cba7b7891b8adce849b3cc0afb53b0558ad9f2d2f40dd202cf9d8944fe77e129"
+    },
+    {
+      "file": "electron/main/services/unchain/skeleton_resource_response.js",
+      "sha256": "19d9408844867c83d710c80d8b715b92f9c940ef3213ec1d6a51fe433342d99a"
+    },
+    {
+      "file": "electron/main/services/unchain/skeleton_run_observation.js",
+      "sha256": "f7cf1037338a71f4aa8f0b58613947f843fbaad86cb167057135c219f6e53c9d"
+    },
+    {
+      "file": "electron/main/services/unchain/windows_vault_capability.js",
+      "sha256": "8f4cfe914170df67f49412c0b53cc5f0e2b723491d7fea80caabc3d8d12e9a62"
+    },
+    {
+      "file": "electron/main/services/unchain/windows_vault_provenance.js",
+      "sha256": "d71f46bbf4100c4deff1170e505ee7159407284c9f66e08d2b133b32bc46fd69"
+    },
+    {
+      "file": "electron/main/services/unchain/windows_vault_supervisor_probe.js",
+      "sha256": "0c59d8c248e1c74760eab732084c4a7aabc0bf1ebb54b4d5743f993503e18fe5"
+    },
+    {
+      "file": "electron/main/services/update/service.js",
+      "sha256": "9639aa628d121e653b452c61aa09a85a38d489506e667526a6d11f25e61627e7"
+    },
+    {
+      "file": "electron/main/services/voice/model_store.js",
+      "sha256": "d220f7bd0e55a12ed07f4723e5e5376f0118481ba17103ab1345ac8458b674da"
+    },
+    {
+      "file": "electron/main/services/voice/register_handlers.js",
+      "sha256": "fd071326b9e4c8c87d2afb98216caec4d9972f57a33a83f2575a6bb797dbb91b"
+    },
+    {
+      "file": "electron/main/services/voice/service.js",
+      "sha256": "ffc93fdf1b014af1c570ddded1afcd043d519e4a85834d344494ed80e569ac34"
+    },
+    {
+      "file": "electron/main/services/voice/text_postprocess.js",
+      "sha256": "033d93d0b869798dcade528593ae200b892fc133d36ad2eca2ef82e97f86f62f"
+    },
+    {
+      "file": "electron/main/services/voice/worker.js",
+      "sha256": "e634213d858f87846ca1f86e5aad5d480a300a164e5f32b0cfa78622767ffc65"
+    },
+    {
+      "file": "electron/main/window/main_window.js",
+      "sha256": "aa04f13dff7ac77472658cece580fc213ae1e32359be12df8bc3ee8280c8af9a"
+    },
+    {
+      "file": "electron/preload/bridges/app_info_bridge.js",
+      "sha256": "982d94af1d9fcf653f2337db9ee73f83ad58ed50495c63616b2a2d217dcce99f"
+    },
+    {
+      "file": "electron/preload/bridges/app_update_bridge.js",
+      "sha256": "0a1f86a14428da8fb408d3389453075b3584a83c8edf7a3302fdbf253f7202b0"
+    },
+    {
+      "file": "electron/preload/bridges/boot_readiness_bridge.js",
+      "sha256": "e343aac235e1079d9647c45da81e518af476235931036c56e1424fd8e41d3244"
+    },
+    {
+      "file": "electron/preload/bridges/chat_storage_bridge.js",
+      "sha256": "908b17fad1fb575b1842cc958a8cabf00f39279dbb29595de4aea22abfad25ce"
+    },
+    {
+      "file": "electron/preload/bridges/context_v2_bridge.js",
+      "sha256": "e95138e9e8eabc982179f4709cf8099ced7b7013d84278b0e0e6b97b9ba3cbaa"
+    },
+    {
+      "file": "electron/preload/bridges/goose_dev_bridge.js",
+      "sha256": "df441f9fe5b940a40fa88c63c0d8151dba17b163c54e7b2ec41cf44ae6ab78d3"
+    },
+    {
+      "file": "electron/preload/bridges/memory_vault_bridge.js",
+      "sha256": "2519845c7cf3ce945462da3b358e9578a74e130072cd60cc8489b22ccb5b5d1b"
+    },
+    {
+      "file": "electron/preload/bridges/ollama_bridge.js",
+      "sha256": "f090070ca6a388af22a86365adc5a6e761811515f243f355352e10c9d146276c"
+    },
+    {
+      "file": "electron/preload/bridges/ollama_library_bridge.js",
+      "sha256": "2386d8b5cd372d9f4a9ecf68910dbfc3b6003b8b715ee821deaa214637b7f6bc"
+    },
+    {
+      "file": "electron/preload/bridges/room_bridge.js",
+      "sha256": "355b0ab61fac43fbdb389199c35dd3c24dce39feae91c3da4b3adc14fa7ee840"
+    },
+    {
+      "file": "electron/preload/bridges/run_bundle_storage_bridge.js",
+      "sha256": "cb38b4107a25985ae6f25e13155e5a499c401075e14b9dee33781a97002f452b"
+    },
+    {
+      "file": "electron/preload/bridges/screenshot_bridge.js",
+      "sha256": "19f78bdbe760ed7c86368b18fbb53e9d9ffa2973fc7052afd94ab77f1e75a28f"
+    },
+    {
+      "file": "electron/preload/bridges/settings_storage_bridge.js",
+      "sha256": "dece756bc8d0778ee1c6a4e656406096416a1f70137bd43cf420a55dc22bed2a"
+    },
+    {
+      "file": "electron/preload/bridges/theme_bridge.js",
+      "sha256": "0d7502a30f1881d89d8630718fd3dc7db9ae83e9908c345f3c0f5ed280c4c7e1"
+    },
+    {
+      "file": "electron/preload/bridges/unchain_bridge.js",
+      "sha256": "fb27a78ed66633e4caed912feabc56ffb2b83694af60b02ec55cdae1a432b6cd"
+    },
+    {
+      "file": "electron/preload/bridges/voice_bridge.js",
+      "sha256": "cb26f3921038f1142589566fd79a197a3d1d2abd330274f975a6798ca7b77316"
+    },
+    {
+      "file": "electron/preload/bridges/window_state_bridge.js",
+      "sha256": "88d5d1688af431252ff1fe46c2af5e0198c893aff6a277ef0d27eda5f07b86ec"
+    },
+    {
+      "file": "electron/preload/channels.js",
+      "sha256": "2470b25cd6e003b25858c51d0a0629951ba1ad82ed30b3b6e65fde656e4360be"
+    },
+    {
+      "file": "electron/preload/index.js",
+      "sha256": "313788f5fac8e369c03a7ad121bf2ef3a349dd3d17dc3221bc6c08c3268b0eb4"
+    },
+    {
+      "file": "electron/preload/stream/unchain_stream_client.js",
+      "sha256": "5e75d6d457ea0fa68be9e7a8d4cf493b077847c88bc010d38bb936603fb206c6"
+    },
+    {
+      "file": "electron/preload/test_bridge_preload.js",
+      "sha256": "606083c6003af730abdd8894a31803ad316d41a4cc664c2489147e900c6b3307"
+    },
+    {
+      "file": "electron/shared/channels.js",
+      "sha256": "f00da0cb61e0be39bda9fac5f96f79d80ab2d26991ad76746e414b11e23bbc15"
+    },
+    {
+      "file": "electron/shared/legacy_chat_catalog.js",
+      "sha256": "e823ca2e1cd89ae9201efc31e84514cd2b163ee8e6c3503cb995bd0fdf01081c"
+    },
+    {
+      "file": "electron/shared/port_utils.js",
+      "sha256": "7ff48a08b4a57859a600c8f82ccc1df4d4f33e1ed0dbe00993c47a3c810e16b8"
+    },
+    {
+      "file": "electron/shared/run_bundle_v1.js",
+      "sha256": "699eb44b54e17182f5d38922d81d39243f75546777de11952a2e69730e1d1e20"
+    },
+    {
+      "file": "electron/shared/run_bundle_v2.js",
+      "sha256": "eab98aaf5cb78273184383764a512615676f4237295dd44f4d3696bccc3168fc"
+    },
+    {
+      "file": "electron/shared/skeleton_resource_transport.js",
+      "sha256": "a7a3c3a111fd4512fff9dedc4a4770b7541969e85602c8eb351cc81c823776bf"
+    },
+    {
+      "file": "build/./static/js/main.f6be8552.js",
+      "sha256": "74e26ec68ab5dc89c7b9ebdc17a962600ba9c131c7f83dd60664d8f6b503eb29"
+    },
+    {
+      "file": "build/./static/js/2343.5fb07015.chunk.js",
+      "sha256": "9986f3ce6ec5cf4b340599b333ba29882711cc402a8fa6dcb7dedd1ff0a444dc"
+    },
+    {
+      "file": "build/./static/js/4213.3b6f770e.chunk.js",
+      "sha256": "68b2e6cef84919260d5366fc76c0695bcc8685747bdfda4cfb83d5616189b926"
+    },
+    {
+      "file": "build/./static/js/7201.380fea7d.chunk.js",
+      "sha256": "78f017f55d9bfde6050c7a38b3c8c9f1e0a481cbb2b11cf5f512c1e58d64cb5b"
+    },
+    {
+      "file": "build/./static/js/6567.0925a465.chunk.js",
+      "sha256": "53b566582f2773fb59d09f91aa72443567c93b1765b1e5c2ddbcf496afe9cf68"
+    },
+    {
+      "file": "build/./static/js/702.ffb0aec5.chunk.js",
+      "sha256": "cdb0e480e360fd8ce5b856a4789f5ee6f5ac9a70acd5c9c975cc30f410309e0b"
+    },
+    {
+      "file": "build/./static/js/5576.ac131aae.chunk.js",
+      "sha256": "eda78b42308160429e67b65557456322b40fdc08ef8a93f784d698516b7a604d"
+    },
+    {
+      "file": "build/./static/js/3.623ea26e.chunk.js",
+      "sha256": "f2c641aad931a9ab023d3991a329768cfbe2b89d1029785ce6d1f66ae9bfbce8"
+    },
+    {
+      "file": "build/./static/js/1234.e63d1cf2.chunk.js",
+      "sha256": "ba608033afb5cc604cb0d7ad46545f3ba3142a70c9358f39f84e515aecb97227"
+    },
+    {
+      "file": "build/./static/js/8245.aa85f6a7.chunk.js",
+      "sha256": "77454954797f1341381cae865523f4f5d21469bc166c7a68019285af1bdf6634"
+    },
+    {
+      "file": "build/./static/js/2541.d201baf7.chunk.js",
+      "sha256": "d4464b6c856e39cd416fec510886d591e8c3e191e7bee7decac26898a44f84e8"
+    },
+    {
+      "file": "build/./static/js/6236.9ab346a1.chunk.js",
+      "sha256": "13e57058f97f4837132e87dd635b2bbf923c6c53111b76f2b4729ab44d21d918"
+    },
+    {
+      "file": "build/./static/js/4878.0a60ce5f.chunk.js",
+      "sha256": "295319f0200319ac64ba03071ddbd98409252b7ac103e7a7bfbe68fb36b76911"
+    },
+    {
+      "file": "build/./static/js/3990.085bf873.chunk.js",
+      "sha256": "09b9a1259d87bcc976cfff2b9e47f6bb5f5818255529c601c86d010c78ae3553"
+    },
+    {
+      "file": "build/./static/js/8243.59f91c26.chunk.js",
+      "sha256": "cd5bc23d3ff4a2f7015a5f06742580c4000fef252c5e088271c1f2b777738674"
+    },
+    {
+      "file": "build/./static/js/4155.61649499.chunk.js",
+      "sha256": "709c8cc664764cb4735421910b06ab82bcc9660f135c601144056c26d26e4cef"
+    },
+    {
+      "file": "build/./static/js/7244.f58e5d19.chunk.js",
+      "sha256": "753894aab1b361169e5ac6eee3efd7fd195eb77d61569414e64072b4579ac64f"
+    },
+    {
+      "file": "build/./static/js/6654.f81128ef.chunk.js",
+      "sha256": "439f04e9ab0e6b95d9be2eeb4b0c8afca412c6dba2c5fc3efa800583200a734b"
+    },
+    {
+      "file": "build/./static/js/5748.6a74a063.chunk.js",
+      "sha256": "0d4db699845baa301e69c001cf3689a68fd9a62927ca851ef2512326159bc910"
+    },
+    {
+      "file": "build/./static/js/4184.e9c28372.chunk.js",
+      "sha256": "bf471ef9749caca5c4043ccf0cf849532eb757a4f51aa8a6b8c4336871128d98"
+    },
+    {
+      "file": "build/./static/js/3427.d71d9ee9.chunk.js",
+      "sha256": "47229398cb1aff34e09969c68a70d560358ac803bac596f0aaa2713a663e1611"
+    },
+    {
+      "file": "build/./static/js/718.ea94c854.chunk.js",
+      "sha256": "b275d69281aee6b36b367a043a1313bdb4e1a86629c250d3677ae64a8105d262"
+    },
+    {
+      "file": "build/./static/js/7067.e9465553.chunk.js",
+      "sha256": "066a7d5c9c772fba88a054de65c2ee5f50e26860b598bfce585cc0c5de97f82c"
+    },
+    {
+      "file": "build/./static/js/389.141a8954.chunk.js",
+      "sha256": "ae4325593ea4acdd3cd13a4305676a58da2b79645235bf1201fabd913f1373ad"
+    },
+    {
+      "file": "build/./static/js/6729.12443dfd.chunk.js",
+      "sha256": "b0bc57172654b0a38bb25d1b6f1d06b9faeacca01867ec69e845b87092b05a84"
+    },
+    {
+      "file": "build/./static/js/2627.59d4ce84.chunk.js",
+      "sha256": "6b295bc66b3a62b29fb91106220a6a7dcdc5980901f1ec2059d357c1942fadd6"
+    },
+    {
+      "file": "build/./static/js/1560.1a8b335b.chunk.js",
+      "sha256": "3a41bd72776b9c4f325841f030d68b24a50ef71bc99a3f50743c5588f6aa8736"
+    },
+    {
+      "file": "build/./static/js/3228.d78bd1ad.chunk.js",
+      "sha256": "11b442e2cc9ffd23e34517876593784087d6ef23cb67fde027c0e4245342b7f7"
+    },
+    {
+      "file": "build/./static/js/1879.3f237f9f.chunk.js",
+      "sha256": "8be8de64ba1ae6b44ec62c3e9c287126786bab66e726cf162f6b657b2235019a"
+    },
+    {
+      "file": "build/./static/js/5592.3b125eee.chunk.js",
+      "sha256": "14d4197a5f0daaba99bec00c2c5cc7be398ea1c150377559a290bf709b93c29b"
+    },
+    {
+      "file": "build/./static/js/4825.f6b6f343.chunk.js",
+      "sha256": "36f580c840b76f950d3049213b9ab031a1378195aa9cd9f3edb0e9e22c804b0b"
+    },
+    {
+      "file": "build/./static/js/2023.6fc8e4eb.chunk.js",
+      "sha256": "3d090d5b5242ee7045862cd0c1d60ad95756fa6af9b6d5c88777e4a2695d879d"
+    },
+    {
+      "file": "build/./static/js/1151.e13f955d.chunk.js",
+      "sha256": "7cf66fa5f21c428e12d415e91059712076a71703aa7a0d4233b171462aa2b48a"
+    },
+    {
+      "file": "build/./static/js/8630.e66a53bf.chunk.js",
+      "sha256": "08232864de8ef48ff0bf8132a76332adc0c79864c77c44f7aa494485f3e4d5d2"
+    },
+    {
+      "file": "build/./static/js/8681.9c0227ff.chunk.js",
+      "sha256": "67095737d1417b7607ff55ac3ed6562ddd566014a686fd386b298852d73aba53"
+    },
+    {
+      "file": "build/./static/js/9318.42125b2f.chunk.js",
+      "sha256": "d00c5bb93d0dd42d54905b29243d584c0f0bb3c766d0773039720fc107e15214"
+    },
+    {
+      "file": "build/./static/js/1338.338054e7.chunk.js",
+      "sha256": "126991e792c4ee09aad9dde68b02f5274e1c2d18f44818e9000edf0df4c5e0da"
+    },
+    {
+      "file": "build/./static/js/6457.fd27b8c3.chunk.js",
+      "sha256": "f9faf92beac557c4e30e0b8b09265ae4f6a8895fd42b77b90b6e666d2820b1c4"
+    },
+    {
+      "file": "build/./static/js/6804.f7e84cd9.chunk.js",
+      "sha256": "6fee50351f0d1e8a4272282822d25b542a69c54b938d33518bfdfdf65af98444"
+    },
+    {
+      "file": "build/./static/js/7890.8067c5a1.chunk.js",
+      "sha256": "1a5de3a912e11d5c34a66a8a34984e69d7a0d784178e13ea25b48804267b21a5"
+    },
+    {
+      "file": "build/./static/js/5011.446a44f4.chunk.js",
+      "sha256": "ecbf8bdbd04c35706264df2fd1e5564ea21e21ef4efb4fbfba09c148442f01d4"
+    },
+    {
+      "file": "build/./static/js/4556.336d126a.chunk.js",
+      "sha256": "984e8445cb2675c5f15c32b69a0fcc900b44147f226e8bedd7760f025059ce69"
+    },
+    {
+      "file": "build/./static/js/4836.610da5a0.chunk.js",
+      "sha256": "0f8472b76a394ea9afdc9b076eaa3397dcd22ddab88ac975ae68be68f6acc91a"
+    },
+    {
+      "file": "build/./static/js/6449.7b648fae.chunk.js",
+      "sha256": "1a4783169e34162a917e3366a3ffcde3ed4bb415167cd3a68f102db2fbbc81b0"
+    },
+    {
+      "file": "build/./static/js/5066.9560b791.chunk.js",
+      "sha256": "89d9089f755a9a37960f4678f9b498c40545e7aefd185efdfa373a380085086d"
+    },
+    {
+      "file": "build/./static/js/7999.0daaf033.chunk.js",
+      "sha256": "93679afaf939ce920596e63266b07f96ef5d5063a5c5d174d7285a1e59ffaabc"
+    },
+    {
+      "file": "build/./static/js/7167.a6bb8ea0.chunk.js",
+      "sha256": "4aef9fbaa75042db95d50e602f9e70d906790fe0e360bdc0d1a318df57bf64cb"
+    },
+    {
+      "file": "build/./static/js/4078.8a3256bd.chunk.js",
+      "sha256": "87a3b9e16dfbbd17120da379d75cf6245a801d568fca90926b1a1b60cac08178"
+    },
+    {
+      "file": "build/./static/js/2124.b78eb846.chunk.js",
+      "sha256": "6f3b622f82f137d035d05c25c6aa8d7cf1670de14d8cbdea8df5c42ea66d68ba"
+    },
+    {
+      "file": "build/./static/js/5577.c99c8da9.chunk.js",
+      "sha256": "ff165c1b37fd06e48a74b9e25c4194b9d79271a3c1baac1902d873ed5016efde"
+    },
+    {
+      "file": "build/./static/js/4272.11170102.chunk.js",
+      "sha256": "fe3261b414d22145190dcdd01fe3d9e390eaa6da3569d53b69d71e9a3ba75bfd"
+    },
+    {
+      "file": "build/./static/js/8805.0780f294.chunk.js",
+      "sha256": "ccc8ee76d1e6d540566db4f8b211443db4d2f47cbfa41fb2d82a6e3312ce767e"
+    },
+    {
+      "file": "build/./static/js/5864.96002ef0.chunk.js",
+      "sha256": "9eb1df2caabe602c783786ed6b0505b54f6d05695b7475325b11c90132e7457f"
+    },
+    {
+      "file": "build/./static/js/9054.9750cbc3.chunk.js",
+      "sha256": "accdc029ca06caa0ba115360c5f3fcdeb0ab6ffa08d55a68a90cf9f91fbf4ef5"
+    },
+    {
+      "file": "build/./static/js/3301.6cad38e8.chunk.js",
+      "sha256": "bb8cdc7ee6c69206a68f350a022b272df14b8b672624e853227cce32182f5aab"
+    },
+    {
+      "file": "build/./static/js/3835.a346de5a.chunk.js",
+      "sha256": "6dfcbd4c31302b4b7cedd2042f191b14023f4bc41616428a89f4c904c26d54c8"
+    },
+    {
+      "file": "build/./static/js/9724.be2ad2c2.chunk.js",
+      "sha256": "318fd30e42ca206c52d8b4f99ccc07e02b06b27e91948edd31c3e50af53a2c35"
+    },
+    {
+      "file": "build/./static/js/7521.dd72c168.chunk.js",
+      "sha256": "58de6734a0d1524014ea1815ca883734a74660ad6323a8a3f8bb2ce4c18ae795"
+    },
+    {
+      "file": "build/./static/js/1233.51e4f84d.chunk.js",
+      "sha256": "b0dc7f2d7e0283855d08d8a102c545eb587cfd0fa396dc9fd5119705a1d17d5c"
+    },
+    {
+      "file": "build/./static/js/9629.e5b02d76.chunk.js",
+      "sha256": "42de5ad01858e2953b85a9b3239e71de417a9b85f6b08070b9a857ea7be6b717"
+    },
+    {
+      "file": "build/./static/js/7225.9ee82e8f.chunk.js",
+      "sha256": "d57a970156b097e4203594e7b6c3d08cfb5f0c3042ac9a64ae716b1aafe2790b"
+    },
+    {
+      "file": "build/./static/js/7978.e7213c48.chunk.js",
+      "sha256": "497d495884842040edca57a8c22ccca2a90a7b98ef5fdcb72f00dc74d51cca18"
+    },
+    {
+      "file": "build/./static/js/7513.08d544a2.chunk.js",
+      "sha256": "4173267e684d71af9e7d0f48c7c2de8d80470447fc71566f9cf2ffc60b95b03f"
+    },
+    {
+      "file": "build/./static/js/2782.38487c6c.chunk.js",
+      "sha256": "c66748e1aa3a27ea3d34fd52b81a6afffe85ed5889f6a3389314693d50dc96ed"
+    },
+    {
+      "file": "build/./static/js/3596.64f22a4d.chunk.js",
+      "sha256": "20ba98280a759119fc1c1ed366a9346059a6523b649f49f2a495ec0c3a974d00"
+    },
+    {
+      "file": "build/./static/js/6502.db8d2178.chunk.js",
+      "sha256": "91650c2ea7fee348edd83fa4ea13357c3a6d53093e36eff2d22cbc7bde7ba46e"
+    },
+    {
+      "file": "build/./static/js/5025.0b3ccc87.chunk.js",
+      "sha256": "bd95d2c857ef15d6f8a3e001e2a954feee05fc18c793d44db3abc9fce3d2cc54"
+    },
+    {
+      "file": "build/./static/js/8206.6f29c91c.chunk.js",
+      "sha256": "b9e937344e62e9bd94a901fb8432b36219706319b878571bf67432f5a753285f"
+    },
+    {
+      "file": "build/./static/js/7332.aaaa2bdc.chunk.js",
+      "sha256": "07ee5305de246469f51b65a5a061288609242edfd4e70f3f34dbecef806833a6"
+    },
+    {
+      "file": "build/./static/js/3437.9731eff9.chunk.js",
+      "sha256": "f7e70657e8b6669422d6ba0f693376e59beff3b58077a89243806923af49ba60"
+    },
+    {
+      "file": "build/./static/js/5.c2d2cf72.chunk.js",
+      "sha256": "b18b45d3354f0ca859a618989aa47afd54658f0dfa5d0713d0a92f0dd177e23a"
+    },
+    {
+      "file": "build/./static/js/3866.271f48e4.chunk.js",
+      "sha256": "53cc4da630510eac5cbef66e94fbba7836ab17c9c6c0ae91a243f3bb6501702b"
+    }
+  ]
+}

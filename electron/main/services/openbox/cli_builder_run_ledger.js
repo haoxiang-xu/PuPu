@@ -68,14 +68,14 @@ function ensurePrivateDirectory(directory) {
 }
 
 function readSession(file) {
-  let prior;
-  try { prior = fs.lstatSync(file); }
-  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
-  if (!prior.isFile() || prior.isSymbolicLink()) throw fail();
   const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0);
-  const fd = fs.openSync(file, flags);
+  let fd;
+  try { fd = fs.openSync(file, flags); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   try {
     const stat = fs.fstatSync(fd);
+    const prior = fs.lstatSync(file);
+    if (!prior.isFile() || prior.isSymbolicLink()) throw fail();
     if (!stat.isFile() || stat.dev !== prior.dev || stat.ino !== prior.ino || stat.nlink !== 1
       || !privateToMain(stat) || stat.size <= 0 || stat.size > maxBytes) throw fail();
     const bytes = Buffer.alloc(stat.size + 1);

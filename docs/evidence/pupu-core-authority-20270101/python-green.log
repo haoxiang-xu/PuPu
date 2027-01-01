@@ -1,0 +1,8 @@
+............................................................             [100%]
+=============================== warnings summary ===============================
+../../../artifacts/pupu-548-worker-20261206/runtime-inputs/build-venv/lib/python3.12/site-packages/_pytest/config/__init__.py:1303
+  ${RUNTIME_INPUTS}/build-venv/lib/python3.12/site-packages/_pytest/config/__init__.py:1303: PytestAssertRewriteWarning: Module already imported so cannot be rewritten; anyio
+    self._mark_plugins_for_rewrite(hook, disable_autoload)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+60 passed, 1 warning in 1.70s

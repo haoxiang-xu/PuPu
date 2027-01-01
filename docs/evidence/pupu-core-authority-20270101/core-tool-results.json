@@ -1,0 +1,261 @@
+{
+  "scope": "Actual retained-wheel Core executor via production ordinary and Builder sidecar routes; no native model transport in this supplemental tool matrix",
+  "record": [
+    {
+      "lane": "ordinary",
+      "name": "write",
+      "approved": true,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "bytes_written": 10,
+        "operation": "create",
+        "original_file": {
+          "exists": false,
+          "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+          "sha1": "",
+          "total_lines": 0
+        },
+        "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+        "structured_patch": {
+          "after_bytes": 10,
+          "after_lines": 1,
+          "before_bytes": 0,
+          "before_lines": 0,
+          "type": "create_file"
+        }
+      }
+    },
+    {
+      "lane": "ordinary",
+      "name": "read",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "content": "1\talpha beta",
+        "end_line": 1,
+        "file_kind": "text",
+        "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+        "start_line": 1,
+        "total_lines": 1,
+        "truncated": false
+      }
+    },
+    {
+      "lane": "ordinary",
+      "name": "edit",
+      "approved": true,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "new_string": "gamma",
+        "old_string": "beta",
+        "original_file": {
+          "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+          "sha1": "0de41d861be31d2da34f42ac07f8f23f9646d44a",
+          "total_lines": 1
+        },
+        "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+        "replace_all": false,
+        "replacement_count": 1,
+        "structured_patch": {
+          "after_lines": 1,
+          "before_lines": 1,
+          "first_match_line": 1,
+          "type": "string_replace"
+        }
+      }
+    },
+    {
+      "lane": "ordinary",
+      "name": "glob",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "match_count": 1,
+        "matches": [
+          "${TEST_PROFILE}/workspace/ordinary.txt"
+        ],
+        "path": "${TEST_PROFILE}/workspace",
+        "pattern": "*.txt",
+        "truncated": false
+      }
+    },
+    {
+      "lane": "ordinary",
+      "name": "grep",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "applied_limit": 50,
+        "applied_offset": 0,
+        "files_with_matches": 1,
+        "match_count": 1,
+        "matches": [
+          {
+            "context_after": [],
+            "context_before": [],
+            "line": 1,
+            "line_text": "alpha gamma",
+            "match": "gamma",
+            "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+            "relative_path": "ordinary.txt"
+          }
+        ],
+        "output_mode": "content",
+        "path": "${TEST_PROFILE}/workspace",
+        "pattern": "gamma",
+        "scanned_files": 1,
+        "truncated": false
+      }
+    },
+    {
+      "lane": "ordinary",
+      "name": "write",
+      "approved": false,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "denied": true,
+        "reason": "User denied execution.",
+        "tool": "write"
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "write",
+      "approved": true,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "bytes_written": 10,
+        "operation": "create",
+        "original_file": {
+          "exists": false,
+          "path": "${TEST_PROFILE}/workspace/builder.txt",
+          "sha1": "",
+          "total_lines": 0
+        },
+        "path": "${TEST_PROFILE}/workspace/builder.txt",
+        "structured_patch": {
+          "after_bytes": 10,
+          "after_lines": 1,
+          "before_bytes": 0,
+          "before_lines": 0,
+          "type": "create_file"
+        }
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "read",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "content": "1\talpha beta",
+        "end_line": 1,
+        "file_kind": "text",
+        "path": "${TEST_PROFILE}/workspace/builder.txt",
+        "start_line": 1,
+        "total_lines": 1,
+        "truncated": false
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "edit",
+      "approved": true,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "new_string": "gamma",
+        "old_string": "beta",
+        "original_file": {
+          "path": "${TEST_PROFILE}/workspace/builder.txt",
+          "sha1": "0de41d861be31d2da34f42ac07f8f23f9646d44a",
+          "total_lines": 1
+        },
+        "path": "${TEST_PROFILE}/workspace/builder.txt",
+        "replace_all": false,
+        "replacement_count": 1,
+        "structured_patch": {
+          "after_lines": 1,
+          "before_lines": 1,
+          "first_match_line": 1,
+          "type": "string_replace"
+        }
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "glob",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "match_count": 2,
+        "matches": [
+          "${TEST_PROFILE}/workspace/builder.txt",
+          "${TEST_PROFILE}/workspace/ordinary.txt"
+        ],
+        "path": "${TEST_PROFILE}/workspace",
+        "pattern": "*.txt",
+        "truncated": false
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "grep",
+      "approved": true,
+      "pending": 0,
+      "state": "completed",
+      "result": {
+        "applied_limit": 50,
+        "applied_offset": 0,
+        "files_with_matches": 2,
+        "match_count": 2,
+        "matches": [
+          {
+            "context_after": [],
+            "context_before": [],
+            "line": 1,
+            "line_text": "alpha gamma",
+            "match": "gamma",
+            "path": "${TEST_PROFILE}/workspace/builder.txt",
+            "relative_path": "builder.txt"
+          },
+          {
+            "context_after": [],
+            "context_before": [],
+            "line": 1,
+            "line_text": "alpha gamma",
+            "match": "gamma",
+            "path": "${TEST_PROFILE}/workspace/ordinary.txt",
+            "relative_path": "ordinary.txt"
+          }
+        ],
+        "output_mode": "content",
+        "path": "${TEST_PROFILE}/workspace",
+        "pattern": "gamma",
+        "scanned_files": 2,
+        "truncated": false
+      }
+    },
+    {
+      "lane": "builder",
+      "name": "write",
+      "approved": false,
+      "pending": 1,
+      "state": "completed",
+      "result": {
+        "denied": true,
+        "reason": "User denied execution.",
+        "tool": "write"
+      }
+    }
+  ]
+}

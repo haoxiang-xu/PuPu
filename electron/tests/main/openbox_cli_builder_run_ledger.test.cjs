@@ -168,3 +168,20 @@ test('rejects a corrupt or aliased private session record without resetting it',
     expect(fs.readFileSync(outside)).toEqual(original);
   }
 });
+
+test.each(['hardlink','fifo','replacement'])('private ledger rejects %s after opening', kind => {
+  open(); const sessions=path.join(profile,'openbox-cli-builder','sessions');
+  const file=path.join(sessions,fs.readdirSync(sessions)[0]); const backup=path.join(profile,'other');
+  if(kind==='replacement') {
+    const original=fs.fstatSync; let swapped=false;
+    const spy=jest.spyOn(fs,'fstatSync').mockImplementation(fd=>{
+      const stat=original(fd); if(!swapped && stat.isFile()) { swapped=true; fs.renameSync(file,backup); fs.copyFileSync(backup,file); fs.chmodSync(file,0o600); } return stat;
+    });
+    try { expect(()=>open()).toThrow(); } finally { spy.mockRestore(); }
+  } else {
+    fs.renameSync(file,backup);
+    if(kind==='hardlink') fs.linkSync(backup,file);
+    else require('node:child_process').execFileSync('/usr/bin/mkfifo',[file]);
+    expect(()=>open()).toThrow();
+  }
+});

@@ -169,11 +169,24 @@ function createOfficialTerminal({ profileDir, resources, openPath, execute = run
     const attempt = attempts.get(attemptId);
     if (!attempt || attempt.engine !== engine) throw new Error('Unknown CLI login attempt');
     if (Date.now() - attempt.started > 10 * 60 * 1000) return { state: 'timed_out' };
-    let stat;
-    try { stat = await fs.lstat(attempt.receipt); }
+    let handle;
+    const flags = require('node:fs').constants;
+    try { handle = await fs.open(attempt.receipt, flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK); }
     catch (error) { if (error.code === 'ENOENT') return { state: 'connecting' }; throw error; }
-    if (!stat.isFile() || stat.size > 1024 || stat.uid !== process.getuid() || (stat.mode & 0o077)) throw new Error('Invalid CLI login receipt');
-    const value = JSON.parse(await fs.readFile(attempt.receipt, 'utf8'));
+    let value;
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size > 1024 || stat.uid !== process.getuid() || (stat.mode & 0o077)) throw new Error('Invalid CLI login receipt');
+      const data = Buffer.alloc(1025); let offset = 0;
+      while (offset < data.length) {
+        const {bytesRead} = await handle.read(data, offset, data.length - offset, null);
+        if (!bytesRead) break;
+        offset += bytesRead;
+      }
+      const after = await handle.stat();
+      if (offset !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs || after.ctimeMs !== stat.ctimeMs || after.nlink !== 1) throw new Error('Invalid CLI login receipt');
+      value = JSON.parse(data.subarray(0, offset).toString('utf8'));
+    } finally { await handle.close(); }
     if (Object.keys(value).sort().join(',') !== 'attempt_id,exit_code,schema'
       || value.schema !== 'pupu.cli-login-result.v1' || value.attempt_id !== attemptId
       || !Number.isInteger(value.exit_code) || value.exit_code < 0 || value.exit_code > 255) throw new Error('Invalid CLI login receipt');

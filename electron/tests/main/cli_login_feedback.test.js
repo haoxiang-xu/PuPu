@@ -52,3 +52,18 @@ test.each(['codex','claude'])('shared Models/chat checks serialize the same %s a
  await expect(first.withLease(engine,async()=>{throw Error('read failed');})).rejects.toThrow('read failed');
  expect(await second.withLease(engine,async()=>'recovered')).toBe('recovered');
 });
+
+test('login receipt rejects symlinks and hardlinks before reading', async () => {
+ let script; const native=createOfficialTerminal({profileDir:root,resources:root,openPath:async file=>{script=file;return '';}});
+ const attempt=await native.login('codex',root); const receipt=path.join(path.dirname(script),'login-'+attempt.attempt_id+'.json');
+ const source=path.join(root,'other'); fs.writeFileSync(source,JSON.stringify({schema:'pupu.cli-login-result.v1',attempt_id:attempt.attempt_id,exit_code:0}),{mode:0o600});
+ fs.symlinkSync(source,receipt); await expect(native.loginStatus('codex',attempt.attempt_id)).rejects.toThrow(); fs.unlinkSync(receipt);
+ fs.linkSync(source,receipt); await expect(native.loginStatus('codex',attempt.attempt_id)).rejects.toThrow();
+});
+
+test('login receipt rejects a FIFO without waiting for a writer', async () => {
+ let script; const native=createOfficialTerminal({profileDir:root,resources:root,openPath:async file=>{script=file;return '';}});
+ const attempt=await native.login('codex',root); const receipt=path.join(path.dirname(script),'login-'+attempt.attempt_id+'.json');
+ execFileSync('/usr/bin/mkfifo',[receipt]);
+ await expect(native.loginStatus('codex',attempt.attempt_id)).rejects.toThrow();
+});

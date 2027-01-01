@@ -89,6 +89,8 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
   const originalUrl = process.env.PUPU_VAULT_BROKER_URL;
   const originalKey = process.env.PUPU_VAULT_BROKER_KEY;
   const originalFd = process.env.PUPU_VAULT_BROKER_FD;
+  const originalQa = process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA;
+  const originalEffectsQa = process.env.PUPU_OPENBOX_EFFECTS_QA;
 
   afterEach(() => {
     global.fetch = originalFetch;
@@ -100,6 +102,8 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
     restore("PUPU_VAULT_BROKER_URL", originalUrl);
     restore("PUPU_VAULT_BROKER_KEY", originalKey);
     restore("PUPU_VAULT_BROKER_FD", originalFd);
+    restore("PUPU_OPENBOX_TOOLS_BRIDGE_QA", originalQa);
+    restore("PUPU_OPENBOX_EFFECTS_QA", originalEffectsQa);
     jest.clearAllMocks();
   });
 
@@ -107,11 +111,17 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
     memoryVaultService,
     withBootstrapPipe = true,
     logTarget,
+    cliProtocol = null,
+    withCliPipe = true,
+    includeBuilder = false,
   } = {}) => {
     process.env.UNCHAIN_PYTHON_BIN = "/usr/bin/python3.12";
     const { processHandle, bootstrapPipe } = createFakeProcess({
       withBootstrapPipe,
     });
+    const cliPipe = new EventEmitter();
+    cliPipe.end = jest.fn((_frame, callback) => callback?.());
+    if (cliProtocol && withCliPipe) processHandle.stdio[4] = cliPipe;
     const spawn = jest.fn(() => processHandle);
     const service = createUnchainService({
       app: {
@@ -133,8 +143,9 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
         }),
       })),
       crypto: {
-        randomBytes: jest.fn(() => ({ toString: () => "auth-token-123" })),
+        randomBytes: jest.fn(size => ({ toString: () => size === 32 ? 'c'.repeat(64) : 'auth-token-123' })),
       },
+      ...((cliProtocol || includeBuilder) ? { builderComposition: () => ({ protocol: async () => cliProtocol }) } : {}),
       net: createAvailableNet(),
       webContents: {
         fromId: jest.fn(() => null),
@@ -144,7 +155,7 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
       memoryVaultService,
       getAppIsQuitting: () => false,
     });
-    return { service, spawn, processHandle, bootstrapPipe };
+    return { service, spawn, processHandle, bootstrapPipe, cliPipe };
   };
 
   test("delivers the random key once on FD 3, never through inherited env or runtime logs", async () => {
@@ -359,4 +370,85 @@ describe("Vault broker ↔ Unchain main-process bridge", () => {
         "[vault_intent_binding_failed] vault interaction binding failed",
     });
   });
+
+  test('CLI authority uses only FD4 and a private acknowledged tool request', async () => {
+    const protocol='sha256:'+'b'.repeat(64), authority='c'.repeat(64);
+    process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA='1'; process.env.PUPU_OPENBOX_EFFECTS_QA='1';
+    const target={isDestroyed:()=>false,getType:()=>"window",send:jest.fn()};
+    const {service,spawn,processHandle,cliPipe}=buildService({cliProtocol:protocol,logTarget:target});
+    global.fetch=jest.fn().mockResolvedValueOnce(healthResponse()).mockResolvedValueOnce({ok:true,headers:{get:()=>null},text:async()=>'{"ok":true}'}).mockResolvedValueOnce({ok:true,headers:{get:()=>"1"},text:async()=>'{"ok":true}'});
+    await service.startMiso();
+    const options=spawn.mock.calls[0][2];
+    expect(options.stdio).toEqual(['ignore','pipe','pipe','pipe','pipe']);
+    expect(options.env.PUPU_CLI_TOOLS_AUTH_FD).toBe('4');
+    expect(options.env.PUPU_CLI_AUTH_RUNTIME_PROTOCOL).toBe(protocol);
+    expect(options.env.PUPU_OPENBOX_EFFECTS_QA).toBeUndefined();
+    await expect(service.openboxTools('prepare',{},2)).rejects.toThrow('disabled');
+    for (const name of ['PUPU_BUILDER_RUNTIME_PROTOCOL','PUPU_CLI_CHAT_RUNTIME_PROTOCOL','PUPU_OPENBOX_TOOLS_BRIDGE_QA']) expect(options.env[name]).toBeUndefined();
+    expect(JSON.stringify(options.env)).not.toContain(authority);
+    expect(cliPipe.end).toHaveBeenCalledWith(`v1:${authority}\n`,expect.any(Function));
+    processHandle.stdout.emit('data',Buffer.from(authority+'\n'));
+    expect(JSON.stringify(target.send.mock.calls)).not.toContain(authority);
+    await expect(service.openboxTools('prepare',{})).rejects.toThrow('authority is unconfirmed');
+    await expect(service.openboxTools('prepare',{})).resolves.toEqual({ok:true});
+    const requests=global.fetch.mock.calls.filter(([url])=>url.includes('/api/openbox/tools/v1/prepare'));
+    expect(requests).toHaveLength(2);
+    expect(requests[0][1].headers['x-pupu-cli-tools-auth']).toBe(authority);
+    expect(requests[0][1].redirect).toBe('error');
+    let finish; global.fetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    const pending=service.openboxTools('poll',{});
+    await new Promise(resolve=>setImmediate(resolve));
+    processHandle.stderr.emit('data',Buffer.from('late '+authority));
+    service.stopMiso();
+    finish({ok:true,headers:{get:()=> '1'},text:async()=>'{\"ok\":true}'});
+    await expect(pending).rejects.toThrow('authority is unconfirmed');
+    processHandle.stderr.emit('data',Buffer.from('\n'));
+    processHandle.stdout.emit('data',Buffer.from(authority+'\n'));
+    expect(JSON.stringify(target.send.mock.calls)).not.toContain(authority);
+    await expect(service.openboxTools('prepare',{})).rejects.toThrow();
+  });
+
+  test('missing CLI authority pipe stops the owned sidecar', async () => {
+    const {service,processHandle}=buildService({cliProtocol:'sha256:'+'b'.repeat(64),withCliPipe:false});
+    global.fetch=jest.fn().mockResolvedValue(healthResponse());
+    await service.startMiso();
+    expect(processHandle.kill).toHaveBeenCalled();
+    expect(service.getMisoStatusPayload().ready).toBe(false);
+  });
+
+
+  test('explicit isolated QA v1 works when Builder factory has no admitted protocol', async () => {
+    const prior=process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA; process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA='1';
+    try {
+      const {service,spawn}=buildService({includeBuilder:true});
+      global.fetch=jest.fn().mockResolvedValueOnce(healthResponse()).mockResolvedValueOnce(jsonResponse({state:'closed'}));
+      await service.startMiso();
+      expect(spawn.mock.calls[0][2].stdio).toHaveLength(4);
+      expect(await service.openboxTools('close',{})).toEqual({state:'closed'});
+      expect(global.fetch.mock.calls.at(-1)[1].headers['x-pupu-cli-tools-auth']).toBeUndefined();
+      service.stopMiso();
+    } finally { if(prior===undefined) delete process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA; else process.env.PUPU_OPENBOX_TOOLS_BRIDGE_QA=prior; }
+  });
+
+
+  test('FD4 error during health check cannot later report ready', async () => {
+    const {service,processHandle,cliPipe}=buildService({cliProtocol:'sha256:'+'b'.repeat(64)});
+    let release; global.fetch=jest.fn(()=>new Promise(resolve=>{release=resolve;}));
+    const starting=service.startMiso();
+    for(let i=0;i<30 && !release;i++) await new Promise(resolve=>setImmediate(resolve));
+    expect(release).toBeDefined(); cliPipe.emit('error',new Error('pipe failure'));
+    release(healthResponse()); await starting;
+    expect(processHandle.kill).toHaveBeenCalled();
+    expect(service.getMisoStatusPayload().status).not.toBe('ready');
+  });
+
+
+  test('a synchronous spawn failure cannot expose a CLI authority', async () => {
+    const {service,spawn}=buildService({cliProtocol:'sha256:'+'b'.repeat(64)});
+    spawn.mockImplementation(()=>{throw new Error('spawn failed');});
+    await expect(service.startMiso()).rejects.toThrow('spawn failed');
+    await expect(service.openboxTools('prepare',{})).rejects.toThrow();
+    expect(JSON.stringify(service.getMisoStatusPayload())).not.toContain('c'.repeat(64));
+  });
+
 });

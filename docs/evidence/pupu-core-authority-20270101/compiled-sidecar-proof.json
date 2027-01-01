@@ -1,0 +1,66 @@
+{
+  "scope": "actual newly compiled sidecar consumes anonymous FD4 before app import; shared bearer fails, private authority permits no-effect prepare/close; no model/login",
+  "binary_sha256": "99e46b7c8b75eb3df1e613efd4eccab29e71d95295a89eda7d0db38fb68e4048",
+  "launcher_pid": 82411,
+  "consumer": {
+    "attachments_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/route_openbox_attachments.py",
+    "history_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/route_openbox_history.py",
+    "media_lifecycle_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/openbox_media_lifecycle.py",
+    "memory_route_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/route_memory_v2.py",
+    "pid": 82415,
+    "runtime_manifest_digest": "sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd",
+    "runtime_protocol_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/unchain/runtime/runtime_protocol.py",
+    "schema": "openbox.features.provenance.v1",
+    "skill_resources_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/openbox_skill_resources.py",
+    "skill_supervisor_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/openbox_skill_script_supervisor.py",
+    "skill_worker_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/openbox_skill_script_worker.py",
+    "skills_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/route_skills.py",
+    "tools_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/route_openbox_tools.py",
+    "unchain_file": "${SYSTEM_TEMP}/pupu-old-sidecar-3gjjh9qm/_MEI000141eb19w88o/unchain/__init__.py"
+  },
+  "requests": [
+    {
+      "lane": "openbox/tools",
+      "action": "prepare",
+      "status": 401
+    },
+    {
+      "lane": "openbox/tools",
+      "action": "call",
+      "status": 401
+    },
+    {
+      "lane": "openbox/tools",
+      "action": "respond",
+      "status": 401
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "prepare",
+      "status": 401
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "call",
+      "status": 401
+    },
+    {
+      "lane": "builder/cli-tools",
+      "action": "respond",
+      "status": 401
+    }
+  ],
+  "positive": [
+    {
+      "lane": "openbox/tools",
+      "prepare": 200,
+      "close": 200
+    },
+    {
+      "lane": "builder/cli-tools",
+      "prepare": 200,
+      "close": 200
+    }
+  ],
+  "effects": 0
+}

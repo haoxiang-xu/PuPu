@@ -10,6 +10,36 @@ const pins = require('./managed_bundle_manifest.json');
 const exec = promisify(execFile);
 const unavailable = () => new Error('Builder CLI release unavailable');
 
+async function readAdmission(file) {
+  const flags = require('node:fs').constants;
+  const handle = await fs.open(file, flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.nlink !== 1 || ![0, process.getuid()].includes(stat.uid)
+      || (stat.mode & 0o022) || stat.size > 1024) throw unavailable();
+    const data = Buffer.alloc(1025); let offset = 0;
+    while (offset < data.length) {
+      const {bytesRead} = await handle.read(data, offset, data.length - offset, null);
+      if (!bytesRead) break;
+      offset += bytesRead;
+    }
+    const after = await handle.stat();
+    if (offset !== stat.size || after.size !== stat.size || after.mtimeMs !== stat.mtimeMs
+      || after.ctimeMs !== stat.ctimeMs || after.nlink !== 1) throw unavailable();
+    return { data: data.subarray(0, offset), dev: stat.dev, ino: stat.ino, mtimeMs:stat.mtimeMs, ctimeMs:stat.ctimeMs };
+  } finally { await handle.close(); }
+}
+
+async function readAdmissionRoot(root) {
+  const flags = require('node:fs').constants;
+  const handle = await fs.open(root, flags.O_RDONLY | flags.O_NOFOLLOW | flags.O_NONBLOCK);
+  try {
+    const stat = await handle.stat();
+    if (!stat.isDirectory() || ![0, process.getuid()].includes(stat.uid) || (stat.mode & 0o022)) throw unavailable();
+    return { dev:stat.dev, ino:stat.ino, mtimeMs:stat.mtimeMs, ctimeMs:stat.ctimeMs };
+  } finally { await handle.close(); }
+}
+
 async function checkSignature(file, team, application = false, execute = exec) {
   if (!/^[A-Z0-9]{10}$/.test(team)) throw unavailable();
   const requirement = 'anchor apple generic and certificate leaf[subject.OU] = "' + team
@@ -34,14 +64,20 @@ async function readBuilderRelease(options, verify = checkSignature, verifyNode =
     || path.basename(resourcesPath) !== 'Resources' || path.basename(path.dirname(resourcesPath)) !== 'Contents') throw unavailable();
   const root = path.join(resourcesPath, 'openbox-acp');
   const file = path.join(root, 'builder-admission.json');
-  const stat = await fs.lstat(file);
-  if (!stat.isFile() || stat.size > 1024 || await fs.realpath(root) !== root) throw unavailable();
-  const record = JSON.parse(await fs.readFile(file, 'utf8'));
+  if (await fs.realpath(root) !== root) throw unavailable();
+  const openedRoot = await readAdmissionRoot(root);
+  const opened = await readAdmission(file);
+  const record = JSON.parse(opened.data.toString('utf8'));
   if (Object.keys(record).sort().join(',') !== 'protocol,schema,signed,source,team'
     || record.schema !== 'pupu.builder-admission.v1' || !/^[A-Z0-9]{10}$/.test(record.team)
     || !/^sha256:[a-f0-9]{64}$/.test(record.protocol)
     || ![record.signed, record.source].every(v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v))) throw unavailable();
   await verify(path.dirname(path.dirname(resourcesPath)), record.team, true);
+  const verifiedRoot = await readAdmissionRoot(root);
+  const verified = await readAdmission(file);
+  if (JSON.stringify(openedRoot) !== JSON.stringify(verifiedRoot)
+    || opened.dev !== verified.dev || opened.ino !== verified.ino || opened.mtimeMs !== verified.mtimeMs
+    || opened.ctimeMs !== verified.ctimeMs || !opened.data.equals(verified.data)) throw unavailable();
   if ((await fs.readdir(root)).sort().join(',') !== 'builder-admission.json,node,openbox-host,openbox-pdf-pages,openbox-release.json') throw unavailable();
   const release = await verifyReleaseResources(options, record.signed);
   for (const [role, file] of Object.entries(release.executablePaths)) {

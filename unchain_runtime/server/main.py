@@ -204,6 +204,9 @@ def main(argv: list[str] | None = None) -> int:
     if worker_exit_code is not None:
         return worker_exit_code
 
+    from cli_tool_authority import consume_cli_tool_authority
+    cli_tool_authority = consume_cli_tool_authority()
+
     from app import create_app
     from server_thread import ThreadedFlaskServer
     from openbox_media_lifecycle import start_sweeper
@@ -276,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     app = create_app()
+    app.config['PUPU_CLI_TOOLS_AUTH'] = cli_tool_authority
     server = ThreadedFlaskServer(app, host=host, port=port)
     from memory_v2_deletion_runner import MemoryV2DeletionRunner
     from memory_v2_runtime import get_memory_v2_runtime

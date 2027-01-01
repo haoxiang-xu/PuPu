@@ -1,0 +1,66 @@
+{"sidecar":65709,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+{"authorityGate":"shared-bearer-and-wrong-key-rejected","deniedRequests":12,"pid":65709}
+{"engine":"claude","pid":66143,"host":"534c1197414e52516defda0aec242ed180f82020ed9dd666b55b431e24c8d7bc","model":"loopback-only","bootKeys":["endpoint","token"]}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+HTTP claim 400
+poll completed approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+receipt completed write f842ecadef64cd37b27115c96ba5656b245ea0d197b61ab4102cf06c9b444443
+{"engine":"claude","n":1,"rid":"991bbd302dbf47ffb478d975b460b5e9","sid":"e6b9b57a-c8db-45ff-9c1c-53f5ff40dc00","ui":"completed","lostClose":false,"state":"completed","questions":2,"decisions":1,"effects":1,"dropAck":false,"starts":1,"h4":13,"mode":"default"}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+HTTP claim 400
+poll completed approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+receipt denied write 317bd0296148d9539d228d107c4d57566e277a35d4dcbbe86b76cc9b19cb27e6
+{"engine":"claude","n":2,"rid":"b627946f151e4970bd80dc8ef9103d01","sid":"e6b9b57a-c8db-45ff-9c1c-53f5ff40dc00","ui":"completed","lostClose":false,"state":"completed","questions":2,"decisions":1,"effects":1,"dropAck":true,"starts":1,"h4":12,"mode":"default"}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+{"engine":"claude","n":3,"rid":"c3fe84b857eb46adb8ce58e496b1d71c","sid":"a5f1c479-38f4-4bda-a93f-829bcc0fc9f9","ui":"outcome_unknown","lostClose":false,"state":"stop_requested","questions":2,"decisions":0,"effects":1,"dropAck":false,"starts":1,"h4":8,"mode":"default"}
+{"sidecar":67964,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+{"authorityGate":"shared-bearer-and-wrong-key-rejected","deniedRequests":12,"pid":67964}
+{"engine":"claude","pid":67969,"host":"534c1197414e52516defda0aec242ed180f82020ed9dd666b55b431e24c8d7bc","model":"loopback-only","bootKeys":["endpoint","token"]}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll unknown approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+{"engine":"claude","n":4,"rid":"a3a28686f48e45968bc51c727ee3424a","sid":"2890eb2a-b2c7-473a-820c-1a0088921561","ui":"outcome_unknown","lostClose":true,"state":"stop_requested","questions":0,"decisions":0,"effects":0,"dropAck":false,"starts":1,"h4":4,"mode":"default"}
+{"sidecar":68046,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+{"authorityGate":"shared-bearer-and-wrong-key-rejected","deniedRequests":12,"pid":68046}
+{"engine":"codex","pid":68178,"host":"534c1197414e52516defda0aec242ed180f82020ed9dd666b55b431e24c8d7bc","model":"loopback-only","bootKeys":["endpoint","token"]}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+HTTP claim 400
+poll completed approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+receipt completed write f15d4d11e665e2956fe5f5535fce69bfd4c302f09bc7ae02e339302fd7c21ace
+{"engine":"codex","n":1,"rid":"e76593ff2dfa49e9955d038960f8989a","sid":"01a2d2bd-e4aa-7c33-a279-a01712eeb5c1","ui":"completed","lostClose":false,"state":"completed","questions":2,"decisions":1,"effects":1,"dropAck":false,"starts":1,"h4":14,"mode":"read-only"}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+HTTP claim 400
+poll completed approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+receipt denied write 317bd0296148d9539d228d107c4d57566e277a35d4dcbbe86b76cc9b19cb27e6
+{"engine":"codex","n":2,"rid":"391a28cac4914e2cb44c74b8d4cc327e","sid":"01a2d2bd-e4aa-7c33-a279-a01712eeb5c1","ui":"completed","lostClose":false,"state":"completed","questions":2,"decisions":1,"effects":1,"dropAck":true,"starts":1,"h4":14,"mode":"read-only"}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll approval approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+{"engine":"codex","n":3,"rid":"53288c7db7674e6dab6e60e0cf405f00","sid":"01a2d2bd-fb30-7721-a41d-1f101391106a","ui":"outcome_unknown","lostClose":false,"state":"stop_requested","questions":2,"decisions":0,"effects":1,"dropAck":false,"starts":1,"h4":10,"mode":"read-only"}
+{"sidecar":69306,"wheel":"535530b4d749d3b100c40315cc3cebacdbe2d2446c20fa5fa351b00d92d67b98","manifest":"sha256:3276475f4858206ab532af8ab72a4f77a7b638159ef83af83dec059d60ffe0cd"}
+{"authorityGate":"shared-bearer-and-wrong-key-rejected","deniedRequests":12,"pid":69306}
+{"engine":"codex","pid":69368,"host":"534c1197414e52516defda0aec242ed180f82020ed9dd666b55b431e24c8d7bc","model":"loopback-only","bootKeys":["endpoint","token"]}
+poll running approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll question approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+poll unknown approval,approval_history,effective_reasoning_effort,error,no_request_sent,question,question_history,receipt,state,text,thread_id,tool_history
+{"engine":"codex","n":4,"rid":"17fdf12e6e1a4ad2a41d3306f210e0ee","sid":"01a2d2be-0fe9-72e3-9cc6-ce57cf1bf3cb","ui":"outcome_unknown","lostClose":true,"state":"stop_requested","questions":0,"decisions":0,"effects":0,"dropAck":false,"starts":1,"h4":4,"mode":"read-only"}

@@ -296,8 +296,12 @@ def builder_cli_tools(action):
     provided = request.headers.get('x-unchain-auth', '')
     if not token or not secrets.compare_digest(provided.encode(), token.encode()):
         return jsonify(error='unauthorized'), 401
+    authority = current_app.config.get('PUPU_CLI_TOOLS_AUTH')
+    supplied = request.headers.get('x-pupu-cli-tools-auth', '')
+    if not isinstance(authority, str) or not re.fullmatch(r'[a-f0-9]{64}', authority) or not secrets.compare_digest(supplied.encode(), authority.encode()):
+        return jsonify(error='unauthorized'), 401
     protocol = runtime_protocol.runtime_protocol_manifest()['manifest_digest']
-    if (not protocol or os.environ.get('PUPU_BUILDER_RUNTIME_PROTOCOL') != protocol
+    if (not protocol or os.environ.get('PUPU_CLI_AUTH_RUNTIME_PROTOCOL') != protocol
             or request.headers.get('x-pupu-runtime') != protocol):
         return jsonify(error='incompatible_runtime'), 409
     try:
@@ -318,7 +322,7 @@ def builder_cli_tools(action):
                 result = _dispatch(action, data)
         else:
             raise ValueError('invalid_action')
-        return jsonify(result), 200, {'x-pupu-runtime': protocol, 'x-pupu-pid': str(os.getpid())}
+        return jsonify(result), 200, {'x-pupu-runtime': protocol, 'x-pupu-pid': str(os.getpid()), 'x-pupu-cli-tools-auth-version': '1'}
     except (KeyError, ValueError, TypeError):
         return jsonify(error='invalid_request'), 400
     except Exception:
@@ -332,6 +336,12 @@ def openbox_tools_route(action):
         return routes._json_error('unauthorized', 'Invalid auth token', 401)
     if os.environ.get('PUPU_OPENBOX_TOOLS_BRIDGE_QA') != '1' and not product_cli_enabled():
         return routes._json_error('unavailable', 'OpenBox tool bridge unavailable', 404)
+    if product_cli_enabled():
+        from flask import current_app
+        authority = current_app.config.get('PUPU_CLI_TOOLS_AUTH')
+        supplied = request.headers.get('x-pupu-cli-tools-auth', '')
+        if not isinstance(authority, str) or not re.fullmatch(r'[a-f0-9]{64}', authority) or not secrets.compare_digest(supplied.encode(), authority.encode()):
+            return routes._json_error('unauthorized', 'Invalid tool authority', 401)
     try:
         data = request.get_json(silent=True)
         if action == 'prepare':
@@ -342,7 +352,7 @@ def openbox_tools_route(action):
                     _BINDINGS[data['binding_id']].get('bridge_version') == 2 or _BINDINGS[data['binding_id']].get('builder')):
                     raise ValueError('binding_unavailable')
                 result = _dispatch(action, data)
-        return jsonify(result)
+        return jsonify(result), 200, ({'x-pupu-cli-tools-auth-version': '1'} if product_cli_enabled() else {})
     except (ValueError, TypeError, KeyError):
         return routes._json_error('invalid_request', 'OpenBox tool request rejected', 400)
     except Exception:

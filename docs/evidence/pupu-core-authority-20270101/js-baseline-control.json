@@ -1,0 +1,12 @@
+{
+  "baseline": "71489452b1e3292067cac6dcc120948e702b8836",
+  "fixed_tree": "0b15305f206dd9c3a4253ae3157f4865e475a0bb",
+  "tests": [
+    "electron/tests/main/cli_builder_release.test.cjs",
+    "electron/tests/main/cli_login_feedback.test.cjs",
+    "electron/tests/main/memory_vault_unchain_bridge.test.cjs",
+    "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs"
+  ],
+  "old_failed_new_passed": true,
+  "scope": "pure isolated JS mocks, no app/CLI/vendor/runtime launch"
+}

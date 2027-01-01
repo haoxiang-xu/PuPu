@@ -1,0 +1,27 @@
+{
+  "base": "71489452b1e3292067cac6dcc120948e702b8836",
+  "tree": "0b15305f206dd9c3a4253ae3157f4865e475a0bb",
+  "patch_sha256": "e632ad05fc362d260a401c44fd082a4bcebf001221491d67cca75fe8b431b65c",
+  "files": {
+    "docs/implementation/pupu-mcp.md": "e740c8bf8479a26517b13e1707979f9d079512c5e012aa4a3f0b97f39b25a696",
+    "electron/main/services/openbox/builder_composition.js": "b4960f97043116025fb3e671bd854389c956179bbabbaa97bdcef77dda0f5a15",
+    "electron/main/services/openbox/builder_release.js": "6a814dd3574548803ab7707c5afdca50aa5d95576e68e3fcb8c92abc23707f3c",
+    "electron/main/services/openbox/cli_builder_run_ledger.js": "3e790d310dce87e211daa758aabf37f03aab570ad94c256ab03688c3a7832aeb",
+    "electron/main/services/openbox/official_terminal.js": "78c5af44129ea37fae3a20cb5266361b3947c046cbb7c53ac9c7cb29e39e0608",
+    "electron/main/services/unchain/service.js": "444c076adcf5b302bf81051d85b7f12e2682c88094fd7b7b1c3d32216ae9c69c",
+    "electron/tests/main/cli_builder_release.test.cjs": "9b9c7e81c01ab46f9217966f6acd924f9bc82e5b3d3bade18cd01640ab001db1",
+    "electron/tests/main/cli_builder_release.test.js": "9b9c7e81c01ab46f9217966f6acd924f9bc82e5b3d3bade18cd01640ab001db1",
+    "electron/tests/main/cli_login_feedback.test.cjs": "2614d7f5fc223bd4a9e4f469592dbe506362063300b2a56140f39ee0e13fff9e",
+    "electron/tests/main/cli_login_feedback.test.js": "2614d7f5fc223bd4a9e4f469592dbe506362063300b2a56140f39ee0e13fff9e",
+    "electron/tests/main/memory_vault_unchain_bridge.test.cjs": "ec9c19296f0be24a8b46f65ca80d146c36ce8486eb7de43c1929cc15fa108567",
+    "electron/tests/main/openbox_cli_builder_run_ledger.test.cjs": "7e3a18eb8fd8d19f62062c65082406906c2bd931e2fef904cfa344899e7d1d5c",
+    "electron/tests/main/openbox_cli_builder_run_ledger.test.js": "7e3a18eb8fd8d19f62062c65082406906c2bd931e2fef904cfa344899e7d1d5c",
+    "unchain_runtime/server/cli_product_admission.py": "5df56abece24ecbba6017261bb316d75dac4e7e33768b5fbef65f0bb72803d8a",
+    "unchain_runtime/server/cli_tool_authority.py": "324abe7d800410c107930e4dc62ce99f5a865bac58a0df8bb51edfba4c04fb10",
+    "unchain_runtime/server/main.py": "777bff1d5f5f9f64063382135f5ca067b6e64f16f6192621f1694d482af04f74",
+    "unchain_runtime/server/route_openbox_tools.py": "3d312c28433de0b86cff0e6eb410f59ed7ec21e94ac5d1bc057c07a66e2600d5",
+    "unchain_runtime/server/tests/test_builder_cli_tools.py": "9575f851f6899069dfabf9f2a1ad5051a82708c6c32cf7890b67889294e7b509",
+    "unchain_runtime/server/tests/test_cli_product_admission.py": "88e5ae90204fc3c658f62c5c85c57c3e535518b4d65b50a1c6fc674ab3b48010",
+    "unchain_runtime/server/tests/test_cli_tool_authority.py": "57e8ecdc8ca4c5671744c0c12c5acf4390ad282b02d2324cc618e8f56836eb1d"
+  }
+}

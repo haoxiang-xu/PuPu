@@ -21,17 +21,17 @@ const closed = (input, shape) => input && Object.getPrototypeOf(input) === Objec
 
 // This is intentionally not the QA bridge. Every request is addressed to
 // the existing sidecar generation using its private auth header.
-function builderToolClient({ baseUrl, authToken, pid, protocol, fetchImpl = globalThis.fetch }) {
+function builderToolClient({ baseUrl, authToken, toolAuthority, pid, protocol, fetchImpl = globalThis.fetch }) {
   if (!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(baseUrl) || !authToken
-    || !Number.isSafeInteger(pid) || pid < 1 || !/^sha256:[a-f0-9]{64}$/.test(protocol)) throw fail();
+    || !/^[a-f0-9]{64}$/.test(toolAuthority) || !Number.isSafeInteger(pid) || pid < 1 || !/^sha256:[a-f0-9]{64}$/.test(protocol)) throw fail();
   return async (action, body) => {
     check(['prepare','call','respond','poll','close'].includes(action));
     const response = await fetchImpl(baseUrl + '/api/builder/cli-tools/v1/' + action, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12000),
-      headers: { 'x-unchain-auth': authToken, 'content-type': 'application/json', 'x-pupu-runtime': protocol },
+      headers: { 'x-unchain-auth': authToken, 'x-pupu-cli-tools-auth': toolAuthority, 'content-type': 'application/json', 'x-pupu-runtime': protocol },
       body: JSON.stringify(body),
     });
-    if (!response.ok || response.headers.get('x-pupu-runtime') !== protocol
+    if (!response.ok || response.headers.get('x-pupu-cli-tools-auth-version') !== '1' || response.headers.get('x-pupu-runtime') !== protocol
       || response.headers.get('x-pupu-pid') !== String(pid)) {
       await response.body?.cancel();
       throw fail();
@@ -47,7 +47,7 @@ function createPackagedBuilderTools({ resourcesPath = process.resourcesPath,
   const launches = new WeakMap();
   const alive = child => child && Number.isSafeInteger(child.pid) && child.pid > 1
     && child.exitCode === null && child.signalCode === null && !child.killed;
-  async function resolveWorker({ child, baseUrl, authToken, protocol }) {
+  async function resolveWorker({ child, baseUrl, authToken, toolAuthority, protocol }) {
     const binary = path.join(resourcesPath, 'unchain_runtime', 'dist', 'macos', 'unchain-server');
     check(child.spawnfile === binary && /^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}$/.test(baseUrl)
       && authToken && /^sha256:[a-f0-9]{64}$/.test(protocol));
@@ -66,19 +66,19 @@ function createPackagedBuilderTools({ resourcesPath = process.resourcesPath,
       { timeout: 3000, maxBuffer: 16384 });
     const row = stdout.trim().match(/^(\d+)\s+(.+)$/);
     check(alive(child) && row && row[2] === binary && (info.pid === child.pid || Number(row[1]) === child.pid));
-    return builderToolClient({ baseUrl, authToken, pid: info.pid, protocol, fetchImpl });
+    return builderToolClient({ baseUrl, authToken, toolAuthority, pid: info.pid, protocol, fetchImpl });
   }
   return async (context, action, body) => {
-    const { child, baseUrl, authToken, protocol } = context;
-    check(alive(child));
+    const { child, baseUrl, authToken, toolAuthority, protocol } = context;
+    check(alive(child) && /^[a-f0-9]{64}$/.test(toolAuthority));
     let held = launches.get(child);
     if (!held) {
       check(action === 'prepare');
-      held = { baseUrl, authToken, protocol, client: resolveWorker(context) };
+      held = { baseUrl, authToken, toolAuthority, protocol, client: resolveWorker(context) };
       launches.set(child, held);
       held.client.catch(() => launches.delete(child));
     }
-    check(held.baseUrl === baseUrl && held.authToken === authToken && held.protocol === protocol);
+    check(held.baseUrl === baseUrl && held.authToken === authToken && held.toolAuthority === toolAuthority && held.protocol === protocol);
     const client = await held.client;
     check(alive(child));
     const result = await client(action, body);
