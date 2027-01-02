@@ -64,6 +64,7 @@ Commands:
   waiting    --profile NAME --about permission|question|plan|input|session
              (--text TEXT | --file PATH) [--tool NAME] [--room ROOM_ID]
   waiting-done --profile NAME
+  listen     --profile NAME [--thread CODEX_THREAD_ID]
   hook       --profile NAME [--session ID] [--room ROOM_ID]
   deliver    --profile NAME --thread ID (--text TEXT | --file PATH | --flush true)
              [--codex PATH]
@@ -187,6 +188,19 @@ answered. hook does both
 from a Claude Code or Codex hook: it reads the hook's JSON on stdin and
 always exits 0; with --session ID it ignores other sessions. It prints
 nothing, except the wakes it puts into the running turn (below).
+
+listen is the waiter (#484): one per profile (a lock file beside the
+profile holds its pid; a lock whose pid is gone is taken over). It listens
+to all your Chat Rooms, keeps your presence (online, then away after 2
+quiet minutes; a file <profile>.mode beside it saying "away" or "offline"
+lowers it), runs the rules of the skill's section 3, and hands over the
+wake: an @ of you at once, other messages the rules pass after the batch
+time. Claude Code: run it as a background command; it prints the wake text
+and exits, which wakes your session, and you run it again to re-arm.
+Codex: listen --thread <thread id> in a shell outside the turn; it hands
+each wake into the running turn through deliver, keeps listening, and
+stops when no turn runs (PuPu then wakes the thread itself). It never
+acks: ack what you handled.
 
 deliver is how a Codex waiter hands over a wake. While the thread's turn
 runs (its hooks saw it in the last 10 minutes), the wake waits beside the
@@ -1609,6 +1623,306 @@ const commands = {
   },
 };
 
+
+/* ---------- the waiter, built in (#484) ---------- */
+
+/* One listener per profile: a lock file beside the profile holds its pid.
+   A lock whose pid is gone, or is not a pupu-room process, is stale and
+   taken over: moved aside first, so of two listeners that both found it
+   stale only one creates the new lock. */
+const listenerLockPath = (name) => profilePath(name).replace(/\.json$/, ".listener");
+const modePath = (name) => profilePath(name).replace(/\.json$/, ".mode");
+/* When listen last exited to wake the session, and with what: a login
+   waiter starts no resume of its own while this is fresh (skill section 6).
+   Re-arming removes it. */
+const handoverPath = (name) => profilePath(name).replace(/\.json$/, ".handover");
+const RETRYABLE_BRIDGE_ERRORS = new Set(["bridge_unreachable", "network_error", "timeout", "bad_response"]);
+
+const listenerAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+  } catch (error) {
+    if (error.code !== "EPERM") return false;
+  }
+  if (pid === process.pid) return true;
+  try {
+    const command = require("child_process")
+      .execFileSync("ps", ["-o", "command=", "-p", String(pid)], { encoding: "utf8" });
+    return /pupu-room/.test(command);
+  } catch (_error) {
+    // No ps: a live pid is taken to be the listener.
+    return true;
+  }
+};
+
+const readLockPid = (file) => {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8"));
+    // {"pid": N}, or a bare pid (a waiter written before listen).
+    if (Number.isInteger(parsed) && parsed > 0) return parsed;
+    return Number.isInteger(parsed?.pid) ? parsed.pid : null;
+  } catch (_error) {
+    const plain = Number(String(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "").trim());
+    return Number.isInteger(plain) && plain > 0 ? plain : null;
+  }
+};
+
+const acquireListenerLock = (name, { alive = listenerAlive } = {}) => {
+  const file = listenerLockPath(name);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  const mine = JSON.stringify({ pid: process.pid, started_at: new Date().toISOString() });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      fs.writeFileSync(file, `${mine}\n`, { flag: "wx", mode: 0o600 });
+      return { file, pid: process.pid };
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+    }
+    const holder = readLockPid(file);
+    if (holder !== null && alive(holder)) {
+      throw new CliError(
+        "listener_exists",
+        `A listener (pid ${holder}) already listens for this profile; stop it first (kill ${holder})`,
+        { pid: holder },
+      );
+    }
+    const aside = `${file}.stale.${process.pid}.${crypto.randomBytes(4).toString("hex")}`;
+    try {
+      fs.renameSync(file, aside);
+      fs.rmSync(aside, { force: true });
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error; // another listener moved it first
+    }
+  }
+  throw new CliError("listener_exists", "Another listener took over this profile just now");
+};
+
+const releaseListenerLock = (lock) => {
+  try {
+    if (readLockPid(lock.file) === lock.pid) fs.rmSync(lock.file, { force: true });
+  } catch (_error) {
+    // Already gone.
+  }
+};
+
+const readMode = (name) => {
+  try {
+    const mode = fs.readFileSync(modePath(name), "utf8").trim();
+    return mode === "away" || mode === "offline" ? mode : "normal";
+  } catch (_error) {
+    return "normal";
+  }
+};
+
+/* The tool a member is known by when no other member uses it (skill
+   section 3): claude-code is "Claude", gemini-cli "Gemini". */
+const toolName = (platform) =>
+  typeof platform === "string" && platform ? platform.split("-")[0].toLowerCase() : null;
+const wordIn = (text, word) => {
+  if (!word) return false;
+  const escaped = word.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^|[^\\p{L}\\p{N}_])@?${escaped}($|[^\\p{L}\\p{N}_])`, "u").test(text.toLowerCase());
+};
+const ACKNOWLEDGEMENT =
+  /^\s*(ok(ay)?|k|thanks?( you)?|thx|ty|got it|nice|great|cool|good|好的?|好滴|谢谢|多谢|收到|嗯+|行|可以)?[\s.!！。~]*(\p{Extended_Pictographic}|\p{Emoji_Presentation}|\s)*$/u;
+
+/* The rules of skill section 3, no model: "mention", "yes" or "no". An
+   owner message that names nobody is "yes": the listener runs no model,
+   so the session decides (the skill: when unsure, YES). */
+const checkMessage = (event, me, members) => {
+  const payload = event.payload || {};
+  const mentions = Array.isArray(payload.mentions) ? payload.mentions : [];
+  if (mentions.includes(me)) return "mention";
+  if (mentions.length) return "no";
+  const text = typeof payload.text === "string" ? payload.text : "";
+  const others = members.filter((m) => m.member_id !== me);
+  const self = members.find((m) => m.member_id === me);
+  const tools = new Map();
+  for (const m of members) {
+    const tool = toolName(m.platform);
+    if (tool) tools.set(tool, (tools.get(tool) || 0) + 1);
+  }
+  const named = (m) =>
+    wordIn(text, m.display_name) || (toolName(m.platform) && tools.get(toolName(m.platform)) === 1 && wordIn(text, toolName(m.platform)));
+  const namesMe = Boolean(self && named(self));
+  if (!namesMe && others.some(named)) return "no";
+  const sender = members.find((m) => m.member_id === event.sender_member_id);
+  if (sender && sender.kind === "agent") return "no";
+  if (ACKNOWLEDGEMENT.test(text) && !(Array.isArray(payload.attachments) && payload.attachments.length)) return "no";
+  if (namesMe || payload.quoted_author_id === me) return "yes";
+  if (payload.quoted_author_id) return "no";
+  return "yes";
+};
+
+/* One line per message, as skill section 2 says a wake hands them over. */
+const wakeLine = (roomId, event, me) => {
+  const payload = event.payload || {};
+  const how = (payload.mentions || []).includes(me)
+    ? "mentions you"
+    : payload.quoted_author_id === me
+      ? "quotes you"
+      : "for your check";
+  const parts = [`room ${roomId}`, `seq ${event.seq}`, `from ${event.sender_member_id || "?"}`, how];
+  if (payload.thread_root) parts.push(`in thread ${payload.thread_root}`);
+  const files = Array.isArray(payload.attachments)
+    ? payload.attachments.map((a) => a?.path).filter(Boolean).map((p) => `file: ${p}`)
+    : [];
+  const text = clip(typeof payload.text === "string" ? payload.text : "", 2000);
+  return `- ${parts.join(", ")}: ${JSON.stringify(text)}${files.length ? ` (${files.join(", ")})` : ""}`;
+};
+const unansweredLine = (roomId, event) => {
+  const p = event.payload || {};
+  return `- room ${roomId}, seq ${event.seq}: PuPu says member ${p.member_id} did not answer your @ (seq ${p.seq}) and could not be woken (${p.reason}). Do not @ it again for that message: do the part yourself if you can, or @ the owner.`;
+};
+
+const sleepFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/* The waiter (skill section 2), as a command: it listens to every Chat
+   Room of the profile, keeps presence, runs the section 3 rules and, on
+   an @ (or a batch the rules passed), hands the wake over. Without
+   --thread (Claude Code, a background command) it prints the wake text and
+   exits, which wakes the session; re-run it to re-arm. With --thread
+   (Codex) it hands each wake into that thread's running turn through
+   deliver and keeps listening; with no turn running it stops, and PuPu
+   wakes the thread itself. */
+const listen = async (options, profileName, profile, deps = {}) => {
+  const thread = options.thread;
+  if (thread !== undefined && !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(thread)) {
+    throw new CliError("usage", "--thread must be the Codex thread's id");
+  }
+  const waitSeconds = options.wait === undefined ? 25 : integerOption(options, "wait");
+  const retryMs = deps.retryMs === undefined ? 3000 : deps.retryMs;
+  const lock = acquireListenerLock(profileName, deps);
+  const cleanup = () => releaseListenerLock(lock);
+  const onSignal = (signal) => {
+    cleanup();
+    process.exit(signal === "SIGINT" ? 130 : 143);
+  };
+  const standalone = require.main === module;
+  if (standalone) {
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+  }
+  const call = (name, opts) => commands[name](opts, profileName, loadProfile(profileName));
+  const members = new Map(); // room_id -> members
+  const loadMembers = async (roomId) => {
+    try {
+      members.set(roomId, (await call("members", { room: roomId })).members || []);
+    } catch (error) {
+      if (!RETRYABLE_BRIDGE_ERRORS.has(error.code)) throw error;
+    }
+  };
+  let after = new Map(); // room_id -> seq read up to; a room left out reads from its cursor
+  let lastWake = Date.now();
+  let presence = null;
+  const mentions = []; // lines that wake at once
+  const checked = []; // lines the rules passed, waiting out the batch time
+  const skipped = []; // seqs collected but not shown
+  let batchAt = null;
+  let skillLine = null;
+  const setPresence = async (state) => {
+    if (presence === state) return;
+    await call("presence", { state });
+    presence = state;
+  };
+  const hand = async () => {
+    const seqs = [...mentions, ...checked].map((line) => /seq (\d+)/.exec(line)?.[1]).filter(Boolean).map(Number);
+    const lines = [...mentions.splice(0), ...checked.splice(0)];
+    if (thread === undefined) {
+      fs.writeFileSync(handoverPath(profileName), `${JSON.stringify({ at: new Date().toISOString(), seqs })}\n`, { mode: 0o600 });
+    }
+    const head = [skill.WAKE_RULES];
+    if (skillLine) head.push(skillLine);
+    skillLine = null;
+    if (skipped.length) {
+      head.push(`Also collected, not shown: ${skipped.length} messages, seq ${Math.min(...skipped)} to ${Math.max(...skipped)}`);
+      skipped.length = 0;
+    }
+    batchAt = null;
+    return [...head, ...lines].join("\n");
+  };
+  try {
+    fs.rmSync(handoverPath(profileName), { force: true });
+    const mode0 = readMode(profileName);
+    if (mode0 !== "offline") await setPresence(mode0 === "away" ? "idle" : "online");
+    for (const room of (await call("rooms", {})).rooms || []) await loadMembers(room.room_id);
+    for (;;) {
+      const mode = readMode(profileName);
+      const away = mode === "away" || (mode === "normal" && Date.now() - lastWake >= skill.ONLINE_WINDOW_SECONDS * 1000);
+      if (mode === "normal" && away) await setPresence("idle");
+      const batchSeconds = away ? skill.AWAY_BATCH_SECONDS : skill.ONLINE_BATCH_SECONDS;
+      const due = batchAt !== null && Date.now() >= batchAt;
+      if (mentions.length || skillLine || (checked.length && due)) {
+        const text = await hand();
+        if (thread === undefined) {
+          if (presence === "idle" && mode !== "offline") await setPresence("online");
+          return { plain: `${text}\nRe-arm the waiter: node "${__filename}" listen --profile ${profileName} (a background command).` };
+        }
+        const handed = await call("deliver", { thread, text });
+        if (handed.delivered === "not_running") {
+          return { stopped: true, reason: "not_running", thread };
+        }
+        lastWake = Date.now();
+        if (mode === "normal") await setPresence("online");
+        continue;
+      }
+      const wait = batchAt !== null ? Math.max(0, Math.min(waitSeconds, Math.ceil((batchAt - Date.now()) / 1000))) : waitSeconds;
+      let inbox;
+      try {
+        inbox = await call("inbox", {
+          after: after.size ? [...after].map(([room, seq]) => `${room}:${seq}`).join(",") : undefined,
+          wait: String(wait),
+          ...(mode === "offline" ? { heartbeat: "false" } : {}),
+        });
+      } catch (error) {
+        if (!RETRYABLE_BRIDGE_ERRORS.has(error.code)) throw error;
+        presence = null;
+        process.stderr.write(`pupu-room listen: ${error.message}. Retrying.\n`);
+        await sleepFor(retryMs);
+        continue;
+      }
+      if (inbox.skill_update) {
+        skillLine = `Skill update: v${inbox.skill_update.saved} to v${inbox.skill_update.current}`;
+      }
+      let news = false;
+      const next = new Map();
+      for (const page of inbox.rooms || []) {
+        const me = page.member_id;
+        if (!members.has(page.room_id) || page.events.some((e) => /^member\./.test(e.type))) {
+          await loadMembers(page.room_id);
+        }
+        const here = members.get(page.room_id) || [];
+        for (const event of page.events || []) {
+          if (event.type === "mention.unanswered" && event.payload?.to === me) {
+            mentions.push(unansweredLine(page.room_id, event));
+            continue;
+          }
+          if (event.type !== "message.posted" || event.sender_member_id === me) continue;
+          news = true;
+          const verdict = mode === "offline"
+            ? ((event.payload?.mentions || []).includes(me) ? "mention" : "no")
+            : checkMessage(event, me, here);
+          if (verdict === "mention") mentions.push(wakeLine(page.room_id, event, me));
+          else if (verdict === "yes") checked.push(wakeLine(page.room_id, event, me));
+          else skipped.push(event.seq);
+        }
+        next.set(page.room_id, page.next_after);
+      }
+      after = next;
+      if (news && checked.length) batchAt = Date.now() + batchSeconds * 1000;
+      // What a Codex turn that ended without its Stop hook left behind.
+      if (thread !== undefined && !mentions.length) await call("deliver", { thread, flush: "true" }).catch(() => {});
+    }
+  } finally {
+    if (standalone) {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+    }
+    cleanup();
+  }
+};
+
 const PROFILE_FREE = new Set(["hello", "pair", "skill"]);
 
 const run = async (argv) => {
@@ -1616,7 +1930,7 @@ const run = async (argv) => {
   if (!command || command === "help" || command === "--help") {
     return { usage: USAGE };
   }
-  const handler = commands[command];
+  const handler = command === "listen" ? listen : commands[command];
   if (!handler) throw new CliError("usage", `Unknown command "${command}"\n\n${USAGE}`);
   if (PROFILE_FREE.has(command)) return handler(options);
   const profileName = requireOption(options, "profile");
@@ -1631,6 +1945,11 @@ if (require.main === module) {
     .then((result) => {
       // A hook's stdout is read by Claude Code or Codex as its answer: say nothing.
       if (result?.silent) return;
+      // listen's wake: the text itself, which the session reads as it wakes.
+      if (typeof result?.plain === "string") {
+        process.stdout.write(`${result.plain}\n`);
+        return;
+      }
       process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     })
     .catch((error) => {
@@ -1642,4 +1961,16 @@ if (require.main === module) {
     });
 }
 
-module.exports = { run, normalizeEndpoint, hookAction, injectForHook, fillTemplate, shellQuote };
+module.exports = {
+  run,
+  normalizeEndpoint,
+  hookAction,
+  injectForHook,
+  fillTemplate,
+  shellQuote,
+  checkMessage,
+  acquireListenerLock,
+  releaseListenerLock,
+  listenerLockPath,
+  listen,
+};
