@@ -49,6 +49,11 @@
 // hand-over) does not swallow it. When PuPu gives
 // up on an @, it says so in the room (#629): one `mention.unanswered` for
 // the @'s sender, with the reason.
+//
+// After a restart (#484), the @s of the last 24 hours that their seat has
+// not settled (no reply or quote of it, no vote, no receipt; the cursor does
+// not count) get one more wake, once each across restarts, with a note that
+// a run may already have begun on them.
 
 "use strict";
 
@@ -77,7 +82,14 @@ const DEFAULTS = Object.freeze({
   unreachableAfterMs: 2 * 60 * 1000,
   // An @ a read handed the seat: it is on it this long without a word (#655).
   readGraceMs: 3 * 60 * 1000,
+  // A restart looks again at the @s of this long ago (#484).
+  recoverWindowMs: 24 * 60 * 60 * 1000,
+  // A room whose new events could not be read: looked at again this soon.
+  flushRetryMs: 1000,
 });
+const FLUSH_TRIES = 5;
+const RECOVERED_META = "room.wake-recovered.v1";
+const RECOVERED_MAX = 1000;
 const MESSAGE_CHARS = 2000;
 const MESSAGES_PER_WAKE = 10;
 const OUTPUT_TAIL_BYTES = 4096;
@@ -377,10 +389,21 @@ const createWakeService = ({
     }
     return false;
   };
+  /* @s a restart looked at again (#484), by room:member:seq. Kept here, not
+     on the item: the desktop journal takes items of an exact shape. */
+  const itemKey = (item) => `${item.room_id}:${item.member_id}:${item.seq}`;
+  const recovered = new Set();
+  const isRecovered = (item) => recovered.has(itemKey(item));
   /* Not answered: no ack past the @ and no word since. Room or seat gone:
-     answered, nobody left to wake. */
+     answered, nobody left to wake. An @ a restart looked at again is judged
+     for itself (#484): a reply to it, a vote, or a receipt settles it; the
+     cursor does not, since an ack may pass @s it left unanswered. */
   const isOpen = (item) => {
     try {
+      if (isRecovered(item)) {
+        return typeof store.mentionSettled === "function" &&
+          !store.mentionSettled(item.room_id, item.member_id, item.seq);
+      }
       return store.getCursor(item.room_id, item.member_id) < item.seq && !spokeSince(item);
     } catch (_error) {
       return false;
@@ -504,6 +527,11 @@ const createWakeService = ({
     "waiter, and do not change files. " +
     handBack();
 
+  /* An @ from before PuPu restarted (#484): a run may have begun on it. */
+  const RESTART_NOTE =
+    "PuPu restarted after some of these messages arrived, so a run may already have started on " +
+    "them: read the room first (what you or others already said or did about each) and do only " +
+    "what is still left.";
   const wakeText = (tier, items, kind = "claude-code") => {
     if (tier === "act") {
       return [
@@ -511,6 +539,7 @@ const createWakeService = ({
         "PuPu started this run: the owner @ed you and your session was closed, so no waiter " +
           "was listening. React, then act on each message below and report in its room. " +
           (kind === "codex" ? codexActRules() : actRules()),
+        ...(items.slice(0, MESSAGES_PER_WAKE).some(isRecovered) ? [RESTART_NOTE] : []),
         ...items.slice(0, MESSAGES_PER_WAKE).map(messageLine),
       ].join("\n");
     }
@@ -538,12 +567,13 @@ const createWakeService = ({
         headlessRules(kind),
     }[tier];
     const messages = items.slice(0, MESSAGES_PER_WAKE);
-    const text = [WAKE_RULES, why, ...messages.map(messageLine)].join("\n");
+    const lead = messages.some(isRecovered) ? [why, RESTART_NOTE] : [why];
+    const text = [WAKE_RULES, ...lead, ...messages.map(messageLine)].join("\n");
     if ((tier === "app" || tier === "app-act") && Buffer.byteLength(text, "utf8") > 32768) {
       // Keep every identity when multilingual text or attachment paths make
       // the batch too large for the desktop queue. Read full events in-room.
       return [
-        WAKE_RULES, why,
+        WAKE_RULES, ...lead,
         "Read the full messages and attachments from these room events before answering:",
         ...messages.map((item) => `room ${item.room_id}, seq ${item.seq}, mentions you`),
       ].join("\n");
@@ -958,6 +988,9 @@ const createWakeService = ({
       report(items, "rate_limited");
       return;
     }
+    // Once each (#484): a restart's @ is marked before its wake, so another
+    // restart does not wake it again.
+    if (items.some(isRecovered)) noteRecovered(items.filter(isRecovered));
     state.running = true;
     state.lastAt = at;
     state.attempts.push(at);
@@ -971,10 +1004,12 @@ const createWakeService = ({
 
   /* The store says only "room R is now at seq N"; read what is new since
      the last look, outside the writer's call (reading may expire claims,
-     which writes). Rooms that existed at start begin at their last seq, so
-     history is never taken for news; a room made later begins at 0. */
+     which writes). Rooms that existed at start begin at their last seq, and
+     a restart looks at their recent @s once more (recover, #484); a room
+     made later begins at 0. */
   const seen = new Map(); // room_id -> last seq looked at
   const dirty = new Map(); // room_id -> seq it reached
+  const flushFailures = new Map(); // room_id -> reads that failed in a row
   let flushTimer = null;
 
   const onEvent = (event) => {
@@ -991,24 +1026,54 @@ const createWakeService = ({
     }
   };
 
+  const roomExists = (roomId) => {
+    try {
+      store.getRoom(roomId);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  };
+
+  /* Each event moves `seen` only once it was looked at: a read that fails
+     part-way is read again from there, not skipped. A room deleted
+     meanwhile is dropped; one that keeps failing is given up after a few
+     tries, with a warning. */
   const flush = () => {
     flushTimer = null;
     const rooms = [...dirty.entries()];
     dirty.clear();
     for (const [roomId, upto] of rooms) {
       let after = seen.has(roomId) ? seen.get(roomId) : 0;
-      seen.set(roomId, Math.max(after, upto));
       try {
         while (after < upto) {
           const page = store.readEvents(roomId, { after, limit: 100 });
-          for (const event of page.events) if (event.seq <= upto) onEvent(event);
-          if (!page.events.length || page.next_after <= after) break;
-          after = page.next_after;
+          for (const event of page.events) {
+            if (event.seq > upto) break;
+            onEvent(event);
+            seen.set(roomId, event.seq);
+          }
+          const next = Math.min(page.next_after, upto);
+          if (!page.events.length || next <= after) break;
+          after = next;
         }
-      } catch (_error) {
-        // A room deleted meanwhile: nothing to wake there.
+        seen.set(roomId, Math.max(seen.get(roomId) || 0, upto));
+        flushFailures.delete(roomId);
+      } catch (error) {
+        const tries = (flushFailures.get(roomId) || 0) + 1;
+        if (!roomExists(roomId) || tries >= FLUSH_TRIES) {
+          if (tries >= FLUSH_TRIES) {
+            logger.warn?.(`[room-wake] gave up reading ${roomId} to seq ${upto}:`, error?.code || error?.message);
+          }
+          seen.set(roomId, Math.max(seen.get(roomId) || 0, upto));
+          flushFailures.delete(roomId);
+          continue;
+        }
+        flushFailures.set(roomId, tries);
+        dirty.set(roomId, Math.max(dirty.get(roomId) || 0, upto));
       }
     }
+    if (dirty.size && !flushTimer && unsubscribe) flushTimer = schedule(flush, o.flushRetryMs);
   };
 
   const onNotify = ({ room_id: roomId, seq }) => {
@@ -1017,11 +1082,112 @@ const createWakeService = ({
     if (!flushTimer) flushTimer = schedule(flush, 0);
   };
 
+  /* The @s a restart already woke, with when (#484). Bounded by the window
+     and RECOVERED_MAX. Unreadable: the restart wakes none again, so none
+     can be woken twice, and the record starts over. */
+  const loadRecovered = () => {
+    if (typeof store.getMeta !== "function") return null;
+    const raw = store.getMeta(RECOVERED_META);
+    if (!raw) return new Map();
+    try {
+      const state = JSON.parse(raw);
+      const valid = state && state.version === 1 && Array.isArray(state.entries) &&
+        Object.keys(state).sort().join() === "entries,version" &&
+        state.entries.every((entry) => entry && Object.keys(entry).sort().join() === "at,key" &&
+          typeof entry.key === "string" && entry.key.length > 0 && Number.isFinite(entry.at));
+      if (!valid) throw new Error("invalid");
+      return new Map(state.entries.map((entry) => [entry.key, entry.at]));
+    } catch (_error) {
+      logger.warn?.("[room-wake] the restart record is invalid; starting it over");
+      return null;
+    }
+  };
+  const saveRecovered = (marks) => {
+    const keep = [...marks.entries()]
+      .filter(([, at]) => now() - at < 2 * o.recoverWindowMs)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, RECOVERED_MAX)
+      .map(([key, at]) => ({ key, at }));
+    store.setMeta(RECOVERED_META, JSON.stringify({ version: 1, entries: keep }));
+  };
+  let recoveredMarks = new Map();
+  const noteRecovered = (items) => {
+    for (const item of items) recoveredMarks.set(itemKey(item), now());
+    try {
+      saveRecovered(recoveredMarks);
+    } catch (error) {
+      logger.warn?.("[room-wake] could not save the restart record:", error?.code || error?.message);
+    }
+  };
+
+  /* After a restart (#484): the @s of the last recoverWindowMs, up to each
+     room's last seq at start, that their seat has not settled, get one more
+     wake, with a note that a run may have begun on them. Skipped: an @ a
+     restart already woke, one the desktop journal still holds, and one a
+     receipt, reply or vote settled. Later events take the usual path. */
+  const recover = (uptoByRoom) => {
+    if (typeof store.recentMentions !== "function" || typeof store.mentionSettled !== "function") return;
+    const marks = loadRecovered();
+    if (marks === null) {
+      recoveredMarks = new Map();
+      try {
+        saveRecovered(recoveredMarks);
+      } catch (_error) {
+        // Tried again at the next mark.
+      }
+      return;
+    }
+    recoveredMarks = marks;
+    const journaled = new Set(
+      [...appPending.values()].flatMap((entry) => entry.items.map(itemKey)),
+    );
+    const since = now() - o.recoverWindowMs;
+    for (const [roomId, upto] of uptoByRoom) {
+      let events = [];
+      try {
+        events = store.recentMentions(roomId, { since, upto });
+      } catch (_error) {
+        continue; // room gone meanwhile
+      }
+      for (const event of events) {
+        let targets = [];
+        try {
+          targets = store.wakeTargets(event);
+        } catch (_error) {
+          targets = [];
+        }
+        for (const target of targets) {
+          const item = {
+            room_id: target.room_id,
+            member_id: target.member_id,
+            seq: event.seq,
+            at: now(),
+            from_owner: target.from_owner === true,
+          };
+          const key = itemKey(item);
+          if (recoveredMarks.has(key) || journaled.has(key)) continue;
+          let settled = true;
+          try {
+            settled = store.mentionSettled(item.room_id, item.member_id, item.seq);
+          } catch (_error) {
+            settled = true;
+          }
+          if (settled) continue;
+          recovered.add(key);
+          stateOf(target.agent_id).pending.push(item);
+          arm(target.agent_id, o.debounceMs);
+        }
+      }
+    }
+  };
+
   const start = () => {
     if (unsubscribe) return;
+    const uptoByRoom = new Map();
     try {
       for (const room of store.listRooms()) {
         if (!seen.has(room.room_id)) seen.set(room.room_id, room.last_seq || 0);
+        uptoByRoom.set(room.room_id, seen.get(room.room_id));
       }
     } catch (_error) {
       // Rooms unreadable now: each starts at its first notice instead.
@@ -1029,6 +1195,7 @@ const createWakeService = ({
     unsubscribe = store.onAppend(onNotify);
     appJournalValid = true;
     restoreAppPending();
+    recover(uptoByRoom);
   };
 
   const stop = () => {
@@ -1038,6 +1205,8 @@ const createWakeService = ({
     if (flushTimer) cancel(flushTimer);
     flushTimer = null;
     dirty.clear();
+    flushFailures.clear();
+    recovered.clear();
     for (const timer of appTimers.values()) cancel(timer);
     appTimers.clear();
     appPending.clear();

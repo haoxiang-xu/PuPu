@@ -3160,6 +3160,57 @@ const createRoomStore = ({
       }));
   };
 
+  /* Messages that @ someone, posted at or after `since` and at or before
+     seq `upto`, oldest first (#484 restart recovery): what a restarted
+     PuPu looks at again. Bounded; the caller passes each to wakeTargets. */
+  const recentMentions = (roomId, { since, upto, limit = 500 } = {}) => {
+    const room = requireRoom(roomId);
+    return db
+      .prepare(
+        `SELECT * FROM room_events
+          WHERE room_id = ? AND type = 'message.posted' AND created_at >= ? AND seq <= ?
+            AND json_array_length(json_extract(payload, '$.mentions')) > 0
+          ORDER BY seq ASC LIMIT ?`,
+      )
+      .all(room.room_id, since, upto, limit)
+      .map(eventProjection);
+  };
+
+  /* Whether seat `memberId` settled the @ at `seq` (#484), judged for that
+     one message and never by the cursor (an ack may pass @s left
+     unanswered): a message of the seat that replies to or quotes it, a vote
+     on it when it is a poll, or PuPu already telling its sender it was not
+     answered. A room or seat that is gone has settled: nobody is left. */
+  const mentionSettled = (roomId, memberId, seq) => {
+    const room = roomRow(roomId);
+    if (!room) return true;
+    const member = memberRow(room.room_id, memberId);
+    if (!member || member.status !== "active") return true;
+    const answer = db
+      .prepare(
+        `SELECT 1 FROM room_events e
+          WHERE e.room_id = ? AND e.seq > ? AND e.type = 'message.posted' AND e.sender_member_id = ?
+            AND (json_extract(e.payload, '$.reply_to') = ?
+              OR EXISTS (SELECT 1 FROM json_each(e.payload, '$.quotes') q
+                          WHERE json_extract(q.value, '$.seq') = ?))
+          LIMIT 1`,
+      )
+      .get(room.room_id, seq, memberId, seq, seq);
+    if (answer) return true;
+    const vote = db
+      .prepare("SELECT 1 FROM poll_votes WHERE room_id = ? AND target_seq = ? AND member_id = ?")
+      .get(room.room_id, seq, memberId);
+    if (vote) return true;
+    const told = db
+      .prepare(
+        `SELECT 1 FROM room_events
+          WHERE room_id = ? AND type = 'mention.unanswered'
+            AND json_extract(payload, '$.seq') = ? AND json_extract(payload, '$.member_id') = ?`,
+      )
+      .get(room.room_id, seq, memberId);
+    return Boolean(told);
+  };
+
   /* Whether the owner lets a run PuPu starts for the owner's own @ act
      on it (#655, B), not only answer. Off unless the owner turned it on. */
   const ownerMayAct = (agentId) => {
@@ -3336,6 +3387,8 @@ const createRoomStore = ({
     noteFocusRun,
     noteWakeAttempt,
     wakeTargets,
+    recentMentions,
+    mentionSettled,
     ownerMayAct,
     sessionCard,
     reportUnanswered,

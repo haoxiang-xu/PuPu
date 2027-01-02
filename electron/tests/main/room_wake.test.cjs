@@ -625,7 +625,10 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect(await lastAttempt()).toEqual({ at: expect.any(Number), room_id: room.room_id, seq: third.seq, tier: null, result: "rate_limited" });
   });
 
-  test("SEQ-01 restart: the recipe survives, old @s are history, a new @ wakes, a returning waiter is not woken over", async () => {
+  const RESTARTED = "PuPu restarted after some of these messages arrived";
+  const recoveredRecord = () => JSON.parse(service._getStore().getMeta("room.wake-recovered.v1") || "null");
+
+  test("SEQ-01 restart (#484): an unanswered @ from before is woken once, with the restart note; a new @ wakes on its own", async () => {
     await register();
     fake.hold();
     const before = ownerSays("@Claude before the restart", [claude.member_id], "v-1");
@@ -635,12 +638,18 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     fake.releaseAll();
     await boot();
     expect((await cli("wake-show", "--profile", "claude")).wake.session_id).toBe(SESSION);
-    await sleep(350);
-    expect(fake.runs).toHaveLength(1); // the unanswered @ from before is not news
-    const after = ownerSays("@Claude after the restart", [claude.member_id], "v-2");
     expect(await until(() => fake.runs.length === 2)).toBe(true);
-    expect(fake.runs[1].stdin).toContain(`seq ${after.seq}`);
-    expect(fake.runs[1].stdin).not.toContain(`seq ${before.seq},`);
+    expect(fake.runs[1].args.slice(0, 3)).toEqual(["-p", "--resume", SESSION]);
+    expect(fake.runs[1].stdin).toContain(RESTARTED);
+    expect(fake.runs[1].stdin).toContain(`seq ${before.seq},`);
+    // Marked once, under an exact shape.
+    expect(recoveredRecord()).toEqual({ version: 1, entries: [{ key: `${room.room_id}:${claude.member_id}:${before.seq}`, at: expect.any(Number) }] });
+    await sleep(450); // past the cool-down
+    const after = ownerSays("@Claude after the restart", [claude.member_id], "v-2");
+    expect(await until(() => fake.runs.length === 3)).toBe(true);
+    expect(fake.runs[2].stdin).toContain(`seq ${after.seq}`);
+    expect(fake.runs[2].stdin).not.toContain(`seq ${before.seq},`);
+    expect(fake.runs[2].stdin).not.toContain(RESTARTED);
 
     // A waiter back within the grace time after its poll ends: not woken.
     await sleep(450);
@@ -648,7 +657,109 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     await cli("inbox", "--profile", "claude", "--after", `${room.room_id}:${me.rooms[0].last_seq}`, "--wait", "1");
     ownerSays("@Claude while you poll", [claude.member_id], "v-3");
     await sleep(400);
+    expect(fake.runs).toHaveLength(3);
+  });
+
+  test("SEQ-01 restart (#484): two restarts wake the same @ once; the run that found nothing to do is told no_answer", async () => {
+    await register();
+    fake.hold();
+    const before = ownerSays("@Claude before", [claude.member_id], "w-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    service.close();
+    fake.releaseAll();
+    await boot();
+    expect(await until(() => fake.runs.length === 2)).toBe(true);
+    await sleep(50);
+    // That run answered nothing: its sender is told, once.
+    expect(receipts().map((e) => [e.payload.seq, e.payload.reason])).toEqual([[before.seq, "no_answer"]]);
+    service.close();
+    await boot();
+    service.close();
+    await boot();
+    await sleep(400);
     expect(fake.runs).toHaveLength(2);
+  });
+
+  test("SEQ-01 restart (#484): a crash before the wake is not lost; the cursor passing the @ does not settle it", async () => {
+    await register();
+    service.close();
+    await boot({ debounceMs: 60 * 1000 }); // PuPu dies before it would wake
+    const first = ownerSays("@Claude one", [claude.member_id], "x-1");
+    const second = ownerSays("@Claude two", [claude.member_id], "x-2");
+    // The agent reacted and acked past both, as the skill's --ack <last seq> does, but answered neither.
+    await cli("react", "--profile", "claude", "--seq", String(first.seq), "--emoji", "🛠️", "--ack", String(second.seq));
+    service.close();
+    await boot();
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].stdin).toContain(`seq ${first.seq},`);
+    expect(fake.runs[0].stdin).toContain(`seq ${second.seq},`);
+    expect(fake.runs[0].stdin).toContain(RESTARTED);
+  });
+
+  test("SEQ-01 restart (#484) negatives: a replied, quoted or reported @, one outside the window, or one already woken is left alone", async () => {
+    await register();
+    service.close();
+    await boot({ debounceMs: 60 * 1000 });
+    const replied = ownerSays("@Claude replied", [claude.member_id], "y-1");
+    await cli("send", "--profile", "claude", "--reply-to", String(replied.seq), "--text", "done");
+    const quoted = ownerSays("@Claude quoted", [claude.member_id], "y-2");
+    await cli("send", "--profile", "claude", "--quote", String(quoted.seq), "--text", "done too");
+    const reported = ownerSays("@Claude reported", [claude.member_id], "y-3");
+    service._getStore().reportUnanswered(room.room_id, { member_id: claude.member_id, seq: reported.seq, reason: "failed" });
+    const marked = ownerSays("@Claude already woken once", [claude.member_id], "y-4");
+    service._getStore().setMeta("room.wake-recovered.v1", JSON.stringify({
+      version: 1, entries: [{ key: `${room.room_id}:${claude.member_id}:${marked.seq}`, at: Date.now() }],
+    }));
+    const other = ownerSays("@Codex not yours", [codex.member_id], "y-5");
+    expect(other.seq).toBeGreaterThan(0);
+    service.close();
+    await boot();
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+
+    // Outside the window: not looked at again.
+    const old = ownerSays("@Claude long ago", [claude.member_id], "y-6");
+    service.close();
+    await sleep(80);
+    await boot({ recoverWindowMs: 50 });
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+    expect(old.seq).toBeGreaterThan(marked.seq);
+  });
+
+  test("SEQ-01 restart (#484): an unreadable restart record wakes nothing again and starts over", async () => {
+    await register();
+    service.close();
+    await boot({ debounceMs: 60 * 1000 });
+    ownerSays("@Claude before", [claude.member_id], "z-1");
+    service._getStore().setMeta("room.wake-recovered.v1", JSON.stringify({ version: 1, entries: [{ key: "x", at: 1, extra: true }] }));
+    service.close();
+    await boot();
+    await sleep(400);
+    expect(fake.runs).toHaveLength(0);
+    expect(recoveredRecord()).toEqual({ version: 1, entries: [] });
+  });
+
+  test("#484 flush: a read that fails is read again, so the @ in it still wakes", async () => {
+    await register();
+    const store = service._getStore();
+    const real = store.readEvents;
+    let failures = 1;
+    store.readEvents = (...args) => {
+      if (failures > 0) {
+        failures -= 1;
+        throw Object.assign(new Error("busy"), { code: "SQLITE_BUSY" });
+      }
+      return real(...args);
+    };
+    try {
+      const mention = ownerSays("@Claude through a busy read", [claude.member_id], "f-1");
+      expect(await until(() => fake.runs.length === 1, 4000)).toBe(true);
+      expect(fake.runs[0].stdin).toContain(`seq ${mention.seq}`);
+      expect(failures).toBe(0);
+    } finally {
+      store.readEvents = real;
+    }
   });
 
   test("a failed run is recorded with its exit code", async () => {
