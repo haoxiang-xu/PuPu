@@ -309,6 +309,16 @@ const createWakeService = ({
   referenceClientPath,
   fs = nodeFs,
   path = nodePath,
+  /* The room client is on disk (0.2.1-rc.9 shipped without it): a run
+     handed a path that is not there fails with "Cannot find module" and
+     exits 0, which read as "woken, no answer". */
+  clientAvailable = () => {
+    try {
+      return fs.statSync(referenceClientPath()).isFile();
+    } catch (_error) {
+      return false;
+    }
+  },
   spawn = childProcess.spawn,
   findClaude = () => findClaudeBinary({ fs, path }),
   findCodex = () => findCodexBinary({ fs, path }),
@@ -327,6 +337,13 @@ const createWakeService = ({
     throw new Error("createWakeService: missing dependencies");
   }
   const o = { ...DEFAULTS, ...options };
+  const clientReady = () => {
+    try {
+      return clientAvailable() === true;
+    } catch (_error) {
+      return false;
+    }
+  };
   /* The owner's switch, read at each wake so turning it off takes effect
      at once. A store without it (older test doubles) never acts. */
   const mayAct = (agentId) => {
@@ -709,6 +726,15 @@ const createWakeService = ({
         forgetAppPending(key);
         return;
       }
+      if (!clientReady()) {
+        record(entry.agent_id, {
+          at: now(), room_id: entry.items[0].room_id, seq: entry.items[0].seq,
+          tier: "app", result: "client_missing",
+        });
+        report(outstanding.filter(isOwed), "failed");
+        forgetAppPending(key);
+        return;
+      }
       const binary = findCodex();
       if (!binary) {
         report(outstanding.filter(isOwed), "no_binary");
@@ -814,6 +840,11 @@ const createWakeService = ({
     if (!isDir) {
       record(agentId, { ...base, tier: null, result: "cwd_missing" });
       return report(items.filter(isOwed), "cwd_missing");
+    }
+    if (!clientReady()) {
+      record(agentId, { ...base, tier: null, result: "client_missing" });
+      logger.warn?.(`[room-wake] the room client is missing: ${referenceClientPath()}`);
+      return report(items.filter(isOwed), "failed");
     }
     const binary = recipe.kind === "codex" ? findCodex() : findClaude();
     if (!binary) {

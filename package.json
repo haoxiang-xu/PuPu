@@ -129,7 +129,9 @@
     "appId": "com.red.pupu",
     "asarUnpack": [
       "node_modules/sherpa-onnx-node/**",
-      "node_modules/sherpa-onnx-*/**"
+      "node_modules/sherpa-onnx-*/**",
+      "scripts/agent-bridge/**",
+      "electron/main/services/room/agent_skill.js"
     ],
     "productName": "PuPu",
     "afterPack": "./scripts/verify-packaged-mcp-runtime.cjs",
@@ -153,7 +155,8 @@
       "public/favicon.ico",
       "public/icon-win.ico",
       "public/icon.icns",
-      "public/logo512.png"
+      "public/logo512.png",
+      "scripts/agent-bridge/**/*"
     ],
     "extraResources": [
       {

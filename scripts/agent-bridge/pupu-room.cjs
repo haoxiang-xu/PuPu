@@ -456,10 +456,10 @@ const ackAfter = async (options, profileName, profile, result) => {
 };
 
 /* The Claude Code session this command runs in (#601): every running
-   session writes ~/.claude/sessions/<pid>.json; walk up from this process
-   to the first ancestor that has one. */
+   session writes <config dir>/sessions/<pid>.json (CLAUDE_CONFIG_DIR, else
+   ~/.claude); walk up from this process to the first ancestor that has one. */
 const detectClaudeSession = () => {
-  const dir = path.join(os.homedir(), ".claude", "sessions");
+  const dir = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude"), "sessions");
   let pid = process.ppid;
   for (let depth = 0; pid > 1 && depth < 16; depth += 1) {
     const file = path.join(dir, `${pid}.json`);

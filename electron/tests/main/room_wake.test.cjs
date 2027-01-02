@@ -159,9 +159,14 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
   let desktopApp;
   let desktopOpenFailures;
   let desktopQueueError;
+  let clientMissing; // the room client is not on disk (0.2.1-rc.9)
   const prevHome = process.env.PUPU_AGENT_BRIDGE_HOME;
+  // Where the client looks for the Claude Code session it runs in
+  // (CLAUDE_CONFIG_DIR, else ~/.claude). A test run inside a real Claude
+  // Code session must not find that one.
+  const prevClaudeDir = process.env.CLAUDE_CONFIG_DIR;
 
-  const app = () => ({
+  let app = () => ({
     getPath: () => dir,
     getAppPath: () => path.resolve(__dirname, "../../.."),
     getVersion: () => "0.0.0-test",
@@ -184,6 +189,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-wake-"));
     workDir = fs.mkdirSync(path.join(dir, "work"), { recursive: true }) && path.join(dir, "work");
     process.env.PUPU_AGENT_BRIDGE_HOME = path.join(dir, "client-home");
+    process.env.CLAUDE_CONFIG_DIR = path.join(dir, "claude-config");
     fake = fakeSpawner();
     sessionLive = null;
     logs = [];
@@ -197,6 +203,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     desktopApp = null;
     desktopOpenFailures = 0;
     desktopQueueError = null;
+    clientMissing = false;
     await boot();
     ({ room } = ops.createRoom({ schema: SCHEMA, name: "Review", owner_display_name: "Haoxiang" }));
     codex = ops.addMember({
@@ -248,6 +255,7 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
           },
         },
         sessionRunning: (id) => (id === SESSION ? sessionLive : null),
+        ...(clientMissing ? { clientAvailable: () => false } : {}),
         env: { PATH: "/usr/bin:/bin", ELECTRON_RUN_AS_NODE: "1", CLAUDECODE: "1", CODEX_THREAD_ID: "x", HOME: "/home/x" },
         logger: { info: (line) => logs.push(line), warn: () => {} },
         options: { debounceMs: 150, followUpMs: 150, cooldownMs: 400, hourlyMax: 20, ...options },
@@ -284,6 +292,8 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     service.close();
     if (prevHome === undefined) delete process.env.PUPU_AGENT_BRIDGE_HOME;
     else process.env.PUPU_AGENT_BRIDGE_HOME = prevHome;
+    if (prevClaudeDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+    else process.env.CLAUDE_CONFIG_DIR = prevClaudeDir;
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
@@ -495,6 +505,41 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     await sleep(300);
     expect(fake.runs).toHaveLength(0);
     expect((await lastAttempt()).result).toBe("cwd_missing");
+  });
+
+  test("rc9: a wake whose room client is missing runs nothing and is a failure, not no_answer", async () => {
+    await register();
+    service.close();
+    clientMissing = true;
+    await boot();
+    const mention = ownerSays("@Claude a", [claude.member_id], "rc9-1");
+    await sleep(300);
+    expect(fake.runs).toHaveLength(0);
+    expect(await lastAttempt()).toEqual({
+      at: expect.any(Number), room_id: room.room_id, seq: mention.seq, tier: null, result: "client_missing",
+    });
+    const told = service._getStore().readEvents(room.room_id, { after: 0, limit: 100 })
+      .events.filter((e) => e.type === "mention.unanswered");
+    expect(told.map((e) => [e.payload.seq, e.payload.reason])).toEqual([[mention.seq, "failed"]]);
+  });
+
+  test("rc9: the real wake service checks the client path it hands out", async () => {
+    await register();
+    service.close();
+    // The development layout with no client: an app path that holds none.
+    const bare = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-bare-"));
+    const real = app;
+    try {
+      app = () => ({ ...real(), getAppPath: () => bare });
+      await boot();
+      ownerSays("@Claude b", [claude.member_id], "rc9-2");
+      await sleep(300);
+      expect(fake.runs).toHaveLength(0);
+      expect((await lastAttempt()).result).toBe("client_missing");
+    } finally {
+      app = real;
+      fs.rmSync(bare, { recursive: true, force: true });
+    }
   });
 
   test("AC-05: never two runs of one agent at once, and at most hourlyMax wakes an hour", async () => {

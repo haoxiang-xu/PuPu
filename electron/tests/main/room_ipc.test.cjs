@@ -90,7 +90,8 @@ describeIfSqlite("room IPC against the real service", () => {
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "pupu-room-ipc-"));
     service = createRoomService({
-      app: { getPath: () => dir, getAppPath: () => dir, getVersion: () => "t" },
+      // The checkout: its room client is what an invite hands out.
+      app: { getPath: () => dir, getAppPath: () => path.resolve(__dirname, "../../.."), getVersion: () => "t" },
       fs,
       path,
       sqlite,

@@ -91,8 +91,37 @@ const createRoomService = ({
   const discoveryPath = () =>
     path.join(app.getPath("userData"), DISCOVERY_DIR, DISCOVERY_FILE);
 
-  const referenceClientPath = () =>
-    path.join(app.getAppPath(), "scripts", "agent-bridge", "pupu-room.cjs");
+  /* The room client agents run with a plain `node`, which cannot read
+     inside app.asar. Packaged, the client and the one file it requires
+     (agent_skill.js) are unpacked beside the archive (package.json
+     build.asarUnpack), so the path points there; in development it is the
+     checkout's own copy. */
+  const referenceClientPath = () => {
+    const appPath = app.getAppPath();
+    const root = path.basename(appPath) === "app.asar"
+      ? path.join(path.dirname(appPath), "app.asar.unpacked")
+      : appPath;
+    return path.join(root, "scripts", "agent-bridge", "pupu-room.cjs");
+  };
+  /* Whether that client is on disk, checked before PuPu hands its path to
+     anyone: an invite or a wake with a path that is not there only makes
+     the agent fail with "Cannot find module" (0.2.1-rc.9). */
+  const clientAvailable = () => {
+    try {
+      return fs.statSync(referenceClientPath()).isFile();
+    } catch (_error) {
+      return false;
+    }
+  };
+  const requireClient = () => {
+    if (!clientAvailable()) {
+      throw new RoomError(
+        "agent_client_missing",
+        `PuPu's room client is missing from this install: ${referenceClientPath()}`,
+        503,
+      );
+    }
+  };
 
   const requireStore = () => {
     if (!store) throw unavailable(initError?.code || initError?.message);
@@ -123,6 +152,7 @@ const createRoomService = ({
         isListening: bridge.isListening,
         wasDelivered: bridge.wasDelivered,
         referenceClientPath,
+        clientAvailable,
         // Reads the Codex app's per-thread sandbox, read-only (#655).
         sqlite,
         ...(wakeDeps || {}),
@@ -486,6 +516,9 @@ const createRoomService = ({
         );
       }
       const s = requireStore();
+      // Before the code is made: an invite whose client is not there
+      // cannot be followed.
+      requireClient();
       const { invite, code } = s.issueInvite(p.room_id, p.member_id, {
         ttlMs: p.ttl_ms,
       });
