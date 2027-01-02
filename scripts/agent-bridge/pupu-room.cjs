@@ -27,7 +27,7 @@ const USAGE = `Usage: pupu-room <command> [options]
 Commands:
   hello      --endpoint URL
   pair       --endpoint URL --code CODE --profile NAME [--name CLIENT] [--platform P]
-             [--replace true]
+             [--replace true] [--wake false] [--session ID] [--cwd DIR]
   whoami     --profile NAME
   members    --profile NAME
   read       --profile NAME [--after N] [--limit N] [--wait SECONDS]
@@ -147,10 +147,17 @@ it). To point at other messages too, add --quote N for each (at most 5);
 message's number in your text: quote it, and the room draws it as a card
 the reader can press.
 
+pair also registers the session it runs in for waking (#484): inside a
+Claude Code session (or with --platform claude-code) that session, in a
+Codex thread's shell (CODEX_THREAD_ID) that thread; --session and --cwd
+override, --wake false skips it. Its answer's "wake" says what it did:
+"registered": true, or false with a "reason" and, when a command can fix
+it, the "next" one to run. A failed registration never fails the pairing.
+
 wake-register tells PuPu how to wake you when an @ of you finds no waiter
-of yours listening (your session closed, or its waiter died). Run it inside
-your Claude Code session: it finds that session's id and folder itself
-(--session and --cwd override). PuPu then runs Claude Code on its own,
+of yours listening (your session closed, or its waiter died), when pair
+could not. Run it inside your Claude Code session: it finds that session's
+id and folder itself (--session and --cwd override). PuPu then runs Claude Code on its own,
 limited to this client: "claude -p --resume <id>" when the session is
 closed, or a session message when it is open. Codex: run it with
 --kind codex from a shell of your Codex thread (it reads CODEX_THREAD_ID;
@@ -483,6 +490,70 @@ const detectClaudeSession = () => {
     }
   }
   return null;
+};
+
+
+/* The agent client this command runs in, when it says so itself: Claude
+   Code sets CLAUDECODE=1 for its commands, a Codex shell carries
+   CODEX_THREAD_ID. */
+const detectPlatform = (env = process.env) =>
+  env.CLAUDECODE === "1" ? "claude-code" : env.CODEX_THREAD_ID ? "codex" : undefined;
+
+/* The session PuPu would wake for this command (#601, #630): the Claude
+   Code session above it, or the Codex thread whose shell runs it. --session
+   and --cwd override what is found. Throws a usage error when there is
+   none. */
+const wakeRecipeHere = (options, kind) => {
+  const fromCodex = kind === "codex" && process.env.CODEX_THREAD_ID
+    ? { session_id: process.env.CODEX_THREAD_ID, cwd: null } : null;
+  const detected =
+    options.session !== undefined ? null : kind === "codex" ? fromCodex : detectClaudeSession();
+  const sessionId = options.session !== undefined ? options.session : detected?.session_id;
+  if (!sessionId) {
+    throw new CliError(
+      "usage",
+      kind === "codex"
+        ? "No CODEX_THREAD_ID here; run it from a shell of your Codex thread or pass --session ID"
+        : "No Claude Code session found above this command; run it inside your session or pass --session ID",
+    );
+  }
+  const cwd = path.resolve(options.cwd !== undefined ? options.cwd : detected?.cwd || process.cwd());
+  return { kind, session_id: sessionId, cwd };
+};
+
+/* After a pairing (#484): register the session this pair runs in, the way
+   wake-register would. It never fails the pairing; what it did is in the
+   answer, with the one command to run when it could not. */
+const registerWakeOnPair = async (options, profileName, profile) => {
+  if (options.wake !== undefined && !booleanOption(options, "wake", true)) {
+    return { registered: false, reason: "skipped" };
+  }
+  const platform = options.platform || detectPlatform();
+  if (platform !== "claude-code" && platform !== "codex") {
+    return { registered: false, reason: "unsupported_platform" };
+  }
+  const retry = `wake-register --profile ${profileName}${platform === "codex" ? " --kind codex" : ""}`;
+  let recipe;
+  try {
+    recipe = wakeRecipeHere(options, platform);
+  } catch (error) {
+    return {
+      registered: false,
+      reason: "no_session",
+      next:
+        platform === "codex"
+          ? `${retry} --session <this thread's id>, from a shell of this Codex thread`
+          : `${retry}, inside this Claude Code session`,
+    };
+  }
+  try {
+    const result = await withRediscovery(profileName, profile, (endpoint) =>
+      request(endpoint, "PUT", "/agent/wake", { credential: profile.credential, body: recipe }),
+    );
+    return { registered: true, kind: result.wake.kind, session_id: result.wake.session_id, cwd: result.wake.cwd };
+  } catch (error) {
+    return { registered: false, reason: error.code || "failed", next: retry };
+  }
 };
 
 
@@ -983,8 +1054,7 @@ const commands = {
           name: options.name || "pupu-room reference client",
           // Which agent client this is (claude-code, codex, ...), shown as
           // the member's tag. Claude Code sets CLAUDECODE=1 for its commands.
-          platform:
-            options.platform || (process.env.CLAUDECODE === "1" ? "claude-code" : undefined),
+          platform: options.platform || detectPlatform(),
           version: CLIENT_VERSION,
         },
       },
@@ -997,6 +1067,9 @@ const commands = {
       discovery: result.discovery || null,
       paired_at: new Date().toISOString(),
     });
+    // Pairing is registering (#484): PuPu learns here how to wake this
+    // session, so no agent stays unwakeable for want of a second command.
+    const wake = await registerWakeOnPair(options, profileName, loadProfile(profileName));
     // The credential is deliberately omitted from output.
     return {
       paired: true,
@@ -1005,6 +1078,7 @@ const commands = {
       room: result.room,
       member: result.member,
       operations: result.operations,
+      wake,
     };
   },
 
@@ -1310,23 +1384,11 @@ const commands = {
     }
     // A Codex shell carries its thread id (#630); Claude Code is found by
     // walking up to the session that runs this command.
-    const fromCodex = kind === "codex" && process.env.CODEX_THREAD_ID ? { session_id: process.env.CODEX_THREAD_ID, cwd: null } : null;
-    const detected =
-      options.session !== undefined ? null : kind === "codex" ? fromCodex : detectClaudeSession();
-    const sessionId = options.session !== undefined ? options.session : detected?.session_id;
-    if (!sessionId) {
-      throw new CliError(
-        "usage",
-        kind === "codex"
-          ? "No CODEX_THREAD_ID here; run it from a shell of your Codex thread or pass --session ID"
-          : "No Claude Code session found above this command; run it inside your session or pass --session ID",
-      );
-    }
-    const cwd = path.resolve(options.cwd !== undefined ? options.cwd : detected?.cwd || process.cwd());
+    const body = wakeRecipeHere(options, kind);
     return withRediscovery(profileName, profile, (endpoint) =>
       request(endpoint, "PUT", "/agent/wake", {
         credential: profile.credential,
-        body: { kind, session_id: sessionId, cwd },
+        body,
       }),
     );
   },

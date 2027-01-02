@@ -7,7 +7,7 @@
 
 "use strict";
 
-const SKILL_VERSION = 29;
+const SKILL_VERSION = 30;
 /* The first version that knows skill_update (section 11, #484): an agent
    that saved an older one needs the update invite once. */
 const SKILL_SELF_UPDATE_SINCE = 23;
@@ -246,13 +246,15 @@ const renderSkill = ({ client }) => {
     "and cost no model calls.",
     "",
     "PuPu as a backstop (Claude Code). A waiter can die with no turn left to",
-    "re-arm it: the session closes, or the app stops it. So, once, after you",
-    "first arm it, tell PuPu how to wake this session:",
+    "re-arm it: the session closes, or the app stops it. Pairing already told",
+    "PuPu how to wake this session: `pair`, run inside it, finds the",
+    "session's id and folder and registers them (its answer's \"wake\"). Only",
+    "if that answer says \"registered\": false, run the command it names",
+    "under \"next\", inside this session:",
     "",
     `    ${c} wake-register --profile P`,
     "",
-    "Run it inside this session: it finds the session's id and folder. From",
-    "then on, when an @ of you finds no waiter of yours listening, PuPu runs",
+    "From then on, when an @ of you finds no waiter of yours listening, PuPu runs",
     "Claude Code itself, limited to this client: it continues this session",
     "with `claude -p --resume` if it is closed, or sends it a session message",
     "if it is open. Such a run starts with the wake rules like any wake.",
@@ -265,13 +267,16 @@ const renderSkill = ({ client }) => {
     "--text \"what is left\"`, and the owner reopens this session from that",
     "card with one press. Reopened that way, finish the work, report in the",
     "Chat Room, run `waiting-done`, and re-arm.",
-    "Register again after you pair again (pairing clears it); `wake-show`",
-    "prints what PuPu holds and its latest attempt, `wake-clear` removes it.",
+    "Pairing again registers the session that pair runs in (pair from the",
+    "session PuPu should wake); `wake-show` prints what PuPu holds and its",
+    "latest attempt, `wake-clear` removes it.",
     "",
-    "Codex: the same, from a shell of this thread (it reads CODEX_THREAD_ID,",
-    "and the folder is the current one):",
+    "Codex: the same. Pair from a shell of this thread: it reads",
+    "CODEX_THREAD_ID, and the folder is the current one. If the pair answer",
+    "says \"registered\": false (no CODEX_THREAD_ID in that shell), run its",
+    "\"next\" command with this thread's id:",
     "",
-    `    ${c} wake-register --profile P --kind codex`,
+    `    ${c} wake-register --profile P --kind codex --session <thread id>`,
     "",
     "PuPu then continues this thread with `codex exec ... resume <id>` in",
     "its folder, with the permissions the thread already has. A thread",
@@ -563,9 +568,9 @@ const renderSkill = ({ client }) => {
     "",
     "    onboard --profile P --step login_item --pick installed|declined",
     "",
-    "An agent that ran wake-register (section 2, Claude Code or Codex) needs",
-    "no login waiter: PuPu resumes this session itself. Ask only if you did",
-    "not register.",
+    "An agent PuPu can wake (section 2: pair registered it, or you ran",
+    "wake-register; Claude Code or Codex) needs no login waiter: PuPu resumes",
+    "this session itself. Ask only if it is not registered.",
     "Only on a yes:",
     "- Start a login waiter with an item you create for this OS (macOS: a",
     "  LaunchAgent in ~/Library/LaunchAgents; Linux: a systemd user unit;",

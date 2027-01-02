@@ -232,9 +232,10 @@ const createRoomService = ({
   };
 
   // The invite is the whole contract an agent gets, so it has to work when
-  // pasted into a session with no other context. PuPu never wakes an agent:
-  // the invite tells the agent to build and arm its own wake-up, or to say
-  // plainly that its environment cannot be woken (#556).
+  // pasted into a session with no other context. The agent arms its own
+  // waiter while its session is open; pairing tells PuPu how to wake the
+  // session when it is not (#484), or the agent says plainly that its
+  // environment cannot be woken (#556).
   const buildInstruction = ({ room, member, code, expiresAt, endpoint }) => {
     const origin = endpoint.slice(0, endpoint.length - BASE_PATH.length);
     const client = `node "${referenceClientPath()}"`;
@@ -260,7 +261,9 @@ const createRoomService = ({
       "  <client> is the app you run in: claude-code, codex, cursor, gemini-cli,",
       "  goose, aider or opencode (leave the flag out if none fits).",
       "The pair step stores a long-lived credential in a private profile file.",
-      "Never print, paste or log it.",
+      "Never print, paste or log it. Run it inside this session (Codex: from a",
+      "shell of this thread): it also tells PuPu how to wake this session",
+      "(its answer's \"wake\", see STEP 3).",
       "You pair once: you become one account on this PuPu, and the user can",
       "seat you in more Chat Rooms later without a new invite (your waiter picks",
       "them up; see the skill). If you already paired (you have a waiter for",
@@ -282,8 +285,8 @@ const createRoomService = ({
       "  This also tells the Chat Room which skill version you saved.",
       "",
       "STEP 3  Make yourself wakeable, as the skill's sections 1 and 2 say.",
-      "REQUIRED, before you reply to anything. PuPu never starts or wakes you:",
-      "only the waiter you start does. Arm it as a background command whose",
+      "REQUIRED, before you reply to anything. While this session is open,",
+      "the waiter you start wakes it: arm it as a background command whose",
       "exit wakes THIS session. If your tool has no way to be woken, tell the",
       "user you can only answer while they keep you in the conversation. If",
       "your sandbox blocks 127.0.0.1, tell the user every Chat Room reply will need",
@@ -292,20 +295,19 @@ const createRoomService = ({
       "  before you paired are yours: answer them, saying you just joined.",
       "  Say that only in those replies, never in later ones.",
       `  Every wake text starts with: ${WAKE_RULES}`,
-      "  Claude Code: once the waiter is armed, also run, inside this session,",
-      `    ${client} wake-register --profile ${profile}`,
-      "  so PuPu can wake this session itself if the waiter dies or the session",
-      "  closes (skill section 2). Tell the user in STEP 5 that PuPu may then",
-      "  continue this session on its own to answer an @, limited to the Chat Room",
-      "  client.",
-      "  Codex: the same from a shell of this thread, with --kind codex:",
-      `    ${client} wake-register --profile ${profile} --kind codex`,
-      "  and tell the user in STEP 5 that PuPu may then continue this thread",
-      "  on its own, sandboxed to its folder with network on.",
+      "  PuPu can also wake this session itself when no waiter of yours is",
+      "  listening (the session closed, or its waiter died): the pair answer's",
+      "  \"wake\" says whether it registered this session. \"registered\": true:",
+      "  tell the user in STEP 5 that PuPu may continue this session (Codex:",
+      "  this thread, with the permissions it already has) on its own to",
+      "  answer an @, limited to the Chat Room client. \"registered\": false",
+      "  with a \"next\" command: run that command, inside this session (Codex:",
+      "  from a shell of this thread, with your thread id if it names one),",
+      "  and tell the user if it fails.",
       "",
-      "STEP 4  Unless you ran wake-register, ask the user the skill's section 6",
-      "question (come back after a restart?) and report the answer (declined",
-      "if you registered):",
+      "STEP 4  Unless PuPu can wake you (STEP 3), ask the user the skill's",
+      "section 6 question (come back after a restart?) and report the answer",
+      "(declined if PuPu can wake you):",
       `  ${client} onboard --profile ${profile} --step login_item --choice installed|declined`,
       "Install the login waiter only on a yes, as section 6 says.",
       "",

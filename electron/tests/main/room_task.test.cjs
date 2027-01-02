@@ -11,6 +11,7 @@
 const path = require("path");
 const os = require("os");
 const fs = require("fs");
+require("./room_agent_env.cjs");
 const http = require("http");
 
 let sqlite = null;

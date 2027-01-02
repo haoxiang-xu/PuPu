@@ -7,6 +7,7 @@
 const path = require("path");
 const os = require("os");
 const fs = require("fs");
+require("./room_agent_env.cjs");
 const http = require("http");
 const { EventEmitter } = require("events");
 
@@ -339,6 +340,68 @@ describeIfSqlite("#601 PuPu wakes an @-ed agent that is not listening", () => {
     expect((await rawRequest(port, { method: "PATCH", route: "/agent/wake", headers: auth, body: good })).status).toBe(404);
     expect((await rawRequest(port, { method: "GET", route: "/agent/wake?x=1", headers: auth })).status).toBe(400);
     expect((await put(good)).status).toBe(200);
+  });
+
+  /* The Claude Code session this test runs "inside": the file a running
+     session writes, keyed by the pid above the client (#484). */
+  const insideClaudeSession = (sessionId, cwd) => {
+    const sessions = path.join(process.env.CLAUDE_CONFIG_DIR, "sessions");
+    fs.mkdirSync(sessions, { recursive: true });
+    fs.writeFileSync(path.join(sessions, `${process.ppid}.json`), JSON.stringify({ pid: process.ppid, sessionId, cwd }));
+  };
+  const pairAgain = (...extra) =>
+    cli("pair", "--endpoint", origin, "--code", invite(claude.member_id).code, "--profile", "claude", "--replace", "true", ...extra);
+
+  test("#484 pair-registers: pairing inside a Claude Code session registers that session, and an @ wakes it", async () => {
+    insideClaudeSession(SESSION, workDir);
+    const paired = await pairAgain("--platform", "claude-code");
+    expect(paired.wake).toEqual({ registered: true, kind: "claude-code", session_id: SESSION, cwd: workDir });
+    expect((await cli("wake-show", "--profile", "claude")).wake).toMatchObject({ kind: "claude-code", session_id: SESSION, cwd: workDir });
+    // The credential stays out of the answer.
+    expect(JSON.stringify(paired)).not.toContain(JSON.parse(fs.readFileSync(path.join(process.env.PUPU_AGENT_BRIDGE_HOME, "profiles", "claude.json"), "utf8")).credential);
+    const mention = ownerSays("@Claude after pairing", [claude.member_id], "pr-1");
+    expect(await until(() => fake.runs.length === 1)).toBe(true);
+    expect(fake.runs[0].args.slice(0, 3)).toEqual(["-p", "--resume", SESSION]);
+    expect(fake.runs[0].stdin).toContain(`seq ${mention.seq}`);
+  });
+
+  test("#484 pair-registers: a Codex thread's shell registers its thread, the folder the current one", async () => {
+    const prev = process.env.CODEX_THREAD_ID;
+    try {
+      process.env.CODEX_THREAD_ID = THREAD;
+      // No --platform: the shell says it is Codex.
+      const paired = await pairAgain();
+      expect(paired.wake).toEqual({ registered: true, kind: "codex", session_id: THREAD, cwd: process.cwd() });
+      expect(paired.member.platform).toBe("codex");
+    } finally {
+      if (prev === undefined) delete process.env.CODEX_THREAD_ID;
+      else process.env.CODEX_THREAD_ID = prev;
+    }
+  });
+
+  test("#484 pair-registers negatives: no session, another client or --wake false pair anyway and say what to run", async () => {
+    const none = await pairAgain("--platform", "claude-code");
+    expect(none.paired).toBe(true);
+    expect(none.wake).toEqual({
+      registered: false, reason: "no_session", next: "wake-register --profile claude, inside this Claude Code session",
+    });
+    expect((await cli("wake-show", "--profile", "claude")).wake).toBeNull();
+    const codex = await pairAgain("--platform", "codex");
+    expect(codex.wake).toEqual({
+      registered: false,
+      reason: "no_session",
+      next: "wake-register --profile claude --kind codex --session <this thread's id>, from a shell of this Codex thread",
+    });
+    expect((await pairAgain("--platform", "cursor")).wake).toEqual({ registered: false, reason: "unsupported_platform" });
+    insideClaudeSession(SESSION, workDir);
+    expect((await pairAgain("--platform", "claude-code", "--wake", "false")).wake).toEqual({ registered: false, reason: "skipped" });
+    expect((await cli("wake-show", "--profile", "claude")).wake).toBeNull();
+    // A folder that is gone is refused at the Bridge; the pairing stands.
+    insideClaudeSession(SESSION, path.join(dir, "gone"));
+    const refused = await pairAgain("--platform", "claude-code");
+    expect(refused.paired).toBe(true);
+    expect(refused.wake).toMatchObject({ registered: false, next: "wake-register --profile claude" });
+    expect(refused.wake.reason).not.toBe("no_session");
   });
 
   test("AC-08: pairing again or a revoke removes the recipe", async () => {
